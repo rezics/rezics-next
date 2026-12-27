@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import type { HeadSnapshot, ShelfWrite } from '../../src/library/shelf-contract.ts';
@@ -28,9 +29,9 @@ function owner(client: ShelfWrite['client'] = db.admin): ShelfWrite {
 async function insertEntry(write: ShelfWrite, subjectId: string, head: HeadSnapshot) {
   await write.client.query(
     `INSERT INTO library.entry
-       (route, account_id, subject_id, state, revision, created_at, updated_at, transaction_id,
+       (library_profile_pin,route, account_id, subject_id, state, revision, created_at, updated_at, transaction_id,
         incarnation_id, activity_at, finished_at)
-     VALUES ($1, $2, $3, 'planned', 7, $4, $4, $5, $5,
+     VALUES (${storedProfilePinSql},$1, $2, $3, 'planned', 7, $4, $4, $5, $5,
              GREATEST($4::timestamptz, $6::timestamptz), $7::timestamptz)`,
     [write.route, write.accountId, subjectId, entryTime, newId(write.route), head.lastChangedAt, head.lastCompletedAt],
   );

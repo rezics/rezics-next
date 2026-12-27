@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { FilterDocument } from '@rezics/filter';
 import type { Related, Subject } from '../src/subject/types';
 import recording from '../src/kernel/recorded/definitions-release.json';
+import { locales } from '../src/paraglide/runtime.js';
 import { conceptWorksAdmission } from '../src/features/catalogue/source-concept-explorer';
 import {
   boundedConceptWorksState,
@@ -30,6 +31,24 @@ const workId = '00000000-0000-4000-8000-000000000044';
 const released = recording.release as unknown as Release;
 const admission = conceptWorksAdmission(released, true);
 const schemes = [{ id: schemeId, label: 'Genre', lang: 'en', readable: true, conceptPage: true }];
+
+test('current Book filters fit the visit in every locale and admit Concept lookup separately from work kinds', () => {
+  const release = { ...released, digest: recording.digest };
+  for (const locale of locales) {
+    const works = conceptWorksAdmission(release, true, locale);
+    if (works.state !== 'available') throw new Error('Missing work filters for ' + locale);
+    expect(new TextEncoder().encode(JSON.stringify(works)).length).toBeLessThanOrEqual(65_536);
+    expect(works.metadata.digest).toBe(recording.digest);
+    expect(JSON.parse(works.conceptFilter!).type.in).toContain('skos:Concept');
+    expect(works.metadata.types['skos:Concept']).toBeUndefined();
+    expect(works.metadata.types['schema:Book']?.labels?.[locale]).toBe(released.types['schema:Book']!.labels?.[locale]);
+    expect(works.metadata.properties['rezics:sourceTagWeightMetric']?.value).toEqual(
+      released.properties['rezics:sourceTagWeightMetric']!.value,
+    );
+  }
+  expect(admission).not.toHaveProperty('conceptFilter');
+  expect(conceptWorksAdmission(release, false).state).toBe('unsupported');
+});
 
 test('the mounted weight control and committed request preserve the fixed tag, metric, spoiler and sort', () => {
   const current = conceptWorksAdmission(bundledRelease, true);

@@ -6,13 +6,15 @@ import { PendingAccessIntent } from './pending-intent';
 import { AccessDraftStore, accessAuthority, grantReference } from './draft';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { recipientRequest } from './request';
-import { OwnerTransferForm, resourceName, identityLabel } from './owner-transfer.tsx';
+import { OwnerTransferForm } from './owner-transfer.tsx';
+import { GrantIdentity, ResourceIdentity, SubjectName, identityLabel } from './identity';
+import { AccessCollection } from './collection-title';
 import { realmOwnerRole, transferableOwner } from './owner-transfer.ts';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { GrantPages } from './grant-pages';
 import { AccessScope } from './scope';
-import { GrantList, subjectIdentity, subjectTitle, mayChangeGrant } from './grant-list';
+import { GrantList, mayChangeGrant } from './grant-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -30,7 +32,14 @@ import {
   type Identity,
   type Subject,
 } from './data';
-import { GrantContents, GrantReview, PermissionExpansion, grantInterval } from './grant-review';
+import {
+  GrantContents,
+  GrantReview,
+  PermissionExpansion,
+  grantDetails,
+  grantInterval,
+  grantState,
+} from './grant-review';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 import { AccessRecovery } from './recovery';
 
@@ -51,18 +60,6 @@ function canOffer(page: AccessSnapshot, template: DutyTemplate) {
 
 function canAdd(page: AccessSnapshot) {
   return page.mutationState === 'ready' && (page.actions.length > 0 || page.roles.some((item) => item.delegable));
-}
-
-function SubjectName({ subject, page }: { subject: Subject; page: AccessSnapshot }) {
-  const identity = subjectIdentity(page, subject);
-  return (
-    <>
-      <bdi>{subjectTitle(subject, identity)}</bdi>
-      {identity?.state === 'active' && identity.displayName && identity.handle && (
-        <bdi className="ms-2 font-normal text-muted-foreground">@{identity.handle}</bdi>
-      )}
-    </>
-  );
 }
 
 function localDate(value: string | null) {
@@ -183,6 +180,12 @@ function GrantForm({
       retained ?? (staff ? { recipient: 'account', handle: staff.recipient } : undefined),
       !!staff,
     );
+  // An untouched Staff handoff still resolves by immutable ID, including after an alias change.
+  const addressed =
+    staff && handle === staff.recipient && handle
+      ? (identity ?? page.identities.find((entry) => entry.id === handle))
+      : null;
+  const displayedHandle = addressed?.state === 'active' && addressed.handle ? '@' + addressed.handle : handle;
   const [groupRole, setGroupRole] = useState<'owner' | 'member'>(retained?.groupRole ?? 'member');
   const [startsAt, setStartsAt] = useState(retained?.startsAt ?? localDate(grant?.startsAt ?? null));
   const [endsAt, setEndsAt] = useState(retained?.endsAt ?? localDate(grant?.endsAt ?? null));
@@ -310,23 +313,6 @@ function GrantForm({
     setReview({ signature, advice, change });
   };
 
-  const reviewedSubject = currentReview?.change.subject;
-  const reviewedIdentity =
-    reviewedSubject?.kind === 'account' || reviewedSubject?.kind === 'organization'
-      ? identity?.id === reviewedSubject.id
-        ? identity
-        : page.identities.find((item) => item.id === reviewedSubject.id)
-      : undefined;
-  const recipientLabel = reviewedSubject ? subjectTitle(reviewedSubject, reviewedIdentity) : '';
-  const recipientKind =
-    reviewedSubject?.kind === 'organization'
-      ? m.access_organization_group()
-      : reviewedSubject?.kind === 'active_accounts'
-        ? m.access_active_accounts()
-        : m.access_account();
-  const recipientId =
-    reviewedSubject?.kind === 'account' || reviewedSubject?.kind === 'organization' ? reviewedSubject.id : null;
-
   return (
     <form
       noValidate
@@ -344,18 +330,18 @@ function GrantForm({
         >
           {grant ? m.access_edit_grant() : m.access_add_grant()}
         </h2>
+        {!currentReview && page.resource.type === 'library.collection' && (
+          <p className="text-sm font-medium">
+            <ResourceIdentity page={page} />
+          </p>
+        )}
       </header>
       {currentReview ? (
         <GrantReview
           page={page}
           grant={grant}
           change={currentReview.change}
-          recipientLabel={recipientLabel}
-          recipientHandle={
-            reviewedIdentity?.state === 'active' && reviewedIdentity.displayName ? reviewedIdentity.handle : null
-          }
-          recipientKind={recipientKind}
-          recipientId={recipientId}
+          recipient={identity}
           startsAt={startsAt}
           endsAt={endsAt}
           onBack={() => setReview(null)}
@@ -411,7 +397,7 @@ function GrantForm({
                         <Input
                           id="access-handle"
                           className="min-w-32 flex-1"
-                          value={handle}
+                          value={displayedHandle}
                           onChange={(event) => changeHandle(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
@@ -806,7 +792,7 @@ function ResourceAccessEditor({
               : state.phase === 'denied'
                 ? m.access_denied()
                 : null;
-  return (
+  const editor = (
     <AccessDeparture
       retainedDraft={(!page || state.busy) && drafts.changed}
       unresolved={state.page.status !== 'denied' && state.phase !== 'denied' && (!!state.pending || state.reconciling)}
@@ -1121,43 +1107,21 @@ function ResourceAccessEditor({
             >
               {removalReview && page ? (
                 <div className="space-y-3 [overflow-wrap:anywhere]">
-                  <div className="space-y-1">
-                    <p className="text-sm text-muted-foreground">{m.access_resource()}</p>
-                    <p className="font-semibold">{resourceName(page)}</p>
-                    <code className="select-all break-all text-xs">{page.resource.id}</code>
-                    <p className="text-sm">
-                      {m.access_acting_as({
-                        name: identityLabel(page.identities.find((item) => item.id === page.authority.accountId)),
-                      })}
-                    </p>
-                    <code className="block select-all break-all text-xs">{page.authority.accountId}</code>
-                    {page.authority.principalId && (
-                      <p className="text-sm">
-                        {m.access_delegated_by({
-                          name: identityLabel(page.identities.find((item) => item.id === page.authority.principalId)),
-                        })}
-                        <code className="block select-all break-all text-xs">{page.authority.principalId}</code>
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-1 border-t border-border pt-3">
-                    <p className="text-sm text-muted-foreground">{m.access_recipient()}</p>
-                    <p className="font-semibold">
-                      <SubjectName subject={removalReview.subject} page={page} />
-                    </p>
-                  </div>
-                  {removalReview.subject.kind !== 'active_accounts' && (
-                    <code className="block select-all break-all text-xs">{removalReview.subject.id}</code>
-                  )}
+                  <GrantIdentity page={page} subject={removalReview.subject} details={grantDetails(removalReview)} />
                   {removalReview.role === realmOwnerRole &&
                     removalReview.subject.kind === 'account' &&
                     removalReview.state === 'active' && (
                       <p className="text-sm font-medium">{m.rw_access_last_owner()}</p>
                     )}
-                  <GrantContents kind={removalReview.kind} role={removalReview.role} actions={removalReview.actions} />
-                  <p className="text-sm text-muted-foreground">{grantInterval(removalReview)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {m.access_identity_valid()} <code className="select-all break-all">{removalReview.valid}</code>
+                  <GrantContents
+                    exact={false}
+                    kind={removalReview.kind}
+                    role={removalReview.role}
+                    actions={removalReview.actions}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{grantState(removalReview.state)}</span> ·{' '}
+                    {grantInterval(removalReview)}
                   </p>
                 </div>
               ) : null}
@@ -1166,5 +1130,10 @@ function ResourceAccessEditor({
         );
       }}
     </AccessDeparture>
+  );
+  return (
+    <AccessCollection page={page} io={io}>
+      {editor}
+    </AccessCollection>
   );
 }

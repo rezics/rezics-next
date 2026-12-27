@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { ShelfSeek } from '../../src/library/shelf-contract.ts';
 import { createShelfActivityAscReader } from '../../src/library/shelf-page-activity-asc.ts';
@@ -30,9 +31,9 @@ beforeAll(async () => {
   db = await openGrowthDatabase();
   for (const row of rows)
     await db.admin.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,
         activity_at,finished_at,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-       VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,$9,$10,$3,$11,1,0)`,
+       VALUES(${storedProfilePinSql},$1,$2,$3,$4,1,$5,$6,$7,$8,$9,$10,$3,$11,1,0)`,
       [
         route,
         owner,

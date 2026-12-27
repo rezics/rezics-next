@@ -6,7 +6,7 @@ import { HOSTED_PAGE_LIMIT } from '../../src/content/hosted-chapters-limits.ts';
 import type { HostedChapterTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { HOSTED_PUBLICATION_STAGING_STEP_LIMIT } from '../../src/content/hosted-publication-staging-model.ts';
 import commitVersion from '../../src/content/hosted-version-commit.sql';
-import { readHostedDraftPointSnapshot } from '../../src/content/hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from '../../src/content/hosted-version-draft-write.ts';
 import readNode from '../../src/content/hosted-version-read-node.sql';
 import readOccurrence from '../../src/content/hosted-version-read-occurrence.sql';
 import { HOSTED_VERSION_RELEASE_CANDIDATE_PAGE_MAX } from '../../src/content/hosted-version-release-candidate-model.ts';
@@ -147,7 +147,7 @@ test('a growing serial keeps exact public releases and advances preparation in b
         hostedRelations,
       }),
     );
-    return { response: value, statements: capture.statements };
+    return { response: value };
   }
   const path = `/v1/hostedCatalogues/${f.catalogueId}`;
   const originalBody = fromPlainText('Opening');
@@ -356,7 +356,7 @@ test('a growing serial keeps exact public releases and advances preparation in b
 
   async function measureOutline(placementCount: number) {
     await grow(placementCount - 2);
-    const snapshot = await readHostedDraftPointSnapshot(native.pool, f.catalogueId, head);
+    const snapshot = await readHostedRevisionSnapshot(native.pool, f.catalogueId, head);
     expect(snapshot?.placementCount).toBe(BigInt(placementCount));
     expect(snapshot?.chapterCount).toBe(BigInt(draftChapters));
     await keepAuthorCurrent();
@@ -379,13 +379,8 @@ test('a growing serial keeps exact public releases and advances preparation in b
   ) {
     const observer = observeSql(growth.pool);
     try {
-      const { response, statements } = await measureHttp(operation, scale, request);
+      const { response } = await measureHttp(operation, scale, request);
       const records = observer.records;
-      expect(
-        statements.some((statement) =>
-          /(?:INSERT INTO|UPDATE) content\.hosted_(?:placement|append)\b/i.test(statement),
-        ),
-      ).toBe(false);
       const commits = records.filter((record) => record.statement === commitVersion.sql);
       expect(commits).toHaveLength(1);
       // The native commit binds node, occurrence and sibling-root deltas at $6 through $8.

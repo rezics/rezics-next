@@ -1,9 +1,10 @@
+import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
@@ -25,7 +26,10 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
   const router = useRouter();
   const options = { locale: locale as Locale };
   const label = m.board_discussion_search_label({}, options);
-  const scopeLabel = m.board_discussion_search_scope({}, options);
+  const scopeLabel = useIsMobile()
+    ? m.board_discussion_search_compact({}, options)
+    : m.board_discussion_search_scope({}, options);
+  const hint = m.board_discussion_search_hint({}, options);
   const visit = origin?.key;
   // The route supplies fresh callbacks on each render. Register once per admitted window.
   const latest = useRef({ origin, href, value });
@@ -41,6 +45,9 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
         label,
         scopeLabel,
         placeholder: label,
+        matchControl: (
+          <span className="min-w-0 flex-1 basis-40 px-2 text-sm text-muted-foreground wrap-anywhere">{hint}</span>
+        ),
         query: value.query ?? '',
         maxLength: discussionQueryLimit,
         onSubmit(query: string) {
@@ -50,7 +57,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
         },
       },
     };
-  }, [visit, router, label, scopeLabel, value.query]);
+  }, [visit, router, label, scopeLabel, hint, value.query]);
   const mounted = useRegisterHeaderSearchPreset(preset);
   const clear = href(mounted ? discussionFilters({ query: value.query }) : {});
   const listing = new URL(clear, 'https://rezics.invalid');
@@ -99,19 +106,17 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
       {questionsEnabled ? (
         <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
           <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
-          <NativeSelect
+          <ChoiceField
             id={`${id}-status`}
             name="questionStatus"
-            className="w-full max-w-full"
             defaultValue={value.questionStatus ?? ''}
-          >
-            <NativeSelectOption value="">{m.board_discussion_any_status({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="no-public-replies">
-              {m.board_question_no_public_replies({}, options)}
-            </NativeSelectOption>
-            <NativeSelectOption value="unaccepted">{m.board_question_unaccepted({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="answered">{m.board_question_answered({}, options)}</NativeSelectOption>
-          </NativeSelect>
+            items={[
+              { value: '', label: m.board_discussion_any_status({}, options) },
+              { value: 'no-public-replies', label: m.board_question_no_public_replies({}, options) },
+              { value: 'unaccepted', label: m.board_question_unaccepted({}, options) },
+              { value: 'answered', label: m.board_question_answered({}, options) },
+            ]}
+          />
         </Field>
       ) : value.questionStatus ? (
         <div className="flex min-h-9 min-w-0 items-center">

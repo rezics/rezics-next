@@ -187,7 +187,7 @@ test('a fandom can add a local Character relation while another reader has an em
           throw new Error('Missing scoped inverse probe');
         }),
       ]);
-      await runCommand(system.database.pool, { partition: partitionOf(route) }, async (tx) => {
+      await runCommand(system.database.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
         expect(await change(tx, publication, ranges)).toBeTrue();
         return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [target] } }] };
       });

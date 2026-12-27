@@ -1,13 +1,17 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { withBoundedReadOnlyTransaction, partitionReadClient } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { AuthenticationError, type AccessCheck, type AccountActor, type Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
@@ -71,30 +75,6 @@ const detailPath = `${path}/:id`;
 const providersPath = '/v1/footprintProviderTotals';
 const pageSize = 20;
 const nilId = '00000000-0000-0000-0000-000000000000';
-const params = t.Object({ id: subjectId }, closed);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) });
-const idResponse = t.Object({ id: subjectId }, closed);
-const readFailures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden'),
-  404: problemSchema('not_found'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-  ),
-};
-const writeFailures = {
-  ...readFailures,
-  409: problemSchema('conflict'),
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
-};
 
 function metadata(verb: string, write = false) {
   return {
@@ -181,9 +161,8 @@ function command<T>(
       clock: config.clock,
       deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: operation,
         key: idempotencyKeyOf(rawKey),
         digest: requestDigest(operation, actor, input),
@@ -227,6 +206,29 @@ async function validateProgressLink(
 }
 
 export function footprintRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const params = t.Object({ id: subjectId }, closed);
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) });
+  const idResponse = t.Object({ id: subjectId }, closed);
+  const readFailures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden'),
+    404: problemSchema('not_found'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+    ),
+  };
+  const writeFailures = {
+    ...readFailures,
+    409: problemSchema('conflict'),
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('idempotency_conflict'),
+  };
   return app
     .get(
       path,

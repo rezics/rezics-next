@@ -8,7 +8,7 @@ import { memoizedValue } from '../memoized.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
-import disclosure from './private-subject-disclosure.sql';
+import disclosure from './private-subject-query.ts';
 
 export type TermDetailWitness = {
   id: string;

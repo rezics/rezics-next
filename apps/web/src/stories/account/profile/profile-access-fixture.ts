@@ -1,5 +1,8 @@
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
-import { storyFollowPoint } from '../../../kernel/fake/follow-point';
+import { resolveView, type PresentationProfile } from '@rezics/composition';
+import platformProfile from '@rezics/composition/profiles/platform.json';
+import { storyAccountId } from '../../../kernel/fake/identities';
+import { storyFollowIsPublic, storyFollowPoint } from '../../../kernel/fake/follow-point';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import recording from '../../../kernel/recorded/accounts.json';
 import { profilePage } from './fixtures';
@@ -10,7 +13,15 @@ export const profileReviewer = '0192f3a0-6c1e-7b2a-9d4e-000000000812';
 /** The same public page with independent native advice, lifecycle review and erasure decisions. */
 export function installProfileAccessFixture(
   role: 'owner' | 'reviewer' | 'visitor' | 'linked',
-  failFollowReadback = false,
+  {
+    failFollowReadback = false,
+    collections = true,
+    withdrawnCollections,
+  }: {
+    failFollowReadback?: boolean;
+    collections?: boolean;
+    withdrawnCollections?: { named: boolean; continued: boolean };
+  } = {},
 ) {
   // Give the linked Subject a valid UUID distinct from both accounts for the owner visibility read.
   const subject = { id: '0192f3a0-6c1e-7b2a-8002-000000000013', label: 'Mira Okabe', type: 'schema:Person' };
@@ -38,12 +49,51 @@ export function installProfileAccessFixture(
     const request = new Request(input, init);
     const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return original(input, init);
+    if (withdrawnCollections && pathname === `/v1/accounts/${profileOwner}/collections`) {
+      withdrawnCollections.continued = true;
+      return Response.json({ collections: [], next: null });
+    }
     if (request.method === 'POST' && pathname === '/v1/pages:read') {
       const { target } = (await request.clone().json()) as { target?: { account?: string; view?: string } };
+      if (withdrawnCollections && target?.account === identity.handle) {
+        if (request.headers.has('authorization')) return new Response(null, { status: 403 });
+        if (target.view === 'collections') {
+          // The shipped list has no identity read. The overview decides whether this view is public.
+          withdrawnCollections.named = true;
+          const { document } = resolveView(
+            platformProfile as unknown as PresentationProfile,
+            { type: subject.type },
+            'collections',
+          )!;
+          return Response.json({
+            ...page,
+            account: profileOwner,
+            document,
+            reads: { r0: { status: 200, body: { collections: [], next: null } } },
+          });
+        }
+      }
       if (target?.account === identity.handle && !target.view) return Response.json({ ...page, account: profileOwner });
     }
     if (request.method === 'GET' && pathname === '/v1/accounts' && searchParams.get('ids') === profileOwner)
       return Response.json({ accounts: [identity], next: null });
+    if (role === 'linked' && request.method === 'GET' && !request.headers.has('authorization')) {
+      const reader = { id: profileReviewer, kind: 'actor', handle: 'rowan', state: 'active' };
+      if (pathname === '/v1/accounts' && searchParams.get('ids') === profileReviewer)
+        return Response.json({ accounts: [reader], next: null });
+      if (pathname === '/v1/accounts' && searchParams.get('handle') === reader.handle)
+        return Response.json({ accounts: [{ ...reader, publicViews: { collections } }], next: null });
+      if (pathname === '/v1/publicFollowRecords' && searchParams.get('accountId') === profileReviewer) {
+        if (!collections) return Response.json({ code: 'not_found' }, { status: 404 });
+        return Response.json({
+          entries:
+            visit.following && storyFollowIsPublic(visit, subject.id)
+              ? [{ target: { resourceKind: 'subject', resourceId: subject.id, title: subject.label } }]
+              : [],
+          next: null,
+        });
+      }
+    }
     if (request.headers.get('authorization') === 'Bearer recorded-story-token') {
       const attribution = { id: identity.id, kind: 'actor', displayName: identity.displayName };
       if (
@@ -91,7 +141,7 @@ export function installProfileAccessFixture(
         const resource = { type: 'access.account', id: profileOwner };
         if (JSON.stringify(body) === JSON.stringify({ resources: [resource] })) {
           const viewerActions =
-            role === 'owner'
+            role === 'owner' || (role === 'linked' && storyAccountId() === profileOwner)
               ? [
                   { action: 'account:read', operations: ['account.read_preferences'] },
                   {

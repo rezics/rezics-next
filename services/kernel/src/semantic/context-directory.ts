@@ -226,11 +226,10 @@ function prefixEnd(prefix: string): string {
 }
 
 export const CONTEXT_DIRECTORY_CHANGED = 'com.rezics.semantic.context-directory.changed.v1';
-const directoryBasis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-semantic-context-directory',
-  requestedBy: null,
-};
+const directoryIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-semantic-context-directory', requestedBy: null },
+} as const;
 
 type SourceContext = {
   route: number;
@@ -256,7 +255,7 @@ export async function stepContextDirectory(
   if (!Number.isInteger(home) || home < 0 || home > 4095) throw new RangeError('Invalid Context directory home');
   const port = accessPort ?? contextAccess();
   const source = (
-    await runCommand(pool, { partition: home, clock }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: home, clock }, async (tx) => {
       const owner = await readPartition(tx, home);
       if (!owner || owner.writeState !== 'active') throw new ContextDirectoryPreparingError();
       const progress = (
@@ -329,7 +328,7 @@ export async function stepContextDirectory(
       row.roles = row.roles.filter((role) => !fenced.has(role.account_id));
     }
   }
-  const options = { partition: 0, clientId: directoryBasis.clientId, clock };
+  const options = { partition: 0, clientId: directoryIdentity.basis.clientId, clock };
   await runSemanticCopyCommand(pool, options, async (tx, transactionId) => {
     for (const row of source.rows) {
       const old = (
@@ -375,7 +374,11 @@ export async function stepContextDirectory(
     return { value: null, events: [{ type: CONTEXT_DIRECTORY_CHANGED, data: {} }] };
   });
   // A nonempty page can acquire retained custody between capture and acknowledgement.
-  const ackOptions = { partition: home, clock, ...(source.rows.length && { basis: directoryBasis }) };
+  const ackOptions = {
+    partition: home,
+    clock,
+    ...(source.rows.length ? directoryIdentity : { maintenance: true as const }),
+  };
   return (
     await runCommand(pool, ackOptions, async (tx) => {
       const owner = await readPartition(tx, home);
@@ -538,7 +541,7 @@ async function nextDirectoryHome(
   if (repair) {
     const route = routeOf(repair.id)!;
     const home = partitionOf(route);
-    await runCommand(pool, { partition: home, clock, basis: directoryBasis }, async (tx) => {
+    await runCommand(pool, { partition: home, clock, ...directoryIdentity }, async (tx) => {
       const native = (
         await tx.query<{ erasure_key: string }>(
           'SELECT erasure_key::text FROM semantic.context WHERE route=$1 AND context_id=$2',

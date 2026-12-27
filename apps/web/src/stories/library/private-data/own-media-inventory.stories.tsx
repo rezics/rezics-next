@@ -35,8 +35,9 @@ type Story = StoryObj<typeof meta>;
 const viewer = '01a1a3b1-b7d4-7736-9cd2-2200583c3cf5';
 const thread = threadRecording.thread.id;
 const mediaIds = [
-  '01a1a3b1-b7d4-7738-9f8b-2200fe3e8395',
-  '01a1a3b1-b7d4-7739-a334-220004d0d2e0',
+  // Storybook serves the flying machine and lighthouse lens at their own webp-320 destinations.
+  '0193c100-0005-7000-8000-000000000001',
+  '0193d000-0000-7000-8000-000000002004',
   '01a1a3b1-b7d4-773a-bc22-2200fba1b4d3',
   '01a1a3b1-b7d4-773b-a186-22003cb5a32c',
   '01a1a3b1-b7d4-773c-9a26-2200b24b839c',
@@ -55,7 +56,7 @@ function entry(
     declaredMediaType: options.longType ? 'image/vnd.example.very-long-declared-media-kind' : 'image/png',
     actualMediaType: null,
     declaredByteCount: 14832,
-    actualByteCount: state === 'available' ? 14832 : null,
+    actualByteCount: state === 'uploaded' || state === 'available' ? 14832 : null,
     createdAt: '2026-10-01T00:00:00.000Z',
     claimedAt: state === 'available' ? '2026-10-02T12:30:00.000Z' : null,
     collectionPending: false,
@@ -226,8 +227,34 @@ function BrowseInventory() {
 
 export const BrowseUploads: Story = {
   render: () => <BrowseInventory />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The first two uploads belong to the same thread. Check each image in the removal confirmation. Keep the flying machine and find the lighthouse lens. Cancel to return to that upload.',
+      },
+    },
+  },
+};
+
+export const CheckBeforeRemoval: Story = {
+  ...BrowseUploads,
+  tags: ['!dev'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const uploads = within(await canvas.findByRole('list', { name: m.own_media_heading() }));
+    const inspect = async (row: HTMLElement, id: string) => {
+      const file = within(row);
+      await userEvent.click(file.getByRole('button', { name: m.own_media_remove() }));
+      await expect(row.querySelector('img')).toBeNull();
+      await userEvent.click(file.getByRole('button', { name: m.own_media_preview_image() }));
+      const image = await file.findByRole('img', { name: (name) => name.includes(shortenIdentifier(id)) });
+      await expect(image).toHaveAttribute('src', '/media/' + id + '/webp-320');
+    };
+    const first = uploads.getAllByRole('listitem')[0]!;
+    await userEvent.click(within(first).getByRole('button'));
+    await inspect(first, mediaIds[0]!);
+    await userEvent.keyboard('{Escape}');
     const short = shortenIdentifier(mediaIds[1]!);
     const destination = await canvas.findByRole('link', { name: m.own_media_container_thread() + ' · ' + short });
     destination.focus();
@@ -244,6 +271,12 @@ export const BrowseUploads: Story = {
       'href',
       '/media/' + mediaIds[1] + '/original',
     );
+    const second = original.closest('li')!;
+    await inspect(second, mediaIds[1]!);
+    const file = within(second);
+    await userEvent.click(file.getByRole('button', { name: m.own_media_cancel() }));
+    await expect(file.getByRole('button', { name: m.own_media_remove() })).toHaveFocus();
+    await expect(second.querySelector('img')).toBeNull();
   },
 };
 
@@ -262,7 +295,7 @@ export const MixedLifecycle: Story = {
         'ready',
         page([
           entry(mediaIds[0]!, 'reserved'),
-          { ...entry(mediaIds[1]!, 'uploaded'), purpose: 'knowledge-image' },
+          { ...entry(mediaIds[1]!, 'uploaded'), purpose: 'knowledge-image', container: null },
           entry(mediaIds[2]!, 'available'),
           entry(mediaIds[3]!, 'rejected'),
           entry(mediaIds[4]!, 'erased'),
@@ -281,14 +314,14 @@ export const MixedLifecycle: Story = {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     await expect(ready.getByRole('link', { name: m.own_media_open_original() })).toBeVisible();
-    await userEvent.click(ready.getByRole('button', { name: m.own_media_remove() }));
-    const cancel = ready.getByRole('button', { name: m.own_media_cancel() });
-    await expect(cancel).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(ready.getByRole('button', { name: m.own_media_remove() })).toHaveFocus();
     await userEvent.click(processing.getByRole('button'));
     expect(ready.queryByRole('link', { name: m.own_media_open_original() })).toBeNull();
-    expect(processing.getByText(m.own_media_processing_note())).toBeVisible();
+    await expect(processing.queryByRole('link')).toBeNull();
+    await expect(rows[1]).toHaveTextContent(m.editor_retry_upload());
+    await expect(processing.queryByRole('button', { name: m.editor_retry_upload() })).toBeNull();
+    await expect(
+      processing.getByText(m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() })),
+    ).toBeVisible();
   },
 };
 
@@ -304,6 +337,9 @@ export const WithheldAndLongText: Story = {
     await userEvent.click(await canvas.findByRole('button'));
     expect(canvas.getByText(/image\/vnd\.example/)).toBeVisible();
     expect(canvas.queryByRole('link')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.own_media_remove() }));
+    await expect(canvas.getByText(m.own_media_preview_unavailable())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.own_media_preview_image() })).toBeNull();
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };
@@ -313,8 +349,9 @@ export const UnknownRemovalKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const ready = await canvas.findByRole('button', {
-      name: (name) => name.includes(shortenIdentifier(mediaIds[2]!)) && name.includes(m.own_media_state_available()),
+      name: (name) => name.includes(m.own_media_kind_post_image()) && name.includes(m.own_media_state_available()),
     });
+    await expect(ready).not.toHaveTextContent(shortenIdentifier(mediaIds[2]!));
     await userEvent.tab();
     await expect(ready).toHaveFocus();
     await userEvent.keyboard('{Enter}');

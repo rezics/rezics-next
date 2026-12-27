@@ -1,23 +1,12 @@
+import { pickText } from '@rezics/composition';
+import { bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { PUBLIC_RATING_SCALE } from '../ratings/question-contract';
 
-export function readerStateText(state: string, locale: string) {
-  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  switch (state) {
-    case 'planned':
-      return m.library_state_planned({}, options);
-    case 'in_progress':
-      return m.library_state_in_progress({}, options);
-    case 'completed':
-      return m.library_state_completed({}, options);
-    case 'paused':
-      return m.library_state_paused({}, options);
-    case 'dropped':
-      return m.library_state_dropped({}, options);
-    default:
-      return null;
-  }
+export function readerStateText(type: string, state: string, locale: string) {
+  const labels = bundledLibraryStateLabels(type, state);
+  return labels ? pickText(labels, locale).text : null;
 }
 
 /** score is on the public display scale, not the stored vote units. */

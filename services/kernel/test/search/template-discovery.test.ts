@@ -17,7 +17,7 @@ test('template population follows the public selection and repeats native eligib
   const changed = { type: 'com.rezics.template.changed.v1', subject: id, data: { templateId: id } };
   try {
     configureTestReceiptKeys(pool);
-    await runCommand(pool, { partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition }, async (tx) => {
       await tx.query(
         `INSERT INTO access.account(route,account_id,kind,state,authn_fenced,transaction_id)
          VALUES ($1,$2,'actor','active',false,$2)`,
@@ -88,7 +88,7 @@ test('template population follows the public selection and repeats native eligib
     expect((await producer.read(partition, [id])).records).toEqual([]);
     await pool.query('UPDATE access.account SET authn_fenced=false WHERE route=$1 AND account_id=$2', [route, author]);
 
-    await runCommand(pool, { partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition }, async (tx) => {
       await tx.query('UPDATE templates.creation_template SET published=2 WHERE route=$1 AND id=$2', [route, id]);
       return { value: null, events: [changed] };
     });

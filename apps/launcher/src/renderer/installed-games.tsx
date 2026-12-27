@@ -3,16 +3,14 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { ArrowDownWideNarrow, BookOpen, Box, Ellipsis, Heart, LayoutGrid, List, Search } from 'lucide-react';
+import { ArrowDownWideNarrow, BookOpen, Box, Heart, LayoutGrid, List, Search } from 'lucide-react';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from '@rezics/ui/shadcn/dropdown-menu';
+import { GameMenu } from './game-menu';
 import { GameArt } from './library-covers';
 import {
   byKind,
@@ -35,9 +33,9 @@ export function GameIcon({ instance }: { instance: Instance }) {
 
 export function instanceMetadata(instance: Instance, includeSource = true) {
   if (instance.openSource) return ['Open-source game', instance.openSource.version];
-  const labels = bundledInstancePresentation(instance)?.metadata(instance) ?? [
-    instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',
-  ];
+  const labels = bundledInstancePresentation(instance)
+    ?.metadata(instance)
+    .filter((value) => value !== false) ?? [instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game'];
   const source = instance.installSource;
   return includeSource && source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
 }
@@ -338,54 +336,28 @@ const GameTile = memo(function GameTile({
   const collection = library?.current;
   return (
     <li className="game-tile" aria-posinset={position} aria-setsize={total}>
-      <button
-        className="game-card"
-        id={'installed-' + instance.id}
-        title={label}
-        onClick={() => open(instance)}
-        onContextMenu={(event) => {
-          if (library) {
-            event.preventDefault();
-            library.setDialog({ type: 'manage', game: instance });
-          }
-        }}
-      >
-        <span className="game-symbol">
-          <GameArt game={instance} compact={compact} deferred={deferred} />
-        </span>
-        <span className="game-description">
-          <strong>{instance.name}</strong>
-          {edition && <small className="installation-id">{edition}</small>}
-          <MetaLine
-            className="muted"
-            items={readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance, !edition)}
-          />
-          {playing && <span className="playing-mark">Playing</span>}
-        </span>
-      </button>
-      {library && (
-        <div className="tile-actions">
-          <Button
-            className="favorite-game"
-            size="icon-xs"
-            variant="ghost"
-            aria-pressed={favorite}
-            title={favorite ? 'Unfavorite across workspaces' : 'Favorite across workspaces'}
-            aria-label={(favorite ? 'Unfavorite ' : 'Favorite ') + label}
-            disabled={library.locked}
-            onClick={() => library.membership('favorites', instance, !favorite)}
-          >
-            <Heart fill={favorite ? 'currentColor' : 'none'} />
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button size="icon-xs" variant="ghost" aria-label={'Options for ' + label} title="Game options" />
-              }
+      <GameMenu
+        game={instance}
+        label={label}
+        favorite={
+          library && (
+            <Button
+              className="favorite-game"
+              size="icon-xs"
+              variant="ghost"
+              aria-pressed={favorite}
+              title={favorite ? 'Unfavorite across workspaces' : 'Favorite across workspaces'}
+              aria-label={(favorite ? 'Unfavorite ' : 'Favorite ') + label}
+              disabled={library.locked}
+              onClick={() => library.membership('favorites', instance, !favorite)}
             >
-              <Ellipsis />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
+              <Heart fill={favorite ? 'currentColor' : 'none'} />
+            </Button>
+          )
+        }
+        actions={
+          library && (
+            <>
               {renderActions?.(instance)}
               {renderActions && <DropdownMenuSeparator />}
               <DropdownMenuGroup>
@@ -403,10 +375,25 @@ const GameTile = memo(function GameTile({
                   </DropdownMenuItem>
                 )}
               </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      )}
+            </>
+          )
+        }
+      >
+        <button className="game-card" id={'installed-' + instance.id} title={label} onClick={() => open(instance)}>
+          <span className="game-symbol">
+            <GameArt game={instance} compact={compact} deferred={deferred} />
+          </span>
+          <span className="game-description">
+            <strong>{instance.name}</strong>
+            {edition && <small className="installation-id">{edition}</small>}
+            <MetaLine
+              className="muted"
+              items={readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance, !edition)}
+            />
+            {playing && <span className="playing-mark">Playing</span>}
+          </span>
+        </button>
+      </GameMenu>
     </li>
   );
 });

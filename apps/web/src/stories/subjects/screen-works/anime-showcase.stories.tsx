@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { View } from '@rezics/composition';
@@ -24,13 +25,12 @@ import {
   filmClips,
   filmStills,
 } from '../../../kernel/fixtures/anime-showcase';
-import { selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
+import { failNextChecklistPage, selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
 import { screenEpisodeSubjectHref } from '../../../features/catalogue/screen-episode-reader/navigation';
 import { subjectVisitReturn, summaryReadingReturn } from '../../../features/pages/subject-visit-navigation';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
@@ -45,6 +45,7 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
   };
   const hrefs = { subjectHref, visitReturn: subjectVisitReturn };
   const season = animeSeasons[entry === 'sparse-season' ? 2 : 0]!;
+  if (entry === 'season' && view === 'contents') return subjectViewHref(identity(season.id), locale, view, query);
   const membership = season.statements['schema:isPartOf']![0]!;
   const seasonPath = screenEpisodeSubjectHref(
     { id: season.id, membershipId: membership.id },
@@ -282,7 +283,7 @@ export const SynopsisLanguages: Story = {
       [animeSynopsisChoices[0]!, otherEnglish, 'On the last train home'],
       [animeSynopsisChoices[1]!, names.of('ja')!, '海辺の天文台'],
     ] as const) {
-      await selectSharedOption(choice, label);
+      await chooseSelectOptionByName(choice, label);
       await waitFor(() => {
         expect(choice).toHaveTextContent(label);
         expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent(excerpt);
@@ -388,8 +389,10 @@ export const FilmInteractions: Story = {
     });
     const preview = within(gallery);
     const pick = preview.getByRole('combobox', { name: m.subject_gallery_choose() });
-    await expect(within(pick).getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
-    await userEvent.selectOptions(pick, filmClips[0]!.title);
+    await userEvent.click(pick);
+    const list = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
+    await expect(list.getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
+    await userEvent.click(list.getByRole('option', { name: filmClips[0]!.title }));
     await expect(
       await preview.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
@@ -405,8 +408,8 @@ export const FilmInteractions: Story = {
       );
     });
     const selection = await page.findByRole('combobox', { name: m.subject_gallery_choose() });
-    await expect(selection).toHaveDisplayValue(filmClips[0]!.title);
-    await userEvent.selectOptions(selection, filmStills[0]!.title);
+    await expect(selection).toHaveTextContent(filmClips[0]!.title);
+    await chooseSelectOptionByName(selection, filmStills[0]!.title);
     const artwork = await waitFor(() => {
       const button = page.getByRole('button', { name: m.subject_artwork_reveal() });
       expect(button).toBeEnabled();
@@ -414,7 +417,7 @@ export const FilmInteractions: Story = {
     });
     await userEvent.click(artwork);
     await expect(await page.findByRole('img', { name: new RegExp(filmStills[0]!.title, 'i') })).toBeVisible();
-    await userEvent.selectOptions(
+    await chooseSelectOptionByName(
       page.getByRole('combobox', { name: m.subject_gallery_choose() }),
       filmClips[0]!.title,
     );
@@ -536,6 +539,50 @@ export const Characters: Story = { render: () => <AnimeStory view="characters" /
 export const Credits: Story = { render: () => <AnimeStory view="credits" /> };
 export const Relations: Story = { render: () => <AnimeStory view="relations" /> };
 export const Reviews: Story = { render: () => <AnimeStory view="reviews" /> };
+export const ReviewScoreRanges: Story = {
+  name: 'Interaction · inspect scores and read matching reviews',
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: () => <AnimeStory view="reviews" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const band = (upper: number) => canvasElement.querySelector<HTMLAnchorElement>(`[data-star-band="${upper}"]`)!;
+    const summary = () => canvasElement.querySelector<HTMLElement>('[data-slot="score-ranges"] summary')!;
+    const jump = { name: m.work_read_reviews() };
+    await page.findByRole('button', jump, { timeout: 15_000 });
+    await expect(await page.findByText('Showing 1–6 of 7 reviews')).toBeVisible();
+    await waitFor(() => expect(band(9)).toHaveAccessibleName(/8\.5–9.*860.*71%/));
+    await toggleSubjectDisclosure(summary(), true);
+    const table = within(page.getByRole('table', { name: m.work_rating_ranges() }));
+    const row = (range: string) => within(table.getByText(range).closest('tr')!);
+    await expect(row('0–1').getByText('0 × 0')).toBeVisible();
+    await expect(row('0–1').getByText('0.5 × 0')).toBeVisible();
+    await expect(row('0–1').getByText('1 × 0')).toBeVisible();
+    await expect(row('8.5–9').getByText('8.5 × 700')).toBeVisible();
+    await expect(row('8.5–9').getByText('9 × 160')).toBeVisible();
+    await expect(row('9.5–10').getByText('43')).toBeVisible();
+    await expect(row('9.5–10').getByText('10 × 13')).toBeVisible();
+    await toggleSubjectDisclosure(summary(), false);
+
+    await userEvent.click(band(1));
+    await expect(await page.findByText(m.search_no_results())).toBeVisible();
+    await expect(page.queryByRole('button', jump)).toBeNull();
+    await expect(band(1)).toHaveAccessibleName(/0–1.*Clear score range/);
+    await userEvent.click(band(1));
+    await page.findByText('Showing 1–6 of 7 reviews');
+    await userEvent.click(band(9));
+    await expect(await page.findByText(m.work_reviews_citing({ range: '8.5–9' }))).toBeVisible();
+    await expect(await page.findByText('2 reviews')).toBeVisible();
+    await expect(page.getByText('1,203 ratings')).toBeVisible();
+    await expect(summary()).toHaveTextContent('8.5–9 · 860 ratings');
+    const scores = canvasElement.querySelectorAll('[data-slot="subject-review"] [data-slot="review-score"]');
+    await expect(scores).toHaveLength(2);
+    await expect(scores[0]).toHaveTextContent('8.5 / 10');
+    await expect(scores[1]).toHaveTextContent('9 / 10');
+    await userEvent.click(page.getByRole('button', jump));
+    await expect(page.getByRole('link', { name: 'The music between the conversations' })).toHaveFocus();
+  },
+};
 export const Discussion: Story = { render: () => <AnimeStory view="discussion" /> };
 export const Lists: Story = { render: () => <AnimeStory view="lists" /> };
 export const Details: Story = { render: () => <AnimeStory view="details" /> };
@@ -591,6 +638,34 @@ export const PublicEpisodeReturn: Story = {
   },
 };
 export const Season: Story = { render: () => <AnimeStory entry="season" /> };
+export const SeasonContents: Story = {
+  name: 'Season contents · episodes',
+  render: () => <AnimeStory entry="season" view="contents" member={false} />,
+};
+export const SeasonEpisodePositions: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <AnimeStory entry="season" view="contents" member={false} scenario="mixed-episode-positions" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const numbered = (position: string) =>
+      m.screen_episode_reader_numbered({ kind: m.screen_episode_reader_episode(), position });
+    async function card(index: number) {
+      const name = animeSummary(animeEpisodes[index]!.id, getLocale()).label.value;
+      const link = await page.findByRole('link', { name, exact: true }, { timeout: 15000 });
+      return link.closest<HTMLElement>('[data-statement]')!;
+    }
+    await expect(within(await card(1)).getByText(numbered('2'))).toBeVisible();
+    canvasElement.querySelector<HTMLAnchorElement>('a[rel="next"]')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(await card(12)).getByText(numbered('13'))).toBeVisible();
+    for (const index of [13, 14]) {
+      const name = animeSummary(animeEpisodes[index]!.id, getLocale()).label.value;
+      await expect((await card(index)).innerText.trim()).toBe(name);
+    }
+    await expect(within(await card(15)).getByText('SP 1')).toBeVisible();
+    await expect(within(await card(16)).getByText(numbered('28'))).toBeVisible();
+  },
+};
 export const Episode: Story = { render: () => <AnimeStory entry="episode" /> };
 export const LaterEpisodeWindow: Story = { name: 'Later episodes', render: () => <AnimeStory entry="later-window" /> };
 export const SparseSeason: Story = {
@@ -704,15 +779,79 @@ export const SeasonFinale: Story = {
     await expect(await page.findByRole('checkbox', finale)).toBeChecked();
   },
 };
+
+const pageFailure = (number: number) =>
+  m.library_progress_episode_page_failed({ number: new Intl.NumberFormat(getLocale()).format(number) });
+
 export const EpisodePageRecovery: Story = {
   render: () => <AnimeStory entry="progress" scenario="episode-page-recovery" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
     await userEvent.click(await page.findByText(m.library_progress_episodes_heading()));
     await userEvent.click((await page.findAllByRole('button', { name: m.search_window_next() }))[0]!);
-    await expect(await page.findByText(m.library_progress_episode_page_failed())).toBeVisible();
+    await expect(await page.findByText(pageFailure(2))).toBeVisible();
     await expect(
       page.getByRole('checkbox', { name: new RegExp(animeSummary(animeEpisodes[0]!.id, getLocale()).label.value) }),
+    ).toBeChecked();
+  },
+};
+
+export const EarlierEpisodePage = {
+  name: 'Episode checklist · first page unavailable from page three',
+  render: () => <AnimeStory entry="progress" scenario="checklist-pages" />,
+  async play({ canvas, userEvent }) {
+    await userEvent.click(await canvas.findByText(m.library_progress_episodes_heading()));
+    const next = { name: m.search_window_next() };
+    await userEvent.click(await canvas.findByRole('button', next));
+    await canvas.findByRole('button', { name: m.library_window_previous() });
+    await userEvent.click(await canvas.findByRole('button', next));
+    const first = await canvas.findByRole('button', { name: m.library_window_first() });
+    failNextChecklistPage(503);
+    first.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(pageFailure(1))).toBeVisible();
+    await expect(canvas.getByText(m.search_window_current({ number: '3' }))).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_progress_retry() })).toHaveAccessibleDescription(
+      pageFailure(1),
+    );
+    await expect(canvas.getByRole('button', { name: m.library_window_previous() })).toBeEnabled();
+    await expect(canvas.getByRole('button', next)).toBeEnabled();
+  },
+} satisfies Story;
+
+export const EarlierEpisodeAlternatives: Story = {
+  tags: ['!dev', 'interaction'],
+  render: EarlierEpisodePage.render,
+  async play(context) {
+    await EarlierEpisodePage.play(context);
+    const { canvas, userEvent } = context;
+    const previous = { name: m.library_window_previous() };
+    const next = { name: m.search_window_next() };
+    const retry = { name: m.library_progress_retry() };
+    failNextChecklistPage(503);
+    await userEvent.click(canvas.getByRole('button', previous));
+    await expect(await canvas.findByText(pageFailure(2))).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', next));
+    const finale = animeSummary(animeEpisodes[21]!.id, getLocale()).label.value;
+    await expect(await canvas.findByText(finale)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', previous));
+    await canvas.findByRole('button', next);
+
+    failNextChecklistPage(409);
+    await userEvent.click(canvas.getByRole('button', previous));
+    await expect(await canvas.findByText(m.library_progress_episode_page_expired())).toBeVisible();
+    await expect(canvas.queryByRole('button', previous)).toBeNull();
+    await expect(canvas.queryByRole('button', next)).toBeNull();
+    failNextChecklistPage(503);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_first() }));
+    await expect(await canvas.findByText(pageFailure(1))).toBeVisible();
+    await expect(canvas.queryByRole('button', previous)).toBeNull();
+    await expect(canvas.queryByRole('button', next)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', retry));
+    await expect(
+      await canvas.findByRole('checkbox', {
+        name: new RegExp(animeSummary(animeEpisodes[0]!.id, getLocale()).label.value),
+      }),
     ).toBeChecked();
   },
 };

@@ -18,7 +18,7 @@ class UnchangedAssociation extends Error {}
 function openingChange(event: CloudEvent) {
   if (event.type !== visibility || !Value.Check(HOSTED_CHAPTER_EVENTS[visibility], event.data))
     throw new TypeError('Invalid manuscript visibility event');
-  const { catalogueId, revisionId, visibility: state } = event.data;
+  const { catalogueId, revisionId, previousPublishedRevisionId, visibility: state } = event.data;
   const route = routeOf(catalogueId);
   const source = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
   const epoch = Number(source?.[2]);
@@ -26,6 +26,9 @@ function openingChange(event: CloudEvent) {
   if (
     route === null ||
     routeOf(revisionId) !== route ||
+    (previousPublishedRevisionId !== null && routeOf(previousPublishedRevisionId) !== route) ||
+    previousPublishedRevisionId === revisionId ||
+    (state === 'draft' && previousPublishedRevisionId === null) ||
     event.subject !== catalogueId ||
     !source ||
     Number(source[1]) !== partitionOf(route) ||
@@ -36,22 +39,37 @@ function openingChange(event: CloudEvent) {
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(event.id)
   )
     throw new TypeError('Invalid manuscript visibility source');
-  return { route, catalogueId, revisionId, active: state === 'published', epoch, position: position.toString() };
+  return {
+    route,
+    catalogueId,
+    revisionId,
+    previousPublishedRevisionId,
+    active: state === 'published',
+    epoch,
+    position: position.toString(),
+  };
 }
 
-/** Both visibility decisions copy the prior opening's references. Reading the
- * event revision, even for withdrawal, avoids indexing a later private edit. */
+/** Touch both sides of a switch. A withdrawal may copy a pending private
+ * edit, so only the previously published opening can name its Subjects. */
 async function openingSubjects(pool: Pool, change: ReturnType<typeof openingChange>) {
   return withConnection(pool, async (client) => {
     const home = await readPartition(client, partitionOf(change.route));
     if (!home || home.writeState === 'moved') throw new Error('Manuscript home is unavailable');
-    const row = await openingSql.run(client, {
+    const revisionIds = change.active ? [change.revisionId] : [];
+    if (change.previousPublishedRevisionId) revisionIds.push(change.previousPublishedRevisionId);
+    const rows = await openingSql.run(client, {
       route: change.route,
       catalogue_id: change.catalogueId,
-      revision_id: change.revisionId,
+      revision_ids: revisionIds,
     });
-    if (!row || row.subject_ids.length > 128) throw new Error('Invalid manuscript opening revision');
-    return row.subject_ids;
+    if (rows.length !== revisionIds.length || rows.some((row) => row.subject_ids.length > 128))
+      throw new Error('Invalid manuscript opening revision');
+    const published = rows.find((row) => row.revision_id === change.revisionId);
+    return {
+      affected: [...new Set(rows.flatMap((row) => row.subject_ids))].sort(),
+      active: new Set(published?.subject_ids),
+    };
   });
 }
 
@@ -64,7 +82,8 @@ export function createHostedCatalogueSubjectEffect(pool: Pool): Effect {
     async run(event) {
       const change = openingChange(event);
       const groups = new Map<number, Map<number, string[]>>();
-      for (const subjectId of [...new Set(await openingSubjects(pool, change))].sort()) {
+      const { affected, active } = await openingSubjects(pool, change);
+      for (const subjectId of affected) {
         if (subjectId === null) throw new TypeError('Missing manuscript Subject');
         const route = routeOf(subjectId);
         if (route === null) throw new TypeError('Invalid manuscript Subject');
@@ -78,43 +97,46 @@ export function createHostedCatalogueSubjectEffect(pool: Pool): Effect {
       const digest = createHash('sha256').update(JSON.stringify(change)).digest();
       for (const [partition, group] of groups) {
         const receipt = {
-          actorAccountId: projector,
           kind: 'content.hosted-catalogue-subject.project',
           key: `${event.id}:${partition}`,
           digest,
         };
         try {
-          await runCommand(pool, { partition, receipt }, async (tx) => {
-            const written: string[] = [];
-            for (const [route, subjectIds] of group) {
-              const rows = await upsertSql.run(tx, {
-                route,
-                catalogue_id: change.catalogueId,
-                active: change.active,
-                source_epoch: change.epoch,
-                source_position: change.position,
-                subject_ids: subjectIds,
-              });
-              for (const row of rows) {
-                if (!row.subject_id) throw new Error('Missing projected Subject identity');
-                written.push(row.subject_id);
+          await runCommand(
+            pool,
+            { maintenance: true, principal: { kind: 'account', id: projector }, partition, receipt },
+            async (tx) => {
+              const written: string[] = [];
+              for (const [route, subjectIds] of group) {
+                const rows = await upsertSql.run(tx, {
+                  route,
+                  catalogue_id: change.catalogueId,
+                  active: subjectIds.map((id) => active.has(id)),
+                  source_epoch: change.epoch,
+                  source_position: change.position,
+                  subject_ids: subjectIds,
+                });
+                for (const row of rows) {
+                  if (!row.subject_id) throw new Error('Missing projected Subject identity');
+                  written.push(row.subject_id);
+                }
               }
-            }
-            if (!written.length) throw new UnchangedAssociation();
-            return {
-              value: null,
-              events: written.map((subjectId) => ({
-                type: 'com.rezics.content.hosted-catalogue-subject.projected.v1',
-                subject: subjectId,
-                data: {
-                  subjectId,
-                  catalogueId: change.catalogueId,
-                  sourceEpoch: change.epoch,
-                  sourcePosition: change.position,
-                },
-              })),
-            };
-          });
+              if (!written.length) throw new UnchangedAssociation();
+              return {
+                value: null,
+                events: written.map((subjectId) => ({
+                  type: 'com.rezics.content.hosted-catalogue-subject.projected.v1',
+                  subject: subjectId,
+                  data: {
+                    subjectId,
+                    catalogueId: change.catalogueId,
+                    sourceEpoch: change.epoch,
+                    sourcePosition: change.position,
+                  },
+                })),
+              };
+            },
+          );
         } catch (error) {
           if (!(error instanceof UnchangedAssociation)) throw error;
         }

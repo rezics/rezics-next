@@ -1,8 +1,11 @@
+import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import {
   PAGE_GLOBAL_CONTEXT,
-  definedViews,
+  publicRelatedWorkStatement,
+  rankRelatedWorks,
+  relatedWorkProperties,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
@@ -19,7 +22,12 @@ import { comparisonProperties, editionProperty } from '../../features/catalogue/
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
+  atlasCovers,
+  ferryman,
+  ferrymanIntroduction,
+  ferryImage,
   atlasIntroduction,
+  atlasIntroductionChinese,
   atlasEditorial,
   atlasBiographyDocument,
   atlasBiographyDocumentId,
@@ -29,6 +37,7 @@ import {
   bookAuthor,
   bookContext,
   bookEditions,
+  atlasEditions,
   bookId,
   bookLong,
   bookRealm,
@@ -36,6 +45,8 @@ import {
   bookSparse,
   bookShort,
   bookSubjectMap,
+  bookStatement,
+  seriesVolumes,
   bookSubjects,
   bookSubjectRead,
   bookPageSubjectRead,
@@ -45,7 +56,7 @@ import {
   isBookShowcase,
 } from '../fixtures/book-showcase';
 import { authorAvatar, authorBanner, profileArtwork } from '../fixtures/profile-artwork';
-import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
+import { atlasAuthorFollowerCount, atlasRelatedBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
@@ -73,6 +84,7 @@ import {
   ownReviewRoute,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
+import { votePairKey } from '../../ratings/own-votes/inventory';
 import { recordedBookState } from './library-entry-states';
 import { prepareLinkedDiscussion } from './thread-reading-page';
 import { storyAccountId } from './identities';
@@ -83,12 +95,22 @@ const { digest, release } = bookShowcaseDefinitions;
 const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
+const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit: '1' });
 export type BookScenario =
+  | 'branching-sequels'
+  | 'edition-reading'
+  | 'edition-bookmark-retry'
+  | 'editions-denied'
+  | 'relations-retry'
+  | 'bibliography-gap'
+  | 'bibliography-restart'
+  | 'edition-coverage'
   | 'isbn-comparison'
   | 'rich'
   | 'entry-history'
   | 'sparse'
   | 'failure'
+  | 'related-unavailable'
   | 'about-retry'
   | 'summary-withdrawn'
   | 'summary-sources'
@@ -97,6 +119,8 @@ export type BookScenario =
   | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
+  | 'narration'
+  | 'narration-uncertain'
   | 'limited'
   | 'long'
   | 'short'
@@ -142,23 +166,45 @@ function bookHistory() {
   };
 }
 
+export const narrationQuestion = {
+  id: bookId(9701),
+  realmId: bookRealm,
+  label: 'How distinct are the two narrators in this work?',
+  meaning: 'Consider how each narrator tells the story across the work as a whole.',
+  revision: 1,
+  lifecycle: { state: 'active', revision: 1 },
+  grain: 'work',
+  scale: { min: 0, max: 4, displayStep: 1 },
+} as const;
+
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
   const libraryEntries = new Map<string, { state: string; revision: number; audience?: 'private' | 'public' }>();
   const history = scenario === 'entry-history' ? bookHistory() : undefined;
   if (scenario !== 'sparse')
     for (const { id } of [book, bookLong]) {
-      votes.set(id, { units: 17, audience: 'private', revision: 1 });
+      votes.set(votePairKey({ targetId: id, questionId: QUESTION }), { units: 17, audience: 'private', revision: 1 });
       const latest = id === book.id ? history?.changes[0] : undefined;
       libraryEntries.set(id, { state: latest?.afterState ?? recordedBookState(1)!, revision: latest?.revision ?? 1 });
     }
   return {
     scenario,
+    // Volume four also continues the first book, independently of volume two.
+    sequels: new Map(
+      (scenario === 'branching-sequels' ? [seriesVolumes[1]!, seriesVolumes[3]!] : []).map(
+        (volume) => [volume.id, bookStatement('wdt:P155', book.id)] as const,
+      ),
+    ),
     summaryPostId: atlasEditorial.postId as string | null,
     summaryVersion: 0,
     failed: false,
     follows: new Set<string>(),
     votes,
+    clearedRevisions: new Map<string, number>(),
+    ratingTrace: null as { pair: string; writes: { key: string | null; revision: number | null | undefined }[] } | null,
+    narration: scenario === 'narration' || scenario === 'narration-uncertain',
+    narrationScale: { ...narrationQuestion.scale } as { min: number; max: number; displayStep: number },
+    interrupted: null as { key: string; body: string } | null,
     libraryEntries,
     history,
   };
@@ -181,6 +227,21 @@ export function prepareBookShowcase(next: BookScenario = 'rich'): () => void {
 }
 export function bookStoryEntry(id: string) {
   return selected.libraryEntries.get(id);
+}
+
+/** A second tab advances only this answer after the first tab has opened its editor. */
+export function changeBookRatingElsewhere(questionId: string, units: number) {
+  const visit = selected;
+  const pair = votePairKey({ targetId: book.id, questionId });
+  const revision = (visit.votes.get(pair)?.revision ?? visit.clearedRevisions.get(pair) ?? 0) + 1;
+  visit.votes.set(pair, { units, audience: 'public', revision });
+  visit.ratingTrace = { pair, writes: [] };
+  return { current: () => visit.votes.get(pair), writes: visit.ratingTrace.writes };
+}
+
+/** Malformed upstream data can disagree on the scale even with the same title, ID and revision. */
+export function replaceNarrationScale() {
+  selected.narrationScale = { min: 0, max: 5, displayStep: 1 };
 }
 
 export const bookStorySubject = (state: BookScenario) =>
@@ -352,8 +413,9 @@ function collections(id: string) {
 /** Match actual directed statements, keeping their identity and qualifiers through both directions. */
 function relationRows(id: string, property: string, inverse: boolean, locale: string) {
   const owners = inverse ? bookSubjects : [bookSubjectMap.get(id)!];
-  return owners.flatMap((owner) =>
-    (owner.statements[property] ?? []).flatMap((statement) => {
+  return owners.flatMap((owner) => {
+    const sequel = property === 'wdt:P155' && selected.sequels.get(owner.id);
+    return (sequel ? [sequel] : (owner.statements[property] ?? [])).flatMap((statement) => {
       if (statement.value.type !== 'value' || typeof statement.value.content !== 'string') return [];
       const target = inverse ? owner.id : statement.value.content;
       if (inverse && statement.value.content !== id) return [];
@@ -373,8 +435,8 @@ function relationRows(id: string, property: string, inverse: boolean, locale: st
           related: bookSubjectRead(owner.id, locale).related,
         },
       ];
-    }),
-  );
+    });
+  });
 }
 
 function editionCards(rows: ReturnType<typeof relationRows>, locale: string) {
@@ -407,14 +469,14 @@ function editionCards(rows: ReturnType<typeof relationRows>, locale: string) {
   };
 }
 
-function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string, scope = node) {
+function windowOf<T>(rows: T[], limit: number, node: string, cursor?: string, scope = node, maximum = 24) {
   const address = cursor ? addressByCursor.get(cursor) : undefined;
   const offset = cursor
     ? address?.scope === scope && address.node === node
       ? Math.min(address.offset, rows.length)
       : rows.length
     : 0;
-  const boundedLimit = Number.isSafeInteger(limit) ? Math.min(24, Math.max(1, limit)) : 12;
+  const boundedLimit = Number.isSafeInteger(limit) ? Math.min(maximum, Math.max(1, limit)) : 12;
   const page = rows.slice(offset, offset + boundedLimit);
   return {
     rows: page,
@@ -435,16 +497,18 @@ export function bookShowcasePage(
     member?: boolean;
     limited?: boolean;
     failEditions?: boolean;
+    denyEditions?: boolean;
+    failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
+    readingEditions?: 'edition-reading' | 'edition-coverage';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = bookSubjectMap.get(id)!;
-  const target = { type: item.type, bases: release.types[item.type]!.bases };
-  const resolved = resolveView(profile, target, view)!;
+  const { resolved, views } = resolveCatalogueSubjectView(profile, release, item.type, view)!;
   const context: SelectedContext = options.realm
     ? { id: bookContext, population: { kind: 'realm', id: options.realm, title: 'The Tide Archive reading group' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
@@ -455,7 +519,9 @@ export function bookShowcasePage(
     {
       subject: id,
       context,
-      ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
+      ...(view === 'overview' && literaryReaderType(item.type, release.types[item.type]!.bases)
+        ? { literaryReviewPreview: true }
+        : {}),
       ...(options.continuation ? { continuation: options.continuation } : {}),
       ...(options.sort ? { sort: options.sort } : {}),
       ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
@@ -468,6 +534,18 @@ export function bookShowcasePage(
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
       const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
+      const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
+      if (listing) {
+        body.subject.labels = { en: book.label };
+        if (options.readingEditions === 'edition-coverage' && id === atlasEditions[1].id)
+          body.subject.statements = { ...body.subject.statements, 'rezics:chapterCount': [bunkoRecord] };
+        body.subject.descriptions = { en: listing.description };
+        body.summary = {
+          ...bookSummary(id, locale),
+          label: { value: book.label, language: 'en' },
+          description: { value: listing.description, language: 'en' },
+        };
+      }
       if (options.withdrawEditionWork)
         body.subject.statements = { ...body.subject.statements, 'schema:exampleOfWork': [] };
       if (options.withholdFirstAuthor && id === book.id) {
@@ -506,8 +584,70 @@ export function bookShowcasePage(
       reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
       continue;
     }
+    if (options.denyEditions && node === 'editions' && read.kind === 'links') {
+      reads[key] = { status: 403, body: { code: 'forbidden' } };
+      continue;
+    }
+    if (read.kind === 'relatedWorks') {
+      if (options.failRelated) {
+        reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
+        continue;
+      }
+      const parents = new Set<string>();
+      const candidates = relatedWorkProperties.flatMap((property) =>
+        [false, true].flatMap((inverse) =>
+          relationRows(id, property, inverse, locale).flatMap(({ summary, statement }) => {
+            if (!publicRelatedWorkStatement(statement)) return [];
+            if (read.preview && !inverse && property === 'rezics:sideStoryOf') parents.add(summary.id);
+            return [
+              {
+                summary,
+                reason: {
+                  property,
+                  direction: inverse ? ('in' as const) : ('out' as const),
+                  holder: inverse ? summary.id : id,
+                  statement: statement.id,
+                },
+              },
+            ];
+          }),
+        ),
+      );
+      const rows = rankRelatedWorks(id, candidates, parents);
+      const scope = [id, context.id, resolved.key, node, view, locale].join(':');
+      const offset = read.cursor ? addressByCursor.get(read.cursor) : undefined;
+      if (read.cursor && offset?.scope !== scope) {
+        reads[key] = { status: 409, body: { code: 'stale_cursor' } };
+        continue;
+      }
+      const page = windowOf(rows, read.limit, node, read.cursor, scope);
+      const previous =
+        offset && offset.offset > read.limit ? opaqueCursor(scope, node, offset.offset - read.limit) : null;
+      reads[key] = {
+        status: 200,
+        body: {
+          items: page.rows.map(({ additional, ...row }) =>
+            additional && !read.preview ? { ...row, additional } : row,
+          ),
+          ...(read.preview ? { more: !!page.next, next: null } : { next: page.next, previous }),
+        },
+      };
+      continue;
+    }
     if (read.kind === 'links' || read.kind === 'relations') {
       const rows = relationRows(id, read.property, read.kind === 'links', locale);
+      if (options.readingEditions && id === book.id && read.kind === 'links' && read.property === editionProperty) {
+        // Keep the three equal titles together beyond the first native page.
+        for (const listing of atlasEditions) {
+          const index = rows.findIndex(({ subject }) => subject === listing.id);
+          if (index < 0) continue;
+          const row = rows.splice(index, 1)[0]!;
+          row.label = book.label;
+          row.summary.label = { value: book.label, language: 'en' };
+          row.summary.description = { value: listing.description, language: 'en' };
+          rows.push(row);
+        }
+      }
       const page = windowOf(rows, read.limit, node, read.cursor, `${id}:${context.id}:${resolved.key}:${node}`);
       reads[key] = {
         status: 200,
@@ -570,7 +710,7 @@ export function bookShowcasePage(
     template: { scope: resolved.scope, key: resolved.key },
     document,
     streams,
-    views: definedViews(profile, target),
+    views,
     catalogue: {
       state: 'released',
       type: item.type,
@@ -594,6 +734,15 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as PageInput;
   if (!isBookShowcase(input.target.subject)) return;
   const target = input.target;
+  if (
+    target.subject === book.id &&
+    ((visit.scenario === 'edition-bookmark-retry' && target.realm === bookRealm && target.view === 'editions') ||
+      (visit.scenario === 'relations-retry' && target.view === 'relations' && input.stream === 'side-stories')) &&
+    !visit.failed
+  ) {
+    visit.failed = true;
+    return { status: 503, code: 'dependency_unavailable' };
+  }
   const failEditions = visit.scenario === 'failure' && !visit.failed;
   if (failEditions && target.view === 'editions') visit.failed = true;
   return {
@@ -605,7 +754,15 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
+      ...((visit.scenario === 'edition-reading' || visit.scenario === 'edition-coverage') && {
+        readingEditions: visit.scenario,
+      }),
       failEditions,
+      denyEditions:
+        visit.scenario === 'editions-denied' &&
+        target.subject === book.id &&
+        (target.view ?? 'overview') === 'overview',
+      failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
       withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
       ...(target.sort ? { sort: target.sort } : {}),
@@ -712,24 +869,84 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   const visit = selected;
   const { votes } = visit;
   const id = match?.[1];
-  if (!isBookShowcase(id)) return;
+  const questionId = match?.[2];
+  if (!id || !isBookShowcase(id) || !questionId) return;
+  const pair = votePairKey({ targetId: id, questionId });
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (visit.scenario === 'limited' && request.method !== 'GET') return { status: 403, code: 'forbidden' };
   if (request.method === 'PUT') {
-    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
-    votes.set(id!, {
+    const body = await request.text();
+    const { units, audience, expectedRevision } = JSON.parse(body) as {
+      units: number;
+      audience?: 'private' | 'public';
+      expectedRevision?: number | null;
+    };
+    const previous = votes.get(pair);
+    const key = request.headers.get('idempotency-key');
+    if (visit.ratingTrace?.pair === pair) visit.ratingTrace.writes.push({ key, revision: expectedRevision });
+    if (questionId === narrationQuestion.id) {
+      if (
+        !visit.narration ||
+        id !== book.id ||
+        request.headers.has('x-rating-observation') ||
+        !key ||
+        !Number.isInteger(units) ||
+        units < 0 ||
+        units > 4
+      )
+        return { status: 400, code: 'invalid_request' };
+      if (visit.interrupted?.key === key)
+        return visit.interrupted.body === body
+          ? { status: 200, ...previous, at: '2026-11-10T12:00:00.000Z' }
+          : { status: 422, code: 'invalid_request' };
+    }
+    if (
+      (questionId === narrationQuestion.id || expectedRevision !== undefined) &&
+      expectedRevision !== (previous?.revision ?? null)
+    )
+      return { status: 409, code: 'vote_review_stale' };
+    votes.set(pair, {
       units,
-      audience: audience ?? votes.get(id!)?.audience ?? 'private',
-      revision: (votes.get(id!)?.revision ?? 0) + 1,
+      audience: audience ?? previous?.audience ?? 'private',
+      revision: (previous?.revision ?? visit.clearedRevisions.get(pair) ?? 0) + 1,
     });
+    if (questionId === narrationQuestion.id && visit.scenario === 'narration-uncertain' && !visit.interrupted && key) {
+      visit.interrupted = { key, body };
+      return { status: 503, code: 'dependency_unavailable' };
+    }
   }
   if (request.method === 'DELETE') {
-    votes.delete(id!);
+    const observation = request.headers.get('x-rating-observation');
+    const expected = new URL(request.url).searchParams.get('expectedRevision');
+    if (questionId === narrationQuestion.id && (expected === null || observation || !visit.narration))
+      return { status: 400, code: 'invalid_request' };
+    const revision =
+      expected !== null ? Number(expected) : observation ? JSON.parse(observation).ownVoteRevision : undefined;
+    if (visit.ratingTrace?.pair === pair)
+      visit.ratingTrace.writes.push({ key: request.headers.get('idempotency-key'), revision });
+    const current = votes.get(pair);
+    if (revision !== undefined && revision !== (current?.revision ?? null))
+      return { status: 409, code: 'vote_review_stale' };
+    if (current) visit.clearedRevisions.set(pair, current.revision + 1);
+    votes.delete(pair);
     return { status: 204 };
   }
-  const vote = votes.get(id!);
+  const vote = votes.get(pair);
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
+
+// An official illustrated introduction without a prose opening. Keep the image description on the image.
+const ferryPicture = ferryImage.image.id;
+const ferryBase = communityThread('discussion', false, ferryman);
+const ferryArticle = {
+  ...ferryBase.firstPost,
+  id: ferrymanIntroduction.postId,
+  revisionId: ferrymanIntroduction.revisionId,
+  threadId: ferryImage.image.containerId,
+  mediaIds: [ferryPicture],
+  body: fromMarkdown(`![${ferryImage.alt}](${ferryPicture})`),
+};
+const ferryThread = { ...ferryBase, id: ferryArticle.threadId, title: 'The last boat', firstPost: ferryArticle };
 
 const base = communityThread('discussion', false, book);
 const article = {
@@ -738,31 +955,21 @@ const article = {
   revisionId: atlasIntroduction.revisionId,
   threadId: bookId(2130),
   licence: 'CC0-1.0',
-  body: fromMarkdown(`Every morning at six, the harbour clock strikes thirteen. The extra bell gives the night crew time to set out a row of shallow trays before the tide turns.
-
-### The lost property office
-
-One tray is for keys, another for spectacles. A handful of letters dry under glass. Anything without a name goes to the map room upstairs, where Sora draws the street it washed up on.
-
-### Reading the margins
-
-Look near the fold of each map. A tiny ink boat marks the home of the person who lent that day. The boat moves a little closer to shore each time the street appears.
-
-### The borrowed day
-
-In this town a day can change hands. A fisher lends one to a neighbour who needs an extra tide to finish a repair. The loan is recorded on a slip of blue paper. The map shows where the day began, but only the borrower knows where it ended.
-
-### A street that moves
-
-Try laying the two market maps side by side. On the first, a woman carrying a basket is about to turn a corner. On the second, the corner has moved past her. The little blue tiles under her feet are the only part of the street that stayed put.
-
-### Voices at the quay
-
-At dusk the people waiting for the ferry take over the telling. Each knows a different name for the same landing. Read their names aloud and you can hear the rhythm of the bell from the first page.
-
-### The last fold
-
-Leave the back cover open as you turn the final page. A line from the harbour wall meets a pencil mark on the endpaper. Together they trace the footpath from the lost property office to the water.`),
+  body: atlasAboutBody,
+};
+const chineseArticle = {
+  ...article,
+  id: atlasIntroductionChinese.postId,
+  revisionId: atlasIntroductionChinese.revisionId,
+  threadId: bookId(2131),
+  body: atlasAboutChinese,
+};
+const chineseThread = {
+  ...base,
+  id: chineseArticle.threadId,
+  title: '港口指南',
+  licence: chineseArticle.licence,
+  firstPost: chineseArticle,
 };
 // The discussion has moved on. The catalogue still cites the previous text.
 const articleThread = {
@@ -826,9 +1033,43 @@ const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/follows',
+    story: ({ request }) =>
+      selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
+        ? {
+            status: 200,
+            follows: [
+              {
+                state: 'following',
+                targetId: bookRealm,
+                targetType: 'realm',
+                destination: { kind: 'realm', realmId: bookRealm },
+                target: { id: bookRealm },
+              },
+            ],
+            next: null,
+          }
+        : undefined,
+  },
+  {
+    method: 'GET',
+    path: '/v1/rating-questions/' + narrationQuestion.id,
+    story: () =>
+      selected.narration ? { status: 200, ...narrationQuestion, scale: selected.narrationScale } : undefined,
+  },
+  {
+    method: 'GET',
     path: '/v1/subjects/previews',
     story: ({ request }) => {
-      if (new URL(request.url).searchParams.get('ids') !== bookAuthor.id) return;
+      const original = new URL(request.url).searchParams.get('ids');
+      if (original === book.id)
+        return {
+          status: 200,
+          previews: [
+            { original, summary: bookSummary(original, language(request)), typeLabel: 'Book', artwork: atlasCovers },
+          ],
+        };
+      if (original !== bookAuthor.id) return;
       return {
         status: 200,
         previews: [
@@ -976,17 +1217,41 @@ export const routes: FakeRoute[] = [
     path: `/v1/threads/${editorial.threadId}/reading-page`,
     story: () => ({ status: 200, __responseBody: authoredReadingPage(editorialThread, [], [editor]) }),
   },
+  { method: 'GET', path: `/v1/threads/${ferryThread.id}`, story: () => ({ status: 200, thread: ferryThread }) },
   {
     method: 'GET',
-    path: `/v1/posts/${article.id}/revisions/${article.revisionId}`,
+    path: `/v1/threads/${ferryThread.id}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(ferryThread) }),
+  },
+  {
+    method: 'POST',
+    path: '/v1/media/presentations',
+    story: async ({ request }) => {
+      const { ids } = (await request.json()) as { ids?: string[] };
+      if (ids?.length !== 1 || ids[0] !== ferryPicture) return;
+      return {
+        status: 200,
+        images: [ferryImage.image],
+      };
+    },
+  },
+  ...[article, chineseArticle, ferryArticle].map((selectedArticle) => ({
+    method: 'GET' as const,
+    path: `/v1/posts/${selectedArticle.id}/revisions/${selectedArticle.revisionId}`,
     story: () => {
       if (selected.scenario === 'about-withdrawn') return { status: 404, code: 'not_found' };
       if (selected.scenario === 'about-retry' && !selected.failed) {
         selected.failed = true;
         return { status: 503, code: 'overloaded' };
       }
-      return { status: 200, post: article };
+      return { status: 200, post: selectedArticle };
     },
+  })),
+  { method: 'GET', path: `/v1/threads/${chineseThread.id}`, story: () => ({ status: 200, thread: chineseThread }) },
+  {
+    method: 'GET',
+    path: `/v1/threads/${chineseThread.id}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(chineseThread) }),
   },
   {
     method: 'GET',
@@ -1021,7 +1286,7 @@ export const routes: FakeRoute[] = [
         selected.failed = true;
         return { status: 503, code: 'overloaded' };
       }
-      const sample = atlasSimilarBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
+      const sample = atlasRelatedBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
       if (!sample) {
         const id = match?.[1];
         if (!id || !isBookShowcase(id) || !emptyCommunity(id)) return;
@@ -1104,6 +1369,20 @@ export const routes: FakeRoute[] = [
       const figure =
         ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
+      if (selected.narration && match?.[1] === book.id && populations.length === 1 && populations[0] === bookRealm) {
+        const question = new URL(request.url).searchParams.get('question');
+        const members = ratingsFixtures['subject-ratings-realms'].aggregate.figures[2]!;
+        return {
+          status: 200,
+          subject: book.id,
+          question,
+          figures: [
+            question === narrationQuestion.id
+              ? { population: bookRealm, count: 0, freshness: { asOf: null, updating: false } }
+              : { ...members, population: bookRealm },
+          ],
+        };
+      }
       return {
         status: 200,
         ...figure,
@@ -1228,6 +1507,17 @@ export const routes: FakeRoute[] = [
       const property = query.get('property')!;
       const inverse = match![2] === 'links';
       const type = query.get('type');
+      const scope = `${match?.[1]}:relations:${property}:${inverse ? 'inverse' : 'forward'}`;
+      const bibliography = inverse && match?.[1] === bookAuthor.id && property === 'schema:author' && !type;
+      if (bibliography && (selected.scenario === 'bibliography-gap' || selected.scenario === 'bibliography-restart')) {
+        // One scanned window holds no publishable rows. Its cursor precedes the first disclosed book.
+        const next = opaqueCursor(scope, property, 0);
+        if (!query.has('cursor') && !selected.failed) return { status: 200, links: [], next, freshness };
+        if (query.get('cursor') === next && selected.scenario === 'bibliography-restart') {
+          selected.failed = true;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
+      }
       const page = windowOf(
         relationRows(match![1]!, property, inverse, language(request)).filter(
           (row) => !type || row.summary.types.includes(type),
@@ -1235,7 +1525,8 @@ export const routes: FakeRoute[] = [
         Number(query.get('limit') ?? 12),
         property,
         query.get('cursor') ?? undefined,
-        `${match?.[1]}:relations:${property}:${inverse ? 'inverse' : 'forward'}`,
+        scope,
+        bibliography ? 100 : 24,
       );
       return {
         status: 200,

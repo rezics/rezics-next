@@ -1,3 +1,4 @@
+import { applyFixtureCheckout } from '../commerce/support/checkout-refresh.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
@@ -195,7 +196,8 @@ test('native Commerce evidence stays nonmonetary until a separately approved tes
       requestApiVersion: '2026-02-25.clover',
       responseApiVersion: null,
     };
-    await commands.applyCheckoutSnapshot(
+    await applyFixtureCheckout(
+      commands,
       {
         ...state,
         livemode: live,

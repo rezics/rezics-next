@@ -1,6 +1,5 @@
 import { requireLiveJob } from '../http/admission.ts';
-import type { createApp } from '../http/app.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
 import { geoBatchBody, geoBatchResponse, geoQueryBody, geoQueryResponse, validateGeoQuery } from './http-schema.ts';
 import type { GeoReader } from './reader.ts';
@@ -12,6 +11,7 @@ function readDetail(operationId: 'geo.query' | 'geo.batch_get', bodyLimit: numbe
   return {
     operationId,
     'x-action': 'geo:read',
+    'x-read-only': true,
     'x-exposure': 'gate:geo_read',
     'x-private-response': true,
     'x-body-limit': bodyLimit,

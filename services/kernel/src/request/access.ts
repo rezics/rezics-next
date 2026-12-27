@@ -54,8 +54,6 @@ export type Resource = {
   /** Server-only exact selector, never entitlement evidence. */
   authenticatedBenefit?: AuthenticatedContentBenefit;
   eligibility?: ResourceEligibility;
-  /** Compatibility spelling; uses the same opaque capability and evaluator. */
-  anonymousEligibility?: ResourceEligibility;
 };
 
 /** One trusted homogeneous resource page, copied before evidence preparation. */

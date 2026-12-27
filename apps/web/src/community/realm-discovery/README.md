@@ -3,7 +3,7 @@
 A reader can browse public communities, revisit a membership or start a community. Keep these as separate
 destinations. The [2026-12-12 LINUX DO category review](../../../../../ref/web/reference-structure.md#outside-references)
 shows why a recognizable marker, name and description help a reader choose a place. Its posting rates and
-parallel topic stream need different data. The [public Realm read](../../../README.md#public-realm-discovery)
+parallel topic stream need different data. The [public Realm read](../../../docs/realm-access.md#public-realm-discovery)
 supplies neither. Opening a row takes the reader to the Realm for current participation and joining.
 
 ## Public directory
@@ -16,6 +16,14 @@ heading and ranking help in embedded Search. Both use the same linked heading an
 resource actions. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
 waiting. A sparse page can continue. Closure removes every row.
+
+Show the public address beside the linked name, for example `Reading group r/fox-west`. When names repeat and
+a row has no address, show a short ID. Expand colliding fragments to the full UUID. Compare only
+the supplied rows, with no extra reads. Keep UUID links even for named Realms. On opening a Realm,
+confirm the active address for this reader or show the full ID. Carry that identity through
+[discussion entry and return](../../threads/authoring.md#new-thread-destination-and-community-rules).
+The [reading groups](../../stories/realms/readers-across-languages/reading-groups.stories.tsx)
+cover both collisions and a change in posting access.
 
 The directory keeps the latest continued window or selected row for each ranking in this tab. Back after
 a sort change or a repeated trip through Forward reads the current rows at the saved cursor. Only the

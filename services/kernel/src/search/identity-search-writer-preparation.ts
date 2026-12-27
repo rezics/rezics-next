@@ -13,7 +13,7 @@ import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts
 import { bindSearchIdentityJobRoles, identityErasureRoles } from '../semantic/erasure-producer.ts';
 import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/identity-epoch-binding.ts';
 import { identityEpochStore } from '../semantic/identity-adapters/index.ts';
-import type { IdentityFrontier, IdentityJobRef } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityFrontier, IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { serializeIdentityValue as json } from '../semantic/identity-core/encoding.ts';
 import {
   installSearchIdentityReceivingNative,
@@ -279,7 +279,7 @@ export function createSearchIdentityWriterPreparation(
                   };
                   await runCommand(
                     pool,
-                    { partition, deadline: context.deadline, clock: configuration.clock },
+                    { maintenance: true, partition, deadline: context.deadline, clock: configuration.clock },
                     async (tx) => {
                       if (canonical) {
                         const current = await tx.query(recheckSearchIdentityWriterAdmissionSql, [
@@ -396,7 +396,7 @@ export function createSearchIdentityWriterPreparation(
                 const roles = await searchIdentityWriterCheckpointRoles(pool, job, partition);
                 const committed = await runCommand(
                   pool,
-                  { partition, deadline: context.deadline, clock: configuration.clock },
+                  { maintenance: true, partition, deadline: context.deadline, clock: configuration.clock },
                   async (tx) => {
                     if (!(await admitted(tx))) throw unavailable('Search writer lost its retained admission');
                     const frontier = snapshotSearchIdentityReceivingFrontier(await support.advance(tx));
@@ -432,7 +432,7 @@ export function createSearchIdentityWriterPreparation(
               const roles = await searchIdentityWriterCheckpointRoles(pool, job, partition);
               const committed = await runCommand<string | null>(
                 pool,
-                { partition, deadline: context.deadline, clock: configuration.clock },
+                { maintenance: true, partition, deadline: context.deadline, clock: configuration.clock },
                 async (tx) => {
                   const prior = await admitted(tx);
                   if (prior) return noEffect(prior.transactionId);

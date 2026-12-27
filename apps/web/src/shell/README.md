@@ -4,7 +4,7 @@ Every route uses `AppShell` from the root route. The root mounts Library's insta
 
 The displayed Book reader match uses a bare main landmark for chapters, published openings and
 [interactive reading](../narrata/README.md#reading-and-returning).
-[Book](../books/reader/README.md#presentation) owns exit, the outline and chapter tools. Do not mount
+[Book](../books/reader/reading.md#presentation) owns exit, the outline and chapter tools. Do not mount
 the global header, search, navigation, sidebar shortcut or phone clearance while reading. Match the displayed
 path and selection together because a new address can arrive while the previous page still owns focus.
 The work, chooser and Contents use normal shell navigation. The displayed [fixed edition reader](../content-editions/README.md)
@@ -31,6 +31,10 @@ The historical [failed retry](https://storybook.rezics.com/?path=/story/pages-sh
 The [old CSP canvas](https://storybook.rezics.com/?path=/story/patterns-app-shell-csp-rendering--navigation)
 remains available. Review current shell navigation in [App Shell](https://storybook.rezics.com/?path=/story/patterns-app-shell--signed-out).
 
+If the browser cannot fetch a lazy module during navigation, **Try again** reloads the current document
+once per click. The browser keeps the address and the previous reading entry for Back. Other failures
+use the ordinary route retry with its existing session, deadline and refusal checks.
+
 ## Global sidebar
 
 The desktop rail and phone drawer share Home, Browse by type, Discussions, signed-in Feeds and Library,
@@ -40,19 +44,15 @@ visitors can reach them without an account. Search stays in the header. Create a
 or the phone tabs.
 A current workspace can replace global links and sections together.
 
-Open **Feeds** to choose or edit a [feed](../../../../docs/feeds.md). A pinned feed appears above the
-reader’s sections. Its title opens the feed. Source feeds have an arrow that reveals their sources.
-Book topic pins open the saved selection directly. The shell loads
-shortcuts only when expanded. Channels starts pinned and brings followed people and organizations
-together. Pinning and unpinning leave subscriptions intact.
-
-Zones and Realms are visible by default. Their headings link to All Zones or All Realms even before a
-subscription, during a read or after a failure. A separate arrow folds just the shortcuts and only appears
-when there are shortcuts to fold. Visitors and script-free
-navigation open the public directories. Readers with Following access open the corresponding
-[Following directory](../library/following-kind-navigation/README.md). Browse opens the default public
-directory or the reader’s chosen Zone. Each destination admits the visit independently. The account
-menu and Library still reach the complete mixed Following list.
+[Feeds owns the source groups and sidebar customization](../../../../docs/feeds.md#sidebar-source-groups).
+The shell renders the same ordered sections in the desktop rail and phone drawer. Use
+[the placement model](../feeds/sidebar.ts) to project each pin once. An unqualified
+Realm, Subject or Collection preset can use the existing Follow preview and
+[complete list](../library/following-kind-navigation/README.md). A mixed or restricted selection
+uses its own Sources view. Source groups with activity link the heading to the timeline.
+Their disclosure button reveals the shortcuts and the link to all sources. Collapse hides both.
+The Zone heading only toggles its list. Named Home feeds, saved searches and Book selections
+open directly. Private groups only appear for the current admitted reader.
 
 The [section model](sidebar-model.ts) supports Collections and Subjects as additional subscription lists.
 Each enabled kind gets one private FULL window of up to 12 rows. A partial failure leaves the
@@ -63,8 +63,10 @@ targets lose their label and destination. A stored key conveys no access.
 
 Choose **Customize sidebar** to show sections, drag them on desktop or use the move buttons.
 Open a section’s options to set an initial
-fold state, select a list length, or show only explicit selections. Stars precede manually selected
-shortcuts, then the native order applies. Starred combines the selected stars. The optional Recent
+fold state, select a list length, or show only explicit selections. Use the star beside a shortcut
+in the rail or phone menu to save it immediately. In a subscription list, stars precede manually
+selected shortcuts, then the native order applies. Check **Starred** to show stars together.
+Its options let you reorder or remove stars even while the section is hidden. The optional Recent
 section keeps at most twelve shortcut references in memory for this viewer and locale. Recently
 updated, My Zones and Your Realms each read one independent Following feed, owner or membership
 window when enabled. Ownership and membership never imply that a link is currently followed.
@@ -77,10 +79,11 @@ feeds and their pins. If the layout or feeds change elsewhere, cancel and reopen
 Collapsing section options preserves unfinished shortcut fields until the dialog closes or the section is removed.
 The desktop panel and phone menu share the current disclosure state.
 
-Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. Visitors and
-readers with empty default follow windows can open these shortcuts without following them. The shell
-reads at most twelve distinct public identities anonymously, with a three-second deadline per read.
-Missing or withheld identities are omitted. An unset list still leaves both All links in place.
+The [site selection](guest-zone-navigation.ts) uses the Zone directory, Realm directory and Books
+Zone roles in order. Set `GUEST_SIDEBAR_ZONE_IDS` to append distinct public Zone UUIDs in the given
+order. The whole group has twelve places. Unbound roles use their built-in routes. Configured
+identities require anonymous public disclosure with a three-second deadline per read. A withheld
+identity contributes no shortcut. Signing in retires this list even when the reader has no follows.
 
 [Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/zones.md#public-directory)
 when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `writers`, `video`,
@@ -158,7 +161,7 @@ account-menu fetch, new permission engine or private data in static configuratio
 
 Fixed Subject, Realm and provider-review entries use exact operation markers from the existing Exposure read, like Sales, because their public native routes have no gate group.
 
-The [Subject purchase slot](../features/pages/README.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
+The [Subject purchase slot](../features/pages/overview.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
 
 See [the navigation stories](../stories/site-shell/navigation/contributions.stories.tsx) for public links, private pending
 states and contextual destinations. The [Library contribution](../library/navigation.ts) shows how to
@@ -225,7 +228,7 @@ requiring a path change. Branch disclosure, paging, More, Retry and organization
 Document rows select their canvas; publication inclusion choices belong to the central publication section.
 No label or generic button implies selection.
 
-Apply the shared [navigation and working-context rules](../../../../packages/ui/README.md#navigation-selection-and-working-context):
+Apply the shared [navigation and working-context rules](../../../../packages/ui/docs/overlays.md#navigation-selection-and-working-context):
 current rows, independent branch disclosure and contextual actions remain distinct on desktop and phone. Native
 list/disclosure semantics are sufficient for these document destinations. Preserve visible, connected current focus
 targets and the consumer's subsequent manual focus; a closed or replaced navigation host cannot reclaim focus.

@@ -84,8 +84,11 @@ export type StudioFeedback =
   | 'withdrawn';
 export type StudioFailure = Readonly<{
   kind: 'denied' | 'unavailable' | 'stale' | 'block-stale' | 'withdrawn' | 'invalid' | 'uncertain';
+  /** Confirmed absence on a read, distinct from an interrupted request. */
+  notFound?: true;
   /** A known Book receipt that no longer matches the owner's current release. */
   replacedPublicationId?: string;
+  gamebook?: import('./gamebook-release').GamebookProblem;
   /** Safe, user-facing native explanation; never an exception or transport response. */
   message: string;
 }>;
@@ -138,12 +141,14 @@ export type PublicationTarget =
       kind: 'book';
       catalogueId: string;
       structureRevision: string;
+      gamebookEntryId?: string;
       /** Explicit selection only. The native review includes required ancestors in the frozen TOC. */
       chapters: readonly { occurrenceId: string; document: BookDocument }[];
     }>
   | Readonly<{ kind: 'article'; document: ExactDocument }>;
 export type PublicationRecord = Readonly<{
   publicationId: string;
+  gamebookEntryId?: string;
   revision: string;
   /** The hosted API currently omits publication timestamps. */
   publishedAt: string | null;
@@ -159,6 +164,8 @@ export type ArticleReviewSnapshot = Readonly<{
   mediaIds: readonly string[];
   body: DocumentSnapshot;
 }>;
+/** Display context from the same withdrawal review. Never sent with the publication command. */
+export type WithdrawalOpening = Readonly<{ publishedTitle: string | null; draftTitle: string }>;
 export type PublicationReview = Readonly<{
   /** Opaque native review binding; never interpreted as a grant by the view. */
   reviewId: string;
@@ -167,7 +174,7 @@ export type PublicationReview = Readonly<{
   articleSnapshot?: ArticleReviewSnapshot;
   target: PublicationTarget;
   /** Explicit author withdrawal of this admitted current release; never inferred from an empty selection. */
-  withdrawal?: Readonly<{ publicationId: string; revision: string }>;
+  withdrawal?: Readonly<{ publicationId: string; revision: string; opening?: WithdrawalOpening }>;
   /** The admitted release observed while preparing a hosted Book review. */
   currentRelease?: PublicationRecord | null;
   expectedPublicationRevision: string | null;

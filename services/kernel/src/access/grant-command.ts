@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
 import {
+  principalCommandIdentity,
   runCommand,
   type CommandAttempt,
   type CommandAuthorization,
@@ -181,11 +182,10 @@ export async function grantCommand<T>(
       {
         partition: partitionOf(options.resource.route),
         deadline: context.deadline,
-        basis,
+        ...principalCommandIdentity(actor),
         authorization,
         clock: config.clock ?? accessClock(config.access),
         receipt: {
-          actorAccountId: actor.accountId,
           kind: options.kind,
           key: `${options.resource.route}:${options.key}`,
           digest,

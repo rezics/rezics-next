@@ -14,7 +14,6 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
-import type { definitionRoutes } from '../../src/semantic/http/definitions.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
@@ -173,7 +172,7 @@ beforeAll(async () => {
       },
     },
   };
-  app = contentRoutes(createApp(dependencies) as unknown as ReturnType<typeof definitionRoutes>, dependencies);
+  app = contentRoutes(createApp(dependencies), dependencies);
   root = createKernel({
     ...dependencies,
     receiptKeys: testReceiptKeys(),

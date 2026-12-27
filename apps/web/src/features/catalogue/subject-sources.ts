@@ -65,7 +65,7 @@ export function publicSourceStatements(
   original: ReturnType<typeof originalLanguage>,
   exactMatch = false,
 ) {
-  let selected: Stmt[];
+  let selected: (Stmt & { rezics?: { release: string; revision: number } })[];
   if (encyclopediaProperty(property)) {
     // Match Details even for tied translations or a gated higher rank.
     const candidate = pageDocumentReferences(subject, [property], locale)[0]?.candidate;
@@ -167,7 +167,27 @@ export function explainSubjectSources(
       original,
       exact?.kind === 'matched',
     );
-    const facts = selected.flatMap((statement) => sourceFact(statement, related, labelFor));
+    const facts = selected.flatMap((statement) => {
+      const shown = sourceFact(statement, related, labelFor);
+      if (
+        !exact &&
+        subject.context === PAGE_GLOBAL_CONTEXT &&
+        shown[0] &&
+        !shown[0].display &&
+        statement.rezics &&
+        statement.property.id === property
+      ) {
+        shown[0].selection = {
+          kind: 'fact',
+          subjectId: subject.id,
+          property,
+          statementId: statement.id,
+          revision: statement.rezics.revision,
+          release: statement.rezics.release,
+        };
+      }
+      return shown;
+    });
     if (!facts.length) continue;
     const relation = definitions?.properties[property]?.relation;
     // Reuse the existing descriptive-slot candidate picker. Edge slots need a separate target address.

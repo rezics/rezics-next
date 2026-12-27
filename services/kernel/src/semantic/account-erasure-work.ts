@@ -8,11 +8,10 @@ import { erasureWorkId, erasureWorkTurn, semanticErasureWorkKey } from './accoun
 
 const workflowName = 'semantic.erasure.local';
 const custodyDelaySeconds = 60;
-const basis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-semantic-erasure',
-  requestedBy: null,
-};
+const serviceIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-semantic-erasure', requestedBy: null },
+} as const;
 
 /** A committed successor and its wake are one account-home decision. Redelivery
  * of a wake always targets the current owner, including after DBOS retention. */
@@ -24,7 +23,7 @@ async function locateWork(
 ) {
   const route = routeOf(accountId)!;
   return (
-    await runCommand(pool, { partition: partitionOf(route), basis }, async (tx) => {
+    await runCommand(pool, { partition: partitionOf(route), ...serviceIdentity }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan=off');
       const result = await tx.query<{ at: string; workflow_id: string | null }>(
         `SELECT p.at::text,p.workflow_id FROM semantic.erasure_progress p

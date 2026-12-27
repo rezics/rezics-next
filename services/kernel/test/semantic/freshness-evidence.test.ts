@@ -19,7 +19,7 @@ import {
   type SubjectRelationsPage,
 } from '../../src/semantic/links.ts';
 import { subjectReadEligibility } from '../../src/semantic/eligibility.ts';
-import { pendingMergeSources, waitForReleaseCardLinks } from '../../src/semantic/link-freshness.ts';
+import { pendingMergeSources, waitForSubjectBatchLinks } from '../../src/semantic/link-freshness.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { moveMergePage } from '../../src/semantic/merge-moves.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
@@ -356,9 +356,9 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
     expect(observer.records.filter(({ statement }) => statement === pendingSql)).toHaveLength(1);
     const releases = [elsewhere.id, survivor];
     const seen = [target.component, elsewhere.component];
-    expect(await waitForReleaseCardLinks(pool, seen, releases, Date.now() + 300)).toBe(false);
+    expect(await waitForSubjectBatchLinks(pool, seen, releases, Date.now() + 300)).toBe(false);
     await catchUp(part + 1);
-    expect(await waitForReleaseCardLinks(pool, seen, releases, Date.now() + 500)).toBe(true);
+    expect(await waitForSubjectBatchLinks(pool, seen, releases, Date.now() + 500)).toBe(true);
     const offset = observer.records.length;
     const result = await held(
       observer,
@@ -367,7 +367,7 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
       async () => {
         await moveMergePage(pool, merged, survivor);
         // The survivor has a pending outbound move even on an empty session.
-        expect(await waitForReleaseCardLinks(pool, [], releases, Date.now() + 300)).toBe(false);
+        expect(await waitForSubjectBatchLinks(pool, [], releases, Date.now() + 300)).toBe(false);
         await catchUp(part);
       },
     );

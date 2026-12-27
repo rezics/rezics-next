@@ -13,13 +13,16 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   privateSite?: boolean;
+  publish?: 'denied' | 'fail-once' | 'lost-response';
   guestUnavailable?: string;
   advanceBeforePreview?: boolean;
   concurrentPage?: ConfiguredPage;
   ownerPageCursor?: string;
-  /** The committed private site passed on by a creation visit. */
+  /** Start from an already saved configuration. */
   created?: SavedConfiguration;
   scope?: readonly string[];
+  /** Resolve a source-dependent example from the committed mounts, including an empty result after removal. */
+  mountedReads?: (mounts: readonly string[]) => ZonePageResponse['reads'];
   /** Routes whose public example is already backed by a Storybook presentation. */
   recordedPage?: (route: string) => ZonePageResponse | undefined;
 };
@@ -116,6 +119,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   let active = true;
   const ownerList = fixture.ownerPageCursor || fixture.created;
   let firstOwnerRead = true;
+  let firstPublish = true;
   let deletedAt: string | null = null;
   let restoreUntil: string | null = null;
   const installed = Object.assign(
@@ -171,7 +175,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
                 id: fixture.id,
                 viewerActions: [
                   { action: 'zone:configure', operations: ['zone.configure'] },
-                  { action: 'zone:publish', operations: ['zone.publish'] },
+                  ...(fixture.publish === 'denied' ? [] : [{ action: 'zone:publish', operations: ['zone.publish'] }]),
                 ],
               },
             ],
@@ -205,15 +209,17 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
           const response = await recordedRead(request, target.route);
           if (response.ok) original = await response.json();
         }
-        const sameSources =
-          JSON.stringify(saved.configuration.scope) === JSON.stringify(initialScope) && !saved.mounts.length;
+        if (fixture.mountedReads && original) original = { ...original, reads: fixture.mountedReads(saved.mounts) };
+        const canCarryReads =
+          JSON.stringify(saved.configuration.scope) === JSON.stringify(initialScope) &&
+          (!!fixture.mountedReads || !saved.mounts.length);
         return Response.json({
           zone: saved.zone,
           profile: original?.profile ?? 'storybook:zone-settings',
           template: { scope: 'route', key: page.route },
           ...(page.route === target.route ? {} : { alias: target.route }),
           document: page.document,
-          reads: sameSources ? carriedReads(original, page) : {},
+          reads: canCarryReads ? carriedReads(original, page) : {},
         });
       }
       if (pathname !== `${zonePath}/configuration` && pathname !== `${zonePath}:publish`) return previous(input, init);
@@ -221,6 +227,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       const state = await current(request);
       if (method === 'GET') return Response.json({ ...state, zone: { ...state.zone, ...owned } });
       if (method !== 'PUT' && method !== 'POST') return problem(405, 'invalid_request');
+      if (method === 'POST' && fixture.publish === 'denied') return problem(403, 'forbidden');
 
       const body = await request.json();
       const key = request.headers.get('idempotency-key');
@@ -257,11 +264,19 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         if (state.zone.avatar?.id !== configuration.avatarMediaId) delete state.zone.avatar;
         if (state.zone.headerArtwork?.id !== configuration.headerArtworkMediaId) delete state.zone.headerArtwork;
       } else {
+        if (firstPublish && fixture.publish === 'fail-once') {
+          firstPublish = false;
+          return problem(503, 'dependency_unavailable');
+        }
         state.zone = { ...state.zone, visibility: (body as { visibility: ZonePublic['visibility'] }).visibility };
       }
       state.zone.revision = (BigInt(state.zone.revision) + 1n).toString();
       changed = true;
       if (key) receipts.set(key, { signature, zone: state.zone });
+      if (method === 'POST' && firstPublish && fixture.publish === 'lost-response') {
+        firstPublish = false;
+        throw new TypeError('Lost the visibility response after commit');
+      }
       return Response.json({ zone: { ...state.zone, ...owned } });
     },
     { preconnect: previous.preconnect },

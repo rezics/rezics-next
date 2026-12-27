@@ -61,7 +61,11 @@ test('canonical fixtures leave viewport and theme selection to the toolbar', () 
 
 test('the coverage map links live routes and real CSF exports or records a gap', () => {
   const stories = new Map(catalogues.map(({ file, csf }) => [file, csf._stories]));
-  const ledger = readFileSync(resolve(root, 'docs/development/page-stories.md'), 'utf8');
+  const directory = resolve(root, 'apps/web/.storybook/coverage');
+  const ledger = [...new Bun.Glob('*.md').scanSync(directory)]
+    .sort()
+    .map((file) => readFileSync(resolve(directory, file), 'utf8'))
+    .join('\n');
   const references = [
     ...ledger.matchAll(
       /(apps\/(?:web|auth|launcher|vault|browser-extension|browser-scripts)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g,
@@ -124,7 +128,7 @@ test('direct signed-out PageStory paths exercise requireSignedIn only on My Publ
 });
 
 test('Library capability references identify an unambiguous story and export', () => {
-  const manifest = readFileSync(resolve(root, 'docs/goals/library.capabilities.md'), 'utf8');
+  const manifest = readFileSync(resolve(root, 'docs/areas/library.capabilities.md'), 'utf8');
   const files = catalogues.filter(({ file }) => file.startsWith('apps/web/src/stories/'));
   for (const [, name, text] of manifest.matchAll(/([\w-]+\.stories\.tsx)([\s\S]*?)(?=[\w-]+\.stories\.tsx|$)/g)) {
     const owners = files.filter(({ file }) => basename(file) === name);

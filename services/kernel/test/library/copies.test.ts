@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
@@ -623,9 +624,9 @@ test('statement counts stay equal at three scales of unrelated copies', async ()
   for (const scale of scales) {
     await database.admin.query(
       `INSERT INTO library.copy
-         (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
+         (kind,library_profile_pin,kind_profile_pin,status_profile_pin,route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
           created_at, updated_at, transaction_id)
-       SELECT $1, copy_id, $2, $3, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $4, $4, $5
+       SELECT 'physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1, copy_id, $2, $3, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $4, $4, $5
        FROM unnest($6::uuid[]) AS copy_id`,
       [
         route,
@@ -696,9 +697,9 @@ test('subject-filtered copy page keeps statement counts equal at three scales of
          FROM unnest($9::uuid[]) AS others(copy_id)
        )
        INSERT INTO library.copy
-         (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
+         (kind,library_profile_pin,kind_profile_pin,status_profile_pin,route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
           created_at, updated_at, transaction_id)
-       SELECT $1, copy_id, account_id, subject_id, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $5, $5, $6
+       SELECT 'physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1, copy_id, account_id, subject_id, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $5, $5, $6
        FROM noise`,
       [
         route,

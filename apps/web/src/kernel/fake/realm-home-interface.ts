@@ -10,7 +10,7 @@ import searchRecording from '../recorded/search-typed.json';
 import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
 import { discussionAuthors } from './board-conversation';
-import { authoredReadingPage } from './thread-reading-page';
+import { authoredReadingPage, prepareLinkedDiscussion } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import { storyPublicationReview, type StoryDecision } from './publication-review';
 import { classicBook, classicBooks, classicFixtureId, classicSummary } from '../fixtures/classic-books';
@@ -546,14 +546,23 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
 
 export type ParticipationAccess = 'allowed' | 'read-only' | 'join-denied';
 
+type JoinResponse = 'immediate' | 'delayed' | 'lost';
+type HomeRecovery = {
+  title: string;
+  failNext: 'public' | 'personal' | null;
+  address?: 'closed' | 'reassigned';
+};
+
 let participationFixture:
   | {
       member: boolean;
       access: ParticipationAccess;
       following: boolean;
       followReadsUntilJoined: number;
+      join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
+      recovery?: { reader: string; outcome: HomeRecovery };
     }
   | undefined;
 
@@ -561,12 +570,14 @@ export function prepareRealmParticipationFixture(
   member: boolean,
   access: ParticipationAccess = 'allowed',
   following = member,
+  join: JoinResponse = 'immediate',
 ) {
   participationFixture = {
     member,
     access,
     following,
     followReadsUntilJoined: 0,
+    join,
     watching: false,
     watchRevision: 0,
   };
@@ -575,8 +586,29 @@ export function prepareRealmParticipationFixture(
   };
 }
 
-function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
-  const home = interfaceRealmHome(signedIn, languages);
+export function prepareRealmHomeRecovery(recovery: HomeRecovery) {
+  const release = prepareRealmParticipationFixture(true, 'allowed', false);
+  participationFixture!.recovery = { reader: storyAccountId(), outcome: recovery };
+  return release;
+}
+
+function homeRecovery() {
+  const recovery = participationFixture?.recovery;
+  return recovery?.reader === storyAccountId() ? recovery.outcome : undefined;
+}
+
+function fixtureRealmHome(request: Request) {
+  const signedIn = request.headers.has('authorization');
+  const recovery = homeRecovery();
+  if (recovery?.failNext === (signedIn ? 'personal' : 'public')) {
+    recovery.failNext = null;
+    return { status: 503, code: 'dependency_unavailable' };
+  }
+  const home = interfaceRealmHome(signedIn, requestLanguages(request));
+  if (recovery) {
+    home.realm.title = recovery.title;
+    home.presentation = { ...home.presentation, name: recovery.title };
+  }
   if (signedIn && participationFixture && !participationFixture.member && home.actions.state === 'current') {
     home.viewer = {
       readability: 'allowed',
@@ -584,8 +616,10 @@ function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
       participation: participationFixture.access === 'read-only' ? 'denied' : 'allowed',
     };
     home.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
+    // The invalidated Home still observes the pre-join state. Only a later read sees publication.
+    if (participationFixture.join === 'publishing') participationFixture.member = true;
   }
-  return home;
+  return { status: 200, ...home };
 }
 
 export const routes: FakeRoute[] = [
@@ -752,9 +786,14 @@ export const routes: FakeRoute[] = [
       if (!participationFixture || storyAccountId() !== participationAccountId || !request.headers.has('authorization'))
         return;
       if (participationFixture.access !== 'allowed') return { status: 403 };
-      participationFixture.member = true;
+      if (participationFixture.join === 'delayed') participationFixture.join = 'publishing';
+      else participationFixture.member = true;
       // Let the read confirm membership before the workflow's follow becomes visible.
       if (!participationFixture.following) participationFixture.followReadsUntilJoined = 1;
+      if (participationFixture.join === 'lost') {
+        participationFixture.join = 'immediate';
+        return { status: 503 };
+      }
       return { status: 202, workflowId: id(90) };
     },
   },
@@ -812,7 +851,11 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realmAddresses/${interfaceRealmAddress}`,
-    story: () => ({ status: 200, realmId: interfaceRealmId }),
+    story: () => {
+      const address = homeRecovery()?.address;
+      if (address === 'closed') return { status: 403, code: 'platform_closed' };
+      return { status: 200, realmId: address === 'reassigned' ? id(98) : interfaceRealmId };
+    },
   },
   {
     method: 'GET',
@@ -835,10 +878,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/home`,
-    story: ({ request }) => ({
-      status: 200,
-      ...fixtureRealmHome(request.headers.has('authorization'), requestLanguages(request)),
-    }),
+    story: ({ request }) => fixtureRealmHome(request),
   },
   {
     method: 'GET',
@@ -876,7 +916,7 @@ export const routes: FakeRoute[] = [
         ? { ...selected, ...observation }
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
-      const replies = selected.id === thread.id ? interfaceRealmReplies : [];
+      const replies = selected.id === thread.id ? [...interfaceRealmReplies] : [];
       const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
       const comments = discussionComments(selected.id);
       page.conversationActivity = {
@@ -909,6 +949,7 @@ export const routes: FakeRoute[] = [
         reply: { state },
       };
       page.currentness.actions = 'current';
+      if (state === 'available') prepareLinkedDiscussion(request, page);
       return { status: 200, __responseBody: page };
     },
   },

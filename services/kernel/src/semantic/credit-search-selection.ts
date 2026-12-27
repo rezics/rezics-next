@@ -68,11 +68,17 @@ export type CreditPlan = {
   releases: Map<string, Release>;
 };
 
-export async function loadReleases(client: PoolClient, digests: readonly string[]): Promise<Map<string, Release>> {
+export async function loadReleases(
+  client: PoolClient,
+  digests: readonly string[],
+  globalOnly?: ReadonlySet<string>,
+): Promise<Map<string, Release>> {
   const base = await readBaseReleases(client, digests);
   const releases = new Map<string, Release>();
   for (const digest of new Set(digests)) {
-    const release = base.has(digest) ? base.get(digest) : await readRelease(client, digest);
+    const release = base.has(digest)
+      ? base.get(digest)
+      : await readRelease(client, digest, globalOnly?.has(digest) ? { composed: 'global' } : {});
     if (release) releases.set(digest, release);
   }
   return releases;

@@ -270,8 +270,6 @@ test('same formula authorizes anonymous at independent T before target checkout;
 test('missing, forged, substituted, unavailable and changed eligibility denies through installed Access', async () => {
   for (const attack of [
     'missing',
-    'alias',
-    'conflict',
     'boolean',
     'copy',
     'json',
@@ -292,9 +290,7 @@ test('missing, forged, substituted, unavailable and changed eligibility denies t
     let input = f.input;
     const resource = { ...input.anchor.resource };
     const token = resource.eligibility!;
-    if (attack === 'missing' || attack === 'alias') delete resource.eligibility;
-    if (attack === 'alias') resource.anonymousEligibility = token;
-    if (attack === 'conflict') resource.anonymousEligibility = {} as ResourceEligibility;
+    if (attack === 'missing') delete resource.eligibility;
     if (attack === 'boolean') resource.eligibility = true as unknown as ResourceEligibility;
     if (attack === 'copy') resource.eligibility = { ...token };
     if (attack === 'json') resource.eligibility = JSON.parse(JSON.stringify(token));

@@ -1,3 +1,4 @@
+import { claimCheckout } from './support/checkout-refresh.ts';
 import { expect, test } from 'bun:test';
 import { orderReceiptMoney } from '../../src/commerce/order-read.ts';
 import { readBuyerOrder } from '../../src/commerce/store.ts';
@@ -12,18 +13,19 @@ test('receipt retains separate customer currency and bounds unrelated financial 
     const route = routeOf(order.id)!;
     expect((await readBuyerOrder(f.pool, route, order.id))?.recordedPresentment).toBeNull();
     f.transport.fake.pay(session.id);
+    const claim = await claimCheckout(f.commands, order.id, session.id, `receipt:${order.id}`);
     const snapshot = await f.providerStripe.readCheckout(session.id);
     const unit = {
       system: 'stripe-api',
       exponent: 2,
       factsVersion: 'stripe-money-v1',
     } as const;
-    await f.commands.applyCheckoutSnapshot(
+    await f.commands.applyClaimedCheckoutSnapshot(
       {
         ...snapshot,
         presentment: { currency: 'cad', amountMinor: 1647, moneyUnit: unit },
       },
-      `receipt:${order.id}`,
+      claim,
     );
     const expected = await readBuyerOrder(f.pool, route, order.id);
     expect(expected?.recordedCharge).toMatchObject({

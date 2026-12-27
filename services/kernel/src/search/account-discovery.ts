@@ -5,7 +5,7 @@ import {
 } from './discovery-physical-admission.ts';
 import {
   retainDiscoveryCopyIntent,
-  retainFreshDiscoveryBookBirths,
+  retainFreshDiscoveryBooks,
   settleDiscoveryBookCopyGroups,
   settleDiscoveryBookCopyIntents,
   settleDiscoveryBookWithdrawal,
@@ -638,7 +638,7 @@ async function locateAccount(
   key: DiscoveryKey,
   createsCopy: boolean,
 ): Promise<boolean> {
-  const result = await runCommand(pool, { partition: discoveryPartition(key.id) }, async (tx) => {
+  const result = await runCommand(pool, { maintenance: true, partition: discoveryPartition(key.id) }, async (tx) => {
     // The account-home row serializes first registration with terminal deletion. Erasure's record is permanent.
     await tx.query('SELECT account_id FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
       key.route,
@@ -691,6 +691,7 @@ export function createDiscoveryProjection(options: {
   listing: SubjectListingSource;
   target: DiscoveryTarget;
   metadataProducers?: DiscoveryMetadataProducers;
+  population?: true;
 }) {
   const { pool, search, registry, listing, target } = options;
   const awaitBookRefresh = createDiscoveryBookRefresh(search, discoveryIndexName(target.prefix, target.generation));
@@ -822,10 +823,11 @@ export function createDiscoveryProjection(options: {
           const pending: { write: BookBirthWrite; offset: number }[] = [];
           let freshAttempts: ReadonlyMap<string, string> | undefined;
           try {
-            freshAttempts = await retainFreshDiscoveryBookBirths(
+            freshAttempts = await retainFreshDiscoveryBooks(
               client,
               target,
               admitted.map(({ intent }) => intent),
+              'birth',
             );
           } catch (error) {
             // These errors prove the single statement aborted before any external write.
@@ -1052,6 +1054,28 @@ export function createDiscoveryProjection(options: {
     const prepare = async (client: PoolClient, index: string, oneServingCopy: boolean) => {
       const pending: Pending[] = [];
       const withdrawals = new Map<Action, DiscoveryDocumentKey>();
+      if (repair && ordinaryHome !== undefined) {
+        // A cold page of fresh Books shares one home and one physical fence. A prior
+        // high water on even one key returns the entire page to ordinary keyed replay.
+        const books = actions.map((action) => {
+          const key = parseDiscoveryDocumentKey(registry, action.id);
+          if (
+            action.op !== 'index' ||
+            key.owner !== 'semantic' ||
+            key.kind !== 'schema:Book' ||
+            action.document.owner !== 'semantic' ||
+            action.document.id !== key.id ||
+            action.document.kind !== key.kind
+          )
+            throw new TypeError('Invalid Discovery Book population key');
+          return { action, key, position: action.version, rankFilter: discoveryBookRankFilter(action.document) };
+        });
+        const attempts = await retainFreshDiscoveryBooks(client, target, books, 'population');
+        if (attempts) {
+          for (const { action, key } of books) pending.push({ action, key, bookWriteAttempt: attempts.get(key.id)! });
+          return { pending, withdrawals };
+        }
+      }
       for (const action of actions) {
         live();
         const key = parseDiscoveryDocumentKey(registry, action.id);
@@ -1347,11 +1371,18 @@ export function createDiscoveryProjection(options: {
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
         )
           throw new RangeError('Foreign discovery action');
+        const bookPage =
+          options.population &&
+          repair &&
+          actions.every(
+            (action) =>
+              action.op === 'index' && action.document.owner === 'semantic' && action.document.kind === 'schema:Book',
+          );
         await applyActions(
           actions,
           repair,
           null,
-          !repair && actions.length > 0
+          (!repair || bookPage) && actions.length > 0
             ? { ordinaryHome: partition, ...(births && { births }), ...(admission && { admission }) }
             : {},
         );
@@ -1779,7 +1810,7 @@ export async function eraseDiscoveryAccount(
 
 /** A physically deleted generation may still own an open erasure locator. */
 export async function registerRetiredErasure(pool: Pool, target: DiscoveryTarget, accountId: string) {
-  return runCommand(pool, { partition: discoveryPartition(accountId) }, async (tx) => {
+  return runCommand(pool, { maintenance: true, partition: discoveryPartition(accountId) }, async (tx) => {
     await tx.query('INSERT INTO search.discovery_erasure(route,account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
       routeOf(accountId),
       accountId,

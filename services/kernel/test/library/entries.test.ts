@@ -1,3 +1,4 @@
+import { storedProfilePin, storedProfilePinSql } from './support/stored-profile.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
@@ -160,6 +161,7 @@ function unrelatedPopulation(name: string): Population {
       return {
         'library.entry': [
           {
+            library_profile_pin: storedProfilePin,
             route,
             account_id: owner.accountId,
             subject_id: subjectId,
@@ -302,9 +304,9 @@ test('an account keeps one library entry per readable subject whose state change
   await transaction(async (client) => {
     await client.query(
       `INSERT INTO library.copy
-         (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
+         (kind,library_profile_pin,kind_profile_pin,status_profile_pin,route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
           created_at, updated_at, transaction_id)
-       VALUES ($1, $2, $3, $4, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $5, $5, $6)`,
+       VALUES ('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1, $2, $3, $4, 'owned', NULL, NULL, NULL, NULL, NULL, 1, $5, $5, $6)`,
       [route, newId(route), owner.accountId, subjectId, clock().toISOString(), newId(route)],
     );
   });

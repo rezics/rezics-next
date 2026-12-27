@@ -4,22 +4,32 @@ import {
   type Release,
   type ReleasedRelationDirectionResolver,
 } from '@rezics/definitions';
+import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
+import { pickLanguage, subjectOriginalLanguage } from '@rezics/composition';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { readNativeCalendarDate } from '@rezics/filter';
+import { BOOK_TOPIC_PROPERTIES } from './book-topics.ts';
 import { isPointQuantity } from './search-quantity.ts';
 import type {
+  CopyWorkListPresentationOptions,
   CopyWorkSearchEvidencePort,
   CopyWorkWorkContext,
   CopyWorkWorkKind,
   CopyWorkWorkQualifier,
   CopyWorkWorkStatement,
   CopyWorkWorkValue,
+  SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 import type { FactRow } from './item.ts';
 
 export type WorkGroup = 'creators' | 'relations' | 'dates';
 type CurrentWorkContext = Extract<CopyWorkWorkContext, { state: 'current' }>;
-export type WorkPlan = { kind: CopyWorkWorkKind; creators: string[]; relations: string[]; dates: string[] };
+export type WorkPlan = {
+  kind: CopyWorkWorkKind;
+  creators: string[];
+  relations: string[];
+  dates: string[];
+};
 const association = new Set(['order', 'derivation', 'world', 'membership', 'association']);
 const verifiedDirections = new WeakMap<Release, ReleasedRelationDirectionResolver>();
 
@@ -63,14 +73,123 @@ export function listWorkPlan(
   };
 }
 
-/** Reuse release-derived property selections throughout the original and final reads of one visit. */
-export function createListWorkPlanner(release: Release, digest: string, evidence: CopyWorkSearchEvidencePort) {
-  const resolver = workDirections(release, digest);
-  const plans = new Map<string, WorkPlan | undefined>();
-  return (type: string) => {
-    if (!plans.has(type)) plans.set(type, listWorkPlan(release, type, evidence, resolver));
-    return plans.get(type);
+type ListPlan = { properties: string[]; work?: WorkPlan; bookFacts?: string[] };
+
+const counts = ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'];
+
+/** Keep identity and date first. Only this holder's released scalar slots can supply a count. */
+function bookSearchFacts(release: Release, type: string, ranges: readonly string[]) {
+  if (type !== 'schema:Book' && type !== 'bf:Instance') return;
+  const definition = release.types[type];
+  const keys = definition?.listPresentation?.keyFacts;
+  if (!definition || !keys?.length) return;
+  const available = counts.filter((id) => {
+    const property = release.properties[id];
+    return (
+      definition.properties.includes(id) &&
+      property?.datatype === 'quantity' &&
+      !property.multivalued &&
+      !property.relation &&
+      !property.disclosure &&
+      property.minimum === 0 &&
+      property.units?.length === 1 &&
+      property.units[0] === '1'
+    );
+  });
+  const identity = keys.filter((id) => !counts.includes(id) && id !== 'schema:numberOfPages');
+  return [
+    ...identity,
+    ...available.filter((id) => ranges.includes(id)),
+    ...available.filter((id) => !ranges.includes(id)),
+    ...keys.filter((id) => id === 'schema:numberOfPages'),
+  ];
+}
+
+export function bookCountFact(property: string) {
+  return counts.includes(property);
+}
+
+/** Reuse the same released property selection for the opening and closing observations. */
+export function createListWorkPlanner(
+  release: Release,
+  digest: string,
+  evidence: CopyWorkSearchEvidencePort,
+  options: CopyWorkListPresentationOptions,
+) {
+  const { recommendation, workContext, bookCounts } = options;
+  const resolver = workContext || recommendation === 'authors' ? workDirections(release, digest) : undefined;
+  const plans = new Map<string, ListPlan>();
+  const plan = (type: string): ListPlan => {
+    const definition = release.types[type]!;
+    if (options.bookTopics) {
+      if (type !== 'schema:Book') return { properties: [], bookFacts: [] };
+      const properties = BOOK_TOPIC_PROPERTIES.filter((id) => {
+        const property = release.properties[id];
+        return (
+          definition.properties.includes(id) &&
+          definition.facets.includes(id) &&
+          property?.datatype === 'wikibase-item' &&
+          property.relation?.group === 'classification' &&
+          property.targets?.length === 1 &&
+          property.targets[0] === 'skos:Concept' &&
+          !property.disclosure
+        );
+      });
+      return { properties, bookFacts: properties };
+    }
+    if (recommendation === 'introductions') {
+      const about = release.properties[ABOUT_POST];
+      const properties =
+        about?.datatype === 'monolingualtext' && about.multivalued && definition.properties.includes(ABOUT_POST)
+          ? [ABOUT_POST, 'schema:name', 'schema:inLanguage'].filter((id) => definition.properties.includes(id))
+          : [];
+      return { properties };
+    }
+    const work = resolver && listWorkPlan(release, type, evidence, resolver);
+    if (recommendation === 'authors') {
+      if (!work) return { properties: [] };
+      const creators = work.creators.filter((id) => id === 'schema:author');
+      return { properties: creators, work: { kind: work.kind, creators, relations: [], dates: [] } };
+    }
+    const bookFacts = bookCounts && bookSearchFacts(release, type, bookCounts);
+    const properties = bookFacts ?? [...(definition.listPresentation?.keyFacts ?? [])];
+    return {
+      properties: work ? [...new Set([...properties, ...work.creators, ...work.relations, ...work.dates])] : properties,
+      ...(work && { work }),
+      ...(bookFacts && { bookFacts }),
+    };
   };
+  function lookup(type: string): ListPlan {
+    if (!plans.has(type)) plans.set(type, plan(type));
+    return plans.get(type)!;
+  }
+  return Object.assign(lookup, { bookTopics: Boolean(options.bookTopics) });
+}
+
+/** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */
+export function subjectIntroduction(
+  facts: readonly FactRow[],
+  withheld: ReadonlySet<string>,
+  languages: readonly string[] | undefined,
+): SubjectIntroduction | undefined {
+  if (withheld.has(ABOUT_POST)) return;
+  const translations = aboutTranslations(
+    facts.flatMap((fact) =>
+      fact.property === ABOUT_POST ? [{ candidate: fact.statement_id, statement: fact.body }] : [],
+    ),
+  );
+  if (!translations?.size) return;
+  const rows = (property: string) =>
+    withheld.has(property) ? [] : facts.filter((fact) => fact.property === property).map((fact) => fact.body);
+  const original = subjectOriginalLanguage({
+    'schema:name': rows('schema:name'),
+    'schema:inLanguage': rows('schema:inLanguage'),
+  });
+  const available = new Set([...translations.keys()].map((tag) => tag.split('-')[0]!.toLowerCase()));
+  const locale = languages?.find((tag) => available.has(tag.split('-')[0]!.toLowerCase())) ?? languages?.[0] ?? 'en';
+  const language = pickLanguage(translations.keys(), locale, original);
+  const target = language && translations.get(language);
+  if (target) return { postId: target.postId, revisionId: target.revisionId, language: target.language };
 }
 
 /** Released selected outgoing credit properties. Credit search uses this list, never a role roster. */
@@ -222,9 +341,9 @@ export function prepareListWorkContext(
   withheld: ReadonlySet<string>,
   evidence: CopyWorkSearchEvidencePort,
   languages?: readonly string[],
-  planForType = (id: string) => listWorkPlan(release, id, evidence),
+  planForType?: (type: string) => ListPlan,
 ): WorkDraft | undefined {
-  const plan = planForType(type);
+  const plan = planForType ? planForType(type).work : listWorkPlan(release, type, evidence);
   if (!plan) return undefined;
   const sections = Object.fromEntries(
     (['creators', 'relations', 'dates'] as const).map((group) => {

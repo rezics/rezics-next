@@ -1,3 +1,5 @@
+import { bookEditions } from '../../../kernel/fixtures/book-showcase';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
@@ -57,10 +59,10 @@ export const SignedOutHandoff: Story = {
   },
 };
 
-function prepareRoutedAuthoring(admitted: boolean) {
+function prepareRoutedAuthoring(admitted: boolean, subjectId?: string) {
   return () => {
     const releaseRequests = prepareStoryServerRequests();
-    const releaseFixture = prepareKnowledgeCreateFixture(admitted);
+    const releaseFixture = prepareKnowledgeCreateFixture(admitted, subjectId);
     return () => {
       releaseFixture();
       releaseRequests();
@@ -74,6 +76,22 @@ const authoringPath = `/knowledge/new?subjectId=${subject.id}`;
 const notebookTitle = 'Annotations on memory';
 const noteTitle = 'The narrator remembers';
 const noteText = 'A memory in the final letter changes how the opening scene reads.';
+
+const hardback = bookEditions[2]!;
+const editionAuthoring = prepareRoutedAuthoring(true, hardback.id);
+
+export const CiteEditionCredit: Story = {
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path={subjectViewHref({ id: hardback.id, label: hardback.labels.en! }, getLocale(), 'sources')}
+      prepareFixture={editionAuthoring}
+    />
+  ),
+};
 
 export const CreateFromSubject: Story = {
   parameters: { admitted: knowledgeCreateAdmission },

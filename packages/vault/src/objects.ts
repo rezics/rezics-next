@@ -17,10 +17,10 @@ export type ObjectStore = {
   put(key: string, data: string): Promise<void>;
 };
 
-export function chunkKey(vault: string, revision: string, index: number) {
-  if (!identifier(vault) || !identifier(revision) || !Number.isSafeInteger(index) || index < 0)
+export function chunkKey(vault: string, version: string, index: number) {
+  if (!identifier(vault) || !identifier(version) || !Number.isSafeInteger(index) || index < 0)
     throw Error('Invalid attachment address.');
-  return 'c/o/' + vault + '/' + revision + '/' + index;
+  return 'c/o/' + vault + '/' + version + '/' + index;
 }
 
 function encode(bytes: Uint8Array) {
@@ -36,7 +36,7 @@ function decode(data: string) {
 }
 
 function cipher(file: Attachment, index: number, iv: Uint8Array<ArrayBuffer>) {
-  const context = ['rezics-vault-attachment-v1', file.vault, file.item, file.revision, file.id, file.size, index];
+  const context = ['rezics-vault-attachment-v2', file.vault, file.item, file.version, file.id, file.size, index];
   return { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(JSON.stringify(context)) };
 }
 
@@ -49,7 +49,7 @@ function length(size: number, index: number) {
 export async function* readAttachment(store: ObjectStore, file: Attachment) {
   const key = await crypto.subtle.importKey('raw', decode(file.key), 'AES-GCM', false, ['decrypt']);
   for (let index = 0; index < chunkCount(file.size); index++) {
-    const data = await store.get(chunkKey(file.vault, file.revision, index));
+    const data = await store.get(chunkKey(file.vault, file.version, index));
     if (data === undefined) throw Error('The local attachment is incomplete.');
     const expected = length(file.size, index) + chunkOverhead;
     if (data.length !== 4 * Math.ceil(expected / 3)) throw Error('Invalid attachment length.');
@@ -67,25 +67,27 @@ async function* slices(source: File) {
   }
 }
 
-// A restore or a metadata-only edit must remain readable independently of the old revision's
-// grants and erasure. Always mint a new file key and seal the bytes against the new revision.
+// New bytes, restores and transfers into a different protection boundary receive
+// a fresh file key. Metadata edits can retain a direct parent's file version.
 export async function writeAttachment(
   store: ObjectStore,
   vault: string,
   row: Pick<Revision, 'id' | 'item'>,
   source: File | Attachment,
   check?: () => void,
+  attachmentId?: string,
 ) {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
   const file: Attachment = {
-    id: 'revision' in source ? source.id : crypto.randomUUID(),
+    id: 'revision' in source ? source.id : (attachmentId ?? crypto.randomUUID()),
     name: source.name,
     type: source.type,
     size: source.size,
     vault,
     item: row.item,
     revision: row.id,
+    version: row.id,
     key: encode(raw),
   };
   const chunks: string[] = [];
@@ -111,19 +113,20 @@ export async function writeAttachment(
 type Progress = (transfer: Transfer) => void;
 function* objects(vault: string, batches: Batch[]) {
   for (const batch of batches) {
-    for (const { id, item, chunks, ciphertext } of batch.revisions) {
-      if (chunks === undefined) continue;
+    for (const { id, item, fileVersion, chunks, ciphertext } of batch.revisions) {
+      if (chunks === undefined && fileVersion === undefined) continue;
       if (
         !ciphertext ||
         !identifier(vault) ||
         !identifier(id) ||
         !identifier(item) ||
+        !identifier(fileVersion) ||
         !Array.isArray(chunks) ||
         !chunks.length ||
         !chunks.every(encoded32)
       )
         throw Error('Invalid attachment manifest.');
-      yield { batch: batch.id, id, item, chunks, path: '/vaults/' + vault + '/objects/' + id };
+      yield { batch: batch.id, id, item, fileVersion, chunks, path: '/vaults/' + vault + '/objects/' + id };
     }
   }
 }
@@ -148,7 +151,8 @@ export async function uploadObjects(
   batches: Batch[],
   progress: Progress,
 ) {
-  for (const { batch, id, item, chunks, path } of objects(vault, batches)) {
+  for (const { batch, id, item, fileVersion, chunks, path } of objects(vault, batches)) {
+    if (fileVersion !== id) continue;
     if (!identifier(batch)) throw Error('Invalid attachment operation.');
     const status = await api.request<{ accepted: true } | { chunks: [number, string][] }>(
       path + '?item=' + item + '&batch=' + batch,
@@ -173,9 +177,17 @@ export async function downloadObjects(
   batches: Batch[],
   progress: Progress,
 ) {
-  for (const { id, chunks, path } of objects(vault, batches)) {
+  const seen = new Map<string, string[]>();
+  for (const { fileVersion, chunks, path } of objects(vault, batches)) {
+    const previous = seen.get(fileVersion);
+    if (previous) {
+      if (previous.length !== chunks.length || chunks.some((digest, i) => previous[i] !== digest))
+        throw Error('Conflicting attachment manifests.');
+      continue;
+    }
+    seen.set(fileVersion, chunks);
     for (const [index, digest] of chunks.entries()) {
-      const key = chunkKey(vault, id, index);
+      const key = chunkKey(vault, fileVersion, index);
       const existing = await store.get(key);
       if (existing !== undefined) {
         // Never replace an immutable local record on the strength of an incoming page.

@@ -14,20 +14,28 @@ import {
 } from './entries-read';
 import { loadContinueState, type ContinueResult } from './continue-read';
 import { loadLibraryNavigation, type LibraryNavigationRead } from './pins-read';
-import { shelfAddressIssues, shelfSort, validateShelfSearch, type ShelfSearch, type ShelfSort } from './shelf-params';
+import {
+  shelfAddressIssues,
+  shelfTitleFilter,
+  type ShelfTitleFilter,
+  shelfSort,
+  validateShelfSearch,
+  type ShelfSearch,
+  type ShelfSort,
+} from './shelf-params';
 
-export type PersonalLibraryAddress = ShelfSort & {
-  titlePrefix?: string;
-  type: string | null;
-  state: string | null;
-  cursor: string | null;
-  page?: number;
-  locale: string;
-};
+export type PersonalLibraryAddress = ShelfSort &
+  ShelfTitleFilter & {
+    type: string | null;
+    state: string | null;
+    cursor: string | null;
+    page?: number;
+    locale: string;
+  };
 export function personalLibraryAddress(input: ShelfSearch, locale: string): PersonalLibraryAddress {
   const search = validateShelfSearch(input as Record<string, unknown>);
   return {
-    ...(search.titlePrefix ? { titlePrefix: search.titlePrefix } : {}),
+    ...shelfTitleFilter(search),
     type: search.type ?? null,
     state: search.state ?? null,
     cursor: search.cursor ?? null,
@@ -38,6 +46,7 @@ export function personalLibraryAddress(input: ShelfSearch, locale: string): Pers
 }
 export function samePersonalLibraryAddress(a: PersonalLibraryAddress, b: PersonalLibraryAddress): boolean {
   return (
+    a.titleContains === b.titleContains &&
     a.titlePrefix === b.titlePrefix &&
     a.type === b.type &&
     a.state === b.state &&
@@ -99,9 +108,9 @@ export async function prepareShelfScoreStep(
 }
 
 function validateInput(input: unknown): ShelfSearch {
-  return validateShelfSearch(
-    input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {},
-  );
+  const raw = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  if (shelfAddressIssues(raw).length) throw new Error('Invalid shelf address');
+  return validateShelfSearch(raw);
 }
 function prepared(request: Request) {
   const subject = sessionSubject(request);
@@ -125,8 +134,7 @@ function validateTitlePreparationInput(input: unknown): { search: ShelfSearch; k
   if (!rawSearch || typeof rawSearch !== 'object' || Array.isArray(rawSearch))
     throw new Error('Invalid title preparation address');
   const search = validateInput(rawSearch);
-  if (shelfAddressIssues(rawSearch as Record<string, unknown>).length || search.orderBy !== 'title')
-    throw new Error('Invalid title preparation address');
+  if (search.orderBy !== 'title') throw new Error('Invalid title preparation address');
   return { search, key: validatePreparationKey(value.key, 'title preparation') };
 }
 
@@ -137,8 +145,7 @@ function validateScorePreparationInput(input: unknown): { search: ShelfSearch; k
   if (!rawSearch || typeof rawSearch !== 'object' || Array.isArray(rawSearch))
     throw new Error('Invalid score preparation address');
   const search = validateInput(rawSearch);
-  if (shelfAddressIssues(rawSearch as Record<string, unknown>).length || search.orderBy !== 'personalScore')
-    throw new Error('Invalid score preparation address');
+  if (search.orderBy !== 'personalScore') throw new Error('Invalid score preparation address');
   return { search, key: validatePreparationKey(value.key, 'score preparation') };
 }
 
@@ -209,9 +216,19 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
     )
       return null;
     const search = validateShelfSearch(input.search);
-    const addressFields = ['titlePrefix', 'type', 'state', 'cursor', 'page', 'orderBy', 'direction'] as const;
+    const addressFields = [
+      'titleContains',
+      'titlePrefix',
+      'type',
+      'state',
+      'cursor',
+      'page',
+      'orderBy',
+      'direction',
+    ] as const;
     const allowedFields: readonly string[] = [...addressFields, 'layout', 'size', 'columns'];
     if (
+      shelfAddressIssues(input.search).length ||
       Object.keys(input.search).some((field) => !allowedFields.includes(field)) ||
       addressFields.some((field) => search[field] !== input.search[field])
     )
@@ -237,7 +254,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
         PERSONAL_SHELF_PAGE_LIMIT,
         { orderBy, direction },
         type ?? undefined,
-        requested.titlePrefix,
+        shelfTitleFilter(requested),
         requested.page,
       );
       const current = prepared(request);

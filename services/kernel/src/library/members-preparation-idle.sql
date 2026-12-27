@@ -5,7 +5,7 @@ WITH args AS NOT MATERIALIZED (
 live AS (
   SELECT h.last_read_at, h.route, h.owner_account_id, h.collection_id, h.episode_id
   FROM library.members_preparation AS h, args
-  WHERE h.state = 'live' AND h.last_read_at <= :cutoff::timestamptz - interval '24 hours'
+  WHERE h.mode = 'queued' AND h.state = 'live' AND h.last_read_at <= :cutoff::timestamptz - interval '24 hours'
     AND (h.last_read_at, h.route, h.owner_account_id, h.collection_id, h.episode_id)
       > (args.at, args.route, args.owner_id, args.collection_id, args.episode_id)
   ORDER BY h.last_read_at, h.route, h.owner_account_id, h.collection_id, h.episode_id
@@ -14,7 +14,7 @@ live AS (
 retired AS (
   SELECT h.last_read_at, h.route, h.owner_account_id, h.collection_id, h.episode_id
   FROM library.members_preparation AS h, args
-  WHERE h.state = 'retired'
+  WHERE h.mode = 'queued' AND h.state = 'retired'
     AND (h.last_read_at, h.route, h.owner_account_id, h.collection_id, h.episode_id)
       > (args.at, args.route, args.owner_id, args.collection_id, args.episode_id)
   ORDER BY h.last_read_at, h.route, h.owner_account_id, h.collection_id, h.episode_id

@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -54,7 +55,13 @@ export const Eligible: Story = {
     await expect(await global.findByText(m.checkin_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_xp({ level: 1, xp: 0 }))).toBeVisible();
     await expect(global.getByRole('button', { name: m.checkin_claim() })).toBeDisabled();
-    await userEvent.type(global.getByRole('textbox', { name: m.checkin_subject() }), `/subjects/${checkInSubject}`);
+    await userEvent.type(global.getByRole('combobox', { name: m.checkin_subject() }), `/subjects/${checkInSubject}`);
+    await userEvent.click(
+      await within(global.getByRole('combobox', { name: m.checkin_subject() }).ownerDocument.body).findByRole(
+        'option',
+        { name: /The Little Prince/ },
+      ),
+    );
     await userEvent.click(global.getByRole('button', { name: m.checkin_claim() }));
     await expect(await global.findByText(m.checkin_task_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_xp({ level: 1, xp: 25 }))).toBeVisible();
@@ -103,21 +110,24 @@ export const SiteAndSpace: Story = {
     await userEvent.click(await global.findByRole('button', { name: m.checkin_history() }));
     await expect(await global.findByText(m.checkin_history_empty())).toBeVisible();
 
-    await userEvent.selectOptions(
-      await canvas.findByRole('combobox', { name: m.checkin_realm_label() }),
-      interfaceRealmId,
-    );
+    await chooseSelectValue(await canvas.findByRole('combobox', { name: m.checkin_realm_label() }), interfaceRealmId);
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     await userEvent.click(await space.findByRole('button', { name: m.checkin_action() }));
     await expect(await space.findByText(m.checkin_complete())).toBeVisible();
     await expect(global.getByRole('button', { name: m.checkin_action() })).toBeEnabled();
-    await userEvent.type(space.getByRole('textbox', { name: m.checkin_subject() }), ineligibleCheckInSubject);
+    await userEvent.type(space.getByRole('combobox', { name: m.checkin_subject() }), ineligibleCheckInSubject);
+    await userEvent.click(
+      await within(space.getByRole('combobox', { name: m.checkin_subject() }).ownerDocument.body).findByRole('option', {
+        name: /The Tale of Genji/,
+      }),
+    );
     await userEvent.click(space.getByRole('button', { name: m.checkin_claim() }));
     await expect(await space.findByText(m.checkin_ineligible())).toBeVisible();
-    const subject = await space.findByRole('textbox', { name: m.checkin_subject() });
+    const subject = await space.findByRole('combobox', { name: m.checkin_subject() });
     await waitFor(() => expect(subject).toBeEnabled());
     await userEvent.clear(subject);
     await userEvent.type(subject, checkInSubject);
+    await userEvent.click(await within(subject.ownerDocument.body).findByRole('option', { name: /The Little Prince/ }));
     await userEvent.click(space.getByRole('button', { name: m.checkin_claim() }));
     await expect(await space.findByText(m.checkin_task_complete())).toBeVisible();
     await userEvent.click(space.getByRole('button', { name: m.checkin_history() }));
@@ -128,13 +138,10 @@ export const SiteAndSpace: Story = {
 
 export const Denied: Story = {
   render: route(prepareCheckInFixture('denied')),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
     await expect(await global.findByText(m.checkin_denied())).toBeVisible();
-    await userEvent.selectOptions(
-      await canvas.findByRole('combobox', { name: m.checkin_realm_label() }),
-      interfaceRealmId,
-    );
+    await chooseSelectValue(await canvas.findByRole('combobox', { name: m.checkin_realm_label() }), interfaceRealmId);
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     await expect(await space.findByText(m.checkin_denied())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.checkin_action() })).toBeNull();
@@ -148,8 +155,11 @@ export const PagedRealmHistory: Story = {
   render: route(prepareCheckInFixture('paged-history')),
   play: async ({ canvas, userEvent }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
-    const draft = await global.findByRole('textbox', { name: m.checkin_subject() });
+    const draft = await global.findByRole('combobox', { name: m.checkin_subject() });
     await userEvent.type(draft, ineligibleCheckInSubject);
+    await userEvent.click(await within(draft.ownerDocument.body).findByRole('option', { name: /The Tale of Genji/ }));
+    const draftTitle = (draft as HTMLInputElement).value;
+    await expect(draftTitle).not.toBe(ineligibleCheckInSubject);
     const picker = within(await canvas.findByRole('region', { name: m.checkin_realm() }));
     await expect(await picker.findByText(m.rwchecklogs_empty_page())).toBeVisible();
     await expect(picker.queryByText(m.checkin_no_realms())).toBeNull();
@@ -157,21 +167,24 @@ export const PagedRealmHistory: Story = {
     await userEvent.keyboard('{Enter}');
     const select = await picker.findByRole('combobox', { name: m.checkin_realm_label() });
     await waitFor(() => expect(select).toHaveFocus());
-    await userEvent.selectOptions(select, interfaceRealmId);
+    await chooseSelectValue(select, interfaceRealmId);
     const realm = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
     const attend = await realm.findByRole('button', { name: m.checkin_action() });
     await expect(attend).toBeEnabled();
-    await expect(draft).toHaveValue(ineligibleCheckInSubject);
+    await expect(draft).toHaveValue(draftTitle);
     await expect(picker.getByRole('button', { name: m.checkin_previous_realms() })).toBeVisible();
     attend.focus();
     await userEvent.keyboard('{Enter}');
-    const input = await realm.findByRole('textbox', { name: m.checkin_subject() });
+    const input = await realm.findByRole('combobox', { name: m.checkin_subject() });
     await waitFor(() => expect(input).toHaveFocus());
     await userEvent.type(input, checkInSubject);
+    await userEvent.click(await within(input.ownerDocument.body).findByRole('option', { name: /The Little Prince/ }));
+    const realmTitle = (input as HTMLInputElement).value;
+    await expect(realmTitle).not.toBe(checkInSubject);
     await userEvent.click(picker.getByRole('button', { name: m.checkin_previous_realms() }));
     await expect(await picker.findByText(m.rwchecklogs_empty_page())).toBeVisible();
-    await expect(select).toHaveValue(interfaceRealmId);
-    await expect(input).toHaveValue(checkInSubject);
+    await expectSelectValue(select, interfaceRealmId);
+    await expect(input).toHaveValue(realmTitle);
     const activity = realm.getByRole('button', { name: m.checkin_history() });
     await expect(activity).toHaveAccessibleDescription(interfaceRealmTitle);
     await userEvent.click(activity);
@@ -188,12 +201,12 @@ export const PagedRealmHistory: Story = {
     await userEvent.click(history.getByRole('button', { name: m.rwchecklogs_return({ name: interfaceRealmTitle }) }));
     await expect(realm.getByRole('heading', { name: interfaceRealmTitle })).toHaveFocus();
     await expect(activity).toHaveAttribute('aria-expanded', 'false');
-    await expect(select).toHaveValue(interfaceRealmId);
-    await expect(draft).toHaveValue(ineligibleCheckInSubject);
-    await userEvent.selectOptions(select, '');
+    await expectSelectValue(select, interfaceRealmId);
+    await expect(draft).toHaveValue(draftTitle);
+    await chooseSelectValue(select, '');
     await waitFor(() => expect(canvas.queryByRole('region', { name: interfaceRealmTitle })).toBeNull());
     await expect(draft).toBeVisible();
-    await expect(draft).toHaveValue(ineligibleCheckInSubject);
+    await expect(draft).toHaveValue(draftTitle);
   },
 };
 
@@ -204,7 +217,7 @@ export const SpaceXpNotGranted: Story = {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
     await expect(await global.findByRole('button', { name: m.checkin_history() })).toBeVisible();
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
-    await expect(canvas.getByRole('combobox', { name: m.checkin_realm_label() })).toHaveValue(interfaceRealmId);
+    await expectSelectValue(canvas.getByRole('combobox', { name: m.checkin_realm_label() }), interfaceRealmId);
     await expect(await canvas.findByRole('button', { name: m.checkin_next_realms() })).toBeVisible();
     await expect(await space.findByRole('button', { name: m.checkin_action() })).toBeEnabled();
     await expect(space.getByRole('link', { name: interfaceRealmTitle })).toHaveAttribute(
@@ -217,7 +230,7 @@ export const SpaceXpNotGranted: Story = {
     await expect(space.queryByRole('button', { name: m.checkin_history() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.checkin_next_realms() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.checkin_previous_realms() })).toBeEnabled());
-    await expect(canvas.getByRole('combobox', { name: m.checkin_realm_label() })).toHaveValue(interfaceRealmId);
+    await expectSelectValue(canvas.getByRole('combobox', { name: m.checkin_realm_label() }), interfaceRealmId);
     await expect(space.getByRole('button', { name: m.checkin_action() })).toBeEnabled();
     await expect(space.queryByRole('button', { name: m.checkin_history() })).toBeNull();
   },

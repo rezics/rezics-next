@@ -1,18 +1,12 @@
 import { ResourceDetails } from '../resource-details';
-import { knowledgeControl } from './workspace';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { knowledgeControl, KnowledgeIdentity } from './workspace';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@rezics/ui/shadcn/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
 import { KnowledgeBacklinksPanel, type KnowledgeHistoryBacklinks } from './backlinks-panel';
@@ -25,6 +19,7 @@ import {
   type KnowledgeHistoryPage,
   type KnowledgeHistoryPair,
   type KnowledgeHistoryRevision,
+  type KnowledgeHistoryRow,
 } from './history';
 import { KnowledgeHistoryComparisonView } from './history-comparison';
 import {
@@ -36,6 +31,7 @@ import {
 } from './history-navigation';
 
 const control = knowledgeControl;
+type Selection = Pick<KnowledgeHistoryRow, 'revisionId' | 'title' | 'createdAt'>;
 type Admission = 'unknown' | 'available' | 'denied' | 'unavailable';
 
 /** Editor-owned lifetime: no router navigation, query cache, persistence or automatic reads. */
@@ -45,6 +41,8 @@ export function KnowledgeHistoryPanel({
   admission,
   compareAdmission,
   comparisonOnly = false,
+  returnWhenUnavailable,
+  onReturnToDocument,
   operations,
   backlinks,
   conflictPair,
@@ -61,6 +59,8 @@ export function KnowledgeHistoryPanel({
   admission: Admission;
   compareAdmission: Admission;
   comparisonOnly?: boolean;
+  returnWhenUnavailable: ReactNode;
+  onReturnToDocument: () => void;
   operations: KnowledgeHistoryOperations | undefined;
   backlinks?: KnowledgeHistoryBacklinks | undefined;
   conflictPair: KnowledgeHistoryPair | null;
@@ -94,8 +94,10 @@ export function KnowledgeHistoryPanel({
   const [pageState, setPageState] = useState('idle');
   const [navigation, setNavigation] = useState(firstKnowledgeHistoryPage);
   const [attempt, setAttempt] = useState<KnowledgeHistoryNavigation | null>(null);
-  const [leftRevisionId, setLeft] = useState('');
-  const [rightRevisionId, setRight] = useState('');
+  const [left, setLeft] = useState<Selection | null>(null);
+  const [right, setRight] = useState<Selection | null>(null);
+  const leftRevisionId = left?.revisionId ?? '';
+  const rightRevisionId = right?.revisionId ?? '';
   const [pair, setPair] = useState<KnowledgeHistoryPair | null>(null);
   const [comparison, setComparison] = useState<KnowledgeHistoryComparison | null>(null);
   const [compareState, setCompareState] = useState('idle');
@@ -155,8 +157,8 @@ export function KnowledgeHistoryPanel({
     setPage(null);
     setNavigation(firstKnowledgeHistoryPage());
     setAttempt(null);
-    setLeft('');
-    setRight('');
+    setLeft(null);
+    setRight(null);
     setPair(null);
     setComparison(null);
     setPageState('idle');
@@ -260,21 +262,28 @@ export function KnowledgeHistoryPanel({
     setShowComparison(false);
     arrive(ticket, 'return');
   }
+  const failedPage = !showComparison && !pending ? attempt : null;
   function close(event: MouseEvent<HTMLElement>) {
     if (!live.current || !isCurrent()) return;
     const target = editorReturnTarget.current ?? historyTrigger.current;
     invalidate();
     clearHistory();
+    if (failedPage) {
+      onReturnToDocument();
+      return;
+    }
     const ticket = sequence.current;
     requestFocus(event, ticket);
     returnTarget.current = target;
     arrive(ticket, 'return');
   }
-  const failureText = (state: string) => {
+  const failureText = (state: string, operation: 'history' | 'page' | 'compare') => {
     if (state === 'preparing' || state === 'unknown') return m.knowledge_private_preparing({}, options);
     if (state === 'stale') return m.knowledge_history_stale({}, options);
     if (state === 'not-found') return m.knowledge_private_not_found({}, options);
     if (state === 'denied') return m.knowledge_private_denied({}, options);
+    if (operation === 'compare') return m.knowledge_history_compare_unavailable({}, options);
+    if (operation === 'page') return m.knowledge_history_page_unavailable({}, options);
     return m.knowledge_history_unavailable({}, options);
   };
   function transferAction(revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'>, description: string) {
@@ -304,7 +313,18 @@ export function KnowledgeHistoryPanel({
   const leftSelectId = `${id}-history-left`;
   const rightSelectId = `${id}-history-right`;
   const historyIntroId = `${id}-history-intro`;
-  const admissionStatusId = `${id}-admission`;
+  const canRead = admission === 'available' && !!operations;
+  const firstPage = (
+    <Button
+      type="button"
+      variant="outline"
+      className={control}
+      disabled={pending || !canRead}
+      onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
+    >
+      {m.knowledge_history_restart({}, options)}
+    </Button>
+  );
   const compareStatusId = `${id}-compare-status`;
   const compareHelpId = `${id}-compare-help`;
   const compareDescribedBy =
@@ -313,25 +333,53 @@ export function KnowledgeHistoryPanel({
       : open && !showComparison
         ? compareHelpId
         : undefined;
-  const leftSummaryId = showComparison && pair ? pair.leftRevisionId : leftRevisionId;
-  const rightSummaryId = showComparison && pair ? pair.rightRevisionId : rightRevisionId;
-  const leftSummaryRow = page?.revisions.find((row) => row.revisionId === leftSummaryId);
-  const rightSummaryRow = page?.revisions.find((row) => row.revisionId === rightSummaryId);
+  const rows = page?.revisions ?? [];
+  // Keep only these two labels between successful page reads, never a prior page or body.
+  const selected = page ? [left, right].filter((row): row is Selection => !!row) : [];
+  const references = identityPeers(
+    [...rows, ...selected.filter((choice) => !rows.some((row) => row.revisionId === choice.revisionId))],
+    (row) => row.revisionId,
+    (row) => [row.title, formatHistoryDate(row.createdAt)],
+  );
+  function revisionLabel(row: Selection) {
+    const peers = references.get(row.revisionId);
+    return (
+      <span className="block min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+        <bdi className="block font-medium leading-snug">{row.title}</bdi>
+        <time dateTime={row.createdAt} className="text-xs text-muted-foreground">
+          {formatHistoryDate(row.createdAt)}
+        </time>
+        {peers && (
+          <bdi dir="ltr" className="ms-2 font-mono text-xs">
+            {shortenIdentifier(row.revisionId, peers)}
+          </bdi>
+        )}
+      </span>
+    );
+  }
   return (
     <section
       id="knowledge-revisions"
       className="min-w-0 scroll-mt-6 space-y-5 border-t border-border pt-6 [overflow-wrap:anywhere]"
       aria-label={m.knowledge_history_heading({}, options)}
     >
-      <div className="flex min-w-0 flex-wrap gap-3">
-        {!comparisonOnly && (
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        {!comparisonOnly && !canRead && (
+          <>
+            <p role="status" className="text-sm text-muted-foreground">
+              {failureText(admission, 'history')}
+            </p>
+            {returnWhenUnavailable}
+          </>
+        )}
+        {!comparisonOnly && canRead && (
           <Button
             ref={historyTrigger}
             type="button"
             variant="outline"
             className={control}
-            disabled={pending || open || admission !== 'available' || !operations}
-            aria-describedby={admission !== 'available' ? admissionStatusId : undefined}
+            hidden={open}
+            disabled={pending || open}
             onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
           >
             {m.knowledge_history_open({}, options)}
@@ -351,95 +399,108 @@ export function KnowledgeHistoryPanel({
           </Button>
         ) : null}
       </div>
-      {admission !== 'available' && !comparisonOnly ? (
-        <p id={admissionStatusId} role="status">
-          {failureText(admission)}
-        </p>
-      ) : null}
       {compareAdmission !== 'available' && (open || conflictPair) ? (
         <p id={compareStatusId} role="status">
-          {failureText(compareAdmission)}
+          {failureText(compareAdmission, 'compare')}
         </p>
       ) : null}
       {open ? (
         <div className="min-w-0 space-y-6" aria-busy={pending}>
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            className="text-lg font-semibold leading-snug focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {showComparison ? m.knowledge_history_comparison({}, options) : m.knowledge_history_heading({}, options)}
-          </h2>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 items-center">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="text-lg font-semibold leading-snug focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {showComparison ? m.knowledge_history_comparison({}, options) : m.knowledge_history_heading({}, options)}
+            </h2>
+            <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
+              <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <KnowledgeIdentity
+                  label={m.knowledge_private_document_id({}, options)}
+                  value={address.documentId}
+                  locale={locale}
+                />
+                <KnowledgeIdentity
+                  label={m.knowledge_private_notebook_id({}, options)}
+                  value={address.notebookId}
+                  locale={locale}
+                />
+              </dl>
+            </ResourceDetails>
+            <div className="ms-auto flex min-w-0 flex-wrap gap-3">
+              {showComparison && pageState !== 'idle' ? (
+                <Button type="button" variant="outline" className={control} onClick={back}>
+                  {m.knowledge_history_back({}, options)}
+                </Button>
+              ) : null}
+              <Button type="button" variant="outline" className={control} onClick={close}>
+                {m.knowledge_history_return({}, options)}
+              </Button>
+            </div>
+          </div>
           <p id={historyIntroId} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.knowledge_history_intro({}, options)}
           </p>
-          <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
-            <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-              <div className="min-w-0">
-                <dt className="text-sm font-medium">{m.knowledge_private_document_id({}, options)}</dt>
-                <dd className="break-all text-sm">{address.documentId}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-sm font-medium">{m.knowledge_private_notebook_id({}, options)}</dt>
-                <dd className="break-all text-sm">{address.notebookId}</dd>
-              </div>
-            </dl>
-          </ResourceDetails>
-          <div className="flex min-w-0 flex-wrap gap-3">
-            {showComparison && pageState !== 'idle' ? (
-              <Button type="button" variant="outline" className={control} onClick={back}>
-                {m.knowledge_history_back({}, options)}
-              </Button>
-            ) : null}
-            <Button type="button" variant="outline" className={control} onClick={close}>
-              {m.knowledge_history_return({}, options)}
-            </Button>
-          </div>
           {!['idle', 'ready'].includes(state) ? (
-            <p role={state === 'preparing' ? 'status' : 'alert'}>{failureText(state)}</p>
+            <p role={state === 'preparing' ? 'status' : 'alert'}>
+              {failureText(state, showComparison ? 'compare' : 'page')}
+            </p>
           ) : null}
+          {failedPage && canRead && (
+            <div className="flex min-w-0 flex-wrap gap-3">
+              {pageState === 'unavailable' && (
+                <Button type="button" className={control} onClick={(event) => void load(failedPage, event)}>
+                  {m.knowledge_private_retry({}, options)}
+                </Button>
+              )}
+              {(failedPage.cursor !== null || pageState === 'stale') && firstPage}
+            </div>
+          )}
           <section
+            hidden={!showComparison && !page}
             className="min-w-0 space-y-5 border-y border-border py-5"
             aria-label={m.knowledge_history_comparison({}, options)}
           >
-            <div className="space-y-3">
-              <h3 className="text-base font-semibold">{m.knowledge_history_comparison({}, options)}</h3>
+            {showComparison && pair ? (
               <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
                 {(['left', 'right'] as const).map((side) => {
-                  const revisionId = side === 'left' ? leftSummaryId : rightSummaryId;
-                  const row = side === 'left' ? leftSummaryRow : rightSummaryRow;
-                  const revision = side === 'left' ? comparison?.left : comparison?.right;
+                  const revisionId = side === 'left' ? pair.leftRevisionId : pair.rightRevisionId;
+                  const row = selected.find((selection) => selection.revisionId === revisionId);
+                  const revision = comparison?.[side];
+                  const headingId = `${id}-${side}-revision`;
+                  const label =
+                    side === 'left' ? m.knowledge_history_left({}, options) : m.knowledge_history_right({}, options);
                   return (
                     <div key={side} className="min-w-0 space-y-1">
-                      <dt className="text-sm font-medium">
-                        {side === 'left'
-                          ? m.knowledge_history_left({}, options)
-                          : m.knowledge_history_right({}, options)}
-                      </dt>
+                      <dt className="text-sm text-muted-foreground">{label}</dt>
                       <dd className="min-w-0 space-y-1 text-sm">
-                        {revision?.title || row?.title ? (
-                          <span className="block break-words font-medium [overflow-wrap:anywhere]">
-                            {revision?.title ?? row?.title}
-                          </span>
-                        ) : null}
-                        {row ? (
-                          <time dateTime={row.createdAt} className="block text-muted-foreground">
-                            {formatHistoryDate(row.createdAt)}
-                          </time>
-                        ) : null}
-                        <span
-                          id={`${id}-${side}-revision`}
-                          className="block break-all font-mono text-xs text-muted-foreground"
-                        >
-                          {revisionId || '—'}
-                        </span>
-                        {revision && transferAction(revision, `${id}-${side}-revision`)}
+                        <div id={headingId}>
+                          {row ? (
+                            revisionLabel(row)
+                          ) : (
+                            <>
+                              {revision && <bdi className="font-medium">{revision.title} </bdi>}
+                              {(!revision || comparison?.left.title === comparison?.right.title) && (
+                                <ResourceIdentifier
+                                  value={revisionId}
+                                  locale={locale}
+                                  label={label}
+                                  peers={[pair.leftRevisionId, pair.rightRevisionId]}
+                                />
+                              )}
+                            </>
+                          )}
+                        </div>
+                        {revision && transferAction(revision, headingId)}
                       </dd>
                     </div>
                   );
                 })}
               </dl>
-            </div>
+            ) : (
+              <h3 className="font-semibold">{m.knowledge_history_comparison({}, options)}</h3>
+            )}
             {!showComparison ? (
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                 {(['left', 'right'] as const).map((side) => {
@@ -448,59 +509,47 @@ export function KnowledgeHistoryPanel({
                   const selectId = side === 'left' ? leftSelectId : rightSelectId;
                   const selectedLabel =
                     side === 'left' ? m.knowledge_history_left({}, options) : m.knowledge_history_right({}, options);
-                  const selectedIsOnPage = page?.revisions.some((row) => row.revisionId === value) ?? false;
+                  const choice = selected.find((row) => row.revisionId === value);
+                  const optionsForSide =
+                    choice && !rows.some((row) => row.revisionId === choice.revisionId) ? [choice, ...rows] : rows;
                   return (
                     <Field key={side} className="min-w-0">
                       <FieldLabel htmlFor={selectId}>{selectedLabel}</FieldLabel>
                       <Select
-                        value={value || null}
+                        value={choice?.revisionId ?? null}
                         onValueChange={(nextValue) => {
-                          if (!nextValue || !live.current || !isCurrent()) return;
+                          const row = rows.find((entry) => entry.revisionId === nextValue);
+                          if (!row || !live.current || !isCurrent() || busy.current || row.revisionId === otherValue)
+                            return;
                           focus.cancel();
-                          if (side === 'left') setLeft(nextValue);
-                          else setRight(nextValue);
+                          const { revisionId, title, createdAt } = row;
+                          const change = side === 'left' ? setLeft : setRight;
+                          change({ revisionId, title, createdAt });
                         }}
                       >
                         <SelectTrigger
                           id={selectId}
                           aria-describedby={historyIntroId}
-                          className="h-auto  w-full min-w-0 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
+                          className="data-[size=default]:h-auto w-full min-w-0 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
                           disabled={pending || !page}
                         >
-                          <SelectValue placeholder={m.knowledge_private_revision({}, options)} />
+                          <SelectValue placeholder={m.knowledge_history_choose({}, options)}>
+                            {choice ? revisionLabel(choice) : undefined}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent align="start">
                           <SelectGroup>
-                            {value && !selectedIsOnPage ? (
-                              <>
-                                <SelectLabel className="break-all whitespace-normal">
-                                  {selectedLabel}: {value}
-                                </SelectLabel>
-                                <SelectItem
-                                  value={value}
-                                  disabled
-                                  className="whitespace-normal [&>:first-child]:min-w-0 [&>:first-child]:max-w-full [&>:first-child]:shrink [&>:first-child]:whitespace-normal [&>:first-child]:[overflow-wrap:anywhere]"
-                                >
-                                  <span className="min-w-0 whitespace-normal break-all">{value}</span>
-                                </SelectItem>
-                              </>
-                            ) : null}
-                            {page?.revisions.map((row) => (
+                            {optionsForSide.map((row) => (
                               <SelectItem
                                 key={row.revisionId}
                                 value={row.revisionId}
-                                disabled={row.revisionId === otherValue}
+                                disabled={
+                                  row.revisionId === otherValue ||
+                                  !rows.some((entry) => entry.revisionId === row.revisionId)
+                                }
                                 className="min-h-14 items-start whitespace-normal py-2 [&>:first-child]:min-w-0 [&>:first-child]:max-w-full [&>:first-child]:shrink [&>:first-child]:whitespace-normal [&>:first-child]:[overflow-wrap:anywhere]"
                               >
-                                <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
-                                  <span className="block break-words font-medium leading-snug">{row.title}</span>
-                                  <time dateTime={row.createdAt} className="block text-xs text-muted-foreground">
-                                    {formatHistoryDate(row.createdAt)}
-                                  </time>
-                                  <span className="block break-all text-xs text-muted-foreground">
-                                    {row.revisionId}
-                                  </span>
-                                </span>
+                                {revisionLabel(row)}
                               </SelectItem>
                             ))}
                           </SelectGroup>
@@ -523,6 +572,7 @@ export function KnowledgeHistoryPanel({
                   showComparison ||
                   pending ||
                   !operations ||
+                  !page ||
                   compareAdmission !== 'available' ||
                   !leftRevisionId ||
                   !rightRevisionId ||
@@ -566,50 +616,59 @@ export function KnowledgeHistoryPanel({
               />
             ) : null
           ) : null}
-          <div hidden={showComparison} className="min-w-0 space-y-5">
+          <div hidden={showComparison || !page} className="min-w-0 space-y-5">
             {page ? (
               <>
                 <ol className="min-w-0 divide-y divide-border">
                   {page.revisions.map((row) => (
                     <li key={row.revisionId} className="min-w-0 space-y-3 py-5">
-                      <h3
-                        id={`${id}-revision-title-${row.revisionId}`}
-                        className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]"
-                      >
-                        {row.title}
-                      </h3>
-                      <p id={`${id}-revision-id-${row.revisionId}`} className="break-all font-mono text-xs text-muted-foreground">
-                        {row.revisionId}
-                      </p>
-                      <time dateTime={row.createdAt} className="block text-sm tabular-nums text-muted-foreground">
-                        {formatHistoryDate(row.createdAt)}
-                      </time>
-                      {leftRevisionId === row.revisionId || rightRevisionId === row.revisionId ? (
-                        <p className="flex flex-wrap items-center gap-x-4 text-sm">
-                          {leftRevisionId === row.revisionId ? m.knowledge_history_left({}, options) : null}
-                          {rightRevisionId === row.revisionId ? m.knowledge_history_right({}, options) : null}
-                        </p>
-                      ) : null}
-                      <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
-                        <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-                          <div className="min-w-0">
-                            <dt className="text-sm font-medium">{m.knowledge_private_language({}, options)}</dt>
-                            <dd className="text-sm text-muted-foreground">{row.language ?? '—'}</dd>
-                          </div>
-                          <div className="min-w-0">
-                            <dt className="text-sm font-medium">{m.knowledge_private_licence({}, options)}</dt>
-                            <dd className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                              {row.licence}
-                            </dd>
-                          </div>
-                          <div className="min-w-0 sm:col-span-2">
-                            <dt className="text-sm font-medium">{m.knowledge_history_digest({}, options)}</dt>
-                            <dd className="break-all text-sm text-muted-foreground">{row.sha256}</dd>
-                          </div>
-                        </dl>
-                      </ResourceDetails>
-                      {!showComparison &&
-                        transferAction(row, `${id}-revision-title-${row.revisionId} ${id}-revision-id-${row.revisionId}`)}
+                      <div className="flex min-w-0 items-start justify-between gap-x-3">
+                        <div id={`${id}-revision-title-${row.revisionId}`} className="min-w-0">
+                          <h3 className="font-semibold leading-snug [overflow-wrap:anywhere]">{row.title}</h3>
+                          <time dateTime={row.createdAt} className="text-sm tabular-nums text-muted-foreground">
+                            {formatHistoryDate(row.createdAt)}
+                          </time>
+                          {references.has(row.revisionId) && (
+                            <bdi className="ms-2 font-mono text-xs text-muted-foreground" dir="ltr">
+                              {shortenIdentifier(row.revisionId, references.get(row.revisionId))}
+                            </bdi>
+                          )}
+                          {leftRevisionId === row.revisionId || rightRevisionId === row.revisionId ? (
+                            <p className="text-sm font-medium">
+                              {leftRevisionId === row.revisionId
+                                ? m.knowledge_history_left({}, options)
+                                : m.knowledge_history_right({}, options)}
+                            </p>
+                          ) : null}
+                        </div>
+                        <ResourceDetails label={m.knowledge_workspace_details({}, options)}>
+                          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+                            <div className="min-w-0">
+                              <dt className="text-sm font-medium">{m.knowledge_private_language({}, options)}</dt>
+                              <dd className="text-sm text-muted-foreground">{row.language ?? '—'}</dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-sm font-medium">{m.knowledge_private_licence({}, options)}</dt>
+                              <dd className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                                {row.licence}
+                              </dd>
+                            </div>
+                            <KnowledgeIdentity
+                              label={m.knowledge_private_revision({}, options)}
+                              value={row.revisionId}
+                              locale={locale}
+                              peers={rows.map((entry) => entry.revisionId)}
+                            />
+                            <KnowledgeIdentity
+                              label={m.knowledge_history_digest({}, options)}
+                              value={row.sha256}
+                              locale={locale}
+                              peers={rows.map((entry) => entry.sha256)}
+                            />
+                          </dl>
+                        </ResourceDetails>
+                      </div>
+                      {!showComparison && transferAction(row, `${id}-revision-title-${row.revisionId}`)}
                       {!showComparison && backlinks?.admission === 'available' && (
                         <>
                           <Button
@@ -672,7 +731,7 @@ export function KnowledgeHistoryPanel({
                   type="button"
                   variant="outline"
                   className={control}
-                  disabled={pending || admission !== 'available' || !operations || !page || !navigation.previous.length}
+                  disabled={pending || !canRead || !navigation.previous.length}
                   onClick={(event) => void load(previousKnowledgeHistoryPage(navigation), event)}
                 >
                   {m.knowledge_history_previous({}, options)}
@@ -682,32 +741,13 @@ export function KnowledgeHistoryPanel({
                     type="button"
                     variant="outline"
                     className={control}
-                    disabled={pending || admission !== 'available' || !operations}
+                    disabled={pending || !canRead}
                     onClick={(event) => void load(nextKnowledgeHistoryPage(navigation, page.next!), event)}
                   >
                     {m.knowledge_history_more({}, options)}
                   </Button>
                 ) : null}
-                {pageState === 'unavailable' && attempt ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={pending || admission !== 'available' || !operations}
-                    onClick={(event) => void load(attempt, event)}
-                  >
-                    {m.knowledge_private_retry({}, options)}
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={pending || admission !== 'available' || !operations}
-                  onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
-                >
-                  {m.knowledge_history_restart({}, options)}
-                </Button>
+                {page && firstPage}
               </div>
               {page && navigation.truncated && !navigation.previous.length ? (
                 <p role="status" className="max-w-prose text-sm text-muted-foreground">

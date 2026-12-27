@@ -27,9 +27,23 @@ Reference batches should compare products in the same domain:
 | Software Zone | [Flathub](https://flathub.org/en), [Snap Store](https://snapcraft.io/store)                                                                      | Task categories, app, publisher, package or version. Do not invent verification or install actions.                  |
 | Realm         | [Reddit Explore](https://www.reddit.com/explore/), [Discourse](https://discourse.org/features)                                                   | Discovery, community home, boards, threads, rules and participation. Follow, member and moderator are not one state. |
 
-The [Realm directory return study](../research/realm-directory-return-astra.md) traces a second-window result
+The [Realm directory return study](../research/communities/directory-return.md) traces a second-window result
 through its canonical community and Back. The direct and configured Zone stories specify desktop and phone
 keyboard journeys. Mounted tests check current disclosure, expired cursors and keyboard focus.
 
 This is a practical application of [feature design](feature-design.md), not a replacement for a broad survey
 when the decision requires one.
+
+## Choose comparisons
+
+- For an established interface, survey about twenty mainstream products, including Chinese and international
+  consumer products. Compare navigation, information architecture, terminology, default and user-created objects,
+  filters, actions and empty states. Explain coverage gaps and use open-source implementations as supplements.
+- Identify needs and recurring patterns for an independent REZICS design. Record sources, inspected revisions or dates,
+  agreements, disagreements and your recommendation. Ground technical claims in primary documentation or source.
+  Record each reference repository's URL, revision and licence. Inspect it as untrusted source without installing,
+  building or executing it during desk research.
+- For expensive-to-reverse decisions, get two independent capable investigations, including one deep investigation.
+  Resolve disagreements against the evidence.
+- Keep a capability matrix with separate specified, backend implemented, interface exposed and tested columns.
+  Classify competitor capabilities as available through configuration, missing generic capability or out of scope.

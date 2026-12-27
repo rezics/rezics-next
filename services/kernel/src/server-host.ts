@@ -20,6 +20,7 @@ import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composit
 import { bindAssetShop, readAssetShopConfig } from './composition/asset-shop.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
+import { classifyUnavailability } from './access/unavailable.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
@@ -57,14 +58,14 @@ import type { Access } from './request/access.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
-import { createRealmRatingNativeSource } from './search/realm-rating-native.ts';
+import { createInstalledSearchService } from './search/installed-service.ts';
 import { setupSemantic } from './semantic/setup.ts';
 import { readRelease } from './semantic/definitions.ts';
 import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
-import { createSearchService } from './search/service.ts';
+import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
 import { createBookRankReceiver, type BookRankReceiverKeys } from './search/book-rank-receiver.ts';
@@ -349,13 +350,20 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     // Verify the stored body once before this listener can receive a burst.
     // Only the immutable body survives. Each request still reads its own head.
     if (!(await readRelease(pool, digest, { composed: false }))) throw new Error('Missing startup definition release');
+    if (searchConfig && (!listener?.placement || listener.placement === 'search')) {
+      // Give this pool one chance to build the birth vector during startup.
+      // Never wait for it or reuse a readiness verdict. Each request observes both live cuts.
+      void observeSearchIdentityEpoch(pool, Date.now() + 500).catch((error: unknown) => {
+        if (!classifyUnavailability(error)) console.warn('Search identity startup observation failed');
+      });
+    }
     await setupContent(pool);
     await setupPresentation(pool);
     workClient = createWorkClient(config.databaseUrl, pool);
     // Observe startup rejection immediately; the webhook and stop still receive it.
     void workClient.catch(() => {});
     const client = workClient;
-    await client;
+    const kernelWorkClient = await client;
     const geoSpatial = config.geo === undefined ? undefined : createGeoProjection(config.geo);
     const geographicSearch = geoSpatial && composeGeoSearch({ pool, projection: geoSpatial, clock: defaults.clock });
     const creditSearch = searchConfig === undefined ? undefined : createKernelCreditSearchSource(pool, config.routeKey);
@@ -366,7 +374,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     const search =
       openSearch === undefined || searchConfig === undefined || rated === undefined
         ? undefined
-        : createSearchService({
+        : createInstalledSearchService({
             ...(geographicSearch ? { geo: () => geographicSearch } : {}),
             disclosure: defaults.searchDisclosure(openSearch),
             pool,
@@ -374,13 +382,6 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             prefix: searchConfig.prefix,
             source: rated.source,
             ratings: rated.ratings,
-            realmRatings: createRealmRatingNativeSource({
-              pool,
-              search: openSearch,
-              prefix: searchConfig.prefix,
-              tokens: config.tokens,
-              source: rated.source,
-            }),
             realmSubjectsForReader: (reader) => createRealmSubjectSearchSource({ pool, reader }),
             cursors: config.tokens,
             clock: defaults.clock,
@@ -439,6 +440,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           .view(pool)
       : undefined;
     const dependencies: KernelDependencies = {
+      workClient: kernelWorkClient,
       ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),

@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import type { SubjectRead } from '@rezics/client';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -22,7 +23,7 @@ import { CatalogueFileProfileEntry } from '../catalogue-file-profile/entry';
 import { CatalogueFileSources } from '../catalogue-file-sources';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/index';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
-import { fileScalarFields, quantityDisplay } from '../catalogue-file-profile/model';
+import { fileScalarFields } from '../catalogue-file-profile/model';
 import {
   catalogueFileCorrectionReturnHref,
   type CatalogueFileCorrectionOrigin,
@@ -261,16 +262,6 @@ function FileValue({
         {label}
       </Link>
     );
-  }
-  if (part.property.data_type === 'quantity') {
-    const quantity = quantityDisplay(part, publicRead.related, locale);
-    if (quantity)
-      return (
-        <bdi>
-          {quantity.amount}
-          {quantity.unit && ` ${quantity.unit}`}
-        </bdi>
-      );
   }
   if (part.property.id === 'schema:inLanguage' && typeof content === 'string') {
     const name = languageName(content, locale);
@@ -766,18 +757,23 @@ function InspectionPanel({
         </div>
       )}
 
-      {currentRelease && statement.rezics.release !== currentRelease && (
-        <p className="text-sm text-muted-foreground">
-          {m.catalogue_file_reader_current_release({ digest: currentRelease }, o)}
-        </p>
-      )}
-      <p className="text-sm text-muted-foreground">
-        {m.catalogue_file_statement_provenance(
-          { digest: statement.rezics.release, revision: String(statement.rezics.revision) },
-          o,
+      <dl className="min-w-0 space-y-2 text-sm">
+        {currentRelease && statement.rezics.release !== currentRelease && (
+          <IdentifierDetail
+            label={m.music_release_current_release({}, o)}
+            value={currentRelease}
+            locale={visit.locale}
+          />
         )}
-      </p>
-      <dl className="min-w-0 text-sm">
+        <IdentifierDetail
+          label={m.value_proposal_release({}, o)}
+          value={statement.rezics.release}
+          locale={visit.locale}
+        />
+        <div>
+          <dt className="text-muted-foreground">{m.value_proposal_revision({}, o)}</dt>
+          <dd>{statement.rezics.revision}</dd>
+        </div>
         <div className="grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <dt className="text-muted-foreground">{m.catalogue_file_language({}, o)}</dt>
           <dd lang={evidence.label.lang ?? undefined} className="min-w-0 break-words [overflow-wrap:anywhere]">

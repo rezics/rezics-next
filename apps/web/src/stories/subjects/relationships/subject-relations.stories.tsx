@@ -63,6 +63,12 @@ function continuationFixture() {
     const response = await original(input, init);
     if (!response.ok) return response;
     const page = (await response.json()) as SubjectPageData;
+    // This example exercises two separately mounted streams, independent of the Book directory.
+    page.document = {
+      ...page.document,
+      content: page.document.content.filter(({ props }) => ['side-stories', 'adaptations'].includes(props.id)),
+    };
+    delete page.streams;
     const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
     for (const node of ['side-stories', 'adaptations']) {
       if (supplied.continuation && supplied.continuation.node !== node) continue;

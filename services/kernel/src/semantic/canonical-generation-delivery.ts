@@ -163,7 +163,7 @@ export async function resumeCanonicalGenerationDelivery(
   await announcePage(pool, page.homes, request.unannouncedOnly === true, coverEmpty);
   if (page.after !== null) {
     // A crash before this commit replays the original wake; a crash after it replays this page.
-    await runCommand(pool, { partition: page.after }, async () => ({
+    await runCommand(pool, { maintenance: true, partition: page.after }, async () => ({
       value: null,
       events: [{ type: CANONICAL_GENERATION_CONTINUATION, data: { ...request, after: page.after } }],
     }));
@@ -177,7 +177,7 @@ async function announcePage(
   coverEmpty?: EmptyCanonicalReceiver,
 ) {
   const announce = (home: CanonicalGenerationDelivery) =>
-    runCommand(pool, { partition: home.partition }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: home.partition }, async (tx) => {
       const events = await canonicalGenerationAnnouncement(tx, home.partition, unannouncedOnly);
       const notice = events[0];
       if (notice && coverEmpty) {
@@ -231,7 +231,7 @@ export async function deliverCanonicalGenerationEvent(
   const { partition, generation } = original.data;
   if (home !== partition || nativeHome(original) !== partition || !validGeneration(generation))
     throw new TypeError('Canonical generation event does not belong to its native home');
-  await runCommand(pool, { partition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     const row = (
       await tx.query<{ generation: string; delivered: string }>(
         `SELECT canonical_generation::text AS generation,canonical_delivered_generation::text AS delivered

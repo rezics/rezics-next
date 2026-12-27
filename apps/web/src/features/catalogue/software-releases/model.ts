@@ -1,6 +1,9 @@
 import type { KernelClient, SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { readCalendarDate, type CalendarDate } from '@rezics/filter';
+import { languageName } from '../../../subject/language';
+import { spoilerLevel, type Stmt } from '../../pages/shared';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { isA, selectedStatements } from '../release-fidelity/model';
 
@@ -23,13 +26,31 @@ type ReadOptions = { headers?: Record<string, string>; signal?: AbortSignal };
 type Text = ReturnType<typeof pickText>;
 
 export type SoftwareDestination = { id: string; label: string; lang?: string };
+const releaseLinks = [
+  ['rezics:releaseNotes', 'rezics:DocumentWork'],
+  ['rezics:distributedOn', 'rezics:Platform'],
+  ['rezics:hasFile', 'schema:MediaObject'],
+] as const;
+export type ReleaseDestination = SoftwareDestination & {
+  evidence: Pick<Stmt, 'id' | 'references'>[];
+  listing?: { label: Text; value: Text }[];
+  description?: Text;
+};
+export type ReleaseLinks = {
+  property: (typeof releaseLinks)[number][0];
+  label: Text;
+  targets: ReleaseDestination[];
+  partial: boolean;
+};
 type Source = { hash: string; url: string; revision?: string };
 export type SoftwareFact = { id: string; value: Statement['value']; sources: Source[] };
 export type SoftwareFacts = {
   kind: 'application' | 'release';
   labels: { license: Text; application: Text; current: Text; version: Text; date: Text; history: Text };
   licenses: SoftwareFact[];
-  application?: SoftwareDestination;
+  links: ReleaseLinks[];
+  application?: SoftwareDestination & { membership: string };
+  typeLabel: Text;
   version?: SoftwareFact;
   date?: SoftwareFact;
 };
@@ -42,11 +63,12 @@ export type SoftwareCurrent =
       version?: SoftwareFact;
       date?: SoftwareFact;
     };
+type HistoryDetails = { version?: string; date?: { dateTime: string; calendar: CalendarDate } };
 export type SoftwareHistory =
   | { state: 'unsupported' | 'withheld' | 'unavailable' | 'preparing' | 'restart' }
   | {
       state: 'ready';
-      rows: { statement: string; release: SoftwareDestination }[];
+      rows: ({ statement: string; release: SoftwareDestination; description?: Text } & HistoryDetails)[];
       next: string | null;
       partial: boolean;
     };
@@ -62,7 +84,9 @@ function statements(definitions: Definitions, subject: Subject, property: string
     !definitions.types[subject.type]?.properties.includes(property)
   )
     return [];
-  return selectedStatements(subject.statements[property]).filter((statement) => statement.property.id === property);
+  return selectedStatements(subject.statements[property]).filter(
+    (statement) => statement.property.id === property && statement.property.data_type === datatype,
+  );
 }
 
 function singleton(definitions: Definitions, subject: Subject, property: string, datatype: string) {
@@ -104,8 +128,96 @@ function fact(statement: Statement): SoftwareFact {
   };
 }
 
+function listing(row: Statement, definitions: Definitions, related: SubjectRead['related'], locale: string) {
+  const admitted = definitions.properties['rezics:distributedOn']!.qualifiers;
+  return ['rezics:market', 'schema:inLanguage', 'rezics:platformItemId'].flatMap((id) => {
+    const field = definitions.properties[id];
+    const parts = row.qualifiers.filter((part) => part.property.id === id);
+    const part = parts[0];
+    if (
+      !admitted.includes(id) ||
+      !field ||
+      parts.length !== 1 ||
+      !part ||
+      field.datatype !== (id === 'rezics:market' ? 'wikibase-item' : 'string') ||
+      part.property.data_type !== field.datatype ||
+      part.value.type !== 'value'
+    )
+      return [];
+    const raw = part.value.content;
+    if (typeof raw !== 'string' || !raw.trim()) return [];
+    const label = pickText(field.labels, locale);
+    if (id === 'rezics:market') {
+      const market = uuid.test(raw) ? related[raw] : undefined;
+      if (!market?.type || market.redirect || !field.targets?.some((type) => isA(definitions, market.type!, type)))
+        return [];
+      const value = pickText(market.labels, locale);
+      return value.text ? [{ label, value }] : [];
+    }
+    const name = id === 'schema:inLanguage' ? languageName(raw, locale) : undefined;
+    return [{ label, value: { text: name ?? raw, lang: name ? locale : null } }];
+  });
+}
+
 function destination(id: string, text: Text): SoftwareDestination | undefined {
   return text.text.trim() ? { id, label: text.text, ...(text.lang ? { lang: text.lang } : {}) } : undefined;
+}
+
+/** Keep the native preview order. Rank applies within each target and qualified relation slot. */
+function linkedSubjects(
+  { subject, related }: Pick<SubjectRead, 'subject' | 'related'>,
+  definitions: Definitions,
+  locale: string,
+  spoiler: number,
+): ReleaseLinks[] {
+  return releaseLinks.flatMap(([property, target]) => {
+    const field = definitions.properties[property];
+    if (
+      !definitions.types[subject.type]?.properties.includes(property) ||
+      field?.datatype !== 'wikibase-item' ||
+      !field.relation ||
+      !field.targets?.includes(target) ||
+      !definitions.types[target]
+    )
+      return [];
+    const key = field.relation.slotKey;
+    const values = subject.statements[property] ?? [];
+    const slots = Map.groupBy(values, (row) =>
+      JSON.stringify([row.value, key && row.qualifiers.find((part) => part.property.id === key)?.value]),
+    );
+    const targets = new Map<string, ReleaseDestination>();
+    let partial = (subject.relationCounts?.[property] ?? 0) > values.length;
+    for (const slot of slots.values()) {
+      for (const row of selectedStatements(slot)) {
+        if (row.property.id !== property || row.property.data_type !== field.datatype || spoilerLevel(row) > spoiler)
+          continue;
+        const id = row.value.type === 'value' ? row.value.content : undefined;
+        const summary = typeof id === 'string' && uuid.test(id) ? related[id] : undefined;
+        const link =
+          typeof id === 'string' && summary?.type && !summary.redirect && isA(definitions, summary.type, target)
+            ? destination(id, pickText(summary.labels, locale))
+            : undefined;
+        if (!link || (property !== 'rezics:releaseNotes' && row.rezics?.release !== subject.release)) {
+          partial = true;
+          continue;
+        }
+        const store = property === 'rezics:distributedOn';
+        const identity = store ? row.id : link.id;
+        const existing = targets.get(identity);
+        const evidence = { id: row.id, references: row.references };
+        if (existing) existing.evidence.push(evidence);
+        else
+          targets.set(identity, {
+            ...link,
+            evidence: [evidence],
+            ...(store ? { listing: listing(row, definitions, related, locale) } : {}),
+          });
+      }
+    }
+    return targets.size || partial
+      ? [{ property, label: pickText(field.labels, locale), targets: [...targets.values()], partial }]
+      : [];
+  });
 }
 
 /** Candidate history, media rights and application licenses never fill missing release facts. */
@@ -113,13 +225,15 @@ export function projectSoftwareFacts(
   read: Pick<SubjectRead, 'subject' | 'related'> & { account?: SubjectRead['account'] },
   definitions: Definitions,
   locale: string,
+  spoiler = 0,
 ): SoftwareFacts | undefined {
   const { subject, related } = read;
   const kind = softwareReadingKind(definitions, subject.type);
-  if (!kind || read.account) return;
+  if (!kind || read.account || !definitions.types[subject.type]) return;
   const label = (property: string) => pickText(definitions.properties[property]?.labels ?? {}, locale);
   const fields: SoftwareFacts = {
     kind,
+    typeLabel: pickText(definitions.types[subject.type]!.labels, locale),
     labels: {
       license: label(softwareLicense),
       application: label(releaseOfSoftware),
@@ -129,13 +243,21 @@ export function projectSoftwareFacts(
       history: pickText(definitions.properties[releaseOfSoftware]?.relation?.inverseLabels ?? {}, locale),
     },
     licenses: statements(definitions, subject, softwareLicense, 'string').map(fact),
+    links: kind === 'release' ? linkedSubjects(read, definitions, locale, spoiler) : [],
   };
   if (kind === 'application') return fields;
   const associated = selectedItem(definitions, subject, releaseOfSoftware);
   const summary = associated ? related[associated.id] : undefined;
-  if (associated && summary?.type && !summary.redirect && isA(definitions, summary.type, softwareApplicationType)) {
+  if (
+    associated &&
+    summary?.type &&
+    !summary.redirect &&
+    definitions.types[softwareApplicationType] &&
+    definitions.properties[releaseOfSoftware]?.targets?.includes(softwareApplicationType) &&
+    isA(definitions, summary.type, softwareApplicationType)
+  ) {
     const application = destination(associated.id, pickText(summary.labels, locale));
-    if (application) fields.application = application;
+    if (application) fields.application = { ...application, membership: associated.statement.id };
   }
   const version = singleton(definitions, subject, softwareVersion, 'string');
   const date = singleton(definitions, subject, softwareReleaseDate, 'time');
@@ -164,7 +286,14 @@ export async function readSoftwareCurrentRelease(
   const current = selectedItem(definitions, subject, currentSoftwareRelease);
   if (!current) return { state: 'none' };
   const summary = read.related[current.id];
-  if (!summary?.type || summary.redirect || !isA(definitions, summary.type, softwareReleaseType))
+  if (
+    !summary?.type ||
+    summary.redirect ||
+    !definitions.types[softwareReleaseType] ||
+    !definitions.properties[currentSoftwareRelease]?.targets?.includes(softwareReleaseType) ||
+    !definitions.properties[releaseOfSoftware]?.targets?.includes(softwareApplicationType) ||
+    !isA(definitions, summary.type, softwareReleaseType)
+  )
     return { state: 'withheld' };
   try {
     const result = await client.subjects({ id: current.id }).get({
@@ -248,6 +377,36 @@ export async function readSoftwareReleaseHistory(
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** Optional facts belong only to the exact Global page that admitted this membership. */
+function historyDetails(value: unknown, definitions: Definitions, digest: string): HistoryDetails {
+  if (!record(value) || value.definitions !== digest) return {};
+  const supports = (property: string, datatype: string) => {
+    const field = definitions.properties[property];
+    return (
+      definitions.types[softwareReleaseType]?.properties.includes(property) &&
+      field?.datatype === datatype &&
+      !field.multivalued &&
+      !field.disclosure &&
+      !field.relation
+    );
+  };
+  const details: HistoryDetails = {};
+  const { version, date } = value;
+  if (
+    supports(softwareVersion, 'string') &&
+    typeof version === 'string' &&
+    version &&
+    version.trim() === version &&
+    !/[\u0000-\u001f\u007f-\u009f]/u.test(version)
+  )
+    details.version = version;
+  if (supports(softwareReleaseDate, 'time') && typeof date === 'string' && /^[0-9]/u.test(date)) {
+    const calendar = readCalendarDate(date);
+    if (calendar && calendar.year > 0) details.date = { dateTime: date, calendar };
+  }
+  return details;
+}
+
 /** Read the native window carried by a Subject View or the direct Semantic endpoint. */
 export function projectSoftwareReleaseHistory(
   body: unknown,
@@ -256,12 +415,16 @@ export function projectSoftwareReleaseHistory(
     application,
     status = 200,
     cursor,
+    withheldSelection,
+    globalDigest,
     limit = softwareHistoryLimit,
   }: {
     definitions: Definitions;
     application: string;
     status?: number | undefined;
     cursor?: string | undefined;
+    withheldSelection?: Subject | undefined;
+    globalDigest?: string | undefined;
     limit?: number | undefined;
   },
 ): SoftwareHistory {
@@ -284,6 +447,11 @@ export function projectSoftwareReleaseHistory(
     return { state: 'unavailable' };
   if (!body.freshness.caught_up) return { state: 'preparing' };
   const data = body as SubjectLinksResponse;
+  // The inverse window may still contain the release denied by the newer point read.
+  const concealedId =
+    withheldSelection?.id === application
+      ? selectedItem(definitions, withheldSelection, currentSoftwareRelease)?.id
+      : undefined;
   const rows: Extract<SoftwareHistory, { state: 'ready' }>['rows'] = [];
   const seen = new Set<string>();
   for (const row of data.links) {
@@ -298,15 +466,19 @@ export function projectSoftwareReleaseHistory(
       typeof summary.label.value !== 'string' ||
       typeof summary.label.language !== 'string' ||
       typeof holder !== 'string' ||
+      holder === concealedId ||
       typeof statement !== 'string' ||
       !uuid.test(holder) ||
       !uuid.test(statement) ||
       summary.id !== holder ||
       typeof summary.type !== 'string' ||
+      !definitions.types[summary.type] ||
       !isA(definitions, summary.type, softwareReleaseType) ||
       property !== releaseOfSoftware ||
       assertion.id !== statement ||
       assertion.property.id !== releaseOfSoftware ||
+      assertion.property.data_type !== 'wikibase-item' ||
+      (assertion.rank !== 'normal' && assertion.rank !== 'preferred') ||
       assertion.value.type !== 'value' ||
       assertion.value.content !== application ||
       seen.has(statement)
@@ -315,7 +487,19 @@ export function projectSoftwareReleaseHistory(
     const release = destination(holder, { text: summary.label.value, lang: summary.label.language });
     if (!release) continue;
     seen.add(statement);
-    rows.push({ statement, release });
+    const detail = summary.description;
+    const description =
+      typeof detail?.value === 'string' &&
+      typeof detail.language === 'string' &&
+      detail.value.trim() &&
+      detail.value.trim() !== release.label.trim()
+        ? { text: detail.value.trim(), lang: detail.language }
+        : undefined;
+    const details =
+      globalDigest && limit <= 12 && summary.type === softwareReleaseType
+        ? historyDetails(row.softwareRelease, definitions, globalDigest)
+        : {};
+    rows.push({ statement, release, ...(description ? { description } : {}), ...details });
   }
   return { state: 'ready', rows, next: data.next, partial: data.partial === true || rows.length < data.links.length };
 }

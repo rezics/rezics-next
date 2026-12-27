@@ -1,6 +1,6 @@
+import { requireEntryReviewer } from './entry-review-admission.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { chooseLabel } from '@rezics/definitions';
-import { GrantDeniedError } from '../access/contract/errors.ts';
 import { mintReadTime, releaseOperationalTime } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -27,16 +27,6 @@ type ScopedToken = { accountId: string; authnEpoch: number; expires: number; sou
 type RowToken = ScopedToken & { editions: string[] };
 type ReviewToken = ScopedToken & { targetId: string; state: string; guard: ReviewedEntrySource; key: string };
 type Candidate = { id: string; label: string; states: { id: string; label: string }[]; existingState: string | null };
-
-function owner(actor: Actor): AccountActor {
-  if (
-    actor.kind !== 'account' ||
-    !actor.scopes.includes('library_entry:read') ||
-    !actor.scopes.includes('library_entry:update')
-  )
-    throw new GrantDeniedError();
-  return actor;
-}
 
 export function createGoodreadsImport(
   dependencies: Parameters<typeof createEntryCommands>[0] & {
@@ -79,7 +69,7 @@ export function createGoodreadsImport(
   }
 
   async function preview(actor: Actor, csv: string, after: number, languages: readonly string[], deadline: number) {
-    const account = owner(actor);
+    const account = requireEntryReviewer(actor);
     const rows = parseGoodreadsCsv(csv);
     if (after >= rows.length && after !== -1) throw new ProblemError('invalid_request');
     const page = rows.slice(after + 1, after + 1 + GOODREADS_PAGE_SIZE);
@@ -144,7 +134,7 @@ export function createGoodreadsImport(
   }
 
   async function review(actor: Actor, rowToken: string, targetId: string, state: string, deadline: number) {
-    const account = owner(actor);
+    const account = requireEntryReviewer(actor);
     const row = readToken<RowToken>(account, ROW_SCOPE, rowToken);
     if (!row.editions.includes(targetId)) throw new ProblemError('conflict');
     const observation = await observe(account, targetId, deadline);
@@ -171,7 +161,7 @@ export function createGoodreadsImport(
     record: (outcome: Awaited<ReturnType<typeof entries.putEntry>>) => void,
     requireLive: () => void,
   ) {
-    const account = owner(actor);
+    const account = requireEntryReviewer(actor);
     const selected = rows.map(({ reviewToken }) => readToken<ReviewToken>(account, REVIEW_SCOPE, reviewToken));
     const first = selected[0];
     if (

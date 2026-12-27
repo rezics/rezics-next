@@ -8,6 +8,12 @@ export type ManuscriptInput = Readonly<{
   subjectIds: readonly string[];
 }>;
 
+export type ManuscriptRevisionInput = ManuscriptInput &
+  Readonly<{
+    titleFromRevisionId?: string;
+    replaceErasedTitle?: true;
+  }>;
+
 export type ManuscriptVisibility = 'draft' | 'published';
 
 /** The selected revision can be historical. Visibility and the edit validator belong to the live document. */
@@ -16,6 +22,8 @@ export type ManuscriptView = ManuscriptInput &
   Readonly<{
     authorId: string;
     headRevisionId: string;
+    publishedRevisionId?: string;
+    openingChanged?: boolean;
     visibility: ManuscriptVisibility;
   }>;
 

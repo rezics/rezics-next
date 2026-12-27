@@ -62,7 +62,7 @@ In Contents, show the default external host beside the action before activation,
 download with no chooser. Keep same-host paths and ordinals visible when needed. The exact release
 also shows its own default host. The catalogue supplies no price or purchase entitlement.
 
-The [Subject Buy control](../../pages/README.md#subject-purchase-entry-slot) lists admitted Store URLs with
+The [Subject Buy control](../../pages/overview.md#subject-purchase-entry-slot) lists admitted Store URLs with
 the neutral Store label and their actual hosts. A matching structured channel keeps its Platform name and
 the Store statement's source links. Standalone details and the release companion retain direct Store links.
 Play and Download stay separate from Buy.
@@ -215,7 +215,7 @@ be compared directly in `pages-library-visual-novel-detail--windows-releases`. E
 tab so the selection survives.
 Each fixture tab mounts the real Subject route, including its source address.
 
-See [Visual novel characters](../../pages/README.md#visual-novel-characters) for the other path.
+See [Visual novel characters](../../pages/work-readers.md#visual-novel-characters) for the other path.
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
 Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.
@@ -227,7 +227,15 @@ All installed tabs remain reachable. Native references use the reserved `north-q
 Start with ordered `rezics:gamePart` Subjects. A route, ending, level, quest or chapter can be read,
 discussed and linked before there is playable material. Apply spoiler preferences to each relationship.
 The overview previews three rows from each available list. Open Contents to read the individual pages,
-including add-ons after the first twenty. Counts come from the same native response.
+including add-ons after the first twenty. Show the page size alongside the total only when the native
+response is caught up and the count is exact.
+
+On Contents, keep the ordinary Subject lists between game parts and editions. Name quests and levels
+from disclosed part types. Use **Story arcs** only for an inverse `wdt:P361` page of disclosed
+`wd:Q2620972` items. Keep the relation heading for mixed or gated lists. An arc visit keeps its stream
+address and identifies the exact holder and statement on return, with the independent add-on cursor.
+The shortcut at the start jumps to the single action group below the catalogue when a channel or
+Buy control is visible. Both in-page jumps keep the current list pages mounted.
 
 | List | Statement on the item | What opens |
 | --- | --- | --- |
@@ -246,7 +254,7 @@ The editor checks the proposed parent and the released relation before prefillin
 **Create add-on** opens the existing add-on form for this work. Existing Subjects use their own forward
 relation editor. Membership follows the reviewed catalogue selection.
 
-The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.
+The [long introduction](../../../../../../docs/catalogue/text.md#long-introductions) follows the preview.
 A narrow sidebar to the right of the preview repeats selected facts from Details and links to the full directories.
 
 The full Releases, Credits, Relations, Requirements and Details views retain their routes. In page tools the
@@ -271,9 +279,9 @@ history traversal. Theme, viewport and locale remain Storybook globals. Interact
 from the canonical story documentation. Preview navigation uses the application router. Open a release, follow its work and return
 using the same controls as a direct visit.
 
-Design sources: [reading-first Overview](../../../../../../docs/subject-pages.md#reading-first-overview),
-[page composition](../../pages/README.md#reading-first-overview), this reader's admission/recovery contract and
-[Storybook ownership](../../../../README.md#storybook-and-page-recordings).
+Design sources: [reading-first Overview](../../../../../../docs/catalogue/overview.md#reading-first-overview),
+[page composition](../../pages/overview.md#reading-first-overview), this reader's admission/recovery contract and
+[Storybook ownership](../../../../docs/storybook.md#game-product-review).
 
 Malformed edition data is repaired at the shared HTTP receiver. Regression source in `tests/game-showcase.test.ts`
 pins shared HTTP and comparison-envelope admission, retained work facts and release-section failure through

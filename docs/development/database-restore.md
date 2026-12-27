@@ -1,15 +1,13 @@
 # Database restore before traffic
 
-Status: **unexercised until hosting is selected**. Performance owns this operational procedure. Hosting, backup
-storage, credentials, retention and the deployment operator remain unchosen external conditions. The recommended
-starting point is nightly base backups plus WAL archiving to maintainer-controlled object storage with PITR;
-provider availability and cost still need selection. This document neither provisions nor certifies that system.
+Use [server recovery](https://github.com/rezics/ops/blob/main/docs/recovery.md) for physical recovery,
+WAL replay and isolation. This procedure governs the recovered application's authority to serve traffic.
+The full admission process still needs a rehearsal. Backup freshness alone cannot establish admission.
 
 The policy owners are [architecture](../architecture.md), [deletion](../deletion.md#account-erasure),
-[Auth admission](../../services/auth/README.md#restored-database-admission),
-[Access replay](../../services/kernel/src/access/README.md#auth-obligation-discovery) and
+[Auth admission](../../services/auth/restore.md#restored-database-admission),
+[Access replay](../../services/kernel/src/access/auth-erasure-contract.md#auth-obligation-discovery) and
 [external copies](../../services/auth/src/external-custody-contract.md#restore-admission-and-replay).
-This is the A1 operating procedure with A6's hosting limitation. Module contracts continue to own runtime behavior.
 
 ## 1. Close admission and establish the recovery boundary
 
@@ -27,10 +25,8 @@ This is the A1 operating procedure with A6's hosting limitation. Module contract
    timeline and final replay LSN against its independently retained WAL boundary. A matching pair of old snapshots,
    or merely the end of an incomplete archive, is insufficient. Missing WAL or an unproved latest boundary stops
    recovery; do not choose an earlier convenient point or treat an absent obligation as no deletion.
-4. Use the selected PostgreSQL/hosting restore and WAL-replay operations while gates remain closed. There is no
-   installed production backup, PITR or traffic-gate command in this repository. Obtain their exact procedures and
-   independent boundary verification from the chosen operator before execution. The workspace `db migrate` and
-   `db dump` commands are schema operations, not data backup/restore or WAL recovery.
+4. Restore PostgreSQL and replay WAL with all gates closed. Verify the exact recovery boundary
+   independently before continuing. The workspace `db migrate` and `db dump` commands handle schema only.
 
 ## 2. Give every restored database a new incarnation
 
@@ -118,6 +114,14 @@ contract describes required interfaces; its delivered native ports are detailed 
 `external-owner-pending`, `receiving-closure-pending` and other pending states are stop conditions. A restored done
 marker, callback, TTL or final coordinator status cannot establish external cleanup or backup expiry.
 
+### Verify the restored Subject census
+
+For a restored Kernel, stop writers on the isolated target after native erasure replay. Run
+`bun run --cwd services/kernel search subject-census` against that database. Follow
+[Search census recovery](../../services/kernel/src/search/discovery-index.md#restoring-an-imported-subject-census)
+for confirmed drift, then verify a clean audit before starting isolated Search publication. A repaired count alone
+cannot establish native identity, erasure, replay or current disclosure.
+
 ## 5. Verify, release or recover
 
 Before release, the operator must verify all of the following against independent records:
@@ -131,9 +135,8 @@ Before release, the operator must verify all of the following against independen
   racing release. Record outstanding isolated backup expiry separately; it never permits serving restored payload.
 - The actual deployment gates admit only this recovered generation and keep old replicas/writers fenced.
 
-If any condition is unknown or fails, keep all traffic and issuers closed. Today the missing production operations
-and unchosen hosting prevent completing this gate; this runbook remains unexercised. After all conditions are met,
-the selected operator opens admission through its documented deployment controls while maintaining live fences.
+If any condition is unknown or fails, keep all traffic and issuers closed. After all conditions are met,
+open admission through the deployment controls while maintaining live fences.
 
 On a crash, resume the same isolated image, incarnation and durable replay checkpoints. On wrong lineage, missing
 WAL, mismatched immutable evidence or failed cleanup, quarantine that image and recover again from verified inputs.

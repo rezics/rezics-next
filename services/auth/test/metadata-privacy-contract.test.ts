@@ -354,8 +354,7 @@ describe('actual client contacts resource metadata and private creation records 
       { ...f.context(), actor },
       {
         resource: { route: f.routeOf(operator.accountId)!, id: operator.accountId },
-        subjectId: creator.accountId,
-        subjectRole: '',
+        subject: { kind: 'account', id: creator.accountId },
         actions: ['account:manage'],
         valid: '(,)',
         key: randomUUID(),

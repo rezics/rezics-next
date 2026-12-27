@@ -7,7 +7,10 @@ import {
 } from './identity-terminal-closure.ts';
 import { reserveIdentityTerminalClosure } from './identity-epoch-mapping.ts';
 import { runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
-import { currentNativeIdentityBirths } from './identity-epoch-bootstrap-native-birth.ts';
+import {
+  currentNativeIdentityBirths,
+  type NativeIdentityBirthProofWork,
+} from './identity-epoch-bootstrap-native-birth.ts';
 import { currentNativeIdentitySourceImages } from './identity-epoch-bootstrap-native-source.ts';
 import selectFrontier from './identity-epoch-bootstrap-select-frontier.sql';
 import takeClosures from './identity-epoch-bootstrap-take-closures.sql';
@@ -54,25 +57,29 @@ import installGate from './identity-epoch-bootstrap-install-gate.sql';
 import type { Pool, PoolClient } from 'pg';
 import {
   CommandUnavailableError,
+  isUnconfirmedCommandCommit,
   noEffect,
   registerCommandCallback,
   runCommand,
+  withSingleCommandAttempt,
   type CommandTransaction,
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withReadTransaction } from './read.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { IDENTITY_EPOCH_BOOTSTRAP, IDENTITY_EPOCH_PROGRESS, IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED } from './events.ts';
-import type { IdentityNativeReceipt, NativeStepWork } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt, NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import subjects from './identity-epoch-bootstrap-subjects.sql';
 import members from './identity-epoch-bootstrap-members.sql';
 import dirty from './identity-epoch-bootstrap-dirty.sql';
 import memberDirty from './identity-epoch-bootstrap-member-dirty.sql';
 import exportEmpty from './identity-epoch-bootstrap-export-empty.sql';
 import receiveEmpty from './identity-epoch-bootstrap-receive-empty.sql';
+import receiveBirths from './identity-epoch-bootstrap-receive-births.sql';
 import ackEmpty from './identity-epoch-bootstrap-ack-empty.sql';
 
 function singleBootstrapCommand(): typeof runCommand {
@@ -193,6 +200,7 @@ function reportBootstrapProgress(input: {
   selected: number;
   closed: number;
   contention: number;
+  deferred: number;
   continuation: BootstrapContinuation;
 }): void {
   console.info(
@@ -207,6 +215,7 @@ function reportBootstrapProgress(input: {
       selected: input.selected,
       closed: input.closed,
       contention: input.contention,
+      deferred: input.deferred,
       remaining: input.continuation.remaining,
       nextPartition: input.continuation.nextPartition,
       repairPartition: input.continuation.repairPartition,
@@ -260,6 +269,48 @@ export async function stepIdentityEpochBootstrap(
   return stepBootstrapHome(pool, partition, false);
 }
 
+/** This is a receiving command against a committed export, never an exemption from source ACK. */
+async function receiveRestoredBirths(pool: Pool, page: Page, work: NativeIdentityBirthProofWork) {
+  const { partition, epoch, transactionId, position } = page.native;
+  const rows = page.rows.filter((row) => !row.closure_complete);
+  if (
+    !rows.some(
+      (row) =>
+        row.present &&
+        row.source_revision === '1' &&
+        row.original === row.terminal &&
+        row.previous_partition === partition &&
+        row.previous_terminal === row.original,
+    )
+  )
+    return rows;
+  const result = await singleBootstrapCommand()<string[]>(pool, { maintenance: true, partition }, async (tx) => {
+    work.statements++;
+    const received = await nativeSourceQuery(
+      tx,
+      receiveBirths,
+      {
+        partition_no: partition,
+        transaction_id: transactionId,
+        generation: page.generation,
+        owner_epoch: epoch,
+        source_position: position,
+      },
+      { name: 'semantic_bootstrap_receive_births' },
+    );
+    if (!received.length) return noEffect([]);
+    work.points += received.length;
+    work.bytes += Buffer.byteLength(JSON.stringify(received));
+    recordIdentityEpochNativeCommit(tx, 'bootstrap');
+    return {
+      value: received,
+      events: [{ ...identityBootstrapWake(partition, page.generation), type: IDENTITY_EPOCH_PROGRESS }],
+    };
+  });
+  const done = new Set(result.value);
+  return rows.filter((row) => !done.has(row.original));
+}
+
 async function stepBootstrapHome(
   pool: Pool,
   partition: number,
@@ -292,7 +343,7 @@ async function stepBootstrapHome(
     const exported = await bootstrapOperation(
       { partition, frontier, phase: () => reportedPhase, operation: 'commit-source-export-page' },
       () =>
-        singleBootstrapCommand()<Omit<Page, 'native'> | null>(pool, { partition }, async (tx) => {
+        singleBootstrapCommand()<Omit<Page, 'native'> | null>(pool, { maintenance: true, partition }, async (tx) => {
           await query(tx, bootstrapInsertBootstrapHome.sql, [partition, partition * 16 - 1, NIL]);
           const saved = (await query(tx, bootstrapSelectBootstrapHome.sql, [partition])).rows[0];
           const owner = await readPartition(tx, partition);
@@ -412,7 +463,10 @@ async function stepBootstrapHome(
   if (identityPage)
     await bootstrapOperation(
       { partition, frontier, phase: retained.phase, operation: 'step-terminal-directory-closure' },
-      () => stepIdentityTerminalClosure(pool, retained.native, retained.rows, work),
+      async () => {
+        const remaining = await receiveRestoredBirths(pool, retained, work);
+        if (remaining.length) await stepIdentityTerminalClosure(pool, retained.native, remaining, work);
+      },
     );
   const mappingEpochs = new Map<string, string>();
   const withdrawals = new Map<number, Row[]>();
@@ -435,7 +489,7 @@ async function stepBootstrapHome(
         operation: 'commit-withdrawal-custody',
       },
       () =>
-        singleBootstrapCommand()(pool, { partition: destination }, async (tx) => {
+        singleBootstrapCommand()(pool, { maintenance: true, partition: destination }, async (tx) => {
           await query(tx, bootstrapSelectControl.sql, [destination]);
           const duplicate = (
             await query(tx, bootstrapSelectBootstrapCustody.sql, [
@@ -489,7 +543,7 @@ async function stepBootstrapHome(
         operation: 'commit-receiving-custody-and-basis',
       },
       () =>
-        singleBootstrapCommand()(pool, { partition: destination }, async (tx, { transactionId }) => {
+        singleBootstrapCommand()(pool, { maintenance: true, partition: destination }, async (tx, { transactionId }) => {
           const duplicate = (
             await query(tx, bootstrapSelectBootstrapCustody.sql, [
               destination,
@@ -615,7 +669,7 @@ async function stepBootstrapHome(
   const acknowledged = await bootstrapOperation(
     { partition, frontier, phase: retained.phase, operation: 'commit-captured-source-ack' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         await tx.query("SELECT set_config('semantic.erasure_native_transaction',$1,true)", [transactionId]);
         const saved = (await query(tx, bootstrapSelectBootstrapPage3.sql, [partition, retained.native.transactionId]))
           .rows[0];
@@ -736,7 +790,7 @@ export async function stepIdentityEpochBootstrapWork(
       operation: 'reserve-next-native-home',
     },
     () =>
-      singleBootstrapCommand()<number | null>(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()<number | null>(pool, { maintenance: true, partition: 0 }, async (tx) => {
         await tx.query(bootstrapSelectBootstrapTopology3.sql);
         const next = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
         if (!next) return noEffect(null);
@@ -779,7 +833,7 @@ export async function stepIdentityEpochBootstrapWork(
   await bootstrapOperation(
     { partition: 0, frontier, phase: 'topology-custody', operation: 'commit-native-home-closure' },
     () =>
-      singleBootstrapCommand()(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition: 0 }, async (tx) => {
         const state = (await tx.query(bootstrapSelectBootstrapTopology3.sql)).rows[0];
         if (state.remaining === 0)
           return {
@@ -845,7 +899,7 @@ async function scheduleBootstrapContinuation(pool: Pool): Promise<BootstrapConti
       operation: 'read-pending-frontier-and-schedule',
     },
     () =>
-      singleBootstrapCommand()<BootstrapContinuation>(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()<BootstrapContinuation>(pool, { maintenance: true, partition: 0 }, async (tx) => {
         await tx.query(bootstrapSelectBootstrapTopology3.sql);
         const state = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
         if (!state) throw fail();
@@ -877,6 +931,24 @@ export async function identityBootstrapIdle(client: PoolClient): Promise<boolean
   return !(await bootstrapFrontierHasPendingWork(state.remaining, async () => state.repair_partition));
 }
 
+// Populated homes write the same inventory and receipt indexes. Concurrent
+// serializable scans here repeatedly abort each other, even for different keys.
+// Wait before opening a transaction. Empty-home probes and user reads stay independent.
+const bootstrapWriters = new WeakMap<Pool, Promise<void>>();
+
+async function schedulePopulatedHome<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  const previous = bootstrapWriters.get(pool);
+  const turn = Promise.withResolvers<void>();
+  bootstrapWriters.set(pool, turn.promise);
+  try {
+    if (previous) await previous;
+    return await withSingleCommandAttempt(run);
+  } finally {
+    if (bootstrapWriters.get(pool) === turn.promise) bootstrapWriters.delete(pool);
+    turn.resolve();
+  }
+}
+
 /** One effect claims at most 100 local topology slots, then releases the topology connection.
  * Every selected home still executes its actual retained export/receiving/source-ACK protocol.
  * Selection and custody are amortized over the bounded frontier, never over foreign source rows.
@@ -903,7 +975,7 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
       operation: 'select-and-reserve-bounded-batch',
     },
     () =>
-      singleBootstrapCommand()<number[]>(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()<number[]>(pool, { maintenance: true, partition: 0 }, async (tx) => {
         const state = (await tx.query(bootstrapSelectBootstrapTopology3.sql)).rows[0];
         if (!state || state.remaining === 0) return noEffect([]);
         const homes = (await tx.query(selectFrontier.sql, [state.next_partition])).rows.map(
@@ -925,54 +997,57 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
         };
       }),
   );
+  let contention = 0;
+  let deferred = 0;
+  // Never infer success from a lost commit reply. A later pass reads the
+  // retained page or the actual closure receipt before taking custody.
+  function deferHome(error: unknown): boolean {
+    if (error instanceof CommandUnavailableError && error.reason === 'contention') contention++;
+    else if (
+      isUnconfirmedCommandCommit(error) ||
+      (error instanceof CommandUnavailableError && (error.reason === 'deadline' || error.reason === 'overloaded'))
+    )
+      deferred++;
+    else return false;
+    return true;
+  }
   if (!selected.value.length) {
-    // Empty topology selection can still have a repair frontier or a temporarily contended initial home.
-    let issued = 0,
-      done = false,
-      completed = 0,
-      contention = 0;
-    await Promise.all(
-      Array.from({ length: 4 }, async () => {
-        while (!done && issued < 100) {
-          issued++;
-          try {
-            const progress = await bootstrapOperation(
-              {
-                partition: 0,
-                frontier: bootstrapFrontier([]),
-                phase: 'repair-frontier',
-                operation: 'select-and-step-native-home',
-              },
-              () => stepIdentityEpochBootstrapWork(pool, false),
-            );
-            if (!progress) done = true;
-            else if (progress.state === 'caught-up') completed++;
-          } catch (error) {
-            if (error instanceof CommandUnavailableError && error.reason === 'contention') {
-              contention++;
-              continue;
-            }
-            throw error;
-          }
-        }
-      }),
-    );
+    // A contended repair head may still be first on the next lookup. Release it to a fresh turn.
+    let completed = 0;
+    for (let issued = 0; issued < 100; issued++) {
+      try {
+        const progress = await bootstrapOperation(
+          {
+            partition: 0,
+            frontier: bootstrapFrontier([]),
+            phase: 'repair-frontier',
+            operation: 'select-and-step-native-home',
+          },
+          () => schedulePopulatedHome(pool, () => stepIdentityEpochBootstrapWork(pool, false)),
+        );
+        if (!progress) break;
+        if (progress.state === 'caught-up') completed++;
+      } catch (error) {
+        if (!deferHome(error)) throw error;
+        break;
+      }
+    }
     const continuation = await scheduleBootstrapContinuation(pool);
     reportBootstrapProgress({
       frontier: bootstrapFrontier([]),
       selected: 0,
       closed: completed,
       contention,
+      deferred,
       continuation,
     });
     return;
   }
   const frontier = bootstrapFrontier(selected.value);
   const closures: TopologyClosure[] = [];
-  let issued = 0,
-    contention = 0;
-  // At most eight released pipelines; the existing pool and all queues keep their normal limits.
-  await Promise.all(
+  let issued = 0;
+  // Finish all outstanding commands before releasing this worker's connection pool.
+  const pipelines = await Promise.allSettled(
     Array.from({ length: 8 }, async () => {
       while (issued < selected.value.length) {
         const index = issued++;
@@ -1003,15 +1078,16 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
             continue;
           }
           if (empty) continue;
-          await bootstrapOperation(
+          const progress = await bootstrapOperation(
             {
               partition,
               frontier: bootstrapFrontier([partition]),
               phase: 'selected-home',
               operation: 'run-retained-export-receive-ack',
             },
-            () => stepBootstrapHome(pool, partition, false),
+            () => schedulePopulatedHome(pool, () => stepBootstrapHome(pool, partition, false)),
           );
+          if (progress.state !== 'caught-up') continue;
           const evidence = await bootstrapOperation(
             {
               partition,
@@ -1023,46 +1099,48 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
           );
           if (evidence) closures.push(evidence);
         } catch (error) {
-          if (error instanceof CommandUnavailableError && error.reason === 'contention') {
-            contention++;
-            continue;
+          if (!deferHome(error)) {
+            issued = selected.value.length;
+            throw error;
           }
-          throw error;
         }
       }
     }),
   );
-  await bootstrapOperation(
-    {
-      partition: 0,
-      frontier,
-      phase: 'topology-custody',
-      operation: 'commit-closed-source-frontier',
-    },
-    () =>
-      singleBootstrapCommand()(pool, { partition: 0 }, async (tx) => {
-        await tx.query(bootstrapSelectBootstrapTopology3.sql);
-        await tx.query(takeClosures.sql, [JSON.stringify(closures)]);
-        return {
-          value: null,
-          events: [
-            {
-              type: IDENTITY_EPOCH_PROGRESS,
-              data: {
-                partition: 0,
-                generation: ((await readPartition(tx, 0))!.position + 1n).toString(),
+  for (const result of pipelines) if (result.status === 'rejected') throw result.reason;
+  if (closures.length)
+    await bootstrapOperation(
+      {
+        partition: 0,
+        frontier,
+        phase: 'topology-custody',
+        operation: 'commit-closed-source-frontier',
+      },
+      () =>
+        singleBootstrapCommand()(pool, { maintenance: true, partition: 0 }, async (tx) => {
+          await tx.query(bootstrapSelectBootstrapTopology3.sql);
+          await tx.query(takeClosures.sql, [JSON.stringify(closures)]);
+          return {
+            value: null,
+            events: [
+              {
+                type: IDENTITY_EPOCH_PROGRESS,
+                data: {
+                  partition: 0,
+                  generation: ((await readPartition(tx, 0))!.position + 1n).toString(),
+                },
               },
-            },
-          ],
-        };
-      }),
-  );
+            ],
+          };
+        }),
+    );
   const continuation = await scheduleBootstrapContinuation(pool);
   reportBootstrapProgress({
     frontier,
     selected: selected.value.length,
     closed: closures.length,
     contention,
+    deferred,
     continuation,
   });
 }
@@ -1076,7 +1154,7 @@ async function closeInitialEmptyHome(pool: Pool, partition: number, schedule: bo
   const exported = await bootstrapOperation(
     { partition, frontier, phase: 'empty-home-export', operation: 'commit-native-empty-export' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         const applied = (await tx.query(exportEmpty.sql, [partition, transactionId])).rows[0]?.applied;
         if (!applied) return noEffect(false);
         return { value: true, events: [{ ...identityBootstrapWake(partition, 1n), type: IDENTITY_EPOCH_PROGRESS }] };
@@ -1087,7 +1165,7 @@ async function closeInitialEmptyHome(pool: Pool, partition: number, schedule: bo
   const received = await bootstrapOperation(
     { partition, frontier, phase: 'empty-home-receiving', operation: 'commit-native-empty-receipt' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         const applied = (
           await tx.query(receiveEmpty.sql, [
             partition,
@@ -1105,7 +1183,7 @@ async function closeInitialEmptyHome(pool: Pool, partition: number, schedule: bo
   const acknowledged = await bootstrapOperation(
     { partition, frontier, phase: 'empty-home-acknowledgement', operation: 'commit-native-empty-source-ack' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         const result = (
           await tx.query(ackEmpty.sql, [
             partition,

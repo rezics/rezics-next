@@ -91,10 +91,10 @@ function execute(input: ResourceAuthorizationPageInput, authorization = resource
     {
       partition: input.context.partition,
       deadline: input.context.deadline,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account', id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization,
       receipt: {
-        actorAccountId: actor.accountId,
         kind: 'test.page.authorization',
         key: crypto.randomUUID(),
         digest: Buffer.alloc(32),

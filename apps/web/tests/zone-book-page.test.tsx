@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
@@ -115,9 +116,73 @@ test('a localized Zone term refines its own native list, with a current-page and
   const root = document.body as unknown as HTMLElement;
   expect(restoreBookFocus(root, returning)).toBe(false);
   expect(document.activeElement).toBe(card);
-  card.remove();
-  expect(restoreBookFocus(root, returning)).toBe(true);
-  expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
+
+  const sparse = render(
+    {
+      ...page,
+      classifications: [page.classifications[0]],
+      reads: { r0: { status: 200, body: { subjects: [], next: 'fresh_3' } } },
+    },
+    returning,
+  );
+  expect(restoreBookFocus(sparse.body as unknown as HTMLElement, returning)).toBe(true);
+  expect(sparse.activeElement?.getAttribute('data-book-section')).toBe('works');
+  expect(sparse.querySelector('[data-zone-filters] a[aria-current=true]')?.textContent).toBe('家庭');
+  expect(sparse.querySelectorAll('[data-zone-filters] [role=group]')).toHaveLength(1);
+  expect(sparse.body.textContent).not.toContain('歸途');
+  expect(sparse.querySelector('a[href*="/subjects/"]')).toBeNull();
+  const onward = sparse.querySelector('[data-slot="next-page"]')!;
+  expect(parseZoneVisit(onward.getAttribute('href')!)).toEqual({ ...visit, focus: 'works', cursor: 'fresh_3' });
+});
+
+test('same-title Edition links use only current localized cues and never inherit Work shortcuts', () => {
+  const ids = [work, '0192f3a0-6c1e-7b2a-9d4e-000000000045'];
+  const type = 'bf:Instance';
+  const editions = {
+    type: 'TypeList',
+    props: { ...list('editions', '版本').props, types: [type], paged: true },
+  };
+  const current = { locale, zoneId, target: visit.target, cursor: 'native_2', focus: 'editions.' + work };
+  const show = (rows: string[], language = locale) => {
+    const subjects = rows.map((id) => {
+      const value = language === 'en' ? (id === work ? 'Illustrated' : 'Paperback') : id === work ? '插圖版' : '平裝版';
+      return {
+        id,
+        type,
+        labels: book.labels,
+        summary: {
+          id,
+          type,
+          types: [type],
+          label: null,
+          creativeWork: false,
+          cover: null,
+          description: { language, value },
+        },
+      };
+    });
+    return render(
+      {
+        ...page,
+        document: { ...page.document, content: [editions] },
+        classifications: [{ ...genre, node: 'editions', label: '家庭' }],
+        reads: { r0: { status: 200, body: { subjects, next: null } } },
+      },
+      current,
+    );
+  };
+  const titles = (doc: ReturnType<typeof render>) =>
+    [...doc.querySelectorAll('a[data-slot="cover-card-title"]')].map((link) => link.textContent);
+  const both = show(ids);
+  expect(titles(both)).toEqual(['歸途 · 插圖版', '歸途 · 平裝版']);
+  expect(both.querySelector('[data-zone-filters]')).toBeNull();
+  expect(titles(show(ids, 'en'))).toEqual(ids.map((id) => '歸途 · ' + shortenIdentifier(id, ids)));
+  const remaining = show(ids.slice(1));
+  expect(restoreBookFocus(remaining.body as unknown as HTMLElement, current)).toBe(true);
+  expect(remaining.activeElement?.getAttribute('data-book-section')).toBe('editions');
+  expect(titles(remaining)).toEqual(['歸途 · 平裝版']);
+  expect(remaining.body.textContent).not.toContain('插圖版');
+  expect(remaining.querySelector(`a[href*="/subjects/${work}"]`)).toBeNull();
 });
 
 test('homonyms are numbered only within one property and still toggle the exact scheme', () => {
@@ -129,8 +194,8 @@ test('homonyms are numbered only within one property and still toggle the exact 
   const filters = document.querySelector('[data-zone-filters]')!;
   const ids = filters.querySelectorAll('details');
   expect(ids).toHaveLength(2);
-  expect(ids[0]!.textContent).toContain(tag.scheme);
-  expect(ids[1]!.textContent).toContain(other.scheme);
+  expect(ids[0]!.textContent).toContain(shortenIdentifier(tag.scheme, [tag.scheme, other.scheme]));
+  expect(ids[1]!.textContent).toContain(shortenIdentifier(other.scheme, [tag.scheme, other.scheme]));
   const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
   expect(choices.map((choice) => choice.textContent)).toEqual([
     m.bd_names_choice({ label: '家庭', position: 1 }, { locale }),
@@ -272,15 +337,24 @@ test('at the page limit, unselected lists lead to admitted filters and exact rem
   for (const value of ['Books', 'Other', concept, scheme]) expect(recovery.textContent).not.toContain(value);
 });
 
-test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
-  const input = { ...page, reads: { r0: { status: 403, body: null } } };
-  const document = render(input);
-  const context = bookPageContext(receiveZonePage(input)!, visit)!;
-  expect(bookIndexEntries(document.body as unknown as HTMLElement, context.nodes, visit.locale)).toEqual([]);
-  expect(document.body.textContent).not.toContain('家庭');
-  expect(document.querySelector('[data-zone-filters]')).toBeNull();
-  expect(document.querySelector('a[data-slot="cover-card-title"]')).toBeNull();
-  expect(document.querySelector('[data-slot="next-page"]')).toBeNull();
+test('denied and unusable continuations disclose no terms, rows or onward links', () => {
+  for (const result of [
+    { status: 403, body: null },
+    { status: 200, body: { subjects: [book], next: visit.cursor } },
+    { status: 200, body: { subjects: [book], next: 'unusable frontier' } },
+  ]) {
+    const input = { ...page, reads: { r0: result } };
+    const document = render(input);
+    const context = bookPageContext(receiveZonePage(input)!, visit)!;
+    expect(bookIndexEntries(document.body as unknown as HTMLElement, context.nodes, visit.locale)).toEqual([]);
+    expect(document.body.textContent).not.toContain('家庭');
+    expect(document.querySelector('[data-zone-filters]')).toBeNull();
+    expect(document.querySelector('a[data-slot="cover-card-title"]')).toBeNull();
+    expect(document.querySelector('[data-slot="next-page"]')).toBeNull();
+    expect(document.querySelector('[data-page-read-state]')).not.toBeNull();
+    expect(restoreBookFocus(document.body as unknown as HTMLElement, { ...visit, focus: 'works.' + work })).toBe(false);
+    expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
+  }
   expect(receiveZonePage({ ...page, classifications: [{ ...tag, label: '家庭', count: 8 }] })).toBeUndefined();
 });
 
@@ -445,9 +519,7 @@ test('the featured carousel positions only admitted rows and restores the exact 
     'first',
     'second',
   ]);
-  expect(slides[1]!.getAttribute('aria-label')).toBe(
-    m.bd_feature_position({ position: '2', total: '2' }, { locale }),
-  );
+  expect(slides[1]!.getAttribute('aria-label')).toBe(m.bd_feature_position({ position: '2', total: '2' }, { locale }));
   const link = slides[1]!.querySelector('a[data-slot="cover-card-title"]')!;
   const target = new URL(link.getAttribute('href')!, 'https://example.org');
   const back = parseZoneVisit(target.searchParams.get('via')!)!;
@@ -898,5 +970,6 @@ test('the Hero count follows the exact filtered list across different page sizes
     expect(statistic({ ...body, zoneStatistic })).toBeNull();
   expect(statistic({ ...body, subjects: [book] })).toBeNull();
   expect(statistic(body, 403)).toBeNull();
+  expect(statistic({ ...body, next: visit.cursor })).toBeNull();
   expect(render({ ...page, reads: { r0: { status: 200, body } } }).querySelector('[data-zone-statistic]')).toBeNull();
 });

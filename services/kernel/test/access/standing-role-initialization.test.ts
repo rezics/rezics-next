@@ -53,14 +53,13 @@ async function create(
     {
       partition: partitionOf(options.wrongPartition ? f.resource.route : child.route),
       deadline: context.deadline,
+      principal: { kind: 'account', id: context.actor.accountId },
       basis: {
-        actorAccountId: context.actor.accountId,
         clientId: context.actor.clientId,
         requestedBy: context.actor.requestedBy,
       },
       authorization,
       receipt: {
-        actorAccountId: context.actor.accountId,
         kind: 'fixture.create',
         key: options.key ?? Bun.randomUUIDv7(),
         digest: createHash('sha256')

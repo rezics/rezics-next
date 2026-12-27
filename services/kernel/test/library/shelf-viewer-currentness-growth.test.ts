@@ -1,3 +1,4 @@
+import { storedProfilePin } from './support/stored-profile.ts';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -23,6 +24,7 @@ test('FULL shelf viewer overlay and final page reread stay bounded as same-owner
         return {
           'library.entry': [
             {
+              library_profile_pin: storedProfilePin,
               route: ownerRoute,
               account_id: fixture.accounts.editor,
               subject_id: subjectId,

@@ -6,6 +6,39 @@ import { PageHeading } from '../../shell/page-heading';
 import { CreateAuthorityStatus } from './identity-intake-view';
 import { publicationEditorHref, publicationUuid } from './publication-editor-address';
 
+export function PublicationBookPicker({
+  isbn,
+  work,
+  inputId,
+  locale,
+  search,
+  onNavigate,
+}: {
+  isbn?: string;
+  work?: string;
+  inputId?: string;
+  locale: string;
+  search: EntityPickerSearch;
+  onNavigate: (href: string) => void;
+}) {
+  const options = { locale: locale as never };
+  return (
+    <EntityPicker
+      inputId={inputId}
+      label={m.publication_choose_book({}, options)}
+      inlineResults
+      placeholder={m.book_curate_search({}, options)}
+      value={[]}
+      src={coverSrc}
+      search={search}
+      onValueChange={([selected]) => {
+        if (selected && selected.id !== work && publicationUuid.test(selected.id))
+          onNavigate(publicationEditorHref({ locale, work: selected.id, isbn }));
+      }}
+    />
+  );
+}
+
 export function PublicationIsbnWorkPicker({
   isbn,
   locale,
@@ -31,17 +64,7 @@ export function PublicationIsbnWorkPicker({
       </header>
       <ContentItemFrame as="div" className="min-w-0 space-y-4 border-t border-border bg-transparent pt-5">
         <h2 className="text-lg font-semibold">{chooseBook}</h2>
-        <EntityPicker
-          label={chooseBook}
-          placeholder={m.book_curate_search({}, options)}
-          value={[]}
-          src={coverSrc}
-          search={search}
-          onValueChange={([selected]) => {
-            if (selected && publicationUuid.test(selected.id))
-              onNavigate(publicationEditorHref({ locale, work: selected.id, isbn }));
-          }}
-        />
+        <PublicationBookPicker isbn={isbn} locale={locale} search={search} onNavigate={onNavigate} />
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.publication_intro({}, options)}</p>
       </ContentItemFrame>
       {guest && (

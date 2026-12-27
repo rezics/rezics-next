@@ -7,6 +7,11 @@ Point to the contribution for current options when no valid action proof is supp
 still has a retry. Opening the discussion makes its own reply and reaction decision. Neither a
 matching author nor a linked Realm establishes permission.
 
+For a temporary overview failure, identify the requested canonical handle beside Retry. Withhold
+the name and private controls until the page and current reader supply them. If Retry had focus,
+return it to the recovered profile heading at the same address unless the reader moved elsewhere.
+The handle distinguishes the author from a namesake, including when the heading receives focus.
+
 At `/@handle`, show verified representation, automation and the operator with the identity before Follow.
 Keep the biography and public links above published previews. Show the contribution title first, then the
 kind, author link and date together. Place missing review context after the excerpt. Keep Overview,
@@ -18,7 +23,7 @@ Keep Reviews, Collections, Realms and other offered reading destinations in a wr
 public content. Use one column on phones. Omit the list when its only destination is the current page.
 Preserve each view's own exact or lower-bound count. Realms requires explicit publication and
 Collections navigation requires the current operation grant. Use the
-[resolved account views](../../../../../packages/composition/README.md#presentation-profile) for Details.
+[resolved account views](../../../../../packages/composition/profiles.md#presentation-profile) for Details.
 A direct visit to a missing view returns to the same profile with a localized notice. A named
 page outside the strip keeps its profile return link and shows the other destinations together. The
 full native overview and publication decisions still govern direct visits. Switching views starts a new

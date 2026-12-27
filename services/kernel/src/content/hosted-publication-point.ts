@@ -1,6 +1,6 @@
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
 import {
   hostedPublicationOpeningTarget,
   prepareHostedPointDisclosureEligibility,
@@ -19,11 +19,21 @@ import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedDependencies } from './hosted-chapters-model.ts';
 import { validateHostedTarget } from './hosted-target.ts';
 import { snapshot } from './reads.ts';
+import { validateGamebookChapters } from './hosted-gamebook.ts';
+import type { HostedVersionSnapshot } from './hosted-version-model.ts';
+import { readHostedVersionOccurrences } from './hosted-version-store.ts';
+import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
+
+export type HostedPublicationPointReads = HostedPointSelectionReads &
+  Readonly<{
+    publicationSnapshot(id: string): Promise<HostedVersionSnapshot & { gamebookEntryId: string | null }>;
+  }>;
 
 export type HostedPointPreparationContext = Readonly<{ actor: Actor; deadline: number }>;
 
 export type HostedPublicationPointPreparation = Readonly<{
   selection: HostedPointSelection;
+  gamebookEntryId: string | null;
   disclosureEligibility: HostedPointDisclosureEligibility;
   languageRows: readonly HostedLanguageSnapshotRow[] | null;
   /** Run in the command finalizer before receipt and outbox writes. */
@@ -49,14 +59,12 @@ function validatePointRoutes(route: number, operation: HostedPublicationPointInp
   }
 }
 
-/** Prepare only exact point reads and changed targets. The Book store supplies
- * the snapshot-bound reader; the compatibility manifest reader is not used as
- * a publication index or copied into a point version. */
+/** Prepare exact snapshot point reads and changed targets. */
 export async function prepareHostedPublicationPoint(
   deps: HostedDependencies,
   catalogueId: string,
   operation: HostedPublicationPointInput,
-  reads: HostedPointSelectionReads,
+  reads: HostedPublicationPointReads,
   context: HostedPointPreparationContext,
 ): Promise<HostedPublicationPointPreparation> {
   const route = routeOf(catalogueId);
@@ -86,6 +94,26 @@ export async function prepareHostedPublicationPoint(
   const selected = [...selection.changedPlacements, ...languages.placements];
   await validateHostedChapterAttachments(deps, selected, context, catalogueId);
 
+  // Point publication only inserts or replaces. Existing links and the entry
+  // survive, so only changed programs and their own destinations need checking.
+  const publication = await reads.publicationSnapshot(selection.expectedPublicationId);
+  const entryId = publication.gamebookEntryId;
+  if (entryId) {
+    const chapters = selection.changedPlacements.filter((p) => p.kind === 'chapter');
+    await validateGamebookChapters(deps, context, chapters, languages.rows, {
+      entryId,
+      async membership(ids) {
+        const existing = (
+          await snapshot(deps, catalogueId, context, (client) =>
+            readHostedVersionOccurrences<HostedVersionPointValue>(client, publication, ids),
+          )
+        ).value;
+        const selected = new Set(chapters.map((chapter) => chapter.occurrenceId));
+        for (const [id, occurrence] of existing) if (occurrence.value.kind === 'chapter') selected.add(id);
+        return selected;
+      },
+    });
+  }
   const catalogueOpening = (
     await snapshot(deps, catalogueId, context, (client) =>
       hostedPublicationOpeningTarget(client, catalogueId, catalogue.thread_id),
@@ -104,6 +132,7 @@ export async function prepareHostedPublicationPoint(
 
   return {
     selection,
+    gamebookEntryId: entryId,
     languageRows: selection.changedPlacements.some(
       (placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined,
     )

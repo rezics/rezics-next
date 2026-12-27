@@ -1,6 +1,6 @@
 use super::{Response, UNAVAILABLE};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tauri::AppHandle;
@@ -58,6 +58,8 @@ fn platform(
         "create" => 1,
         "open" => 2,
         "remove" => 3,
+        #[cfg(target_os = "macos")]
+        "prepare" => 4,
         _ => return Err(UNAVAILABLE),
     };
     let mut sealed = [0u8; 256];

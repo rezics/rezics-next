@@ -2,10 +2,10 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactElement } fr
 import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { citationScore, type ReviewRatingQuestionChoice } from './review-rating-display';
+import { citationScore, recordedUnits, type ReviewRatingQuestionChoice } from './review-rating-display';
 import { readCurrentReviewVote, readReviewRatingChoices, readReviewRatingQuestion } from './review-vote-read';
 import { STANDARD_QUESTION_ID, isCurrentReviewVoteUnavailable } from './review-vote';
 import type { VoteCitation } from './post-writes';
@@ -61,16 +61,6 @@ export function ReviewRatingSelection(props: Props) {
   const [labels, setLabels] = useState<Record<string, ReviewRatingQuestionChoice>>(() =>
     Object.fromEntries(props.initialQuestions?.map((q) => [q.id, q]) ?? []),
   );
-  // Current question metadata cannot supply a historical scale for a published citation.
-  function selectedScore(vote: VoteCitation) {
-    const recorded = props.published?.some(
-      (old) => old.questionId === vote.questionId && old.revision === vote.revision && old.units === vote.units,
-    );
-    return (
-      citationScore(vote, recorded ? undefined : labels[vote.questionId], getLocale()) ??
-      m.discussion_provenance_details_rating_units({ units: new Intl.NumberFormat(getLocale()).format(vote.units) })
-    );
-  }
   const selectedIds = JSON.stringify(props.value.map((vote) => vote.questionId));
   useEffect(() => {
     if (props.disabled) return;
@@ -111,10 +101,16 @@ export function ReviewRatingSelection(props: Props) {
 
   const id = useId();
   return (
-    <fieldset className={props.standard ? 'min-w-0 space-y-2' : 'mb-4 min-w-0 space-y-2'}>
+    <fieldset
+      data-slot={props.published ? 'review-citation-edit' : undefined}
+      className={props.standard ? 'min-w-0 space-y-2' : 'mb-4 min-w-0 space-y-2'}
+    >
       <legend className="text-sm font-medium">
         {props.standard ? m.review_rating_optional() : m.review_rating_draft()}
       </legend>
+      {props.published && (props.value.length > 0 || props.published.length > 0) ? (
+        <p className="text-sm text-muted-foreground">{m.review_rating_draft_effect()}</p>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
         {props.standard}
         <Button
@@ -133,63 +129,12 @@ export function ReviewRatingSelection(props: Props) {
           <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
         </Button>
       </div>
-      {props.value.length ? (
-        <ul ref={selectedRows} className="divide-y border-y">
-          {props.value.map((vote) => (
-            <li key={vote.questionId} className="min-w-0 py-1">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3 text-sm">
-                  <strong className="shrink-0 font-semibold tabular-nums">{selectedScore(vote)}</strong>
-                  <div className="min-w-0 wrap-anywhere">
-                    <bdi
-                      data-selected-question={vote.questionId}
-                      tabIndex={-1}
-                      className="block scroll-my-28 rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {labels[vote.questionId]?.label ||
-                        (vote.questionId === STANDARD_QUESTION_ID
-                          ? m.review_rating_global()
-                          : m.thread_provenance_rating())}
-                    </bdi>
-                    {labels[vote.questionId]?.realmLabel ? (
-                      <bdi className="block text-muted-foreground">{labels[vote.questionId]?.realmLabel}</bdi>
-                    ) : null}
-                  </div>
-                </div>
-                <Button
-                  className="ui-control-sm"
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  disabled={props.disabled}
-                  onClick={() => {
-                    if (!current()) return;
-                    props.onChange(props.value.filter((row) => row.questionId !== vote.questionId));
-                    focusSelection();
-                  }}
-                >
-                  {m.review_rating_remove()}
-                </Button>
-              </div>
-              {!props.disabled ? (
-                <CitationCheck
-                  key={JSON.stringify([props.subjectId, vote.units, vote.revision])}
-                  subjectId={props.subjectId}
-                  expectedReader={props.expectedReader}
-                  selected={vote}
-                  onReplace={select}
-                />
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {open ? (
         <div
           id={id}
           className="min-w-0 space-y-3 border-s-2 ps-3"
           onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.nativeEvent.isComposing || !current()) return;
+            if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || !current()) return;
             event.preventDefault();
             event.stopPropagation();
             setOpen(false);
@@ -197,30 +142,22 @@ export function ReviewRatingSelection(props: Props) {
           }}
         >
           <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
-          <label className="grid gap-1 text-sm">
-            {m.review_rating_source()}
-            <NativeSelect
-              value={realm}
-              disabled={props.disabled}
-              onChange={(event) => {
-                const id = event.target.value;
-                setRealm(id);
-                setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
-              }}
-            >
-              <NativeSelectOption value="">{m.review_rating_global()}</NativeSelectOption>
-              {realm && !realmOnPage ? (
-                <NativeSelectOption value={realm}>
-                  {currentRealm?.label ?? m.review_rating_board_realm()}
-                </NativeSelectOption>
-              ) : null}
-              {scopes.page?.rows.map((row) => (
-                <NativeSelectOption key={row.id} value={row.id}>
-                  {row.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
+          <ChoiceField
+            label={m.review_rating_source()}
+            value={realm}
+            disabled={props.disabled}
+            onValueChange={(id) => {
+              setRealm(id);
+              setChosenRealm(scopes.page?.rows.find((row) => row.id === id));
+            }}
+            items={[
+              { value: '', label: m.review_rating_global() },
+              ...(realm && !realmOnPage
+                ? [{ value: realm, label: currentRealm?.label ?? m.review_rating_board_realm() }]
+                : []),
+              ...(scopes.page?.rows ?? []).map(({ id, label }) => ({ value: id, label })),
+            ]}
+          />
           {props.disabled ? null : <ReviewPageControls {...scopes} label={m.review_rating_source()} />}
           <QuestionSelection key={realm} {...props} realm={realm} realmLabel={currentRealm?.label} onSelect={select} />
           <a
@@ -233,6 +170,76 @@ export function ReviewRatingSelection(props: Props) {
           </a>
         </div>
       ) : null}
+      {props.value.length ? (
+        <ul ref={selectedRows} className="divide-y border-y">
+          {props.value.map((vote, index) => {
+            const rowId = `${id}-citation-${index}`;
+            const question = labels[vote.questionId];
+            // Today's question cannot supply the scale of an unchanged published citation.
+            const recorded = props.published?.some(
+              (old) => old.questionId === vote.questionId && old.revision === vote.revision && old.units === vote.units,
+            );
+            const score = citationScore(vote, recorded ? undefined : question, getLocale());
+            return (
+              <li key={vote.questionId} className="min-w-0 py-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div id={rowId} className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm wrap-anywhere">
+                    <strong id={rowId + '-value'} className="font-semibold tabular-nums">
+                      {score ?? recordedUnits(vote.units, getLocale())}
+                    </strong>
+                    <div id={rowId + '-question'} className="min-w-0">
+                      <bdi
+                        data-selected-question={vote.questionId}
+                        aria-describedby={rowId + '-value'}
+                        tabIndex={-1}
+                        className="block scroll-my-28 rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        {question?.label ||
+                          (vote.questionId === STANDARD_QUESTION_ID
+                            ? m.review_rating_overall()
+                            : m.thread_provenance_rating())}
+                      </bdi>
+                      {question?.realmLabel ? (
+                        <bdi className="block text-muted-foreground">{question.realmLabel}</bdi>
+                      ) : null}
+                    </div>
+                  </div>
+                  <Button
+                    className="ui-control-sm h-auto max-w-[45%] whitespace-normal"
+                    aria-describedby={rowId}
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    disabled={props.disabled}
+                    onClick={() => {
+                      if (!current()) return;
+                      props.onChange(props.value.filter((row) => row.questionId !== vote.questionId));
+                      focusSelection();
+                    }}
+                  >
+                    {m.review_rating_remove()}
+                  </Button>
+                </div>
+                {!props.disabled ? (
+                  <CitationCheck
+                    key={JSON.stringify([props.subjectId, vote.units, vote.revision])}
+                    subjectId={props.subjectId}
+                    expectedReader={props.expectedReader}
+                    selected={vote}
+                    rowId={rowId}
+                    historicalUnits={!!recorded && score === undefined}
+                    onReplace={select}
+                  />
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : props.published?.length ? (
+        <p role="status" className="text-sm">
+          {m.review_rating_draft_empty()}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -241,11 +248,15 @@ function CitationCheck({
   expectedReader,
   subjectId,
   selected,
+  rowId,
+  historicalUnits,
   onReplace,
 }: {
   subjectId: string;
   expectedReader: string;
   selected: VoteCitation;
+  rowId: string;
+  historicalUnits: boolean;
   onReplace: (vote: VoteCitation, question: ReviewRatingQuestionChoice) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -280,11 +291,15 @@ function CitationCheck({
         setOpen(event.currentTarget.open);
       }}
     >
-      <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center underline underline-offset-4">
+      <NativeDisclosureSummary
+        aria-describedby={rowId}
+        className="min-h-10 cursor-pointer content-center underline underline-offset-4"
+      >
         {m.library_my_ratings_review_original()}
       </NativeDisclosureSummary>
       {open ? (
         <div className="space-y-1 py-2" role="status">
+          {historicalUnits && <p className="text-muted-foreground">{m.review_rating_units_help()}</p>}
           {result?.question.retired ? <p>{m.subject_community_retired_question()}</p> : null}
           {result === undefined ? (
             <p>{m.subject_rating_control_reading()}</p>
@@ -302,7 +317,7 @@ function CitationCheck({
             </>
           ) : score ? (
             <>
-              <p>{m.review_rating_saved({ value: score })}</p>
+              <p id={rowId + '-saved'}>{m.review_rating_saved({ value: score })}</p>
               {vote.units === selected.units && (
                 <p>{m.review_rating_revisions({ before: String(selected.revision), after: String(vote.revision) })}</p>
               )}
@@ -310,6 +325,7 @@ function CitationCheck({
                 <Button
                   type="button"
                   variant="outline"
+                  aria-describedby={`${rowId}-question ${rowId}-saved`}
                   className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
                   onClick={() => onReplace(vote, result.question)}
                 >
@@ -387,22 +403,17 @@ function QuestionSelection({
       ) : fixed ? (
         <p className="text-sm font-medium">{fixed.label}</p>
       ) : (
-        <label className="grid gap-1 text-sm">
-          {m.home_question_label()}
-          <NativeSelect
-            value={chosen?.id ?? ''}
-            disabled={disabled}
-            onChange={(event) => setChosen(choices.find((row) => row.id === event.target.value))}
-          >
-            <NativeSelectOption value="">{m.review_rating_choose()}</NativeSelectOption>
-            {chosen && !choiceOnPage ? <NativeSelectOption value={chosen.id}>{chosen.label}</NativeSelectOption> : null}
-            {choices.map((row) => (
-              <NativeSelectOption key={row.id} value={row.id}>
-                {row.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
+        <ChoiceField
+          label={m.home_question_label()}
+          value={chosen?.id ?? ''}
+          disabled={disabled}
+          onValueChange={(value) => setChosen(choices.find((row) => row.id === value))}
+          items={[
+            { value: '', label: m.review_rating_choose() },
+            ...(chosen && !choiceOnPage ? [{ value: chosen.id, label: chosen.label }] : []),
+            ...choices.map(({ id, label }) => ({ value: id, label })),
+          ]}
+        />
       )}
       {disabled ? null : <ReviewPageControls {...options} label={m.home_question_label()} />}
       {choice && !selected && !current && !disabled ? <p role="status">{m.subject_rating_control_reading()}</p> : null}

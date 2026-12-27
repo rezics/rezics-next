@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -5,7 +6,7 @@ import { principalCommandIdentity, noEffect, runCommand, type CommandTransaction
 import { runOperationalTransaction } from '../../src/command/operational.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   stepIdentityEpochBootstrapWork,
   readIdentityEpochCutover,
@@ -42,7 +43,7 @@ import type {
   LibraryScopeEffectSeal,
   LibraryExpectedEffectAfter,
 } from '../../src/library/identity-scope-effects.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import type { WorkReceipt } from '../../src/library/contract/work-dimensions.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { epochFixture, digest, release, type EpochFixture } from '../semantic/support/identity-epoch.ts';
@@ -98,7 +99,8 @@ beforeAll(async () => {
   expect((await readIdentityEpochCutover(native.pool)).state).toBe('ready');
   const actor = await semantic.actor();
   const authority = {
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    principal: { kind: 'account' as const, id: actor.accountId },
+    basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     authorization: await semantic.authorization('subject:merge'),
   };
   const key = randomUUID();
@@ -272,8 +274,8 @@ test('default native plans expose all six drivers with bounded positive pages an
     copy = newId(route),
     transaction = randomUUID();
   await native.pool.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-    VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+    VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,now(),now(),$4)`,
     [route, owner.actor.accountId, original, transaction],
   );
   await native.pool.query(
@@ -287,13 +289,13 @@ test('default native plans expose all six drivers with bounded positive pages an
     [route, owner.actor.accountId, original, label, assignment, transaction],
   );
   await native.pool.query(
-    `INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
-    VALUES($1,$2,$3,$4,'completed_units','chapter',0,'active',1,now(),$5)`,
+    `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
+    VALUES(${storedProfilePinSql},$1,$2,$3,$4,'completed_units','chapter',0,'active',1,now(),$5)`,
     [route, session, owner.actor.accountId, original, transaction],
   );
   await native.pool.query(
-    `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id)
-    VALUES($1,$2,$3,$4,'owned',1,now(),now(),$5)`,
+    `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id)
+    VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned',1,now(),now(),$5)`,
     [route, copy, owner.actor.accountId, original, transaction],
   );
   await output(explicit);
@@ -354,8 +356,8 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
   const accountId = actor.accountId;
   const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
   await native.pool.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-     VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+     VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,now(),now(),$4)`,
     [route, accountId, original, randomUUID()],
   );
   const client = await createWorkClient(native.pool.options.connectionString!, native.pool);
@@ -817,7 +819,7 @@ async function withAuthenticLibraryOriginal<T>(
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(native.pool, { partition: home }, async (tx) =>
+  await runCommand(native.pool, { maintenance: true, partition: home }, async (tx) =>
     noEffect(await admitSharedHistory(tx, account, historyJob)),
   );
   await native.pool.query(
@@ -892,7 +894,7 @@ for (const count of [0, 1]) {
       expect(page.work).toEqual(work.receipt());
       await expect(readLibraryScopeEffectsPageWithWork(native.pool, input, work)).rejects.toThrow('Missing unspent');
       await withIdentitySourceNoEffectCommand(native.pool, context.deadline, () =>
-        runCommand(native.pool, { partition: home, deadline: context.deadline }, async (tx) => {
+        runCommand(native.pool, { maintenance: true, partition: home, deadline: context.deadline }, async (tx) => {
           expect(currentCommandResources(tx)).toMatchObject({ pool: native.pool, deadline: context.deadline });
           claimIdentitySourceLibraryCall(native.pool, 'currentVerifications');
           expect(await verifyLibraryScopeEffectsSeal(tx, key, page.seal)).toBe(true);

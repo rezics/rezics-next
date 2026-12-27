@@ -9,6 +9,11 @@ Use the locale and theme controls at phone390 and desktop1280. The routed
 substitutes the signed-in grant response and follows a draft-protected return. Inspect the exposed actions and
 read-only group, delayed refresh, owner warning and Cancel focus before leaving.
 
+In `pages-account-resource-access--grants`, compare Aki's active reading and scheduled editing on the same
+Collection. Open the second row's phone sheet, inspect the Collection and permission at revocation, then cancel
+and return to the Collection. `pages-account-resource-access--deleted-and-unknown` has no Collection title
+and keeps its reference separate from both recipient references.
+
 The [organization stories](../organizations/organization-management.stories.tsx) use the real organization
 route. `Owner` supplies a membership operation and a matching Auth page to check the exact target link,
 page filter and original directory coordinates. `Member` withholds the roster, `LongNames` lacks the operation
@@ -33,4 +38,4 @@ Ownership examples (presentation fixtures, not native recordings):
 - `pages-account-resource-access-ownership--lost-response`
 - `pages-account-resource-access-ownership--authority-lost`
 
-Web visual review and supermanager screenshot review are pending at the supported review boundary.
+Web visual review and screenshot review are pending at the supported review boundary.

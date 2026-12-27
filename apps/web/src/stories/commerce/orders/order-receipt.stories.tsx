@@ -5,17 +5,26 @@ import type { ReactNode } from 'react';
 import { OrderPage } from '../../../checkout/order-page';
 import type { CurrentEntitlement, OrderPageData } from '../../../checkout/order';
 import { subjectCover } from '../../../checkout/subject-cover';
+import accounts from '../../../kernel/recorded/accounts.json';
 import paidRecording from '../../../kernel/recorded/order-paid.json';
 import pendingRecording from '../../../kernel/recorded/order-pending.json';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ReconciliationSender } from '../../../checkout/order-reconcile';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { receiptStoryMoney, setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
-import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
+import {
+  interruptPendingOrder,
+  pendingOrderReads,
+  receiptStoryMoney,
+  setMappedOrderStory,
+  setReceiptMoneyStory,
+} from '../../../kernel/fake/checkout';
+import { fixedEditionTerms, setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
+import { accessPath, receiptPath, simulateReceiptReads, statusPath, withShortPolls } from './receipt-reads';
 import { AppShell } from '../../../shell/shell';
 import {
   PageStory,
+  type PageStoryContext,
   PatternStory,
   pagePaths,
   pageReady,
@@ -41,7 +50,6 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
   const canvas = await orderMain(canvasElement);
   await expect(canvas.queryByText(id)).toBeNull();
   const details = await openResourceDetails(canvasElement, m.order_technical_details());
-  await userEvent.click(details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }));
   await expect(details.getByText(id)).toBeVisible();
   if (taxCode) await expect(details.getByText(taxCode)).toBeVisible();
   await userEvent.keyboard('{Escape}');
@@ -78,6 +86,156 @@ export const Pending: Story = {
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-pending']} />,
 };
+
+function pollingReceipt(outcome: 'pending' | 'paid'): Story {
+  let reads: Awaited<ReturnType<typeof simulateReceiptReads>>;
+  let visit: PageStoryContext;
+  return {
+    tags: ['interaction'],
+    async beforeEach() {
+      reads = await simulateReceiptReads(outcome);
+      return reads.release;
+    },
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        path={pagePaths['order-paid']}
+        onReady={(context) => {
+          visit = context;
+        }}
+      />
+    ),
+    async play({ canvas, canvasElement, userEvent }) {
+      await orderPendingReady({ canvasElement });
+      const reader = { name: m.benefit_open_reader() };
+      await expect(canvas.queryByRole('link', reader)).toBeNull();
+      await expect(canvas.queryByText(m.order_paid_total())).toBeNull();
+      const checks = [`GET ${receiptPath}`, ...Array(outcome === 'paid' ? 1 : 15).fill(`GET ${statusPath}`)];
+      const refresh = { name: m.order_refresh() };
+      await withShortPolls(async () => {
+        reads.answerStatus();
+        await canvas.findByRole('button', refresh, { timeout: 8000 });
+      });
+      await expect(reads.requests).toEqual(checks);
+      await expect(canvas.queryByText(m.order_confirming())).toBeNull();
+      await expect(canvas.queryByRole('link', reader)).toBeNull();
+      const button = canvas.getByRole('button', refresh);
+      await expect(button).toBeEnabled();
+      if (outcome === 'pending') {
+        await expect(canvas.getByRole('heading', { level: 1, name: m.order_still_processing() })).toBeVisible();
+        await expect(canvas.queryByText(m.order_paid_total())).toBeNull();
+        return;
+      }
+
+      await expect(canvas.getByRole('heading', { level: 1, name: m.order_paid() })).toBeVisible();
+      await expect(canvas.getByText(m.order_entitlement_refresh())).toBeVisible();
+      // A document reload would restart the entire Storybook iframe. Observe the real button's
+      // reload intent where supported and rerun the same private route loader in this preview.
+      const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+      if (navigation) {
+        let requested = false;
+        const reload = (event: Event) => {
+          if ('navigationType' in event && event.navigationType === 'reload') {
+            event.preventDefault();
+            requested = event.defaultPrevented;
+          }
+        };
+        navigation.addEventListener('navigate', reload);
+        try {
+          await userEvent.click(button);
+          await expect(requested).toBe(true);
+        } finally {
+          navigation.removeEventListener('navigate', reload);
+        }
+      }
+      const refreshed = visit.router.invalidate();
+      try {
+        await waitFor(() => expect(reads.requests).toEqual([...checks, `GET ${receiptPath}`, `GET ${accessPath}`]));
+        await expect(canvas.queryByRole('link', reader)).toBeNull();
+      } finally {
+        reads.answerAccess();
+      }
+      await refreshed;
+      await expect(await canvas.findByRole('link', reader)).toHaveAttribute(
+        'href',
+        `/${getLocale()}/editions/${fixedEditionTerms.benefit.resource.id}`,
+      );
+      await expect(canvas.getByText(m.order_entitlement_active())).toBeVisible();
+      await expect(canvas.queryByRole('button', refresh)).toBeNull();
+      await expect(reads.requests).toEqual([...checks, `GET ${receiptPath}`, `GET ${accessPath}`]);
+    },
+  };
+}
+
+export const ChecksStopped: Story = {
+  ...pollingReceipt('pending'),
+  name: 'Still pending after automatic checks stop',
+};
+export const PaymentConfirmed: Story = {
+  ...pollingReceipt('paid'),
+  name: 'Refresh access after payment is confirmed',
+};
+
+function returningBuyer() {
+  return <PageStory visitor="Signed In" path={pagePaths['order-pending']} prepareFixture={interruptPendingOrder} />;
+}
+
+async function interruptedReturn(canvasElement: HTMLElement) {
+  const main = await orderMain(canvasElement);
+  const retry = await main.findByRole('button', { name: m.status_retry() });
+  await waitFor(() => expect(retry).toBeEnabled());
+  await expect(pendingOrderReads()).toBe(1);
+  return retry;
+}
+
+export const OrderUnavailable: Story = {
+  name: 'Buyer, interrupted checkout return',
+  render: returningBuyer,
+  async play({ canvasElement }) {
+    await interruptedReturn(canvasElement);
+  },
+};
+
+export const RetryPendingOrder: Story = {
+  tags: ['!dev', 'interaction'],
+  render: returningBuyer,
+  async play({ canvas, canvasElement, userEvent }) {
+    const retry = await interruptedReturn(canvasElement);
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await orderPendingReady({ canvasElement });
+    await expect(pendingOrderReads()).toBe(2);
+    await expect(canvas.getByText(pendingRecording.order.title)).toBeVisible();
+    await expect(canvas.getByText(m.orders_entitlement_none())).toBeVisible();
+    await expect(canvas.getByText(m.order_recorded_price_exclusive())).toBeVisible();
+    await expect(canvas.queryByText(m.order_paid_total())).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
+  },
+};
+
+export const AnotherBuyer: Story = {
+  name: 'Another buyer, order not found',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      path={pagePaths['order-pending']}
+      prepareFixture={interruptPendingOrder}
+    />
+  ),
+  async play({ canvas }) {
+    await canvas.findByRole('heading', { name: m.not_found_heading(), level: 1 });
+    await expect(pendingOrderReads()).toBe(1);
+    const main = canvas.getByRole('main');
+    await expect(main).not.toHaveTextContent(pendingRecording.order.title);
+    await expect(main).not.toHaveTextContent(pendingRecording.order.id);
+    await expect(main).not.toHaveTextContent(m.order_currency());
+    await expect(main).not.toHaveTextContent(m.order_current_access());
+    await expect(main.querySelector('a[href*="/entitlements/"], a[href*="/orders/"], a[href*="/subjects/"]')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.status_retry() })).toBeNull();
+  },
+};
+
 export const Failed: Story = {
   name: 'Payment Failed',
   play: orderFailedReady,

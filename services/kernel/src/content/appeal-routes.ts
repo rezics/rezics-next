@@ -6,10 +6,9 @@ import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { moderationRoutes } from './moderation-routes.ts';
@@ -223,7 +222,6 @@ function readFailures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -246,7 +244,6 @@ function writeFailures() {
     403: problemSchema('forbidden'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict', 'too_many_events', 'unsupported_query'),
-    429: problemSchema('rate_limited'),
   }));
 }
 function writeRate() {
@@ -380,7 +377,12 @@ export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: App
           const { kind, ...page } = query;
           const id = await readPublicationPolicy(deps.pool, { placeId, kind }, job.deadline);
           if (!id) throw new ProblemError('not_found');
-          const result = await listAppeals(deps, { kind: 'board', id, placeId }, { actor, deadline: job.deadline }, page);
+          const result = await listAppeals(
+            deps,
+            { kind: 'board', id, placeId },
+            { actor, deadline: job.deadline },
+            page,
+          );
           session.record(result.anchor);
           if (result.selectedAnchor) session.record(result.selectedAnchor);
           set.headers['cache-control'] = 'private, no-store';

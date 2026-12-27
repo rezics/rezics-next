@@ -1,6 +1,11 @@
+import { catalogueWebUrl } from '@rezics/definitions/contract';
+import type { PageLink } from '../pages/shared';
 import { ExternalLink } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { ReadingOverviewContext } from '../pages/reading-overview';
+import { m } from '../../paraglide/messages.js';
+import { getLocale, isLocale } from '../../paraglide/runtime.js';
+import type { SourceFact, SourcePart } from './source-fields';
 import { CandidateValue } from '../pages/scalar-value';
 
 /** Public reading keeps the declared precision. Unsupported calendars and uncertain dates retain the full notation. */
@@ -12,14 +17,25 @@ export function SourceValue(props: ComponentProps<typeof CandidateValue>) {
   );
 }
 
+export function SourceFactValue({
+  fact,
+  ...reading
+}: Omit<ComponentProps<typeof CandidateValue>, 'snak'> & { fact: SourceFact }) {
+  const options = { locale: isLocale(reading.locale) ? reading.locale : getLocale() };
+  if (fact.display === 'document') return m.sources_authored({}, options);
+  if (fact.display === 'media') return m.sources_media({}, options);
+  return <SourceValue {...reading} snak={fact.snak} />;
+}
+
 /** Only for a cited address admitted by catalogueWebUrl. Keep the path when the source has no title. */
-export function CitationAddress({ url, titled }: { url: URL; titled?: boolean }) {
+export function CitationAddress({ url, titled, openInNewTab }: { url: URL; titled?: boolean; openInNewTab?: boolean }) {
   return (
     <a
       className="ui-touch-target min-w-0 text-primary underline underline-offset-4 wrap-anywhere"
       href={url.href}
       title={url.href}
       rel="noopener noreferrer nofollow"
+      target={openInNewTab ? '_blank' : undefined}
       dir="ltr"
     >
       <span>
@@ -28,5 +44,85 @@ export function CitationAddress({ url, titled }: { url: URL; titled?: boolean })
         <ExternalLink aria-hidden="true" className="ms-1 inline size-3 align-baseline" />
       </span>
     </a>
+  );
+}
+
+export function CitationPart({
+  part,
+  openInNewTab = false,
+  related,
+  locale,
+  link,
+}: {
+  part: SourcePart;
+  openInNewTab?: boolean;
+  related: ComponentProps<typeof SourceValue>['related'];
+  locale: string;
+  link: PageLink;
+}) {
+  const { property, value } = part.snak;
+  const url =
+    property.id === 'schema:url' && property.data_type === 'url' && value.type === 'value'
+      ? catalogueWebUrl(value.content)
+      : undefined;
+  return (
+    <div dir="auto" className="min-w-0 text-sm leading-relaxed wrap-anywhere">
+      {part.label.text && (
+        <bdi
+          lang={part.label.lang}
+          className={url && part.label.text.toUpperCase() === 'URL' ? 'sr-only' : 'text-muted-foreground'}
+        >
+          {part.label.text}
+        </bdi>
+      )}{' '}
+      {url ? (
+        <CitationAddress url={url} openInNewTab={openInNewTab} />
+      ) : (
+        <bdi>
+          <SourceValue snak={part.snak} related={related} locale={locale} link={link} />
+        </bdi>
+      )}
+    </div>
+  );
+}
+
+export function FactCitations({
+  fact,
+  related,
+  locale,
+  link,
+  numbers,
+  openInNewTab = false,
+}: {
+  fact: SourceFact;
+  related: ComponentProps<typeof SourceValue>['related'];
+  locale: string;
+  link: PageLink;
+  openInNewTab?: boolean;
+  numbers?: Pick<Map<SourcePart[], number>, 'get'>;
+}) {
+  const o = { locale: isLocale(locale) ? locale : getLocale() };
+  return fact.citations.length ? (
+    <ol
+      aria-label={m.sources_citations({}, o)}
+      className="min-w-0 list-decimal space-y-2 ps-5 marker:text-muted-foreground"
+    >
+      {fact.citations.map((citation, i) => (
+        <li key={i} value={numbers?.get(citation)} className="min-w-0">
+          {citation.map((part, j) => (
+            <CitationPart
+              key={j}
+              openInNewTab={openInNewTab}
+              part={part}
+              related={related}
+              locale={locale}
+              link={link}
+            />
+          ))}
+        </li>
+      ))}
+    </ol>
+  ) : (
+    <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
   );
 }

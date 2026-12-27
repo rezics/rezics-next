@@ -14,17 +14,15 @@ import { ContributionAttributionSchema } from '../access/contract/contribution-a
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { SitemapQuerySchema, SitemapBoardPageSchema } from '../content/schemas.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ResourceReader } from '../resource/reader.ts';
 import { languageRanges } from '../semantic/language.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { FactSchema } from '../search/http/routes.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/http/summaries.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -145,37 +143,29 @@ const memberIds = t.Array(t.String(), {
   maxItems: 100,
   uniqueItems: true,
 });
-const target = collectionTargetSchema();
-const resource = t.Optional(t.Union([resourceSummarySchema(), t.Null()]));
-const memberSchema = t.Object(
-  {
-    id,
-    target: t.Union([target, t.Null()]),
-    subjectId: t.Union([id, t.Null()]),
-    resource,
-    note: nullableString,
-    addedAt: t.String(),
-  },
-  closed,
-);
 const sharedCollectionSchema = t.Object({ id, title: t.String(), revision }, closed);
-const sharedMemberSchema = embedded(memberSchema, {
-  subject: t.Optional(SubjectSummarySchema),
-  facts: t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
-});
-function previewFields() {
-  return memoizedValue(previewFields, () => ({
-    previewMembers: t.Optional(
-      t.Array(
-        t.Object(
-          { target, subjectId: t.Union([id, t.Null()]), subject: t.Optional(SubjectSummarySchema), resource },
-          closed,
-        ),
-        { maxItems: 3 },
-      ),
-    ),
-    previewStatus: t.Optional(t.Union([t.Literal('ready'), t.Literal('pending')])),
+function memberTargetSchemas() {
+  return memoizedValue(memberTargetSchemas, () => ({
+    target: collectionTargetSchema(),
+    resource: t.Optional(t.Union([resourceSummarySchema(), t.Null()])),
   }));
+}
+function previewFields() {
+  return memoizedValue(previewFields, () => {
+    const { target, resource } = memberTargetSchemas();
+    return {
+      previewMembers: t.Optional(
+        t.Array(
+          t.Object(
+            { target, subjectId: t.Union([id, t.Null()]), subject: t.Optional(SubjectSummarySchema), resource },
+            closed,
+          ),
+          { maxItems: 3 },
+        ),
+      ),
+      previewStatus: t.Optional(t.Union([t.Literal('ready'), t.Literal('pending')])),
+    };
+  });
 }
 function dynamicMetadata() {
   return memoizedValue(dynamicMetadata, () =>
@@ -373,22 +363,6 @@ const createMetadata = {
   presentationKind: t.Optional(nullableString),
   coverMediaId: t.Optional(t.Union([t.String({ format: 'uuid' }), t.Null()])),
 };
-const copySelectionBody = {
-  sourceRevision: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
-  memberIds: t.Array(t.String({ format: 'uuid' }), { minItems: 1, maxItems: COLLECTION_COPY_LIMIT, uniqueItems: true }),
-};
-const copyProof = t.String({ pattern: '^[0-9a-f]{64}$' });
-const copyPreviewSchema = t.Object(
-  {
-    source: t.Object({ id, revision, title: t.String() }, closed),
-    members: t.Array(t.Object({ id, target, subjectId: t.Union([id, t.Null()]), resource }, closed), {
-      minItems: 1,
-      maxItems: COLLECTION_COPY_LIMIT,
-    }),
-    previewSha256: copyProof,
-  },
-  closed,
-);
 const ruleSource = t.Union([
   t.Object({ kind: t.Literal('owner') }, closed),
   t.Object({ kind: t.Literal('catalogue') }, closed),
@@ -399,7 +373,6 @@ const ruleBody = {
   sort: t.Optional(t.String()),
   source: t.Optional(ruleSource),
 };
-const memberResponse = t.Object({ member: memberSchema }, closed);
 const structurePlacementSchema = t.Union([
   t.Object(
     {
@@ -600,7 +573,12 @@ function detail(operationId: string, action: string, anonymous = false) {
       ? { 'x-authority-resource-types': ['library.collection'] }
       : { 'x-resource-types': ['library.collection'] }),
     security: anonymous ? [{ bearerAuth: [] }, {}] : [{ bearerAuth: [] }],
-    ...(anonymous ? {} : { 'x-rate-limit': writeRate() }),
+  };
+}
+function writeDetail(operationId: string, action: string) {
+  return {
+    ...detail(operationId, action),
+    'x-rate-limit': writeRate(),
   };
 }
 
@@ -714,7 +692,45 @@ function membersHttpResponse(
 }
 
 /** Transport only: the merged commands and reads own authorization, privacy and ordering. */
-export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const { target, resource } = memberTargetSchemas();
+  const memberSchema = t.Object(
+    {
+      id,
+      target: t.Union([target, t.Null()]),
+      subjectId: t.Union([id, t.Null()]),
+      resource,
+      note: nullableString,
+      addedAt: t.String(),
+    },
+    closed,
+  );
+  const sharedMemberSchema = embedded(memberSchema, {
+    subject: t.Optional(SubjectSummarySchema),
+    facts: t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
+  });
+  const memberResponse = t.Object({ member: memberSchema }, closed);
+  const copySelectionBody = {
+    sourceRevision: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
+    memberIds: t.Array(t.String({ format: 'uuid' }), {
+      minItems: 1,
+      maxItems: COLLECTION_COPY_LIMIT,
+      uniqueItems: true,
+    }),
+  };
+  const copyProof = t.String({ pattern: '^[0-9a-f]{64}$' });
+  const copyPreviewSchema = t.Object(
+    {
+      source: t.Object({ id, revision, title: t.String() }, closed),
+      members: t.Array(t.Object({ id, target, subjectId: t.Union([id, t.Null()]), resource }, closed), {
+        minItems: 1,
+        maxItems: COLLECTION_COPY_LIMIT,
+      }),
+      previewSha256: copyProof,
+    },
+    closed,
+  );
+
   const { pool, tokens, clock } = dependencies;
   let commands: ReturnType<typeof createCollectionCommands> | undefined;
   let reads: ReturnType<typeof createCollectionReads> | undefined;
@@ -835,7 +851,10 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           202: strict(collectionPublicationStatusSchema),
           ...failures(),
         },
-        detail: detail('collection.publish_query', 'collection:update'),
+        detail: {
+          ...writeDetail('collection.publish_query', 'collection:update'),
+          'x-required-actions': ['collection:update', 'collection:read'],
+        },
       },
       async ({ params, body, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -886,7 +905,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
           ...failures(),
         },
-        detail: detail('collection.publish_selected', 'collection:update'),
+        detail: writeDetail('collection.publish_selected', 'collection:update'),
       },
       async ({ params, body, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -930,7 +949,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         params: collectionParams,
         body: strict(t.Object(copySelectionBody, closed)),
         response: { 200: copyPreviewSchema, ...failures() },
-        detail: detail('collection.copy_preview', 'collection:create'),
+        detail: writeDetail('collection.copy_preview', 'collection:create'),
       },
       async ({ params, body, actor, admission, job, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -972,7 +991,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         ),
         response: { 201: collectionResponse(), ...failures() },
         detail: {
-          ...detail('collection.create', 'collection:create'),
+          ...writeDetail('collection.create', 'collection:create'),
           'x-resource-types': ['library.collection'],
         },
       },
@@ -1296,7 +1315,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
         ),
         response: { 200: collectionResponse(), ...batchFailures() },
-        detail: detail('collection_rule.update', 'collection:update'),
+        detail: writeDetail('collection_rule.update', 'collection:update'),
       },
       async ({ params, body, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1333,7 +1352,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         ),
         query: t.Object({ ownerManagement: t.Optional(t.Boolean()) }, closed),
         response: { 200: collectionResponse(), ...failures() },
-        detail: detail('collection.update', 'collection:update'),
+        detail: writeDetail('collection.update', 'collection:update'),
       },
       async ({ params, body, query, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1367,7 +1386,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         ),
         response: { 204: t.Void(), ...failures() },
         detail: {
-          ...detail('collection.delete', 'collection:delete'),
+          ...writeDetail('collection.delete', 'collection:delete'),
           responses: {
             204: {
               description: 'Collection deleted',
@@ -1418,7 +1437,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
             'collection_restore_expired',
           ),
         },
-        detail: detail('collection.restore', 'collection:update'),
+        detail: writeDetail('collection.restore', 'collection:update'),
       },
       async ({ params, body, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1606,7 +1625,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
         ),
         response: { 201: memberResponse, ...failures() },
-        detail: detail('collection_member.create', 'collection:update'),
+        detail: writeDetail('collection_member.create', 'collection:update'),
       },
       async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1649,7 +1668,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
           ...batchFailures(),
         },
-        detail: detail('collection_member.batch_remove', 'collection:update'),
+        detail: writeDetail('collection_member.batch_remove', 'collection:update'),
       },
       async ({ params, body, headers, actor, admission, job, session }) => {
         requireAccount(actor);
@@ -1696,7 +1715,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
           ),
           ...batchFailures(),
         },
-        detail: detail('collection_member.transfer', 'collection:update'),
+        detail: writeDetail('collection_member.transfer', 'collection:update'),
       },
       async ({ params, body, headers, actor, admission, job, session }) => {
         requireAccount(actor);
@@ -1822,7 +1841,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         params: applicationParams,
         headers: headers(),
         response: { 200: applicationResponse, ...failures() },
-        detail: detail('collection_member.application_put', 'collection:update'),
+        detail: writeDetail('collection_member.application_put', 'collection:update'),
       },
       async ({ params, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1850,7 +1869,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         params: applicationParams,
         headers: headers(),
         response: { 200: applicationResponse, ...failures() },
-        detail: detail('collection_member.application_delete', 'collection:update'),
+        detail: writeDetail('collection_member.application_delete', 'collection:update'),
       },
       async ({ params, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1879,7 +1898,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         headers: headers(),
         body: strict(t.Object({ note: nullableString }, closed)),
         response: { 200: memberResponse, ...failures() },
-        detail: detail('collection_member.update', 'collection:update'),
+        detail: writeDetail('collection_member.update', 'collection:update'),
       },
       async ({ params, body, headers, request, actor, admission, job, session }) => {
         requireAccount(actor);
@@ -1903,7 +1922,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         headers: headers(),
         query: t.Object({ revision }, closed),
         response: { 204: t.Void(), ...failures() },
-        detail: detail('collection_member.delete', 'collection:update'),
+        detail: writeDetail('collection_member.delete', 'collection:update'),
       },
       async ({ params, query, headers, actor, admission, job, session, set }) => {
         requireAccount(actor);
@@ -1928,7 +1947,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         headers: headers(),
         body: strict(t.Object({ deletionId: id, revision }, closed)),
         response: { 200: memberResponse, ...memberRestoreFailures() },
-        detail: detail('collection_member.restore', 'collection:update'),
+        detail: writeDetail('collection_member.restore', 'collection:update'),
       },
       async ({ params, body, headers, actor, admission, job, session }) => {
         requireAccount(actor);
@@ -1951,7 +1970,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         headers: headers(),
         body: strict(t.Object({ after: t.Optional(nullableString) }, closed)),
         response: { 200: memberResponse, ...failures() },
-        detail: detail('collection_member.move', 'collection:update'),
+        detail: writeDetail('collection_member.move', 'collection:update'),
       },
       async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);

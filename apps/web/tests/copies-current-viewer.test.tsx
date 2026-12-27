@@ -134,7 +134,9 @@ mock.module('@rezics/ui/responsive-dialog', () => ({
     }, [open]);
     return open ? (
       <div role="dialog">
-        <button type="button" onClick={() => onOpenChange(false)}>{closeLabel}</button>
+        <button type="button" onClick={() => onOpenChange(false)}>
+          {closeLabel}
+        </button>
         {children}
       </div>
     ) : null;
@@ -300,7 +302,6 @@ function response(viewer: string, search: Search = { subjectId: id(10), cursor: 
       copies: [copy(viewer)],
       next: `next-${viewer}`,
       addKey: id(90),
-      sendKind: true,
       profile,
       csrfToken: `csrf-${viewer}`,
     },

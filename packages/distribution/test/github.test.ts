@@ -61,6 +61,43 @@ test('latest pins a tag, repository and asset from metadata alone and preserves 
   );
 });
 
+test('each public file keeps its own publisher description without changing its identity or inferring a platform', async () => {
+  const labels = [
+    'Linux x64, glibc 2.34+',
+    '  素材包  ',
+    'x'.repeat(249) + ' (source only)',
+    null,
+    'bad\u0000label',
+    '5.zip',
+  ];
+  const assets = labels.map((label, index) => ({
+    ...asset,
+    id: index + 1,
+    name: index + '.zip',
+    label,
+    content_type: 'application/zip',
+    browser_download_url: url.replace('lamp.glb', index + '.zip'),
+  }));
+  const { assets: files } = await readGitHubRelease({ repository, tag }, github(project, { ...release, assets }));
+  expect(files.map((file) => file.item.descriptions)).toEqual([
+    { und: labels[0] },
+    { und: '素材包' },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(files[2]!.publisherLabel).toBe(labels[2]);
+  expect(files[4]!.publisherLabel).toBeUndefined();
+  expect(files[0]!.item.labels.en).toBe('0.zip');
+  expect(Object.keys(files[0]!.item.statements).sort()).toEqual([
+    'schema:contentUrl',
+    'schema:encodingFormat',
+    'wdt:P3575',
+    'wdt:P4092',
+  ]);
+});
+
 test('an exact download selects only its tagged file, even on an explicitly requested prerelease', async () => {
   const api = github(project, { ...release, prerelease: true });
   const review = await readGitHubRelease({ url }, api);

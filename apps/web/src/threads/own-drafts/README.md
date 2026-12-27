@@ -2,7 +2,7 @@
 
 This Web slice defines the bounded inventory and private inspection component. Lead each row with its title and group the destination and save time below. When both sources are available
 to edit, name the choice above the two previews. The inventory keeps one native page of
-metadata, indexes that page once, and requests one selected body only after an explicit selection. Previous, First and
+metadata, indexes that page once, and requests one selected body only after an explicit selection. Refresh, Previous, First and
 Continue each request one fresh page through the captured reader. The visit retains only the current cursor and up to
 eight admitted predecessors; a response changes that coordinate path only after viewer, epoch and page admission.
 Operational failure keeps the exact staged target for Retry, while a stale cursor requires the existing explicit
@@ -36,7 +36,11 @@ the request, replace either writing source or change the revision used for retry
 or leaving the editor retires that reading. A publication refused with HTTP 412 stays refused even when the
 separate request for comparison fails.
 
-Decision: Open each supplied Subject reference in a labelled new tab at its localized canonical unlabelled address, keeping the exact Subject ID visible so the private selection and both writing sources stay in their original tab.
+Keep the draft title, language, licence and writing in view. Opening the draft details requests public
+labels for its attached Subjects in bounded batches. If a name is unavailable or shared, a short code
+copies the exact Subject reference. Each Subject opens its localized canonical address in a new tab so
+the private selection and both writing sources stay in the original tab. Revision, Post, thread and media
+references remain available in details without requiring a label read.
 
 Decision: Keep the selected revision in the private erase retry intent and use the existing typed DELETE command,
 whose native contract accepts an idempotency key but no revision precondition.
@@ -83,7 +87,7 @@ Keep the language and licence with the selected draft. Show reference groups onl
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside
 the recovery action when a save or publish outcome is uncertain.
 
-A new discussion, question or review can opt into the existing [browser recovery](../README.md#browser-only-writing-recovery).
+A new discussion, question or review can opt into the existing [browser recovery](../writing-recovery.md#browser-only-writing-recovery).
 Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct
 additional Subject IDs. New publications have a separate identity from a selected native draft or reply. The
 existing 16-slot store and byte limits apply. More references leave the editor and export available without
@@ -93,21 +97,29 @@ live editor intact. An unfinished poll and a pending or failed snapshot still re
 A pending or unknown submission locks the original options while preserving access to the exact retry. Only
 the native command can publish.
 
-On `/drafts` each title opens private inspection in place. Group the destination, kind and save time below.
-Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation time.
-Register the private list search in the header only for an admitted inventory with rows. Use the local finder
-when the shell has no mounted list search. Both match words against titles and destination names only on the
-current account page. Neither reads bodies or browser copies. Queries stay out of storage, the address
-and the network. Page navigation stays available even when nothing matches. Enter focuses the first inspectable match. Escape restores the committed header
-query or clears the local finder. Inspection retains the query for the return to its opener. Replacing
-the page or retiring the visit drops it. **Open in Studio** also gives the current browser session one
+On `/drafts` name the title as the way to inspect a draft in place. Group the destination, kind and save time
+below. Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation
+time. Register the private list search in the header for an admitted inventory with rows or a retained filter.
+Use the local finder when the shell has no mounted list search. Both match words against titles and destination
+names only on the current account page. Neither reads bodies or browser copies. Queries stay out of storage,
+the address and the network. Enter focuses the first inspectable match. Escape restores the committed header
+query or clears the local finder. Inspection retains the query for the return to its opener.
+
+**Refresh this page** requests fresh metadata for the same cursor and keeps the predecessor path. Apply the
+committed filter to the new rows only. Keep it private to this visit through a failed read and its exact retry,
+a reload after a withdrawn selection or a return after acknowledgement. A miss keeps the term available to clear,
+names the fields and reports how many drafts were checked, even if none remain. An empty page with a predecessor
+or continuation says only that this page is empty. Keep page navigation available. Moving to another page clears
+the filter. On later pages the first-page action explicitly names both effects when a search is active. A stale
+cursor, failed viewer or epoch check, denial or retirement drops the query.
+
+**Open in Studio** is a separate link and gives the current browser session one
 in-memory return to this exact history entry. Back requests fresh metadata for the same bounded
 page and viewer epoch. Restore the committed query only if the same Studio opener still matches.
 Restore focus only while the user has not moved it. The handoff keeps the bounded cursor path and
 opener ID without retaining a row, body or command. A session change invalidates it.
 
-When inspection
-fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
+When inspection fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
 inventory heading. A replacement reader can restore focus only to that heading, and only if inspection held
 focus. A late response leaves focus outside inspection alone.
 
@@ -135,7 +147,9 @@ The explicit source choice focuses the selected source, Cancel returns to its ch
 the original row. An acknowledgement retires old rows and offers a fresh read without claiming a request failed.
 
 Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1366 pixels.
-Follow the Studio link by keyboard, check the selected title and body, then return to the metadata-only list.
+In **Refresh Filtered Page**, inspect a result on a later page and return. Refresh keeps the search and Previous
+available without opening a body. Follow the Studio link by keyboard, check the selected title and body, then
+return to the metadata-only list.
 Start a thread from the Realm, choose Stay on its named return link, then use it again and leave.
 Exercise a Subject question through preview and return, a review without a poll, a partial poll through Stay,
 and an edited server draft through Stay and Leave. Check that a changed viewer loses the entire row and
@@ -158,7 +172,7 @@ Decision: Render the supplied structured server, browser and readback bodies thr
 caller with separate source/visit identities, heading anchors, disclosure and wide-inspector lifetimes. A browser
 text fallback is explicitly labelled and cannot resume without its structured body. Supplied block language remains
 intact; unknown browser/readback document language stays unknown rather than inheriting the interface locale.
-No reference, attachment or media lookup is added. Browser repair and unknown-submission notices stay beside its
+Rendering a body makes no reference, attachment or media lookup. Browser repair and unknown-submission notices stay beside its
 explicit choice; an unknown browser copy remains inspectable but cannot resume. Acknowledgement retains the
 submitted title, source, source revision and saved time separately from the later current read; browser submission
 also names the selected server revision used by the native command.
@@ -224,7 +238,8 @@ Execution, rich-document keyboard interaction and visual review belong to the se
 - Growth check: `apps/web/tests/own-drafts-page.test.tsx` checks the 20-row bound, duplicate identities and
   identity/cursor keying. Mounted `own-drafts-resume.test.tsx` checks 1/10/20-row pages, one explicitly selected body,
   sparse replacement, focus restoration and late-response retirement. `own-drafts-navigation.test.tsx` checks fresh
-  Previous/First reads, exact retries, finite coordinate history, movement retirement and focus handoff.
+  Previous/First reads, filtered refresh and retry across changed metadata, account replacement, finite coordinate
+  history, movement retirement and focus handoff.
   `own-drafts-visit.test.tsx` exercises the mounted route composition, learned authentication epoch, read-only
   admission, synchronous session/exposure retirement, A/B/A replacement, exact retained credentials, and late
   page/body/readback suppression. `own-drafts-native.test.tsx` checks native HTTP viewer and epoch mismatches alongside

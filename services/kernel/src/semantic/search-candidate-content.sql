@@ -32,6 +32,8 @@ terms AS MATERIALIZED (
           AND current.active AND current.relation IS FALSE
         ORDER BY current.slot_id, current.candidate_id LIMIT (SELECT candidate_limit FROM limits)
       ) s
+      -- One sentinel over the whole holder also covers overflow spread across properties.
+      LIMIT (SELECT candidate_limit FROM limits)
     ) head
   ) selected
   WHERE NOT EXISTS (

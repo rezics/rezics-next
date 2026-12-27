@@ -1,3 +1,4 @@
+import { sidebarPinLimit } from '@rezics/client';
 import { realmHomePath } from '../community/realm-destination';
 import type { KernelClient } from '@rezics/client';
 import {
@@ -27,7 +28,7 @@ export type ShellCommunities = {
   unavailable?: readonly ShellFollowType[];
 };
 export const SHELL_COMMUNITY_LIMIT = 12;
-export const SHELL_PIN_LIMIT = 24;
+export const SHELL_PIN_LIMIT = sidebarPinLimit;
 
 /** An account attribution names the agent. Only the followed Subject id can open its page. */
 export function shellFollowDestination(

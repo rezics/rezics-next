@@ -1929,7 +1929,7 @@ CREATE FUNCTION core.staff_audit_target(command text, result jsonb) RETURNS text
     WHEN command IN ('access.grant.create', 'access.grant.change', 'access.grant.revoke',
                      'access.role-grant.create', 'access.role-grant.change', 'access.role-grant.revoke')
          AND result#>>'{resource,id}' = '00000000-0000-8000-8000-000000000000'
-      THEN coalesce(result#>>'{subject,id}', result->>'subjectId', result#>>'{subject,kind}')
+      THEN coalesce(result#>>'{subject,id}', result#>>'{subject,kind}')
     WHEN command IN ('content.moderation:takedown', 'content.moderation.revision-restriction',
                      'content.manuscript.takedown', 'content.manuscript.restrict-revision') THEN result->>'targetId'
     WHEN command = 'content.media.takedown' THEN result->>'mediaId'
@@ -4461,7 +4461,7 @@ CREATE TRIGGER follow_count_source_topology AFTER INSERT ON core.partition FOR E
 -- Name: consumer_checkpoint freshness_ceiling; Type: TRIGGER; Schema: core; Owner: -
 --
 
-CREATE TRIGGER freshness_ceiling AFTER INSERT OR UPDATE OF partition_no, "position" ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.maintain_freshness_home();
+CREATE TRIGGER freshness_ceiling AFTER INSERT ON core.consumer_checkpoint FOR EACH ROW EXECUTE FUNCTION search.maintain_freshness_home();
 
 ALTER TABLE core.consumer_checkpoint ENABLE ALWAYS TRIGGER freshness_ceiling;
 

@@ -23,6 +23,7 @@ classes:
       - name
       - sameAs
       - editorialNote
+      - aboutPost
     annotations:
       list_presentation:
         imageAspect: portrait
@@ -136,7 +137,6 @@ classes:
     class_uri: schema:CreativeWorkSeries
     description: A series of creative works.
     slots:
-      - aboutPost
       - background
       - history
       - culturalImpact
@@ -946,11 +946,17 @@ slots:
     multivalued: true
     annotations:
       datatype: media
-      qualifiers: imageRole imageFocusX imageFocusY imageZoom
+      qualifiers: imageRole imageAspectRatio imageFocusX imageFocusY imageZoom
   imageRole:
     slot_uri: rezics:imageRole
     description: The intended use of an image selected for a Subject.
     pattern: '^(avatar|cover|icon|logo|banner|background|gallery)$'
+    annotations:
+      datatype: string
+  imageAspectRatio:
+    slot_uri: rezics:imageAspectRatio
+    description: Intended crop width and height. Omit to use the original image dimensions.
+    pattern: '^([1-9]|[1-5][0-9]|6[0-4]):([1-9]|[1-5][0-9]|6[0-4])$'
     annotations:
       datatype: string
   imageFocusX:

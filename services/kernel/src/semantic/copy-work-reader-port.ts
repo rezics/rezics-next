@@ -4,7 +4,7 @@ import type { Access, AccessCheck, AccessClient, Actor } from '../request/access
 import type { SessionComponent } from '../tokens/session.ts';
 import type { SourceFenceTuple } from '../content/index.ts';
 import type { CopyWorkDisclosureObservation, CopyWorkDisclosureState } from './copy-work-disclosure-contract.ts';
-import type { IdentityMapping } from './identity-epoch-contract.ts';
+import type { IdentityMapping } from './identity-adapters/identity-epoch-contract.ts';
 import type { SubjectSummary, SubjectSummaryObservation, SummaryDependencies } from './summaries.ts';
 import type { Statement } from './item.ts';
 import type { WorkReleaseCards } from './work-release-cards.ts';
@@ -24,7 +24,17 @@ export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencie
     /** Only compositions that serve the selected logical homes from one physical pool opt in. */
     coLocatedHomes?: true;
   }>;
-export type CopyWorkListPresentationOptions = Readonly<{ languages?: readonly string[]; workContext?: boolean }>;
+export type CopyWorkListPresentationOptions = Readonly<{
+  languages?: readonly string[];
+  workContext?: boolean;
+  /** Search cards only. The supplied range properties come first among the three released counts. */
+  bookCounts?: readonly string[];
+  /** Optional live Book topics for the public catalogue preview, at its admitted release. */
+  bookTopics?: Readonly<{ digest: string; head: number }>;
+  /** Read Subject placements independently from optional creative work credits. */
+  recommendation?: 'introductions' | 'authors';
+}>;
+export type SubjectIntroduction = Readonly<{ postId: string; revisionId: string; language: string }>;
 
 export type CopyWorkListFact =
   | Readonly<{ kind: 'item'; id: string; labels: Record<string, string> }>
@@ -106,6 +116,8 @@ export type CopyWorkListNativeClose = Readonly<{
 }>;
 
 export type CopyWorkListPresentationVisit = Readonly<{
+  /** Internal read keys only. The caller must discard bodies if the placement changes at finish. */
+  introductions?: ReadonlyMap<string, SubjectIntroduction>;
   finish(): Promise<CopyWorkListPresentationResult | null>;
   nativeClose?(): CopyWorkListNativeClose;
 }>;

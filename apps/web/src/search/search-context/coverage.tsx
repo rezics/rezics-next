@@ -1,11 +1,22 @@
+import { isConditionEntityIdentifier } from '../condition-entity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../../resource-details';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { Labels } from '../../subject/public-labels';
+import { bookConditions, bookCriteriaType, isBookCount, isBookCountRange } from '../book-criteria-model';
+import { countRangeLabel, tagLabels, useBookTagLabels } from '../book-criteria';
+import { conditionConceptSuggestionFilter } from '../condition-concept-model';
+import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
-import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { requestLanguages } from '../../kernel/languages';
-import { PredicateDescription, rangeDescription, type PredicatePresentation } from './predicate';
+import {
+  appliedFilterExpression,
+  PredicateDescription,
+  rangeDescription,
+  type PredicatePresentation,
+} from './predicate';
 import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -21,6 +32,22 @@ import { searchQuantityUnitText } from '../condition-quantity';
 
 const refreshClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere ui-touch-target';
 
+type CriteriaProps = {
+  state: SearchLoaderDeps;
+  data: Pick<
+    SearchPageData,
+    | 'conditionMetadata'
+    | 'hitTypes'
+    | 'typeLabels'
+    | 'typeChoices'
+    | 'selectedFacetLabels'
+    | 'refinementApplicability'
+    | 'discovery'
+  >;
+  locale: string;
+  bookTagNames?: Labels | undefined;
+};
+
 /** Result context always consumes the executed state, independently of the editable form. */
 export function SearchCoverage({
   state,
@@ -32,18 +59,125 @@ export function SearchCoverage({
   refreshRef,
   onFocus,
   actions,
-}: {
-  state: SearchLoaderDeps;
-  data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
+  analysis,
+  savedSearch,
+  bookTagNames,
+}: CriteriaProps & {
+  savedSearch?: boolean;
   observation: { as_of: string; freshness?: unknown };
-  locale: string;
-  refreshHref: string;
+  refreshHref?: string;
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
   actions?: ReactNode;
+  analysis?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const freshness = resultFreshness(observation.freshness, observation.as_of);
+  const [open, setOpen] = useState(false);
+  const indexStatus = (
+    <p role="status" className="w-full">
+      {freshness.state === 'current'
+        ? m.search_context_current({}, options)
+        : freshness.state === 'catching-up'
+          ? m.search_context_catching_up({}, options)
+          : m.search_context_unavailable({}, options)}
+    </p>
+  );
+  const showStatus = freshness.state === 'catching-up';
+  return (
+    <div
+      data-search-coverage
+      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere] has-[>details[open]]:w-full"
+    >
+      {showStatus && indexStatus}
+      <details
+        className="min-w-0 open:w-full"
+        onToggle={savedSearch ? (event) => setOpen(event.currentTarget.open) : undefined}
+      >
+        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 ui-touch-target">
+          {m.search_context_about({}, options)}
+        </NativeDisclosureSummary>
+        <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground [&_[data-search-link-preview]]:order-none">
+            {actions}
+            {onRefresh && !state.cursor ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={refreshClass}
+                ref={refreshRef}
+                onClick={(event) => {
+                  onFocus?.(event.currentTarget);
+                  onRefresh();
+                }}
+              >
+                {m.search_context_refresh({}, options)}
+              </Button>
+            ) : refreshHref ? (
+              <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
+                {m.search_context_refresh({}, options)}
+              </a>
+            ) : null}
+          </div>
+          {analysis}
+          {!showStatus && indexStatus}
+          {savedSearch ? (
+            open && <SavedSearchCriteria state={state} data={data} locale={locale} />
+          ) : (
+            <SearchCriteria state={state} data={data} locale={locale} bookTagNames={bookTagNames} />
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+// Mount only while the ready Feed explanation is open. Reopening must not reuse withdrawn names.
+function SavedSearchCriteria({ state, data, locale }: CriteriaProps) {
+  const book = bookCriteriaType(state) === 'schema:Book' && !searchRequiresCurrentReader(state);
+  const statement = (
+    data.refinementApplicability ?? (data.discovery?.status === 'ready' ? data.discovery.page.applicability : undefined)
+  )?.statement;
+  const names = useBookTagLabels(
+    bookConditions(book ? state.condition : undefined).tags,
+    book &&
+      !!data.conditionMetadata?.digest &&
+      (statement === 'all' || statement === 'partial') &&
+      !!conditionConceptSuggestionFilter(data.conditionMetadata),
+  );
+  return <SearchCriteria state={state} data={data} locale={locale} bookTagNames={names} />;
+}
+
+export function searchSortLabel(
+  sort: SearchPageData['sort'],
+  options: { locale: (typeof locales)[number] },
+  state?: SearchLoaderDeps,
+) {
+  if (sort === 'rating' && state?.ratingPopulation)
+    return `${m.search_sort_rating({}, options)} · ${m.realm_resource_label({}, options)}`;
+  return {
+    relevance:
+      !state?.query && state?.resourceScope?.kind === 'collection'
+        ? m.release_search_sort_name
+        : m.search_sort_relevance,
+    rating: m.search_sort_rating,
+    distance: m.search_sort_distance,
+  }[sort]({}, options);
+}
+
+/** Keep the editable Feed name separate from the executed Search explanation. */
+export function SearchCriteria({
+  state,
+  data,
+  locale,
+  bookTagNames,
+  confirmation,
+}: CriteriaProps & { confirmation?: boolean }) {
+  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const book = bookTagNames && !searchRequiresCurrentReader(state) && bookCriteriaType(state);
+  const tags = bookConditions(book === 'schema:Book' ? state.condition : undefined).tags;
+  const tagLabel = bookTagNames && tagLabels(tags, bookTagNames, options);
   const unitMessages = {
     missing: () => m.search_quantity_unit_missing({}, options),
     unitless: () => m.search_quantity_unitless_count({}, options),
@@ -51,11 +185,14 @@ export function SearchCoverage({
     notAdmitted: (unit: string) => m.search_quantity_unit_not_admitted({ unit }, options),
     unavailable: (unit: string) => m.search_quantity_unit_label_unavailable({ unit }, options),
   };
-  const freshness = resultFreshness(observation.freshness, observation.as_of);
   const scope = state.resourceScope;
-  const localized = (labels: Record<string, string> | undefined, id: string) => {
+  const localized = (labels: Record<string, string> | undefined, id: string, peers?: readonly string[]) => {
     const label = localizedLabel(labels ?? {}, locale);
-    return <span lang={label.lang}>{label.text.trim() || id}</span>;
+    return label.text.trim() ? (
+      <span lang={label.lang}>{label.text}</span>
+    ) : (
+      <ResourceIdentifier value={id} locale={locale} peers={peers} />
+    );
   };
   const propertyName = (id: string) =>
     id === 'type' ? m.search_subject_types({}, options) : localized(data.conditionMetadata?.properties[id]?.labels, id);
@@ -71,26 +208,36 @@ export function SearchCoverage({
   };
   const discoveryType = (id: string) => {
     const labels = data.hitTypes[id] ?? data.typeChoices.find((choice) => choice.id === id)?.labels;
-    return localized(labels, id);
+    return localized(labels, id, state.kinds);
   };
   const value = (propertyId: string, id: string) => {
     if (propertyId === 'type' && data.conditionMetadata?.types[id]) return catalogueType(id);
     const label = data.selectedFacetLabels[propertyId]?.[id];
-    return label?.text.trim() ? <span lang={label.lang}>{label.text}</span> : <span>{id}</span>;
+    return label?.text.trim() ? (
+      <span lang={label.lang}>{label.text}</span>
+    ) : isConditionEntityIdentifier(id) ? (
+      <ResourceIdentifier value={id} locale={locale} peers={state.facets[propertyId]} />
+    ) : (
+      <span>{id}</span>
+    );
   };
   const presentation: PredicatePresentation = {
+    ...(tagLabel && { clauseLabels: new Map(tags.map((tag) => [tag.clause, tagLabel(tag)])) }),
     property: propertyName,
     catalogueType,
     discoveryType,
     value,
     conceptScheme: (id) => <span>{id}</span>,
   };
+  const reference = (id: string) => <ResourceIdentifier value={id} locale={locale} full />;
+  const technicalValue = (id: string) =>
+    isConditionEntityIdentifier(id) ? reference(id) : <code className="break-all">{id}</code>;
   const technicalPresentation: PredicatePresentation = {
-    property: (id) => <code className="break-all">{id}</code>,
-    catalogueType: (id) => <code className="break-all">{id}</code>,
-    discoveryType: (id) => <code className="break-all">{id}</code>,
-    value: (_propertyId, id) => <code className="break-all">{id}</code>,
-    conceptScheme: (id) => <code className="break-all">{id}</code>,
+    property: reference,
+    catalogueType: reference,
+    discoveryType: reference,
+    value: (_propertyId, id) => technicalValue(id),
+    conceptScheme: reference,
   };
   const invalidPredicateInput =
     state.invalidInput?.key === 'filter' ||
@@ -115,187 +262,176 @@ export function SearchCoverage({
   );
   const languages = state.languages ?? requestLanguages(locale);
   const remainingFilter = invalidPredicateInput ? undefined : removeSearchResourceScope(state.filter);
-  let resourcePredicate: ReturnType<typeof parseDiscoveryFilter> | undefined;
-  let unsupportedFilter = false;
-  if (remainingFilter) {
-    try {
-      resourcePredicate = parseDiscoveryFilter(JSON.parse(remainingFilter));
-    } catch (error) {
-      if (!(error instanceof FilterError)) throw error;
-      unsupportedFilter = true;
-    }
-  }
+  const resourcePredicate = remainingFilter ? appliedFilterExpression(remainingFilter) : undefined;
+  const unsupportedFilter = Boolean(remainingFilter && !resourcePredicate);
   const invalidPredicate = invalidPredicateInput || unsupportedFilter;
   const scopeText = scope
     ? scope.kind === 'realm'
-      ? m.search_context_scope_realm({ id: scope.id }, options)
-      : m.search_context_scope_collection({ id: scope.id }, options)
+      ? m.realm_resource_label({}, options)
+      : m.library_following_kind_collection({}, options)
     : state.invalidInput || unsupportedFilter
       ? m.search_context_scope_unavailable({}, options)
       : state.filter || state.condition
         ? m.search_context_scope_filtered({}, options)
         : m.header_search_global({}, options);
   const technicalLanguages = languages.join(', ');
-  const indexStatus = (
-    <p role="status" className="w-full">
-      {freshness.state === 'current'
-        ? m.search_context_current({}, options)
-        : freshness.state === 'catching-up'
-          ? m.search_context_catching_up({}, options)
-          : m.search_context_unavailable({}, options)}
+  const preferences = (
+    <p>
+      {m.search_context_languages(
+        {
+          languages: languages.length
+            ? languages.map((tag) => languageDisplayName(tag, locale)).join(', ')
+            : m.search_context_default_languages({}, options),
+        },
+        options,
+      )}
     </p>
   );
-  const showStatus = freshness.state === 'catching-up';
   return (
-    <div
-      data-search-coverage
-      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere] has-[>details[open]]:w-full"
-    >
-      {showStatus && indexStatus}
-      <details className="min-w-0 open:w-full">
-        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm underline underline-offset-4 focus-visible:ring-2 ui-touch-target">
-          {m.search_context_about({}, options)}
-        </NativeDisclosureSummary>
-        <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground">
-            {actions}
-            {onRefresh && !state.cursor ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={refreshClass}
-                ref={refreshRef}
-                onClick={(event) => {
-                  onFocus?.(event.currentTarget);
-                  onRefresh();
-                }}
-              >
-                {m.search_context_refresh({}, options)}
-              </Button>
+    <>
+      {state.query && (
+        <p className={confirmation ? 'font-medium' : undefined}>
+          {m.search_context_query({ query: state.query }, options)}
+        </p>
+      )}
+      {!confirmation && (
+        <p>
+          {m.search_context_scope({ scope: scopeText }, options)}
+          {scope && (
+            <>
+              {' '}
+              <ResourceIdentifier value={scope.id} locale={locale} label={scopeText} />
+            </>
+          )}
+        </p>
+      )}
+      {!confirmation && preferences}
+      {state.type && !confirmation && (
+        <p>
+          {m.search_context_catalogue_type({}, options)} {catalogueType(state.type)}
+        </p>
+      )}
+      {!!state.kinds?.length && (
+        <p>
+          {m.search_context_exact_type({}, options)}{' '}
+          {state.kinds.map((id, index) => (
+            <span key={id}>
+              {index ? ', ' : ''}
+              {discoveryType(id)}
+            </span>
+          ))}
+        </p>
+      )}
+      <ul className="min-w-0 break-words empty:hidden">
+        {Object.entries(state.facets).map(([propertyId, values]) => (
+          <li key={propertyId}>
+            {propertyName(propertyId)}:{' '}
+            {values.map((item, index) => (
+              <span key={index}>
+                {index ? ', ' : ''}
+                {value(propertyId, item)}
+              </span>
+            ))}
+          </li>
+        ))}
+        {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
+          <li key={propertyId}>
+            {book && isBookCount(propertyId) && isBookCountRange(range) ? (
+              countRangeLabel(propertyId, range, options, false).text
             ) : (
-              <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
-                {m.search_context_refresh({}, options)}
-              </a>
+              <>
+                {propertyName(propertyId)}: {rangeDescription(range, locale, (unit) => unitText(propertyId, unit))}
+              </>
             )}
+          </li>
+        ))}
+      </ul>
+      {state.condition && (
+        <PredicateDescription
+          value={state.condition}
+          locale={locale}
+          presentation={presentation}
+          unitText={unitText}
+          saved={saved}
+        />
+      )}
+      {resourcePredicate && (
+        <PredicateDescription
+          value={resourcePredicate}
+          locale={locale}
+          presentation={presentation}
+          unitText={unitText}
+          saved={saved}
+        />
+      )}
+      {state.sort === 'rating' && state.ratingPopulation && (
+        <p>
+          {m.search_population_label({}, options)} ·{' '}
+          <ResourceIdentifier value={state.ratingPopulation} locale={locale} />{' '}
+          {m.search_population_order_help({}, options)}
+        </p>
+      )}
+      {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
+      {!confirmation && state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
+      <div className={confirmation ? 'flex items-start gap-2 pt-1 text-muted-foreground' : 'contents'}>
+        {confirmation && (
+          <div className="min-w-0 flex-1">
+            <p>
+              {state.type && <>{catalogueType(state.type)} · </>}
+              {m.search_sort_label({}, options)} · {searchSortLabel(state.sort ?? 'relevance', options, state)}
+            </p>
+            {preferences}
           </div>
-          {!showStatus && indexStatus}
-          {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
-          <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
-          <p>
-            {m.search_context_languages(
-              {
-                languages: languages.length
-                  ? languages.map((tag) => languageDisplayName(tag, locale)).join(', ')
-                  : m.search_context_default_languages({}, options),
-              },
-              options,
+        )}
+        <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
+          <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+            {state.type && (
+              <p>
+                {m.search_context_catalogue_type({}, options)} {reference(state.type)}
+              </p>
             )}
-          </p>
-          {state.type && (
-            <p>
-              {m.search_context_catalogue_type({}, options)} {catalogueType(state.type)}
-            </p>
-          )}
-          {!!state.kinds?.length && (
-            <p>
-              {m.search_context_exact_type({}, options)}{' '}
-              {state.kinds.map((id, index) => (
-                <span key={id}>
-                  {index ? ', ' : ''}
-                  {discoveryType(id)}
-                </span>
-              ))}
-            </p>
-          )}
-          <ul className="min-w-0 break-words empty:hidden">
-            {Object.entries(state.facets).map(([propertyId, values]) => (
-              <li key={propertyId}>
-                {propertyName(propertyId)}:{' '}
-                {values.map((item, index) => (
-                  <span key={index}>
-                    {index ? ', ' : ''}
-                    {value(propertyId, item)}
+            {!!state.kinds?.length && (
+              <p>
+                {m.search_context_exact_type({}, options)}{' '}
+                {state.kinds.map((id) => (
+                  <span key={id} className="me-1">
+                    {reference(id)}
                   </span>
                 ))}
-              </li>
-            ))}
-            {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
-              <li key={propertyId}>
-                {propertyName(propertyId)}: {rangeDescription(range, locale, (unit) => unitText(propertyId, unit))}
-              </li>
-            ))}
-          </ul>
-          {state.condition && (
-            <PredicateDescription
-              value={state.condition}
-              locale={locale}
-              presentation={presentation}
-              unitText={unitText}
-              saved={saved}
-            />
-          )}
-          {resourcePredicate && (
-            <PredicateDescription
-              value={resourcePredicate}
-              locale={locale}
-              presentation={presentation}
-              unitText={unitText}
-              saved={saved}
-            />
-          )}
-          {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
-          {state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
-          <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
-            <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-              {state.type && (
-                <p>
-                  {m.search_context_catalogue_type({}, options)} <code className="break-all">{state.type}</code>
-                </p>
-              )}
-              {!!state.kinds?.length && (
-                <p>
-                  {m.search_context_exact_type({}, options)}{' '}
-                  {state.kinds.map((id) => (
-                    <code key={id} className="mr-1 break-all">
-                      {id}
-                    </code>
-                  ))}
-                </p>
-              )}
-              <p>
-                {m.search_context_languages(
-                  { languages: technicalLanguages || m.search_context_default_languages({}, options) },
-                  options,
-                )}
               </p>
-              <ul className="min-w-0 space-y-1 empty:hidden">
-                {Object.entries(state.facets).map(([propertyId, values]) => (
-                  <li key={propertyId}>
-                    <code className="break-all">{propertyId}</code>:{' '}
-                    {values.map((id) => (
-                      <code key={id} className="mr-1 break-all">
-                        {id}
-                      </code>
-                    ))}
-                  </li>
-                ))}
-                {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
-                  <li key={propertyId}>
-                    <code className="break-all">{propertyId}</code>:{' '}
-                    <code className="break-all">{JSON.stringify(range)}</code>
-                  </li>
-                ))}
-              </ul>
-              {state.condition && (
-                <PredicateDescription value={state.condition} locale={locale} presentation={technicalPresentation} />
+            )}
+            <p>
+              {m.search_context_languages(
+                { languages: technicalLanguages || m.search_context_default_languages({}, options) },
+                options,
               )}
-              {resourcePredicate && (
-                <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
-              )}
-            </div>
-          </ResourceDetails>
-        </div>
-      </details>
-    </div>
+            </p>
+            <ul className="min-w-0 space-y-1 empty:hidden">
+              {Object.entries(state.facets).map(([propertyId, values]) => (
+                <li key={propertyId}>
+                  {reference(propertyId)}:{' '}
+                  {values.map((id) => (
+                    <span key={id} className="me-1">
+                      {technicalValue(id)}
+                    </span>
+                  ))}
+                </li>
+              ))}
+              {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
+                <li key={propertyId}>
+                  {reference(propertyId)}: <code className="break-all">{JSON.stringify(range)}</code>
+                </li>
+              ))}
+            </ul>
+            {state.condition && (
+              <PredicateDescription value={state.condition} locale={locale} presentation={technicalPresentation} />
+            )}
+            {resourcePredicate && (
+              <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
+            )}
+          </div>
+        </ResourceDetails>
+      </div>
+    </>
   );
 }

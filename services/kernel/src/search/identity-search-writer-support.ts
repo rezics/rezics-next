@@ -7,7 +7,11 @@ import projectionBuild from '../semantic/public-filter-projection-build-read.sql
 import { readPartition, type Partition } from '../partition/partition.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import { readRelease } from '../semantic/definitions.ts';
-import type { IdentityChange, IdentityFrontier, IdentityJobRef } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityChange,
+  IdentityFrontier,
+  IdentityJobRef,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   EMPTY_IDENTITY_SEARCH_TERMS_DIGEST,
   readIdentitySearchIndexTermSlot,

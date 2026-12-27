@@ -22,8 +22,11 @@ import { readAccountDiscoveryBindings } from '../../src/search/native-bindings.t
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import type { IdentityJobRef, IdentityStepProgress } from '../../src/semantic/identity-epoch-contract.ts';
-import { identityEpochStore as store, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import type {
+  IdentityJobRef,
+  IdentityStepProgress,
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
+import { identityEpochStore as store, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
@@ -138,7 +141,8 @@ async function pendingAdmission(original: string, terminal: string, attempts = 1
   const job = await store().prepareAdmission(
     f.pool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
     },
     {
@@ -658,6 +662,6 @@ test('an admitted native job without authoritative mapping cannot complete Searc
   }
   await expectUnmapped();
   await expect(
-    runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store().publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: identityJobPartition(job) }, (tx) => store().publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });

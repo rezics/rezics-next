@@ -280,6 +280,7 @@ export function claimCommandDispatchLifetime(
   pool: Pool,
   options: {
     deadline?: number;
+    maintenance?: true;
     basis?: unknown;
     principal?: unknown;
     receipt?: unknown;
@@ -293,6 +294,7 @@ export function claimCommandDispatchLifetime(
   if (!scope.open || !scope.unchanged() || scope.claimed || scope.pool !== pool || options.deadline !== scope.deadline)
     fail('foreign, changed, closed or reused invocation');
   if (
+    options.maintenance !== true ||
     options.basis !== undefined ||
     options.principal !== undefined ||
     options.receipt !== undefined ||
@@ -339,6 +341,7 @@ class CommandDispatchLifetime {
     if (
       pool !== this.#scope.pool ||
       options.deadline !== this.#scope.deadline ||
+      options.maintenance !== true ||
       options.basis !== undefined ||
       options.principal !== undefined ||
       options.receipt !== undefined ||

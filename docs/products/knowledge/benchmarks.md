@@ -1,34 +1,85 @@
 ---
 title: "Benchmarks"
-description: "Compare model releases under matching conditions, inspect answers and join a blind comparison."
+description: "Find an evaluation method, compare published measurements, inspect model answers or contribute your own report."
 ---
 
-A benchmark describes a way to evaluate models. Different publishers can run it with different
-tasks and scoring rules. Start with the version behind a score before deciding what it means.
-Public availability for Benchmarks is still to be confirmed.
+A benchmark describes a repeatable way to evaluate something. A storage latency
+test and a language exam can both have entries in the [Catalogue](catalogue.md).
+The evaluation tools here focus on **AI model releases**. Their public availability
+is still to be confirmed.
 
-## Trace a score to its evidence
+## Find the method
 
-Open **Benchmarks** from **Browse by type**, or start on a model release page. Choose a
-publisher and version. In **Rankings**, open **Evidence** for a result or choose **Compare**
-and pick a second result.
+Open **Browse by type** and choose **Benchmark methods** to find a method or suite in
+the Catalogue. Check what it measures, who designed it, which edition a paper cites
+and which way the scale runs. A suite may include
+one specific edition of another test. You can [add a missing method](wiki.md)
+with sources before anyone publishes measurements here.
 
-Check the model release, provider, settings and origin. Select a task both models answered
-and read the answers alongside the scores. An outside report can use different units from
-a score measured in REZICS. Missing tasks can also make two totals hard to compare.
+## Compare reports
 
-## Contribute a judgment
+Suppose a paper gives a model 92% and an independent lab reports 86%. You can
+investigate the difference even when neither lab published its prompts or answers.
 
-- In **Arena**, compare two answers to the same prompt. Pick a winner, call a tie or reject
-  both. In a blind comparison, the model names appear after you vote.
-- In **REZICS Judgment**, rate the supplied text once. Models predict how readers will
-  distribute their ratings across five stars. At least five active ratings are needed to
-  show the distribution and score. The result describes that audience. Your individual
-  response stays private and separate from a [book review](../community/reviews.md).
+1. From **Browse by type**, choose **Reported scores**. You can also open **Reports** in Benchmarks
+   or start from the method or a model release.
+2. Choose **Compare** on one result, then **Compare reports** on another. Match the model release, method and version, metric,
+   unit and test conditions. Check sample sizes where the sources give them.
+3. Follow each citation. An article quoting the original paper supplies another
+   reference to the same experiment. A lab that changed the language or allowed
+   tools may be answering a different question.
 
-## Publish a version
+With matching conditions the gap is six percentage points, even if both labs call
+their results “Table 2”. Include a link to each paper so readers can check the tables.
+Two different tables in one paper may describe separate runs. Check the original
+before treating them as copies. If conditions are unknown, keep the observations
+separate. **Not reported** means the source provided no value for that field.
+A reported zero is still a measurement.
 
-Choose **Publish a version**, select the benchmark Subject, set visibility and review the
-tasks and scoring method. Check what text an external provider would receive before running
-a task. Changing the tasks or judge requires a new version. Withdrawing a version cannot
-recall material already sent to a provider.
+Two people might copy the same table. If both record 88% but one gives 400
+examples and the other gives 200, the comparison flags the sample sizes.
+If one leaves the sample size blank, check the original table before deciding
+whether both copied the same result.
+
+To cite a public report, open it under **Sources** and choose **Copy link**.
+Return to the comparison to check the other report. You can copy a link to the
+whole comparison when both reports are public.
+
+See [Index & Analytics](analytics.md) for comparisons across other kinds of records.
+
+## Contribute a measurement
+
+Choose **Add a report**. Identify the benchmark and release, record the measurement
+in its original units and cite the source as precisely as possible. Include the
+table or page when available. Leave unknown details open. You can report a
+published total without providing task answers or sending anything to a model.
+
+Include up to eight releases measured under the same conditions. Add the sample size
+for each release when known. A citation lets others check the claim. Keep your own
+declaration distinct from published evidence and from measurements made through REZICS.
+
+Choose **Private** to keep the report to yourself or **Public** to let others inspect it.
+Choose **Save report**. To correct a score, open your report, choose **Withdraw report**
+and submit the corrected values. Withdrawing a report also removes it from comparisons.
+
+## Inspect individual answers
+
+In **Versions**, choose a publisher and a version of their tasks. In **Rankings**,
+open **Evidence** for a result or choose **Compare** and pick a second result.
+Choose a task both models answered. Check provider, settings, origin, coverage
+and any separate judge cost before interpreting a score.
+
+- In **Arena**, pick a winner, call a tie or reject both. In a blind comparison,
+  the model names appear after you vote.
+- In **REZICS Judgment**, rate the supplied text once. Models predict how readers
+  distribute ratings across five stars. At least five active ratings are needed
+  to show the distribution and score. Your response stays private and separate
+  from a [book review](../community/reviews.md).
+
+## Publish tasks or run a model
+
+Choose **Publish a version** to set the visibility, tasks and scoring method.
+Changing the tasks or judge requires a new version. **AI assessment** needs a configured text
+judge. Other methods can accept contributions without running a model here. Running a
+model needs separate provider access. Check what text would leave REZICS before running a task.
+Withdrawing a version cannot recall material already sent to a provider.

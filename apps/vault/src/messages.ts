@@ -70,7 +70,7 @@ export const text = {
   recoverServer:
     'Use your original sync server and account. Then enter your saved RV1 recovery code and choose how to unlock Vault.',
   recoverAccount:
-    'Recover access to your original REZICS Account before approving this installation. Account recovery alone cannot unlock Vault.',
+    'Recover access to your original REZICS Account before approving this installation. Account recovery alone cannot unlock independent vaults.',
   approved: 'Account approved. Unlock this profile to download your synced items.',
   recoverApproved:
     'Account approved. Use the recovery code to open your synced items. Your account sign-in stays the same.',
@@ -223,8 +223,9 @@ export const access = {
   manage: 'Access and activity',
   short: 'Access',
   reuse: 'Use recipient',
-  reuseHint: 'Or use a recipient below.',
-  another: 'Enter another ID',
+  choose: 'Recipient',
+  known: 'Choose a previous recipient',
+  another: 'Use another profile',
   readers: (count: number) =>
     count === 0
       ? 'Only this profile'
@@ -253,18 +254,15 @@ export const access = {
   verify: 'Compare both public keys with the recipient through a separate channel.',
   setupKeys: 'Shared items include setup keys unless saved only on a device.',
   historyKeys: 'Earlier versions can contain old keys.',
-  checkRecipient: 'Check recipient ID',
   self: 'This is your own profile ID. Ask the recipient for theirs.',
   missing: 'This item is no longer available. Choose a different item.',
-  wholeHelp: 'Includes current and future items in this vault.',
+  wholeHelp:
+    'Includes current and future items, passwords, passkeys, synced verification codes and shared folders and tags.',
   wholeRemains: 'A separate share of the entire vault stays active',
   itemsRemain: 'Separate item shares stay active.',
   previous: 'Current share',
   replacement: 'New share',
   copies: 'This ends only the selected share. Previously saved copies can still be used.',
-  checkItem: 'Check item ID',
-  compareItem: 'Several items have these details. Match the ID with Version details in All items.',
-  match: (n: number) => 'Match ' + n.toLocaleString(),
   granted: 'Access granted.',
   removed: 'The selected share was revoked.',
   checkSync: 'The change was sent. Sync again to check the current shares.',
@@ -313,7 +311,7 @@ export const emergency = {
   send: 'Send invitation',
   compare: 'Compare both keys with the other person through a separate channel.',
   caution: {
-    read: 'After release, the contact can view and copy current and future items in this vault. Emergency access gives no editing rights. Other shares stay in effect.',
+    read: 'After release, the contact can use current and future credentials in this vault, including passkeys, and copy readable data. Emergency access gives no editing rights. Other shares stay in effect.',
     takeover:
       'After release, the contact can reset the master password and act as the owner across the entire synced profile. This includes private vaults, shared items and history. Revocation cannot recall a released profile key.',
   },
@@ -378,7 +376,7 @@ export const items = {
   folderInvalid: 'Choose another folder. This location is unavailable or inside the folder you are moving.',
   folderEmpty: 'This folder is empty',
   noFolders: 'No folders yet',
-  organize: 'Create a folder here or choose a folder when editing an item.',
+  organize: 'Choose Organize on an item to move it into a folder.',
   searchFolders: 'Search folders',
   count: (n: number) => n.toLocaleString() + (n === 1 ? ' item' : ' items'),
   loading: 'Opening item…',
@@ -477,7 +475,7 @@ export const items = {
 export const timeline = {
   filters: 'Filter commits',
   details: 'Commit details',
-  differences: 'Changes since this commit',
+  differences: 'Compare this point with today',
   item: 'Changes to item',
   actor: 'Author',
   any: 'All',
@@ -486,7 +484,7 @@ export const timeline = {
   commit: 'Commit',
   local: 'Local',
   time: 'At or before local time',
-  description: 'Restoring creates a new commit and keeps later versions.',
+  description: 'Restore as a new version. Existing history stays available.',
   selected: 'At this commit',
   current: 'Now',
   change: 'Changed',
@@ -504,7 +502,7 @@ export const timeline = {
   restore: 'Restore selected',
   all: 'Restore whole vault',
   confirm:
-    'Items created later in the restored scope will move to trash. Used recovery codes stay used. This does not restore credentials at the issuing service.',
+    'Only the saved copy in Vault changes. Used recovery codes stay used. Passkeys and passwords at the website stay unchanged.',
   success: 'Restored as a new commit.',
   compare: 'Compare versions',
   hide: 'Hide versions',
@@ -548,7 +546,7 @@ export const kinds = {
   identity: 'Identity',
   totp: 'Authenticator',
   recovery: 'Recovery codes',
-  passkey: 'Passkey record',
+  passkey: 'Passkey',
   api: 'API token',
   ssh: 'SSH key',
   key: 'Key',
@@ -557,12 +555,9 @@ export const kinds = {
   database: 'Database',
   website: 'Website',
   note: 'Secure note',
-  folder: 'Folder',
-  tag: 'Tag',
-  collection: 'Collection',
-  binding: 'Binding',
+  organization: 'Shared organization',
   attachment: 'Attachment',
-} satisfies Record<Kind, string>;
+} satisfies Record<Kind | 'organization', string>;
 
 const statuses = {
   local: 'Local only',
@@ -576,6 +571,7 @@ const statuses = {
 } satisfies Record<State['status'], string>;
 
 export function syncLabel(state: State) {
+  if (state.status === 'account-paused' && !state.pairedAccount) return 'Paired account unavailable · sync paused';
   return state.passwordChange && state.status === 'synced' ? security.itemsSynced : statuses[state.status];
 }
 

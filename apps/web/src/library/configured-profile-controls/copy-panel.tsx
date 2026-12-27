@@ -1,3 +1,6 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { CopyPlatform, copyPlatformPeers } from '../copy-platform';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { Exposure, type GatedOperation } from '../../kernel/exposure';
@@ -50,7 +53,6 @@ export function ConfiguredCopyPanel({
   items,
   next,
   addKey,
-  sendKind,
   originating,
   onPage,
   onCreated,
@@ -64,7 +66,6 @@ export function ConfiguredCopyPanel({
   items: CopyItem[];
   next: string | null;
   addKey: string;
-  sendKind: boolean;
   originating: ConfiguredCopyOrigin;
   onPage?: (cursor: string) => void;
   onCreated: (copy: CopyItem) => void;
@@ -79,6 +80,17 @@ export function ConfiguredCopyPanel({
     addKeyRef.current = addKey;
     setEditorKey(addKey);
   }
+  const platforms = copyPlatformPeers(items);
+  const peers = identityPeers(
+    items,
+    (copy) => copy.id,
+    (copy) => [
+      copy.kindLabel ?? copy.kind ?? m.library_other(),
+      copy.statusLabel ?? copy.status,
+      // Same-name platforms have their own visible discriminator.
+      copy.platformId,
+    ],
+  );
   const writable = profile.kinds.some((kind) => kind.statuses.length);
   const close = () => originating.isCurrent() && setEditing(undefined);
   return (
@@ -96,17 +108,32 @@ export function ConfiguredCopyPanel({
       ) : (
         <ul className="min-w-0 space-y-2">
           {items.map((copy) => (
-            <li key={copy.id} className="flex min-w-0 flex-wrap items-center gap-3">
-              <span className="min-w-0 [overflow-wrap:anywhere] text-sm">
+            <li key={copy.id} className="flex min-w-0 items-center gap-3">
+              <span id={headingId + '-' + copy.id} className="min-w-0 flex-1 text-sm wrap-anywhere">
                 {copy.kindLabel ?? copy.kind ?? m.library_other()}
                 {' · '}
                 {copy.statusLabel ?? copy.status}
                 {copy.platformId ? (
                   <>
                     {' · '}
-                    <bdi>{copy.platformLabel ?? copy.platformId}</bdi>
+                    {!copy.platformLabel?.trim() && m.library_copy_platform() + ' '}
+                    <CopyPlatform
+                      platformId={copy.platformId}
+                      platformLabel={copy.platformLabel}
+                      peers={platforms.get(copy.platformId)}
+                    />
                   </>
                 ) : null}
+                {peers.has(copy.id) && (
+                  <>
+                    {' '}
+                    <ResourceIdentifier
+                      value={copy.id}
+                      peers={peers.get(copy.id)}
+                      label={m.library_copy_compare_id()}
+                    />
+                  </>
+                )}
               </span>
               <Exposure operation="copy.get">
                 <Button
@@ -114,6 +141,7 @@ export function ConfiguredCopyPanel({
                   variant="outline"
                   size="sm"
                   className={compactWrap}
+                  aria-describedby={headingId + '-' + copy.id}
                   onClick={() => originating.isCurrent('copy.get') && setEditing(copy)}
                 >
                   {m.library_configured_open_copy()}
@@ -153,7 +181,6 @@ export function ConfiguredCopyPanel({
           originating={originating}
           {...(editing ? { copy: editing } : {})}
           profile={profile}
-          sendKind={sendKind}
           inline
           subjectId={subjectId}
           addKey={editorKey}

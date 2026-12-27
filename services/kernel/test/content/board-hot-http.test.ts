@@ -265,7 +265,6 @@ test.serial(
               group_id: realmId,
               reservation_id: reservationId,
               transaction_id: transactionId,
-              source_transaction_id: transactionId,
             },
           ],
           'access.resource_grant': [

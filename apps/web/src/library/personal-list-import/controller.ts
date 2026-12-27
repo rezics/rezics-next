@@ -67,7 +67,7 @@ export type VndbJourneySnapshot = {
 };
 
 function outcomeReviewId(outcome: VndbOutcome): string {
-  return typeof outcome.reviewId === 'string' ? outcome.reviewId : outcome.scoreReviewId!;
+  return 'reviewId' in outcome ? outcome.reviewId : outcome.scoreReviewId;
 }
 
 function effectKey(ordinal: number, reviewId: string, kind: VndbEffect['kind']): string {
@@ -112,18 +112,32 @@ function rowEffects(row: VndbRow): VndbEffect[] {
   return effects;
 }
 
-function scoreReviewMatchesPreview(row: VndbRow): boolean {
-  const decision = scoreDecision(row);
+type VoteObservation = VndbRow['nativeScore']['currentVote'];
+
+// Stored decisions and live previews need not serialize object keys in the same order.
+function sameVote(left: VoteObservation, right: VoteObservation): boolean {
+  if (left.state === 'set' && right.state === 'set')
+    return left.units === right.units && left.revision === right.revision && left.at === right.at;
+  if (left.state === 'cleared' && right.state === 'cleared')
+    return left.revision === right.revision && left.at === right.at;
+  return left.state === 'absent' && right.state === 'absent';
+}
+
+function scoreReviewMismatch(row: VndbRow, decision: VndbScoreDecision) {
   const question = row.nativeScore.question;
-  if (!decision || decision.status !== 'reviewed' || !question || !row.target) return false;
-  return (
-    decision.targetId === row.target.targetId &&
-    decision.question.id === question.id &&
-    decision.question.revision === question.revision &&
-    decision.question.meaning === question.meaning &&
-    JSON.stringify(decision.question.scale) === JSON.stringify(question.scale) &&
-    JSON.stringify(decision.currentVote) === JSON.stringify(row.nativeScore.currentVote)
-  );
+  if (
+    !question ||
+    decision.targetId !== row.target?.targetId ||
+    decision.question.id !== question.id ||
+    decision.question.revision !== question.revision ||
+    decision.question.meaning !== question.meaning ||
+    decision.question.grain !== question.grain ||
+    decision.question.scale.min !== question.scale.min ||
+    decision.question.scale.max !== question.scale.max ||
+    decision.question.scale.step !== question.scale.step
+  )
+    return 'native-score-basis-changed';
+  return sameVote(decision.currentVote, row.nativeScore.currentVote) ? null : 'native-current-vote-changed';
 }
 
 function scoreDecision(row: VndbRow): VndbScoreDecision | null {
@@ -148,9 +162,8 @@ function unappliedEffects(rows: VndbRow[], outcomes: Map<string, VndbOutcome>): 
 
 function effectsFromCommands(
   commands: readonly Extract<VndbCommand, { kind: 'apply' }>[],
-  rows: readonly VndbRow[],
+  byOrdinal: ReadonlyMap<number, VndbRow>,
 ): VndbEffect[] {
-  const byOrdinal = new Map(rows.map((row) => [row.ordinal, row]));
   return commands.flatMap((command) =>
     command.body.rows.flatMap((row) => {
       const effects: VndbEffect[] = [];
@@ -283,11 +296,11 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
 
   function restoreRowOutcome(row: VndbRow): void {
     const score = scoreDecision(row);
-    if (score && ['applied', 'stale', 'failed'].includes(score.status)) {
+    if (score && (score.status === 'applied' || score.status === 'stale' || score.status === 'failed')) {
       const outcome: VndbOutcome = {
         ordinal: row.ordinal,
         scoreReviewId: score.reviewId,
-        status: score.status as 'applied' | 'stale' | 'failed',
+        status: score.status,
       };
       outcomes.set(outcomeKey(outcome), outcome);
       effectReferences.set(outcomeKey(outcome), {
@@ -306,7 +319,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         decision.status === 'failed' ||
         (decision.action === 'state' && (decision.status === 'skipped' || decision.status === 'unsupported')))
     ) {
-      const outcome = {
+      const outcome: VndbOutcome = {
         ordinal: row.ordinal,
         reviewId: decision.reviewId,
         status: decision.status,
@@ -322,6 +335,13 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     }
   }
 
+  function pendingBatch(): VndbEffect[] {
+    if (!currentApply) return [];
+    return effectsFromCommands([currentApply], rows).filter(
+      (effect) => !outcomes.has(effectKey(effect.ordinal, effect.reviewId, effect.kind)),
+    );
+  }
+
   function snapshot(): VndbJourneySnapshot {
     if (!live()) clearForReplacement();
     const receipts = [...outcomes.values()].sort((a, b) => a.ordinal - b.ordinal);
@@ -329,11 +349,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     const unattemptedEffects = selected.length
       ? unappliedEffects(selected, outcomes)
       : retiredUnattempted.filter((effect) => !outcomes.has(effectKey(effect.ordinal, effect.reviewId, effect.kind)));
-    const pendingEffects = currentApply
-      ? effectsFromCommands([currentApply], selected).filter(
-          (effect) => !outcomes.has(effectKey(effect.ordinal, effect.reviewId, effect.kind)),
-        )
-      : [];
+    const pendingEffects = pendingBatch();
     for (const effect of pendingEffects) {
       const remembered = effectReferences.get(effectKey(effect.ordinal, effect.reviewId, effect.kind));
       if (remembered) Object.assign(effect, remembered);
@@ -468,8 +484,14 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     if (ticket !== generation) return snapshot();
     if (response && 'status' in response && ['denied', 'not-found', 'conflict'].includes(response.kind)) {
       generation += 1;
-      retirePrivateReview();
-      stage = 'results';
+      if (response.kind === 'not-found' && !page && !limits) {
+        // A missing retained address grants no authority to replace, cancel or discard that upload.
+        clearForReplacement();
+        notice = response;
+      } else {
+        retirePrivateReview();
+        stage = 'results';
+      }
     }
     if (!response || response.kind !== 'page' || !live()) return snapshot();
     if (
@@ -500,13 +522,14 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         row = { ...row, decision: null };
       }
       const decision = scoreDecision(row);
+      const mismatch = decision?.status === 'reviewed' && scoreReviewMismatch(row, decision);
       if (decision?.status === 'reviewed' && decision.reviewId === withdrawnScores.get(row.ordinal)) {
         row = { ...row, scoreDecision: null };
-      } else if (decision?.status === 'reviewed' && !scoreReviewMatchesPreview(row)) {
+      } else if (decision && mismatch) {
         withdrawnScores.set(row.ordinal, decision.reviewId);
         scoreNotices.set(row.ordinal, {
           ordinal: row.ordinal,
-          reason: 'native-current-vote-changed',
+          reason: mismatch,
           reviewId: decision.reviewId,
           targetId: decision.targetId,
         });
@@ -684,7 +707,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         // A refreshed vote basis can differ from the preview the reader approved.
         // Require another explicit review before this new basis can be selected.
         const prior = row.nativeScore.currentVote;
-        if (JSON.stringify(prior) !== JSON.stringify(response.value.currentVote)) {
+        if (!sameVote(prior, response.value.currentVote)) {
           withdrawnScores.set(row.ordinal, response.value.reviewId);
           scoreNotices.set(row.ordinal, {
             ordinal: row.ordinal,
@@ -759,7 +782,12 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
       stage = 'results';
       return false;
     }
-    for (const receipt of response.value.outcomes) {
+    for (const result of response.value.outcomes) {
+      const { ordinal } = result;
+      const receipt: VndbOutcome =
+        'scoreReviewId' in result
+          ? { ordinal, scoreReviewId: result.scoreReviewId, status: result.status }
+          : { ordinal, reviewId: result.reviewId, status: result.status };
       outcomes.set(outcomeKey(receipt), receipt);
     }
     stopped = response.value.stopped;
@@ -813,6 +841,9 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   async function backToReview(): Promise<VndbJourneySnapshot> {
     if (stage === 'applying' || !uploadId || unknown || sourceRetired || cancelled) return snapshot();
     confirmed = [];
+    applyQueue = [];
+    currentApply = null;
+    stopped = null;
     stage = 'results';
     return loadPage(pageOffset);
   }
@@ -864,10 +895,25 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   }
 
   async function resume(): Promise<VndbJourneySnapshot> {
-    if (stopped !== 'deadline' || !currentApply || !live() || pending > 0) return snapshot();
+    if (
+      stage !== 'results' ||
+      stopped !== 'deadline' ||
+      !currentApply ||
+      !live() ||
+      sourceRetired ||
+      unknown ||
+      pending > 0
+    )
+      return snapshot();
+    // A deadline acknowledges a prefix. Keep the remaining confirmed IDs and all later batches in order.
+    const remaining = pendingBatch().map(effectRow);
+    if (remaining.length) applyQueue[0] = freezeVndbCommand({ ...currentApply, body: { rows: remaining } });
+    else applyQueue.shift();
+    currentApply = applyQueue[0] ?? null;
+    stopApply = false;
     stopped = null;
     stage = 'applying';
-    return continueApply(currentApply);
+    return continueApply();
   }
 
   async function cancelAdmission(): Promise<VndbJourneySnapshot> {

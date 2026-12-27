@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Static } from 'typebox';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import type { Admission, JobContext } from '../http/request.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
@@ -65,6 +65,7 @@ const auctionView = t.Object(
   {
     auctionId: id,
     itemId: nativeId,
+    itemName: t.String({ minLength: 1, maxLength: 297 }),
     generation: positive,
     closesAt: instant,
     openingAmount: positive,
@@ -155,6 +156,7 @@ function isAuctionPosition(value: readonly (string | number)[]): value is Econom
 function detail(operationId: string, action: 'market:read' | 'market:list' | 'market:buy' | 'market:cancel') {
   return {
     operationId,
+    'x-requires-mount': 'economy-auction',
     'x-exposure': 'gate:economy',
     'x-action': action,
     'x-authority-anchor': 'own-account',
@@ -172,7 +174,6 @@ function failures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
     503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
   };
 }

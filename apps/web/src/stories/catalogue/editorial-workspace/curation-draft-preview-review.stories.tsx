@@ -18,7 +18,7 @@ import type { DraftPreviewInput, DraftPreviewRead, DraftPreviewResult } from '..
 import { DraftPreviewPanel } from '../../../features/pages/draft-preview-view';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const sampleDocument: CompositionDocument = {
   root: { props: {} },
@@ -104,6 +104,7 @@ export const CapturedSubject: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.presentation_preview_exact() }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.draft_preview_subject_id() }), recorded.subject.id);
     await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
     await expect(await canvas.findByRole('heading', { name: 'A captured reading view' })).toBeVisible();
@@ -117,7 +118,7 @@ export const ChangedAccountAndRouteCandidate: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       canvas.getByRole('combobox', { name: m.presentation_preview_target() }),
       m.draft_preview_account(),
     );
@@ -125,7 +126,7 @@ export const ChangedAccountAndRouteCandidate: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
     await expect(await canvas.findByRole('heading', { name: 'A captured reading view' })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.draft_preview_retry() })).toBeNull();
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       canvas.getByRole('combobox', { name: m.presentation_preview_target() }),
       m.presentation_preview_route(),
     );
@@ -151,11 +152,12 @@ export const UnavailableRetryVersusRecapture: Story = {
     const canvas = within(canvasElement);
     unavailableInputs.length = 0;
     const panel = canvas.getByRole('region', { name: m.draft_preview_title() });
+    await userEvent.click(canvas.getByRole('button', { name: m.presentation_preview_exact() }));
     const subject = canvas.getByRole('textbox', { name: m.draft_preview_subject_id() });
     await userEvent.type(subject, recorded.subject.id);
     await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
     await expect(await canvas.findByText(m.draft_preview_dependency_failure())).toBeVisible();
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       canvas.getByRole('combobox', { name: m.presentation_preview_target() }),
       m.draft_preview_account(),
     );

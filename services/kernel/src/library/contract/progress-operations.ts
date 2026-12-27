@@ -95,7 +95,6 @@ export type ProgressSessionSqlCatalog = Readonly<{
   discoveryReleases: string;
   meaningInsert: string;
   meaningRefresh: string;
-  profileMigration: string;
 }>;
 
 export type ProgressAccessSqlCatalog = Readonly<{
@@ -201,7 +200,6 @@ export type ProgressOperationApplication = Readonly<{
     completed: boolean;
   }): SessionWork;
   shelfWork(route: number, accountId: string, counters: boolean): SessionWork;
-  profileMigrationWork(route: number, accountId: string): SessionWork;
   readTimeWork(): SessionWork;
   presentationWork(measures: number, sessions?: number): SessionWork;
   coreCommandAttemptWork(kind: string, accountId: string, receiptKeys: number, response: object): SessionWork;
@@ -255,7 +253,6 @@ export function emptyProgressOperationCatalog(): ProgressOperationCatalog {
       discoveryReleases: '',
       meaningInsert: '',
       meaningRefresh: '',
-      profileMigration: '',
     },
     access: { accountRead: descriptor, accountShare: descriptor },
     semantic: {

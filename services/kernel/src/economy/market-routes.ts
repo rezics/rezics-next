@@ -2,7 +2,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, type Admission, type JobContext } from '../http/request.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
@@ -18,32 +18,35 @@ type MarketScope = {
 };
 type Request = Readonly<{ accountId: string; deadline: number }>;
 type Command = Request & Readonly<{ operationId: string }>;
-type PrivateListing = Readonly<{
-  listingId: string;
-  itemId: string;
-  generation: string;
-  assetId: string;
-  amount: string;
-  expiresAt: string;
-  revision: string;
-  status: 'open' | 'cancelled' | 'purchased';
-}>;
-type OwnedMarketItem = Readonly<{
-  itemId: string;
-  generation: string;
-  marketable: boolean;
-  reserved: boolean;
-  listing: PrivateListing | null;
-}>;
-type PrivateTrade = Readonly<{
-  tradeId: string;
-  listingId: string;
-  status: 'preparing' | 'committing' | 'aborting' | 'completed' | 'aborted';
-  assetId: string;
-  amount: string;
-  fee: string;
-  sellerNet: string;
-}>;
+type PaymentAsset = Readonly<{ assetId: string; scale: number }>;
+type ItemDisplay = Readonly<{ itemId: string; itemName: string }>;
+type PrivateListing = ItemDisplay &
+  PaymentAsset &
+  Readonly<{
+    listingId: string;
+    generation: string;
+    amount: string;
+    expiresAt: string;
+    revision: string;
+    status: 'open' | 'cancelled' | 'purchased';
+  }>;
+type OwnedMarketItem = ItemDisplay &
+  Readonly<{
+    generation: string;
+    marketable: boolean;
+    reserved: boolean;
+    listing: PrivateListing | null;
+  }>;
+type PrivateTrade = ItemDisplay &
+  PaymentAsset &
+  Readonly<{
+    tradeId: string;
+    listingId: string;
+    status: 'preparing' | 'committing' | 'aborting' | 'completed' | 'aborted';
+    amount: string;
+    fee: string;
+    sellerNet: string;
+  }>;
 type MarketPagePosition = readonly [time: string, id: string];
 type PageRequest = Request & { limit: number; after: MarketPagePosition | null };
 type ListedTrade = PrivateTrade & Readonly<{ startedAt: string }>;
@@ -52,6 +55,9 @@ type ListedTrade = PrivateTrade & Readonly<{ startedAt: string }>;
 export interface EconomyMarketPort {
   readonly bookId: string;
   readonly itemHomeId: string;
+  listPaymentAssets(
+    input: Request & { after: string; limit: number },
+  ): Promise<{ assets: PaymentAsset[]; next: string | null }>;
   readOwnedItem(input: Request & { itemId: string }): Promise<OwnedMarketItem>;
   readListing(input: Request & { listingId: string }): Promise<PrivateListing>;
   listListings(input: PageRequest): Promise<{ listings: PrivateListing[]; after: MarketPagePosition | null }>;
@@ -72,12 +78,14 @@ const positive = t.String({ maxLength: 19, pattern: '^[1-9][0-9]*$' });
 const listingParams = t.Object({ listingId: marketId }, closed);
 const listingReceipt = t.Object({ listingId: marketId }, closed);
 const revisionRequest = t.Object({ revision: amount }, closed);
+const displayFields = { itemId: nativeId, itemName: t.String({ minLength: 1, maxLength: 297 }) };
+const assetFields = { assetId: nativeId, scale: t.Integer({ minimum: 0, maximum: 18 }) };
 const listing = t.Object(
   {
     listingId: marketId,
-    itemId: nativeId,
+    ...displayFields,
     generation: positive,
-    assetId: nativeId,
+    ...assetFields,
     amount: positive,
     expiresAt: positive,
     revision: amount,
@@ -87,7 +95,7 @@ const listing = t.Object(
 );
 const ownedItem = t.Object(
   {
-    itemId: nativeId,
+    ...displayFields,
     generation: positive,
     marketable: t.Boolean(),
     reserved: t.Boolean(),
@@ -98,7 +106,8 @@ const ownedItem = t.Object(
 const tradeFields = {
   tradeId: marketId,
   listingId: marketId,
-  assetId: nativeId,
+  ...displayFields,
+  ...assetFields,
   amount: positive,
   fee: amount,
   sellerNet: amount,
@@ -165,7 +174,6 @@ function failures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
     503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
   };
 }
@@ -223,6 +231,39 @@ export function economyMarketRoutes(
   }
 
   return app
+    .get(
+      '/v1/economy/market/payment-assets',
+      {
+        query: t.Object(
+          {
+            limit: t.Optional(t.Numeric({ minimum: 1, maximum: maxPage, multipleOf: 1 })),
+            after: t.Optional(nativeId),
+          },
+          closed,
+        ),
+        response: {
+          200: t.Object(
+            {
+              assets: t.Array(t.Object(assetFields, closed), { maxItems: maxPage }),
+              next: t.Union([nativeId, t.Null()]),
+            },
+            closed,
+          ),
+          ...failures(),
+        },
+        detail: detail('market.read_payment_assets', 'market:read'),
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        return run(ctx, (port, request) =>
+          port.listPaymentAssets({
+            ...request,
+            after: ctx.query.after ?? '',
+            limit: ctx.query.limit ?? 20,
+          }),
+        );
+      },
+    )
     .get(
       '/v1/economy/market/items/:itemId',
       {

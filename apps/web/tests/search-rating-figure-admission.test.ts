@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { GLOBAL, QUESTION, type PublicFigure } from '../src/features/pages/subject-ratings';
 import { createRecordedKernelFetch } from '../src/kernel/fake';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { parseDiscoveryPage, parseLegacySearchPage } from '../src/search/discovery';
+import { parseDiscoveryPage, parseCatalogueSearchPage } from '../src/search/discovery';
 import { readSearchOutcome } from '../src/search/search-recovery';
 
 const subjectHit = discoveryExample.hits.find((hit) => hit.summary.kind === 'subject');
@@ -21,7 +21,7 @@ function figure(overrides: Partial<PublicFigure> = {}): PublicFigure {
   };
 }
 
-function legacyPage(rating?: unknown) {
+function cataloguePage(rating?: unknown) {
   return {
     subjects: [
       {
@@ -44,7 +44,7 @@ function mixedPage(rating?: unknown) {
   };
 }
 
-test('legacy and mixed pages admit only native public rating figures without changing valid states', async () => {
+test('catalogue and mixed pages admit only native public rating figures without changing valid states', async () => {
   const valid = [
     figure(),
     figure({ mean: null, score: null }),
@@ -53,10 +53,10 @@ test('legacy and mixed pages admit only native public rating figures without cha
     figure({ count: 2, state: 'updating', mean: null, score: null }),
   ];
   for (const rating of valid) {
-    expect(parseLegacySearchPage(legacyPage(rating))?.subjects[0]?.figure).toEqual(rating);
+    expect(parseCatalogueSearchPage(cataloguePage(rating))?.subjects[0]?.figure).toEqual(rating);
     expect(parseDiscoveryPage(mixedPage(rating))?.hits[0]?.figure).toEqual(rating);
   }
-  expect(parseLegacySearchPage(legacyPage())).toBeDefined();
+  expect(parseCatalogueSearchPage(cataloguePage())).toBeDefined();
   expect(parseDiscoveryPage(mixedPage())).toBeDefined();
 
   const malformed = [
@@ -70,12 +70,12 @@ test('legacy and mixed pages admit only native public rating figures without cha
     figure({ score: -0.1 }),
   ];
   for (const rating of malformed) {
-    expect(parseLegacySearchPage(legacyPage(rating))).toBeUndefined();
+    expect(parseCatalogueSearchPage(cataloguePage(rating))).toBeUndefined();
     expect(parseDiscoveryPage(mixedPage(rating))).toBeUndefined();
   }
 
   for (const [request, invalid, validPage] of [
-    [{}, legacyPage(malformed[1]), legacyPage(valid[0])],
+    [{}, cataloguePage(malformed[1]), cataloguePage(valid[0])],
     [{ representation: 'discovery-v1' }, mixedPage(malformed[1]), mixedPage(valid[0])],
   ] as const) {
     let reads = 0;

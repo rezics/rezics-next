@@ -11,7 +11,10 @@ test('the effects relay releases the supplied runtime pool before the actual SDK
   const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
   const seen: CloudEvent[] = [];
   const type = 'com.rezics.subject.created.v1';
-  const effects = registerEffects([{ name: 'record', types: [type], run: async (event) => void seen.push(event) }]);
+  const effects = registerEffects(
+    [{ name: 'record', types: [type], run: async (event) => void seen.push(event) }],
+    pool,
+  );
   try {
     // Core fixture only: the same valid native outbox envelope used by effects.test.ts.
     const partition = 3072;

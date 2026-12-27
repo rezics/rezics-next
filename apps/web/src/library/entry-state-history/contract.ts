@@ -5,15 +5,12 @@ const incarnation = v.pipe(v.string(), v.uuid());
 const state = v.pipe(v.string(), v.minLength(1));
 const releaseDigest = v.pipe(v.string(), v.regex(/^sha256:[0-9a-f]{64}$/));
 const nonempty = v.pipe(v.string(), v.minLength(1));
-const profilePin = v.union([
-  v.object({ provenance: v.literal('profile'), releaseDigest, acceptingType: nonempty, profileId: nonempty }),
-  v.object({
-    provenance: v.literal('legacy'),
-    releaseDigest,
-    acceptingType: v.nullable(nonempty),
-    profileId: v.literal('legacy-fixed-v1'),
-  }),
-]);
+const profilePin = v.strictObject({
+  provenance: v.literal('profile'),
+  releaseDigest,
+  acceptingType: nonempty,
+  profileId: nonempty,
+});
 
 export const changeSchema = v.object({
   revision,

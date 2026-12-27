@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
-import { searchCardProperties, type FilterRelease } from '@rezics/filter';
+import type { FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { snapshotReadActor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
@@ -21,6 +21,7 @@ import type { PublicFilterSource } from '../semantic/index.ts';
 import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
+import { discoveryTuple } from './discovery-query.ts';
 import {
   currentDiscoveryCandidates,
   currentDiscoveryPrimaryCandidates,
@@ -34,6 +35,7 @@ import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { discoveryFilterApplicability, discoveryKindDirectory, discoveryRegistryDigest } from './discovery-registry.ts';
 import {
   admitDiscoveryRequest,
+  bookShelfSelection,
   discoveryCandidateScanBound,
   isBookViewRequest,
   ownDiscoveryRequest,
@@ -73,6 +75,7 @@ import {
   taggedWorkRemainingHasConcept,
 } from './tagged-work-plan.ts';
 import { proveCurrentKindCounts } from './type-facet.ts';
+import { bookTitleQuery, groupedBookEditions } from './book-title-results.ts';
 import { kindWitnessCounts, predicateIdentity, selectCurrentPredicatePage } from './current-predicate.ts';
 import { projectKindDirectoryCounts } from './kind-count-proof.ts';
 import { isHomeViewCursor, type HomeOrderedRead } from './home-ordered-view.ts';
@@ -424,7 +427,7 @@ function executeDiscoverySearch(
     // Directory capability is advertised on a ready Collection adapter. An omitted producer must not
     // reach filter admission or enumeration: missing Commerce listing operands are readiness.
     if (request.collectionDirectory !== undefined && !hasCollectionDirectoryCapability(registry)) throw ready();
-    const admitted = admitDiscoveryRequest(request, registry, release);
+    const admitted = admitDiscoveryRequest(request, registry, release, context.feedWindow?.outsideFocus);
     context = {
       ...context,
       ...(admitted.text === undefined ? {} : { textQuery: admitted.text }),
@@ -462,56 +465,19 @@ function executeDiscoverySearch(
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
     const digestRegistry = (omitted: readonly DiscoveryOmittedKind[]) =>
       discoveryRegistryDigest(registry, kindDirectory, omitted);
+    const introductions = context.feedIntroductions;
+    const feedRelease = introductions ? `${digest}:${introductions.scope}` : digest;
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,
-      request: { ...admitted.bindingRequest, realmObservation: realmPopulation?.observation ?? null },
+      request: {
+        ...admitted.bindingRequest,
+        realmObservation: realmPopulation?.observation ?? null,
+        ...(introductions && { feedIntroductions: introductions.scope }),
+      },
     };
+    const kindBinding = { ...binding, operation: `${binding.operation}.kinds` };
     const now = config.now();
-    let cursorRequest: typeof binding.request | undefined;
-    const decodeCursor = async <Result extends { ok: boolean; reason?: 'expired' | 'invalid' }>(
-      operation: string,
-      decode: (candidate: typeof binding) => Promise<Result>,
-    ): Promise<Result> => {
-      const current = { ...binding, operation, request: cursorRequest ?? binding.request };
-      const result = await decode(current);
-      if (result.ok) cursorRequest = current.request;
-      if (
-        result.ok ||
-        result.reason !== 'invalid' ||
-        cursorRequest ||
-        principal !== 'anonymous' ||
-        request.properties !== undefined ||
-        typeof request.text !== 'string' ||
-        request.kindCountLeaf !== undefined ||
-        admitted.textField !== undefined ||
-        request.realmId !== undefined
-      )
-        return result;
-
-      // The old anonymous Book overlay sent a release-derived list for card fields that the native
-      // mixed result already supplies. Keep every other part of a retained request bound as before.
-      const filter = admitted.filter;
-      if (
-        !filter ||
-        !('and' in filter) ||
-        filter.and.length !== 3 ||
-        !filter.and.some((leaf) => 'type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'schema:Book') ||
-        !filter.and.some(
-          (leaf) => 'statement' in leaf && leaf.statement.property === 'schema:keywords' && 'in' in leaf.statement,
-        ) ||
-        !filter.and.some(
-          (leaf) => 'statement' in leaf && leaf.statement.property === 'schema:wordCount' && 'range' in leaf.statement,
-        )
-      )
-        return result;
-      const { properties } = searchCardProperties(release, ['schema:Book']);
-      if (!properties.length) return result;
-      const previous = { ...binding.request, properties };
-      const legacy = await decode({ ...current, request: previous });
-      if (legacy.ok) cursorRequest = previous;
-      return legacy;
-    };
     const nativeContext = { deadline: context.deadline };
     const prepare = (job: PublicFilterConsumerJob) =>
       config.prepare ? config.prepare(job) : config.consumer.repairStep(job, nativeContext);
@@ -556,9 +522,7 @@ function executeDiscoverySearch(
       let terminalDirectory: { generation: number; scope: string } | undefined;
       const kindCursor = request.kindPage?.cursor;
       if (kindCursor) {
-        const token = await decodeCursor(`${binding.operation}.kinds`, (candidate) =>
-          decodeSearchCursor(config.keys, candidate, kindCursor, now),
-        );
+        const token = await decodeSearchCursor(config.keys, kindBinding, kindCursor, now);
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/kindPage/cursor');
         if (typeof token.after[2] !== 'string' || typeof token.after[3] !== 'string') throw invalid('/kindPage/cursor');
@@ -580,9 +544,7 @@ function executeDiscoverySearch(
       const homeCursor = isHomeViewCursor(hitCursor) ? hitCursor : undefined;
       const returning = context.bookStockRank?.kind === 'continue' ? context.bookStockRank.share : undefined;
       if (hitCursor && !homeCursor) {
-        const token = await decodeCursor(binding.operation, (candidate) =>
-          decodeDiscoveryCursor(config.keys, candidate, hitCursor, now),
-        );
+        const token = await decodeDiscoveryCursor(config.keys, binding, hitCursor, now);
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/cursor');
         checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
@@ -645,6 +607,41 @@ function executeDiscoverySearch(
           ? { collectionQuery: collectionDirectoryQuery(admitted.collectionDirectory) }
           : {}),
       };
+      // A guest can reopen the first page, a signed reader any consumed window.
+      // Start at the original ordered key under fresh scope, disclosure and work admission.
+      const opening = context.feedWindow ?? introductions?.opening;
+      let feedAfter: (string | number | null)[] | undefined;
+      if (opening) {
+        if (
+          request.cursor ||
+          request.kindPage ||
+          admitted.collectionDirectory ||
+          (context.feedWindow && context.publishedHomeOrder) ||
+          admitted.sort === 'rating'
+        )
+          throw invalid('/cursor');
+        const budget = context.feedWindow?.candidateLimit;
+        if (budget !== undefined && (!Number.isSafeInteger(budget) || budget < 2 * admitted.limit + 1))
+          throw invalid('/limit');
+        if (opening.after !== undefined) {
+          let saved: unknown;
+          try {
+            saved = JSON.parse(opening.after);
+          } catch {
+            throw invalid('/cursor');
+          }
+          checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+          if (
+            !Array.isArray(saved) ||
+            saved.length !== 3 ||
+            saved[0] !== feedRelease ||
+            saved[1] !== checkedRegistryDigest ||
+            !discoveryTuple(saved[2], admitted.sort)
+          )
+            throw new ProblemError('search_restart_required');
+          feedAfter = saved[2];
+        }
+      }
       const nativePlan = compileDiscoveryCapture(
         {
           representation: 'discovery-v1',
@@ -654,6 +651,10 @@ function executeDiscoverySearch(
           sort: admitted.sort,
           size: Math.min(200, 2 * admitted.limit + 1),
           pageSize: admitted.limit,
+          ...(feedAfter ? { after: feedAfter } : {}),
+          ...(introductions && { feedIntroductions: introductions.scope }),
+          ...((context.feedWindow || context.publishedHomeOrder) &&
+            admitted.sort === 'id' && { descendingId: true as const }),
           ...(typeof request.text !== 'string' || admitted.textField !== undefined ? {} : { boost: request.text }),
           ...(admitted.textField === undefined
             ? {}
@@ -663,11 +664,14 @@ function executeDiscoverySearch(
         release,
       );
       const home =
-        !hitCursor || homeCursor ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now) : undefined;
+        !context.feedWindow && (!hitCursor || homeCursor)
+          ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now)
+          : undefined;
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
       const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
-      let homeAfter = home?.after;
-      const bookView = isBookViewRequest(request);
+      let homeAfter = home?.after ?? feedAfter;
+      const shelf = bookShelfSelection(request, context, admitted.filter);
+      const bookView = !introductions && !context.feedWindow && isBookViewRequest(request);
       const terminalBook =
         bookView &&
         config.readBookRankWindow &&
@@ -687,7 +691,9 @@ function executeDiscoverySearch(
       if (context.bookStockRank?.kind === 'borrow' && !terminalBook) throw ready();
       const terminal =
         terminalBook ??
-        (!observationOpened &&
+        (!introductions &&
+        !context.feedWindow &&
+        !observationOpened &&
         kindPhysical === undefined &&
         !realmPopulation &&
         !admitted.collectionDirectory &&
@@ -745,9 +751,22 @@ function executeDiscoverySearch(
       const selectedIdentity = (key: DiscoveryUnionHit['key']) =>
         JSON.stringify([key.owner, key.kind, key.route, key.id]);
       const seen = new Set<string>();
+      const prior = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
       const bookCandidateChecks: BookPageDisclosureCheck[] = [];
+      const title =
+        !realmPopulation &&
+        !introductions &&
+        !context.feedWindow &&
+        !home &&
+        !admitted.textField &&
+        !admitted.collectionDirectory &&
+        admitted.kindCountLeaf === undefined
+          ? bookTitleQuery(request.text, admitted.sort, admitted.filter)
+          : undefined;
+      const titleSource = title && registry.entries.find((entry) => entry.owner === 'semantic')?.source;
+      const titleChecks: (() => Promise<boolean>)[] = [];
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
       const currentRows = (
@@ -756,6 +775,7 @@ function executeDiscoverySearch(
         remaining?: number,
         observedExhausted?: boolean,
         retainLookahead?: (key: DiscoveryKey) => void,
+        titleSubjects?: Map<DiscoveryEngineHit, IndexedSubject>,
       ) =>
         ownerRead(candidates.length, () =>
           currentDiscoveryCandidates(
@@ -803,8 +823,31 @@ function executeDiscoverySearch(
               ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
             },
             config.disclosure,
+            titleSubjects,
           ),
         );
+      // Content checks current Subject candidates only, after Search has applied the reader's
+      // independent disclosure, filter and realm. Keep the original current map for Search FINAL.
+      async function eligibleSubjects(current: Iterable<DiscoveryUnionHit>) {
+        if (!introductions) return;
+        const ids = new Set<string>();
+        for (const { key } of current) if (key.owner === 'semantic') ids.add(key.id);
+        return ids.size ? introductions.select([...ids]) : ids;
+      }
+      const checkTitleSubjects = async (rows: readonly DiscoveryEngineHit[]) => {
+        const subjects = new Map<DiscoveryEngineHit, IndexedSubject>();
+        if (rows.length)
+          await currentDiscoveryCandidates(
+            registry,
+            rows,
+            admitted.filter,
+            release,
+            currentContext,
+            config.disclosure,
+            subjects,
+          );
+        return subjects;
+      };
       const selectRows = async (
         candidates: readonly DiscoveryEngineHit[],
         observedExhausted: boolean,
@@ -812,11 +855,58 @@ function executeDiscoverySearch(
       ) => {
         const remaining = admitted.limit - hits.length;
         let lookahead: DiscoveryEngineHit | undefined;
-        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted, (key) => {
-          lookahead = candidates.find((candidate) => candidate.key === key);
-          if (!lookahead) throw ready();
-        });
+        const titleSubjects = titleSource ? new Map<DiscoveryEngineHit, IndexedSubject>() : undefined;
+        const current = await currentRows(
+          candidates,
+          bookTerms,
+          remaining,
+          observedExhausted,
+          (key) => {
+            lookahead = candidates.find((candidate) => candidate.key === key);
+            if (!lookahead) throw ready();
+          },
+          titleSubjects,
+        );
+        const grouped =
+          title && titleSource && titleSubjects && currentContext.currentTextMatches
+            ? await groupedBookEditions({
+                source: titleSource,
+                release,
+                title,
+                match: currentContext.currentTextMatches,
+                subjects: titleSubjects,
+                async more(ids) {
+                  if (terminal || !coverage.titleWorkCandidates) return new Map();
+                  const nominees = await coverage.titleWorkCandidates(ids).catch((error: unknown) => {
+                    const { reason } = coverage.failure(error);
+                    if (request.cursor && (reason === 'observation_lost' || reason === 'incarnation_changed'))
+                      throw new ProblemError('search_restart_required');
+                    throw ready();
+                  });
+                  return checkTitleSubjects(
+                    nominees.filter((candidate): candidate is DiscoveryEngineHit => 'key' in candidate),
+                  );
+                },
+                recheck: checkTitleSubjects,
+                closing: titleChecks,
+              })
+            : undefined;
+        // A prior private activity may suppress a discovery. Consult that
+        // bounded set only after ordinary current disclosure, never as authority.
+        const recent = context.feedWindow?.recentObjects;
+        const subjects = await eligibleSubjects(current.values());
         const selected = selectCurrentPredicatePage(candidates, current, {
+          identity: (_candidate, hit) => {
+            if (!hit) return;
+            const { key } = hit;
+            if (key.owner === 'semantic' && grouped?.has(key.id)) return;
+            if (key.owner === 'semantic' && subjects && !subjects.has(key.id)) return;
+            if (key.owner !== 'semantic' && introductions?.scope === 'subjects') return;
+            const object = `${key.owner}:${key.id}`;
+            if (!recent?.has(object)) return predicateIdentity(key);
+            prior.add(object);
+            return;
+          },
           limit: remaining,
           exhausted: observedExhausted,
           seen,
@@ -830,6 +920,8 @@ function executeDiscoverySearch(
         return { selected, current };
       };
       let last: Extract<DiscoveryConsumerQuery, { status: 'queried' }> | undefined;
+      let feedFirst: DiscoveryEngineHit['sort'] | undefined;
+      let feedNext: DiscoveryEngineHit['sort'] | undefined;
       let consumed = 0;
       let examined = 0;
       let exhausted = false;
@@ -945,11 +1037,15 @@ function executeDiscoverySearch(
             examined += rows.length;
             const { selected, current } = await selectRows(rows, rows.length < size);
             original.push({ rows, current });
-            if (selected.consumed > 0) homeAfter = rows[selected.consumed - 1]!.sort;
+            if (selected.consumed > 0) {
+              feedFirst ??= rows[0]!.sort;
+              homeAfter = rows[selected.consumed - 1]!.sort;
+            }
             exhausted = rows.length < size && selected.consumed === rows.length;
             if (exhausted || hits.length === admitted.limit) break;
           }
-          if (!exhausted && (hits.length !== admitted.limit || !homeAfter)) throw ready();
+          // Home can advance a sparse window when a selected Post is no longer readable.
+          if (!exhausted && ((!introductions && hits.length !== admitted.limit) || !homeAfter)) throw ready();
           finalCurrent = async () => {
             for (const { rows, current } of original)
               if (!isDeepStrictEqual(current, await currentRows(rows))) return false;
@@ -957,8 +1053,12 @@ function executeDiscoverySearch(
           };
         }
         let preparedTraversal = !terminal && !home && queried.snapshot.kind === 'prepared';
+        let feedPrefix = false;
         scan: while (!terminal && !home) {
-          const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
+          const scanBound = Math.min(
+            taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit),
+            context.feedWindow?.candidateLimit ?? Infinity,
+          );
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
             const batch = await (bookView &&
             !refill &&
@@ -966,7 +1066,7 @@ function executeDiscoverySearch(
             round === 0 &&
             coverage.queryBookFirstWindow
               ? coverage.queryBookFirstWindow(queried)
-              : coverage.queryDiscovery(queried, refill));
+              : coverage.queryDiscovery(queried, refill, shelf));
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
               if (retained && repair) await config.prepare?.(repair);
@@ -1028,13 +1128,30 @@ function executeDiscoverySearch(
               window.exhausted,
               selectedCandidates === result.hits ? result.bookTerms : undefined,
             );
+            // Realm qualification can leave gaps between the selected and raw positions.
+            const lastUsed = selectedCandidates[selected.consumed - 1];
             consumed =
-              selected.consumed === 0 || selected.consumed === result.hits.length
+              !lastUsed || selected.consumed === selectedCandidates.length
                 ? window.examined
-                : window.positions[selected.consumed - 1]! + 1;
+                : window.positions[result.hits.indexOf(lastUsed)]! + 1;
+            if (opening?.onFirst && consumed) feedFirst ??= result.hits[0]?.sort;
+            if (context.feedWindow && consumed && result.hits.length) {
+              // A Realm can reject the entire window, including the last raw candidate.
+              // Keep the encrypted frontier in raw order, stopping before any unconsumed hit.
+              const through = consumed === window.examined ? result.hits.at(-1) : lastUsed;
+              if (through) feedNext = through.sort;
+            }
             exhausted = consumed === window.examined && window.exhausted;
-            await coverage.consume(batch.execution, consumed, exhausted || hits.length === admitted.limit);
-            if (exhausted || hits.length === admitted.limit) break;
+            // A private duplicate or a declined placement still consumes its raw position.
+            // Keep only the authorized prefix when a bounded Feed window can advance.
+            feedPrefix =
+              (introductions
+                ? consumed > 0 && (!context.feedWindow || !!feedNext)
+                : !!feedNext && prior.size > 0 && prior.size + hits.length >= admitted.limit) &&
+              (round === 2 || examined === scanBound);
+            const complete = exhausted || hits.length === admitted.limit || feedPrefix;
+            await coverage.consume(batch.execution, consumed, complete);
+            if (complete) break;
             const remaining = scanBound - examined;
             const size = taggedWorkEngineWindow({
               prepared: preparedTraversal,
@@ -1083,7 +1200,7 @@ function executeDiscoverySearch(
           }
           break scan;
         }
-        if (!terminal && !home && (!last || (!exhausted && hits.length < admitted.limit))) {
+        if (!terminal && !home && !feedPrefix && (!last || (!exhausted && hits.length < admitted.limit))) {
           // Advance actual finite preparation, never publish an empty cursor chain.
           if (repair) {
             await prepare(repair);
@@ -1321,38 +1438,57 @@ function executeDiscoverySearch(
           });
           const bookNext = (cursor: BookRankWindowCursor) =>
             encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
+          if (context.feedWindow && !exhausted && !feedNext) throw ready();
+          // A mixed Feed may consume only a prefix. Retain native ordered keys,
+          // never a visible row count or the end of an unconsumed selection.
+          context.feedWindow?.onPositions?.(
+            projected.hits.map(({ key }) => {
+              const candidate = selectedRaw.get(selectedIdentity(key));
+              if (!candidate) throw ready();
+              return JSON.stringify([feedRelease, registryDigest(), candidate.sort]);
+            }),
+          );
+          if (opening?.onFirst && !feedAfter && feedFirst) {
+            // Reopen at the original first identifier, including that item. The two
+            // nonempty tie-breakers sort strictly after empty strings, even for a
+            // descending identifier. Newer arrivals cannot push this window away.
+            const start = [...feedFirst.slice(0, -2), '', ''];
+            opening.onFirst(JSON.stringify([feedRelease, registryDigest(), start]));
+          }
           projected.next = exhausted
             ? null
-            : home
-              ? await home.cursor(homeAfter!)
-              : bookCursor
-                ? await bookNext(bookCursor)
-                : await encodeDiscoveryCursor(
-                    config.keys,
-                    binding,
-                    admitted.collectionDirectory
-                      ? {
-                          release: digest,
-                          registry: registryDigest(),
-                          queried,
-                          after: directoryNextAfter!,
-                        }
-                      : {
-                          release: digest,
-                          registry: registryDigest(),
-                          queried,
-                          after: [],
-                          retained: { execution: execution!.execution, consumed },
-                          ...(repair ? { repair } : {}),
-                        },
-                    now,
-                  );
+            : context.feedWindow
+              ? JSON.stringify([feedRelease, registryDigest(), feedNext])
+              : home
+                ? await home.cursor(homeAfter!)
+                : bookCursor
+                  ? await bookNext(bookCursor)
+                  : await encodeDiscoveryCursor(
+                      config.keys,
+                      binding,
+                      admitted.collectionDirectory
+                        ? {
+                            release: digest,
+                            registry: registryDigest(),
+                            queried,
+                            after: directoryNextAfter!,
+                          }
+                        : {
+                            release: digest,
+                            registry: registryDigest(),
+                            queried,
+                            after: [],
+                            retained: { execution: execution!.execution, consumed },
+                            ...(repair ? { repair } : {}),
+                          },
+                      now,
+                    );
           const kindsNext = () =>
             home || remaining.length <= selected.length
               ? null
               : encodeSearchCursor(
                   config.keys,
-                  { ...binding, operation: `${binding.operation}.kinds` },
+                  kindBinding,
                   {
                     generation: terminal && 'generation' in terminal ? terminal.generation : 1,
                     after: [
@@ -1395,12 +1531,15 @@ function executeDiscoverySearch(
               const current = await ownerRead(raw.length, () =>
                 currentDiscoveryCandidates(registry, raw, admitted.filter, release, currentContext, config.disclosure),
               );
+              // Reopen Search disclosure here. Content closes the exact selected placement after this
+              // read, so a withdrawn introduction consumes its position without rewinding other hits.
               return inputs.map((candidate, index) => {
                 const hit = candidate && current.get(candidate);
                 return hit && selectedIdentity(hit.key) === selectedIdentity(keys[index]!) ? hit : undefined;
               });
             },
           });
+          for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
           return projected;
         });
         if (stockRank && context.bookStockRank?.kind === 'open') {
@@ -1408,7 +1547,7 @@ function executeDiscoverySearch(
           context.bookStockRank.retained({ queried, execution });
         }
         if (page.next !== null && (stockRank || terminalBook)) context.bookDisclosure?.continued?.(page.next);
-        retained = page.next !== null && !admitted.collectionDirectory;
+        retained = page.next !== null && !admitted.collectionDirectory && !context.feedWindow;
         return page;
       } catch (error) {
         failed = true;
@@ -1420,7 +1559,14 @@ function executeDiscoverySearch(
           !terminal &&
           observationOpened &&
           queried.snapshot.kind === 'pit' &&
-          bookView &&
+          (bookView ||
+            (!retained &&
+              !request.cursor &&
+              !kindCursor &&
+              !context.feedWindow &&
+              !introductions &&
+              !admitted.collectionDirectory &&
+              coverage.ownsAssetPit?.(queried))) &&
           coverage.closeExhausted
         ) {
           await coverage.closeExhausted();

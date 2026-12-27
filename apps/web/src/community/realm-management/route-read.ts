@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
-import type { ReadCredentialMode } from '../../kernel/credential';
+import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { CommunityRoutePage } from '../current-route-page';
 import { addressedRealmQuery, realmPageQuery, type LocatedRealmResult } from '../realm-queries';

@@ -18,7 +18,7 @@ export async function observeGrants(f: ImportIdentity, accountId: string) {
   const seen = new Set<string>();
   const result: { resource: { route: number; id: string }; actions: string[] }[] = [];
   for (const locator of identitySupport(f).grantLocators) {
-    if (locator.subject?.kind !== 'account' || locator.subject.id !== accountId) continue;
+    if (locator.subject.kind !== 'account' || locator.subject.id !== accountId) continue;
     for (const action of locator.actions) {
       const key = JSON.stringify([locator.resource, action, locator.valid]);
       if (seen.has(key)) continue;

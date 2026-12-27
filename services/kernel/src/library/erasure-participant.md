@@ -1,7 +1,7 @@
 # Library terminal participant boundary
 
-[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/README.md#erasure-consumers)
-and the [Library retention inventory](README.md#retention-inventory) own policy. This contract describes the
+[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/erasure-contract.md#erasure-consumers)
+and the [Library retention inventory](retention-inventory.md#retention-inventory) own policy. This contract describes the
 implemented registration and its deliberately incomplete proof. Whole-graph cleanup remains a launch gate.
 
 The default `libraryWorkModule` installs `library_account_erasure` through `context.addEffects`. The real
@@ -20,6 +20,21 @@ This adds no claim about the independent shared custody gaps below.
 The appended `geo_subscription` fact phase removes saved areas and radius centers by the owner key. The terminal
 Access fence prevents new native subscription commands after account deletion. The phase receipt and outbox event
 record only the counts and last opaque subscription ID used as a cursor.
+
+## Members preparation
+
+Both modes use the same [A5 phases](erasure-owned-graph.ts) and [native probe](erasure-probe.sql).
+Neither filters by mode, state, seal or lease. Delete [results](erasure-owned-members-preparation-result.sql)
+by the preparing owner's route and account even when the original or terminal Subject lives elsewhere.
+Remove [headers](erasure-owned-members-preparation.sql) only after their last child and
+[owner control](erasure-owned-members-preparation-owner.sql) after the last header. These phases remove
+the ordered keys, witnesses, request binding, watermark, frontier, reader and claim with their native rows.
+They preserve the existing child-first order and numeric checkpoints.
+
+The [ordered sweep](retention-inventory.md#ordered-preparation-expiry) owns idle work only while the account
+is active. Terminal deletion waits for any held account share and prevents a new cleanup transaction.
+Queued SDK copies remain a separate shared-history obligation. Local ordered disposal cannot establish
+shared completion or authorize a participant ACK.
 
 ## Current outcome
 
@@ -166,6 +181,6 @@ that never reached ready and remains independent of Commerce financial retention
 The original closed History receiving families and their proofs are unchanged. These live-copy dispositions do
 not certify old unknown copies, original outbox/record/SDK custody, six-driver identity effect coverage, public
 retention authority, final maintenance/root or all-copy closure. The participant remains pending for its actual
-remaining gaps above. The [Library identity retirement dependency](README.md#native-identity-participant-prerequisites)
+remaining gaps above. The [Library identity retirement dependency](identity.md#native-identity-participant-prerequisites)
 retains the real unavailable page/false verifier and exhaustive same-home seal obligations; it is not replaced by
 this protocol. Normal source implementation and typing are separate from deferred native/physical/privacy proof.

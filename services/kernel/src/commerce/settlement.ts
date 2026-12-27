@@ -160,34 +160,21 @@ export function assertCheckoutEvidence(snapshot: CheckoutSnapshot, requirePaymen
 
 export type PaidDisposition = 'confirmed' | 'refund' | 'dispute';
 
-/** Decide from the current provider snapshot without performing effects or mutating the input. */
-export function decideCheckout(
-  state: SettlementState,
-  snapshot: CheckoutSnapshot,
-  precedence: 'legacy-time' | 'admitted-revision' = 'legacy-time',
-): CheckoutDecision {
-  return decideCheckoutWithPaidDisposition(state, snapshot, precedence).decision;
+/** The caller fences the admitted revision. Provider observation times are evidence only. */
+export function decideCheckout(state: SettlementState, snapshot: CheckoutSnapshot): CheckoutDecision {
+  return decideCheckoutWithPaidDisposition(state, snapshot).decision;
 }
 
 /** Payment evidence is independent of whether the current buyer or product permits a grant. */
 export function decideCheckoutWithPaidDisposition(
   state: SettlementState,
   snapshot: CheckoutSnapshot,
-  precedence: 'legacy-time' | 'admitted-revision' = 'legacy-time',
 ): { decision: CheckoutDecision; paidDisposition: PaidDisposition | null } {
   assertTransactionBound(snapshot.transactions);
   if (snapshot.sessionId !== state.order.checkoutSessionId) {
     throw new CheckoutMismatchError('Checkout Session differs from the recorded session');
   }
   const newTransactions = newMovements(state, snapshot.transactions);
-  if (
-    precedence === 'legacy-time' &&
-    state.order.observedAt !== null &&
-    Date.parse(snapshot.observedAt) < Date.parse(state.order.observedAt)
-  ) {
-    return { decision: { changed: false }, paidDisposition: null };
-  }
-
   const { order } = state;
   const exactOrder =
     snapshot.paymentStatus !== 'no_payment_required' &&

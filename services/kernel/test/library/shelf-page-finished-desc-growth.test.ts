@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { expect, test } from 'bun:test';
 import { createShelfFinishedDescReader } from '../../src/library/shelf-page-finished-desc.ts';
 import type { ShelfQuery, ShelfSeek } from '../../src/library/shelf-contract.ts';
@@ -61,9 +62,9 @@ test('fixed date reader stays bounded as private populations grow', async () => 
                 // Independent axes: matching private population, then foreign-owner and rejected state/type rows.
                 await database.admin.query(
                   `INSERT INTO library.entry
-                  (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,
+                  (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,
                    type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-                  SELECT $1, CASE WHEN bucket=1 OR (bucket=2 AND $10::boolean) THEN $3::uuid ELSE $2::uuid END, subject,
+                  SELECT ${storedProfilePinSql},$1, CASE WHEN bucket=1 OR (bucket=2 AND $10::boolean) THEN $3::uuid ELSE $2::uuid END, subject,
                     CASE WHEN bucket=2 THEN 'dropped' WHEN n%2=0 THEN 'planned' ELSE 'completed' END, 1,
                     '2026-10-20', '2026-10-21', subject, '2026-10-22',
                     CASE WHEN n > $6::int*3/4 THEN NULL ELSE '2026-10-27'::timestamptz + (n/128)*interval '1 microsecond' END,

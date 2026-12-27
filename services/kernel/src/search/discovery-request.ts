@@ -10,7 +10,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 import type { CollectionDirectorySelection, DiscoveryOwnerRegistry, DiscoveryRegistry } from './discovery.ts';
-import type { DiscoveryRequest } from './discovery-api.ts';
+import type { DiscoveryReadContext, DiscoveryRequest } from './discovery-api.ts';
+import { bookShelfFacet } from './book-filter-predicate.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
 import { CREDIT_SEARCH_LIMITS } from './credit-search.ts';
 import type { CreditQualifierOperand } from './credit-search-query.ts';
@@ -22,6 +23,45 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
   kindPage?: { limit: number; cursor?: string };
   kindCountLeaf?: number;
 };
+
+/** Presentation priority only. Never turn a submitted bound into a displayed quantity. */
+export function bookRangeProperties({ descriptions, properties: requested, filter }: MixedDiscoveryRequest) {
+  if (!descriptions || requested !== undefined) return;
+  const properties = new Set<string>();
+  function visit(node: DiscoveryFilterDocument) {
+    if ('and' in node) node.and.forEach(visit);
+    else if ('or' in node) node.or.forEach(visit);
+    else if ('not' in node) visit(node.not);
+    else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
+  }
+  if (filter !== undefined) visit(parseDiscoveryFilter(filter));
+  return [...properties];
+}
+
+/** Scope lives on the admitted reader, outside the retained engine filter. */
+export function bookShelfSelection(
+  request: MixedDiscoveryRequest,
+  context: Pick<DiscoveryReadContext, 'feedWindow' | 'publishedHomeOrder' | 'feedIntroductions' | 'bookStockRank'>,
+  admittedFilter: DiscoveryFilterDocument | undefined,
+) {
+  if (
+    request.representation !== 'discovery-v1' ||
+    request.filter === undefined ||
+    request.text !== undefined ||
+    request.textField !== undefined ||
+    request.creditQualifiers !== undefined ||
+    request.kindCountLeaf !== undefined ||
+    request.realmId !== undefined ||
+    request.collectionDirectory !== undefined ||
+    (request.sort !== undefined && request.sort !== 'name') ||
+    context.feedWindow ||
+    context.publishedHomeOrder ||
+    context.feedIntroductions ||
+    context.bookStockRank
+  )
+    return;
+  return bookShelfFacet(admittedFilter);
+}
 
 /** The independent view covers only the positive Book filter defined by Semantic Source. */
 export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
@@ -202,6 +242,7 @@ export function admitDiscoveryRequest(
   request: MixedDiscoveryRequest,
   registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
   release: FilterRelease,
+  outsideFocus = false,
 ) {
   if (request.representation !== 'discovery-v1') invalid('/representation');
   if (request.kindCursor !== undefined) invalid('/kindCursor');
@@ -276,6 +317,13 @@ export function admitDiscoveryRequest(
   if (sort === 'relevance' && !text) unsupported('/sort');
   if ((text || filter) && !(text && positiveText(text)) && !(filter && positiveDiscoveryFilter(filter)))
     unsupported(text ? '/text' : '/filter');
+  // A signed Home position partitions an already admitted population using
+  // the same positive expression on both sides. No caller supplies a negation.
+  if (outsideFocus) {
+    if (!text || !positiveText(text) || sort !== 'id' || request.textField || typeof request.text === 'string')
+      invalid('/text');
+    text = admitText({ kind: 'not', child: text });
+  }
   const limit = validateSearchLimit(request.limit);
   let countFilter = filter;
   if (request.kindCountLeaf !== undefined) {
@@ -290,7 +338,7 @@ export function admitDiscoveryRequest(
   // identity belongs in the authenticated payload so changes restart instead of becoming a static MAC error.
   const bindingRequest = {
     representation: 'discovery-v1',
-    text: request.text === undefined ? null : bindTextOperand(request.text),
+    text: outsideFocus ? text : request.text === undefined ? null : bindTextOperand(request.text),
     filter: filter ?? null,
     sort,
     limit,

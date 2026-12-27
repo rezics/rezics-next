@@ -6,7 +6,7 @@ mod custody;
 use custody::{Profile, Recipient, Session};
 use serde::Deserialize;
 use serde_json::json;
-use totp_rs::{Algorithm, Secret, TOTP};
+use totp_rs::{Algorithm, Builder, Secret};
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -19,8 +19,12 @@ type Sensitive = Zeroizing<String>;
     rename_all_fields = "camelCase"
 )]
 enum Request {
+    Managed {
+        owner: Recipient,
+        content: Sensitive,
+        authority: Sensitive,
+    },
     Create {
-        id: String,
         protection_id: String,
         password: Option<Sensitive>,
     },
@@ -156,14 +160,19 @@ fn otp(seed: &str, time_ms: u64, algorithm: &str, digits: usize, period: u64) ->
         .filter(|c| !c.is_whitespace() && *c != '-')
         .map(|c| c.to_ascii_uppercase())
         .collect::<String>();
-    let encoded = Secret::Encoded(normalized.trim_end_matches('=').to_owned());
-    let bytes = encoded.to_bytes().map_err(|_| invalid)?;
-    if bytes.is_empty() {
+    let secret = Secret::try_from_base32(normalized.trim_end_matches('=')).map_err(|_| invalid)?;
+    if secret.as_bytes().is_empty() {
         return Err(invalid);
     }
     // Imported accounts can already have seeds shorter than the RFC recommendation.
-    let token = TOTP::new_unchecked(algorithm, digits, 0, period, bytes);
-    Ok(token.generate(time_ms / 1000))
+    let token = Builder::new()
+        .with_algorithm(algorithm)
+        .with_digits(digits as u8)
+        .with_skew(0)
+        .with_step_duration(period)
+        .with_secret(secret)
+        .build_noncompliant();
+    Ok(token.generate(time_ms / 1000).to_string())
 }
 
 #[derive(Default)]
@@ -186,16 +195,35 @@ impl Vault {
         let request = Zeroizing::new(request);
         let command = serde_json::from_str(&request).map_err(|_| "Invalid vault request.")?;
         let value = match command {
-            Request::Create { id, protection_id, password } => {
+            Request::Managed {
+                owner,
+                content,
+                authority,
+            } => {
                 self.lock();
-                let (session, profile, recovery_code) = Session::create(id, protection_id, password.as_ref().map(|p| p.as_str()))?;
+                self.session = Some(Session::managed(owner, &content, &authority)?);
+                json!(null)
+            }
+            Request::Create {
+                protection_id,
+                password,
+            } => {
+                self.lock();
+                let (session, profile, recovery_code) =
+                    Session::create(protection_id, password.as_ref().map(|p| p.as_str()))?;
                 self.session = Some(session);
                 json!({ "profile": profile, "recoveryCode": recovery_code })
             }
             Request::WrapLocal { installation, key } => {
                 json!(self.active()?.wrap_local(&installation, &key)?)
             }
-            Request::OpenLocal { owner, installation, key, sealed, confirm } => {
+            Request::OpenLocal {
+                owner,
+                installation,
+                key,
+                sealed,
+                confirm,
+            } => {
                 if !confirm {
                     self.lock();
                 }
@@ -304,9 +332,13 @@ impl Vault {
                 profile,
                 password,
             } => {
-                let (wrapped, proof) = self
-                    .active()?
-                    .take_over(&context, &envelope, profile, &protection_id, &password)?;
+                let (wrapped, proof) = self.active()?.take_over(
+                    &context,
+                    &envelope,
+                    profile,
+                    &protection_id,
+                    &password,
+                )?;
                 json!({"wrappedKey":wrapped,"proof":proof})
             }
             Request::Seal {
@@ -345,7 +377,6 @@ impl Vault {
                 json!(null)
             }
             Request::Destruction => {
-                self.active()?;
                 let (public_key, code) = custody::destruction();
                 json!({ "publicKey": public_key, "code": code })
             }

@@ -17,7 +17,7 @@ journeys. One route can serve several tasks and several stories can exercise the
 | [Accounts](https://storybook.rezics.com/?path=/story/pages-account-accounts--signed-in), signed in | Personal identity, three equally styled links, organizations, then responsibilities. The phone stacks the three links before the first organization. | Personal verification, reviewing other applications and preferences compete for priority. The [story](../../apps/web/src/stories/account/account-access/accounts.stories.tsx) requires the review link. Its loading, denied and unavailable examples use another component. |
 | [Realm Settings](https://storybook.rezics.com/?path=/story/realms-readers-across-languages-settings--manager), manager | Public banner, identity, membership and seven links, then Settings, Home, reports and tools. The links wrap onto two lines on the phone. The first phone screen ends before the appearance form. | [Manager assertions](../../apps/web/src/stories/realms/readers-across-languages/readers-across-languages-settings.stories.tsx) require Settings in public navigation. A separate member case expects it hidden. The current markup already uses links. Changing ARIA roles alone would leave the same problem. |
 | [Categories](https://storybook.rezics.com/?path=/story/realms-readers-across-languages--categories), guest | Same banner and links, then Characters with one example, The fox. | [Home](../../apps/web/src/community/realm-community/feed.tsx) offers Categories after an incomplete discussion preview. [Categories](../../apps/web/src/community/realm-page.tsx) leads to Characters. Someone looking for the next discussion loses the thread list. |
-| [Tags](https://storybook.rezics.com/?path=/story/realms-readers-across-languages-tags--directory), guest fixture | Flat list with exact counts and count/name sort. The list becomes one column on the phone. | The [example data](../../apps/web/src/stories/realms/readers-across-languages/readers-across-languages-tags.stories.tsx) and [native result](../../services/kernel/src/content/README.md#realm-discussion-tags) differ in audience, completeness and count precision. |
+| [Tags](https://storybook.rezics.com/?path=/story/realms-readers-across-languages-tags--directory), guest fixture | Flat list with exact counts and count/name sort. The list becomes one column on the phone. | The [example data](../../apps/web/src/stories/realms/readers-across-languages/readers-across-languages-tags.stories.tsx) and [native result](../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags) differ in audience, completeness and count precision. |
 
 ## Outside references
 
@@ -49,11 +49,10 @@ position on that site remain unverified.
   in place. The [GOV.UK design system](https://design-system.service.gov.uk/components/tabs/) discusses
   repeated tasks and content hidden behind tabs. REZICS owns the [placement rule](../../docs/development/feature-design.md#information-placement).
 
-The earlier [20-product comparison](../../docs/research/subject-page-ia-current.md#comparative-product-evidence)
-includes Douban Books, Bangumi, Bilibili, Qidian and Goodreads. It supports short previews with routes to deeper
-material. The [community comparison](../../docs/research/community-platform-comparison-codex.md#who-manages-what)
-distinguishes local authority from site staff. These studies cover different tasks and include access limits.
-They supply no usage percentages for the proposed navigation.
+The [catalogue comparison](../../docs/research/index/credits-and-relationships.md) includes
+Douban Books, Bangumi, Bilibili, Qidian and Goodreads. It supports short previews with routes
+to deeper material. The [community cases](../../docs/research/communities/responsibilities.md)
+illustrate how a reader can reach the right moderator. Neither study measured usage frequency.
 
 ## Source precedents
 

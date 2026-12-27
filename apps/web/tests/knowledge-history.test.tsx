@@ -45,6 +45,10 @@ function comparison(left = revisionA, right = revisionB): KnowledgeHistoryCompar
   return { documentId, left: exact(left), right: exact(right) };
 }
 
+function savedTitle(id: string) {
+  return id === revisionA ? 'The last crossing' : id === revisionB ? 'A change of plan' : 'The new ending';
+}
+
 function historySelect(side: 'left' | 'right') {
   const trigger = document.querySelector<HTMLButtonElement>(
     `#knowledge-revisions [role="combobox"][id$="-history-${side}"]`,
@@ -56,10 +60,10 @@ function historySelect(side: 'left' | 'right') {
 async function chooseRevision(side: 'left' | 'right', revision: string) {
   const trigger = historySelect(side);
   const options = await selectOptions(trigger);
-  const matches = options.filter((item) => item.textContent?.trim().endsWith(revision));
+  const matches = options.filter((item) => item.textContent?.trim().startsWith(savedTitle(revision)));
   expect(matches).toHaveLength(1);
   await chooseSelect(trigger, matches[0]!.textContent!.trim());
-  expect(trigger.textContent).toContain(revision);
+  expect(trigger.textContent).toContain(savedTitle(revision));
 }
 function page(
   next: string | null = null,
@@ -71,7 +75,7 @@ function page(
       documentId,
       revisions: revisions.map((revisionId) => ({
         revisionId,
-        title: `Saved ${revisionId}`,
+        title: savedTitle(revisionId),
         language: 'en',
         licence: 'CC-BY-4.0',
         sha256: 'a'.repeat(64),
@@ -116,7 +120,7 @@ const backlinksAccess = { ...access, backlinks: 'available' as const };
 
 function savedRevisionBacklinks(revisionId: string): HTMLButtonElement {
   const row = [...document.querySelectorAll('#knowledge-revisions ol > li')].find((candidate) =>
-    candidate.textContent?.includes(`Saved ${revisionId}`),
+    candidate.textContent?.includes(savedTitle(revisionId)),
   );
   const button = [...(row?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
     (candidate) => candidate.textContent?.trim() === 'Backlinks',
@@ -206,7 +210,7 @@ test('history finds exact saved backlinks without editing the draft and browses 
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Unpublished local edit');
     await view.click(view.button('Open revision history'));
-    await view.findText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionB));
     expect({ requests, notebookCursors }).toEqual({ requests: [], notebookCursors: [] });
     await view.activate(savedRevisionBacklinks(revisionB));
     expect(requests).toEqual([]);
@@ -267,7 +271,7 @@ test('changing saved revision or account visit retires in-flight backlink result
   try {
     const view = await mounted.mount(address, ops, backlinksAccess);
     await view.click(view.button('Open revision history'));
-    await view.findText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionB));
     await view.click(savedRevisionBacklinks(revisionB));
     await view.click(view.button('Find backlinks'));
     await view.click(savedRevisionBacklinks(revisionA));
@@ -280,7 +284,7 @@ test('changing saved revision or account visit retires in-flight backlink result
     await mounted.flush();
     view.expectMissingText('Late row from the former visit');
     await view.click(view.button('Open revision history'));
-    await view.findText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionB));
     view.expectMissingText('Backlinks');
     expect(requests.map(({ revisionId }) => revisionId)).toEqual([revisionB, revisionA]);
   } finally {
@@ -320,11 +324,11 @@ test('history reads one replacing page per action, preserves sparse continuation
     await view.findText('No revisions on this page. More continues the native history reading.');
     expect(cursors).toEqual([null]);
     await view.click(view.button('More revisions'));
-    await view.findText('Revision history is unavailable.');
+    await view.findText(english.knowledge_history_page_unavailable);
     await view.click(view.button(english.knowledge_private_retry));
-    await view.findText('This history cursor has changed.');
+    await view.findText(english.knowledge_history_stale);
     expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor']);
-    await view.click(view.button('Restart history'));
+    await view.click(view.button(english.knowledge_history_restart));
     await view.findText('No saved revisions are available on this page.');
     expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor', null]);
     expect(compareCalls).toBe(0);
@@ -370,7 +374,7 @@ test('Previous rereads exact cursors, retries a failed traversal and stops at th
     }
     failPrevious = true;
     await view.click(view.button('Previous revisions'));
-    await view.findText('Revision history is unavailable.');
+    await view.findText(english.knowledge_history_page_unavailable);
     view.expectMissingText('Page 22');
     await view.click(view.button(english.knowledge_private_retry));
     await view.findText('Page 21');
@@ -387,7 +391,7 @@ test('Previous rereads exact cursors, retries a failed traversal and stops at th
     const reads = cursors.length;
     await view.click(view.button('Previous revisions'));
     expect(cursors).toHaveLength(reads);
-    await view.click(view.button('Restart history'));
+    await view.click(view.button(english.knowledge_history_restart));
     await view.findText('Page 0');
     expect(cursors.at(-1)).toBe(null);
     expect(view.button('Previous revisions').disabled).toBe(true);
@@ -432,7 +436,7 @@ test('comparison jumps use only the disclosed pair and distinguish shifts, rever
     const draft = await view.findInput('Document title');
     await view.setInput(draft, 'Retained while comparing');
     await view.click(view.button(english.knowledge_history_open));
-    await view.findText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionB));
     await chooseRevision('left', revisionA);
     await chooseRevision('right', revisionB);
     await view.activate(view.button(english.knowledge_history_compare));
@@ -548,14 +552,15 @@ test('exact comparison return retains the draft and publication selection; uncer
     await view.click(view.button('Save revision'));
     await view.findText(english.knowledge_private_save_unconfirmed);
     await view.click(view.button('Open revision history'));
-    await view.findText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionB));
     await chooseRevision('left', revisionB);
     await view.click(view.button('More revisions'));
-    await view.findText(`Saved ${revisionA}`);
-    view.expectMissingText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionA));
+    expect(historySelect('left').textContent).toContain(savedTitle(revisionB));
+    expect(document.querySelector('#knowledge-revisions ol')?.textContent).not.toContain(savedTitle(revisionB));
     await chooseRevision('right', revisionA);
     await view.click(view.button('Compare selected revisions'));
-    await view.findText('Revision history is unavailable.');
+    await view.findText(english.knowledge_history_compare_unavailable);
     await view.click(view.button('Retry this exact comparison'));
     await view.findText(`Exact saved ${revisionB}`);
     const expectedPair = {
@@ -566,11 +571,11 @@ test('exact comparison return retains the draft and publication selection; uncer
     expect(pairs).toEqual([expectedPair, expectedPair]);
     await view.activate(view.button('Back to revisions'));
     expect(view.activeElement()).toBe(view.button('Compare selected revisions'));
-    expect(historySelect('right').textContent).toContain(revisionA);
+    expect(historySelect('right').textContent).toContain(savedTitle(revisionA));
     expect(cursors).toEqual([null, 'exact +/= older']);
     await view.click(view.button('Previous revisions'));
-    await view.findText(`Saved ${revisionB}`);
-    expect(historySelect('left').textContent).toContain(revisionB);
+    await view.findText(savedTitle(revisionB));
+    expect(historySelect('left').textContent).toContain(savedTitle(revisionB));
     expect(cursors).toEqual([null, 'exact +/= older', null]);
     await view.activate(view.button('Return to draft'));
     expect(view.activeElement()).toBe(view.button('Open revision history'));
@@ -584,8 +589,8 @@ test('exact comparison return retains the draft and publication selection; uncer
     expect(publicationCalls).toBe(0);
     expect(JSON.stringify(mount.cachedValues())).not.toContain('Exact saved');
     await view.click(view.button('Open revision history'));
-    await view.findText(`Saved ${revisionB}`);
-    expect(historySelect('left').textContent).not.toContain(revisionB);
+    await view.findText(savedTitle(revisionB));
+    expect(historySelect('left').textContent).not.toContain(savedTitle(revisionB));
     expect(view.button('Previous revisions').disabled).toBe(true);
     expect(view.button('Compare selected revisions').disabled).toBe(true);
   } finally {
@@ -633,10 +638,10 @@ test('only current keyboard actions request focus; pointer, focus, key movement 
       if (movement === 'none') expect(view.activeElement()).toBe(view.historyHeading());
       else expect(view.activeElement()).toBe(stayed);
       if (movement === 'departure') {
-        view.expectMissingText(`Saved ${revisionC}`);
+        view.expectMissingText(savedTitle(revisionC));
         reads.at(-1)!.resolve(page());
         await mount.flush();
-        await view.findText(`Saved ${revisionB}`);
+        await view.findText(savedTitle(revisionB));
       }
       await view.activate(view.button('Return to draft'));
     }
@@ -716,7 +721,7 @@ test('retirement discards late history and pair bodies, callbacks and focus work
     );
     latePage.resolve(page(null, [revisionC]));
     await mount.flush();
-    view.expectMissingText(`Saved ${revisionC}`);
+    view.expectMissingText(savedTitle(revisionC));
     await mount.replace(address, first);
     latePage.resolve(page());
     // Use a fresh source for the comparison lifetime, then replace that source before its response arrives.
@@ -724,7 +729,7 @@ test('retirement discards late history and pair bodies, callbacks and focus work
     await mount.replace(address, source);
     await view.findInput('Document title');
     await view.click(view.button('Open revision history'));
-    await view.findText(`Saved ${revisionB}`);
+    await view.findText(savedTitle(revisionB));
     await chooseRevision('left', revisionA);
     await chooseRevision('right', revisionB);
     await view.activate(view.button('Compare selected revisions'));

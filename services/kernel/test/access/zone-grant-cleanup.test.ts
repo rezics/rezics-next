@@ -134,7 +134,7 @@ async function withZonePage(
   return (
     await runCommand(
       f.db.pool,
-      { partition: partitionOf(route), deadline: Date.now() + 30_000, clock: f.clock },
+      { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 30_000, clock: f.clock },
       async (tx) => {
         const head = await lockZoneHead(tx, route, zoneId);
         if (!head) throw new Error('Fixture Zone disappeared');
@@ -159,7 +159,7 @@ async function rollbackZonePage(
   await expect(
     runCommand(
       f.db.pool,
-      { partition: partitionOf(route), deadline: Date.now() + 30_000, clock: f.clock },
+      { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 30_000, clock: f.clock },
       async (tx) => {
         const head = await lockZoneHead(tx, route, zoneId);
         if (!head) throw new Error('Fixture Zone disappeared');
@@ -190,8 +190,7 @@ async function addActionGrant(
   const route = routeOf(zoneId)!;
   return commands.create(context, {
     resource: { route, id: zoneId },
-    subjectId: accountId,
-    subjectRole: '',
+    subject: { kind: 'account', id: accountId },
     actions,
     valid: '(,)',
     key: Bun.randomUUIDv7(),

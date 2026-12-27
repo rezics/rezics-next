@@ -250,10 +250,11 @@ export function createPayouts({ pool, clock }: { pool: Pool; clock?: (() => Date
       return await runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: order.creatorAccountId },
           partition: partitionOf(route),
           clock,
           receipt: {
-            actorAccountId: order.creatorAccountId,
             kind: 'commerce.royalty.record',
             key: requestKey(key),
             digest: digest({ orderId, transactionIds: ids }),

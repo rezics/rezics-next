@@ -11,6 +11,7 @@ import { useCallback, useEffect, useId } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
 import type { DesktopApi } from '../shared/desktop';
 import { LocalGameForm } from './local-game-settings';
+import { ModProfiles, LocalGameSetup } from './thunderstore';
 
 type PanelProps = {
   api: Pick<
@@ -22,6 +23,7 @@ type PanelProps = {
     | 'onInstalledChanged'
     | 'pickPath'
     | 'openInstanceFolder'
+    | 'searchInstallGames'
     | 'searchInstallPlatforms'
   >;
   instance: Instance;
@@ -207,10 +209,12 @@ export const localGameFrontend = {
   manifest: localGamePlugin,
   panels: {
     overview: { label: 'Overview', Component: LocalGameOverview },
+    thunderstore: { label: 'Mod profiles', Component: ModProfiles },
     settings: { label: 'Settings', Component: LocalGameSettingsPanel },
   },
   instance: {
     Icon: Gamepad2,
+    LaunchSetup: LocalGameSetup,
     canLaunch: () => true,
     metadata: () => ['Local game'],
   },

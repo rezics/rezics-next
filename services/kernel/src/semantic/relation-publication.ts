@@ -64,11 +64,10 @@ type RelationOriginInput = RelationOrigin & {
   })[];
 };
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
-const relationWithdrawalBasis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-semantic-relation-withdrawal',
-  requestedBy: null,
-};
+const relationWithdrawalIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-semantic-relation-withdrawal', requestedBy: null },
+} as const;
 export type RelationPublicationSource = RelationOrigin & {
   changes: RelationRepairChange[];
   needsPayloads?: true;
@@ -163,7 +162,7 @@ async function withdrawRelationPublicationMembers(
   const partition = partitionOf(keys[0]!.route);
   if (keys.some(({ route }) => partitionOf(route) !== partition))
     throw new TypeError('Relation withdrawal requires one receiving home');
-  return runCommand(pool, { partition, basis: relationWithdrawalBasis }, async (tx, { transactionId }) => {
+  return runCommand(pool, { partition, ...relationWithdrawalIdentity }, async (tx, { transactionId }) => {
     const states = await readRelationPublicationSources(tx, source, [candidate]);
     if (states[0]?.state !== 'withdrawn') return noEffect(false);
     await recordSemanticSourceCommit(tx, transactionId);
@@ -406,7 +405,7 @@ async function stepRelationWithdrawal(
 ) {
   const expected = work.withdrawal as RelationWithdrawal | null;
   async function save(next: RelationWithdrawal | null, completed: string | null, receipt: WithdrawalReceipt | null) {
-    const result = await runCommand(pool, { partition: attempt.partition }, async (tx) => {
+    const result = await runCommand(pool, { maintenance: true, partition: attempt.partition }, async (tx) => {
       const saved = await checkpointWithdrawal.run(tx, {
         ...attemptInput(attempt),
         phase: work.phase,
@@ -510,7 +509,7 @@ export async function prepareRelationPublication(pool: Pool, envelope: Envelope,
   if (!prepared) return null;
   const { attempt, ranges } = prepared;
   if (ranges.length) {
-    await runCommand(pool, { partition: attempt.partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: attempt.partition }, async (tx) => {
       if (!(await planRelationPublication(tx, attempt, ranges))) return noEffect(false);
       return { value: true, events: [publicationProgress(attempt)] };
     });
@@ -543,7 +542,7 @@ export async function stepRelationPublication(
   };
   const commit = async (write: (tx: CommandTransaction) => Promise<boolean>) =>
     (
-      await runCommand(pool, { partition: attempt.partition }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: attempt.partition }, async (tx) => {
         if (!(await write(tx))) return noEffect(false);
         return { value: true, events: [publicationProgress(attempt)] };
       })
@@ -705,7 +704,7 @@ export async function deliverRelationPublicationPage(
   const publication = { id: attempt.id, generation: attempt.generation };
   const progress = publicationProgress(attempt);
   const ranges = delivery.ranges as ReceiverRange[];
-  const received = await runCommand(pool, { partition: receiverPartition }, async (tx) => {
+  const received = await runCommand(pool, { maintenance: true, partition: receiverPartition }, async (tx) => {
     if (settle) {
       if (!(await settleRelationReceiver(tx, publication, ranges))) {
         throw new Error('The receiving scope could not settle this publication generation');
@@ -713,7 +712,7 @@ export async function deliverRelationPublicationPage(
     } else if (!(await armRelationReceiver(tx, publication, ranges))) return noEffect(false);
     return { value: true, events: [progress] };
   });
-  const source = await runCommand(pool, { partition: attempt.partition }, async (tx) => {
+  const source = await runCommand(pool, { maintenance: true, partition: attempt.partition }, async (tx) => {
     if (!received.value) {
       if (!(await advanceRelationPublication(tx, attempt, 'retiring'))) return noEffect('stale' as const);
       return { value: 'refused' as const, events: [progress] };

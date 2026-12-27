@@ -5,7 +5,7 @@ import { BuyerHistoryVisit } from './checkout/buyer-history-visit';
 import { checkoutCurrentVisit } from './session/index';
 import { createRouter } from '@tanstack/react-router';
 import { parseSearch, stringifySearch } from './router-search';
-import { anonymousReadMode } from './kernel/credential';
+import { anonymousReadMode } from './reader/lifetime/contract';
 import { rememberPrivateReaderDocument } from './moderation/private-reader-navigation';
 import { createDefaultReaderQueryClient } from './shell/default-reader';
 import { createReadingHistory } from './shell/reading-history';

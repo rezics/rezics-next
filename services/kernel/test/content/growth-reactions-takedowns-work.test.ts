@@ -789,9 +789,10 @@ async function liftOne(input: Awaited<ReturnType<typeof makeTakedownTarget>>): P
   const outcome = await runCommand(
     fixture.db.pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: fixture.accountId },
       partition: partitionOf(routeOf(input.target.id)!),
       receipt: {
-        actorAccountId: fixture.accountId,
         kind: 'content.fixture.lift-takedown',
         key: crypto.randomUUID(),
         digest: new Uint8Array(32),

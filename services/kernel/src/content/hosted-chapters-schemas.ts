@@ -101,14 +101,16 @@ export const HostedMoveDraftPointSchema = t.Object(
   },
   closed,
 );
+const directSelection = {
+  expectedRevisionId: HostedIdSchema,
+  expectedPublicationId: nullableId,
+  occurrenceIds: t.Array(HostedIdSchema, { maxItems: HOSTED_PLACEMENT_LIMIT, uniqueItems: true }),
+};
 export const HostedPublishSchema = t.Object(
-  {
-    expectedRevisionId: HostedIdSchema,
-    expectedPublicationId: nullableId,
-    occurrenceIds: t.Array(HostedIdSchema, { maxItems: HOSTED_PLACEMENT_LIMIT, uniqueItems: true }),
-  },
+  { gamebookEntryId: t.Optional(HostedIdSchema), ...directSelection },
   closed,
 );
+export const HostedGamebookReviewSchema = t.Object({ gamebookEntryId: HostedIdSchema, ...directSelection }, closed);
 /** Point commands carry one exact source selection and name only public-version anchors. */
 export const HostedPublishChapterSchema = t.Object(
   {
@@ -141,7 +143,26 @@ const revision = {
   kind: t.Union([t.Literal('structure'), t.Literal('publication')]),
   sourceRevisionId: nullableId,
 };
-export const HostedRevisionSchema = t.Object({ ...revision, title: t.Optional(t.String({ maxLength: 512 })) }, closed);
+export const HostedRevisionSchema = t.Object(
+  { ...revision, title: t.Optional(t.String({ maxLength: 512 })), gamebookEntryId: t.Optional(HostedIdSchema) },
+  closed,
+);
+export const HostedCatalogueDescriptionSchema = t.Object(
+  {
+    ...HostedRevisionSchema.properties,
+    estimates: t.Optional(
+      t.Object(
+        {
+          chapterCount: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+          characterCount: t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+          wordCount: t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+        },
+        closed,
+      ),
+    ),
+  },
+  closed,
+);
 const occurrence = t.Union([
   t.Object(
     { ...address, kind: t.Union([t.Literal('part'), t.Literal('chapter')]), availability: t.Literal('unavailable') },
@@ -216,7 +237,10 @@ const paging = {
 };
 export const HostedSelectionSchema = t.Object(selection, closed);
 /** The point GET alone may opt into the current published opening label. */
-export const HostedCatalogueQuerySchema = t.Object({ ...selection, includeTitle: t.Optional(t.Literal('1')) }, closed);
+export const HostedCatalogueQuerySchema = t.Object(
+  { ...selection, includeTitle: t.Optional(t.Literal('1')), includeEstimates: t.Optional(t.Literal('1')) },
+  closed,
+);
 /** Outline has no parent or navigation origin and reuses the bounded page wire. */
 export const HostedOutlineQuerySchema = t.Object(paging, closed);
 export const HostedChildrenQuerySchema = t.Object({ ...paging, parentId: t.Optional(HostedIdSchema) }, closed);
@@ -256,8 +280,10 @@ const ownerEntry = t.Union([
       ...ownerAddress,
       threadId: t.Null(),
       documentRevisionId: HostedIdSchema,
+      publishedRevisionId: t.Optional(HostedIdSchema),
+      openingChanged: t.Optional(t.Boolean()),
       visibility: t.Union([t.Literal('draft'), t.Literal('published')]),
-      title,
+      title: t.Union([title, t.Literal('')]),
     },
     closed,
   ),

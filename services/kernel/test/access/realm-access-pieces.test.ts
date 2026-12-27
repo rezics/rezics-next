@@ -135,6 +135,7 @@ async function execute<T>(
     {
       partition: partitionOf(resource.route),
       deadline: Date.now() + 10_000,
+      maintenance: true,
       ...(options.clock ? { clock: options.clock } : {}),
       ...(authorization ? { authorization } : {}),
     },

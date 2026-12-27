@@ -1,3 +1,5 @@
+import type { KernelClient } from '@rezics/client';
+import type { SubjectPageData } from './page-model';
 import { capturePageRead, admitPageRead } from './page-read-failure';
 import { queryOptions } from '@tanstack/react-query';
 import {
@@ -54,6 +56,7 @@ import { includeReleasedWorkCatalogue } from './subject-page-composition';
 import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 import { subjectViewPaths, subjectUrlForView } from '../../subject/subject-href';
 import { subjectPageType } from './subject-page-summary';
+import { subjectTabs } from './views';
 
 export const subjectKernelClient = createServerOnlyFn(
   async (
@@ -123,6 +126,38 @@ export const subjectVerification = createServerOnlyFn(async () => {
       'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
   };
 });
+
+async function softwareCurrentForPage(
+  client: KernelClient,
+  page: SubjectPageData,
+  locale: string,
+  authorization: string | undefined,
+  signal: AbortSignal,
+) {
+  const catalogue = page.catalogue;
+  if (
+    page.account ||
+    catalogue?.state !== 'released' ||
+    catalogue.type !== softwareApplicationType ||
+    !catalogue.definitions
+  )
+    return;
+  const definitions = catalogue.definitions;
+  const read = subjectBody(page);
+  if (!read || read.subject.type !== softwareApplicationType) return;
+  return readWithin(
+    (currentSignal) =>
+      readSoftwareCurrentRelease(client, composedSubjectRead(read), definitions, locale, {
+        ...(authorization ? { headers: { authorization } } : {}),
+        signal: currentSignal,
+      }),
+    signal,
+    3_000,
+  ).catch(() => {
+    assertSubjectPageReadActive(signal);
+    return { state: 'unavailable' as const };
+  });
+}
 
 const readSubjectPage = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
@@ -200,29 +235,10 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
           data.realm === undefined && authorization === undefined && cardLocale !== undefined
             ? projectShareCardPage(enriched, { id: data.id, locale: cardLocale })
             : undefined;
-        const software =
-          enriched.kind === 'page' &&
-          !enriched.page.account &&
-          (data.view === undefined || data.view === 'overview') &&
-          subject?.subject.type === softwareApplicationType
-            ? subjectBody(enriched.page)
-            : undefined;
-        const softwareDefinitions = enriched.kind === 'page' ? enriched.page.catalogue?.definitions : undefined;
         const [composed, softwareCurrent] = await Promise.all([
           withComposedCommunity(client, enriched, signal),
-          software && softwareDefinitions
-            ? readWithin(
-                (currentSignal) =>
-                  readSoftwareCurrentRelease(client, composedSubjectRead(software), softwareDefinitions, data.locale, {
-                    ...(authorization ? { headers: { authorization } } : {}),
-                    signal: currentSignal,
-                  }),
-                signal,
-                3_000,
-              ).catch(() => {
-                assertSubjectPageReadActive(signal);
-                return { state: 'unavailable' as const };
-              })
+          enriched.kind === 'page' && (data.view === undefined || data.view === 'overview')
+            ? softwareCurrentForPage(client, enriched.page, data.locale, authorization, signal)
             : undefined,
         ]);
         if (softwareCurrent && composed.kind === 'page') composed.page.softwareCurrent = softwareCurrent;
@@ -333,6 +349,8 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       );
       assertSubjectPageReadActive(signal);
       const cardLocale = locales.find((locale) => locale === data.locale);
+      // A citation query belongs to the original Subject even when its title changes.
+      const exactReviews = data.reviewPlace && data.reviewQuery?.ratingQuestionId;
       const visitSlug = data.visitSlug;
       const observed =
         visitSlug !== undefined && cardLocale !== undefined
@@ -369,6 +387,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
           canonical = fallback.value;
         }
         assertSubjectPageReadActive(signal);
+        if (exactReviews && canonical.id !== data.id) throw notFound();
         if (canonical.id !== data.id || canonical.slug !== visitSlug || canonical.href.includes('/@'))
           return {
             kind: 'redirect' as const,
@@ -400,6 +419,14 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         },
       );
       assertSubjectPageReadActive(signal);
+      if (
+        exactReviews &&
+        (loaded.kind !== 'page' ||
+          loaded.page.subject !== data.id ||
+          loaded.overview.subject !== data.id ||
+          !subjectTabs(loaded.overview).some((tab) => tab.view === 'reviews'))
+      )
+        throw notFound();
       if (loaded.kind !== 'page') return { ...loaded, visit };
       const cataloguePage = await includeReleasedWorkCatalogue(
         client,
@@ -444,13 +471,14 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       overview.requestedReader = data.reader;
       page.requestedBoard = data.board;
       overview.requestedBoard = data.board;
-      const result = await withComposedCommunity(
+      const community = withComposedCommunity(
         client,
         { kind: 'page', page },
         signal,
         data.reviewPlace
           ? {
               place: data.reviewPlace,
+              ...(data.reader && subjectPageType(overview) === 'bf:Instance' ? { editionId: data.id } : {}),
               cursor: data.cursor,
               node: data.node,
               sort: data.sort,
@@ -459,8 +487,13 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
             }
           : undefined,
       );
+      const [result, softwareCurrent] = await Promise.all([
+        community,
+        data.view === 'releases' ? softwareCurrentForPage(client, page, data.locale, authorization, signal) : undefined,
+      ]);
       assertSubjectPageReadActive(signal);
       if (result.kind !== 'page') return result;
+      if (softwareCurrent) result.page.softwareCurrent = softwareCurrent;
       const bookFrame =
         preparedOverview?.overviewTypeFrame !== undefined && subjectPageType(loaded.overview) === 'schema:Book'
           ? (await import('../../subject/definitions')).displayTypeFrame(
@@ -745,7 +778,7 @@ const readSubjectOwnReaction = createServerFn({ method: 'GET', strict: false })
     );
   });
 
-const readSubjectRatings = createServerFn({ method: 'GET', strict: false })
+export const readSubjectRatings = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
     const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
     if (

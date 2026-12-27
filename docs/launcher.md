@@ -12,13 +12,15 @@ An unfamiliar game can gain support through the [extension marketplace](launcher
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.
 
-Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
+Launcher can export completed process periods for [REZICS Footprints](library/footprint.md#local-game-capture).
 
 Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.
 To start an installation from Steam, [review a shortcut](launcher/steam-shortcuts.md) for one Steam account.
-For a BepInEx game, [prepare a Thunderstore profile](launcher/thunderstore.md) from local archives and
-check the exact dependencies and file destinations. The profile stays separate from the game folder.
-Extension authors can also [supply a WebAssembly command or loader](launcher/extension-sdk.md#webassembly-providers).
+For a Windows Unity game, [create or import a Thunderstore profile](launcher/thunderstore.md) in
+**Mod profiles**. [Collect missing ZIPs](launcher/manual-mods.md), review the exact dependencies and
+choose the BepInEx setup for Play. Switch to the original game from the same panel.
+Extension authors can [supply a WebAssembly command or loader](launcher/extension-sdk.md#webassembly-providers)
+and [inspect local diagnostics](launcher/extension-trust.md#extension-activity).
 
 ## Desktop ownership
 
@@ -28,7 +30,7 @@ and Overlay vocabulary. [Overlay](../apps/overlay/README.md) owns the native sid
 [Launcher core](../packages/launcher-core/README.md) owns local files, session identity and game adapters. Minecraft
 downloads game and runtime assets through XMCL, with an [optional mirror](launcher/minecraft.md#use-bmclapi-for-minecraft-downloads)
 for files with published checksums. It signs in through the REZICS Microsoft public application. Minecraft entitlement and profile checks precede launch. The instance owns its worlds and mods.
-Electron and the [headless command](../apps/launcher/README.md#headless-launcher-host) compose the same
+Electron and the [headless command](../apps/launcher/host.md) compose the same
 host and acquire one write lock for the local library. Headless callers can inspect or import a batch of visual
 novels, use explicit Subject IDs, and call the same typed core operations and Overlay controls from a module.
 A running desktop or terminal host accepts the local library and VN automation commands on loopback.
@@ -105,7 +107,7 @@ closure. They reject stop requests from every caller.
 Through the desktop or terminal host, the command line can start an installed game, read the live session
 and Overlay status, read filtered launch diagnostics, and stop the exact session. Overlay restart and
 shortcut changes use that session ID and the same sidecar bridge as desktop.
-[Game session commands](../apps/launcher/README.md#game-sessions-without-a-window)
+[Game session commands](../apps/launcher/games.md#start-and-stop-a-game)
 Quit from the tray offers to wait for a starting or running game. The player can cancel the scheduled quit
 from the tray. Once the game closes, Launcher finishes
 its launch report, automatic save backup and session recording before quitting. A quit requested while this
@@ -147,7 +149,7 @@ The Host CLI reads and edits visual novel settings in batches. Each reviewed edi
 revision and keeps the installation ID and its backups. A replay returns unchanged when the desired values
 are already saved. A conflicting edit reports the current instance and revision. The desktop refreshes
 settings after CLI changes and preserves a draft for review if the saved settings have changed.
-[Visual novel settings commands](../apps/launcher/README.md#visual-novel-settings-without-a-window)
+[Visual novel settings commands](../apps/launcher/games.md#visual-novel-settings)
 
 [Overlay](../apps/overlay) owns Windows window selection, hotkey, focus, bounds and input. There is one active
 Launcher game session. The [shared contract](../packages/launcher-contract) sends its current snapshot as a
@@ -179,7 +181,7 @@ Use **Visual novels** in the [game list](launcher/library.md) or open its collec
 accepts an existing installation, a single new title or a folder of games. A user can always pick an
 executable manually. [Inspection](launcher/visual-novel-engines.md) handles Ren'Py, KiriKiri,
 TyranoScript and NScripter layouts. Review the proposed executable and choose a dedicated save folder
-when the engine's storage cannot be verified. [Research and engine references](research/launcher-visual-novels.md)
+when the engine's storage cannot be verified. [Research and engine references](research/launcher/visual-novels.md)
 
 - Save local [catalog metadata](launcher/visual-novel-catalog.md) or explicitly look up a title on VNDB.
   A REZICS Subject link is separate. Both editions can reference the same work.
@@ -314,7 +316,7 @@ same credential and path filtering. An unreadable report leaves process diagnost
 Game Footprints contributes its opt-in and export controls to Installed and the Host CLI. Its backend records
 completed Subject-linked runs through the session observer. The CLI uses the same local settings and export
 format, and the desktop reflects CLI changes to the recording setting.
-[Footprints commands](../apps/launcher/README.md#game-footprints-without-a-window) ·
+[Footprints commands](../apps/launcher/games.md#game-footprints) ·
 [Local capture](../packages/launcher-core/src/plugins/game-footprints.ts)
 
 ## Minecraft maturity
@@ -323,7 +325,7 @@ The [Minecraft Java contract](launcher/minecraft.md) covers runtimes, installati
 modpacks and recovery. The default collection includes [instance folder import](launcher/minecraft-folder.md)
 and [account management](launcher/minecraft-accounts.md). Each instance offers [Mods](launcher/minecraft-mods.md),
 [resource and shader packs](launcher/minecraft-content.md) and [mod-specific resources](launcher/minecraft-models.md).
-The [comparison of mature launchers](research/launcher-minecraft-capabilities.md) records these separate
+The [comparison of mature launchers](research/launcher/minecraft-installation.md) records these separate
 responsibilities. The
 [public SDK](launcher/extension-sdk.md) documents the entry points external authors can use today.
 
@@ -340,7 +342,7 @@ The [GitHub Releases flow](launcher/github-releases.md) handles workbench extens
 
 ## Acceptance
 
-Use the [capability inventory](goals/launcher.capabilities.md) and [hidden Electron checks](launcher/native-checks.md)
+Use the [capability inventory](areas/launcher.capabilities.md) and [hidden Electron checks](launcher/native-checks.md)
 to reproduce current behavior. The Windows installer and real game checks have separate prerequisites.
 
 The earlier runs below document specific fixtures and releases. Use their platform, runtime and provider
@@ -349,3 +351,10 @@ boundaries when comparing them with a new build.
 - [Host, local games and saves](launcher/host-evidence.md)
 - [Catalogue, desktop, Windows and Overlay](launcher/desktop-evidence.md)
 - [Minecraft versions, packs and worlds](launcher/minecraft-evidence.md)
+
+### Recovery and reconstruction
+
+See [shared installation locks](launcher/local-game.md#shared-installations-across-launcher-profiles),
+[manual file collection](launcher/manual-mods.md), [portable mod inventories](launcher/game-profiles.md#collect-missing-files-offline)
+and [the evidence for reconstruction](research/launcher/reconstruction.md).
+The [interruption cases](areas/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.

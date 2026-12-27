@@ -197,9 +197,12 @@ test('an exemption is a first-line comment that gives its reason', () => {
 
 // Only these Semantic statements may use the first-line exemption. Removing a need for one is safe.
 const semanticExemptions = new Set([
+  'semantic/collection-changes.sql', // Bounded stamp seek across co-located homes with their loss floors.
+  'semantic/facet-contributors.sql', // One ordered active property key with its committed range revisions.
   'semantic/links-scan-read-demand.sql', // One expiring relay hint per topology home.
   'semantic/private-links.sql', // The target inverse spans indexed holder partitions.
   'semantic/private-subject-disclosure.sql', // One snapshot covers exact account and subject keys.
+  'semantic/public-filter-source-binding-replay-empty-homes.sql', // Retained home span and pinned creation receipts.
   'semantic/search-selected-rebuild.sql', // search_rebuild_one folds one fact or adoption for one subject.
   'semantic/summary-position-events.sql', // Bounded diagnostic sample without subject data.
 ]);

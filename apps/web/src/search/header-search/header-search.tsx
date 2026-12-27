@@ -40,10 +40,11 @@ import {
   searchResourceScopeAction,
   type SearchResourceScope,
 } from '../advanced-scope';
-import { withoutRetiredScopeFacets } from '../search-scope-restart';
+import { collectionBlocksApply, withoutRetiredScopeFacets } from '../search-scope-restart';
 import {
   PageFilterOutlet,
   useHeaderSearchFilterRegion,
+  useShowCommittedQuery,
   useSearchComposer,
   type HeaderSearchFilterRegion,
   type SearchEditor,
@@ -62,7 +63,7 @@ import {
   loadScopedHeaderSuggestions,
   type HeaderSuggestionLoader,
 } from './suggestions';
-import type { RecentPanel as RecentPanelView, SearchDiscovery } from '../recent-panel';
+import type { RecentPanel as RecentPanelView } from '../recent-panel';
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
@@ -76,7 +77,7 @@ import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
 import { useRetryWait } from '../../kernel/use-retry-wait';
-import { discoverySearchHref, searchFormFields } from '../search-params';
+import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../search-params';
 import { parseSearch } from '../../router-search';
 import { isGeneralSearchPath } from '../search-address';
 
@@ -193,7 +194,6 @@ export type HeaderSearchProps = {
   readSession?: () => BrowserSession;
   observeSession?: (retire: () => void) => () => void;
   history?: RecentHistory | undefined;
-  discovery?: SearchDiscovery | undefined;
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   scope?: SearchScope | undefined;
   list?: ListSearch | undefined;
@@ -254,14 +254,7 @@ type SearchChoice = { id: string; label: string; select(): void };
 
 type ViewProps = Pick<
   HeaderSearchProps,
-  | 'locale'
-  | 'fields'
-  | 'suggestionRatio'
-  | 'history'
-  | 'discovery'
-  | 'loadRealmDiscovery'
-  | 'keyboardShortcut'
-  | 'nativeEntry'
+  'locale' | 'fields' | 'suggestionRatio' | 'history' | 'loadRealmDiscovery' | 'keyboardShortcut' | 'nativeEntry'
 > & {
   id: string;
   list?: ListSearch | undefined;
@@ -348,7 +341,6 @@ export function HeaderSearchView({
   triggerRef,
   recent,
   history,
-  discovery,
   loadRealmDiscovery,
   onRecent,
   onQuery,
@@ -399,6 +391,16 @@ export function HeaderSearchView({
   const listHint = plainList && list?.scopeLabel && !list.pattern && !list.disabled ? list.label : undefined;
   const clearLabel = list?.clearLabel ?? m.header_search_clear({}, { locale: locale as never });
   const retained = headerSearchFields(fields, scope, action);
+  const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
+  // Enter can submit the retained order directly, including before the filter editor mounts.
+  const scoped = retained.some(([key]) => key === 'filter')
+    ? searchUrlIntake({}, new URLSearchParams(retained).toString())
+    : undefined;
+  const blockedOrder =
+    !!target &&
+    isGeneralSearchPath(target.pathname) &&
+    scoped?.kind === 'ready' &&
+    collectionBlocksApply(scoped.request);
   const operatorExpression =
     usesQueryTextOperators(query) && retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
   const suggestionsOpen = expanded && showSuggestions;
@@ -433,7 +435,7 @@ export function HeaderSearchView({
       disabled={
         list
           ? list.disabled || results?.readOnly || results?.invalid || (!query.trim() && !list.query)
-          : !action || !hasSearchDraft(query, scope, retained)
+          : blockedOrder || !action || !hasSearchDraft(query, scope, retained)
       }
       aria-label={
         namedSubmit && scope
@@ -484,7 +486,6 @@ export function HeaderSearchView({
                         ? m.search_suggestions_unavailable({}, messageOptions)
                         : '';
   // Plain GET forms replace an action's query string; retain its declared context as hidden controls.
-  const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   const linkProperties = (
     href: string,
     canSelect: (() => boolean) | undefined,
@@ -534,48 +535,57 @@ export function HeaderSearchView({
           {m.header_search_keyboard_help({}, messageOptions)}
         </span>
       )}
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={onOpen}
-        aria-label={triggerLabel}
-        aria-expanded={expanded}
-        aria-controls={`${id}-form`}
-        aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
-        aria-describedby={keyboardShortcut && !list && !inlineField ? `${id}-keyboard-help` : undefined}
-        title={keyboardShortcut && !inlineField ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+      <div
         className={cn(
-          'header-search-trigger ui-touch-target',
+          'header-search-entry',
           iconTrigger
-            ? buttonVariants({ variant: 'ghost', size: 'icon' })
-            : cn(
-                buttonVariants({ variant: 'outline' }),
-                '@container/search-trigger w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
-              ),
-          'transition-none',
+            ? 'contents'
+            : '@container/search-trigger grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center lg:hidden',
           (expanded || nativeEntry || inlineField) && 'hidden',
         )}
       >
-        <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        {!iconTrigger &&
-          (scope && query ? (
-            <span className="flex min-w-0 flex-1 items-center">
-              <bdi className="max-w-[70%] truncate font-medium text-foreground">{scope.name}</bdi>
-              <span className="shrink-0 whitespace-pre"> · </span>
-              <bdi className="min-w-0 truncate">{query}</bdi>
-            </span>
-          ) : (
-            <span className="truncate">{triggerLabel}</span>
-          ))}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={onOpen}
+          aria-label={iconTrigger ? triggerLabel : undefined}
+          aria-expanded={expanded}
+          aria-controls={`${id}-form`}
+          aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
+          aria-describedby={keyboardShortcut && !list && !inlineField ? `${id}-keyboard-help` : undefined}
+          title={keyboardShortcut && !inlineField ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+          className={cn(
+            'header-search-trigger ui-touch-target',
+            iconTrigger
+              ? buttonVariants({ variant: 'ghost', size: 'icon' })
+              : cn(
+                  buttonVariants({ variant: 'outline' }),
+                  'col-span-full row-start-1 grid w-full min-w-0 grid-cols-subgrid text-start text-muted-foreground',
+                ),
+            'transition-none',
+          )}
+        >
+          <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          {!iconTrigger &&
+            (scope && query ? (
+              <span className="flex min-w-0 flex-1 items-center">
+                <bdi className="max-w-[70%] shrink-0 truncate font-medium text-foreground">{scope.name}</bdi>
+                <span className="shrink-0 whitespace-pre"> · </span>
+                <bdi className="min-w-0 truncate">{query}</bdi>
+              </span>
+            ) : (
+              <span className="truncate">{triggerLabel}</span>
+            ))}
+        </button>
         {!iconTrigger && keyboardShortcut && (
           <Kbd
             aria-hidden="true"
-            className="ms-auto hidden shrink-0 text-foreground @min-[22rem]/search-trigger:inline-flex"
+            className="col-start-3 row-start-1 me-3 hidden text-foreground @min-[22rem]/search-trigger:inline-flex"
           >
             {shortcutLabel}
           </Kbd>
         )}
-      </button>
+      </div>
       <div
         className={
           editorOpen ? 'fixed inset-0 z-50 flex h-dvh justify-center bg-black/25 lg:items-start lg:p-5' : 'contents'
@@ -599,6 +609,7 @@ export function HeaderSearchView({
         >
           <form
             {...formProps}
+            onSubmit={blockedOrder ? (event) => event.preventDefault() : formProps?.onSubmit}
             ref={formRef}
             id={`${id}-form`}
             role="search"
@@ -736,6 +747,7 @@ export function HeaderSearchView({
                     [
                       keyboardShortcut && !list && !inlineField && `${id}-keyboard-help`,
                       results?.describedBy,
+                      expanded && !editorOpen && blockedOrder && `${id}-collection-order`,
                       suggestionsOpen && !operatorExpression && status && `${id}-status`,
                       showQueryLimitError && `${id}-query-limit-error`,
                       expanded && syntaxError && `${id}-syntax-error`,
@@ -805,16 +817,17 @@ export function HeaderSearchView({
                       className={cn('flex min-h-0 flex-col', modal ? 'flex-1' : 'max-h-[min(70dvh,38rem)]')}
                     >
                       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
-                        {listHint && listHint !== listName && (
-                          <span
-                            className={cn(
-                              'min-w-0 flex-1 px-2 text-sm text-muted-foreground wrap-anywhere',
-                              results ? 'basis-32' : 'basis-40',
-                            )}
-                          >
-                            {listHint}
-                          </span>
-                        )}
+                        {list?.matchControl ??
+                          (listHint && listHint !== listName && (
+                            <span
+                              className={cn(
+                                'min-w-0 flex-1 px-2 text-sm text-muted-foreground wrap-anywhere',
+                                results ? 'basis-32' : 'basis-40',
+                              )}
+                            >
+                              {listHint}
+                            </span>
+                          ))}
                         {!hideFilters && (
                           <Button
                             type="button"
@@ -910,6 +923,15 @@ export function HeaderSearchView({
                           </div>
                         )}
                       </div>
+                      {!editorOpen && blockedOrder && (
+                        <p
+                          id={`${id}-collection-order`}
+                          role="status"
+                          className="px-4 py-2 text-sm text-muted-foreground"
+                        >
+                          {m.search_collection_apply_blocked({}, messageOptions)}
+                        </p>
+                      )}
                       {results && (
                         <div tabIndex={-1} className="min-h-0 space-y-2 overflow-y-auto overscroll-contain p-3 text-sm">
                           {results.content}
@@ -944,7 +966,6 @@ export function HeaderSearchView({
                                 query={query}
                                 global={!scope}
                                 history={history}
-                                discovery={discovery}
                                 loadRealmDiscovery={loadRealmDiscovery}
                                 onSelect={onRecent}
                                 onQuery={onQuery}
@@ -1111,7 +1132,7 @@ export function HeaderSearchView({
             </InputGroup>
             {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
             {(!expanded || editorOpen) && (
-              <button type="submit" hidden tabIndex={-1} disabled={list ? list.disabled : !action}>
+              <button type="submit" hidden tabIndex={-1} disabled={list ? list.disabled : blockedOrder || !action}>
                 {m.search_submit({}, messageOptions)}
               </button>
             )}
@@ -1120,7 +1141,7 @@ export function HeaderSearchView({
             <Activity mode={editorOpen ? 'visible' : 'hidden'}>
               <div
                 data-search-advanced-fields
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:p-5"
+                className="min-h-0 min-w-0 flex-1 scroll-pb-20 overflow-y-auto overscroll-contain px-3 pt-3 lg:px-5 lg:pt-5"
               >
                 <div className="flow-root">{filters}</div>
               </div>
@@ -1129,10 +1150,21 @@ export function HeaderSearchView({
         </div>
       </div>
       <noscript>
-        <style>{'.header-search-trigger{display:none}.header-search-surface{display:block}'}</style>
+        <style>{'.header-search-entry{display:none}.header-search-surface{display:block}'}</style>
       </noscript>
     </div>
   );
+}
+
+// A list's match picker can move focus and pointer events to its popup outside the form.
+function ownsSearchTarget(form: HTMLFormElement | null, target: EventTarget | null) {
+  if (!form || !(target instanceof Node)) return false;
+  if (form.contains(target)) return true;
+  for (const trigger of form.querySelectorAll('[role="combobox"][aria-expanded="true"][aria-controls]')) {
+    const popup = form.ownerDocument.getElementById(trigger.getAttribute('aria-controls')!);
+    if ((popup?.closest('[data-slot="select-content"]') ?? popup)?.contains(target)) return true;
+  }
+  return false;
 }
 
 function HeaderSearchController({
@@ -1158,7 +1190,6 @@ function HeaderSearchController({
   presentation = 'responsive',
   nativeEntry = false,
   history,
-  discovery,
   loadRealmDiscovery,
   keyboardShortcut = false,
 }: HeaderSearchProps) {
@@ -1262,7 +1293,8 @@ function HeaderSearchController({
     ? (!requestScope || scopedPrefix) && admittedSuggestionType(suggestionFields, scopedPrefix) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
-  const showSuggestions = (!local || !!local.subjects) && !editorOpen;
+  const localAction = local?.subjects?.localAction?.(requestState.query);
+  const showSuggestions = (!local || !!local.subjects) && !localAction && !editorOpen;
   const currentPages = !local && requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
@@ -1501,9 +1533,13 @@ function HeaderSearchController({
   const close = (reason: 'escape' | 'outside', restore = false) => {
     request.current?.();
     setAlternate(undefined);
-    if (local && (reason === 'escape' || local.results)) dispatch({ type: 'sync-query', query: local.query });
+    if (local && (reason === 'escape' || local.results)) {
+      local.onCancelDraft?.();
+      dispatch({ type: 'sync-query', query: local.query });
+    }
     // A global detour must not become the next input target over a still-filtered list.
     if (list && selected === null && presetIsCurrent()) {
+      list.onCancelDraft?.();
       resetListSelection(undefined);
     }
     dispatch({ type: reason });
@@ -1640,7 +1676,7 @@ function HeaderSearchController({
   useEffect(() => {
     if (!state.expanded || editorOpen) return;
     const outside = (event: PointerEvent) => {
-      if (!form.current?.contains(event.target as Node)) closeOutside();
+      if (!ownsSearchTarget(form.current, event.target)) closeOutside();
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -1827,6 +1863,9 @@ function HeaderSearchController({
     requestScopeKey === suppliedScopeKey;
   const filterRegion = !standalone && (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
   const editingRoute = standalone && !selectedType && requestScopeKey === suppliedScopeKey;
+  useShowCommittedQuery(
+    editingRoute && presentation !== 'icon' && requestState.query === initialQuery ? initialQuery : undefined,
+  );
   const embeddedRealm = !standalone && !committed && requestScope?.kind === 'Realm' && !!region;
   const generalAction =
     draftKey !== undefined && action && isGeneralSearchPath(new URL(action, 'https://rezics.invalid').pathname)
@@ -1933,7 +1972,7 @@ function HeaderSearchController({
   if (list || local) {
     switchScope = {
       label: local
-        ? m.header_search_global({}, options)
+        ? (localAction ?? m.header_search_global({}, options))
         : m.header_search_in_scope({ scope: list!.scopeLabel ?? list!.label }, options),
       resume: Boolean(alternate && (alternate.type || alternate.query !== (alternate.global ? '' : list?.query))),
       select: local?.subjects && requestState.query.trim() ? submitList : () => switchList(local ? null : undefined),
@@ -2069,7 +2108,6 @@ function HeaderSearchController({
       nativeEntry={nativeEntry}
       keyboardShortcut={keyboardShortcut}
       history={history}
-      discovery={discovery}
       loadRealmDiscovery={loadRealmDiscovery}
       onQuery={(query) => submitQuery(query, undefined, undefined, true)}
       onRecent={(entry) => {
@@ -2268,7 +2306,7 @@ function HeaderSearchController({
           if (
             !editorOpen &&
             (!state.phoneSheet || (local && !local.subjects)) &&
-            !event.currentTarget.contains(event.relatedTarget as Node | null)
+            !ownsSearchTarget(event.currentTarget, event.relatedTarget)
           )
             close('outside');
         },

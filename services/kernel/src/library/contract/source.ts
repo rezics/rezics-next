@@ -236,6 +236,27 @@ export type CollectionSubjectMembership = MembershipResultBase &
 export type ReadRawOrdinalCollectionPrefix = CollectionSourceCall &
   Readonly<{ after: NativeOrdinalKey | null; limit: number }>;
 
+/** Only for a single complete, direct request. The digest binds cursor meaning, never authority. */
+export type CompleteCollectionPopulation = Readonly<{
+  /** Exceeded the ordinary seek. Both Search captures must use complete cross-home packets. */
+  expanded?: true;
+  subjectIds: readonly string[];
+  digest: string;
+  work: WorkReceipt;
+  revalidate(allowance: WorkAllowance): Promise<WorkReceipt>;
+}>;
+
+export type ReadCompleteCollection = Readonly<{
+  actor: LibraryActor;
+  collectionId: string;
+  deadline: number;
+  allowance: WorkAllowance;
+  /** Optional direct visitor window with one paid disclosure per occurrence. Includes EOF. */
+  visitorLimit?: number;
+  /** Ordinary raw window including EOF, before disclosure and coalescing. */
+  limit: number;
+}>;
+
 export interface CollectionSource {
   prepare(input: PrepareCollectionSource): Promise<{ source: PreparedCollectionSource; work: WorkReceipt }>;
   prefix(

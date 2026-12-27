@@ -33,12 +33,12 @@ import {
   shelfStateIntent,
   type ShelfStateIntent,
   type ShelfLabelIntent,
-  type ShelfLabelOutcome,
 } from './shelf-selection';
+import { currentShelfWorkContext } from './shelf-work-context/context';
 import { displayLibraryTitle } from './title';
 import { mutateSubjectLabelAction } from './subject-slot-actions';
 import type { LibraryLabelSummary } from './subject-labels.ts';
-import type { ShelfSearch } from './shelf-params';
+import { shelfTitleFilter, type ShelfSearch } from './shelf-params';
 import { useSession } from '../session';
 import { readShelfLabelAssignment } from './labels-actions';
 import {
@@ -46,6 +46,10 @@ import {
   executeShelfLabelRequest,
   matchesShelfLabelEntry,
   reviewShelfLabelTargets,
+  labelReviewSkip,
+  type ShelfLabelMembership,
+  type ShelfLabelResult,
+  type ShelfAssignmentRead,
   type ShelfLabelKind,
 } from './shelf-label-request';
 import {
@@ -82,6 +86,7 @@ export type ShelfRow = {
   entry: PersonalLibraryEntry;
   conflict: boolean;
   failure: ShelfFailure | null;
+  statusSaved?: boolean;
   unknownIntent?: ShelfStateIntent;
   unknownRemove?: ShelfRemoveCommand | undefined;
   unknownLabelIntent?: ShelfLabelIntent;
@@ -148,8 +153,8 @@ export function useHydrated(): boolean {
 }
 
 /**
- * The entries of one shelf, with the writes that change them. A status change keeps the entry where it is and shows
- * its new status; a conflict replaces it with the entry as it now is; a removal drops it. Each write carries the
+ * The entries of one shelf, with the writes that change them. A confirmed status change retains the entry only while
+ * it still matches the filter. A conflict stays visible for review. Each write carries the
  * revision, incarnation and idempotency key the entry holds, and takes a fresh key once it has been answered.
  */
 export function useShelfRows(
@@ -159,6 +164,7 @@ export function useShelfRows(
   originatingCurrent?: () => boolean,
   cursor: string | null = null,
   pageNumber?: number,
+  stateFilter?: string,
 ) {
   const shelfOrigin = useContext(PersonalShelfOrigin);
   const labelContext = useContext(PersonalShelfLabelSelection);
@@ -241,6 +247,7 @@ export function useShelfRows(
     new WeakMap<ShelfStateIntent, { headers: Headers; send: typeof savePersonalLibraryEntry }>(),
   );
   const [removing, setRemoving] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   const restoreIntent = useRef<{
     input: LibraryRestoreInput;
@@ -293,6 +300,7 @@ export function useShelfRows(
   const bulkOutcomesCurrent = guard(bulkOutcomesAdmitted, 'library_operation.outcomes');
   const bulkWriteCurrent = () => bulkPreviewCurrent() && bulkConfirmCurrent();
   const bulkReadResultCurrent = () => bulkReadCurrent() && bulkOutcomesCurrent();
+  const labelReadCurrent = guard(labelReadAdmitted, 'library_label.assignment_list');
   const labelCurrent = guard(labelWriteAdmitted && labelListAdmitted, 'library_label.assign', 'library_label.list');
   const labelRemoveCurrent = guard(
     labelRemoveAdmitted && labelListAdmitted && labelReadAdmitted,
@@ -301,6 +309,8 @@ export function useShelfRows(
     'library_label.assignment_list',
   );
   const labelKindCurrent = (kind: ShelfLabelKind) => (kind === 'assign' ? labelCurrent() : labelRemoveCurrent());
+  const labelCommandCurrent = (intent: ShelfLabelIntent['input']['intent']) =>
+    intent === 'restore' ? labelCurrent() && labelRemoveCurrent() : labelKindCurrent(intent);
   const removeCurrent = guard(removeAdmitted, 'library_entry.delete');
   const restoreCurrent = guard(restoreAdmitted, 'library_entry.restore');
   const latestRestoreCurrent = useRef(restoreCurrent);
@@ -389,6 +399,7 @@ export function useShelfRows(
   const previousInitial = useRef(initial);
   if (previousInitial.current !== initial) {
     previousInitial.current = initial;
+    setStatusNotice(null);
     const unresolved = currentRows.current.filter(
       (row) =>
         (!row.unknownRemove || row.unknownRemove.viewer === currentViewer) &&
@@ -487,21 +498,29 @@ export function useShelfRows(
       command = { headers: requestHeaders, send: savePersonalLibraryEntry };
       stateCommands.current.set(intent, command);
     }
-    patch(intent.subjectId, (current) => ({ ...current, unknownIntent: intent }));
+    patch(intent.subjectId, (current) => ({ ...current, statusSaved: false, unknownIntent: intent }));
     try {
       const result = await command.send({ data: intent, headers: new Headers(command.headers) });
       if (!isCurrent() || !stateCurrent()) return;
       if (result.ok && result.entry && result.entry.subjectId === intent.subjectId) {
         summaryAcknowledged?.();
         const saved = result.entry;
+        const stateLabel =
+          row.entry.stateOptions?.find((option) => option.id === saved.state)?.label.text ?? m.library_other();
+        if (stateFilter && stateFilter !== saved.state) {
+          const title = row.entry.subject
+            ? displayLibraryTitle(row.entry.subject.label, locale).text
+            : m.library_subject_unavailable();
+          setStatusNotice(m.library_shelf_status_filtered({ title, status: stateLabel }));
+          removeSelection(intent.subjectId);
+          patch(intent.subjectId, () => null);
+          return;
+        }
         patch(intent.subjectId, (current) => ({
           entry: {
             ...withoutIncarnation(current.entry),
             ...saved,
-            stateLabel:
-              current.entry.stateOptions?.find((option) => option.id === saved.state)?.label.text ??
-              current.entry.stateLabel ??
-              m.library_other(),
+            stateLabel,
             revision: saved.revision,
             ...(saved.incarnationId === undefined ? {} : { incarnationId: saved.incarnationId }),
             updatedAt: saved.updatedAt,
@@ -509,6 +528,7 @@ export function useShelfRows(
           },
           conflict: false,
           failure: null,
+          statusSaved: true,
         }));
         removeSelection(intent.subjectId);
         return;
@@ -557,6 +577,7 @@ export function useShelfRows(
   const commonStates = commonShelfStates(selectedRows.map((row) => row.entry));
   const captureTarget = (entry: PersonalLibraryEntry): ShelfLabelTarget => ({
     entry: captureShelfLabelEntry(entry),
+    context: currentShelfWorkContext(entry, locale),
     title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
     cursor,
     ...(pageNumber ? { page: pageNumber } : {}),
@@ -790,24 +811,22 @@ export function useShelfRows(
       ? reviewed
       : undefined;
   };
-  const recordLabel = (
-    operationId: string,
-    subjectId: string,
-    result: Pick<ShelfLabelOutcome, 'status' | 'reason'>,
-  ) => {
+  const recordLabel = (operationId: string, subjectId: string, result: ShelfLabelResult) => {
     if (!isCurrent() || labelOperation.current?.id !== operationId) return;
     labelWork.update((view) => ({
       ...view,
       outcomes: view.outcomes.map((outcome) =>
-        outcome.subjectId === subjectId ? { subjectId, title: outcome.title, ...result } : outcome,
+        outcome.subjectId === subjectId
+          ? { subjectId, title: outcome.title, context: outcome.context, ...result }
+          : outcome,
       ),
     }));
   };
-  const mutateLabel = async (intent: ShelfLabelIntent): Promise<Pick<ShelfLabelOutcome, 'status' | 'reason'>> => {
+  const mutateLabel = async (intent: ShelfLabelIntent): Promise<ShelfLabelResult> => {
     const operation = labelOperation.current;
     const current = () =>
       isCurrent() &&
-      labelKindCurrent(intent.input.intent === 'assign' ? 'assign' : 'unassign') &&
+      labelCommandCurrent(intent.input.intent) &&
       labelOperation.current === operation &&
       operation?.id === intent.operationId;
     if (!operation || !current()) return { status: 'not-attempted' };
@@ -817,7 +836,7 @@ export function useShelfRows(
     const retry = operation.pending === intent;
     if (operation.pending && !retry) return { status: 'not-attempted' };
     // A recovery replays the original label command, even after an entry-state refresh. It never adopts new CAS.
-    if (!retry) {
+    if (!retry && intent.input.intent !== 'restore') {
       const entry = labelCommandEntry(operation, subjectId);
       if (!entry || !matchesShelfLabelIntent(entry, intent)) return { status: 'conflicted' };
     }
@@ -850,7 +869,28 @@ export function useShelfRows(
         (intent.input.intent === 'assign' || result.assignment.id === intent.input.assignmentId)
       ) {
         settled();
-        return { status: intent.input.intent === 'assign' ? 'assigned' : 'removed' };
+        if (intent.input.intent === 'restore') return { status: 'restored' };
+        if (intent.input.intent === 'assign') return { status: 'assigned' };
+        const revision = result.restoreRevision;
+        if (!revision || !Number.isSafeInteger(revision) || revision < 1) return { status: 'removed' };
+        return {
+          status: 'removed',
+          undo: {
+            ...intent,
+            input: { ...intent.input, intent: 'restore', revision, idempotencyKey: crypto.randomUUID() },
+          },
+        };
+      }
+      if (
+        !result.ok &&
+        (result.reason === 'restore-stale' ||
+          result.reason === 'restore-expired' ||
+          result.reason === 'restore-occupied' ||
+          result.reason === 'restore-capacity')
+      ) {
+        if (retry) return { status: 'unknown' };
+        settled();
+        return { status: 'failed', reason: result.reason };
       }
       if (!result.ok && ['capacity', 'closed', 'signed-out', 'conflict'].includes(result.reason)) {
         // A refusal during recovery cannot establish what happened to the original uncertain command.
@@ -885,7 +925,7 @@ export function useShelfRows(
   const recheckLabelTargets = (targets: readonly ShelfLabelTarget[], current: () => boolean) => {
     const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
     if (!labelSelection || !viewer || !current()) return Promise.resolve(undefined);
-    const { type, state, orderBy, direction, titlePrefix } = labelSelection.address;
+    const { type, state, orderBy, direction } = labelSelection.address;
     return reviewShelfLabelTargets(targets, current, async (position) => {
       const cursor = typeof position === 'string' ? position : null;
       const numbered = typeof position === 'number' ? { page: position } : {};
@@ -893,7 +933,7 @@ export function useShelfRows(
       const search: ShelfSearch = {
         orderBy,
         direction,
-        ...(titlePrefix ? { titlePrefix } : {}),
+        ...shelfTitleFilter(labelSelection.address),
         ...(type ? { type } : {}),
         ...(state ? { state } : {}),
         ...(cursor ? { cursor } : numbered.page ? { page: String(numbered.page) } : {}),
@@ -904,6 +944,27 @@ export function useShelfRows(
         : null;
     });
   };
+  const readAssignment = async (subjectId: string, labelId: string): Promise<ShelfAssignmentRead> => {
+    if (!labelReadCurrent()) return { ok: false, reason: 'closed' };
+    try {
+      const read = await readShelfLabelAssignment({ data: { subjectId, labelId } });
+      const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
+      if (read.state === 'signed-out') return { ok: false, reason: 'signed-out' };
+      if (
+        !labelReadCurrent() ||
+        read.state !== 'loaded' ||
+        read.provenance.viewer !== viewer ||
+        read.provenance.subjectId !== subjectId ||
+        read.provenance.labelId !== labelId ||
+        (read.assignment !== null &&
+          (!read.assignment.id || !Number.isSafeInteger(read.assignment.revision) || read.assignment.revision < 1))
+      )
+        return { ok: false, reason: 'unavailable' };
+      return { ok: true, assignment: read.assignment, full: read.full };
+    } catch {
+      return { ok: false, reason: 'unavailable' };
+    }
+  };
   const reviewSelectedLabel = (kind: ShelfLabelKind = 'assign') =>
     recheckLabelTargets(currentLabelTargets(), captureLabel(kind));
 
@@ -911,9 +972,16 @@ export function useShelfRows(
     label: LibraryLabelSummary,
     kind: ShelfLabelKind = 'assign',
     reviewed?: readonly string[],
+    membership?: ShelfLabelMembership,
   ) => {
     const selectionCurrent = captureLabel(kind);
-    if (!selectionCurrent() || (labelSelection && !reviewed?.length)) return;
+    if (
+      !selectionCurrent() ||
+      (labelSelection && !reviewed?.length) ||
+      (membership && !labelReadCurrent()) ||
+      (labelSelection && kind === 'unassign' && !membership)
+    )
+      return;
     const targets = currentLabelTargets();
     const targetIds = new Set(targets.map(({ entry }) => entry.subjectId));
     if (
@@ -936,15 +1004,18 @@ export function useShelfRows(
       id: operation.id,
       kind,
       label: { id: label.id, name: label.name },
+      ...(membership ? { membership } : {}),
       targets,
     };
     const current = () =>
       labelOperation.current === operation && (labelSelection?.current() ?? true) && labelKindCurrent(kind);
     labelWork.update(() => ({
       name: request.label.name,
+      labelId: request.label.id,
       kind,
       running: true,
-      outcomes: request.targets.map(({ entry, title }) => ({
+      outcomes: request.targets.map(({ entry, title, context }) => ({
+        context,
         subjectId: entry.subjectId,
         title,
         status: 'not-attempted',
@@ -967,33 +1038,21 @@ export function useShelfRows(
           ),
         }));
       }
+      if (membership) {
+        if (!labelReadCurrent() || !current()) return;
+        chosen = chosen.filter(({ entry }) => {
+          const read = membership.get(entry.subjectId);
+          const skip = read ? labelReviewSkip(kind, read) : { status: 'invalid' as const };
+          if (skip) recordLabel(operation.id, entry.subjectId, skip);
+          return !skip;
+        });
+      }
       await executeShelfLabelRequest(
         { ...request, targets: chosen },
         {
-          isCurrent: current,
+          isCurrent: () => current() && (!membership || labelReadCurrent()),
           entry: (id) => labelCommandEntry(operation, id),
-          readAssignment: async (subjectId, labelId) => {
-            try {
-              const read = await readShelfLabelAssignment({ data: { subjectId, labelId } });
-              const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
-              if (read.state === 'signed-out') return { ok: false, reason: 'signed-out' };
-              if (
-                !current() ||
-                read.state !== 'loaded' ||
-                read.provenance.viewer !== viewer ||
-                read.provenance.subjectId !== subjectId ||
-                read.provenance.labelId !== labelId ||
-                (read.assignment !== null &&
-                  (!read.assignment.id ||
-                    !Number.isSafeInteger(read.assignment.revision) ||
-                    read.assignment.revision < 1))
-              )
-                return { ok: false, reason: 'unavailable' };
-              return { ok: true, assignment: read.assignment };
-            } catch {
-              return { ok: false, reason: 'unavailable' };
-            }
-          },
+          readAssignment,
           mutate: mutateLabel,
           record: (id, result) => recordLabel(request.id, id, result),
         },
@@ -1003,9 +1062,14 @@ export function useShelfRows(
       release();
     }
   };
-  const retryLabel = async (subjectId: string) => {
+  const recoverLabel = async (subjectId: string, undo?: ShelfLabelIntent) => {
     const operation = labelOperation.current;
-    const intent = operation?.pending;
+    const intent = undo ?? operation?.pending;
+    if (
+      undo &&
+      (operation?.pending || labelWork.snapshot().outcomes.find((item) => item.subjectId === subjectId)?.undo !== undo)
+    )
+      return;
     if (
       !operation ||
       !intent ||
@@ -1014,12 +1078,13 @@ export function useShelfRows(
       operation.id !== intent.operationId
     )
       return;
-    const kind = intent.input.intent === 'assign' ? 'assign' : 'unassign';
-    const release = lock(() => labelKindCurrent(kind));
+    const release = lock(() => labelCommandCurrent(intent.input.intent));
     if (!release) return;
     labelWork.update((view) => ({ ...view, running: true }));
     try {
-      recordLabel(intent.operationId, subjectId, await mutateLabel(intent));
+      const result = await mutateLabel(intent);
+      // A blocked recovery left the previous receipt or uncertain command untouched.
+      if (result.status !== 'not-attempted') recordLabel(intent.operationId, subjectId, result);
     } finally {
       labelWork.update((view) => ({ ...view, running: false }));
       release();
@@ -1167,6 +1232,7 @@ export function useShelfRows(
     sortAdmitted: () => progressCurrent() && listCurrent(),
     pending,
     restoreMessage,
+    statusNotice,
     retryRestore,
     canRetryRestore: !!restoreIntent.current?.alive() && restoreCurrent() && !restoreIntent.current.running,
     removing,
@@ -1185,9 +1251,22 @@ export function useShelfRows(
     recoverBulkStatus,
     labelOutcomes: labelKindCurrent(labelView.kind) ? labelView.outcomes : [],
     assignedLabelName: labelView.name,
+    labelLocale: locale,
+    assignedLabelId: labelView.labelId,
+    canVisitLabel: labelReadCurrent() && listCurrent() && progressCurrent(),
+    labelReadAdmitted: labelReadCurrent(),
+    readAssignment,
+    labelWorking: labelView.running,
+    labelRecoveryKind: labelOperation.current?.pending?.input.intent,
+    canUndoLabel: labelCommandCurrent('restore') && hasMutationCredential() && !labelOperation.current?.pending,
+    undoLabel: (intent: ShelfLabelIntent) => recoverLabel(intent.input.subjectId, intent),
     labelKind: labelView.kind,
     labelSelectionIdentity,
-    labelTargets: visibleLabelTargets.map(({ entry, title }) => ({ subjectId: entry.subjectId, title })),
+    labelTargets: visibleLabelTargets.map(({ entry, title, context }) => ({
+      subjectId: entry.subjectId,
+      title,
+      context: context ?? null,
+    })),
     labelReviewRequired: !!labelSelection,
     reviewSelectedLabel,
     selectionPending: pending && !labelView.running,
@@ -1204,9 +1283,11 @@ export function useShelfRows(
       'library_label.assignment_list',
     ),
     assignSelectedLabel,
-    retryLabel,
+    retryLabel: (subjectId: string) => recoverLabel(subjectId),
     canRetryLabel: (subjectId: string) =>
-      labelOperation.current?.pending?.input.subjectId === subjectId && !!renderedLabelOperation,
+      labelOperation.current?.pending?.input.subjectId === subjectId &&
+      !!renderedLabelOperation &&
+      labelCommandCurrent(labelOperation.current.pending.input.intent),
     labelSelectionBlocked:
       selectedRows.some((row) => !!row.unknownIntent || !!row.unknownRemove) || !!labelOperation.current?.pending,
     select,

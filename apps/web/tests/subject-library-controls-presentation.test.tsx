@@ -356,7 +356,7 @@ async function resolveSearch(query = '') {
   );
 }
 
-test('Book reading follows the active role and stays separate from editing the shelf', async () => {
+test('Book reading follows the actual destination even when the shelf state is active', async () => {
   props = { ...props, presentation: 'book' };
   const state = {
     ...baseline(),
@@ -375,20 +375,33 @@ test('Book reading follows the active role and stays separate from editing the s
   let visits = 0;
   reading = {
     href: canonical + '/contents',
-    resume: false,
+    kind: 'contents',
     onClick(event) {
       event.preventDefault();
       visits++;
     },
   };
   await paint();
-  expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.textContent).toBe(m.book_reader_contents());
   expect(read()?.getAttribute('href')).toBe(reading.href);
   await focusOnly([read()!, trigger(), retained(host.querySelector('[data-add-to-collection]'))]);
   await act(async () => read()!.click());
   expect(visits).toBe(1);
   expect(entries).toHaveLength(0);
   expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
+  reading = { kind: 'read', href: '/en/books/' + id(9) + '/read?view=chapter' };
+  await paint();
+  expect(read()?.textContent).toBe(m.book_subject_read());
+  reading = {
+    kind: 'resume',
+    href: '/en/books/' + id(9) + '/read?occurrence=' + id(6),
+    saved: { title: 'La traversée', language: 'fr' },
+  };
+  await paint();
+  expect(read()?.getAttribute('aria-label')).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.textContent).toContain('La traversée');
+  expect(read()?.getAttribute('hreflang')).toBe('fr');
+  expect(read()?.getAttribute('href')).toBe(reading.href);
   const shelf = trigger();
   expect(shelf.textContent).toContain('Started');
   await act(async () => shelf.click());
@@ -438,10 +451,12 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
     await act(async () =>
       entries[0]!.resolve({
         result: 'saved',
-        entry: { subjectId: subject.id, state: 'planned', revision: 1, incarnationId: id(10) },
+        entry: { subjectId: subject.id, state: 'planned', audience: 'public', revision: 1, incarnationId: id(10) },
       }),
     );
-    expect(result()?.textContent).toBe(m.library_subject_state_saved({ state: 'Planned' }));
+    expect(result()?.textContent).toBe(
+      [m.library_subject_state_saved({ state: 'Planned' }), m.library_visibility_public()].join(' · '),
+    );
     expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
 
     if (replacement === 'uncertain save') {
@@ -496,7 +511,7 @@ test('Complete Collection names, native order and literal zero survive focus, an
   expect(buttons[1]?.textContent).toContain(m.library_collection_item_count({ count: '0' }));
   await focusOnly(buttons);
   await act(async () => buttons[1]!.click());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   const original = entries[0]!.data;
   expect(original).toEqual({
     intent: 'member',
@@ -509,9 +524,9 @@ test('Complete Collection names, native order and literal zero survive focus, an
   });
   expect(entries[0]!.csrf).toBe('csrf-A');
   await act(async () => entries[0]!.reject(new Error('Unknown member outcome')));
-  expect(window.document.body.textContent).toContain(m.library_subject_unavailable());
-  await focusOnly([button(m.library_selection_retry())]);
-  await click(m.library_selection_retry());
+  expect(window.document.body.textContent).toContain(m.library_subject_add_unconfirmed());
+  await focusOnly([button(m.library_subject_retry_add())]);
+  await click(m.library_subject_retry_add());
   expect(entries[1]!.data).toEqual(original);
   await act(async () => entries[1]!.resolve({ result: 'added' }));
   expect(window.document.body.textContent).toContain(m.library_subject_collection_added());
@@ -958,7 +973,7 @@ test('Viewer replacement and admission/address ABA retire held choices, remove a
   await openCollections();
   const oldChoice = retained(window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')[1]);
   await act(async () => oldChoice.click());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
   await openLabels();

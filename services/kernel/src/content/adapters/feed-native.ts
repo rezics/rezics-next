@@ -19,13 +19,16 @@ import {
   staleFeedActivityThreads,
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
-import { readDocumentMediaPresentations } from '../media-presentation.ts';
-import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
+import { createFeedPhotoRead } from './feed-photos.ts';
+import { feedAuthor, projectFeedPostProse, readFeedProse } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
-import { feedDiscoveryItem, homeDiscoverySelection } from '../feed-discovery.ts';
+import { feedDiscoveryItem, homeDiscoverySelection, readFeedFocus } from '../feed-discovery.ts';
+import { hitLanguagePreferences } from '../../search/index.ts';
+import { prepareFeedRecommendations, readFeedIntroductionPins } from './feed-recommendations.ts';
+import type { SubjectIntroduction } from '../../semantic/copy-work-reader-port.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
@@ -50,6 +53,9 @@ import type {
   FeedRefusalCode,
   FeedSourceState,
 } from '../contract/index.ts';
+
+// Only inside the authenticated Feed envelope. Guest continuations remain opaque Search cursors.
+const GUEST_OPENING = 'home-opening:';
 
 function asPlatformActor(actor: FeedActor, live: Actor): Actor {
   if (actor.kind === 'anonymous') return { kind: 'anonymous' };
@@ -263,12 +269,15 @@ export function createNativeFeedPorts(
         postAt = post.createdAt;
         entry = post;
       }
-      const excerpt = feedExcerpt(entry);
+      // Keep the exact revision in the source witness. Project prose only for the selected page.
+      const revision = { postId: entry.id, revisionId: entry.revisionId };
       authors.set(activity.id, entry.authorId);
       const summary = {
-        ...(excerpt === undefined ? {} : { excerpt }),
+        revision,
+        ...(thread.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
         id: thread.id,
         kind: thread.kind,
+        ...(thread.question ? { question: true as const } : {}),
         title: thread.title,
         createdAt: thread.createdAt,
       };
@@ -288,7 +297,8 @@ export function createNativeFeedPorts(
               key: { owner: 'content', kind: 'post', route: object.route, id: object.id },
               occurredAt: activity.occurredAt,
               summary: {
-                ...(excerpt === undefined ? {} : { excerpt }),
+                revision,
+                ...(entry.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
                 id: object.id,
                 threadId: thread.id,
                 title: thread.title,
@@ -356,25 +366,90 @@ export function createNativeFeedPorts(
   };
   const presentation: FeedPresentationPort = { present: producers.present };
 
+  // A retained read may exclude a changed placement, but can never substitute a new revision.
+  const introductions = new Map<string, SubjectIntroduction>();
   const discovery: FeedDiscoveryPort | undefined =
     deps.feedDiscovery || deps.discovery
       ? {
           async page(input) {
             const actor = asPlatformActor(input.actor, liveActor());
             const principal = actor.kind === 'account' ? (`account:${actor.accountId}` as const) : 'anonymous';
-            const { kinds, filter, publicCatalogue } = homeDiscoverySelection(input.kind);
+            const { filter, publicCatalogue } = homeDiscoverySelection(input.kind);
+            const signed = actor.kind === 'account';
+            const guestOpening = !signed && input.cursor?.startsWith(GUEST_OPENING);
+            const focus = input.focus ?? input.outsideFocus;
             const request = {
               representation: 'discovery-v1' as const,
               limit: input.limit,
-              languages: [...input.languages],
-              filter,
+              ...hitLanguagePreferences(input.languages),
+              ...(!input.global && filter && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
-              ...(input.cursor ? { cursor: input.cursor } : {}),
+              ...(signed && { descriptions: true }),
+              ...((signed || input.publishedHomeOrder) && { sort: 'id' as const }),
+              ...(focus && { text: readFeedFocus(focus) }),
+              ...(!signed && !guestOpening && input.cursor ? { cursor: input.cursor } : {}),
             };
+            let replay: string | undefined;
+            let positions: readonly string[] | undefined;
             const context = {
               access: deps.access,
               actor,
               deadline: input.deadline,
+              feedIntroductions: {
+                scope: !input.global && publicCatalogue ? ('subjects' as const) : ('mixed' as const),
+                ...(!signed &&
+                  !input.cursor && {
+                    opening: {
+                      onFirst(address: string) {
+                        replay = GUEST_OPENING + address;
+                      },
+                    },
+                  }),
+                ...(guestOpening && { opening: { after: input.cursor!.slice(GUEST_OPENING.length) } }),
+                async select(ids: readonly string[]) {
+                  const eligible = new Set<string>();
+                  // Discovery may present 200 candidates. Each placement read is bounded to 100.
+                  for (let start = 0; start < ids.length; start += 100) {
+                    const pins = await readFeedIntroductionPins(
+                      deps,
+                      capabilities,
+                      ids.slice(start, start + 100),
+                      actor,
+                      input.languages,
+                      input.deadline,
+                    );
+                    for (const [id, pin] of pins) {
+                      const previous = introductions.get(id);
+                      if (
+                        previous &&
+                        (previous.language !== pin.language ||
+                          previous.postId !== pin.postId ||
+                          previous.revisionId !== pin.revisionId)
+                      )
+                        continue;
+                      introductions.set(id, pin);
+                      eligible.add(id);
+                    }
+                  }
+                  return eligible;
+                },
+              },
+              ...(signed && {
+                feedWindow: {
+                  candidateLimit: input.candidateLimit,
+                  ...(input.recentPrivate && {
+                    recentObjects: new Set(input.recentPrivate.map((id) => id.replace(/^commerce:/, 'library:'))),
+                  }),
+                  ...(input.outsideFocus && { outsideFocus: true as const }),
+                  ...(input.cursor && { after: input.cursor }),
+                  onFirst(address: string) {
+                    replay = address;
+                  },
+                  onPositions(addresses: readonly string[]) {
+                    positions = addresses;
+                  },
+                },
+              }),
               ...(input.publishedHomeOrder && { publishedHomeOrder: true as const }),
               ...(realmPopulation ? { realmPopulation } : {}),
             };
@@ -383,15 +458,28 @@ export function createNativeFeedPorts(
               const page = retained?.page ?? (await deps.discovery!(principal, request, context));
               const candidate = (hit: (typeof page.hits)[number]) => {
                 const item = feedDiscoveryItem(hit);
-                if (publicCatalogue && (item.key.owner !== 'semantic' || !kinds.includes(item.key.kind)))
+                if (
+                  !input.global &&
+                  ((publicCatalogue && item.key.owner !== 'semantic') ||
+                    (input.kind !== undefined && input.kind !== item.key.kind))
+                )
                   throw new ProblemError('dependency_unavailable');
                 return { item, ...discoveryQuestionWitness(hit) };
               };
-              const candidates = page.hits.map(candidate);
-              const keys = new Map(candidates.map(({ item }, index) => [item.id, page.hits[index]!.key]));
+              // Templates have their own catalogue and no Home card. Consume their native
+              // positions without fetching replacements or shifting an item's authority.
+              const keys = new Map<string, (typeof page.hits)[number]['key']>();
+              const candidates = page.hits.flatMap((hit, index) => {
+                if (input.global && hit.summary.kind === 'template') return [];
+                const row = candidate(hit);
+                keys.set(row.item.id, hit.key);
+                const after = positions?.[index];
+                return [{ ...row, ...(after && { after }) }];
+              });
               return {
                 candidates,
                 next: page.next ?? false,
+                ...(replay ? { replay } : {}),
                 asOf: page.as_of,
                 ...(retained
                   ? {
@@ -544,10 +632,21 @@ export function createNativeFeedPorts(
         const live = asPlatformActor(actor, liveActor());
         await producers.admit(live, 'reading_progress', 'progress_session:list', deadline);
       },
-      async discovery(actor, kind, deadline) {
+      async discovery(actor, kind, deadline, explore) {
         const live = asPlatformActor(actor, liveActor());
         if (!homeDiscoverySelection(kind).publicCatalogue)
           await producers.admit(live, 'search', 'subject:search', deadline);
+        // Only an unqualified Explore request may opt into the full Search population.
+        // Existing readers retain catalogue discovery when that optional capability is closed.
+        if (explore && kind === undefined && actor.kind === 'account' && actor.scopes.includes('subject:search')) {
+          try {
+            await producers.admit(live, 'search', 'subject:search', deadline);
+            return 'global' as const;
+          } catch (error) {
+            if (!(error instanceof ProblemError && (error.code === 'platform_closed' || error.code === 'forbidden')))
+              throw error;
+          }
+        }
       },
     },
     cursor: {
@@ -559,6 +658,9 @@ export function createNativeFeedPorts(
           feedBinding(live, query.stream ?? 'home', query.limit ?? 20, languages, query.kind, {
             ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
+            ...(query.mix && { mix: query.mix }),
+            ...(query.global && { global: true as const }),
+            ...(query.focus && { focus: fingerprint(query.focus) }),
           }),
           position,
           now,
@@ -571,6 +673,9 @@ export function createNativeFeedPorts(
           feedBinding(live, query.stream ?? 'home', query.limit ?? 20, languages, query.kind, {
             ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
+            ...(query.mix && { mix: query.mix }),
+            ...(query.global && { global: true as const }),
+            ...(query.focus && { focus: fingerprint(query.focus) }),
           }),
           cursor,
           now,
@@ -677,23 +782,14 @@ export function createNativeFeedPorts(
             contextReferences,
             { actor: live, deadline },
             languages,
-            {
-              readPhotos: (ids) => {
-                // Reserve the rest of the request for the required final content and disclosure reads.
-                const now = deps.deadlineNow();
-                const mediaDeadline = now + Math.max(0, Math.floor((deadline - now) / 2));
-                return readDocumentMediaPresentations(content, live, ids, {
-                  deadline: mediaDeadline,
-                  routeKey: deps.routeKey,
-                });
-              },
-            },
+            { readPhotos: createFeedPhotoRead(deps, live, deadline) },
           );
           const composed = await composition.finish();
           const visibleSubjects = discussionSubjects.size
             ? await publicSummary.read(actor, [...new Set(discussionSubjects.values())], languages, deadline)
             : null;
           const concealed = new Set<string>();
+          const selectedPosts: Parameters<typeof projectFeedPostProse>[] = [];
           for (const reference of contextReferences) {
             const item = items.find((candidate) => candidate.id === reference.key);
             const context = composed.contexts.get(reference.key);
@@ -717,15 +813,13 @@ export function createNativeFeedPorts(
               concealed.add(reference.key);
               continue;
             }
-            const excerpt = feedExcerpt(thread.firstPost);
             const reviewContext = context.reviewContext;
             if (isDiscoveryReview(item)) {
               const summary = { ...item.summary };
               if (context.photos) summary.photos = context.photos;
               else delete summary.photos;
               summary.title = thread.title;
-              if (excerpt) summary.excerpt = excerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, thread.firstPost]);
               if (context.threadAuthor)
                 summary.author = {
                   displayName: context.threadAuthor.displayName,
@@ -748,10 +842,13 @@ export function createNativeFeedPorts(
               else delete summary.photos;
               summary.id = thread.id;
               summary.kind = thread.kind;
+              if (thread.question) summary.question = true;
+              else delete summary.question;
               summary.title = thread.title;
               summary.createdAt = thread.createdAt;
-              if (excerpt) summary.excerpt = excerpt;
-              else delete summary.excerpt;
+              if (thread.publishedByDelegate) summary.publishedByDelegate = true;
+              else delete summary.publishedByDelegate;
+              selectedPosts.push([summary, thread.firstPost]);
               if (context.threadAuthor) summary.author = context.threadAuthor;
               else delete summary.author;
               if (reviewContext) summary.reviewContext = reviewContext;
@@ -764,15 +861,15 @@ export function createNativeFeedPorts(
                 concealed.add(reference.key);
                 continue;
               }
-              const postExcerpt = feedExcerpt(post);
               const summary = { ...item.summary };
               if (context.photos) summary.photos = context.photos;
               else delete summary.photos;
               summary.threadId = thread.id;
               summary.title = thread.title;
               summary.createdAt = post.createdAt;
-              if (postExcerpt) summary.excerpt = postExcerpt;
-              else delete summary.excerpt;
+              if (post.publishedByDelegate) summary.publishedByDelegate = true;
+              else delete summary.publishedByDelegate;
+              selectedPosts.push([summary, post]);
               if (context.postAuthor) summary.author = context.postAuthor;
               else delete summary.author;
               if (reviewContext) summary.reviewContext = reviewContext;
@@ -783,9 +880,19 @@ export function createNativeFeedPorts(
               item.destination = { ...item.destination, title: thread.title };
             }
           }
-          return {
-            items: concealed.size ? items.filter((item) => !concealed.has(item.id)) : items,
-          };
+          const prose = await readFeedProse(
+            selectedPosts.map(([, post]) => post.body),
+            async (ids) => {
+              try {
+                return await publicSummary.read(actor, ids, languages, deadline);
+              } catch (error) {
+                // A failed optional reference must not hide the post. Propagate request-wide refusals.
+                sourceState(error, capabilities);
+              }
+            },
+          );
+          for (const [summary, post] of selectedPosts) projectFeedPostProse(summary, post, prose.get(post.body));
+          return { items: concealed.size ? items.filter((item) => !concealed.has(item.id)) : items };
         } catch (error) {
           return {
             items,
@@ -843,6 +950,43 @@ export function createNativeFeedPorts(
           hasTargets: advice.hasTargets,
           finish: async (current) =>
             (await advice.finish(current as Parameters<typeof advice.finish>[0])) as FeedItem[],
+        };
+      },
+      async prepareRecommendations(items, actor, languages, deadline) {
+        let failure: { error: unknown } | undefined;
+        const publish = await prepareFeedRecommendations(
+          deps,
+          capabilities,
+          items,
+          asPlatformActor(actor, liveActor()),
+          languages,
+          deadline,
+          (error) => sourceState(error, capabilities),
+          (error) => {
+            failure = { error };
+          },
+        );
+        if (!publish && !items.some((item) => item.source === 'discovery' && item.destination.kind === 'subject'))
+          return;
+        return async (admitted: FeedItem[]) => {
+          const current = publish ? await publish(admitted) : admitted;
+          const released = current.filter((item) => {
+            if (item.source !== 'discovery' || item.destination.kind !== 'subject') return true;
+            const pin = introductions.get(item.key.id);
+            const about = 'about' in item.summary ? item.summary.about : undefined;
+            return (
+              pin &&
+              about &&
+              pin.language === about.language &&
+              pin.postId === about.revision.postId &&
+              pin.revisionId === about.revision.revisionId
+            );
+          });
+          return {
+            items: released,
+            ...(failure &&
+              released.length < current.length && { rewind: new Set<FeedLane>(['discovery']), error: failure.error }),
+          };
         };
       },
       async subjectReactions(items, actor, deadline) {

@@ -14,6 +14,7 @@ const book = page.members[0]!;
 const title = book.subject.label.value;
 const first = {
   id: book.id,
+  target: book.target,
   subjectId: book.subjectId,
   note: 'Start with the reflection in the train window.',
   addedAt: book.addedAt,
@@ -58,12 +59,13 @@ function prepareApplications() {
       return Response.json({ members: [first], next: 'sparse' });
     }
     if (cursor === 'sparse') return Response.json({ members: [], next: 'continued' });
+    if (cursor === 'terminal') return Response.json({ members: [], next: null });
     if (cursor !== 'continued') return Response.json({ code: 'invalid_cursor' }, { status: 400 });
     if (!failed) {
       failed = true;
       return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
     }
-    return Response.json({ members: [second, outside], next: null });
+    return Response.json({ members: [second, outside], next: 'terminal' });
   }) as typeof fetch);
   const transport = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
@@ -122,7 +124,6 @@ async function chooseWinter(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const popup = within(canvasElement.ownerDocument.body);
   await pageReady({ canvasElement });
-  await expect(await canvas.findByRole('searchbox', { name: m.rw_collections_query() })).toBeVisible();
   await userEvent.click(await canvas.findByRole('button', { name: m.collection_application_filter() }));
   const picker = await popup.findByRole('combobox', { name: m.library_collection_find_subject() });
   await userEvent.type(picker, 'Win');
@@ -141,19 +142,46 @@ export const ContinuedMatches = {
   },
 } satisfies Story;
 
+export const IndependentPages = {
+  name: 'Matches on page two, collection on page one',
+  play: async ({ canvasElement }) => {
+    const { canvas, results, heading } = await chooseWinter(canvasElement);
+    await waitFor(() => expect(heading).toHaveFocus());
+    const collectionNext = () =>
+      canvas.getByRole('link', {
+        name: m.collection_member_pages() + ' · ' + m.subject_connections_page_status({ page: 2 }),
+      });
+    const address = collectionNext().getAttribute('href')!;
+    await expect(address).toContain('cursor=later');
+    results.getByRole('button', { name: m.collection_application_next() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await results.findByText(m.collection_application_page({ page: 2 }))).toBeVisible();
+    await expect(heading).toHaveFocus();
+    await expect(results.getByRole('button', { name: m.collection_application_next() })).toBeEnabled();
+    await expect(collectionNext()).toHaveAttribute('href', address);
+    await expect(canvasElement.querySelector('[data-collection-pager] [aria-current="page"]')).toHaveTextContent(
+      m.subject_connections_page_status({ page: 1 }),
+    );
+  },
+} satisfies Story;
+
 export const RecoverLaterMatch = {
   tags: ['!dev'],
   play: async ({ canvasElement }) => {
     const { canvas, popup, heading, results } = await chooseWinter(canvasElement);
     await waitFor(() => expect(heading).toHaveFocus());
-    await userEvent.click(results.getByRole('button', { name: m.library_selection_show_ids() }));
-    await expect(results.getByText(m.rwappdetails_occurrence({ id: first.id }))).toBeVisible();
-    await userEvent.click(results.getByRole('button', { name: m.library_next_page() }));
+    await expect(results.getByText(first.note)).toBeVisible();
+    await userEvent.click(results.getByRole('button', { name: m.collection_application_next() }));
     await expect(heading).toHaveFocus();
     await expect(await results.findByText(m.rwappdetails_sparse())).toBeVisible();
     await expect(results.queryByText(m.collection_application_empty())).toBeNull();
-    await userEvent.click(results.getByRole('button', { name: m.library_next_page() }));
-    await userEvent.click(await results.findByRole('button', { name: m.collection_discovery_retry() }));
+    await userEvent.click(results.getByRole('button', { name: m.collection_application_next() }));
+    await expect(await results.findByRole('alert')).toHaveTextContent(
+      m.collection_application_page_failed({ page: 3 }),
+    );
+    const retry = results.getByRole('button', { name: m.collection_application_retry({ page: 3 }) });
+    await expect(retry).toHaveAccessibleDescription(expect.stringContaining(applied.title));
+    await userEvent.click(retry);
     await expect(await results.findByText(second.note)).toBeVisible();
     const links = results.getAllByRole('link', { name: title });
     await expect(links).toHaveLength(2);
@@ -162,7 +190,7 @@ export const RecoverLaterMatch = {
       await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
     }
     const locate = results.getByRole('button', { name: m.rwappdetails_find() });
-    await expect(locate).toHaveAccessibleDescription(m.rwappdetails_occurrence({ id: second.id }));
+    await expect(locate).toHaveAccessibleDescription(expect.stringContaining(second.note));
     await expect(results.getByText(m.library_collection_return_missing_occurrence())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rwappdetails_back() })).toBeNull();
     locate.focus();
@@ -172,21 +200,26 @@ export const RecoverLaterMatch = {
     within(row).getByRole('button', { name: m.rwappdetails_back() }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(locate).toHaveFocus();
-    await userEvent.click(results.getByRole('button', { name: m.library_label_previous_page() }));
-    await expect(await results.findByText(m.rwappdetails_sparse())).toBeVisible();
-    await userEvent.click(results.getByRole('button', { name: m.library_next_page() }));
-    await expect(await results.findByText(m.subject_connections_page_status({ page: 3 }))).toBeVisible();
-    await userEvent.click(results.getByRole('button', { name: m.library_collections_first_page() }));
-    await expect(await results.findByText(m.rwappdetails_occurrence({ id: first.id }))).toBeVisible();
+    await userEvent.click(results.getByRole('button', { name: m.collection_application_next() }));
+    await expect(await results.findByText(m.collection_application_page({ page: 4 }))).toBeVisible();
+    await expect(results.getByText(m.rwappdetails_sparse())).toBeVisible();
+    await expect(results.queryByRole('button', { name: m.collection_application_next() })).toBeNull();
+    await expect(heading).toHaveFocus();
+    await userEvent.click(results.getByRole('button', { name: m.collection_application_previous() }));
+    await expect(await results.findByText(m.collection_application_page({ page: 3 }))).toBeVisible();
+    await expect(results.getByText(second.note)).toBeVisible();
+    await userEvent.click(results.getByRole('button', { name: m.collection_application_first() }));
+    await expect(await results.findByText(m.collection_application_page({ page: 1 }))).toBeVisible();
+    await expect(results.getByText(first.note)).toBeVisible();
     await userEvent.click(results.getByRole('button', { name: m.rwappdetails_filter() }));
     const picker = await popup.findByRole('combobox', { name: m.library_collection_find_subject() });
     await userEvent.clear(picker);
     await userEvent.type(picker, 'Wint');
     const replacement = await popup.findByRole('option', { name: /Winter.*2020/ });
-    await expect(results.getByText(m.rwappdetails_occurrence({ id: first.id }))).toBeInTheDocument();
+    await expect(results.getByText(first.note)).toBeInTheDocument();
     await userEvent.click(replacement);
     await expect(await canvas.findByText(m.collection_application_empty())).toBeVisible();
-    await expect(canvas.queryByText(m.rwappdetails_occurrence({ id: first.id }))).toBeNull();
+    await expect(results.queryByText(first.note)).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.collection_application_filter() })).toHaveFocus());
   },

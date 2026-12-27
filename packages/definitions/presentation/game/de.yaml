@@ -40,9 +40,9 @@ typeDescriptions:
 libraryProfiles:
   game.playing:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte spielen'
+      in_progress: 'Spiele gerade'
+      completed: 'Gespielt'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:
@@ -63,9 +63,9 @@ libraryProfiles:
         owned: 'Im Besitz'
   game.release:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte spielen'
+      in_progress: 'Spiele gerade'
+      completed: 'Gespielt'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:
@@ -86,9 +86,9 @@ libraryProfiles:
         owned: 'Im Besitz'
   game.addon:
     states:
-      planned: 'Geplant'
-      in_progress: 'In Arbeit'
-      completed: 'Abgeschlossen'
+      planned: 'Möchte spielen'
+      in_progress: 'Spiele gerade'
+      completed: 'Gespielt'
       paused: 'Pausiert'
       dropped: 'Abgebrochen'
     units:

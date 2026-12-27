@@ -1,4 +1,4 @@
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import type { PublicFilterSourceDefinition } from './public-filter-source-binding.ts';
 import type {
   PublicFilterCost,

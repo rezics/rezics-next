@@ -23,6 +23,7 @@ import { fullDateTime, timeText } from '../threads/byline-time';
 import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionActions } from '../threads/discussion-actions';
+import { useDiscussionReplyRecovery } from '../threads/discussion-reply-recovery';
 import { DiscussionReplySearch } from '../threads/discussion-reply-search';
 import { DiscussionPages } from '../threads/discussion-pages';
 import { DiscussionRows } from '../threads/discussion-rows';
@@ -94,7 +95,7 @@ function emptyResults(search: DiscussionSearch, next: string | null) {
   if (next) return m.board_discussion_search_sparse();
   if (search.cursor) return m.board_discussion_search_end();
   if (search.questionStatus && !search.query) return m.board_question_empty();
-  return m.board_discussion_search_empty();
+  return search.query ? m.board_discussion_search_open_empty() : m.board_discussion_search_empty();
 }
 
 function GlobalDiscussions() {
@@ -159,6 +160,15 @@ function GlobalWindow() {
     );
   };
   const rowOrigin = isCurrent() ? { key, isCurrent } : undefined;
+  const filterHref = (next: DiscussionFiltersValue) => discussionWindowHref(locale, { sort, ...next });
+  const replies = useDiscussionReplyRecovery({
+    filters,
+    href: filterHref,
+    returnHref,
+    reader,
+    origin: rowOrigin,
+    loading: updating || isFetching,
+  });
   const trail = useDiscussionTrail(
     discussionWindowHref(locale, firstPage),
     search.cursor,
@@ -166,6 +176,7 @@ function GlobalWindow() {
     () => !updating && state === 'ready',
   );
 
+  const rowLinks = 'a[data-content-item-link="discussion"], a[data-history-return-key^="accepted-"]';
   const pages =
     state === 'ready' && page.state === 'ready'
       ? {
@@ -181,8 +192,12 @@ function GlobalWindow() {
     const returning = hash.startsWith('discussion-');
     if (!cursorChanged) {
       const restored = restoreHistoryReturnFocus(router, 'global-discussions', region.current, undefined, (id) => {
-        const rows = region.current?.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
-        return (rows && Array.from(rows).find((link) => link.closest('li')?.id === id)) ?? region.current ?? undefined;
+        const rows = region.current?.querySelectorAll<HTMLElement>(rowLinks);
+        return (
+          (rows && Array.from(rows).find((link) => (link.dataset.historyReturnKey ?? link.closest('li')?.id) === id)) ??
+          region.current ??
+          undefined
+        );
       });
       if (restored || !returning) return;
     }
@@ -246,12 +261,13 @@ function GlobalWindow() {
             origin={rowOrigin}
             value={filters}
             questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
-            href={(next) => discussionWindowHref(locale, { sort, ...next })}
+            href={filterHref}
             locale={locale}
           />
           {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
             <DiscussionReplySearch
               label={m.thread_search_replies()}
+              initialText={replies.initialText}
               key={rowOrigin.key}
               threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
               viewerId={viewer?.subject ?? null}
@@ -276,8 +292,8 @@ function GlobalWindow() {
         ref={region}
         onClick={(event) => {
           if (updating || !(event.target instanceof Element)) return;
-          const link = event.target.closest<HTMLAnchorElement>('a[data-content-item-link="discussion"]');
-          const id = link?.closest('li')?.id;
+          const link = event.target.closest<HTMLAnchorElement>(rowLinks);
+          const id = link?.dataset.historyReturnKey ?? link?.closest('li')?.id;
           const href = link?.getAttribute('href');
           if (
             !link ||
@@ -334,13 +350,12 @@ function GlobalWindow() {
         {state === 'ready' && page.state === 'ready' ? (
           <>
             {filtered && page.pinnedThreads.length === 0 && page.threads.length === 0 ? (
-              <p role="status" className="py-8 text-sm text-muted-foreground">
-                {emptyResults(search, trail.next)}
-              </p>
+              replies.empty(emptyResults(search, trail.next))
             ) : (
               <DiscussionRows
                 key={returnHref}
                 page={page}
+                answeredOnly={search.questionStatus === 'answered'}
                 returnHref={returnHref}
                 verification={data.verification}
                 actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}

@@ -15,6 +15,7 @@ import { InboxVisit } from './inbox-visit';
 import { PageStory, PatternStory } from '../../page';
 import {
   recordedReply,
+  withdrawnReplyId,
   inboxReadRecoveryStory,
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
@@ -46,9 +47,9 @@ async function rowsReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await inboxNoticeList(canvasElement);
 }
 
-function recordedPostHref() {
+function recordedPostHref(postId = recordedReply.id) {
   const { id, title } = recordedThread.thread;
-  return inboxContent.threadHref(getLocale(), { id, title, postId: recordedReply.id });
+  return inboxContent.threadHref(getLocale(), { id, title, postId });
 }
 
 function noticeLink(list: HTMLElement, label: string) {
@@ -87,14 +88,14 @@ export const Mixed: Story = {
     const disclosure = reason.querySelector('summary')!;
     await userEvent.click(disclosure);
     await expect(reason.open).toBe(true);
-    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveAttribute(
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveAttribute(
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
     await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
     disclosure.focus();
     await userEvent.tab();
-    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveFocus();
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus();
     await userEvent.tab();
     await expect(
       entry.getByRole('link', {
@@ -224,7 +225,7 @@ export const MoreThanNinetyNine: Story = {
 const largeInboxDescription = {
   docs: {
     description: {
-      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
+      story: `Synthetic inbox with ${largeInboxNoticeCount} notices. Under Unread → Reply → page two, expand Letters from B-612. Mira’s two replies at 18:00 UTC open different posts. The older reply at 12:45 UTC disappears on opening. Return through the notification or read the opening post. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
     },
   },
 };
@@ -233,6 +234,99 @@ export const LargeInbox: Story = {
   name: '247 notices',
   render: () => <InboxStory fixture="large-inbox" />,
   parameters: largeInboxDescription,
+};
+
+export const WithdrawnReply: Story = {
+  ...LargeInbox,
+  name: 'One reply disappears from a readable discussion',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await inboxNoticeList(canvasElement);
+    for (const name of [m.inbox_triage_filter_unread(), m.inbox_kind_reply()]) {
+      const filter = () => canvas.getByRole('button', { name });
+      await waitFor(() => expect(filter()).toHaveAttribute('aria-disabled', 'false'));
+      await userEvent.click(filter());
+      await waitFor(() => expect(filter()).toHaveAttribute('aria-pressed', 'true'));
+      await waitFor(() => expect(filter()).toHaveAttribute('aria-disabled', 'false'));
+    }
+    await userEvent.click(canvas.getByRole('button', { name: m.inbox_next_page() }));
+    const older = () =>
+      canvasElement.querySelector<HTMLAnchorElement>(`a[href="${recordedPostHref(withdrawnReplyId)}"]`)!;
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    const group = older().closest('details[data-inbox-conversation]')!;
+    await userEvent.click(group.querySelector('summary')!);
+    const recent = group.querySelector<HTMLAnchorElement>(`a[href="${recordedPostHref()}"]`)!;
+    const notice = recent.closest<HTMLElement>('[data-notice-id]')!.dataset.noticeId;
+    await userEvent.click(recent);
+    await waitFor(() => expect(canvasElement.querySelector(`#post-${recordedReply.id}`)).toHaveFocus());
+    await userEvent.click(canvas.getByRole('button', { name: m.inbox_notice_back() }));
+    await canvas.findByText(m.inbox_return_notice_restored());
+    const returned = canvasElement.querySelector<HTMLElement>(`[data-notice-id="${notice}"]`)!;
+    await expect(returned).toHaveAttribute('data-unread', 'true');
+    await waitFor(() =>
+      expect(within(returned).getByRole('button', { name: m.inbox_notice_mark_seen() })).toHaveFocus(),
+    );
+
+    const row = older().closest<HTMLElement>('[data-notice-id]')!;
+    await userEvent.click(row.querySelector('details[data-inbox-reason] summary')!);
+    await userEvent.click(within(row).getByRole('link', { name: m.inbox_notice_detail_heading() }));
+    const open = await canvas.findByRole('link', { name: m.inbox_notice_open_reply() });
+    await expect(open).toHaveAttribute('href', recordedPostHref(withdrawnReplyId));
+    await userEvent.click(open);
+    await canvas.findByText(m.thread_post_notice_unavailable());
+    await expect(canvas.getByRole('heading', { name: recordedThread.thread.title, level: 1 })).toHaveFocus();
+    await expect(canvasElement.querySelector('[data-slot="post-reading-frame"]')).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.inbox_notice_back_to_detail() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.thread_reading_position_restart() })).toHaveAttribute(
+      'href',
+      recordedPostHref(recordedThread.thread.firstPost.id),
+    );
+  },
+};
+
+async function openReply(canvasElement: HTMLElement) {
+  const link = noticeLink(await inboxNoticeList(canvasElement), recordedThread.thread.title);
+  await expect(link).toHaveAttribute('href', recordedPostHref());
+  await userEvent.click(link);
+  const canvas = within(canvasElement);
+  await canvas.findByRole('button', { name: m.inbox_notice_back() });
+  await expect(canvasElement.querySelector('[id^="post-"]')).toBeNull();
+  await expect(canvas.queryByText(recordedThread.thread.title)).toBeNull();
+  await expect(canvas.queryByRole('link', { name: m.thread_page_restart() })).toBeNull();
+}
+
+export const DiscussionLost: Story = {
+  name: 'The discussion is no longer available from Inbox',
+  tags: ['interaction'],
+  render: () => <InboxVisit fixture="mixed" opening="discussion-lost" />,
+  play: async ({ canvasElement, canvas }) => {
+    await openReply(canvasElement);
+    await expect(canvas.getByRole('heading', { name: m.thread_post_notice_discussion_unavailable() })).toHaveFocus();
+    await expect(canvas.queryByRole('link', { name: m.thread_reading_position_restart() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.status_retry() })).toBeNull();
+  },
+};
+
+export const InterruptedReply: Story = {
+  name: 'Retry an interrupted discussion read from Inbox',
+  tags: ['interaction'],
+  render: () => <InboxVisit fixture="mixed" opening="interrupted" />,
+  play: async ({ canvasElement, canvas }) => {
+    await openReply(canvasElement);
+    await expect(canvas.getByText(m.thread_post_notice_retry())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
+  },
+};
+
+export const ExpiredReplyPosition: Story = {
+  name: 'Find the same reply after its position expires',
+  tags: ['interaction'],
+  render: () => <InboxVisit fixture="mixed" opening="expired-position" />,
+  play: async ({ canvasElement, canvas }) => {
+    await openReply(canvasElement);
+    await expect(canvas.getByText(m.thread_post_notice_position_expired())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
+  },
 };
 
 export const FirstUnread: Story = {
@@ -267,7 +361,7 @@ export const UnreadReturn: Story = {
     const first = list.querySelector<HTMLElement>('[data-unread="true"]')!;
     await userEvent.click(view.getByRole('button', { name: m.rwtriage_first() }));
     await expect(first).toHaveFocus();
-    const details = { name: m.inbox_notice_detail_link() };
+    const details = { name: m.inbox_notice_detail_heading() };
     await userEvent.click(first.querySelector('details[data-inbox-reason] summary')!);
     await userEvent.click(within(first).getByRole('link', details));
     await view.findByRole('heading', { level: 1, name: recordedThread.thread.title });

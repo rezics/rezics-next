@@ -81,7 +81,7 @@ test('invalid Progress addresses stop before any native request', async () => {
     { subjectId: id, cursor: 'x'.repeat(4097) },
     { state: 'retired' },
     { mode: 'unknown' },
-    { state: 'active', profileId: 'legacy-fixed-v1' },
+    { state: 'active', profileId: 'book.reading' },
   ]) {
     expect((await loadProgressIndex(client, request(), env, input)).addressIssue).toBeDefined();
   }
@@ -328,19 +328,14 @@ test('explicit correction retains the independent requested histories and pendin
   const address = { id, changes: 'invalid', units: opaque, logs: 'logs-position' };
   try {
     await act(async () => root.render(<ProgressAddressCorrection address={address} issue="changes" pending />));
-    expect([...host.querySelectorAll('input')].map((input) => input.value)).toEqual([
-      id,
-      'invalid',
-      opaque,
-      'logs-position',
-    ]);
+    expect([...host.querySelectorAll('input')].map((input) => input.value)).toEqual(['invalid']);
     expect([...host.querySelectorAll('button')].every((button) => button.disabled)).toBe(true);
     expect(navigations).toHaveLength(0);
     await act(async () => root.render(<ProgressAddressCorrection address={address} issue="changes" />));
     expect(host.textContent).toContain(
       m.library_progress_address_invalid({ field: m.library_progress_address_changes() }),
     );
-    const form = host.querySelectorAll('form')[1]!;
+    const form = host.querySelector('form')!;
     await act(async () => (form.querySelector('button[type="button"]') as HTMLButtonElement).click());
     expect(navigations).toEqual([
       { to: '/library/progress/$id', params: { id }, search: { units: opaque, logs: 'logs-position' } },

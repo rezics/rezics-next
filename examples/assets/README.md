@@ -105,7 +105,7 @@ licensed model cannot establish permission to redistribute the whole kit.
 
 Follow `rezics:usesMaterial` to the lantern enamel, `rezics:animatedBy` to the four-second handle swing
 and `rezics:usesAsset` from the HUD to the eight-frame moth. The chime and the glow both implement the
-signal lantern. Their professional fields can be filtered in ordinary [Catalogue Search](../../packages/definitions/README.md#technical-asset-facts).
+signal lantern. Their professional fields can be filtered in ordinary [Catalogue Search](../../packages/definitions/docs/software.md#technical-asset-facts).
 Try the [local tools](../../apps/web/src/features/asset-tools/README.md) from a Subject or the Discover page.
 
 These records are examples only. When adapting them, replace the fictitious claims, credits and
@@ -166,7 +166,7 @@ bun services/importer/src/on-demand/cli.ts prepare --subject "$VERSION" \
 ```
 
 This prints a proposed statement with a grouped citation. Follow the
-[on-demand contribution workflow](../../services/importer/README.md#on-demand-contribution)
+[on-demand contribution workflow](../../services/importer/docs/contribution.md)
 to review and submit it under an authorized account. For permitted preview imports, the same CLI
 offers `image-submit` for `schema:image` or `rezics:galleryImage` with independent image credits.
 Search reflects selected facts after indexing.

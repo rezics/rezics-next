@@ -1,50 +1,73 @@
+import { OpeningSubjectReturn, type ManuscriptSubjectReturn } from './manuscript-subject-return';
+import { searchSubjectChoices } from '../subject/choice-search';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { bookSubjectPageSize, readBookSubjects, type BookSubject } from '../books/book-subjects-read';
+import { readWithin } from '../kernel/read-deadline';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { ResourceIdentifier } from '../resource-identifier';
 import { subjectHref } from '../subject/subject-href';
-import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
+import { manuscriptCopy } from './manuscript-editor-copy';
+import { contentSubjectPreset } from '../threads/content-subject-search';
 
 type Props = {
   subjectIds: readonly string[];
   locale: Locale;
   current: () => boolean;
   disabled?: boolean;
+  publicationReview?: boolean;
   onChange?: (ids: string[]) => void;
+  creation?: ManuscriptSubjectReturn | undefined;
 };
 
 /** The manuscript owns selection and order. Only an independent public read can supply a link. */
-export function ManuscriptSubjects({ subjectIds, locale, current, disabled = false, onChange }: Props) {
+export function ManuscriptSubjects({
+  subjectIds,
+  locale,
+  current,
+  disabled = false,
+  onChange,
+  creation,
+  publicationReview = false,
+}: Props) {
   const options = { locale };
+  const picker = useRef<HTMLDivElement>(null);
   const [hints, setHints] = useState(new Map<string, EntityPickerSubject>());
   const [labels, setLabels] = useState(new Map<string, BookSubject>());
   const [overLimit, setOverLimit] = useState(false);
   const [offset, setOffset] = useState<number>();
-  const [loading, setLoading] = useState(false);
+  const [pendingIds, setPendingIds] = useState<readonly string[]>();
+  const loading = pendingIds !== undefined;
   const request = useRef<AbortController | null>(null);
 
   useLayoutEffect(() => {
     setOffset(undefined);
-    setLoading(false);
+    setPendingIds(undefined);
+    if (publicationReview) void load(0);
     return () => {
       request.current?.abort();
       request.current = null;
     };
-  }, [subjectIds, locale, current]);
+  }, [subjectIds, locale, current, publicationReview]);
 
-  async function load(start: number) {
+  async function load(start: number, retryMissing = false) {
     if (!current() || disabled || request.current || start < 0 || start >= subjectIds.length) return;
     const controller = new AbortController();
     request.current = controller;
-    setLoading(true);
     setOffset(start);
-    const ids = subjectIds.slice(start, start + bookSubjectPageSize);
+    const pageIds = subjectIds.slice(start, start + bookSubjectPageSize);
+    const ids = retryMissing ? pageIds.filter((id) => !labels.has(id)) : pageIds;
+    setPendingIds(ids);
+    if (publicationReview && picker.current?.contains(document.activeElement))
+      picker.current.querySelector('ol')?.focus();
     let rows: BookSubject[];
     try {
-      rows = await readBookSubjects({ data: { locale, subjectIds: ids }, signal: controller.signal });
+      const read = (signal: AbortSignal) => readBookSubjects({ data: { locale, subjectIds: ids }, signal });
+      rows = await (publicationReview ? readWithin(read, controller.signal, 10_000) : read(controller.signal));
     } catch {
       rows = [];
     }
@@ -57,7 +80,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
       else next.delete(id);
     }
     setLabels(next);
-    setLoading(false);
+    setPendingIds(undefined);
   }
 
   function choose(chosen: EntityPickerSubject[]) {
@@ -77,34 +100,55 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
   }
 
   if (!current()) return null;
+  const selected = subjectIds.map((id, index) => {
+    const title = labels.get(id)?.label;
+    if (title) return contentSubjectPreset(id, title);
+    const number = (index + 1).toLocaleString(locale);
+    return hints.get(id) ?? contentSubjectPreset(id, m.arc_author_subject_number({ number }, options));
+  });
+  const peers = identityPeers(
+    selected,
+    (item) => item.id,
+    (item) => [item.title],
+  );
+  // A returned public label has no year or type. Compare namesakes by the same visible fields.
+  const labelOnly = new Set(selected.filter((item) => !item.typeLabel && item.year == null).map((item) => item.id));
   const page = offset === undefined ? [] : subjectIds.slice(offset, offset + bookSubjectPageSize);
   return (
-    <div className="studio-stack min-w-0">
+    <div ref={picker} className="studio-stack min-w-0">
       {subjectIds.length ? (
         <div className="studio-stack" aria-busy={loading}>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={disabled}
-            aria-expanded={offset !== undefined}
-            onClick={() => {
-              if (!current()) return;
-              if (offset === undefined) return void load(0);
-              request.current?.abort();
-              request.current = null;
-              setLoading(false);
-              setOffset(undefined);
-            }}
-          >
-            {m.arc_author_subject_review({ count: subjectIds.length.toLocaleString(locale) }, options)}
-          </Button>
-          {loading ? <p role="status">{m.candidate_loading({}, options)}</p> : null}
-          {offset !== undefined && !loading ? (
+          {!publicationReview && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={disabled}
+              aria-expanded={offset !== undefined}
+              onClick={() => {
+                if (!current()) return;
+                if (offset === undefined) return void load(0);
+                request.current?.abort();
+                request.current = null;
+                setPendingIds(undefined);
+                setOffset(undefined);
+              }}
+            >
+              {m.arc_author_subject_review({ count: subjectIds.length.toLocaleString(locale) }, options)}
+            </Button>
+          )}
+          {loading && !publicationReview ? <p role="status">{m.candidate_loading({}, options)}</p> : null}
+          {offset !== undefined && (!loading || publicationReview) ? (
             <>
-              <ol className="list-decimal space-y-2 ps-6 wrap-anywhere" start={offset + 1} aria-live="polite">
+              <ol
+                tabIndex={publicationReview ? -1 : undefined}
+                className="list-decimal space-y-2 ps-6 wrap-anywhere"
+                start={offset + 1}
+                aria-live="polite"
+              >
                 {page.map((id) => {
-                  const row = labels.get(id);
+                  const row = pendingIds?.includes(id) ? undefined : labels.get(id);
+                  const matches = publicationReview ? subjectIds : row && peers.get(id);
                   return (
                     <li key={id}>
                       {row ? (
@@ -118,11 +162,26 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
                           }}
                         >
                           <bdi lang={row.lang ?? undefined}>{row.label}</bdi>
-                          <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
+                          <span className="sr-only">
+                            {publicationReview ? ' ' + shortenIdentifier(id, subjectIds) : ''} —{' '}
+                            {m.books_catalogue_new_tab({}, options)}
+                          </span>
                         </a>
+                      ) : loading ? (
+                        m.candidate_loading({}, options)
                       ) : (
                         m.discussion_provenance_details_subject_unavailable({}, options)
                       )}
+                      {matches ? (
+                        <span className="ms-2">
+                          <ResourceIdentifier
+                            value={id}
+                            peers={matches}
+                            locale={locale}
+                            label={m.specialist_identity_subject_id({}, options)}
+                          />
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -133,15 +192,21 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
                     className="ui-control"
                     type="button"
                     variant="outline"
-                    disabled={disabled}
+                    disabled={disabled || loading}
                     onClick={() => void load(offset - bookSubjectPageSize)}
                   >
                     {m.av_previous_page({}, options)}
                   </Button>
                 ) : null}
-                {page.some((id) => !labels.has(id)) ? (
-                  <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={() => void load(offset)}>
-                    {m.studio_workspace_retry({}, options)}
+                {!loading && page.some((id) => !labels.has(id)) ? (
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => void load(offset, publicationReview)}
+                  >
+                    {publicationReview ? manuscriptCopy[locale].referenceRetry : m.studio_workspace_retry({}, options)}
                   </Button>
                 ) : null}
                 {offset + page.length < subjectIds.length ? (
@@ -149,7 +214,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
                     className="ui-control"
                     type="button"
                     variant="outline"
-                    disabled={disabled}
+                    disabled={disabled || loading}
                     onClick={() => void load(offset + bookSubjectPageSize)}
                   >
                     {m.av_next_page({}, options)}
@@ -164,17 +229,30 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
         <EntityPicker
           multiple
           label={m.own_drafts_subjects({}, options)}
-          search={searchContentSubjects}
+          search={searchSubjectChoices}
+          {...(creation ? { placeholder: m.geography_review_search({}, options) } : {})}
           src={coverSrc}
           disabled={disabled}
-          value={subjectIds.map((id, index) => {
-            const hint = hints.get(id);
-            const title = labels.get(id)?.label;
-            if (title) return contentSubjectPreset(id, title);
-            const number = (index + 1).toLocaleString(locale);
-            return hint ?? contentSubjectPreset(id, m.arc_author_subject_number({ number }, options));
-          })}
+          value={selected.map((item) =>
+            peers.get(item.id)?.some((id) => labelOnly.has(id)) ? contentSubjectPreset(item.id, item.title) : item,
+          )}
           onValueChange={choose}
+        />
+      ) : null}
+      {creation &&
+      onChange &&
+      !disabled &&
+      subjectIds.length < 128 &&
+      (!creation.pending?.id || !subjectIds.includes(creation.pending.id)) ? (
+        <OpeningSubjectReturn
+          key={creation.pending?.id}
+          creation={creation}
+          locale={locale}
+          current={current}
+          onLink={(row) => {
+            choose([...selected, contentSubjectPreset(row.id, row.label)]);
+            picker.current?.querySelector('input')?.focus();
+          }}
         />
       ) : null}
       {overLimit ? <p role="alert">{m.thread_discussion_subject_limit({ limit: 128 }, options)}</p> : null}

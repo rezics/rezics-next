@@ -1,4 +1,4 @@
-import { CatalogueLanguageInput } from './catalogue-name-fields';
+import { CatalogueLanguageInput, TermReplacement } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { SubjectTermsNavigationGuard } from './subject-terms-navigation';
@@ -25,12 +25,13 @@ import {
   FieldLegend,
   FieldSet,
 } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { SubjectEditHeading } from './subject-edit-layout';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { fileDescriptionLanguage } from './file-description-language';
+import { termsLanguageFragment, type FileDescriptionEntry } from './subject-terms-link';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { languageName } from '../../subject/language';
 import { termsFieldGuidance } from './subject-terms-guidance';
@@ -147,6 +148,7 @@ function SubjectTermsPageLive({
   typeLabels,
   signInSearch,
   returnLanguage,
+  fileDescription,
 }: {
   id: string;
   locale: string;
@@ -155,6 +157,7 @@ function SubjectTermsPageLive({
   typeLabels?: Record<string, string>;
   signInSearch?: string | undefined;
   returnLanguage?: string | undefined;
+  fileDescription?: FileDescriptionEntry | undefined;
 }) {
   const formId = useId();
   const domId = (part: string) => `${formId}-${part}`;
@@ -276,9 +279,16 @@ function SubjectTermsPageLive({
         ? query.data.snapshot
         : undefined;
   const restored = useRef(false);
+  const fileEntry = base?.subject.type === 'schema:MediaObject' && !base.profileHref ? fileDescription : undefined;
+  const tagLabel = (tag: string) => (fileEntry ? fileDescriptionLanguage(tag, locale) : tag);
+  const tagName = (tag: string) => (fileEntry ? undefined : languageName(tag, locale));
+  const existingUnspecified = fileEntry && base && Object.hasOwn(base.subject.descriptions, 'und');
   if (base && !restored.current) {
     restored.current = true;
-    if (returnLanguage && termFields.some((field) => Object.hasOwn(base.subject[field], returnLanguage))) {
+    if (fileEntry) {
+      // A filename in this language does not establish the language of the description.
+      setLanguage(returnLanguage && Object.hasOwn(base.subject.descriptions, returnLanguage) ? returnLanguage : '');
+    } else if (returnLanguage && termFields.some((field) => Object.hasOwn(base.subject[field], returnLanguage))) {
       setLanguage(returnLanguage);
     }
   }
@@ -970,15 +980,27 @@ function SubjectTermsPageLive({
   }
 
   function values(snapshot: TermsSnapshot, languages: string[]) {
+    const labels = {
+      labels: m.changes_name({}, options),
+      descriptions: m.changes_description({}, options),
+      aliases: m.changes_aliases({}, options),
+    };
     return (
       <dl className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
         {languages.map((tag) => (
           <div key={tag} className="flex min-w-0 flex-col gap-1">
-            <dt className="font-medium">{tag}</dt>
+            <dt className="font-medium">
+              {tagName(tag) && <>{tagName(tag)} </>}
+              <bdi className="text-sm text-muted-foreground">{tagLabel(tag)}</bdi>
+            </dt>
             {termFields.map((field) => (
               <dd key={field} className="text-sm">
-                <span className="text-muted-foreground">{fieldLabel(field)}: </span>
-                <span lang={Object.hasOwn(snapshot.subject[field], tag) ? tag : locale} className="whitespace-pre-wrap">
+                <span className="text-muted-foreground">{labels[field]}: </span>
+                <span
+                  lang={Object.hasOwn(snapshot.subject[field], tag) ? tag : locale}
+                  dir="auto"
+                  className="whitespace-pre-wrap"
+                >
                   {Object.hasOwn(snapshot.subject[field], tag)
                     ? termValue(snapshot, field, tag)
                     : m.gaplabels_term_unseen({}, options)}
@@ -994,13 +1016,19 @@ function SubjectTermsPageLive({
   const languages = [
     ...new Set([
       locale,
-      language,
+      ...(language ? [language] : []),
       ...addedLanguages,
       ...Object.keys(drafts),
       ...termFields.flatMap((field) => Object.keys(base?.subject[field] ?? {})),
     ]),
   ];
   const row = base ? (drafts[language] ?? languageDraft(base.subject, language)) : undefined;
+  const choosingLanguage = !!fileEntry && !language;
+  const fields: readonly TermField[] = choosingLanguage
+    ? []
+    : fileEntry
+      ? ['descriptions', 'labels', 'aliases']
+      : termFields;
   const edits = Object.entries(drafts).flatMap(([tag, draft]) =>
     termFields.flatMap((field) => (draft[field].mode === 'keep' ? [] : [{ tag, field, edit: draft[field] }])),
   );
@@ -1022,7 +1050,7 @@ function SubjectTermsPageLive({
     !saved &&
     !base.profileHref &&
     (session === 'signed-out' || (session === 'signed-in' && authority.viewer === 'signed-out'))
-      ? `${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}${language !== locale && /^[a-zA-Z0-9-]{1,64}$/.test(language) ? `#language-${language}` : ''}`
+      ? `${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}${fileEntry || language !== locale ? termsLanguageFragment(language) : ''}`
       : undefined;
   const identity = base && !saved ? pickText(base.subject.labels, locale) : undefined;
   const typeLabel = base ? typeLabels?.[base.subject.type] : undefined;
@@ -1101,7 +1129,10 @@ function SubjectTermsPageLive({
                 {
                   action: activeDecision?.remove
                     ? m.catalogue_create_remove_language({}, options)
-                    : m.catalogue_terms_discard_language({ language: activeDecision?.language ?? language }, options),
+                    : m.catalogue_terms_discard_language(
+                        { language: tagLabel(activeDecision?.language ?? language) },
+                        options,
+                      ),
                 },
                 options,
               )}
@@ -1119,7 +1150,10 @@ function SubjectTermsPageLive({
             >
               {activeDecision?.remove
                 ? m.catalogue_create_remove_language({}, options)
-                : m.catalogue_terms_discard_language({ language: activeDecision?.language ?? language }, options)}
+                : m.catalogue_terms_discard_language(
+                    { language: tagLabel(activeDecision?.language ?? language) },
+                    options,
+                  )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1141,7 +1175,19 @@ function SubjectTermsPageLive({
             : undefined
         }
       >
-        {base && !saved && (
+        {base && fileEntry && (!saved || saved.reader.state === 'ready') && (
+          <div data-slot="file-description-entry" className="flex flex-wrap items-center gap-x-3 text-sm">
+            {fileEntry === 'same-name' && (
+              <ResourceIdentifier
+                value={base.subject.id}
+                label={m.draft_preview_subject_id({}, options)}
+                locale={locale}
+              />
+            )}
+            <p>{m.software_file_description_scope({}, options)}</p>
+          </div>
+        )}
+        {base && !saved && !fileEntry && (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.catalogue_terms_intro({}, options)}
           </p>
@@ -1240,6 +1286,7 @@ function SubjectTermsPageLive({
               {saved.reader.state === 'ready' ? (
                 <>
                   {values(saved.reader.snapshot, termLanguages(saved.reader.snapshot))}
+                  {fileEntry && <p>{m.software_file_description_return({}, options)}</p>}
                   <a className={buttonVariants({ className: actionClassName })} href={saved.reader.snapshot.href}>
                     {m.catalogue_create_open({}, options)}
                   </a>
@@ -1275,19 +1322,32 @@ function SubjectTermsPageLive({
                     disabled={busy || !!activeDecision}
                     onValueChange={(nextSelectValue) => navigateLanguage(nextSelectValue ?? '')}
                   >
-                    <SelectTrigger className={selectClassName} id={domId('language')}>
-                      <SelectValue />
+                    <SelectTrigger
+                      className={selectClassName}
+                      id={domId('language')}
+                      aria-describedby={existingUnspecified ? domId('file-language-help') : undefined}
+                    >
+                      <SelectValue
+                        placeholder={fileEntry ? m.software_file_description_choose({}, options) : undefined}
+                      >
+                        {fileEntry && language ? tagLabel(language) : undefined}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
                         {languages.map((tag) => (
                           <SelectItem key={tag} data-value={tag} value={tag}>
-                            {languageName(tag, locale) ? `${languageName(tag, locale)} · ${tag}` : tag}
+                            {tagName(tag) ? `${tagName(tag)} · ${tag}` : tagLabel(tag)}
                           </SelectItem>
                         ))}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                  {existingUnspecified && (
+                    <FieldDescription id={domId('file-language-help')}>
+                      {m.software_file_description_und({ language: tagLabel('und') }, options)}
+                    </FieldDescription>
+                  )}
                 </Field>
                 {guestReturnTo ? (
                   <div className="self-end">
@@ -1342,16 +1402,16 @@ function SubjectTermsPageLive({
                   </div>
                 )}
               </FormFields>
-              {!storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {!choosingLanguage && !storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
+              <div className={choosingLanguage ? 'hidden' : 'flex flex-wrap items-center justify-between gap-2'}>
                 <ContentItemHeading
                   id={domId('draft')}
                   tabIndex={-1}
                   className="scroll-mt-24 text-xl font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                 >
                   {guestReturnTo ? m.candidate_current({}, options) : m.creator_editions_draft({}, options)} ·{' '}
-                  {languageName(language, locale) ?? language}
-                  {languageName(language, locale) && (
+                  {tagName(language) ?? tagLabel(language)}
+                  {tagName(language) && (
                     <span className="ms-2 text-sm font-normal text-muted-foreground">{language}</span>
                   )}
                 </ContentItemHeading>
@@ -1368,7 +1428,7 @@ function SubjectTermsPageLive({
                 )}
               </div>
               <FieldGroup>
-                {termFields.map((field) => {
+                {fields.map((field) => {
                   const messages = guidance(field);
                   const invalid = messages.length > 0;
                   const errorId = invalid ? domId(`${field}-error`) : undefined;
@@ -1379,7 +1439,7 @@ function SubjectTermsPageLive({
                         <dl className="min-w-0 text-sm">
                           <dt className="text-muted-foreground">{m.catalogue_terms_original({}, options)}</dt>
                           <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            <span lang={Object.hasOwn(base.subject[field], language) ? language : locale}>
+                            <span dir="auto" lang={Object.hasOwn(base.subject[field], language) ? language : locale}>
                               {Object.hasOwn(base.subject[field], language)
                                 ? termValue(base, field, language)
                                 : m.gaplabels_term_unseen({}, options)}
@@ -1421,35 +1481,19 @@ function SubjectTermsPageLive({
                             </Field>
                             {row[field].mode === 'set' && (
                               <Field data-invalid={invalid || undefined} data-disabled={locked || undefined}>
-                                <FieldLabel htmlFor={domId(field)}>{fieldLabel(field)}</FieldLabel>
-                                {field === 'aliases' ? (
-                                  <Textarea
-                                    className="max-h-[min(50dvh,24rem)] min-w-0 scroll-mt-32 overflow-y-auto [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-                                    id={domId(field)}
-                                    lang={language}
-                                    value={row[field].value}
-                                    rows={3}
-                                    aria-invalid={invalid}
-                                    aria-describedby={[domId('aliases-help'), errorId].filter(Boolean).join(' ')}
-                                    onChange={(event) => update(field, { value: event.target.value })}
-                                  />
-                                ) : (
-                                  <Input
-                                    className="min-w-0 scroll-mt-32"
-                                    id={domId(field)}
-                                    lang={language}
-                                    value={row[field].value}
-                                    maxLength={250}
-                                    aria-invalid={invalid}
-                                    aria-describedby={errorId}
-                                    onChange={(event) => update(field, { value: event.target.value })}
-                                  />
-                                )}
-                                {field === 'aliases' && (
-                                  <FieldDescription id={domId('aliases-help')}>
-                                    {m.catalogue_terms_alias_limits({}, options)}
-                                  </FieldDescription>
-                                )}
+                                <FieldLabel htmlFor={domId(field)} className="sr-only">
+                                  {fieldLabel(field)}
+                                </FieldLabel>
+                                <TermReplacement
+                                  id={domId(field)}
+                                  field={field}
+                                  language={language}
+                                  locale={locale}
+                                  value={row[field].value}
+                                  invalid={invalid}
+                                  errorId={errorId}
+                                  onChange={(value) => update(field, { value })}
+                                />
                               </Field>
                             )}
                             {invalid && <FieldError id={errorId} errors={messages.map((message) => ({ message }))} />}
@@ -1460,7 +1504,7 @@ function SubjectTermsPageLive({
                   );
                 })}
               </FieldGroup>
-              {!guestReturnTo && (
+              {!choosingLanguage && !guestReturnTo && (
                 <>
                   <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
                     <div className="flex flex-wrap gap-3">
@@ -1472,7 +1516,7 @@ function SubjectTermsPageLive({
                         aria-describedby={domId('discard-help')}
                         onClick={(event) => requestLocalAction(false, event.currentTarget)}
                       >
-                        {m.catalogue_terms_discard_language({ language }, options)}
+                        {m.catalogue_terms_discard_language({ language: tagLabel(language) }, options)}
                       </Button>
                       {canRemoveLanguage && (
                         <Button
@@ -1492,6 +1536,7 @@ function SubjectTermsPageLive({
                     </p>
                   </div>
                   <TermsDraftReview
+                    tagLabel={tagLabel}
                     id={domId('unsaved')}
                     edits={edits}
                     language={language}
@@ -1534,7 +1579,7 @@ function SubjectTermsPageLive({
                               });
                             }}
                           >
-                            {target.tag}:{' '}
+                            {tagLabel(target.tag)}:{' '}
                             {target.aliasIndex === undefined
                               ? fieldLabel(target.field)
                               : m.rwaliasentry_line({ line: String(target.aliasIndex + 1) }, options)}
@@ -1613,6 +1658,7 @@ function SubjectTermsPageLive({
               )}
               {resolving && resolved && comparison?.state === 'ready' && (
                 <TermsConflictResolution
+                  tagLabel={tagLabel}
                   changes={resolved.changes}
                   choices={choices}
                   replacements={replacements}
@@ -1652,7 +1698,7 @@ function SubjectTermsPageLive({
                   }}
                 />
               )}
-              {!guestReturnTo && (
+              {!choosingLanguage && !guestReturnTo && (
                 <FormActions>
                   <Button
                     className={actionClassName}

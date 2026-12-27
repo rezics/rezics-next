@@ -112,7 +112,7 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
     const { Route } = await import('../src/routes/library/labels');
     const { LABELS_WINDOW_QUERY_KEY, labelsWindowOwner } = await import('../src/library/labels-window-navigation');
     const { workspaceAdmission: libraryWorkspaceAdmission } = await import('../src/session/library-application');
-    const { browserObservation } = await import('../src/session/observation');
+    const { browserObservation } = await import('../src/reader/lifetime/index');
     const { sessionQueryKey } = await import('../src/session/browser-state');
     const nativeCalls: Request[] = [];
     let failure: { status: number; code: string } | undefined;

@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { storyMain } from '../scripts/screenshots.ts';
 import { webStoryViewports } from '../scripts/storybook-viewports.ts';
 import { installPageStory } from './support/page-story.ts';
 import type { StoryPreview } from '../scripts/storybook-outcome.ts';
@@ -263,6 +264,23 @@ afterAll(async () => {
   ]);
 });
 
+test('only a routed visit must clear its visible route placeholder before capture', async () => {
+  const page = await (await sharedBrowser()).newPage();
+  try {
+    await page.setContent('<main><section data-route-pending="detail" aria-busy="true">Loading</section></main>');
+    const main = storyMain(page);
+    expect(await main.isVisible()).toBe(true);
+    await page.evaluate(() => document.documentElement.setAttribute('data-story-route', ''));
+    expect(await main.isVisible()).toBe(false);
+    await page.setContent(
+      '<html data-story-route><main><p role="alert">Could not load</p><button aria-busy="true">Retry</button></main></html>',
+    );
+    expect(await main.isVisible()).toBe(true);
+  } finally {
+    await page.close();
+  }
+});
+
 test(
   'two Studio previews keep their own menu language without changing the site preference',
   async () => {
@@ -475,7 +493,7 @@ test(
           // The previous window may still be visible when the memory router starts a history traversal.
           const value = url === rating ? 'rating' : '';
           await results
-            .locator(`[data-search-order] select[name="sort"] option[value="${value}"]:checked`)
+            .locator(`[data-search-order] input[name="sort"][value="${value}"]`)
             .waitFor({ state: 'attached' });
           expect(await page.locator('[data-header-search] input[name="q"]').inputValue()).toBe('Mira');
           expect(await page.locator('main').count()).toBe(1);
@@ -503,7 +521,8 @@ test(
         await input.press('Escape');
         await edit.and(page.locator(':focus')).waitFor();
         await results.locator('[data-search-order] > summary').click();
-        await order.selectOption('rating');
+        await order.click();
+        await page.getByRole('option', { name: m.search_sort_rating({}, { locale }), exact: true }).click();
         await atRoute(page, 'Signed Out', relevance);
         await results.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
         await checkResults(rating);

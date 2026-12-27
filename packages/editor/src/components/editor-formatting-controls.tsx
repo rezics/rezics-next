@@ -7,7 +7,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { TooltipProvider } from '@rezics/ui/shadcn/tooltip';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Code, Paintbrush, RotateCcw, Type } from 'lucide-react';
@@ -181,27 +181,18 @@ function FormattingDialog({
           {panel === 'textEmphasis' ? (
             <>
               {(['shape', 'fill', 'position'] as const).map((key) => (
-                <Field key={key}>
-                  <FieldLabel htmlFor={`${id}-${key}`}>
-                    {t(key === 'shape' ? 'emphasisShape' : key === 'fill' ? 'emphasisFill' : 'emphasisPosition')}
-                  </FieldLabel>
-                  <NativeSelect
-                    id={`${id}-${key}`}
-                    value={values[key]}
-                    onChange={(event) => setValues({ ...values, [key]: event.target.value })}
-                  >
-                    {(key === 'shape'
-                      ? documentEmphasisShapes
-                      : key === 'fill'
-                        ? ['filled', 'open']
-                        : ['over', 'under']
-                    ).map((value) => (
-                      <NativeSelectOption key={value} value={value}>
-                        {t(value as keyof FormattingControlLabels)}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Field>
+                <ChoiceField
+                  key={key}
+                  label={t(key === 'shape' ? 'emphasisShape' : key === 'fill' ? 'emphasisFill' : 'emphasisPosition')}
+                  value={values[key]}
+                  onValueChange={(value) => setValues({ ...values, [key]: value })}
+                  items={(key === 'shape'
+                    ? documentEmphasisShapes
+                    : key === 'fill'
+                      ? ['filled', 'open']
+                      : ['over', 'under']
+                  ).map((value) => ({ value, label: t(value as keyof FormattingControlLabels) }))}
+                />
               ))}
               {color('color', t('emphasisColor'))}
             </>

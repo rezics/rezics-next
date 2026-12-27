@@ -1,0 +1,165 @@
+# Navigate a notebook and write a document
+
+[Knowledge](README.md)
+
+Opening a notebook should leave the writer in control of one draft. Keep outline pages
+and commands with Knowledge. [Shell](../shell/README.md#current-workspace-navigation)
+places the navigation beside the canvas or in the phone menu.
+
+## From notebook discovery to writing
+
+Knowledge, a notebook, a document and new-document creation are distinct destinations. The directory offers creation
+under its existing grants and shows the supplied titles and creation dates in native order. Selecting a Subject uses
+the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
+cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
+it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
+The Subject page keeps its fixed scope and places the private note action next to the public notes heading.
+Guests see the same action. Sign-in returns to creation for that Subject and any exact public citation.
+Copying returns to the cited publication. Neither return submits a command or reads private data before admission.
+The notebook picker in creation lists the writer’s notebooks. Choosing an existing notebook or selecting a
+notebook starts the corresponding bounded read. Confirming placement leaves a compact destination summary above
+the draft. Changing it preserves the writing. Choose by title and creation date. Only rows that still
+look alike need a compact code. Carry the same display label through the destination and copy review.
+Labels stay separate from the exact placement and notebook operands. Structural identifiers and the
+duplicate body preview are disclosures. Restore keeps the admitted title through retry and receipt,
+scoped to the current visit. The title never replaces the original file, digest or request binding.
+
+### Create a note in the right notebook
+
+New private note in an open notebook uses `rootNotebookId` alone. A fresh owner metadata read supplies its title
+and Subject. A matching root outline supplies the structure revision, even for an empty notebook. A conflict
+requires another read and confirmation. Neither root nor child coordinates travel through sign-in.
+
+A Book reader can open `/knowledge/new` with a URL-encoded `chapter` and optional public `subjectId`. Only
+the reader's relative [exact chapter address](../books/reader/address.ts) can pass through topic selection and
+sign-in. Child placement and chapter handoffs are separate. The author can reopen the chapter without leaving
+the draft. Authors can also paste the reader’s same-site chapter link when adding a source.
+Insert chapter link appends an ordinary hyperlink to that exact version after explicit selection.
+The chapter is neither a managed Knowledge revision nor a passage selection. Never include a private bookmark,
+position, return cursor or excerpt. Readers of a saved or published note can see the inserted link and the Book
+reader checks access on opening it. Starting text is available only before the writer adds a title or content.
+
+A notebook starts with its admitted title when available, the collaborator's role when applicable and its outline.
+An acknowledged rename updates that visit's heading. A reader can follow document links and explore children.
+The adjacent add action requires a permitted placement and opens the exact child creation route. Indentation stops
+growing after four levels so both controls fit the phone and the rail. Collaboration has its own owner admission.
+Closing the collaborator list clears its account selection and returns focus to its opener. A review or uncertain
+change must be resolved first. Rename, trash, backup and restore live under Manage notebook. Structure commands and
+history remain a separate disclosure. Move review names the note, old and new paths and position.
+Placement identifiers remain in details for checking duplicate titles. A confirmed move offers a fresh outline read.
+
+### Open an admitted document
+
+An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
+and notebook links match their exact routes. Keyboard return to an outline marks the selected document as current
+and restores focus to the original placement after the page is admitted again. Only this return accepts the
+shell's temporary focus on main after the link unmounts. A subsequent Tab, pointer action or move to another
+control cancels it. Only an admitted outline takes the shell's workspace rail or phone menu.
+The document and its departure guard live above that host.
+Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
+An outline refusal leaves the independently admitted draft intact. Read-only collaborators see the body and role.
+The same editable heading and writing surface serve new and existing notes. A new note keeps its notebook
+and parent above the title. A successful creation rereads the document through its normal gates. If the
+account can read the document but cannot revise it, the saved article replaces the form. History and
+publication require independent grants. The exact private address is available in document details.
+Leaving with unsaved changes or an unresolved command requires a decision. Staying keeps this visit's
+draft and any retry. A confirmed save cannot clear edits made after submission.
+
+### Preview and save a working draft
+
+Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
+editor mounted and makes no revision or publication decision. Pending editor changes and unresolved references
+block entry to preview. Returning to editing, closing the phone menu and retrying a branch preserve the draft.
+Preview centers the last uniquely identified edited paragraph. Back to editing reveals the last edited text
+block and offset in the mounted draft when the editor is ready.
+Moving through headings alone does not change that location. A missing or ambiguous block leaves focus on the
+toggle. Remounting the draft clears the location.
+The saved history remains independently available. Document actions group saved-source publication, transfer and
+lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves pair one message
+with the corresponding recovery action. A keyboard reread after a conflict focuses the comparison heading if
+the writer has stayed there. Each version leads with its title and body, followed by language, licence,
+subjects and the saved revision identity where applicable. Keeping the draft returns to the writing field and
+sets the reviewed revision as the base for the next save. It neither merges changes nor saves.
+An acknowledged save becomes the baseline for unsaved edits immediately. If verification fails, offer a
+reread and keep any later edits. Verification checks the accepted revision without saving again.
+The publication gate describes publishing rights. A separate preview refusal leaves any admitted withdrawal
+available. The editor shortcuts lead to saved revisions and publication, with a return action at the destination.
+
+The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
+review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
+before the writer chooses a new base. An unresolved save locks new edits and new saves while exact retry reuses
+the original payload and key. This includes an unavailable response while the save is unresolved. Tell the
+writer to keep the page open. Reloading can lose both the draft and the retry key. After creation, retrying
+a failed first read keeps the receipt and issues no new creation command.
+The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
+exercise these transitions. Knowledge stories use the Web toolbar locale for rendering, links and interactions.
+Fixture titles and document bodies stay in their authored language.
+
+## In-place notebook outline
+
+All `KnowledgeNavigationEntry` outline readers share an in-place nested outline with independent
+parent-placement pages, More and exact failed-cursor Retry; the private editor declares that outline through
+[Shell contextual navigation](../shell/README.md#current-workspace-navigation), retaining one central draft canvas.
+Organization commands and structure history remain an explicitly opened secondary panel with their existing
+bounded destination reader and immutable command intents. The owned-notebook directory remains replacing.
+
+[Navigation reading](navigation-reading.ts) keeps branch state separate from command
+destinations, historical views and the [Book reader](../books/reader/README.md).
+
+An explicit Notebook root action freshly reads root from a returned child/page. The Browse documents
+disclosure retains its already revealed branches while hidden; closing the shell phone Menu retires its
+mounted outline according to Shell ownership.
+
+A branch keeps supplied order and native placement identity, including repeated document IDs. Expand reads only
+that placement's first page. More appends only its parent's supplied page, including sparse continuation; an
+unavailable read retains revealed siblings and its exact attempted cursor. Collapse retains revealed state and
+reopen makes no duplicate read. A pending explicit read may finish while collapsed, without moving focus. Storage
+is O(revealed rows), with no prefetch, refill, body read or reconstructed whole notebook. Structure replacement
+conceals the outline and requires explicit Restart; permission or lifetime retirement removes all branches, private breadcrumb labels and cursors.
+Root omits the native parent parameter; children use placement identity. Direct notebook entry starts at
+root. Document return lasts at most fifteen minutes in one in-memory slot, then requires explicit Restart.
+It stores one supplying frontier, selected document and placement, never rows, and freshly admits that page.
+A missing returned placement falls back to the branch boundary for deliberate keyboard return. An
+acknowledged move or definite structure conflict conceals the browsing outline until explicit Restart,
+without altering the command intent or starting another read.
+Disclosure, continuation and retry do not replace or remount the editor; document links retain its existing dirty
+and uncertain-command departure protection. Account, credential, exposure, locale and source replacement retire
+all old branch callbacks and pending responses.
+
+An admitted outline row opens the existing private creation page with its exact notebook, document, placement and
+supplying structure revision. The creation page rereads the current owner-visible parent and requires destination
+review. A structure conflict preserves the draft and requires an explicit reread of the same parent and renewed
+review before another create. Placement depth and the current create admission bound which rows expose the action.
+
+The standalone notebook offers rename and trash after current session and operation admission. Rename explicitly
+reads the current metadata revision, holds the proposed title and exact command key through uncertain outcomes,
+and requires another review after a stale revision. Trash reads one bounded page on open, search, or continuation,
+keeps the applied search with the cursor, and links each recoverable root to its existing exact restore journey.
+Both panels clear retained private values on visit retirement.
+
+## Notebook navigation orientation
+
+Only a focused keyboard page action or deliberate keyboard document return requests orientation;
+pointer actions and ordinary observations preserve the reader's focus. One ephemeral request is cancelled by
+focus movement, pointer use, another key, window departure, a superseding request or owner replacement. Embedded
+navigation leaves orientation to its caller. More and Retry may orient their own branch result or failure
+boundary; disclosure retains focus on its expanded control;
+no focus request starts a read. The organization-enabled notebook caller shares this ownership while its
+commands, history and native producer keep their existing state contracts. Native page order, sparse continuation, exact-cursor Retry and explicit first-page
+Restart retain their existing contracts and twenty-row bound.
+
+A deliberate return consumes the existing one-slot frontier and selected document once, then makes the existing
+fresh native observation. A matching current result restores the selected document link; a missing selection or a
+failed/changed reading orients its boundary only while the keyboard request still owns focus. Pointer return restores
+the position and selection without orientation. Expired or changed coordinates keep explicit Restart; return stores
+no page rows, body, DOM target or private data in persistent storage. StrictMode reattachment preserves the same live
+request, while actual unmount and reader, locale, source, selected target or embedding replacement cancel it.
+
+## Check the return
+
+Use the [outline cases](../../tests/knowledge-navigation.test.tsx) for two independent
+branches, a sparse page, an exact retry and disclosure focus. In the
+[private editor](../../tests/knowledge-private.test.tsx), change a title before navigating.
+Check retained edits and departure protection with keyboard and pointer input.
+Change the active account while a page is pending and verify that old results
+cannot reopen the outline.

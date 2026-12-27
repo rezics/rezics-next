@@ -12,6 +12,10 @@ Open the Zone directory or follow a shared page link. Use the site's navigation 
 between pages. **Copy link** shares the saved page you are viewing. **Follow** applies to
 the whole Zone.
 
+Books, the Zone directory and the Realm directory are themselves Zones. After you sign in,
+your sidebar lists the Zones you follow. To keep a particular list from a Zone on Home,
+choose **Save list as feed** where offered. [Return to a live list](../personal/feeds.md#return-to-a-live-list)
+
 A link to a [Realm](../community/realms.md) takes you to the community that runs the discussion.
 You may still need to join that Realm. Its membership and rules apply even if the Zone is public.
 

@@ -1,5 +1,6 @@
 import { accessActionCatalogue } from './action-declarations.ts';
 export { INTERNAL_ACTIONS, accessActionCatalogue, assertInternalActionDeclarations } from './action-declarations.ts';
+export { supportsDefinitionPoint } from './permission-point.ts';
 import { installSubjectPreparation } from './subject-birth-admission.ts';
 import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
 import { bindPublicSubjectPolicy, forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
@@ -25,6 +26,7 @@ import { installAccessClock } from './access-clock.ts';
 
 import {
   hasPretransactionReadSession,
+  hasQueryAccounting,
   withConnection,
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
@@ -63,7 +65,13 @@ import type {
   VerifyKindAudienceSourceInput,
 } from './kind-audience.ts';
 import { installResourceRoleCatalogue, resourceRoleCatalogue } from './resource-roles.ts';
-import { createAccess as permissionAccess, readDecisionTime, authorizePreparedReadGate } from './permission.ts';
+import {
+  createAccess as permissionAccess,
+  readDecisionTime,
+  authorizePreparedReadGate,
+  ordinaryPermissionPoint,
+} from './permission.ts';
+import { installDefinitionPoint } from './permission-point.ts';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, hasLiveOperationalTransaction } from '../command/operational.ts';
 import timeRead from './permission-time.sql';
@@ -115,7 +123,12 @@ function atTimeClient(client: AccessClient, at: string): AccessClient {
   return bounded;
 }
 
-type PrivateSubjectBearer = Readonly<{ deadline: number; accountVersion: string; floor: string }>;
+type PrivateSubjectBearer = Readonly<{
+  deadline: number;
+  accountVersion: string;
+  floor: string;
+  realmRoles: AccessConfig['realmRoleReader'];
+}>;
 type SubjectBearerReader = (actor: AccountActor, pool: AccessContext['pool']) => PrivateSubjectBearer | null;
 function subjectBearerReaders() {
   return memoizedValue(subjectBearerReaders, () => new WeakMap<Access, SubjectBearerReader>());
@@ -240,21 +253,21 @@ export function createAccess(config: AccessConfig): Access {
       };
       if (actor.kind === 'anonymous' && !attempt && !page && !nativeTime && !context.work)
         bindGlobalReadPreparation(permissions, actor, resource, context, permissionContext);
-      const evidence = await within(deadline, () =>
-        page
-          ? permissions.preparePage!(
-              actor,
-              action,
-              page,
-              attempt ? commandAccessContext(permissionContext, attempt) : permissionContext,
-            )
-          : permissions.prepare!(
-              actor,
-              action,
-              resource,
-              attempt ? commandAccessContext(permissionContext, attempt) : permissionContext,
-            ),
-      );
+      const point =
+        (action === 'realm:read' || action === 'definitions:read') &&
+        !attempt &&
+        !page &&
+        !nativeTime &&
+        !context.work &&
+        !standing &&
+        !hasPretransactionReadSession(context.pool) &&
+        !hasQueryAccounting(context.pool);
+      const preparation = attempt ? commandAccessContext(permissionContext, attempt) : permissionContext;
+      const evidence = await within(deadline, () => {
+        if (page) return permissions.preparePage!(actor, action, page, preparation);
+        if (point) return permissions.preparePoint(actor, action, resource, preparation);
+        return permissions.prepare!(actor, action, resource, preparation);
+      });
       if (typeof evidence !== 'object' || evidence === null) return null;
       prepared.set(evidence, {
         actor,
@@ -1026,6 +1039,7 @@ export function createAccess(config: AccessConfig): Access {
     );
   });
   installResourceRoleCatalogue(access, resourceRoleCatalogue(permissions)!);
+  const realmRoles = config.realmRoleReader;
   subjectBearerReaders().set(access, (actor, pool) => {
     const identity = authentication.identity(actor);
     if (
@@ -1045,9 +1059,20 @@ export function createAccess(config: AccessConfig): Access {
       deadline,
       accountVersion: identity.account.transactionId,
       floor: String(identity.account.minimumAuthnEpoch),
+      realmRoles,
     };
   });
   installSubjectPreparation(access, (actor, pool) => privateSubjectBearer(access, actor, pool) !== null);
+  if (config.clock && actions.get('definitions:read')?.anonymous)
+    installDefinitionPoint(
+      access,
+      (actor, pool) =>
+        ordinaryPermissionPoint() &&
+        !hasPretransactionReadSession(pool) &&
+        !hasQueryAccounting(pool) &&
+        (actor.kind === 'anonymous' ||
+          (!standingAccounts.has(actor) && privateSubjectBearer(access, actor, pool) !== null)),
+    );
   return access;
 }
 

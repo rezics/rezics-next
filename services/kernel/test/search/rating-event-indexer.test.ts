@@ -62,7 +62,7 @@ function figure(subjectId: string) {
 }
 
 async function append(partition: number, events: CommandEvent[]) {
-  const result = await runCommand(pool, { partition }, async () => ({ value: null, events }));
+  const result = await runCommand(pool, { maintenance: true, partition }, async () => ({ value: null, events }));
   commits.push({ partition, position: result.position });
   return result.position;
 }

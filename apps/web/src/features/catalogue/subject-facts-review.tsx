@@ -4,11 +4,15 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { quantityText } from '../../subject/quantity-presentation';
 import { catalogueReturnFocus } from './catalogue-return-focus';
 import { candidateContext } from './candidate-context';
 import { pageText } from '../pages/data';
+import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
+import { factChoices, FactDistinction } from './fact-choices';
 import { StatementSummary } from './statement-summary';
-import { statementInput } from './statement-editor';
+import type { SnakInput } from './statement-editor-contract';
+import { isBookCount, maintainedCount } from './book-counts';
 import {
   changedSetFingerprint,
   factHolder,
@@ -201,7 +205,24 @@ export function FactReviewIdentity({ read, locale }: { read: FactsCurrent; local
   );
 }
 
+/** Count comparisons show totals. Keep the original statement for evidence and technical details. */
+function reviewValue(part: SnakInput, read: FactsCurrent, locale: string) {
+  const { type } = read.public.subject;
+  if (
+    (type === 'schema:Book' || type === 'bf:Instance') &&
+    isBookCount(read, part.property.id) &&
+    part.value.type === 'value'
+  ) {
+    const total = quantityText(part.property.id, part.value.content, read.public.related, locale, true);
+    if (total && /^\d+$/u.test(total))
+      return { primary: <bdi className="block text-base font-medium tabular-nums">{total}</bdi> };
+  }
+  return { labelled: true };
+}
+
 export function FactsChangedReview({
+  countSource,
+  proposedReading,
   comparison,
   items,
   read,
@@ -211,6 +232,8 @@ export function FactsChangedReview({
   returnTargets = false,
 }: {
   comparison?: RefObject<HTMLElement | null>;
+  countSource?: ReactNode;
+  proposedReading?: StatementReadingPort | undefined;
   items: ChangedFactView[];
   read: FactsCurrent;
   locale: string;
@@ -218,6 +241,7 @@ export function FactsChangedReview({
   onJump: (holder: string) => void;
   returnTargets?: boolean;
 }) {
+  const reading = useStatementReading();
   const o = { locale: locale as never };
   return (
     <section
@@ -231,7 +255,12 @@ export function FactsChangedReview({
         {m.facts_review_title({}, o)}
       </ContentItemHeading>
       <FactReviewIdentity read={read} locale={locale} />
-      <p className="text-sm text-muted-foreground">{m.facts_review_independent({}, o)}</p>
+      {countSource ||
+        (items.length === 1 && items[0]?.countChange ? null : (
+          <p className="text-sm text-muted-foreground">
+            {items.some((item) => item.countChange) ? m.book_count_intro({}, o) : m.facts_review_independent({}, o)}
+          </p>
+        ))}
       {stale && (
         <p role="status" className="text-sm">
           {m.facts_review_stale({}, o)}
@@ -243,9 +272,16 @@ export function FactsChangedReview({
           const definition = read.release.properties[item.property];
           const label = pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o);
           const selected = read.public.subject.statements[item.property] ?? [];
+          const choices = factChoices(read, item.property, locale);
+          const maintained = item.countChange && maintainedCount(read, item.property, item.source);
           // A correction compares one exact statement. An addition leaves every current value in place.
-          const existing = item.source ? selected.filter((statement) => statement.id === item.source) : selected;
-          const proposed = !item.source && existing.length ? m.facts_addition({}, o) : m.facts_review_proposed({}, o);
+          const existing =
+            item.source && !item.countChange ? selected.filter((statement) => statement.id === item.source) : selected;
+          const proposed = item.countChange
+            ? m.book_count_after({}, o)
+            : !item.source && existing.length
+              ? m.facts_addition({}, o)
+              : m.facts_review_proposed({}, o);
           return (
             <li key={item.holder}>
               <ContentItemFrame as="div" className="min-w-0 space-y-2 border-t border-border py-2 sm:space-y-3 sm:py-4">
@@ -259,16 +295,14 @@ export function FactsChangedReview({
                   {label}
                 </ContentItemHeading>
                 <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-8">
-                  <div className="min-w-0 space-y-2">
+                  <section aria-label={m.facts_review_current({}, o)} className="min-w-0 space-y-2">
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
-                    {existing.map((value, index) => (
-                      <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere">
-                        {existing.length > 1 && (
-                          <p className="text-sm font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
-                        )}
+                    {existing.map((value) => (
+                      <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere [&+div]:border-t [&+div]:pt-2">
+                        <FactDistinction choice={choices.get(value.id)} locale={locale} />
                         <StatementSummary
-                          labelled
-                          statement={{ ...statementInput(value), rank: value.rank }}
+                          {...reviewValue(value, read, locale)}
+                          statement={value}
                           read={read}
                           locale={locale}
                         />
@@ -276,14 +310,31 @@ export function FactsChangedReview({
                     ))}
                     {!existing.length && (
                       <p className="text-sm text-muted-foreground">
-                        {item.source ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
+                        {item.source && !item.countChange ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
                       </p>
                     )}
-                  </div>
-                  <div className="min-w-0 space-y-2 border-s-2 border-primary ps-4">
+                  </section>
+                  <section aria-label={proposed} className="min-w-0 space-y-2 border-s-2 border-primary ps-4">
                     <h4 className="text-sm font-semibold">{proposed}</h4>
-                    <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
-                  </div>
+                    <StatementReadingProvider port={proposedReading ?? reading}>
+                      {maintained && item.countChange === 'keep' ? (
+                        <p>{m.book_count_keep({}, o)}</p>
+                      ) : item.countChange === 'clear' ? (
+                        <p>{m.book_count_removal({}, o)}</p>
+                      ) : (
+                        <StatementSummary
+                          {...reviewValue(item.statement, read, locale)}
+                          source={item.source}
+                          statement={item.statement}
+                          read={read}
+                          locale={locale}
+                        />
+                      )}
+                      {maintained && item.countChange !== 'keep' && (
+                        <p className="text-sm">{m.book_count_stop({}, o)}</p>
+                      )}
+                    </StatementReadingProvider>
+                  </section>
                 </div>
                 <Button
                   type="button"
@@ -315,9 +366,12 @@ function draftLabel(draft: FactDraft, read: FactsCurrent, locale: string) {
   const label = pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property;
   const values = read.public.subject.statements[draft.property] ?? [];
   const index = values.findIndex((value) => value.id === draft.source);
-  return values.length > 1 && index >= 0
-    ? `${label} · ${m.facts_selected_value({ number: index + 1 }, { locale: locale as never })}`
-    : label;
+  if (values.length < 2 || index < 0) return label;
+  const cue =
+    draft.property === 'schema:image'
+      ? m.facts_selected_value({ number: index + 1 }, { locale: locale as never })
+      : factChoices(read, draft.property, locale).get(values[index]!.id)?.label;
+  return [label, cue].filter(Boolean).join(' · ');
 }
 
 export function FactReviewPath({

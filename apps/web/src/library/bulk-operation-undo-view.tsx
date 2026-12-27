@@ -1,3 +1,5 @@
+import { IdentifierDetail } from '../resource-identifier';
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useEffect, useId, useRef, useReducer } from 'react';
@@ -12,10 +14,11 @@ import {
   operationAction,
   operationLayout,
 } from './bulk-operation-presentation';
-import { OperationItem, itemLabel } from './bulk-operation-item';
+import { OperationItem, OutcomeTitle, itemLabel } from './bulk-operation-item';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
-import { undoOperand, type UndoAttempt, type UndoState } from './bulk-operation-undo';
+import type { BulkUndoOutcome } from './bulk-operation-undo-evidence';
+import { undoOffer, type UndoAttempt, type UndoState } from './bulk-operation-undo';
 
 type Props = {
   href: string;
@@ -59,18 +62,27 @@ export function BulkOperationUndoView({
   const unconfirmed = showAttempts ? [...attempts].find(([, attempt]) => attempt.status === 'uncertain') : undefined;
   const [, refreshDeadlines] = useReducer((value) => value + 1, 0);
   const now = Date.now();
+  const resultsEnd = Date.parse(operation?.resultsExpireAt ?? '');
   const deadline = Math.min(
+    resultsEnd > now ? resultsEnd : Infinity,
     ...visibleOutcomes.map((row) => Date.parse(row.deletion?.restoreUntil ?? '')).filter((end) => end > now),
   );
   useEffect(() => {
     if (!Number.isFinite(deadline)) return;
     const timeout = setTimeout(refreshDeadlines, Math.min(2_147_483_647, Math.max(1, deadline - Date.now())));
-    return () => clearTimeout(timeout);
+    const resume = () => {
+      if (Date.now() >= deadline) refreshDeadlines();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
   }, [deadline, now]);
   const reading = state?.read === 'loading';
   useLoadingFeedback(reading);
-  const visibleOrdinals = new Set(visibleOutcomes.map((outcome) => outcome.ordinal));
-  const detachedAttempts = showAttempts ? [...attempts].filter(([ordinal]) => !visibleOrdinals.has(ordinal)) : [];
   const idPrefix = useId().replace(/:/g, '');
   const windowHeadingId = `${idPrefix}-window`;
   const effectsHeadingId = `${idPrefix}-effects`;
@@ -79,6 +91,25 @@ export function BulkOperationUndoView({
   const attemptTargets = useRef(new Map<string, HTMLElement>());
   const focusIntent = useRef<FocusIntent | undefined>(undefined);
   const restoreFailureOrdinal = useRef<string | undefined>(undefined);
+
+  // Original removals are historical. Count only attempts and operands on this admitted page.
+  const incomplete = state?.read === 'ready' && (!operation || !state.page);
+  const retainedRead = operation && state?.page && state.read === 'unavailable' && state.readRetry;
+  const rows = visibleOutcomes.map((outcome) => {
+    const captured = attempts.get(outcome.ordinal);
+    const attempt = captured && sameRemoval(outcome, captured) ? captured : undefined;
+    const preparationFailed = !!state?.failure && restoreFailureOrdinal.current === outcome.ordinal && !captured;
+    const startBefore =
+      operation && !captured && !preparationFailed && writeAvailable
+        ? undoOffer(operation, outcome, now)?.startBefore
+        : undefined;
+    return { outcome, attempt, startBefore, preparationFailed };
+  });
+  const attached = new Set(rows.filter((row) => row.attempt).map(({ outcome }) => outcome.ordinal));
+  const detachedAttempts = showAttempts ? [...attempts].filter(([ordinal]) => !attached.has(ordinal)) : [];
+  const restored = rows.filter(({ attempt }) => attempt?.status === 'finished' && attempt.result?.ok).length;
+  const availableCount = rows.filter(({ startBefore }) => startBefore).length;
+  const showAvailable = writeAvailable && csrfToken && !busy && state?.read === 'ready';
 
   const outcomeTargetId = (ordinal: string) => `${idPrefix}-outcome-${stableToken(ordinal)}`;
   const outcomeLabelId = (ordinal: string) => `${idPrefix}-outcome-label-${stableToken(ordinal)}`;
@@ -131,7 +162,7 @@ export function BulkOperationUndoView({
         if (!target) return;
         intent.stage = stage;
         intent.owner = target;
-        target.focus({ preventScroll: true });
+        target.focus();
       }
       if (state.read !== 'loading') focusIntent.current = undefined;
       return;
@@ -144,7 +175,7 @@ export function BulkOperationUndoView({
         if (!target) return;
         intent.stage = 'preparing';
         intent.owner = target;
-        target.focus({ preventScroll: true });
+        target.focus();
       }
       return;
     }
@@ -156,7 +187,7 @@ export function BulkOperationUndoView({
         if (!target) return;
         intent.stage = stage;
         intent.owner = target;
-        target.focus({ preventScroll: true });
+        target.focus();
       }
       if (attempt.status !== 'sending') focusIntent.current = undefined;
       return;
@@ -169,22 +200,23 @@ export function BulkOperationUndoView({
         if (!target) return;
         intent.stage = stage;
         intent.owner = target;
-        target.focus({ preventScroll: true });
+        target.focus();
       }
       focusIntent.current = undefined;
     }
   });
 
-  function renderAttempt(ordinal: string, attempt: UndoAttempt) {
+  function renderAttempt(ordinal: string, attempt: UndoAttempt, outcome?: BulkUndoOutcome) {
     const headingId = attemptTargetId(ordinal);
     return (
       <section
         key={ordinal}
-        className="min-w-0 max-w-full space-y-2 border-l-2 border-foreground pl-3 text-sm [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full space-y-1 text-sm [overflow-wrap:anywhere]"
         aria-labelledby={headingId}
       >
         <h3
           id={headingId}
+          aria-describedby={`${headingId}-result`}
           ref={(node) => {
             if (node) attemptTargets.current.set(ordinal, node);
             else attemptTargets.current.delete(ordinal);
@@ -192,41 +224,138 @@ export function BulkOperationUndoView({
           tabIndex={-1}
           className="scroll-mt-24 scroll-mb-40 text-sm font-semibold [overflow-wrap:anywhere]"
         >
-          {m.library_bulk_undo_restore_attempts()} · {itemLabel(ordinal)}
+          {outcome ? <OutcomeTitle outcome={outcome} /> : itemLabel(ordinal)}
         </h3>
-        {!visibleOrdinals.has(ordinal) && (
-          <details>
-            <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
-            <code>ordinal={ordinal}</code> · <code>{attempt.command.subjectId}</code>
-          </details>
-        )}
         {attempt.status === 'sending' ? (
-          <p role="status">{m.library_bulk_undo_sending()}</p>
+          <p id={`${headingId}-result`} role="status">
+            {m.library_bulk_undo_sending()}
+          </p>
         ) : attempt.status === 'uncertain' ? (
           <>
-            <p role="status">
+            <p role="status" id={`${headingId}-result`}>
               {writeAvailable ? m.library_bulk_undo_uncertain() : m.rwshelfoperation_restore_unknown()}
             </p>
             {writeAvailable ? (
-              <EntryUndoForm
-                undo={attempt.command}
-                retry
-                locale={locale}
-                returnTo={href}
-                csrfToken={attempt.headers.get('x-csrf-token')}
-                disabled={busy || reading}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  beginRestore(ordinal, () => onRestore(ordinal, true), event.currentTarget);
-                }}
-              />
+              <>
+                <p className="text-muted-foreground">{m.library_entry_restore_original_deadline()}</p>
+                <EntryUndoForm
+                  undo={attempt.command}
+                  retry
+                  locale={locale}
+                  returnTo={href}
+                  csrfToken={attempt.headers.get('x-csrf-token')}
+                  disabled={busy || reading}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    beginRestore(ordinal, () => onRestore(ordinal, true), event.currentTarget);
+                  }}
+                />
+              </>
             ) : null}
           </>
         ) : null}
         {attempt.status === 'finished' && attempt.result && (
-          <EntryRestoreFeedback restore={attempt.result} locale={locale} />
+          <div id={`${headingId}-result`}>
+            <EntryRestoreFeedback restore={attempt.result} locale={locale} />
+          </div>
         )}
+        <RemovalHistory
+          ordinal={ordinal}
+          subjectId={attempt.command.subjectId}
+          deadline={attempt.command.restoreUntil}
+          reason={outcome?.reason}
+        />
       </section>
+    );
+  }
+
+  function renderRow({ outcome, attempt, startBefore, preparationFailed }: (typeof rows)[number]) {
+    const targetId = outcomeTargetId(outcome.ordinal);
+    const labelId = attempt ? attemptTargetId(outcome.ordinal) : outcomeLabelId(outcome.ordinal);
+    const preparing = state?.preparing === outcome.ordinal;
+    const cutoffId = `${labelId}-cutoff`;
+    let expiryMessage: string | undefined;
+    if (!attempt && !preparing && outcome.state === 'applied' && outcome.subjectId && outcome.deletion) {
+      if (Date.parse(outcome.deletion.restoreUntil) <= now) expiryMessage = m.library_bulk_undo_expired();
+      else if (resultsEnd <= now) expiryMessage = m.library_bulk_undo_results_ended();
+    }
+    return (
+      <li
+        key={outcome.ordinal}
+        id={targetId}
+        ref={(node) => {
+          if (node) outcomeTargets.current.set(outcome.ordinal, node);
+          else outcomeTargets.current.delete(outcome.ordinal);
+        }}
+        tabIndex={-1}
+        aria-labelledby={labelId}
+        aria-describedby={expiryMessage ? cutoffId : undefined}
+        className="min-w-0 scroll-mt-24 py-3 text-sm [overflow-wrap:anywhere]"
+      >
+        {attempt ? (
+          renderAttempt(outcome.ordinal, attempt, outcome)
+        ) : outcome.state !== 'applied' || !outcome.subjectId ? (
+          <>
+            <OperationItem outcome={outcome} labelId={labelId} appliedLabel={m.library_bulk_undo_removal_applied()} />
+            {outcome.state === 'applied' && (
+              <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+              <div className="min-w-0 space-y-1">
+                <h3 id={labelId} className="font-semibold">
+                  <OutcomeTitle outcome={outcome} />
+                </h3>
+                {preparing ? (
+                  <p role="status">{m.library_bulk_undo_checking()}</p>
+                ) : expiryMessage ? (
+                  <p id={cutoffId} className="font-medium">
+                    {expiryMessage}
+                  </p>
+                ) : preparationFailed ? (
+                  <p role="status">{m.library_bulk_undo_recheck()}</p>
+                ) : startBefore ? (
+                  <p id={cutoffId} className="text-muted-foreground">
+                    {m.library_bulk_undo_start_before()} <OperationTime value={startBefore} />
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
+                )}
+              </div>
+              {startBefore && !preparing && (
+                <Button
+                  className="ui-control shrink"
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !csrfToken || state?.read !== 'ready'}
+                  aria-describedby={`${labelId} ${cutoffId}`}
+                  ref={(button) => {
+                    if (!button) return;
+                    return () => {
+                      if (button === document.activeElement && Date.parse(startBefore) <= Date.now())
+                        button.closest('li')?.focus({ preventScroll: true });
+                    };
+                  }}
+                  onClick={(event) => {
+                    if (Date.parse(startBefore) <= Date.now()) return refreshDeadlines();
+                    beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget);
+                  }}
+                >
+                  {m.editor_undo()}
+                </Button>
+              )}
+            </div>
+            <RemovalHistory
+              ordinal={outcome.ordinal}
+              subjectId={outcome.subjectId}
+              deadline={outcome.deletion?.restoreUntil}
+              reason={outcome.reason}
+            />
+          </>
+        )}
+      </li>
     );
   }
 
@@ -240,31 +369,15 @@ export function BulkOperationUndoView({
           </div>
         ) : null}
         <PageHeading>{m.library_bulk_undo_title()}</PageHeading>
-        {operation?.action === 'remove_from_library' && writeAvailable ? (
-          <p className="max-w-prose">{m.library_bulk_undo_intro()}</p>
-        ) : null}
+        {availableCount > 0 && csrfToken && state?.read === 'ready' && operation && (
+          <>
+            <p className="max-w-prose text-sm">{m.library_bulk_undo_intro()}</p>
+            <p className="text-sm text-muted-foreground">
+              {m.library_bulk_recovery_results_deadline()} <OperationTime value={operation.resultsExpireAt} />
+            </p>
+          </>
+        )}
       </header>
-      {operation ? (
-        <div className="space-y-3 border-y py-4">
-          <OperationSummary operation={operation} canLeave={!awaitingRestore} />
-          {operation.action === 'remove_from_library' ? (
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h2 className="font-semibold">{m.library_bulk_recovery_progress()}</h2>
-              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <div className="flex gap-2">
-                  <dt>{m.library_bulk_recovery_target_count()}</dt>
-                  <dd className="font-semibold tabular-nums">{operation.counts.targets}</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt>{m.library_bulk_recovery_count_success()}</dt>
-                  <dd className="font-semibold tabular-nums">{operation.counts.applied}</dd>
-                </div>
-              </dl>
-            </div>
-          ) : null}
-          <OperationDates operation={operation} />
-        </div>
-      ) : null}
       {unconfirmed ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
@@ -283,11 +396,13 @@ export function BulkOperationUndoView({
           ? m.bulk_operation_forbidden()
           : !state
             ? m.bulk_operation_recover_needed()
-            : state.read === 'loading'
-              ? m.bulk_operation_loading()
-              : state.read === 'ready'
-                ? ''
-                : readMessage(state.read)}
+            : incomplete
+              ? m.bulk_operation_unavailable()
+              : state.read === 'loading'
+                ? m.bulk_operation_loading()
+                : state.read === 'ready' || retainedRead
+                  ? ''
+                  : readMessage(state.read)}
       </p>
       <section
         aria-busy={reading}
@@ -304,6 +419,25 @@ export function BulkOperationUndoView({
         >
           {m.bulk_operation_results()}
         </h2>
+        {operation?.action === 'remove_from_library' && !operation.selectionComplete && (
+          <p className="text-sm">{m.rwshelfoperation_incomplete()}</p>
+        )}
+        {(restored > 0 || (showAvailable && rows.some(({ outcome }) => outcome.deletion))) && (
+          <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" aria-live="polite">
+            {restored > 0 && (
+              <div className="flex items-baseline gap-2">
+                <dt>{m.library_bulk_undo_restored_page()}</dt>
+                <dd className="font-semibold tabular-nums">{restored}</dd>
+              </div>
+            )}
+            {showAvailable && (
+              <div className="flex items-baseline gap-2">
+                <dt>{m.library_bulk_undo_available()}</dt>
+                <dd className="font-semibold tabular-nums">{availableCount}</dd>
+              </div>
+            )}
+          </dl>
+        )}
         {readable ? (
           <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
             <Button
@@ -352,7 +486,7 @@ export function BulkOperationUndoView({
         ) : null}
         {readable && state?.readRetry ? (
           <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
-            {operation && state.page ? <p>{m.rwshelfoperation_read_retry()}</p> : null}
+            {retainedRead ? <p role="status">{m.rwshelfoperation_read_retry()}</p> : null}
             <Button
               className="ui-control-sm shrink"
               type="button"
@@ -365,7 +499,6 @@ export function BulkOperationUndoView({
             </Button>
           </div>
         ) : null}
-        {readable && state?.failure && <p role="status">{readMessage(state.failure)}</p>}
         {operation && (
           <>
             {operation.action !== 'remove_from_library' ? (
@@ -379,74 +512,12 @@ export function BulkOperationUndoView({
                   {m.library_bulk_undo_native_effects()}
                 </h3>
 
-                {state?.read === 'ready' && visibleOutcomes.length === 0 ? (
+                {state?.read === 'ready' && state.page && rows.length === 0 ? (
                   <EmptyState title={m.bulk_operation_empty_page()} headingLevel={4} density="compact" role="status" />
                 ) : null}
-                <ul className="divide-y border-y">
-                  {visibleOutcomes.map((outcome) => {
-                    const attempt = attempts.get(outcome.ordinal);
-                    const operand = undoOperand(operation, outcome, now);
-                    const expired = outcome.deletion && Date.parse(outcome.deletion.restoreUntil) <= now;
-                    const targetId = outcomeTargetId(outcome.ordinal);
-                    const labelId = outcomeLabelId(outcome.ordinal);
-                    const preparationFailure =
-                      state?.failure && restoreFailureOrdinal.current === outcome.ordinal && !attempt
-                        ? state.failure
-                        : undefined;
-                    return (
-                      <li
-                        key={outcome.ordinal}
-                        id={targetId}
-                        ref={(node) => {
-                          if (node) outcomeTargets.current.set(outcome.ordinal, node);
-                          else outcomeTargets.current.delete(outcome.ordinal);
-                        }}
-                        tabIndex={-1}
-                        aria-labelledby={labelId}
-                        className="grid min-w-0 scroll-mt-24 items-start gap-3 py-4 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <OperationItem
-                            outcome={outcome}
-                            labelId={labelId}
-                            appliedLabel={m.library_bulk_undo_removal_applied()}
-                          />
-                          {outcome.deletion && (
-                            <p className="text-sm text-muted-foreground">
-                              {m.library_bulk_undo_deadline()} <OperationTime value={outcome.deletion.restoreUntil} />
-                            </p>
-                          )}
-                          {preparationFailure && <p>{readMessage(preparationFailure)}</p>}
-                        </div>
-                        <div className="min-w-0 text-sm sm:justify-self-end">
-                          {state?.preparing === outcome.ordinal ? (
-                            <p role="status">{m.library_bulk_undo_sending()}</p>
-                          ) : attempt ? (
-                            renderAttempt(outcome.ordinal, attempt)
-                          ) : !attempt && operand && writeAvailable ? (
-                            <Button
-                              className="ui-control-sm shrink"
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={busy || !csrfToken || state?.read !== 'ready'}
-                              aria-describedby={labelId}
-                              onClick={(event) =>
-                                beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget)
-                              }
-                            >
-                              {m.editor_undo()}
-                            </Button>
-                          ) : expired && outcome.state === 'applied' ? (
-                            <p className="font-medium">{m.library_bulk_undo_expired()}</p>
-                          ) : (
-                            <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <PreviewScope>
+                  <ul className="divide-y border-y">{rows.map(renderRow)}</ul>
+                </PreviewScope>
               </section>
             )}
           </>
@@ -458,7 +529,92 @@ export function BulkOperationUndoView({
           {detachedAttempts.map(([ordinal, attempt]) => renderAttempt(ordinal, attempt))}
         </section>
       ) : null}
+      {operation ? (
+        <details className="space-y-3 text-sm" open={operation.action !== 'remove_from_library' || undefined}>
+          <summary className="ui-control cursor-pointer py-2 font-medium">
+            {operation.action === 'remove_from_library' ? (
+              <>
+                {m.library_bulk_undo_history()} · {m.library_bulk_recovery_progress()}
+              </>
+            ) : (
+              m.library_bulk_recovery_heading()
+            )}
+          </summary>
+          <OperationSummary operation={operation} canLeave={!awaitingRestore} />
+          {operation.action === 'remove_from_library' ? (
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h2 className="font-semibold">{m.library_bulk_recovery_progress()}</h2>
+              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <div className="flex gap-2">
+                  <dt>{m.library_bulk_recovery_target_count()}</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {operation.counts?.targets ?? m.rwmultiresult_unknown()}
+                  </dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt>{m.library_bulk_recovery_count_success()}</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {operation.counts?.applied ?? m.rwmultiresult_unknown()}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ) : null}
+          <OperationDates operation={operation} />
+        </details>
+      ) : null}
     </PageContent>
+  );
+}
+
+// A later read may omit the deletion evidence. Never move a captured result to a different removal.
+function sameRemoval(outcome: BulkUndoOutcome, { command }: UndoAttempt) {
+  const evidence = outcome.deletion;
+  return (
+    outcome.state === 'applied' &&
+    outcome.subjectId === command.subjectId &&
+    (!evidence ||
+      (evidence.deletionId === command.deletionId &&
+        evidence.revision === command.revision &&
+        evidence.restoreUntil === command.restoreUntil))
+  );
+}
+
+function RemovalHistory({
+  ordinal,
+  subjectId,
+  deadline,
+  reason,
+}: {
+  ordinal: string;
+  subjectId: string;
+  deadline: string | undefined;
+  reason: BulkUndoOutcome['reason'] | undefined;
+}) {
+  return (
+    <details className="min-w-0 text-sm text-muted-foreground">
+      <summary className="ui-control-sm cursor-pointer py-2">{m.library_bulk_undo_history()}</summary>
+      <div className="space-y-1">
+        <p>{m.library_bulk_undo_removal_applied()}</p>
+        {deadline && Number.isFinite(Date.parse(deadline)) && (
+          <p>
+            {m.library_bulk_undo_deadline()} <OperationTime value={deadline} />
+          </p>
+        )}
+        <dl>
+          <IdentifierDetail label={m.draft_preview_subject_id()} value={subjectId} />
+        </dl>
+        <p>
+          <code>ordinal={ordinal}</code> · <code>applied</code>
+          {reason && (
+            <>
+              {' '}
+              · <code>{reason}</code>
+            </>
+          )}
+        </p>
+      </div>
+    </details>
   );
 }
 

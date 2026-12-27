@@ -265,12 +265,6 @@ test('list hints never enter LibraryProfileSource or change retained personal pi
     acceptingType: 'ex:Child',
     profileId: 'fixture.reading',
   };
-  const legacy: LibraryProfilePin = {
-    provenance: 'legacy',
-    releaseDigest: digest,
-    acceptingType: null,
-    profileId: 'legacy-fixed-v1',
-  };
   const schema = JSON.parse(input.schemas['fixture.yaml']);
   schema.classes.Parent.annotations.list_presentation = { imageAspect: 'portrait', keyFacts: [] };
   input.schemas['fixture.yaml'] = JSON.stringify(schema);
@@ -282,14 +276,10 @@ test('list hints never enter LibraryProfileSource or change retained personal pi
     [digest, old],
     [releaseDigest(current), current],
   ]);
-  for (const accepted of [pin, legacy]) {
-    const exact = releases.get(accepted.releaseDigest)!;
-    expect(exact.libraryProfiles![accepted.profileId]).toEqual(old.libraryProfiles![accepted.profileId]);
-    expect(releaseDigest(exact)).toBe(digest);
-    expect(canonicalize(exact)).toBe(bytes);
-  }
-  expect(pin.acceptingType).toBe('ex:Child');
-  expect(legacy.acceptingType).toBeNull();
+  const exact = releases.get(pin.releaseDigest)!;
+  expect(exact.libraryProfiles![pin.profileId]).toEqual(old.libraryProfiles![pin.profileId]);
+  expect(releaseDigest(exact)).toBe(digest);
+  expect(canonicalize(exact)).toBe(bytes);
   const pointers: string[] = [];
   expect(
     validateLibraryProfileSource({ ...libraryProfile(), listPresentation: selection }, (p) => pointers.push(p)),

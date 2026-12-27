@@ -73,7 +73,7 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
                 ('access.agent-verification.approve', 'access.agent-verification.reject', 'access.agent-verification.revoked')
                 THEN left(response->>'reason', 500) END AS reason,
            CASE WHEN command_kind LIKE 'access.grant.%' OR command_kind LIKE 'access.role-grant.%'
-                THEN nullif(coalesce(response#>>'{subject,role}', response->>'subjectRole'), '') END AS "subjectRole",
+                THEN response#>>'{subject,role}' END AS "subjectRole",
            CASE WHEN command_kind LIKE 'access.role-grant.%' THEN left(response->>'role', 128) END AS role,
            ARRAY(SELECT left(granted->>i, 128)
                  FROM generate_series(0, least(8, coalesce(jsonb_array_length(granted), 0)) - 1) i

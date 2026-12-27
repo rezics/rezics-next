@@ -73,7 +73,10 @@ function notice(id: string, unread = true, accountId = 'alice'): InboxNotice {
 
 test('closed Inbox pages bind viewer, selection and owner-admitted page actions', () => {
   const items = [notice('newest'), notice('older', false)];
+  items[0]!.target!.publishedByDelegate = true;
   const page = decodeInboxPage(nativeInboxEnvelope(items, null, 'alice', 'all'), 'alice');
+  expect(page.items[0]?.target?.publishedByDelegate).toBe(true);
+  expect(page.items[1]?.target).not.toHaveProperty('publishedByDelegate');
   expect(page.viewer).toEqual({ accountId: 'alice' });
   expect(page.selection).toBe('all');
   expect(page.actions.markSeen).toEqual({
@@ -83,6 +86,19 @@ test('closed Inbox pages bind viewer, selection and owner-admitted page actions'
   });
   expect(() => decodeInboxPage({ items, next: null }, 'alice')).toThrow();
   expect(() => decodeInboxPage({ ...nativeInboxEnvelope(items, null, 'alice'), extra: true }, 'alice')).toThrow();
+});
+
+test('a Reply filter keeps only exact post destinations and current place labels', () => {
+  const reply = notice('reply-1');
+  const place = { kind: 'realm' as const, id: 'realm-1', title: 'Readers', address: 'north' };
+  const page = nativeInboxEnvelope([reply], null, 'alice', 'unread', 'reply');
+  const decode = (item: InboxNotice) => decodeInboxPage({ ...page, items: [item] }, 'alice');
+  expect(decode({ ...reply, target: { ...reply.target!, place } }).items[0]?.target?.place).toEqual(place);
+  expect(page.actions.markSeen).toBeNull();
+  expect(() =>
+    decode({ ...reply, actions: { ...reply.actions!, open: { kind: 'thread', threadId: 'thread-1' } } }),
+  ).toThrow();
+  expect(() => decode({ ...reply, target: { ...reply.target!, place, state: 'withheld' } })).toThrow();
 });
 
 test('unread continuation cannot admit bulk mark-through from the loaded array', () => {

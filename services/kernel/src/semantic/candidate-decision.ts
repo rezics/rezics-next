@@ -4,7 +4,7 @@ import {
   sealSemanticRecordSourceSet,
 } from './record-source-set.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
-import { runCommand } from '../command/command.ts';
+import { principalCommandIdentity, runCommand } from '../command/command.ts';
 import type { Pool } from 'pg';
 import type { CandidateDecisionOptions } from './candidate-contract.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
@@ -44,16 +44,11 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: 'subject.decide',
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       clock: options.clock,
     },

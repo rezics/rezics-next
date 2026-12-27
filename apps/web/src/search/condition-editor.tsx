@@ -1,6 +1,16 @@
 import { GroupIcon, PlusIcon, XIcon } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   FILTER_LIMITS,
   facetProperties,
@@ -10,6 +20,8 @@ import {
 } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -181,10 +193,12 @@ export function ConditionEditor({
   embedded = false,
   requestIdentity,
   showApply = true,
+  submitCondition = true,
   framed = true,
   showHeading = true,
   draftState,
   onDraftInput,
+  onResourceEditing,
 }: {
   value?: FilterDocument | undefined;
   onChange(value: FilterDocument | undefined): void;
@@ -199,15 +213,17 @@ export function ConditionEditor({
   extension?: ConditionExtension;
   conceptLookup?: ConditionConceptLookup;
   preventImplicitSubmit?: ((event: KeyboardEvent<HTMLElement>) => void) | undefined;
-  /** Optional native labels for request-only resource IDs; labels are display data and never resolve IDs. */
+  /** Reader-bound choices for request-only resources. Supplied labels remain display data. */
   requestResources?: RequestResourceInput | false;
   embedded?: boolean;
   requestIdentity?: string | undefined;
   showApply?: boolean;
+  submitCondition?: boolean;
   framed?: boolean;
   showHeading?: boolean;
   draftState?: { current: ConditionEditorDraftState | undefined };
   onDraftInput?: () => void;
+  onResourceEditing?: (editing: boolean) => void;
 }) {
   const options = messageOptions(locale);
   const { store, value: reader } = useWorkspaceAdmission(PRESET_OPERATIONS);
@@ -323,9 +339,25 @@ export function ConditionEditor({
         ? EMPTY_REQUEST_RESOURCES
         : undefined
       : requestResources || undefined;
+  const [openResources, setOpenResources] = useState<string[]>([]);
+  const editingResource = openResources.length > 0;
+  const editResource = useCallback((id: string, open: boolean) => {
+    setOpenResources((current) => {
+      if (current.includes(id) === open) return current;
+      return open ? [...current, id] : current.filter((field) => field !== id);
+    });
+  }, []);
+  useLayoutEffect(() => {
+    if (!editingResource || !onResourceEditing) return;
+    onResourceEditing(true);
+    return () => onResourceEditing(false);
+  }, [editingResource, onResourceEditing]);
   const resourceExtension = useMemo(
-    () => (requestResourceInput ? createRequestResourceConditionExtension(requestResourceInput, locale) : undefined),
-    [requestResourceInput, locale],
+    () =>
+      requestResourceInput
+        ? createRequestResourceConditionExtension(requestResourceInput, locale, editResource)
+        : undefined,
+    [requestResourceInput, locale, editResource],
   );
   const activeExtension = useMemo(() => {
     if (!extension) return resourceExtension;
@@ -468,9 +500,20 @@ export function ConditionEditor({
           </p>
         )}
       </fieldset>
-      {value && <input type="hidden" name="condition" value={JSON.stringify(value)} />}
+      {editingResource && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.search_resource_finish({}, options)}
+        </p>
+      )}
+      {submitCondition && value && (
+        <input type="hidden" name="condition" value={JSON.stringify(value)} disabled={editingResource} />
+      )}
       {!embedded && showApply && (
-        <Button type="submit" variant="outline" disabled={disabled || !conditionTreeCanSubmit(value)}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={disabled || editingResource || !conditionTreeCanSubmit(value)}
+        >
           {m.search_apply({}, options)}
         </Button>
       )}
@@ -1498,7 +1541,8 @@ function NodeEditor({
           canSelect={(id) => context.canSelectSavedFilter(path, id, 'replace')}
           onSelect={(id) => {
             const replaced = context.selectSavedFilter(path, id, 'replace');
-            if (replaced) context.announce(m.condition_saved_filter_label({ id }, options), pointer);
+            if (replaced)
+              context.announce(m.condition_saved_filter_label({ id: context.presets.display(id) }, options), pointer);
             return replaced;
           }}
         />
@@ -1789,6 +1833,14 @@ function ConditionEntityValues({
     setRetry((version) => version + 1);
   };
   const resolving = resolvingIds.length > 0;
+  const peers = identityPeers(
+    values,
+    (value) => value,
+    (value) => {
+      const item = resolved[value.toLowerCase()];
+      return [item?.label, item?.type];
+    },
+  );
 
   return (
     <div
@@ -1830,15 +1882,23 @@ function ConditionEntityValues({
                         {selected.label}
                         <span className="ms-2 text-xs font-normal text-muted-foreground">{selected.type}</span>
                       </output>
-                      <ResourceDetails
-                        label={`${m.catalogue_technical_details({}, options)} · ${selected.label}`}
-                        locale={context.locale}
-                      >
-                        <code className="select-text wrap-anywhere">{value}</code>
-                      </ResourceDetails>
+                      {peers.has(value) ? (
+                        <ResourceIdentifier value={value} peers={peers.get(value)} locale={context.locale} />
+                      ) : (
+                        <ResourceDetails
+                          label={`${m.catalogue_technical_details({}, options)} · ${selected.label}`}
+                          locale={context.locale}
+                        >
+                          <ResourceIdentifier locale={context.locale} value={value} full />
+                        </ResourceDetails>
+                      )}
                     </div>
+                  ) : value ? (
+                    <output {...props} className="flex min-h-11 items-center">
+                      <ResourceIdentifier value={value} peers={peers.get(value)} locale={context.locale} />
+                    </output>
                   ) : (
-                    <Input {...props} readOnly value={value} placeholder={m.condition_choose_value({}, options)} />
+                    <Input {...props} readOnly value="" placeholder={m.condition_choose_value({}, options)} />
                   )}
                   {feedback ? (
                     <p role={loading ? 'status' : 'alert'} className="text-sm text-destructive">

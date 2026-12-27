@@ -28,15 +28,7 @@ const draft = (n: number, status: string): CopyDraft => ({
   note: 'private note',
 });
 const privateFree = (value: unknown) => {
-  for (const field of [
-    'pin',
-    'kind',
-    'profilePin',
-    'libraryProfilePin',
-    'releaseDigest',
-    'acceptingType',
-    'provenance',
-  ])
+  for (const field of ['pin', 'profilePin', 'libraryProfilePin', 'releaseDigest', 'acceptingType', 'provenance'])
     expect(value).not.toHaveProperty(field);
 };
 test('copy fact storage keeps declared kind status and private pins without exposing provenance or conflating same-subject copies', async () => {
@@ -87,17 +79,23 @@ test('copy fact storage keeps declared kind status and private pins without expo
     expect(
       await store.updateCopy(c, route, id(10), 1, changes, { transactionId: id(83), time: later }, accepted),
     ).toBeNull();
-    const oldStatus = { ...changes, status: 'lent' };
-    const preserved = await store.updateCopy(c, route, id(10), 2, oldStatus, { transactionId: id(84), time: later });
+    const preserved = await store.updateCopy(
+      c,
+      route,
+      id(10),
+      2,
+      { ...changes, note: 'edited' },
+      { transactionId: id(84), time: later },
+      { ...accepted, statusSupplied: false },
+    );
+    expect(preserved).toMatchObject({ status: changes.status, note: 'edited' });
     expect((await store.readCopyFact(c, route, id(10)))?.pin).toEqual(nextPin);
     expect((await store.readCopyFact(c, route, id(10)))?.kind).toBe('digital-license');
     privateFree(preserved);
-    const legacy = await store.insertCopy(c, route, draft(12, 'owned'), { transactionId: id(85), time: at });
-    expect(await store.readCopyFact(c, route, id(12))).toEqual({ copy: legacy, pin: null, kind: null });
     privateFree(await store.readCopy(c, route, id(10)));
     for (const subject of [null, id(2)]) {
       const page = await store.pageCopies(c, route, id(1), { after: null, limit: 100 }, subject);
-      expect(page).toHaveLength(3);
+      expect(page).toHaveLength(2);
       for (const row of page) privateFree(row);
       expect(page.find((row) => row.id === id(11))?.status).toBe('installed');
     }

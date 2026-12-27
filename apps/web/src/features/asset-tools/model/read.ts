@@ -21,8 +21,9 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { checkPly, checkStl, embeddedViews, imageSource, maxBytes, ModelIssue } from './admission';
+import { jointTracks } from './joint-tracks';
 
-export type Model = { root: Object3D; clips: AnimationClip[] };
+export type Model = { root: Object3D; clips: AnimationClip[]; gltfScene?: true };
 
 function drawables(root: Object3D) {
   const geometry = new Set<BufferGeometry>();
@@ -61,7 +62,7 @@ export function disposeModel(root: Object3D) {
   for (const item of [...geometry, ...textures, ...materials]) item.dispose();
 }
 
-export function inspectModel({ root, clips }: Model) {
+export function inspectModel({ root, clips, gltfScene }: Model) {
   const { textures, meshes, vertices, triangles, bones, materials } = drawables(root);
   if (!vertices || !Number.isFinite(vertices)) throw new ModelIssue('invalid');
   if (vertices > 6_000_000 || triangles > 3_000_000 || meshes.size > 4096 || bones > 2048)
@@ -75,7 +76,9 @@ export function inspectModel({ root, clips }: Model) {
   const bounds = new Box3().setFromObject(root, true);
   const size = bounds.getSize(new Vector3());
   if (bounds.isEmpty() || !Number.isFinite(size.length()) || !size.length()) throw new ModelIssue('invalid');
+  const connection = gltfScene && clips.length ? jointTracks(root, meshes.keys()) : undefined;
   const stats = {
+    gltfScene,
     meshes: meshes.size,
     triangles,
     vertices,
@@ -83,7 +86,7 @@ export function inspectModel({ root, clips }: Model) {
     materials: materials.size,
     textures: textures.size,
     dimensions: size.toArray(),
-    clips: clips.map(({ name, duration }) => ({ name, duration })),
+    clips: clips.map((clip) => ({ name: clip.name, duration: clip.duration, joints: connection?.(clip) })),
   };
   return { bounds, meshes, stats };
 }
@@ -115,6 +118,7 @@ async function gltf(bytes: ArrayBuffer): Promise<Model> {
     }
     return {
       root: result.scene,
+      gltfScene: true,
       clips: result.animations.filter((clip) => Number.isFinite(clip.duration) && clip.duration > 0),
     };
   } finally {

@@ -4,8 +4,8 @@ Use [the link generator](https://rezics.com/en/save) to add a save action to a b
 Readers choose a status and who can see it, then confirm in their Library on REZICS. Your site needs no script,
 client registration, access token or permission.
 
-1. In the generator, search by title in the header and select a result. You can also paste a public
-   REZICS Subject URL or UUID and check the destination.
+1. Choose **Find by title** in the generator and select a result from the header. You can also paste a
+   public REZICS Subject URL or UUID in the page field and check the destination.
 2. Choose the reader’s language. Check the title, format, publication date and ISBN where available.
    The language changes the link label and destination language. It never selects a different edition.
 3. Open the preview in a new tab. You can return to the original tab to copy the HTML for your site or
@@ -31,10 +31,12 @@ It uses only the ID from that URL. Look up ISBNs and external catalogue records 
 
 ## Reader experience
 
-REZICS resolves the current public Subject, including merged records. If the page is unavailable or the title
-doesn’t match, the reader can leave without saving. Sign-in returns to that Subject’s review. Opening the
-link or signing in makes no Library change. Readers need JavaScript to review their current state and confirm
-a new one. They can discard the choice or keep their current state. Some Subjects have no available states.
+The short link resolves the current public Subject, including merged records. Once the review names
+a Subject, sign-in returns to that same ID. A later merge or withdrawal stops that review. After a merge, the
+reader can open the current public page without the save request and make a fresh choice there. If the item
+was withdrawn, they can search for another edition. Opening the link or signing in makes no Library change.
+Readers need JavaScript to review their current state and confirm a new one. They can discard the choice
+or keep their current state. Some Subjects have no available states.
 
 The reader sees the result on REZICS. There is no callback, redirect to your site, or message to the opening
 window. A click tells your site only that the reader followed a link. Never mark an item as saved on that basis.

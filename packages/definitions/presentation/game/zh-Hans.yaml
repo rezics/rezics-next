@@ -40,9 +40,9 @@ typeDescriptions:
 libraryProfiles:
   game.playing:
     states:
-      planned: '计划'
-      in_progress: '进行中'
-      completed: '已完成'
+      planned: '想玩'
+      in_progress: '正在玩'
+      completed: '玩过'
       paused: '暂停'
       dropped: '放弃'
     units:
@@ -62,9 +62,9 @@ libraryProfiles:
         owned: '拥有'
   game.release:
     states:
-      planned: '计划'
-      in_progress: '进行中'
-      completed: '已完成'
+      planned: '想玩'
+      in_progress: '正在玩'
+      completed: '玩过'
       paused: '暂停'
       dropped: '放弃'
     units:
@@ -84,9 +84,9 @@ libraryProfiles:
         owned: '拥有'
   game.addon:
     states:
-      planned: '计划'
-      in_progress: '进行中'
-      completed: '已完成'
+      planned: '想玩'
+      in_progress: '正在玩'
+      completed: '玩过'
       paused: '暂停'
       dropped: '放弃'
     units:

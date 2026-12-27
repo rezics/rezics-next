@@ -148,7 +148,7 @@ ranges, blocker chains and the impact of changes on other extensions.
 1. Use a disposable local game instance with an executable named `Starlight.exe`. The example uses a
    fictional title. Import a trusted local fixture as **Other local game** and keep the game closed.
 2. Validate and install the [game manifest](../../examples/launcher/extensions/starlight/manifest.json)
-   through the [host](../../apps/launcher/README.md#headless-launcher-host). Check for the game view on
+   through the [host](../../apps/launcher/host.md). Check for the game view on
    that instance. Its `example.starlight/game` registration is available to other authors.
 3. Install the [loader manifest](../../examples/launcher/extensions/starlight-loader/manifest.json).
    Add two test files named `alpha.pak` and `beta.pak` to a `Mods` directory beside the executable.
@@ -236,7 +236,7 @@ and loader. Built-in Minecraft mod management and managed game releases retain t
 
 ## Work on a local extension
 
-Point the [host](../../apps/launcher/README.md#headless-launcher-host) at one trusted manifest.
+Point the [host](../../apps/launcher/host.md) at one trusted manifest.
 Use a separate local profile if you want to keep a released installation intact.
 
 ```sh
@@ -330,6 +330,10 @@ type LoaderInput = {
 Before sharing, test a fresh profile, missing and malformed state, duplicates, an external edit during
 review, and a second offline installation. Share only the packed extension or
 [publish it through GitHub Releases](github-releases.md).
+
+Use **Source and permissions** to inspect the runtime, game target and qualified ID of each provider.
+In [Extension activity](extension-trust.md#extension-activity), find the contribution by ID and expand
+a failed action to check the failure category. Use a local fixture to reproduce it with your own input.
 
 ## WebAssembly providers
 

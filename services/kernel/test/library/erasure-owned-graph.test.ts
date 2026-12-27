@@ -461,10 +461,14 @@ test('default native erasure releases the logical Everything registration and re
   const captureId = completed.capture.captureId,
     holdId = crypto.randomUUID();
   for (const operation of ['readAndHold', 'releaseHold'] as const) {
-    const result = await runCommand(f.db.pool, { partition: partitionOf(route) }, async (client, { time }) => ({
-      value: await custody[operation]({ ...work(), client, at: time, identity, captureId, holdId }),
-      events: [{ type: 'com.rezics.library.collection.updated.v1', data: { collectionId: row.id } }],
-    }));
+    const result = await runCommand(
+      f.db.pool,
+      { maintenance: true, partition: partitionOf(route) },
+      async (client, { time }) => ({
+        value: await custody[operation]({ ...work(), client, at: time, identity, captureId, holdId }),
+        events: [{ type: 'com.rezics.library.collection.updated.v1', data: { collectionId: row.id } }],
+      }),
+    );
     expect(result.value.status).toBe(operation === 'readAndHold' ? 'held' : 'released');
   }
 
@@ -581,10 +585,21 @@ test('default native erasure releases the logical Everything registration and re
     (await f.db.pool.query('SELECT 1 FROM library.collection WHERE route=$1 AND collection_id=$2', [route, row.id]))
       .rows,
   ).toEqual([]);
-  const late = await runCommand(f.db.pool, { partition: partitionOf(route) }, async (client, { time }) => ({
-    value: await custody.readAndHold({ ...work(), client, at: time, identity, captureId, holdId: crypto.randomUUID() }),
-    events: [{ type: 'com.rezics.library.collection.updated.v1', data: { collectionId: row.id } }],
-  }));
+  const late = await runCommand(
+    f.db.pool,
+    { maintenance: true, partition: partitionOf(route) },
+    async (client, { time }) => ({
+      value: await custody.readAndHold({
+        ...work(),
+        client,
+        at: time,
+        identity,
+        captureId,
+        holdId: crypto.randomUUID(),
+      }),
+      events: [{ type: 'com.rezics.library.collection.updated.v1', data: { collectionId: row.id } }],
+    }),
+  );
   expect(late.value.status).toBe('unavailable');
   expect(
     (

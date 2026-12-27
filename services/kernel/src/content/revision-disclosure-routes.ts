@@ -7,10 +7,9 @@ import { ApprovalIdentityDeniedError, GrantDeniedError } from '../access/contrac
 import type { Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
-import type { knowledgeRoutes } from './knowledge-routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import {
   ContentNotFoundError as CommandNotFoundError,
@@ -51,7 +50,6 @@ function readFailures() {
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden', 'platform_closed'),
     404: problemSchema('not_found'),
-    429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
       'overloaded',
@@ -59,7 +57,6 @@ function readFailures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -158,7 +155,7 @@ async function boundRevoke(
 
 /** Recover, issue and revoke on the source Post under its own authority. */
 export function revisionDisclosureRoutes(
-  app: ReturnType<typeof knowledgeRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: RevisionDisclosureDependencies & ContentReadDependencies,
 ) {
   return app
@@ -195,7 +192,8 @@ export function revisionDisclosureRoutes(
               { actor: issuer, deadline: job.deadline },
             ),
           );
-          if (!authorization || request.headers.get('authorization') !== authorization) throw new ContentNotFoundError();
+          if (!authorization || request.headers.get('authorization') !== authorization)
+            throw new ContentNotFoundError();
           verifiedBearerExpiry(dependencies.access, issuer, { pool: dependencies.pool, deadline: job.deadline });
           for (const anchor of result.anchors)
             session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });

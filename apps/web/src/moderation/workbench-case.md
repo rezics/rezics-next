@@ -2,7 +2,7 @@
 
 ## Case reference and return navigation
 
-Selected publication and Realm reports open `/moderation/cases/{reportId}`. The route requests only the exact
+Selected publication and Realm reports open `/moderation/cases/{reportId}`. The route selects the case through the exact
 `GET /v1/reports/{reportId}`. The private read identity includes the selected publication place or Realm.
 Web checks an available content destination against the selected place and a Realm target against the selected
 Realm. Filters and the cursor restore the return address and never select evidence.
@@ -40,7 +40,7 @@ checks the applicable Global permission independently for each command.
 
 A publication, Realm or exact catalogue case displays the current assignment and the ten most recent internal
 notes from its admitted moderator read. Current dismissal advice gates edits. Claiming, releasing, offering a
-transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/README.md#report-assignments-priority-and-internal-notes).
+transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/moderation-contract.md#report-assignments-priority-and-internal-notes).
 Offers leave the original moderator responsible until the recipient accepts. An acknowledged command triggers
 a separate exact inspection. A missing response retains its key, revision and intent for retry. An intervening
 revision requires a new observation before the next command. The prepared reader origin must still match.
@@ -145,10 +145,11 @@ appeal-ID-bound final source anchor for each returned pending row and exact sele
   report, one exact private report read, and a final exact reference check. The composed read adds at most one exact
   reported-revision selection, the existing native reported-revision reader, one current target selection with its
   bounded containing Thread/Board observations, and one current action-advice authorization. It never calls a report
-  queue reader.
+  queue reader. A [cited community rule](README.md#cited-community-rules) can add one independent revision read.
 - **Bound:** selection is one `reportId`; report evidence retains its existing 4096-character limit. Revision and
   target content use the existing point readers and their body, label, actor and nested-disclosure limits. The result
-  has one report, at most one revision and one current target; withheld branches omit target values and destinations.
+  has one report, at most one reported revision, one current target and one rule excerpt. Withheld branches omit
+  target values and destinations.
   Queue, unrelated report, revision and authority history do not expand selection cardinality.
 - **Growth check:** the route transport regression proves an exact GET and no queue/target list calls; the native
   focused journey covers a pending report outside the first queue page and denied/unknown concealment. Independent

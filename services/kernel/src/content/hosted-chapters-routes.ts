@@ -1,8 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { AuthenticationError } from '../access/contract/authentication.ts';
-import { customMethod } from '../http/route-metadata.ts';
-import type { contentRoutes } from './routes.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import {
   params,
@@ -12,6 +11,7 @@ import {
   headers,
   responseHeaders,
   failures,
+  gamebookFailure,
   readDetail,
   ownerDetail,
   authorDetail,
@@ -41,6 +41,7 @@ import { createHostedVersionDraftMoveNativeAdapter } from './hosted-version-draf
 import { updateHostedDraftPoint } from './hosted-version-draft-update-command.ts';
 import {
   readHostedCatalogue,
+  reviewHostedGamebook,
   readHostedPublicationPartPath,
   listHostedChildren,
   listHostedAuthorOutline,
@@ -70,10 +71,11 @@ import {
   HostedUpdateDraftPointSchema,
   HostedMoveDraftPointSchema,
   HostedPublishSchema,
+  HostedGamebookReviewSchema,
   HostedPublishChapterSchema,
   HostedReplacePublishedChapterSchema,
   HostedCommandSchema,
-  HostedRevisionSchema,
+  HostedCatalogueDescriptionSchema,
   HostedHistoryQuerySchema,
   HostedHistoryPageSchema,
   HostedPageSchema,
@@ -92,7 +94,7 @@ import {
 } from './hosted-chapters-schemas.ts';
 
 /** Mounted once by the ordinary Content HTTP composition; publication and client generation stay in their owners. */
-export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps: HostedCommandDependencies) {
+export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: HostedCommandDependencies) {
   const moveDependencies = Object.assign(Object.create(deps) as HostedVersionDraftMoveCommandDependencies, {
     versionAdapter: createHostedVersionDraftMoveNativeAdapter(),
   });
@@ -314,7 +316,11 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         params: params(),
         headers,
         body: strictContentSchema(HostedPublishChapterSchema),
-        response: { 200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.publish_chapter' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
@@ -343,7 +349,11 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         params: params(),
         headers,
         body: strictContentSchema(HostedReplacePublishedChapterSchema),
-        response: { 200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.replace_published_chapter' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
@@ -367,12 +377,38 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
       },
     )
     .post(
+      customMethod('/v1/hostedCatalogues/:id', 'reviewGamebook'),
+      {
+        params: params(),
+        body: strictContentSchema(HostedGamebookReviewSchema),
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
+        detail: { ...authorDetail, 'x-read-only': true, operationId: 'hosted_catalogue.review_gamebook' },
+      },
+      async ({ actor, params: { id }, body, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const { anchor, value } = await operation(() =>
+          admission.run('normal', job, () => reviewHostedGamebook(deps, id, body, { actor, deadline: job.deadline })),
+        );
+        session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+        set.headers['cache-control'] = 'private, no-store';
+        return value;
+      },
+    )
+    .post(
       customMethod('/v1/hostedCatalogues/:id', 'publish'),
       {
         params: params(),
         headers,
         body: strictContentSchema(HostedPublishSchema),
-        response: { 200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders),
+          ...failures(),
+          400: gamebookFailure(),
+        },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.publish' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
@@ -393,7 +429,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         params: params(),
         query: strictContentSchema(HostedCatalogueQuerySchema),
         response: {
-          200: withHeaders(strictContentSchema(HostedRevisionSchema), {
+          200: withHeaders(strictContentSchema(HostedCatalogueDescriptionSchema), {
             ...responseHeaders,
             'rezics-manuscript-opening': t.Optional(t.String()),
           }),

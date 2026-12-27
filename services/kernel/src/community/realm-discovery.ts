@@ -45,11 +45,10 @@ export const REALM_DISCOVERY_NATIVE_EVENTS = [
   ...exposureTypes,
 ];
 
-const basis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-community',
-  requestedBy: null,
-};
+const serviceIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-community', requestedBy: null },
+} as const;
 
 /** Exact log identity, not a wall clock, event UUID ordering or a caller's eligibility flag. */
 function origin(event: CloudEvent): RealmDiscoveryInvalidation['origin'] {
@@ -160,9 +159,8 @@ export function createRealmDiscoveryEffect(pool: Pool): Effect {
             invalidation.target.kind === 'realm'
               ? partitionOf(routeOf(invalidation.target.id)!)
               : invalidation.origin.partition,
-          basis,
+          ...serviceIdentity,
           receipt: {
-            actorAccountId: basis.actorAccountId,
             kind: 'community.realm-discovery.invalidate',
             key,
             digest: createHash('sha256').update(key).digest(),

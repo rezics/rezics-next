@@ -46,10 +46,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const NoAvatar: Story = {};
+export const NoAvatar: Story = { args: { createdAt: '2026-11-02T04:00:00.000Z' } };
 export const WithAvatar: Story = { args: { author: { ...carol, avatar } } };
 export const LongName: Story = {
-  args: { author: readers, revisedAt: '2026-11-02T11:30:00.000Z' },
+  args: {
+    author: readers,
+    createdAt: '2026-10-28T12:00:00.000Z',
+    publishedByDelegate: true,
+    revisedAt: '2026-11-02T11:30:00.000Z',
+  },
 };
 export const LongNameRtl: Story = {
   parameters: { direction: 'rtl' },
@@ -109,10 +114,8 @@ export const CarolKeyboardTarget: Story = {
     const canvas = within(canvasElement);
     const link = canvas.getByRole('link', { name: readers.displayName });
     const name = within(link).getByText(readers.displayName);
-    const lineHeight = Number.parseFloat(getComputedStyle(name).lineHeight);
-    await expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(lineHeight + 1);
-    const time = canvasElement.querySelector('time')!.getBoundingClientRect();
-    await expect(time.top).toBeLessThan(link.getBoundingClientRect().bottom);
+    await expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth + 1);
+    await expect(name.scrollHeight).toBeLessThanOrEqual(name.clientHeight + 1);
     await userEvent.tab();
     await expect(link).toHaveFocus();
     const card = await screen.findByRole('group', { name: readers.displayName });
@@ -126,6 +129,12 @@ export const CarolKeyboardTarget: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(card).not.toBeInTheDocument());
     await expect(link).toHaveFocus();
+    await userEvent.tab();
+    const timestamp = canvasElement.querySelector('time')!;
+    await expect(timestamp.querySelector('button')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(timestamp.textContent).toBe(timestamp.title);
+    await userEvent.keyboard('{Escape}');
     await userEvent.tab();
     const next = canvas.getByRole('link', { name: carol.displayName });
     await expect(next).toHaveFocus();

@@ -21,7 +21,8 @@ same installation, such as a translation patch or a windowed mode supported by t
 Use **Select preset** to switch between saved choices or **Switch to direct** to return to Settings.
 Both actions show a review before applying the change. While editing or reviewing a setup, Play waits
 for you to finish or cancel. A broken active preset shows **Review** under the title and blocks Play.
-Switch to direct launch to keep the preset for later repair. While the setup is loading or unavailable,
+Choose **Edit active preset** beside the warning to repair the named setup. To keep it for later,
+choose **Switch to direct** and review the change. While the setup is loading or unavailable,
 the rest of the workspace stays open. Retry a failed read from **Launch presets**. The desktop sends
 the displayed setup revision with Play. A different revision in the host stops the launch and reloads
 the choices so a changed setup cannot start silently. Editing a preset preserves existing arguments
@@ -131,7 +132,7 @@ offers to discard all presets for that installation. A linked file must be remov
 
 ## Offline observation
 
-A Linux [headless host](../../apps/launcher/README.md#headless-launcher-host) opened one isolated
+A Linux [headless host](../../apps/launcher/host.md) opened one isolated
 profile in five separate processes. With two local fixture executables, a named translation preset,
 a selected save folder and an existing snapshot, an old setup revision was refused. The second process read the saved language and patch
 and launched the alternate program in its own folder. Removing that program blocked launch. Switching

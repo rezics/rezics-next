@@ -20,7 +20,7 @@ export type RelationFacetProbe = {
   qualifiers?: readonly FilterQualifier[];
   /** Journey policy: voice credits also need permitted appearances of their own characters. */
   spoilerThreshold?: SpoilerThreshold;
-  /** Request a current absence proof for a positive, unqualified Book keyword. */
+  /** Request a current absence proof for an unqualified Book keyword or genre. */
   proveAbsence?: true;
 };
 
@@ -156,8 +156,9 @@ export type IndexedSubject = {
    * absence also means no overflow, for historical fixtures.
    */
   relationFacetOverflow?: string[];
-  /** Index publication witnessed every active Book keyword selection as a disclosed exact value. */
+  /** For each marked property, every active Book selection was disclosed as an exact value. */
   completeBookKeywords?: true;
+  completeBookGenres?: true;
 };
 
 /** The partition's `core.partition.position` and the listed subjects' state, read in one snapshot. */
@@ -172,6 +173,26 @@ export type SubjectSnapshot = {
 };
 
 export const SUBJECT_CANDIDATE_BATCH = 256;
+
+// Two full reads, each charging membership and disclosure, share 600 candidates.
+// Ordered owner turns keep the separate 100-reference preparation limit.
+export const COLLECTION_CANDIDATE_BATCH = 150;
+
+/** A predicate projection, never a source for arbitrary requested display facts. */
+export type CollectionCandidateProjection = Readonly<{
+  activation: ReleaseActivation;
+  properties: readonly string[];
+  keyword?: string;
+  global: boolean;
+}>;
+
+export type CollectionCandidatePage = Readonly<{
+  coverage: CollectionCandidateProjection;
+  snapshots: ReadonlyMap<number, SubjectSnapshot>;
+  revisions: ReadonlyMap<string, number>;
+  /** Aligned to the original ID list, including negative witnesses. */
+  keyword?: RetainedBookKeywordPage;
+}>;
 export const BOOK_INDEX_COHORT_WIDTH = 4;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
 export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
@@ -220,6 +241,15 @@ export interface SubjectSource {
   ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
   /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
   readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
+  /** Require published or Global ancestry for the named selection inputs, even
+   * when a current value would be discarded. The bounded packet already proves roots. */
+  forOrderedSelection?(properties: ReadonlySet<string>): Pick<SubjectSource, 'read' | 'readCandidateTerms'> | null;
+  /** One routed cut including every requested scalar. Null requires the complete ordinary reader. */
+  readCollectionCandidates?(
+    ids: readonly string[],
+    projection: CollectionCandidateProjection,
+    deadline: number,
+  ): Promise<CollectionCandidatePage | null>;
   /** Current Book names, text, language and word count. Positive tags require separate live relation evidence. */
   readBookFilterCandidates?(
     ids: readonly string[],

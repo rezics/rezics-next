@@ -10,7 +10,8 @@ It has no deployment credentials. A push never deploys these products. Keep the 
 
 Run the release tool from the repository root on one trusted Linux operator host. Use the pinned Bun,
 GitHub CLI with Actions read and dispatch permission, Docker with Compose supporting raw env files,
-GNU tar and flock. For Workers use Node and Cloudflare CLI with [prebuilt deploy support](https://developers.cloudflare.com/cf/ci/).
+OpenSSH, GNU tar and flock. For Workers, install Node and run `bun install --frozen-lockfile --filter rezics` at the
+repository root to install the pinned [Cloudflare CLI](https://developers.cloudflare.com/cf/ci/).
 Authenticate to GHCR for private pulls and to the intended Cloudflare account. Use separate operator
 credentials for staging and production. Protect main, dev, workflow dispatch and package write access.
 A workflow run is a supply chain input. Do not deploy untrusted branch code.
@@ -22,8 +23,10 @@ bun run release build vault-web
 bun run release plan vault-web 123456789
 bun run release deploy vault-web 123456789
 bun run release status
+bun run release status --env production
+bun run release plan vault-web 123456789 --env production
 bun run release deploy vault-web 123456789 --env production
-bun run release rollback vault-web --env production
+bun run release status --env production
 ```
 
 Replace the example number with the successful workflow run ID printed in the Actions URL. Build defaults
@@ -35,7 +38,7 @@ The CLI never upgrades a neighbor. Missing capabilities must be deployed by thei
 
 | Component | Runtime | Production ingress |
 | --- | --- | --- |
-| account-api | Native Auth and account workflows | auth.rezics.com origin on 127.0.0.1:3100 |
+| account-api | Native Auth and account workflows | auth.rezics.com origin on loopback at accountPort (default 3100) |
 | account-web | Auth pages Worker | Auth page routes on the issuer |
 | platform | Private Access decisions | platform:8080 inside Docker only |
 | vault-sync | Single writer and erasure journal | vault-api.rezics.com on 127.0.0.1:8080 |
@@ -51,13 +54,47 @@ Native builds prepare the offline SQL project with `bun tools/release/prepare-sq
 PostgreSQL container before building the image. The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
 procedures. Retain their supported protocols until old clients have a safe upgrade path.
 
+## Production operator
+
+Use a trusted Linux checkout of this repository. Run mutations from a clean, reviewed release tool revision that has landed on dev.
+Keep the client tools separate from the candidate being deployed. Production accepts completed
+Product build runs on main whose source has landed on main. Compare the selected run attempt,
+revision, digest and configuration revision against the rehearsed candidate before activation.
+
+The production operator directory defaults to `../.secrets` next to the primary checkout.
+Set `REZICS_SECRETS` to its absolute path for other checkout locations. Keep it and
+`releases/production` owner-only. The operator uses the following private inputs.
+
+| Relative path | Purpose |
+| --- | --- |
+| `secret.json`, `server/a/operator-ed25519` | SSH target and operator identity for a temporary Docker socket |
+| `rezics-token.json`, `secret.json` | Cloudflare token and account used by the production Worker CLI |
+| `releases/production/` | Configuration and bindings, release lock, installed state, history and rollback artifacts |
+| `application-signing/` | Browser and Vault signing keys for [channel changes](applications.md) |
+
+Use verified SSH host keys. The CLI opens a temporary socket to the application host, probes Docker
+and closes the connection on exit. The profile's `rezics-production` context identifies production.
+No permanent local Docker context is required. Preserve the profile across releases. Increment
+`configRevision` for binding or settings changes. Keep grants and admission decisions separate.
+
+For schema changes verify [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md),
+restore rehearsal and compatibility with current readers and writers. Run
+`bun run release migrate <component> <run-id> --env production` with the approved image only.
+Account API advances Platform and Auth, Platform advances its own store, and Main API and worker
+advance Kernel. Migrate only the intended writable store. Deploy the same build separately.
+
+After activation check status and the affected journey. Verify the other products and access rules.
+For an interrupted release inspect pending state and history before retrying. Use
+`bun run release rollback <component> --env production` for a compatible code rollback.
+Database changes survive rollback. For damaged state follow [restore admission](../../docs/development/database-restore.md).
+For a compromised credential replace the affected binding, verify it, then revoke the compromised access.
+
 ## First Account and Vault deployment
 
-1. On the operator host set `REZICS_RELEASE_HOME` to a durable private absolute directory outside Git.
-   Development defaults to the primary checkout's `.temp/.vault/releases`. Run `bun run release init`
-   for staging. Use `--domain` for a different staging domain. Initialize production separately with
-   `--env production`. Init creates a new directory and never overwrites an existing issuer. Back it up
-   securely. Use one operator directory per environment across updates. Do not print or commit profiles.
+1. Run `bun run release init` for a fresh staging profile. Staging uses `REZICS_RELEASE_HOME/staging`,
+   defaulting to the primary checkout's `.temp/.vault/releases/staging`. Use `--domain` for a different
+   staging domain. For a new production installation only, `bun run release init --env production`
+   initializes the separate operator profile once. Preserve the current issuer and journal on existing installations.
 2. In the new directory complete `account-api.env` with the Turnstile secret, verified sender and mail
    provider credentials, and `account-web.json` with the matching site key and a working privacy contact. Use one-line raw
    values without shell quotes in Docker files. Follow [Account configuration](../../services/auth/production.md).
@@ -71,7 +108,7 @@ procedures. Retain their supported protocols until old clients have a safe upgra
    on an existing Vault installation. Store the journal and its independent backup on durable storage.
 
 ```sh
-export REZICS_PROFILE="$REZICS_RELEASE_HOME/staging"
+export REZICS_PROFILE="${REZICS_RELEASE_HOME:-$PWD/.temp/.vault/releases}/staging"
 docker compose --project-name rezics-staging --file tools/release/database.yaml up --wait
 docker volume create rezics-staging-erasures
 ```
@@ -90,16 +127,19 @@ docker volume create rezics-staging-erasures
    Use the same Account API candidate for migration and activation. Sync initializes its own fresh database.
 6. Deploy Account API and Web, then Platform, Sync and Vault Web. For production use the production
    directory, Docker project and journal name with the production suffix, and pass `--env production`
-   on every release command. The generated Platform profile starts closed. Register the first human
+   on every hosted environment command. The generated Platform profile starts closed. Register the first human
    and complete [governance bootstrap and direct grants](../../services/kernel/src/access/gates/README.md#hosted-vault).
    Run the operator scripts with `governor.env` in an isolated process, never in the listener.
    Set `VAULT_ACCESS_ENABLED=true` in `platform.env`, increment the config revision and redeploy just
    Platform. Setting it to false suspends hosted admissions without changing grants. For immediate
    isolation stop the private listener. Protected requests fail closed. Do not disable local export.
-7. Run the [hosted Vault journeys](../../docs/goals/vault.capabilities.md#hosted-approval) with synthetic
+7. Run the [hosted Vault journeys](../../docs/areas/vault.capabilities.md#hosted-approval) with synthetic
    accounts and credentials. Rehearse interruption, rollback, loss of Access, expiry and revoke/regrant
    while a stream is open. Prove restoration with the matching [database and independent journal](../../services/vault/README.md#recover-the-service).
    Complete the independent security review before using real passwords.
+
+For a privately provisioned first account, run the [one-off provisioning command](../../services/auth/production.md#private-provisioning)
+before opening traffic. Keep the receipt for retries, stop the one-off container and verify the grant decision separately.
 
 ### Administering the beta from Docker
 
@@ -127,23 +167,26 @@ Auth store is account. Account migrations advance Platform and Auth. The platfor
 Platform. Main API and Main worker jobs advance only kernel. Vault Sync has its own vault database.
 Use independent owners and block public database access. No migration job activates a product.
 
-Start the [current baseline](../../services/kernel/README.md#database-changes) with empty stores.
+Start the [current baseline](../../services/kernel/docs/database.md#database-changes) with empty stores.
 For an installation with earlier pre-release migration history, provision separate empty databases
-and keep the original stores and [backups](recovery/README.md) isolated. Do not apply the baseline
+and keep the original stores and [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md) isolated. Do not apply the baseline
 over existing objects or copy an earlier dbmate ledger. Use the same migration job for later increments.
 
 Keep older consumers working through the rollback window. Ship Account API before dependent Account
 pages and hosted Vault clients. Share a random 32-byte VAULT_SESSION_SECRET only among Account API,
 Vault Web and Vault Sync. The latter two use VAULT_SESSION_ORIGIN=http://account-api:8083 internally.
+Preserve the separately generated VAULT_RECOVERY_KEY and VAULT_AUTHORITY_KEY in vault-sync.env
+only. Back up each independently of PostgreSQL. See [hosted key custody](../../services/vault/identity.md#profile-authority).
 Never publish this listener or permit direct requests from browsers.
 
 ### Initial split of an Account-only deployment
 
-Rehearse on synthetic records. Take and verify [independent backups](recovery/README.md).
+The official installation has completed this one-time transfer. Preserve its existing governor and
+keep pre-transition stores fenced. Rehearse on synthetic records. Take and verify [independent backups](https://github.com/rezics/ops/blob/main/docs/recovery.md).
 Prepare the new platform database and login using the same isolation as databases.sql. Migrate the
 fresh target using the selected Platform candidate. Keep account and vault intact. Stop the Account
 and Platform writers, close new entry, and set database connection limits on kernel and platform to
-zero. Confirm no clients remain. Run transfer-platform.sh inside the database container as its local
+zero. Confirm no clients remain. Run [transfer-platform.sh](transfer-platform.sh) inside the database container as its local
 administrator. It accepts only an unpopulated target, a bootstrapped pre-Main installation and the
 known schema. It compares all transferred fields before committing and preserves sequence positions.
 Bind Account, Platform and governor jobs to the new database. Restore its application connection limit.

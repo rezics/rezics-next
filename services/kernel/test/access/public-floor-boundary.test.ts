@@ -123,7 +123,8 @@ test('canonical eligibility and the command formula share the actual attempt T a
       deadline: ctx.deadline,
       authorization,
       clock: () => new Date(at),
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: null },
     },
     async (_tx, command) => ({
       value: authoritativeTimeValue(command.time),

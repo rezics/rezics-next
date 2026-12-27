@@ -1,3 +1,4 @@
+import { claimCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
@@ -40,13 +41,13 @@ afterAll(async () => {
   await reader.end();
 });
 
-async function problem(response: Response, status: number, code: ProblemCode | 'platform_closed') {
+async function problem(response: Response, status: number, code: ProblemCode) {
   expect(response.status).toBe(status);
   expect(response.headers.get('content-type')).toBe('application/problem+json');
   const body = await response.json();
   expect(body).toEqual({
     type: `https://rezics.com/problems/${code}`,
-    title: code === 'platform_closed' ? 'Platform Closed' : PROBLEMS[code].title,
+    title: PROBLEMS[code].title,
     status,
     code,
     retryable: false,
@@ -179,8 +180,9 @@ test('seller price revision through HTTP binds target intent preserves captured 
     expect(fake.sessions.get(order.checkoutSessionId!)?.amount_subtotal).toBe(1200);
   }
   fake.pay(captured[1]!.checkoutSessionId!);
+  const payment = await claimCheckout(commands, captured[1]!.id, captured[1]!.checkoutSessionId!, entryKey());
   const paidSnapshot = await stripe.readCheckout(captured[1]!.checkoutSessionId!);
-  await commands.applyCheckoutSnapshot(paidSnapshot, entryKey());
+  await commands.applyClaimedCheckoutSnapshot(paidSnapshot, payment);
 
   const requestKey = entryKey();
   const laterKey = entryKey();

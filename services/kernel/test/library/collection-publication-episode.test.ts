@@ -219,6 +219,7 @@ test('collected exact creation receipt makes the native reader and common helper
     runCommand(
       f.database.pool,
       {
+        maintenance: true,
         partition: partitionOf(created.value.locator.route),
         deadline: Date.now() + 30000,
         authorization: {

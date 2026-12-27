@@ -75,6 +75,14 @@ function GameStory({
             search={async () => [
               { id: gameCreatorId, title: 'Example writer', types: ['schema:Person'], typeLabel: '', cover: null },
               { id: gamePlatformId, title: 'Example platform', types: ['skos:Concept'], typeLabel: '', cover: null },
+              {
+                id: '00000000-0000-4000-8000-00000000f105',
+                title: 'Copper console',
+                types: ['skos:Concept'],
+                typeLabel: 'Console',
+                year: 2018,
+                cover: null,
+              },
               { id: gameWorkId, title: 'The Lantern Work', types: ['schema:VideoGame'], typeLabel: '', cover: null },
             ]}
           />

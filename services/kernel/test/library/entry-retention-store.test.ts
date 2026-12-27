@@ -13,10 +13,10 @@ test('native retained entry DAO preserves complete independent deletions and res
   try {
     await c.query('BEGIN');
     const pin = {
-      provenance: 'legacy',
+      provenance: 'profile',
       releaseDigest: 'sha256:' + 'a'.repeat(64),
-      acceptingType: null,
-      profileId: 'legacy-fixed-v1',
+      acceptingType: 'ex:Child',
+      profileId: 'fixture.game',
     };
     const seed = async (inc: string, sequence: string | null = '9007199254740995') =>
       c.query(

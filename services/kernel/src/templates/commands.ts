@@ -5,7 +5,12 @@ import type {
   TemplateVisibility,
 } from '@rezics/document/template-library';
 import { templateKind } from '@rezics/document/templates';
-import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
@@ -141,9 +146,8 @@ export async function writeTemplate(
       clock: config.clock,
       deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: operation,
         key,
         digest: requestDigest(operation, actor, input),

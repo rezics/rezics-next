@@ -1,6 +1,7 @@
 import { ResourceDetails } from '../../resource-details';
-import { assetCodeLabel, assetCodeOptions } from './asset-codes';
-import { assetPriority } from './asset-specifications';
+import { assetCodeLabel, assetCodeOptions, assetFormatLabel } from './asset-codes';
+import { AssetIntake } from './asset-intake-view';
+import { assetMeasurementUnit, assetPriority } from './asset-specifications';
 import { ExternalLink } from 'lucide-react';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -12,8 +13,9 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { quantityUnitLabel } from '../../subject/quantity-presentation';
+import { quantityPresentation, quantityUnitLabel } from '../../subject/quantity-presentation';
 import { m } from '../../paraglide/messages.js';
+import { DraftTargetLabel } from './draft-target-reading';
 import { targetChoices } from './credit-fields';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { pageText } from '../pages/data';
@@ -138,7 +140,7 @@ function ItemTargetControl({
               const item = items[0];
               if (item && item.types.some((type) => definition.targets?.includes(type)))
                 setValue({ type: 'value', content: item.id }, item);
-              else if (!item) setValue({ type: 'somevalue' });
+              else if (!item) setValue({ type: 'value', content: '' });
             }}
           />
         </Field>
@@ -226,17 +228,13 @@ function statementValue(part: SnakInput, read: StatementFieldsRead, locale: stri
   const definition = read.release.properties[part.property.id];
   if (definition?.datatype === 'string' && part.value.type === 'value' && typeof part.value.content === 'string') {
     const code = part.value.content;
+    if (part.property.id === 'schema:encodingFormat') return assetFormatLabel(code);
     if ('pattern' in definition.value && assetCodeOptions(part.property.id, definition.value.pattern).includes(code))
       return assetCodeLabel(code, locale);
   }
   if (definition?.datatype === 'wikibase-item' && part.value.type === 'value') {
     const item = valueTarget(part.value.content, targets);
-    if (item)
-      return (
-        <span className="break-all">
-          {item.title} <code>{item.id}</code>
-        </span>
-      );
+    if (item) return <DraftTargetLabel chosen={item} locale={locale} />;
   }
   if (
     definition?.datatype === 'quantity' &&
@@ -245,12 +243,17 @@ function statementValue(part: SnakInput, read: StatementFieldsRead, locale: stri
     typeof part.value.content === 'object' &&
     'unit' in part.value.content &&
     typeof part.value.content.unit === 'string'
-  )
+  ) {
+    if (assetMeasurementUnit(part.property.id, definition) === part.value.content.unit) {
+      const quantity = quantityPresentation(part.value.content, read.public.related, locale);
+      if (quantity) return [quantity.numbers.replace(/^\+/, ''), quantity.unitLabel].filter(Boolean).join(' ');
+    }
     return (
       <span className="break-all">
         <PartValue part={part} read={read} locale={locale} /> <code>{part.value.content.unit}</code>
       </span>
     );
+  }
   return <PartValue part={part} read={read} locale={locale} />;
 }
 
@@ -638,7 +641,23 @@ export function GenericCreateFactsWorkspace({
         </div>
       ) : descriptor && read ? (
         <>
-          {assetFields && <p className="text-sm text-muted-foreground">{m.rw_catalogue_asset_help({}, options)}</p>}
+          {type === 'rezics:AssetVersion' ? (
+            <>
+              <p className="text-sm text-muted-foreground">{m.asset_intake_terms({}, options)}</p>
+              {!descriptorIssue && !disabled && canEdit() && (
+                <AssetIntake
+                  key={descriptor.releaseDigest}
+                  descriptor={descriptor}
+                  facts={facts}
+                  locale={locale}
+                  canEdit={canEdit}
+                  onChange={onChange}
+                />
+              )}
+            </>
+          ) : (
+            assetFields && <p className="text-sm text-muted-foreground">{m.rw_catalogue_asset_help({}, options)}</p>
+          )}
           <div className="flex min-w-0 flex-wrap items-end gap-3">
             <Field className="min-w-0 flex-1 basis-full sm:basis-64">
               <FieldLabel htmlFor="generic-create-property">{m.correction_add({}, options)}</FieldLabel>

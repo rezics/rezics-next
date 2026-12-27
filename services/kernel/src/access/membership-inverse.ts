@@ -20,7 +20,6 @@ import ready from './membership-inverse-ready.sql';
 import reserve from './membership-inverse-20261025093747-reserve.sql';
 import release from './membership-inverse-20261025093747-release.sql';
 import terminal from './membership-inverse-20261025093747-terminal.sql';
-import change from './membership-inverse-20261025093747-bootstrap.sql';
 import reservationRead from './membership-inverse-20261025095033-reservation.sql';
 
 export const MEMBERSHIP_LIMIT = 1000;
@@ -33,10 +32,6 @@ export type RemoveMembershipFollow = (
 ) => Promise<CommandEvent | null>;
 export type MembershipAdmission = { accountId: string; principal: MembershipPrincipal; key: string };
 export type MembershipRelease = MembershipReservation & { key: string };
-/** A source membership transaction is the resumable item cursor, not a claim of
- * whole-stream completeness. The coordinator persists its outer source cursor
- * only after this command commits; repeats return the same native receipt. */
-export type MembershipBootstrapStep = MembershipAdmission & { sourceTransactionId: string };
 export class MembershipLimitError extends Error {
   readonly code = 'membership_limit';
   constructor() {
@@ -44,8 +39,6 @@ export class MembershipLimitError extends Error {
     this.name = 'MembershipLimitError';
   }
 }
-export const MEMBERSHIP_INVERSE_DEPLOYMENT_BARRIER =
-  'Stop all old membership writers before migration; backfill each authoritative membership change through stable source cursors, reconcile outstanding reservations, then certify each actor anchor complete before enabling inverse reads. Mixed-version writers are forbidden.';
 export function MembershipInverseIncompleteError() {
   return memoizedValue(
     MembershipInverseIncompleteError,
@@ -55,7 +48,7 @@ export function MembershipInverseIncompleteError() {
         constructor() {
           super();
           this.name = 'MembershipInverseIncompleteError';
-          this.message = MEMBERSHIP_INVERSE_DEPLOYMENT_BARRIER;
+          this.message = 'Membership inverse coverage is incomplete';
         }
       },
   );
@@ -102,7 +95,7 @@ function requireCompleteAnchor(
   if (!account.complete) throw new (MembershipInverseIncompleteError())();
 }
 
-/** Point-read the same registration/cut barrier without expanding the inverse.
+/** Point-read the same account coverage flag without expanding the inverse.
  * A bounded personal inventory must check this even when its raw page is empty.
  */
 export async function requireMembershipInverseReady(
@@ -143,18 +136,14 @@ export async function readMembershipInverse(
 /** Trusted, deployment-owned Realm authority port. It must read exactly the
  * supplied Realm/member/reservation slot on this released connection and return
  * only committed, immutable terminal evidence; no timeout or missing row proves
- * termination. A Realm module must install this adapter before Realm release or
- * bootstrap is available. Reserve itself needs no Realm checkout or placement.
+ * termination. A Realm module must install this adapter before Realm release.
+ * Reserve itself needs no Realm checkout or placement.
  */
 export type RealmMembershipAuthority = Partial<RealmTransitionAuthority> & {
   readTerminal(
     client: AccessClient,
     input: MembershipReservation,
   ): Promise<(MembershipReservation & { transactionId: string }) | null>;
-  readChange(
-    client: AccessClient,
-    input: MembershipBootstrapStep,
-  ): Promise<(MembershipBootstrapStep & { reservationId?: string | null }) | null>;
 };
 
 /** INTERNAL service capability, like createLifecycleInternals; never mount this
@@ -170,11 +159,7 @@ export type RealmMembershipAuthority = Partial<RealmTransitionAuthority> & {
  * even across role changes. Only the first admission spends a slot. Following a
  * Realm has no entry point here. All proof reads finish before actor checkout.
  *
- * bootstrapStep is one verified source change per command, resumable by its
- * stable source transaction/key. It does NOT mark completeness. Existing actors
- * stay closed until the separately deployed backfill coordinator satisfies
- * MEMBERSHIP_INVERSE_DEPLOYMENT_BARRIER. New accounts start complete only after
- * that deployment writer barrier. There is no request-time membership scan.
+ * Both reserve and permission reads require complete inverse coverage.
  */
 export function createMembershipInverseCommands(config: {
   pool: Pool;
@@ -184,17 +169,13 @@ export function createMembershipInverseCommands(config: {
   releaseCommandKind?: 'membership-coordination-released';
 }) {
   const execute = lifecycleExecutor(config.pool, config.clock);
-  async function reserveOne(
-    input: MembershipAdmission,
-    sourceTransactionId?: string,
-    sourceProof?: { reservationId?: string | null } | null,
-  ) {
+  async function reserveOne(input: MembershipAdmission) {
     // A terminal reservation may be superseded before its hold is released.
     // Both preflight connections are released before the account command starts.
     // The locked SQL compares this reservation again, so racing reservations
     // share one successor and stale cleanup cannot remove the new inverse.
     const previous =
-      !sourceTransactionId && input.principal.kind === 'organization'
+      input.principal.kind === 'organization'
         ? await withConnection(config.pool, (client) =>
             reservationRead.run(client, {
               route: route(input.accountId),
@@ -218,15 +199,16 @@ export function createMembershipInverseCommands(config: {
       {
         route: route(input.accountId),
         id: input.accountId,
-        kind: sourceTransactionId ? 'membership-inverse-bootstrapped' : 'membership-inverse-reserved',
+        kind: 'membership-inverse-reserved',
         key: input.key,
         input: {
           accountId: input.accountId,
           principal: input.principal,
-          sourceTransactionId: sourceTransactionId ?? null,
+          // The null field is part of the native reservation receipt digest.
+          sourceTransactionId: null,
         },
       },
-      async (tx, transactionId): Promise<MembershipReservation & { sourceTransactionId?: string }> => {
+      async (tx, transactionId): Promise<MembershipReservation> => {
         const account = await accountRead.run(tx, { route: route(input.accountId), account_id: input.accountId });
         requireAllowed(
           account &&
@@ -235,20 +217,14 @@ export function createMembershipInverseCommands(config: {
             !account.fenced &&
             account.operatorAccountId === null,
         );
-        requireAllowed(!sourceTransactionId || sourceProof);
-        if (!sourceTransactionId && !account.membershipInverseComplete)
-          throw new (MembershipInverseIncompleteError())();
-        const priorReservationId = sourceProof?.reservationId;
-        if (priorReservationId) requireAllowed(route(priorReservationId) === route(input.accountId));
+        if (!account.membershipInverseComplete) throw new (MembershipInverseIncompleteError())();
         const rows = await reserve.run(tx, {
           route: route(input.accountId),
           account_id: input.accountId,
           kind: input.principal.kind,
           group_id: input.principal.id,
-          reservation_id:
-            priorReservationId ?? derivedId(NAMESPACE, `${transactionId}:membership`, route(input.accountId)),
+          reservation_id: derivedId(NAMESPACE, `${transactionId}:membership`, route(input.accountId)),
           transaction_id: transactionId,
-          source_transaction_id: sourceTransactionId ?? '',
           previous_reservation_id: terminalProof ? previous!.reservationId : '',
           proof_transaction_id: terminalProof?.transactionId ?? '',
         });
@@ -256,7 +232,7 @@ export function createMembershipInverseCommands(config: {
         requireAllowed(rows[0].provenanceValid);
         requireAllowed(rows[0].admitted <= MEMBERSHIP_LIMIT);
         let transition: MembershipReservation['transition'];
-        if (input.principal.kind === 'realm' && !sourceTransactionId) {
+        if (input.principal.kind === 'realm') {
           const generationId = derivedId(NAMESPACE, `${transactionId}:transition`, route(input.accountId));
           const acquired = first(
             await transitionAcquire.run(tx, {
@@ -277,7 +253,6 @@ export function createMembershipInverseCommands(config: {
           principal: input.principal,
           reservationId: rows[0].reservationId,
           ...(transition ? { transition } : {}),
-          ...(sourceTransactionId ? { sourceTransactionId } : {}),
         };
       },
     );
@@ -350,7 +325,9 @@ export function createMembershipInverseCommands(config: {
           requireAllowed(proof && routeOf(proof.transactionId) !== null);
           if (cleanup) {
             // The terminal proof above already binds this account, Realm and reservation.
-            requireAllowed(identity.principal.kind === 'realm' && proof.transactionId === cleanup.publicationTransactionId);
+            requireAllowed(
+              identity.principal.kind === 'realm' && proof.transactionId === cleanup.publicationTransactionId,
+            );
           }
           requireAllowed(
             await accountRead.run(tx, { route: route(identity.accountId), account_id: identity.accountId }),
@@ -377,33 +354,6 @@ export function createMembershipInverseCommands(config: {
           };
         },
       );
-    },
-    async bootstrapStep(input: MembershipBootstrapStep) {
-      const identity = admission(input);
-      const sourceTransactionId = input.sourceTransactionId;
-      route(sourceTransactionId);
-      const proof = await withConnection(config.pool, async (client) => {
-        if (identity.principal.kind === 'organization') {
-          return change.run(client, {
-            route: route(identity.principal.id),
-            group_id: identity.principal.id,
-            account_id: identity.accountId,
-            source_transaction_id: sourceTransactionId,
-          });
-        }
-        const value = await accessEvidence(
-          () => config.realmAuthority?.readChange(client, { ...identity, sourceTransactionId }),
-          () => new LifecycleDeniedError(),
-        );
-        return value &&
-          value.accountId === identity.accountId &&
-          value.principal.kind === 'realm' &&
-          value.principal.id === identity.principal.id &&
-          value.sourceTransactionId === sourceTransactionId
-          ? value
-          : null;
-      });
-      return reserveOne(identity, sourceTransactionId, proof);
     },
   };
 }

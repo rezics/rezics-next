@@ -1,5 +1,5 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, type MouseEvent } from 'react';
@@ -57,21 +57,18 @@ function KindLinks({ page, current }: { page: Observation; current: () => boolea
           </Link>
         );
       })}
-      <NativeSelect
+      <ChoiceField<typeof order>
         aria-label={m.collection_discovery_order_label()}
-        className="ms-auto w-fit max-w-full"
+        className="ms-auto w-fit"
         value={order}
-        onChange={(event) => {
-          if (current())
-            void router.navigate({
-              to: path,
-              search: { kind, order: event.currentTarget.value === 'oldest' ? 'oldest' : 'newest' },
-            });
+        onValueChange={(order) => {
+          if (current()) void router.navigate({ to: path, search: { kind, order } });
         }}
-      >
-        <NativeSelectOption value="newest">{m.rwcreatorreply_created_new()}</NativeSelectOption>
-        <NativeSelectOption value="oldest">{m.rwcreatorreply_created_old()}</NativeSelectOption>
-      </NativeSelect>
+        items={[
+          { value: 'newest', label: m.rwcreatorreply_created_new() },
+          { value: 'oldest', label: m.rwcreatorreply_created_old() },
+        ]}
+      />
     </nav>
   );
 }

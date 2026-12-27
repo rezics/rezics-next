@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   ContentSection,
@@ -10,6 +10,8 @@ import {
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { SettingsContentFailureReader } from './ports/content';
+import type { ManagementIdentity } from './managed-account-contract';
+import { viewerLabel } from './settings-viewer';
 import { useAccounts } from './managed-account-capabilities';
 import {
   managedNavigationGuard,
@@ -28,15 +30,18 @@ import {
   type ManagedAuthNavigation,
 } from './managed-account-actions-read';
 
-const labels: Record<ManagedActionName, () => string> = {
-  profile: () => m.managed_actions_profile(),
+const labels: Record<Exclude<ManagedActionName, 'profile'>, (organization: string) => string> = {
   rename: () => m.managed_actions_rename(),
   members: () => m.managed_actions_members(),
   transfer: () => m.managed_actions_transfer(),
-  delete: () => m.managed_actions_delete(),
+  delete: (organization) => m.managed_actions_delete({ organization }),
 };
 
 type ActionsProps = ManagedAccountActionsTarget & {
+  account?: ManagementIdentity | undefined;
+  managementRefresh?: ReactNode;
+  managementPending?: boolean;
+  viewerHandle?: string | undefined;
   mediaFailure: SettingsContentFailureReader;
   authNavigation?: ManagedAuthNavigation | undefined;
   authCsrfToken?: string | null | undefined;
@@ -73,21 +78,25 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
     authCsrfToken === csrfToken
       ? authNavigation
       : undefined;
-  const names = managedAccountActionNames(target, viewerId);
-  const unavailable = names.filter(
-    (name) =>
-      name !== 'profile' && (navigation ? navigation.actions[name].state === 'unavailable' : result?.state === 'ready'),
+  const confirmation = useId();
+  const account = target.account?.id === target.accountId ? target.account : undefined;
+  const reference = viewerLabel(target.accountId, account?.handle, [viewerId]);
+  const organization = account?.displayName ? `\u2068${account.displayName}\u2069 (${reference})` : reference;
+  const names = managedAccountActionNames(target, viewerId).filter((name) => name !== 'profile');
+  const unavailable = names.filter((name) =>
+    navigation ? navigation.actions[name].state === 'unavailable' : !target.managementPending,
   );
-  const visible = names.filter((name) =>
-    name === 'profile' ? result?.state === 'ready' : navigation && !unavailable.includes(name),
-  );
+  const visible = names.filter((name) => !unavailable.includes(name));
+  const failure = result?.state === 'ready' ? null : result;
+  const profile = result?.state === 'ready' ? result.actions.profile : result;
+  const profileHref = profile?.state === 'available' ? accounts.profileHref(target.accountId) : null;
   useEffect(() => {
     void read.load();
   }, [read]);
   return (
     <ContentSection
       data-slot="managed-account-actions"
-      aria-busy={pending || result === null}
+      className="space-y-3 pt-4 sm:space-y-4 sm:pt-5"
       onClickCapture={managedNavigationGuard(() => read.isCurrent())}
       onAuxClickCapture={managedNavigationGuard(() => read.isCurrent())}
     >
@@ -98,25 +107,37 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
         <ContentSectionDescription>{m.managed_actions_selection()}</ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-3">
-        {result?.state !== 'ready' ? (
-          <div className="space-y-2">
-            {navigation ? <p className="font-medium">{m.managed_actions_profile()}</p> : null}
-            <p
-              className="text-sm text-muted-foreground"
-              role="status"
-              data-response-status={result?.status ?? ''}
-              data-response-code={result?.code ?? ''}
-              data-retry-after={result?.retryAfter}
+        <div aria-busy={pending || result === null} className="min-w-0">
+          {profileHref ? (
+            <a
+              href={profileHref}
+              referrerPolicy="no-referrer"
+              className={cn(buttonVariants({ variant: 'outline' }), 'ui-control text-start')}
             >
-              {pending || result === null
-                ? m.managed_actions_loading()
-                : result.state === 'denied'
-                  ? m.managed_actions_denied()
-                  : m.managed_actions_unavailable()}
-            </p>
-            {result?.state === 'unavailable' ? (
-              <>
+              {m.managed_actions_profile()}
+            </a>
+          ) : (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-medium">{m.managed_actions_profile()}</p>
+                <p
+                  className="text-sm text-muted-foreground"
+                  role="status"
+                  data-response-status={failure?.status ?? ''}
+                  data-response-code={failure?.code ?? ''}
+                  data-retry-after={failure?.retryAfter}
+                >
+                  {pending || profile === null
+                    ? m.managed_actions_profile_loading()
+                    : profile.state === 'denied'
+                      ? m.managed_actions_denied()
+                      : profile.state === 'unavailable'
+                        ? m.managed_actions_profile_unknown()
+                        : m.managed_actions_unavailable()}
+                </p>
                 {waiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
+              </div>
+              {result?.state === 'unavailable' ? (
                 <Button
                   className="ui-control"
                   type="button"
@@ -126,65 +147,70 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
                 >
                   {m.managed_actions_retry()}
                 </Button>
-              </>
+              ) : null}
+            </div>
+          )}
+        </div>
+        {(unavailable.length > 0 || target.managementRefresh) && (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t pt-3">
+            {unavailable.length ? (
+              <div className="min-w-0 space-y-1">
+                <p role="status" className="text-sm text-muted-foreground">
+                  {unavailable.length === 1 ? m.managed_actions_unavailable() : m.managed_actions_rights_unknown()}
+                </p>
+                <ul className="list-disc ps-5 text-sm">
+                  {unavailable.map((name) => (
+                    <li key={name}>{labels[name](organization)}</li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
+            {target.managementRefresh}
           </div>
-        ) : null}
-        {visible.length ? (
+        )}
+        {navigation && visible.length ? (
           <ul className="space-y-3" aria-label={m.managed_actions_title()}>
             {visible.map((name) => {
-              // Profile and Auth entry observations have independent sources and failure/retry lifetimes.
-              if (name === 'profile' && result?.state !== 'ready') return null;
-              const authAction = name === 'profile' ? undefined : navigation?.actions[name];
-              const action =
-                name === 'profile' && result?.state === 'ready'
-                  ? result.actions.profile
-                  : (authAction ?? { state: 'unavailable' as const, owner: 'Accounts authActions' });
-              const href =
-                action.state === 'available'
-                  ? name === 'profile'
-                    ? accounts.profileHref(target.accountId)
-                    : authAction?.state === 'available'
-                      ? authAction.href
-                      : null
-                  : null;
+              const action = navigation.actions[name];
+              const label = labels[name](organization);
+              const deletion = name === 'delete';
               return (
-                <li key={name} className="min-w-0">
-                  {href ? (
-                    <a
-                      href={href}
-                      referrerPolicy="no-referrer"
-                      className={cn(buttonVariants({ variant: 'outline' }), 'ui-control text-start')}
-                    >
-                      {labels[name]()}
-                    </a>
+                <li key={name} className="min-w-0 space-y-2">
+                  {action.state === 'available' ? (
+                    <>
+                      {deletion && (
+                        <p id={confirmation} className="text-sm text-muted-foreground">
+                          <span className="font-medium text-foreground">
+                            {m.settings_account_current({
+                              account: viewerLabel(viewerId, target.viewerHandle, [target.accountId]),
+                            })}
+                          </span>{' '}
+                          {m.managed_actions_confirm_delete()}
+                        </p>
+                      )}
+                      <a
+                        href={action.href}
+                        referrerPolicy="no-referrer"
+                        aria-describedby={deletion ? confirmation : undefined}
+                        className={cn(
+                          buttonVariants({ variant: 'outline' }),
+                          'ui-control text-start',
+                          deletion && 'text-destructive',
+                        )}
+                      >
+                        {label}
+                      </a>
+                    </>
                   ) : (
-                    <div
-                      className="min-w-0 py-2"
-                      data-unavailable-owner={action.state === 'unavailable' ? action.owner : undefined}
-                    >
-                      <p className="break-words font-medium">{labels[name]()}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {action.state === 'denied' ? m.managed_actions_denied() : m.managed_actions_unavailable()}
-                      </p>
+                    <div>
+                      <p className="font-medium">{label}</p>
+                      <p className="text-sm text-muted-foreground">{m.managed_actions_denied()}</p>
                     </div>
                   )}
                 </li>
               );
             })}
           </ul>
-        ) : null}
-        {unavailable.length ? (
-          <div className="space-y-1 border-t pt-3">
-            <p role="status" className="text-sm text-muted-foreground">
-              {unavailable.length === 1 ? m.managed_actions_unavailable() : m.managed_actions_rights_unknown()}
-            </p>
-            <ul className="list-disc ps-5 text-sm">
-              {unavailable.map((name) => (
-                <li key={name}>{labels[name]()}</li>
-              ))}
-            </ul>
-          </div>
         ) : null}
       </ContentSectionBody>
     </ContentSection>
@@ -221,7 +247,10 @@ export function ManagedAccountActions(props: ActionsProps) {
     proof.current = { navigation: props.authNavigation, owner };
   if (!owner.isCurrent() || session.state !== 'signed-in' || !session.subject || !session.csrfToken)
     return (
-      <p role="status">{session.state === 'unknown' ? m.managed_actions_loading() : m.managed_actions_denied()}</p>
+      <>
+        <p role="status">{session.state === 'unknown' ? m.managed_actions_loading() : m.managed_actions_denied()}</p>
+        {props.managementRefresh}
+      </>
     );
   return (
     <ManagedAccountActionsForViewer

@@ -4,7 +4,7 @@ import type { AuthService } from '@rezics/auth';
 import { createPool } from '../../src/database/pool.ts';
 import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import type { WriteRateLimiter } from '../../src/access/write-rate.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import type { Access } from '../../src/request/access.ts';
 import { composeRatingDependencies } from '../../src/composition/rating.ts';
 import { GrantDeniedError as nativeGrantDeniedError } from '../../src/access/grant-commands.ts';

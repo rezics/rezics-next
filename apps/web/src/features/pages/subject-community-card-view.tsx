@@ -1,3 +1,5 @@
+import { TextContentPreview } from '../feed/content-preview';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
 import { conversationActivity } from '../../threads/activity';
@@ -35,11 +37,54 @@ export function CommunityByline({
   );
 }
 
+export function CommunityPostPreview({
+  thread,
+  locale,
+  href,
+  now,
+  retryHref,
+}: {
+  thread: CommunityThread;
+  locale: string;
+  href: string;
+  now: string;
+  retryHref?: string;
+}) {
+  if (thread.nativeCard)
+    return (
+      <CommunityNativePresentation
+        key={thread.postRevisionId}
+        card={thread.nativeCard}
+        summary={thread.summary}
+        spoilerPreview={thread.spoilerPreview}
+        continuation={thread.continuation}
+        locale={locale}
+        now={now}
+        href={href}
+        {...(retryHref && { retryHref })}
+      />
+    );
+  return (
+    <div className="min-w-0 space-y-2">
+      {(thread.summary || thread.continuation) && (
+        <TextContentPreview
+          key={thread.postRevisionId}
+          text={thread.summary}
+          locale={locale}
+          revision={thread.continuation}
+        />
+      )}
+      {thread.card && <PostImageGallery key={thread.card.postRevisionId} images={thread.card.media} locale={locale} />}
+    </div>
+  );
+}
+
 /** The native public activity coverage is independent of presentation and recorded rating provenance. */
 export function CommunityNativePresentation({
   card,
   summary,
   spoilerPreview,
+  continuation,
   locale,
   retryHref,
   href,
@@ -47,6 +92,7 @@ export function CommunityNativePresentation({
   card: CommunityNativeCard;
   summary: string;
   spoilerPreview?: CommunityThread['spoilerPreview'];
+  continuation?: CommunityThread['continuation'];
   locale: string;
   now: string;
   retryHref?: string;
@@ -55,15 +101,20 @@ export function CommunityNativePresentation({
   const options = { locale: locale as never };
   const reveal = card.presentation?.spoiler ? spoilerPreview : undefined;
   const preview = reveal?.text ?? summary;
-  const passage = preview ? (
-    <p data-content-item-slot="preview" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      {preview}
-    </p>
-  ) : null;
+  const revision = reveal ? (reveal.truncated ? reveal : undefined) : continuation;
   const content = card.presentation ? (
     <div lang={card.presentation.language ?? undefined} className="min-w-0 space-y-2">
-      {passage}
-      <PostImageGallery images={card.media} href={href} locale={locale} />
+      {(preview || revision) && (
+        <div data-content-item-slot="preview">
+          <TextContentPreview
+            text={preview}
+            locale={locale}
+            language={card.presentation.language ?? undefined}
+            revision={revision}
+          />
+        </div>
+      )}
+      <PostImageGallery images={card.media} locale={locale} />
       {card.presentation.spoiler && (
         <a
           className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
@@ -83,7 +134,7 @@ export function CommunityNativePresentation({
           label={m.subject_spoiler_show({}, options)}
           hideLabel={m.subject_spoiler_hide({}, options)}
           defer
-          placeholder={passage}
+          placeholder={preview ? <p className="line-clamp-5 whitespace-pre-line wrap-anywhere">{preview}</p> : null}
         >
           {content}
         </SpoilerBlur>
@@ -147,41 +198,46 @@ export function CommunityRecordedCitation({
       {question.lifecycle.state === 'retired' ? <p>{m.subject_community_retired_question({}, options)}</p> : null}
       <RevisionProvenance
         revision={{ licence, subjectIds: [originalTarget.id], voteCitation: recorded }}
-        subjects={[
-          {
-            id: originalTarget.id,
-            types: [],
-            label: originalTarget.label ?? originalTarget.id,
-            labels: { [locale]: originalTarget.label ?? originalTarget.id },
-            cover: null,
-          },
-        ]}
+        subjects={
+          originalTarget.label
+            ? [
+                {
+                  id: originalTarget.id,
+                  types: [],
+                  label: originalTarget.label,
+                  labels: { [locale]: originalTarget.label },
+                  cover: null,
+                },
+              ]
+            : []
+        }
         review
         showLicence={false}
       />
       <p>{m.rating_question_revision({ revision: number(question.revision) }, options)}</p>
-      <div data-slot="community-original-target">
-        <p>
-          {m.subject_community_original_target({}, options)}: {originalTarget.id}
-        </p>
-        {originalTarget.mergedInto ? (
-          <p>{m.subject_community_merged_target({ id: originalTarget.mergedInto }, options)}</p>
-        ) : null}
-      </div>
+      {originalTarget.mergedInto && (
+        <div data-slot="community-original-target" className="flex flex-wrap items-baseline gap-x-2">
+          <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
+            <span>{m.subject_community_original_target({}, options)}</span>
+            <ResourceIdentifier
+              label={m.subject_community_original_target({}, options)}
+              value={originalTarget.id}
+              locale={locale}
+              peers={[originalTarget.mergedInto]}
+            />
+          </span>
+          <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
+            <span aria-hidden="true">→</span>
+            <span>{m.subject_community_merged_target({}, options)}</span>
+            <ResourceIdentifier
+              label={m.subject_community_merged_target({}, options)}
+              value={originalTarget.mergedInto}
+              locale={locale}
+              peers={[originalTarget.id]}
+            />
+          </span>
+        </div>
+      )}
     </aside>
   );
-}
-
-/** Native media and activity owners receive only the same exact, already disclosed card observation. */
-export function CommunityCardPresentation({
-  card,
-  locale,
-  href,
-}: {
-  card: CommunityCard;
-  locale: string;
-  now: string;
-  href: string;
-}) {
-  return <PostImageGallery images={card.media} href={href} locale={locale} />;
 }

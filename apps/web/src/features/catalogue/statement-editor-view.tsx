@@ -8,14 +8,21 @@ import { galleryItemHref } from './subject-gallery/return';
 import { defaultReader } from '../../subject/reader';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
+import { usePendingProperty } from './pending-property';
+import { fallbackFieldName } from './field-name';
+import { InitialStatement } from './initial-statement';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import {
-  GalleryProposal,
+  ArtworkProposal,
+  ArtworkStatementPreview,
   GalleryProposalImage,
   SubjectArtworkEditor,
   artworkQualifiers,
+  cropCaptionIncludes,
+  cropControlIncludes,
 } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
+import { assetMeasurementUnit } from './asset-specifications';
 import { FileSourceFields } from './file-source-fields';
 import { ProposalOutcomeLink } from './proposal-outcome-link';
 import { ReportedSourceCitation } from './reported-source-citation';
@@ -52,6 +59,7 @@ import {
 import { CandidateValue, pageText } from '../pages/data';
 import { isRecord } from '../pages/shared';
 import { m } from '../../paraglide/messages.js';
+import { canSaveCounts, isBookCount } from './book-counts';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { DefinitionMeaning } from './definition-meaning';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
@@ -60,6 +68,7 @@ import { ContributionLifecycle } from './contribution-lifecycle-view';
 import type { ContributionAddress, ContributionTransport } from './contribution-lifecycle';
 import {
   applyEditorReload,
+  bookCountInput,
   correctionInspectionAvailability,
   correctionProposalAvailability,
   editableScalar,
@@ -212,9 +221,11 @@ function ScalarControl({
   ariaLabel,
   unitLabel,
   compactDate = false,
+  directCount = false,
   languageLabel,
 }: {
   compactDate?: boolean;
+  directCount?: boolean;
   languageLabel?: string | undefined;
   feedback?: ScalarFeedback | undefined;
   ariaLabel?: string | undefined;
@@ -268,6 +279,13 @@ function ScalarControl({
         <p className="text-muted-foreground">{m.correction_preserved({}, o)}</p>
       </div>
     );
+  const bookCount = bookCountInput(part, definition);
+  const measurement = assetMeasurementUnit(part.property.id, definition);
+  const countUnit = bookCount
+    ? '1'
+    : record.unit === undefined || record.unit === measurement
+      ? measurement
+      : undefined;
   const field = (
     key: ScalarField | 'year' | 'month' | 'day',
     label: string,
@@ -284,6 +302,7 @@ function ScalarControl({
         {...(key === 'year' || key === 'month' || key === 'day' ? { id: id(key), ...invalid('date') } : control(key))}
         aria-label={ariaLabel ?? label}
         type={type}
+        inputMode={countUnit && key === 'amount' ? 'numeric' : undefined}
         onKeyDown={(event) => {
           // Enter in a scalar field must not submit the entire correction or creation.
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
@@ -365,6 +384,18 @@ function ScalarControl({
       )}
     </div>
   );
+  const countField = () =>
+    field(
+      'amount',
+      m.correction_amount({}, o),
+      typeof record.amount === 'string' ? record.amount.replace(/^\+(?=\d)/, '') : '',
+      (value) =>
+        onChange({
+          type: 'value',
+          content: { ...record, unit: countUnit, amount: /^\d+$/.test(value) ? `+${value}` : value },
+        }),
+    );
+  if (directCount && bookCount) return countField();
   const unitName = (id: string) =>
     id === '1' ? m.correction_unitless({}, o) : (unitLabel?.(id) ?? quantityUnitLabel(id, read.public.related, locale));
   const units = (
@@ -430,14 +461,18 @@ function ScalarControl({
         </Select>
       </Field>
       {part.value.type === 'value' &&
-        (definition.datatype === 'quantity' ? (
+        (bookCount ? (
+          countField()
+        ) : definition.datatype === 'quantity' ? (
           <>
-            {field(
-              'amount',
-              m.correction_amount({}, o),
-              typeof record.amount === 'string' ? record.amount : '',
-              (value) => patch('amount', value),
-            )}
+            {countUnit
+              ? countField()
+              : field(
+                  'amount',
+                  m.correction_amount({}, o),
+                  typeof record.amount === 'string' ? record.amount : '',
+                  (value) => patch('amount', value),
+                )}
             <Field className="min-w-0">
               <FieldLabel className={labelClassName} htmlFor={id('unit')}>
                 {m.correction_unit({}, o)}
@@ -468,7 +503,10 @@ function ScalarControl({
                       </SelectItem>
                     ))}
                     {typeof record.unit === 'string' && !units.includes(record.unit) && (
-                      <SelectItem value={record.unit}>
+                      <SelectItem
+                        value={record.unit}
+                        disabled={!definition.units?.includes('*') && !definition.units?.includes(record.unit)}
+                      >
                         {unitName(record.unit) ?? m.quantity_unit_unavailable({}, o)}
                       </SelectItem>
                     )}
@@ -604,7 +642,7 @@ function ScalarControl({
                     ))}
                     {typeof record.calendarmodel === 'string' &&
                       !supportedCalendars.some((calendar) => calendar === record.calendarmodel) && (
-                        <SelectItem value={record.calendarmodel}>
+                        <SelectItem value={record.calendarmodel} disabled>
                           {m.time_unsupported_calendar({ calendar: record.calendarmodel }, o)}
                         </SelectItem>
                       )}
@@ -705,7 +743,9 @@ function PartEditor({
   localKey,
   ariaLabel,
   unitLabel,
+  excluded = false,
 }: {
+  excluded?: boolean;
   localKey: number;
   ariaLabel?: string | undefined;
   removal?: ReactNode;
@@ -718,8 +758,11 @@ function PartEditor({
   unitLabel?: ((id: string) => string | null) | undefined;
 }) {
   // The native URL input already supplies this label. Other URL properties still need their own names.
-  const customControl = control?.(part, onChange);
+  const partId = useId();
+  const withdrawn = !!removal && (excluded || !read.release.properties[part.property.id]);
+  const customControl = withdrawn ? undefined : control?.(part, onChange);
   const plainUrl =
+    !withdrawn &&
     customControl == null &&
     part.property.id === 'schema:url' &&
     part.value.type === 'value' &&
@@ -736,21 +779,31 @@ function PartEditor({
     >
       <p className={plainUrl ? 'sr-only' : 'min-w-0 font-medium leading-snug'}>
         {pageText(read.release.properties[part.property.id]?.labels, locale).text ||
-          m.subject_value_unlabelled({}, { locale: locale as never })}
+          (withdrawn
+            ? fallbackFieldName(part.property.id, locale)
+            : m.subject_value_unlabelled({}, { locale: locale as never }))}
       </p>
-      <div className="min-w-0 max-w-full">
-        {customControl ?? (
-          <ScalarControl
-            part={part}
-            feedback={feedback}
-            definition={read.release.properties[part.property.id]}
-            read={read}
-            locale={locale}
-            ariaLabel={ariaLabel}
-            unitLabel={unitLabel}
-            onChange={onChange}
-          />
-        )}
+      <div id={withdrawn ? undefined : partId} className="min-w-0 max-w-full">
+        <InitialStatement
+          id={withdrawn && feedback ? controlId(feedback.id, feedback.address, 'value') : partId}
+          admitted={!withdrawn}
+          statement={part}
+          read={read}
+          locale={locale}
+        >
+          {customControl ?? (
+            <ScalarControl
+              part={part}
+              feedback={feedback}
+              definition={read.release.properties[part.property.id]}
+              read={read}
+              locale={locale}
+              ariaLabel={ariaLabel}
+              unitLabel={unitLabel}
+              onChange={onChange}
+            />
+          )}
+        </InitialStatement>
         {removal}
       </div>
     </ContentItemFrame>
@@ -775,11 +828,9 @@ function AddPart({
   onAdd: (id: string, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const selectId = useId();
-  const [property, setProperty] = useState('');
   const [open, setOpen] = useState(false);
   const lazy = typeof ids === 'function';
-  const visibleIds = lazy ? (open ? ids() : property ? [property] : []) : ids;
-  const choices = visibleIds.flatMap((id) => {
+  const choice = (id: string) => {
     const definition = read.release.properties[id];
     const name = pageText(definition?.labels, locale).text;
     const supportedItem =
@@ -787,11 +838,13 @@ function AddPart({
       definition?.datatype === 'wikibase-item' &&
       !!definition.targets?.length;
     return (supportedItem || editableScalar(definition)) && name ? [{ id, name }] : [];
-  });
-  const selected = choices.find((choice) => choice.id === property);
-  // A refreshed guide can withdraw the pending property while leaving other options available.
-  if (property && !selected) setProperty('');
-  if (!lazy && !choices.length) return null;
+  };
+  // Reference fields cover the release. Keep the closed menu to one property lookup.
+  const { property, withdrawn, choose } = usePendingProperty((id) => (lazy || ids.includes(id)) && !!choice(id).length);
+  const visibleIds = lazy ? (open ? ids() : property ? [property] : []) : ids;
+  const choices = visibleIds.flatMap(choice);
+  const selected = choices.find((entry) => entry.id === property);
+  if (!lazy && !choices.length && !withdrawn) return null;
   return (
     <div data-add-part className="flex min-w-0 flex-wrap items-end gap-3">
       <Field className={compact ? 'min-w-0 flex-1 basis-44' : 'min-w-0 flex-1 basis-full sm:basis-48'}>
@@ -802,9 +855,15 @@ function AddPart({
           value={selected?.id ?? null}
           open={open}
           onOpenChange={setOpen}
-          onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
+          disabled={!lazy && !choices.length}
+          onValueChange={(nextSelectValue) => choose(nextSelectValue ?? '')}
         >
-          <SelectTrigger className={selectClassName} id={selectId} aria-label={label}>
+          <SelectTrigger
+            className={selectClassName}
+            id={selectId}
+            aria-label={label}
+            aria-describedby={withdrawn ? `${selectId}-withdrawn` : undefined}
+          >
             <SelectValue>
               {selected?.name ?? (compact ? label : m.correction_choose({}, { locale: locale as never }))}
             </SelectValue>
@@ -820,6 +879,11 @@ function AddPart({
             </SelectGroup>
           </SelectContent>
         </Select>
+        {withdrawn && (
+          <p role="status" id={`${selectId}-withdrawn`} className="text-sm text-muted-foreground">
+            {m.initial_field_choice_withdrawn({}, { locale: locale as never })}
+          </p>
+        )}
       </Field>
       <Button
         className={actionClassName}
@@ -830,7 +894,7 @@ function AddPart({
         onClick={(event) => {
           if (!selected) return;
           onAdd(selected.id, event);
-          setProperty('');
+          choose('');
         }}
       >
         {m.correction_add({}, { locale: locale as never })}
@@ -854,6 +918,8 @@ export function StatementFields({
   partControl,
   feedback,
   localDraft = false,
+  directCount = false,
+  countCheck,
   stablePartAddresses = false,
   creation = false,
   referencesOnly = false,
@@ -878,6 +944,9 @@ export function StatementFields({
   heading?: 'h2' | 'h3' | 'h4' | 'parent';
   /** Make the current unsent controls removable, including the URL-first citation placeholder. */
   localDraft?: boolean;
+  /** Direct saves accept a number. Clearing is a separate, explicit edit. */
+  directCount?: boolean;
+  countCheck?: ReactNode;
   /** Keep nested control IDs attached to their statement holder as earlier rows are removed. */
   stablePartAddresses?: boolean;
   /** Use creation copy for the primary value heading. */
@@ -1169,6 +1238,7 @@ export function StatementFields({
     );
   }
   const definition = current.release.properties[draft.property.id];
+  const bookCount = definition && bookCountInput(draft, definition);
   const urlProperty = current.release.properties['schema:url'];
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
@@ -1192,9 +1262,11 @@ export function StatementFields({
           returnTo: guideReturn,
         }}
       />
-      <p className="text-sm text-muted-foreground">
-        <DefinitionMeaning values={definition?.descriptions} locale={locale} />
-      </p>
+      {!imageSubject && (
+        <p className="text-sm text-muted-foreground">
+          <DefinitionMeaning values={definition?.descriptions} locale={locale} />
+        </p>
+      )}
     </>
   );
   const introduction = isPostPlacement(draft.property.id) && definition?.datatype === 'monolingualtext';
@@ -1255,6 +1327,7 @@ export function StatementFields({
                   (valueControl ?? (
                     <ScalarControl
                       part={draft}
+                      directCount={directCount}
                       feedback={scalarFeedback('fact')}
                       definition={definition}
                       read={current}
@@ -1264,6 +1337,7 @@ export function StatementFields({
                     />
                   ))
                 )}
+                {countCheck}
                 {comparison && fieldGuide}
                 {draft.property.id === 'schema:contentUrl' && definition?.datatype === 'url' && (
                   <FileSourceFields
@@ -1287,7 +1361,7 @@ export function StatementFields({
                     }}
                   />
                 )}
-                {!introduction && (
+                {!introduction && !bookCount && !artworkSubject && (
                   <p className="text-sm text-muted-foreground">
                     {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
                   </p>
@@ -1301,7 +1375,7 @@ export function StatementFields({
             hidden={
               ((pendingChoice || introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
               (!!imageSubject &&
-                !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
+                !(draft.qualifiers ?? []).some((part) => !cropControlIncludes(draft, part.property.id)))
             }
           >
             <ContentItemHeading
@@ -1311,10 +1385,11 @@ export function StatementFields({
               {m.correction_qualifiers({}, o)}
             </ContentItemHeading>
             {(draft.qualifiers ?? []).map((part, index) =>
-              imageSubject && artworkQualifiers.includes(part.property.id) ? null : (
+              imageSubject && cropControlIncludes(draft, part.property.id) ? null : (
                 <PartEditor
                   localKey={identity(part).key}
                   control={partControl}
+                  excluded={!definition?.qualifiers.includes(part.property.id)}
                   feedback={scalarFeedback(`qualifier-${index}`, part)}
                   key={identity(part).key}
                   part={part}
@@ -1379,7 +1454,9 @@ export function StatementFields({
           {m.correction_references({}, o)}
         </ContentItemHeading>
         {(!classification || !!draft.references.length) && (
-          <p className="text-sm text-muted-foreground">{m.correction_citation_hint({}, o)}</p>
+          <p className="text-sm text-muted-foreground">
+            {bookCount ? m.correction_count_source({}, o) : m.correction_citation_hint({}, o)}
+          </p>
         )}
         {draft.references.map((reference, index) => (
           <fieldset
@@ -1658,6 +1735,13 @@ function StatementEditorLive({
       <a className={buttonVariants({ variant: 'ghost', className: actionClassName })} href={galleryHref}>
         {m.subject_gallery({}, o)}
       </a>
+    ) : href && original?.property.id === 'schema:image' ? (
+      <a
+        className={buttonVariants({ variant: 'ghost', className: actionClassName })}
+        href={href + '/edit?' + new URLSearchParams({ property: 'schema:image' })}
+      >
+        {m.editor_media_image_properties({}, o)}
+      </a>
     ) : undefined);
   const field = draft?.property.id ?? current?.source?.property.id;
   const definition = field && current ? current.release.properties[field] : undefined;
@@ -1668,6 +1752,7 @@ function StatementEditorLive({
         ? presentStatementViolations(failure?.errors ?? [], draft, current.release, locale, feedbackId)
         : [],
   };
+  const image = field === 'schema:image' && definition?.datatype === 'media';
   const galleryImage = field === 'rezics:galleryImage' && definition?.datatype === 'media';
   const proposalSummary = current && draft && !cleared && (
     <div className="min-w-0 space-y-1 wrap-anywhere">
@@ -1678,20 +1763,24 @@ function StatementEditorLive({
       <div className="font-semibold">
         {galleryImage && draft.value.type === 'value' ? (
           <GalleryProposalImage media={draft.value.content} locale={locale} />
+        ) : image ? (
+          <ArtworkStatementPreview statement={draft} source={current.source?.id} locale={locale} />
         ) : (
           <PartValue part={draft} read={current} locale={locale} />
         )}
       </div>
-      {galleryImage &&
-        draft.qualifiers?.map((part, index) => (
-          <div key={index} className="text-sm">
-            <span className="me-2 text-muted-foreground">
-              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                m.subject_value_unlabelled({}, o)}
-            </span>
-            <PartValue part={part} read={current} locale={locale} />
-          </div>
-        ))}
+      {(galleryImage || image) &&
+        draft.qualifiers
+          ?.filter((part) => !cropCaptionIncludes(draft, part.property.id))
+          .map((part, index) => (
+            <div key={index} className="text-sm">
+              <span className="me-2 text-muted-foreground">
+                {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                  m.subject_value_unlabelled({}, o)}
+              </span>
+              <PartValue part={part} read={current} locale={locale} />
+            </div>
+          ))}
     </div>
   );
   const dirty = !result && statementDraftChanged(baseline, draft);
@@ -1801,27 +1890,31 @@ function StatementEditorLive({
         </div>
         {galleryImage && current.source.value.type === 'value' ? (
           <GalleryProposalImage current media={current.source.value.content} locale={locale} />
+        ) : image ? (
+          <ArtworkStatementPreview statement={current.source} locale={locale} />
         ) : (
           <PartValue part={current.source} read={current} locale={locale} />
         )}
-        {current.source.qualifiers.map((part, index) => (
-          <div
-            key={index}
-            className={cn(
-              'grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3',
-              galleryImage && 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3',
-            )}
-          >
-            <span className="text-sm text-muted-foreground">
-              {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                m.subject_value_unlabelled({}, o)}
-              :{' '}
-            </span>
-            <div className="min-w-0">
-              <PartValue part={part} read={current} locale={locale} />
+        {current.source.qualifiers.map((part, index) =>
+          image && cropCaptionIncludes(current.source!, part.property.id) ? null : (
+            <div
+              key={index}
+              className={cn(
+                'grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3',
+                galleryImage && 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3',
+              )}
+            >
+              <span className="text-sm text-muted-foreground">
+                {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
+                  m.subject_value_unlabelled({}, o)}
+                :{' '}
+              </span>
+              <div className="min-w-0">
+                <PartValue part={part} read={current} locale={locale} />
+              </div>
             </div>
-          </div>
-        ))}
+          ),
+        )}
         <StatementReferenceGroups
           references={current.source.references}
           locale={locale}
@@ -1861,6 +1954,18 @@ function StatementEditorLive({
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.correction_global({}, o)}</p>
           {subject && <CorrectionIdentityDetails subject={subject} locale={locale} />}
         </div>
+        {!guestReturnTo &&
+          current?.source &&
+          href &&
+          canSaveCounts(current) &&
+          isBookCount(current, current.source.property.id) && (
+            <a
+              className={linkClassName}
+              href={`${href}/edit?${new URLSearchParams({ property: current.source.property.id })}`}
+            >
+              {m.book_count_edit({}, o)}
+            </a>
+          )}
         {!guestReturnTo && proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
         )}
@@ -2005,7 +2110,9 @@ function StatementEditorLive({
               {proposalSummary}
               <p className="text-sm text-muted-foreground">
                 {proposalAvailability === 'allowed'
-                  ? m.correction_intro({}, o)
+                  ? definition && bookCountInput(draft, definition)
+                    ? m.facts_intro({}, o)
+                    : m.correction_intro({}, o)
                   : proposalAvailability === 'denied'
                     ? m.correction_denied({}, o)
                     : m.correction_actions_unavailable({}, o)}
@@ -2071,15 +2178,17 @@ function StatementEditorLive({
       )}
     </article>
   );
-  return galleryImage && subject && current?.source ? (
-    <GalleryProposal
+  return (galleryImage || image) && subject && current?.source ? (
+    <ArtworkProposal
       subject={subject.id}
       locale={locale}
-      statement={current.source.id}
-      suitability={current.artworkSuitability ?? defaultReader.suitability}
+      {...(galleryImage && {
+        statement: current.source.id,
+        suitability: current.artworkSuitability ?? defaultReader.suitability,
+      })}
     >
       {editor}
-    </GalleryProposal>
+    </ArtworkProposal>
   ) : (
     editor
   );

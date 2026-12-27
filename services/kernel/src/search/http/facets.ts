@@ -5,7 +5,8 @@ import type { TextNode } from '@rezics/search-text';
 import { PlatformClosedError } from '../../access/gates/admission.ts';
 import { classifyUnavailability } from '../../access/unavailable.ts';
 import { ProblemError } from '../../http/problem-error.ts';
-import { logInternalError, problemResponse, problemSchema } from '../../http/problem.ts';
+import { problemObject } from '../../http/problem-schema.ts';
+import { logInternalError, problemResponse } from '../../http/problem.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
 import type { FacetRequest } from '../facets.ts';
 
@@ -107,7 +108,7 @@ export const facetResponse = t.Object(
 
 const facetPreviewProblemSchema = t.Object(
   {
-    ...problemSchema('internal_error').properties,
+    ...problemObject('internal_error').properties,
     type: t.String(),
     title: t.String(),
     status: t.Integer({ minimum: 400, maximum: 599 }),

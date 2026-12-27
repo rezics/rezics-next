@@ -53,9 +53,10 @@ export function createMemberLocatorEffect(pool: Pool): Effect {
       await runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: projectorId },
           partition: partitionOf(accountRoute),
           receipt: {
-            actorAccountId: projectorId,
             kind: 'community.member-locator.project',
             key: event.id,
             digest: createHash('sha256')
@@ -83,7 +84,7 @@ export function createMemberLocatorEffect(pool: Pool): Effect {
           };
         },
       );
-      await runCommand(pool, { partition: partitionOf(realmRoute) }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: partitionOf(realmRoute) }, async (tx) => {
         const removed = await memberLocatorQuery(tx, settle, args);
         if (!removed.rowCount) return noEffect(null);
         return {

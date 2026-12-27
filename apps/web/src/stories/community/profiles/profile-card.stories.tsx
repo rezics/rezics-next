@@ -3,8 +3,10 @@ import { ProfilePreview } from '@rezics/ui/profile-preview';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { expect, screen, within } from 'storybook/test';
+import { profileImages } from '../../../accounts/preview/artwork';
 import { ProfileCard, type ProfileCardProps } from '../../../accounts/preview/profile-card';
 import {
+  profileArtwork,
   reviewerAvatar,
   reviewerBanner,
   reviewerBio,
@@ -99,6 +101,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Complete: Story = {};
+export const MultipleCrops: Story = {
+  args: profileImages({
+    id: meta.args.id,
+    title: meta.args.name,
+    types: ['schema:Person'],
+    cover: null,
+    artwork: profileArtwork(reviewerAvatar, reviewerBanner),
+  }),
+};
 export const OnHoverOrFocus: Story = { args: { placement: 'link' } };
 export const Following: Story = { args: { relationship: 'following', banner: authorBanner } };
 export const OwnProfile: Story = { args: { relationship: 'self' } };

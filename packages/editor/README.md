@@ -42,6 +42,19 @@ appears only while at least one reference is visible, including in detached note
 reference closes the note. Replace `visitKey` or `ReadingDisclosureScope` when changing readers or sources even
 if the document content is identical.
 
+## Host edits in Blocks
+
+An extension host can use `selectedProse()` to offer plain text conversion. It returns an empty
+string at a valid root caret and `null` for selections that would lose inline formatting, embedded
+content or nested structure. Capture `prepareInsertion()` before opening the host dialog. It checks
+that the original selection, document and editing visit still own the insertion when applied.
+
+For a reviewed change spanning several blocks, capture `prepareRevision()` and use the returned
+body as the working baseline. Its apply command validates the new snapshot and declines if the
+document or editing visit changed. It keeps untouched node views editable. A root extension can
+also call `duplicate(payload, fallback)` with fresh domain identities to insert a copy directly below
+the original and recover its new block ID. Each successful change is one ordinary undo step.
+
 ## Edit one block as Markdown
 
 Writing and Knowledge expose **More tools** → **Edit block Markdown** for a single selected top-level paragraph,
@@ -57,13 +70,16 @@ ID, language/direction metadata, text alignment or other blocks. Invalid or stal
 draft for correction; Cancel discards it without editing. A successful Apply uses the existing native
 transaction, history and snapshot callbacks, never the host Save or Publish. A retired visit cannot apply.
 
-The optional **Enable ^superscript^ and ~subscript~ before editing** checkbox applies to the current dialog.
+The dialog opens in CommonMark whenever that preserves the block. If only the extended syntax preserves it,
+the dialog explains why and selects **Enable ^superscript^ and ~subscript~ before editing** for this visit.
+Clearing the checkbox in that case hides the source and disables **Apply** until you select it again.
+
 In a paragraph or heading, one unescaped caret or tilde on either side of nonempty text creates the corresponding
 native mark. The enclosed text can contain bold or italic and must start and end with a non-space character.
 Script spans cannot enclose another eligible script delimiter or inline code. Escape literal delimiters as `\^` and `\~`.
 Repeated delimiters and unmatched delimiters remain text. Switching the option on reprojects literal script
 spelling from the original block. A changed source draft keeps its chosen mode until it is restored or the dialog
-closes. CommonMark import and the default source mode continue to treat script spelling as text.
+closes. CommonMark import and editing with the option off treat script spelling as text.
 
 Recognized LaTeX, wiki link and literal script-tag notation keeps its spelling or is refused if CommonMark
 would alter it. Inline code and complete code fences preserve ambiguous markup verbatim. Rich links, notes, ruby,
@@ -84,6 +100,7 @@ place the caret in the sample paragraph and choose **More tools** → **Edit blo
 Add `# ` at the start and choose **Apply**. The draft stays available for correction. Cancel and reopen
 to see the original, or remove the heading marker, change the emphasis and apply again. Undo restores
 the paragraph. Try removing the closing code fence or selecting the quotation to see the other limits.
+Open the last paragraph to edit `H~2~O` and `cm^3^` with the checkbox already selected.
 
 Scripted editor interactions and the selected-block round trip stay in the browser regression suite
 with their original story IDs and `!dev` tags. They do not run when browsing the manual examples.
@@ -197,7 +214,7 @@ This shared history capability is inherited by Studio Book/Column ([workspace](.
 requiring a page-local history binding. Equal bytes from a different owner/session/source still require the host's
 existing editor key/remount; equality cannot identify a new private draft.
 
-The Emoji button and Commands entry use the [shared Unicode picker](../ui/README.md#symbol-pickers).
+The Emoji button and Commands entry use the [shared Unicode picker](../ui/docs/controls.md#symbol-pickers).
 The host supplies the interface locale independently of authored language. One choice inserts ordinary
 text at the captured caret or replaces a text-only selection in one textblock; it admits no markup,
 node, media or additional persistence. The selection and editing visit must still match on commit.

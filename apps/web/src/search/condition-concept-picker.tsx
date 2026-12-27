@@ -1,6 +1,11 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilterDocument, FilterStatement } from '@rezics/filter';
+import { CheckIcon } from 'lucide-react';
+import type { BookTagDraft } from './book-tag-draft';
+import type { BookTag } from './book-criteria-model';
 import { Button } from '@rezics/ui/shadcn/button';
+import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel, FieldSet } from '@rezics/ui/shadcn/field';
@@ -41,7 +46,16 @@ type Props = {
   disabled: boolean;
   preventImplicitSubmit?: ((event: KeyboardEvent<HTMLElement>) => void) | undefined;
   onChange(value: FilterDocument): void;
+  tagDraft?: BookTagDraft & {
+    matching(tag: Omit<BookTag, 'excluded'>): BookTag | undefined;
+    add(tag: BookTag & { label: string; schemeLabel?: string | undefined }): void;
+  };
 };
+
+function matchMode(tag?: { includeChildren?: boolean | undefined }): '' | 'descendants' | 'exact' {
+  if (!tag) return '';
+  return tag.includeChildren ? 'descendants' : 'exact';
+}
 
 function referenceMessage(
   reference: ConditionConceptReference | undefined,
@@ -64,18 +78,9 @@ function searchMessage(result: ConditionConceptSuggestions | undefined, options:
   return m.condition_concept_search_unavailable({}, options);
 }
 
-export function ConditionConceptPicker({ value, lookup, locale, disabled, preventImplicitSubmit, onChange }: Props) {
+export function ConditionConceptPicker({ value, ...props }: Props) {
   if (!('statement' in value) || !('in' in value.statement)) return null;
-  return (
-    <ConceptPicker
-      value={{ statement: value.statement }}
-      lookup={lookup}
-      locale={locale}
-      disabled={disabled}
-      preventImplicitSubmit={preventImplicitSubmit}
-      onChange={onChange}
-    />
-  );
+  return <ConceptPicker value={{ statement: value.statement }} {...props} />;
 }
 
 function ConceptPicker({
@@ -85,6 +90,7 @@ function ConceptPicker({
   disabled,
   preventImplicitSubmit,
   onChange,
+  tagDraft,
 }: Omit<Props, 'value'> & { value: ConceptFilterDocument }) {
   const statement = value.statement;
   const existingId = statement.concept ? statement.in[0] : undefined;
@@ -96,7 +102,9 @@ function ConceptPicker({
   const searchStatusId = `${id}-concept-search-status`;
   const referenceStatusId = `${id}-concept-reference-status`;
   const resultsId = `${id}-concept-results`;
-  const [open, setOpen] = useState(false);
+  const pending = tagDraft?.pending;
+  const bookPicker = !!tagDraft;
+  const [open, setOpen] = useState(!!pending);
   const [query, setQuery] = useState('');
   const [queryEpoch, setQueryEpoch] = useState(0);
   const queryEpochRef = useRef(0);
@@ -138,24 +146,22 @@ function ConceptPicker({
     statement.concept?.includeChildren ?? null,
   ]);
   const [choiceState, setChoiceState] = useState<{ owner: string; value: ConditionConceptChoice }>();
-  const choice = choiceState?.owner === selectionOwner ? choiceState.value : undefined;
+  const choice = pending?.choice ?? (choiceState?.owner === selectionOwner ? choiceState.value : undefined);
   const [schemeState, setSchemeState] = useState<{ owner: string; value: string }>(() => ({
     owner: selectionOwner,
     value: statement.concept?.scheme ?? '',
   }));
   const [modeState, setModeState] = useState<{ owner: string; value: '' | 'exact' | 'descendants' }>(() => ({
     owner: selectionOwner,
-    value: statement.concept ? (statement.concept.includeChildren ? 'descendants' : 'exact') : '',
+    value: matchMode(statement.concept),
   }));
-  const scheme = schemeState.owner === selectionOwner ? schemeState.value : (statement.concept?.scheme ?? '');
-  const mode =
-    modeState.owner === selectionOwner
+  const scheme =
+    pending?.scheme ?? (schemeState.owner === selectionOwner ? schemeState.value : (statement.concept?.scheme ?? ''));
+  const mode = pending
+    ? matchMode(pending)
+    : modeState.owner === selectionOwner
       ? modeState.value
-      : statement.concept
-        ? statement.concept.includeChildren
-          ? 'descendants'
-          : 'exact'
-        : '';
+      : matchMode(statement.concept);
   const currentSearchOwner = useRef('');
   const currentReferenceOwner = useRef('');
   const targetId = choice?.id ?? existingId;
@@ -170,6 +176,11 @@ function ConceptPicker({
   const currentSearchView = searchView?.owner === nextSearchOwner ? searchView : undefined;
   const searchResult = currentSearchView?.phase === 'settled' ? currentSearchView.result : undefined;
   const choices = searchResult?.status === 'ready' ? searchResult.choices : [];
+  const peers = identityPeers(
+    choices,
+    (choice) => choice.id,
+    (choice) => [choice.label],
+  );
   const searchLoading = currentSearchView?.phase === 'loading';
   const currentReferenceView = referenceView?.owner === nextReferenceOwner ? referenceView : undefined;
   const reference =
@@ -181,12 +192,31 @@ function ConceptPicker({
       : undefined;
   const referenceLoading = currentReferenceView?.phase === 'loading';
   const readyReference = reference?.status === 'ready' ? reference : undefined;
-  const selectedScheme = readyReference?.schemes.find((entry) => entry.id === scheme);
+  const selectedScheme =
+    tagDraft && !scheme && readyReference?.schemes.length === 1
+      ? readyReference.schemes[0]
+      : readyReference?.schemes.find((entry) => entry.id === scheme);
+  const previousTag =
+    pending &&
+    selectedScheme &&
+    tagDraft?.matching({
+      id: pending.choice.id,
+      scheme: selectedScheme.id,
+      includeChildren: pending.includeChildren,
+    });
   const currentMeaning = statement.concept;
   const currentReference = !choice || choice.id === existingId ? readyReference : undefined;
-  const currentConceptLabel = currentReference?.label || existingId;
-  const currentSchemeLabel =
-    currentReference?.schemes.find((entry) => entry.id === currentMeaning?.scheme)?.label || currentMeaning?.scheme;
+  const schemePeers = identityPeers(
+    readyReference?.schemes ?? [],
+    (entry) => entry.id,
+    (entry) => [entry.label],
+  );
+  const schemeName = (id: string, label?: string) => {
+    const code = shortenIdentifier(id, schemePeers.get(id));
+    return !label || label === id ? code : schemePeers.has(id) ? label + ' · ' + code : label;
+  };
+  const currentConceptLabel = currentReference?.label;
+  const currentSchemeLabel = currentReference?.schemes.find((entry) => entry.id === currentMeaning?.scheme)?.label;
   const choiceAllowed = !!choice || !!existingId;
   const canApply =
     !disabled &&
@@ -226,6 +256,8 @@ function ConceptPicker({
     return next;
   };
   const close = () => {
+    if (tagDraft) setQuery('');
+    tagDraft?.setPending(undefined);
     const visit = moveVisit();
     searchRun.current += 1;
     referenceRun.current += 1;
@@ -236,10 +268,7 @@ function ConceptPicker({
     focusIntent.current = { kind: 'close', visit };
     setChoiceState(undefined);
     setSchemeState({ owner: selectionOwner, value: currentMeaning?.scheme ?? '' });
-    setModeState({
-      owner: selectionOwner,
-      value: currentMeaning ? (currentMeaning.includeChildren ? 'descendants' : 'exact') : '',
-    });
+    setModeState({ owner: selectionOwner, value: matchMode(currentMeaning) });
     setOpen(false);
   };
   const toggle = () => {
@@ -254,10 +283,7 @@ function ConceptPicker({
     focusIntent.current = { kind: 'open', visit };
     setChoiceState(undefined);
     setSchemeState({ owner: selectionOwner, value: currentMeaning?.scheme ?? '' });
-    setModeState({
-      owner: selectionOwner,
-      value: currentMeaning ? (currentMeaning.includeChildren ? 'descendants' : 'exact') : '',
-    });
+    setModeState({ owner: selectionOwner, value: matchMode(currentMeaning) });
     setOpen(true);
   };
   const pick = (next: ConditionConceptChoice, from: HTMLElement) => {
@@ -266,10 +292,18 @@ function ConceptPicker({
     referenceAttemptRef.current = attempt;
     setReferenceAttempt(attempt);
     referenceRun.current += 1;
-    setChoiceState({ owner: selectionOwner, value: next });
-    if (!sameIdentity) {
-      setSchemeState({ owner: selectionOwner, value: '' });
-      setModeState({ owner: selectionOwner, value: '' });
+    if (tagDraft) {
+      setQuery('');
+      const code = shortenIdentifier(next.id, peers.get(next.id));
+      const name =
+        !next.label || next.label === next.id ? code : peers.has(next.id) ? next.label + ' · ' + code : next.label;
+      tagDraft.setPending({ choice: next, name, scheme: '', includeChildren: false });
+    } else {
+      setChoiceState({ owner: selectionOwner, value: next });
+      if (!sameIdentity) {
+        setSchemeState({ owner: selectionOwner, value: '' });
+        setModeState({ owner: selectionOwner, value: '' });
+      }
     }
     const owner = makeReferenceOwner(next.id, open, visitEpoch, attempt);
     const loading: ReferenceView = { owner, phase: 'loading', retryable: false };
@@ -392,6 +426,8 @@ function ConceptPicker({
         return;
       }
       searchInput.current?.focus();
+      // Leave room for the first suggestion above the sticky filter actions.
+      if (bookPicker) searchInput.current?.scrollIntoView({ block: 'center' });
       focusIntent.current = undefined;
       return;
     }
@@ -450,16 +486,44 @@ function ConceptPicker({
       control?.focus();
     } else referenceStatusElement.current?.focus();
     focusIntent.current = undefined;
-  }, [open, visitEpoch, nextSearchOwner, nextReferenceOwner, currentSearchView, currentReferenceView]);
+  }, [open, visitEpoch, nextSearchOwner, nextReferenceOwner, currentSearchView, currentReferenceView, bookPicker]);
 
+  const addTag = (excluded: boolean) => {
+    if (!tagDraft || !choice || !canApply || !selectedScheme) return;
+    tagDraft.add({
+      id: choice.id,
+      label: readyReference?.label ?? choice.label,
+      scheme: selectedScheme.id,
+      schemeLabel: selectedScheme.label,
+      includeChildren: mode === 'descendants',
+      excluded,
+    });
+    close();
+  };
   return (
-    <FieldSet className="min-w-0 gap-2 rounded-md border border-border/60 p-3" data-condition-concept>
+    <FieldSet
+      className={
+        tagDraft
+          ? 'min-w-0 gap-2 rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-ring'
+          : 'min-w-0 gap-2 rounded-md border border-border/60 p-3'
+      }
+      data-condition-concept
+      ref={pending ? tagDraft?.group : undefined}
+      tabIndex={pending ? -1 : undefined}
+      aria-labelledby={pending ? resultsId : undefined}
+      aria-describedby={pending && message ? referenceStatusId : undefined}
+    >
+      {pending && (
+        <p id={resultsId} className="font-medium wrap-anywhere">
+          {m.search_book_tag_question({ tag: pending.name }, options)}
+        </p>
+      )}
       {currentMeaning && existingId && (
         <p className="text-sm" data-condition-concept-current>
           {m.condition_concept_current(
             {
-              concept: currentConceptLabel || existingId,
-              scheme: currentSchemeLabel || currentMeaning.scheme,
+              concept: currentConceptLabel || shortenIdentifier(existingId),
+              scheme: schemeName(currentMeaning.scheme, currentSchemeLabel),
               match: currentMeaning.includeChildren
                 ? m.condition_concept_descendants({}, options)
                 : m.condition_concept_exact({}, options),
@@ -497,16 +561,26 @@ function ConceptPicker({
           {m.condition_concept_retry_reference({}, options)}
         </Button>
       )}
-      <Button
-        ref={editButton}
-        type="button"
-        variant={currentMeaning ? 'outline' : 'ghost'}
-        size="sm"
-        disabled={disabled || !lookup.enabled}
-        onClick={toggle}
-      >
-        {currentMeaning ? m.condition_concept_edit({}, options) : m.condition_concept_add({}, options)}
-      </Button>
+      {!pending && (
+        <Button
+          ref={editButton}
+          type="button"
+          variant={currentMeaning || tagDraft ? 'outline' : 'ghost'}
+          className={tagDraft ? 'ui-touch-target w-fit' : undefined}
+          aria-expanded={open}
+          size="sm"
+          disabled={disabled || !lookup.enabled}
+          onClick={toggle}
+        >
+          {tagDraft
+            ? open
+              ? m.condition_concept_cancel({}, options)
+              : m.search_book_add_tag({}, options)
+            : currentMeaning
+              ? m.condition_concept_edit({}, options)
+              : m.condition_concept_add({}, options)}
+        </Button>
+      )}
       {currentMeaning && !open && (
         <Button
           type="button"
@@ -523,29 +597,33 @@ function ConceptPicker({
       )}
       {open && (
         <div className="grid min-w-0 gap-3">
-          <Field>
-            <FieldLabel htmlFor={searchInputId}>{m.condition_concept_search({}, options)}</FieldLabel>
-            <Input
-              ref={searchInput}
-              id={searchInputId}
-              value={query}
-              onChange={(event) => {
-                const epoch = queryEpochRef.current + 1;
-                queryEpochRef.current = epoch;
-                setQueryEpoch(epoch);
-                searchRun.current += 1;
-                if (searchViewRef.current?.phase === 'loading') {
-                  searchViewRef.current = undefined;
-                  setSearchView(undefined);
-                }
-                focusIntent.current = undefined;
-                setQuery(event.currentTarget.value);
-              }}
-              onKeyDown={preventImplicitSubmit}
-              disabled={disabled}
-              autoComplete="off"
-            />
-          </Field>
+          {!pending && (
+            <Field>
+              <FieldLabel htmlFor={searchInputId}>
+                {tagDraft ? m.search_book_find_tag({}, options) : m.condition_concept_search({}, options)}
+              </FieldLabel>
+              <Input
+                ref={searchInput}
+                id={searchInputId}
+                value={query}
+                onChange={(event) => {
+                  const epoch = queryEpochRef.current + 1;
+                  queryEpochRef.current = epoch;
+                  setQueryEpoch(epoch);
+                  searchRun.current += 1;
+                  if (searchViewRef.current?.phase === 'loading') {
+                    searchViewRef.current = undefined;
+                    setSearchView(undefined);
+                  }
+                  focusIntent.current = undefined;
+                  setQuery(event.currentTarget.value);
+                }}
+                onKeyDown={preventImplicitSubmit}
+                disabled={disabled}
+                autoComplete="off"
+              />
+            </Field>
+          )}
           {searchStatusMessage && (
             <p
               id={searchStatusId}
@@ -584,11 +662,15 @@ function ConceptPicker({
                     type="button"
                     variant={choice?.id === entry.id ? 'secondary' : 'ghost'}
                     size="sm"
+                    className="ui-touch-target h-auto max-w-full scroll-mb-28 whitespace-normal wrap-anywhere"
                     aria-pressed={choice?.id === entry.id}
                     onClick={(event) => pick(entry, event.currentTarget)}
                     disabled={disabled}
                   >
-                    {entry.label} <span className="text-muted-foreground">{entry.id}</span>
+                    {entry.label && entry.label !== entry.id && <bdi>{entry.label}</bdi>}
+                    {(!entry.label || entry.label === entry.id || peers.has(entry.id)) && (
+                      <span className="text-muted-foreground">{shortenIdentifier(entry.id, peers.get(entry.id))}</span>
+                    )}
                   </Button>
                 </li>
               ))}
@@ -603,86 +685,134 @@ function ConceptPicker({
               <Field>
                 <FieldLabel htmlFor={schemeSelectId}>{m.condition_concept_scheme({}, options)}</FieldLabel>
                 <Select
-                  value={scheme === '' ? null : scheme}
-                  onValueChange={(nextSelectValue) =>
-                    setSchemeState({ owner: selectionOwner, value: nextSelectValue ?? '' })
-                  }
+                  value={selectedScheme?.id ?? (scheme || null)}
+                  onValueChange={(nextSelectValue) => {
+                    const value = nextSelectValue ?? '';
+                    if (pending) tagDraft?.setPending({ ...pending, scheme: value });
+                    else setSchemeState({ owner: selectionOwner, value });
+                  }}
                   disabled={disabled || !readyReference}
                 >
                   <SelectTrigger ref={schemeSelect} id={schemeSelectId} className="w-full min-w-0">
                     <SelectValue>
-                      {scheme ? selectedScheme?.label || scheme : m.condition_concept_choose_scheme({}, options)}
+                      {selectedScheme || scheme
+                        ? schemeName(selectedScheme?.id ?? scheme, selectedScheme?.label)
+                        : m.condition_concept_choose_scheme({}, options)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       <SelectItem value={null}>{m.condition_concept_choose_scheme({}, options)}</SelectItem>
                       {scheme && !readyReference?.schemes.some((entry) => entry.id === scheme) && (
-                        <SelectItem value={scheme}>{scheme}</SelectItem>
+                        <SelectItem value={scheme}>{schemeName(scheme)}</SelectItem>
                       )}
                       {readyReference?.schemes.map((entry) => (
                         <SelectItem key={entry.id} value={entry.id}>
-                          {entry.label || entry.id}
+                          {schemeName(entry.id, entry.label)}
                         </SelectItem>
                       ))}
                     </SelectGroup>
                   </SelectContent>
                 </Select>
               </Field>
-              <Field>
-                <FieldLabel htmlFor={modeSelectId}>{m.condition_concept_match({}, options)}</FieldLabel>
-                <Select
-                  value={mode === '' ? null : mode}
-                  onValueChange={(nextSelectValue) =>
-                    setModeState({
-                      owner: selectionOwner,
-                      value: (nextSelectValue ?? '') as '' | 'exact' | 'descendants',
-                    })
-                  }
-                  disabled={disabled}
-                >
-                  <SelectTrigger id={modeSelectId} className="w-full min-w-0">
-                    <SelectValue>
-                      {mode === 'exact'
-                        ? m.condition_concept_exact({}, options)
-                        : mode === 'descendants'
-                          ? m.condition_concept_descendants({}, options)
-                          : m.condition_concept_choose_match({}, options)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value={null}>{m.condition_concept_choose_match({}, options)}</SelectItem>
-                      <SelectItem value="exact">{m.condition_concept_exact({}, options)}</SelectItem>
-                      <SelectItem value="descendants">{m.condition_concept_descendants({}, options)}</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!canApply}
-                  onClick={() => {
-                    const next = conditionConceptSelection(
-                      value,
-                      choice?.id ?? existingId!,
-                      scheme,
-                      mode === 'descendants',
-                    );
-                    if (next) {
-                      onChange(next);
-                      close();
-                    }
-                  }}
-                >
-                  {m.condition_concept_apply({}, options)}
-                </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={close}>
-                  {m.condition_concept_cancel({}, options)}
-                </Button>
-              </div>
+              {tagDraft && pending ? (
+                <>
+                  <label className="ui-touch-target flex items-center gap-2 text-sm">
+                    <NativeCheckbox
+                      checked={mode === 'descendants'}
+                      disabled={disabled || !readyReference}
+                      onChange={(event) =>
+                        tagDraft.setPending({ ...pending, includeChildren: event.currentTarget.checked })
+                      }
+                    />
+                    {m.search_book_descendants({}, options)}
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-touch-target"
+                      disabled={!canApply}
+                      aria-pressed={previousTag ? !previousTag.excluded : undefined}
+                      onClick={() => addTag(false)}
+                    >
+                      {previousTag && !previousTag.excluded && <CheckIcon aria-hidden="true" />}
+                      {m.search_book_require({}, options)}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-touch-target"
+                      disabled={!canApply}
+                      aria-pressed={previousTag?.excluded}
+                      onClick={() => addTag(true)}
+                    >
+                      {previousTag?.excluded && <CheckIcon aria-hidden="true" />}
+                      {m.search_book_exclude({}, options)}
+                    </Button>
+                    <Button type="button" variant="ghost" className="ui-touch-target" onClick={close}>
+                      {m.search_book_cancel_tag({}, options)}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor={modeSelectId}>{m.condition_concept_match({}, options)}</FieldLabel>
+                    <Select
+                      value={mode === '' ? null : mode}
+                      onValueChange={(nextSelectValue) =>
+                        setModeState({
+                          owner: selectionOwner,
+                          value: (nextSelectValue ?? '') as '' | 'exact' | 'descendants',
+                        })
+                      }
+                      disabled={disabled}
+                    >
+                      <SelectTrigger id={modeSelectId} className="w-full min-w-0">
+                        <SelectValue>
+                          {mode === 'exact'
+                            ? m.condition_concept_exact({}, options)
+                            : mode === 'descendants'
+                              ? m.condition_concept_descendants({}, options)
+                              : m.condition_concept_choose_match({}, options)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value={null}>{m.condition_concept_choose_match({}, options)}</SelectItem>
+                          <SelectItem value="exact">{m.condition_concept_exact({}, options)}</SelectItem>
+                          <SelectItem value="descendants">{m.condition_concept_descendants({}, options)}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!canApply}
+                      onClick={() => {
+                        const next = conditionConceptSelection(
+                          value,
+                          choice?.id ?? existingId!,
+                          scheme,
+                          mode === 'descendants',
+                        );
+                        if (next) {
+                          onChange(next);
+                          close();
+                        }
+                      }}
+                    >
+                      {m.condition_concept_apply({}, options)}
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={close}>
+                      {m.condition_concept_cancel({}, options)}
+                    </Button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>

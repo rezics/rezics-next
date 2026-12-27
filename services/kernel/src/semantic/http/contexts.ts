@@ -17,13 +17,11 @@ import {
 import type { KeyRing } from '../../tokens/seal.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import type { definitionRoutes } from './definitions.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { AuthenticationError, type AccountActor, type Resource } from '../../request/access.ts';
-import { customMethod } from '../../http/custom-method.ts';
 import { routeOf } from '../../route/route.ts';
 import { SubjectInputError } from '../item.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest, SESSION_HEADER } from '../../http/request.ts';
 import { parentCreationAuthorization } from '../../access/parent-creation.ts';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
@@ -87,7 +85,7 @@ function lifecycleProblem(error: unknown): never {
 }
 
 function contextRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: {
     pool: import('pg').Pool;
     routeKey: Uint8Array;

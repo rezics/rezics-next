@@ -1,3 +1,7 @@
+import type { LibraryLabelSummary } from '../subject-labels';
+import { ExistingLabelPicker } from '../existing-label-picker';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { ArrowRightIcon } from 'lucide-react';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportDetails } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -10,17 +14,36 @@ import { useMalImportPort } from './port';
 import { ImportAction } from '../../features/import-review/controls';
 import { Input } from '@rezics/ui/shadcn/input';
 
+export type PickedLabel = Pick<LibraryLabelSummary, 'id' | 'name' | 'revision'>;
+
+function pickedLabel(target: MalLabelSelection['target'], picked: readonly PickedLabel[]) {
+  if ('name' in target) return null;
+  return picked.find((item) => item.id === target.labelId && item.revision === target.revision) ?? null;
+}
+
+/** Keep only names attached to the current draft's exact, revisioned label choices. */
+export function retainedLabelNames(labels: MalLabelSelection[], picked: readonly PickedLabel[]) {
+  const names = new Map<string, PickedLabel>();
+  for (const { target } of labels) {
+    const name = pickedLabel(target, picked);
+    if (name) names.set(name.id, name);
+  }
+  return [...names.values()];
+}
+
 /** Render only the native evidence projection. Never tokenize a display value or XML here. */
 export function MalLabelsReview({
   row,
   labels,
+  picked = [],
   disabled,
   onChange,
 }: {
   row: MalPreviewRow;
   labels: MalLabelSelection[] | undefined;
+  picked?: PickedLabel[] | undefined;
   disabled: boolean;
-  onChange: (labels: MalLabelSelection[]) => void;
+  onChange: (labels: MalLabelSelection[], chosen?: PickedLabel) => void;
 }) {
   const evidence = row.tagEvidence;
   const base = useId();
@@ -37,6 +60,7 @@ export function MalLabelsReview({
         {evidence.raw !== undefined ? (
           <pre className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{evidence.raw}</pre>
         ) : null}
+        <MalLabelReasons review={row.review?.labels} />
       </ImportDetails>
       {evidence.values.map((value) => {
         const selected = labels?.find((s) => s.value === value.index);
@@ -67,25 +91,31 @@ export function MalLabelsReview({
             {selected ? (
               <LabelTarget
                 selection={selected}
-                onChange={(selection) =>
-                  onChange((labels ?? []).map((s) => (s.value === selection.value ? selection : s)))
+                picked={pickedLabel(selected.target, picked)}
+                onChange={(selection, chosen) =>
+                  onChange(
+                    (labels ?? []).map((s) => (s.value === selection.value ? selection : s)),
+                    chosen,
+                  )
                 }
               />
             ) : null}
           </div>
         );
       })}
-      <MalReviewedLabels review={row.review?.labels} />
+      <MalReviewedLabels review={row.review?.labels} picked={picked} />
     </fieldset>
   );
 }
 
 function LabelTarget({
   selection,
+  picked,
   onChange,
 }: {
   selection: MalLabelSelection;
-  onChange: (s: MalLabelSelection) => void;
+  picked: PickedLabel | null;
+  onChange: (s: MalLabelSelection, chosen?: PickedLabel) => void;
 }) {
   const id = useId();
   const target = selection.target;
@@ -132,45 +162,74 @@ function LabelTarget({
           />
         </>
       ) : (
-        <>
-          <label htmlFor={`${id}-identity`}>{m.library_mal_label_id()}</label>
-          <Input
-            id={`${id}-identity`}
-            className="min-w-0"
-            value={target.labelId}
-            onChange={(e) => onChange({ ...selection, target: { ...target, labelId: e.target.value } })}
-          />
-          <label htmlFor={`${id}-revision`}>{m.library_mal_label_revision()}</label>
-          <Input
-            id={`${id}-revision`}
-            className="min-w-0"
-            type="number"
-            min={1}
-            value={target.revision}
-            onChange={(e) => onChange({ ...selection, target: { ...target, revision: e.target.valueAsNumber } })}
-          />
-        </>
+        <ExistingLabelPicker
+          selectedId={target.labelId}
+          selectedLabel={picked}
+          onChange={(label) =>
+            onChange(
+              {
+                ...selection,
+                target: label ? { labelId: label.id, revision: label.revision } : { labelId: '', revision: 1 },
+              },
+              label ? { id: label.id, name: label.name, revision: label.revision } : undefined,
+            )
+          }
+        />
       )}
     </div>
   );
 }
 
-export function MalReviewedLabels({ review }: { review: MalLabelReview | undefined }) {
-  if (!review) return null;
+export function MalLabelReasons({ review }: { review: MalLabelReview | undefined }) {
+  return review?.selections.map(({ value, reason }) =>
+    reason ? (
+      <p key={value} className="text-sm">
+        {m.library_mal_tags()} #{value} · <code>{reason}</code>
+      </p>
+    ) : null,
+  );
+}
+
+export function MalReviewedLabels({
+  review,
+  picked = [],
+}: {
+  review: MalLabelReview | undefined;
+  picked?: PickedLabel[] | undefined;
+}) {
+  if (!review?.selections.length) return null;
+  const peers = review.selections.flatMap(({ target }) =>
+    target && 'labelId' in target && !pickedLabel(target, picked)?.name ? [target.labelId] : [],
+  );
   return (
-    <ul className="h-auto space-y-2 [overflow-wrap:anywhere]" aria-label={m.library_mal_label_adoption()}>
+    <ul className="space-y-1 text-sm [overflow-wrap:anywhere]" aria-label={m.library_mal_label_adoption()}>
       {review.selections.map((selection) => (
-        <li key={selection.value}>
-          #{selection.value}: {selection.sourceValue ?? m.library_mal_missing()} ·{' '}
-          {malReviewedLabelStatus(selection.status)}
-          {selection.reason ? ` · ${selection.reason}` : null}
+        <li key={selection.value} className="flex flex-wrap items-center gap-x-2">
+          <span>
+            #{selection.value}: <bdi>{selection.sourceValue ?? m.library_mal_missing()}</bdi>
+          </span>
           {selection.target ? (
-            <p>
-              {'name' in selection.target
-                ? selection.target.name
-                : `${selection.target.labelId} · ${selection.target.revision}`}
-            </p>
+            <span className="inline-flex min-w-0 items-center gap-2 font-medium">
+              <ArrowRightIcon aria-hidden className="size-3.5 shrink-0" />
+              <span className="sr-only">{m.library_mal_label_target()}</span>
+              {'name' in selection.target ? (
+                <bdi>{selection.target.name}</bdi>
+              ) : (
+                pickedLabel(selection.target, picked)?.name || (
+                  <ResourceIdentifier
+                    label={m.library_mal_label_target()}
+                    value={selection.target.labelId}
+                    peers={peers}
+                  />
+                )
+              )}
+            </span>
           ) : null}
+          <span className="text-muted-foreground">
+            {selection.status === 'duplicate' && selection.reason === 'duplicate-source-value'
+              ? m.library_mal_label_repeated()
+              : malReviewedLabelStatus(selection.status)}
+          </span>
         </li>
       ))}
     </ul>
@@ -209,6 +268,7 @@ export function MalCurrentAssignments({ subjectId, disabled = false }: { subject
       if (request === epoch.current) setBusy(false);
     }
   }
+  const missingNames = current?.filter((item) => !item.name).map((item) => item.labelId);
   return (
     <section
       className="h-auto mt-3 space-y-2 border-t pt-3 [overflow-wrap:anywhere]"
@@ -227,7 +287,13 @@ export function MalCurrentAssignments({ subjectId, disabled = false }: { subject
           <ul>
             {current.map((assignment) => (
               <li key={assignment.id}>
-                {assignment.labelId} · {assignment.id} · {assignment.revision}
+                {assignment.name || (
+                  <ResourceIdentifier
+                    label={m.library_mal_label_target()}
+                    peers={missingNames}
+                    value={assignment.labelId}
+                  />
+                )}
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { focusWithoutResourcePreview } from '@rezics/ui/resource-preview';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { browserSessionOwner } from '../session/browser-state';
@@ -9,15 +10,18 @@ type ReturnScope =
   | 'encyclopedia'
   | 'catalogue-directory'
   | 'benchmark-versions'
+  | 'benchmark-comparison'
   | 'subject-gallery'
   | 'atlas-gallery'
   | 'author-writing'
   | 'visual-novel'
   | 'book-relations'
+  | 'book-directory'
   | 'series-overview'
   | 'screen-series'
   | 'screen-season'
   | 'platform-overview'
+  | 'software-releases'
   | 'platform-copies'
   | 'global-discussions'
   | 'subject-community'
@@ -45,6 +49,7 @@ type ReturnScope =
   | 'profile-activity'
   | 'realm-discovery'
   | 'template-gallery'
+  | 'home-tabs'
   | 'home-feed';
 type Origin = {
   key: string;
@@ -71,6 +76,7 @@ const publicDirectories = new Set<ReturnScope>([
 ]);
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
+  ['home-tabs', new WeakMap()],
   ['library-diary', new WeakMap()],
   ['daily-activity', new WeakMap()],
   ['subject-community', new WeakMap()],
@@ -78,11 +84,13 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['work-rating-band', new WeakMap()],
   ['encyclopedia', new WeakMap()],
   ['benchmark-versions', new WeakMap()],
+  ['benchmark-comparison', new WeakMap()],
   ['subject-gallery', new WeakMap()],
   ['atlas-gallery', new WeakMap()],
   ['author-writing', new WeakMap()],
   ['visual-novel', new WeakMap()],
   ['book-relations', new WeakMap()],
+  ['book-directory', new WeakMap()],
   ['series-overview', new WeakMap()],
   ['screen-series', new WeakMap()],
   ['screen-season', new WeakMap()],
@@ -136,7 +144,7 @@ export function rememberHistoryReturnTarget(
   const history = router.history.location;
   // Home paging writes an entry at the current URL without restarting the route. Its live history key
   // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
-  const key = scope === 'home-feed' ? history.state.__TSR_key : current.state.__TSR_key;
+  const key = scope === 'home-feed' || scope === 'home-tabs' ? history.state.__TSR_key : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
   const pending = shortcuts.get(scope) ?? origins;
   pending.set(router, {
@@ -156,12 +164,15 @@ export function rememberHistoryReturnTarget(
         scope === 'global-discussions' ||
         scope === 'template-gallery' ||
         scope === 'benchmark-versions' ||
+        scope === 'benchmark-comparison' ||
         scope === 'subject-gallery' ||
         scope === 'atlas-gallery' ||
         scope === 'author-writing' ||
         scope === 'subject-community' ||
         scope === 'subject-conversation' ||
         scope === 'book-relations' ||
+        scope === 'book-directory' ||
+        scope === 'series-overview' ||
         scope === 'work-rating-band' ||
         scope === 'staff-tasks' ||
         scope === 'platform-overview' ||
@@ -201,10 +212,15 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     node === document.body ||
     node === document.documentElement ||
     node === document.getElementById('main-content');
-  // Reader preferences can replace a Subject overview after its first public render.
+  // Reader preferences and admission can remount the returning subject or saved list.
   // Follow the same destination only until the next input or navigation.
   const remounts =
-    origin.scope === 'book-relations' || origin.scope === 'work-rating-band' || origin.scope === 'subject-community';
+    origin.scope === 'saved-chapters' ||
+    origin.scope === 'book-relations' ||
+    origin.scope === 'book-directory' ||
+    origin.scope === 'series-overview' ||
+    origin.scope === 'work-rating-band' ||
+    origin.scope === 'subject-community';
   let restoredLink: HTMLElement | undefined;
   let moved = false;
   const cancel = () => {
@@ -241,7 +257,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
       const target = resolve(linkKey);
       if (!moved && target && resting(document.activeElement) && !restoredLink?.isConnected) {
         if (remounts) restoredLink = target;
-        target.focus({ preventScroll: true });
+        focusWithoutResourcePreview(target, { preventScroll: true });
         if (viewportTop !== undefined && target === document.activeElement) {
           const delta = target.getBoundingClientRect().top - viewportTop;
           document.defaultView?.scrollBy({ top: delta, behavior: 'instant' });
@@ -253,7 +269,8 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
       (link) => link.dataset.historyReturnKey === linkKey,
     );
-    (opener ?? page.querySelector<HTMLElement>('[data-history-return-heading]'))?.focus();
+    if (opener) focusWithoutResourcePreview(opener);
+    else page.querySelector<HTMLElement>('[data-history-return-heading]')?.focus();
   }
 
   return {

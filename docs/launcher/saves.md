@@ -5,7 +5,7 @@ The headless command can list worlds and backups, create a checkpoint, and previ
 restore through the host that owns the profile. It can also pin or delete snapshots and export or import
 portable bundles. It uses the same version, destination and game-closed checks as desktop. A successful
 change refreshes Save history for the affected instance in an open desktop window.
-[Backup commands](../../apps/launcher/README.md#backups-without-a-window)
+[Backup commands](../../apps/launcher/backups.md)
 
 With the game closed, players can preview a Minecraft Java world folder or ZIP and import it under an available
 folder name. When the source name is taken, the preview suggests the next available suffix, including when
@@ -38,7 +38,7 @@ source, inspected revision, destination release and requested folder name. The a
 reviewed source and release without reopening the preview and publishes the world under an available name.
 Imports refresh the world list when the desktop owns the profile. The export command writes the same
 portable ZIP as desktop.
-[Minecraft world commands](../../apps/launcher/README.md#minecraft-worlds-without-a-window)
+[Minecraft world commands](../../apps/launcher/minecraft.md#import-and-move-worlds)
 
 Game exit schedules an instance backup even when the process reports a failed exit.
 [Child tracking](local-game.md#when-another-program-starts-the-game) waits for the launch tree to
@@ -48,8 +48,7 @@ backup while it runs and provides a retry in Save history if it fails. Manual ba
 automatic result in place. Play remains available when snapshot storage is obstructed. Launcher recovers
 live restore transactions before starting the game.
 When none of the instance's save folders exists yet, the automatic backup creates no checkpoint. A previous
-storage or read failure remains visible until an automatic backup succeeds. Older records that reported the
-missing-folder message as an automatic failure are read without that warning. An explicit backup or retry
+storage or read failure remains visible until an automatic backup succeeds. An explicit backup or retry
 still reports when it cannot find a save folder. Ludusavi also skips planning a backup when its scan finds
 nothing to process. [Ludusavi backup planning](https://github.com/mtkennerly/ludusavi/blob/c4c2ca9943e841a7c052a59e9757535e77e80e0a/src/scan/layout.rs#L1041-L1059)
 The Host CLI reads automatic backup status for a batch of installed games. A row can report idle, running,
@@ -79,6 +78,17 @@ and appears with its ID and issue alongside the readable backups. Records with f
 remain readable. History reads only metadata and remains available while a live restore journal needs
 attention. The Host CLI's `list-backups` keeps its array of readable records and `backup-history` returns
 both the records and their issues.
+
+## Review the saves replaced by a restore
+
+In **Save history**, choose **Preview replaced saves** on the current restore receipt to review the
+**Before restore** copy for that operation. When backups look alike, match the short reference on
+the receipt, in the history and in the preview. Recheck the destinations and shared installations
+before confirming another restore. Cancel leaves the saves unchanged.
+
+A successful `restoreSnapshot` returns `recoverySnapshotId` for the copy it created, or `null` if it
+replaced no save folders. The receipt offers the preview only when the same installation's history
+contains that ID. If the copy is unavailable, another backup with the same name or time cannot take its place.
 
 ## Recognize visual novel backups
 
@@ -129,10 +139,10 @@ copies of the live saves, the instance's `restore-journal.json`, the backup hist
 retry when the conflicting changes have been identified, saved separately and resolved. Do not delete
 the journal to dismiss a warning. A changed or incomplete receipt may require manual recovery.
 
-Older journals can lack content digests. When recovery can restore the original locations but cannot
-verify the contents left in staging, it retains those files in a sibling folder ending in
-`.preserved`. An incomplete copy interrupted before its digest was recorded can also leave this
-folder. Inspect it for newer saves before deciding what to keep. The
+Launcher only recovers a version 3 journal. If the journal format is unsupported, Launcher leaves the
+journal and every copy in place for manual recovery. An incomplete copy interrupted before its digest
+was recorded can leave a sibling folder ending in `.preserved`. Inspect that folder for newer saves
+before deciding what to keep. The
 [recovery tests](../../packages/launcher-core/test/save-recovery.test.ts) exercise interrupted
 publication, changed files, multiple save roots and safe retries.
 

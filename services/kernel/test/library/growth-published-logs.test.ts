@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -59,9 +60,9 @@ async function grow(
   await database.admin.query(
     `${source}
      INSERT INTO library.progress_session
-       (route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
+       (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
         started_at, transaction_id)
-     SELECT route, session_id, account_id, subject_id, 'scalar_amount', 'page', 0, 'active', 1, $5::timestamptz,
+     SELECT ${storedProfilePinSql},route, session_id, account_id, subject_id, 'scalar_amount', 'page', 0, 'active', 1, $5::timestamptz,
             transaction_id FROM source`,
     parameters,
   );
@@ -166,9 +167,9 @@ async function prepare(route: number) {
     const commands = createPublishedLogCommands({ pool: database.pool, access, tokens: testTokens() });
     await database.admin.query(
       `INSERT INTO library.progress_session
-         (route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
+         (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
           started_at, transaction_id)
-       VALUES ($1, $2, $3, $4, 'scalar_amount', 'page', 0, 'active', 1, $5, $2)`,
+       VALUES (${storedProfilePinSql},$1, $2, $3, $4, 'scalar_amount', 'page', 0, 'active', 1, $5, $2)`,
       [route, sessionId, owner, subjectId, time],
     );
     const probes = Array.from({ length: 40 }, (_, index) => id('60000000', route, index));

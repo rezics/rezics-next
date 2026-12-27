@@ -145,7 +145,7 @@ const originalEffect: Effect = {
   },
 };
 const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect, inventoryEffect, originalEffect];
-const effects = registerEffects(subscribers);
+const effects = registerEffects(subscribers, relayPool);
 const enqueue = effects.enqueue.bind(effects);
 
 beforeAll(async () => {
@@ -657,29 +657,29 @@ test.serial(
   'an inline no-op cannot bypass native custody, owner admission, coordinate input or a dedicated queue',
   () => {
     const isNoop = () => true;
-    expect(() => registerEffects([{ ...ownerEffect, isNoop }])).toThrow('Invalid no-op declaration');
+    expect(() => registerEffects([{ ...ownerEffect, isNoop }], relayPool)).toThrow('Invalid no-op declaration');
     const native = { ...nativeEffect, isNoop };
-    expect(() => registerEffects([native])).toThrow('Invalid no-op declaration');
-    expect(() => registerEffects([{ ...legacyEffect, queue: 'governance', isNoop }])).toThrow(
+    expect(() => registerEffects([native], relayPool)).toThrow('Invalid no-op declaration');
+    expect(() => registerEffects([{ ...legacyEffect, queue: 'governance', isNoop }], relayPool)).toThrow(
       'Invalid no-op declaration',
     );
     expect(() =>
-      registerEffects([{ ...legacyEffect, coordinateInput: { types: [CREATED], async run() {} }, isNoop }]),
+      registerEffects([{ ...legacyEffect, coordinateInput: { types: [CREATED], async run() {} }, isNoop }], relayPool),
     ).toThrow('Invalid no-op declaration');
     for (const invalid of [
       { ...inventoryEffect, queue: 'governance' as const },
       { ...inventoryEffect, admit: insertOwnerItem },
       { ...inventoryEffect, name: 'semantic_erasure_locator' },
     ])
-      expect(() => registerEffects([invalid])).toThrow('Invalid inventory wake');
+      expect(() => registerEffects([invalid], relayPool)).toThrow('Invalid inventory wake');
   },
 );
 
 test.serial('a History family checkpoint cannot create another consumer obligation', () => {
   for (const effect of [legacyEffect, nativeEffect])
-    expect(() => registerEffects([{ ...effect, types: ['com.rezics.history.family-coverage-advanced.v1'] }])).toThrow(
-      'A History family checkpoint has no effect consumers',
-    );
+    expect(() =>
+      registerEffects([{ ...effect, types: ['com.rezics.history.family-coverage-advanced.v1'] }], relayPool),
+    ).toThrow('A History family checkpoint has no effect consumers');
 });
 
 test.serial('only a committed idle inventory can close this batch of coordinate wakes', async () => {

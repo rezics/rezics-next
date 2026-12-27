@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { checkpointAddressSchema, checkpointBody, readingAddressSchema } from '../books/reader/checkpoint-api';
-import { chapterTargetInBook, hostedId as id, hostedTargetSchema } from '../books/reader/native-api';
+import { chapterTargetInBook, hostedBodySchema, hostedId as id, hostedTargetSchema } from '../books/reader/native-api';
 import { sameBookBody } from '../books/reader/source';
 import type { Locale } from '../paraglide/runtime.js';
 
@@ -19,6 +19,14 @@ const bodyLanguage = v.pipe(
   v.string(),
   v.check((value) => canonicalLanguageKey(value) === value),
 );
+export const hostedLatestChapterSchema = v.strictObject({
+  title: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+  releasedAt: v.string(),
+  occurrenceId: id,
+  language: v.nullable(bodyLanguage),
+  body: hostedBodySchema,
+});
+
 export const hostedProgressSourceSchema = readingAddressSchema({});
 export type HostedProgressSource = v.InferOutput<typeof hostedProgressSourceSchema>;
 const metadata = v.variant('availability', [
@@ -57,6 +65,7 @@ export const hostedCheckpointPageSchema = v.strictObject({
 export const hostedCheckpointViewerSchema = id;
 export const hostedCheckpointCursorSchema = cursor;
 
+export type CheckpointWork = { value: string; language: string; edition?: { value: string; language: string } };
 export type HostedCheckpointItem =
   | { availability: 'unavailable' }
   | (HostedProgressSource & {
@@ -67,7 +76,7 @@ export type HostedCheckpointItem =
       activityAt: string;
       hasSavedPosition?: true;
       resolvedLanguage?: string;
-      work?: { value: string; language: string };
+      work?: CheckpointWork;
     });
 export type HostedCheckpointResult =
   | { state: 'loaded'; items: HostedCheckpointItem[]; nextCursor: string | null }

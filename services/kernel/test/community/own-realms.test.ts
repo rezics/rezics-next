@@ -53,8 +53,8 @@ async function addStaleInverse(database: GrowthDatabase, actor: Account, realmId
   const transactionId = newId(route);
   await database.admin.query(
     `INSERT INTO access.membership_inverse
-       (route, account_id, kind, group_id, reservation_id, transaction_id, source_transaction_id)
-     VALUES ($1, $2, 'realm', $3, $4, $5, $5)
+       (route, account_id, kind, group_id, reservation_id, transaction_id)
+     VALUES ($1, $2, 'realm', $3, $4, $5)
      ON CONFLICT (route, account_id, kind, group_id) DO NOTHING`,
     [route, actor.id, realmId, reservationId, transactionId],
   );
@@ -156,7 +156,6 @@ function membershipPopulation(actor: Account, contextId: string, suffix: string)
             group_id: ownRealmId,
             reservation_id: ownReservationId,
             transaction_id: ownTransactionId,
-            source_transaction_id: ownTransactionId,
           },
           {
             route: accountRoute,

@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import {
   reviewExtensionPermissions,
   type ExtensionEdit,
@@ -10,6 +12,7 @@ import {
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useRef, useState } from 'react';
+import { extensionProviders } from './marketplace-model';
 
 function Origin({ source, example = false }: { source: ExtensionOrigin; example?: boolean }) {
   return (
@@ -19,9 +22,11 @@ function Origin({ source, example = false }: { source: ExtensionOrigin; example?
           <p>
             GitHub · <strong>{source.repository}</strong> · {source.tag} · {source.asset}
           </p>
-          <p className="muted">
-            Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
-          </p>
+          <NativeDisclosure label="Verify GitHub release">
+            <p>
+              Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
+            </p>
+          </NativeDisclosure>
           {source.catalogue && (
             <>
               <p>
@@ -33,7 +38,7 @@ function Origin({ source, example = false }: { source: ExtensionOrigin; example?
               <p>Signed release · Verify that you trust the author before granting permissions.</p>
               <NativeDisclosure label="Publisher and signature">
                 <p>
-                  Account · <code>{source.catalogue.accountId}</code>
+                  Account <Identifier full value={source.catalogue.accountId} label="Publisher account" />
                 </p>
                 <p>
                   Ed25519 public key · <code>{source.catalogue.publicKey}</code>
@@ -187,6 +192,11 @@ function effect(permission: ExtensionPermission) {
 
 function PermissionList({ title, items }: { title: string; items: ExtensionPermission[] }) {
   if (!items.length) return null;
+  const peers = identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.title, item.kind],
+  );
   return (
     <div className="grid gap-1">
       <h4 className="font-semibold">{title}</h4>
@@ -197,7 +207,9 @@ function PermissionList({ title, items }: { title: string; items: ExtensionPermi
               '/',
             )}
           >
-            <bdi>{item.title}</bdi> <code className="muted">({item.id})</code> · {effect(item)}
+            <bdi>{item.title}</bdi>{' '}
+            {peers.has(item.id) && <Identifier value={item.id} peers={peers.get(item.id)} label="Permission" />} ·{' '}
+            {effect(item)}
           </li>
         ))}
       </ul>
@@ -243,6 +255,7 @@ export function ExtensionTrust({
   previous?: ExtensionOrigin | undefined;
 }) {
   const { manifest, source, permissions } = review;
+  const providers = extensionProviders(manifest);
   return (
     <div className="@container grid gap-3 text-sm wrap-anywhere">
       <div className="grid gap-4 @2xl:grid-cols-[2fr_3fr]">
@@ -256,6 +269,21 @@ export function ExtensionTrust({
             <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
           )}
           <Origin source={source} example={example} />
+          {providers.length > 0 && (
+            <NativeDisclosure label={'Code · ' + [...new Set(providers.map((item) => item.runtime))].join(' and ')}>
+              <ul className="divide-y">
+                {providers.map((item) => (
+                  <li key={item.kind + item.target} className="grid gap-1 py-2">
+                    <strong>{item.title}</strong>
+                    <span>
+                      {item.runtime} · {item.kind} · {item.game}
+                    </span>
+                    <code className="text-xs select-all">{item.target}</code>
+                  </li>
+                ))}
+              </ul>
+            </NativeDisclosure>
+          )}
           {review.replaces &&
             previous &&
             (previous.sha256 === source.sha256 ? (
@@ -293,7 +321,7 @@ export function ExtensionRollbackAction({
   return (
     <div className="grid gap-2 justify-items-start">
       <Button
-        variant="outline"
+        variant={extension.revocation ? 'default' : 'outline'}
         size="sm"
         disabled={disabled}
         ref={trigger}
@@ -313,9 +341,9 @@ export function ExtensionRollbackAction({
             Restore <bdi>{manifest.name}</bdi> {rollback.version} in this Launcher profile?
           </h4>
           <p>
-            This replaces {manifest.id} {manifest.version} and its settings with the saved copy. It keeps the extension
-            {extension.enabled ? ' enabled' : ' disabled'} and leaves games and mods alone. This uses the only saved
-            copy.
+            This replaces {manifest.name} {manifest.version} and its settings with {rollback.version} and its saved
+            settings. Your preference stays {extension.enabled ? 'enabled' : 'disabled'}. This uses the only saved copy
+            and leaves games and mods alone.
           </p>
           <Origin source={rollback.source} />
           <Permissions review={rollback.permissions} comparing />

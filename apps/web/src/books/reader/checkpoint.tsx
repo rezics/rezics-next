@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
 import { bodySearch, hostedBookHref, hostedBookLanguageSearch } from './address';
 import { withBookCatalogueReturn, type BookCatalogueReturn } from './catalogue-navigation';
-import { HostedBookCheckpointControls } from './checkpoint-controls';
+import { HostedBookCheckpointControls, type CheckpointDestination } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
   writeNativeHostedCheckpoint,
@@ -14,6 +15,7 @@ import {
 import {
   checkpointBody,
   sameCheckpointPosition,
+  type CheckpointAddress,
   type CheckpointCommand,
   type CheckpointView,
   type CheckpointWrite,
@@ -39,7 +41,7 @@ const nativeTransport: CheckpointTransport = {
 };
 type Outcome = {
   intent: CheckpointIntent;
-  state: 'sending' | 'saved' | 'cleared' | 'uncertain' | 'conflict' | 'changed';
+  state: 'sending' | 'saved' | 'cleared' | 'uncertain' | 'retry' | 'applied' | 'conflict' | 'changed';
 };
 type Reading = {
   visit: object;
@@ -49,8 +51,18 @@ type Reading = {
   device: DeviceCheckpointObservation | null;
   choice: DeviceCheckpointChoice | null;
   keepingServer?: boolean;
+  retryAt?: number | undefined;
   replacement?: Extract<CheckpointCommand, { kind: 'save' }> | null;
 };
+
+function retryDeadline(seconds?: number) {
+  return seconds ? Date.now() + seconds * 1000 : undefined;
+}
+
+// Keep an authored heading intact before its subtitle. Never derive a number from catalogue order.
+function chapterHeading(title: string) {
+  return title.split(' · ', 1)[0]?.trim() || title;
+}
 
 function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page: BookPage): boolean {
   return (
@@ -91,6 +103,7 @@ export function HostedBookCheckpoint({
   transport = nativeTransport,
 }: HostedBookCheckpointProps) {
   const [reading, setReading] = useState<Reading | null>(null);
+  const waiting = useRetryWait(reading?.retryAt);
   const controls = useRef<HTMLElement>(null);
   const active = useRef<CheckpointLifetime | null>(null);
   const visit = useMemo(() => ({}), [subjectId, viewer, locale, page, isCurrent, position, transport]);
@@ -136,7 +149,8 @@ export function HostedBookCheckpoint({
     if (!owner.current() || owner.read !== request) return;
     owner.read = null;
     // Reading observes current state; it cannot confirm an earlier uncertain command.
-    setReading((previous) => (previous?.owner === owner ? { ...previous, observation, device } : previous));
+    const retryAt = retryDeadline(observation.retryAfterSeconds);
+    setReading((previous) => (previous?.owner === owner ? { ...previous, observation, device, retryAt } : previous));
     if (
       restore &&
       observation.state === 'ready' &&
@@ -208,7 +222,7 @@ export function HostedBookCheckpoint({
   const value = observation?.state === 'ready' ? observation.value : null;
   const withheldResume = value?.state === 'saved' && value.resume.availability === 'unavailable' ? value.resume : null;
   const busy = outcome?.state === 'sending' || observation === null || reading.keepingServer === true;
-  const needsRecovery = outcome?.state === 'conflict' || outcome?.state === 'changed';
+  const needsRecovery = outcome?.state === 'conflict' || outcome?.state === 'changed' || outcome?.state === 'applied';
   const comparison = device && value && needsDeviceReview(device, value, page) ? { device, value } : null;
   const blocked = busy || deviceUnavailable || !observation?.csrfToken || owner.intent !== null || needsRecovery;
 
@@ -230,13 +244,17 @@ export function HostedBookCheckpoint({
     }
     if (!owning.current() || owning.write !== request) return;
     owning.write = null;
-    if (result.state !== 'uncertain') owning.intent = null;
+    // A refusal describes this attempt only. It cannot rule out a previous commit with a lost reply.
+    const uncertain =
+      result.state === 'uncertain' ||
+      (outcome?.state === 'uncertain' && result.state !== 'ready' && result.state !== 'applied');
+    if (!uncertain && result.state !== 'retry') owning.intent = null;
+    const retryAt = retryDeadline(result.retryAfterSeconds);
     const confirmed = result.state === 'ready' && checkpointConfirmsIntent(intent, result.value);
     const saved = confirmed && intent.request.data.command.kind === 'save';
     if (saved) onSaved?.();
     setReading((previous) => {
       if (previous?.owner !== owning) return previous;
-      if (result.state === 'denied') return { ...previous, observation: result, outcome: null };
       if (result.state === 'ready') {
         return {
           ...previous,
@@ -247,13 +265,20 @@ export function HostedBookCheckpoint({
           },
         };
       }
-      return {
-        ...previous,
-        outcome: {
-          intent,
-          state: result.state === 'uncertain' ? 'uncertain' : result.state === 'conflict' ? 'conflict' : 'changed',
-        },
-      };
+      const denied = result.state === 'denied' || !!result.access;
+      const observation: CheckpointObservation | null = denied
+        ? { state: 'denied', access: result.access ?? 'denied' }
+        : result.state === 'applied' || previous.observation?.access
+          ? { state: 'unavailable' }
+          : previous.observation;
+      if (denied && !uncertain && result.state !== 'applied')
+        return { ...previous, observation, outcome: null, retryAt };
+      const state = uncertain
+        ? 'uncertain'
+        : result.state === 'retry' || result.state === 'applied' || result.state === 'conflict'
+          ? result.state
+          : 'changed';
+      return { ...previous, observation, retryAt, outcome: { intent, state } };
     });
   };
   const start = (command: CheckpointCommand, context: CheckpointIntentContext) => {
@@ -317,7 +342,9 @@ export function HostedBookCheckpoint({
       },
     );
   };
-  const describe = (title: string, catalogue: string, release: string, language?: string) => {
+  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
+  const describe = (title: string, address: CheckpointAddress, language = address.bodyLanguage) => {
+    const { catalogueId: catalogue, publicationRevisionId: release, occurrenceId } = address;
     const other =
       release !== page.address.publication.releaseRevisionId &&
       release !== page.currentReleaseRevisionId &&
@@ -330,8 +357,31 @@ export function HostedBookCheckpoint({
           : page.currentReleaseRevisionId === release
             ? m.book_reader_current_publication({}, options)
             : m.book_reader_earlier_published_version({}, options);
-    const identity = [version, language && (languageName(language, locale) ?? language)].filter(Boolean).join(' · ');
+    const languageLabel = language && (languageName(language, locale) ?? language);
+    let destination: CheckpointDestination | null = null;
+    if (page.kind === 'chapter' && !sameChapter) {
+      if (catalogue !== page.address.publication.id || release !== page.address.publication.releaseRevisionId) {
+        destination = { kind: 'publication', cue: version ?? m.book_reader_other_publication({}, options) };
+      } else if (occurrenceId === page.address.selection.occurrenceId) {
+        destination = { kind: 'body', cue: languageLabel || title };
+      } else if (chapterHeading(title) !== chapterHeading(page.title)) {
+        destination = { kind: 'heading', cue: chapterHeading(title) };
+      } else {
+        // Only an admitted neighbour can establish direction. A title or body can recur.
+        const cue =
+          page.previous.state === 'available' && page.previous.address.selection.occurrenceId === occurrenceId
+            ? m.book_reader_previous({}, options)
+            : page.next.state === 'available' && page.next.address.selection.occurrenceId === occurrenceId
+              ? m.book_reader_next({}, options)
+              : m.book_reader_checkpoint_other_chapter({}, options);
+        destination = { kind: 'relative', cue };
+      }
+    }
+    const identity = [destination?.kind === 'relative' && destination.cue, version, languageLabel]
+      .filter(Boolean)
+      .join(' · ');
     return {
+      destination,
       description: identity ? title + ' · ' + identity : title,
       details: (
         <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
@@ -343,7 +393,6 @@ export function HostedBookCheckpoint({
       ),
     };
   };
-  const sameChapter = value?.state === 'saved' && matchesResolvedCheckpoint(value, page);
   const resume =
     value?.state === 'saved' && value.resume.availability === 'available'
       ? {
@@ -360,19 +409,13 @@ export function HostedBookCheckpoint({
             }),
             catalogueReturn ?? null,
           ),
-          sameChapter,
           reveal: (keyboard: boolean) =>
             !comparison &&
             sameChapter &&
             !!value.address.documentPosition &&
             position.reveal(value.address.documentPosition, controls.current, { focus: keyboard }),
           title: value.resume.title,
-          ...describe(
-            value.resume.title,
-            value.address.catalogueId,
-            value.address.publicationRevisionId,
-            value.address.bodyLanguage ?? value.resume.canonicalLanguage,
-          ),
+          ...describe(value.resume.title, value.address, value.address.bodyLanguage ?? value.resume.canonicalLanguage),
         }
       : null;
   const keepServer = async (discard: (signal: AbortSignal) => Promise<boolean>) => {
@@ -408,37 +451,54 @@ export function HostedBookCheckpoint({
     }
   };
   const command = outcome?.intent.request.data.command;
-  const message =
-    outcome?.state === 'sending'
-      ? outcome.intent.context.kind === 'save'
-        ? m.book_reader_checkpoint_saving({}, options)
-        : m.book_reader_checkpoint_clearing({}, options)
-      : outcome?.state === 'saved'
-        ? command?.kind === 'save' && !command.address.documentPosition
+  const statusMessage = () => {
+    switch (outcome?.state) {
+      case 'sending':
+        return outcome.intent.context.kind === 'save'
+          ? m.book_reader_checkpoint_saving({}, options)
+          : m.book_reader_checkpoint_clearing({}, options);
+      case 'saved':
+        return command?.kind === 'save' && !command.address.documentPosition
           ? m.book_reader_checkpoint_chapter_only({}, options)
-          : m.book_reader_checkpoint_saved({}, options)
-        : outcome?.state === 'cleared'
-          ? m.book_reader_checkpoint_cleared({}, options)
-          : outcome?.state === 'uncertain'
-            ? m.book_reader_checkpoint_uncertain({}, options)
-            : needsRecovery
-              ? m.book_reader_changed({}, options)
-              : observation === null
-                ? m.book_reader_loading({}, options)
-                : observation.state !== 'ready'
-                  ? m.book_reader_checkpoint_unavailable({}, options)
-                  : value?.state === 'none'
-                    ? m.book_reader_checkpoint_none({}, options)
-                    : null;
+          : m.book_reader_checkpoint_saved({}, options);
+      case 'cleared':
+        return m.book_reader_checkpoint_cleared({}, options);
+      case 'uncertain':
+        return m.book_reader_checkpoint_uncertain({}, options);
+      case 'retry':
+        return m.book_reader_checkpoint_retryable({}, options);
+      case 'applied':
+        return m.book_reader_checkpoint_applied({}, options);
+      case 'conflict':
+      case 'changed':
+        return m.book_reader_changed({}, options);
+    }
+    if (!observation) return m.book_reader_loading({}, options);
+    if (observation.access) return null;
+    if (observation.state !== 'ready') return m.book_reader_checkpoint_unavailable({}, options);
+    return value?.state === 'none' ? m.book_reader_checkpoint_none({}, options) : null;
+  };
+  const message =
+    [
+      observation?.access === 'closed' && m.platform_closed_message({}, options),
+      observation?.access === 'denied' && m.book_reader_checkpoint_denied({}, options),
+      statusMessage(),
+      waiting &&
+        reading.retryAt &&
+        m.route_retry_after({ seconds: Math.max(1, Math.ceil((reading.retryAt - Date.now()) / 1000)) }, options),
+    ]
+      .filter(Boolean)
+      .join(' ') || null;
   const context =
-    outcome && (outcome.state === 'sending' || outcome.state === 'uncertain' || needsRecovery)
+    outcome &&
+    (outcome.state === 'sending' || outcome.state === 'uncertain' || outcome.state === 'retry' || needsRecovery)
       ? outcome.intent.context
       : null;
   const originalAction =
     context?.kind === 'save'
       ? m.book_reader_checkpoint_intent_save({ chapter: context.title }, options)
       : context?.kind === 'clear'
-        ? context.title === null
+        ? context.title === null || observation?.state !== 'ready'
           ? m.book_reader_checkpoint_intent_clear_withheld({}, options)
           : m.book_reader_checkpoint_intent_clear({ chapter: context.title }, options)
         : null;
@@ -457,7 +517,7 @@ export function HostedBookCheckpoint({
       }
     : undefined;
   const retry =
-    observation && (observation.state !== 'ready' || deviceUnavailable) && !owner.intent
+    observation && (observation.state !== 'ready' || deviceUnavailable) && !owner.intent && !needsRecovery
       ? () => void read(owner, true)
       : undefined;
   const recoverCurrent = needsRecovery
@@ -505,12 +565,7 @@ export function HostedBookCheckpoint({
       {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
         ? {
             replacement: {
-              next: describe(
-                page.title,
-                replacement.address.catalogueId,
-                replacement.address.publicationRevisionId,
-                replacement.address.bodyLanguage,
-              ).details,
+              next: describe(page.title, replacement.address).details,
               chapterOnly: !replacement.address.documentPosition,
               resolve: (accept: boolean) => {
                 if (!owner.current()) return;
@@ -531,6 +586,7 @@ export function HostedBookCheckpoint({
       navigate={navigate}
       publicContentsHref={withheldResume?.publicContentsHref}
       busy={busy}
+      waiting={waiting}
       blocked={blocked}
       isCurrent={current}
       originalAction={originalAction}

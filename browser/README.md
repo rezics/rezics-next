@@ -1,8 +1,8 @@
 # REZICS Browser
 
 REZICS Browser builds Chromium with a local [workspace](docs/workspace.md),
-[REZICS Account and Vault](../apps/vault/README.md#rezics-browser), [remote tabs](docs/remote.md)
-and a [page assistant and local agent bridge](docs/agents.md). The [product contract](../docs/goals/rezics-browser.md)
+[REZICS Account and Vault](../apps/vault/development.md#rezics-browser), [remote tabs](docs/remote.md)
+and a [page assistant and local agent bridge](docs/agents.md). The [product contract](../docs/areas/rezics-browser.md)
 distinguishes development builds from a qualified distribution. Existing [Connect and Scripts](../docs/browser.md)
 installations remain independent clients.
 
@@ -33,8 +33,8 @@ The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords
 autofill for the remaining browser settings, including payment methods and addresses.
 Opening Vault from Settings, the profile menu or Workspace grants no page access.
 On desktop, returning to Passwords keeps the matching manager document in that window.
-A separate Account or Authenticator tab stays open. Settings lists passwords without
-reading Vault totals or advertising management of website passkeys.
+A separate Account or Authenticator tab stays open. Open [Website passkeys](../apps/vault/PROVIDERS.md) in Vault Settings to opt in to the desktop credential provider.
+The Android browser can use the separately installed Vault app through Credential Manager.
 Tabs identify Authenticator, sync and workspace transfers by task. Vault keeps item, account and site names out of tab titles.
 Open **Extensions** on a regular website to control access for that site. Turning
 off **Allow extensions** blocks Vault from inspecting or filling a login and

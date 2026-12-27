@@ -121,7 +121,7 @@ test('Organization origin completes three producer windows, exact Retry and corr
   const { ProducerHistoryEntry } = await import('../src/features/catalogue/producer-history/entry');
   const { Route: ProducerRoute } = await import('../src/routes/subjects/$id_.$slug_.producer');
   const { setLocale } = await import('../src/paraglide/runtime.js');
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { producerHistoryEntryVisit, producerHistoryVisitReturn } =
     await import('../src/features/catalogue/producer-history/visit');
   const messages = await import('../src/paraglide/messages.js');

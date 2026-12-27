@@ -37,7 +37,7 @@ export function documentEvidence(input: Input, authorId: string) {
 type Options = {
   as?: ContentCredential | null;
   status?: number;
-  key?: string;
+  key?: string | null;
   ifMatch?: string;
 };
 
@@ -67,7 +67,9 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
         method,
         headers: {
           ...(actor ? { authorization: `Bearer ${actor.bearer}` } : {}),
-          ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(options.key ?? crypto.randomUUID()) }),
+          ...(method === 'GET' || options.key === null
+            ? {}
+            : { 'idempotency-key': JSON.stringify(options.key ?? crypto.randomUUID()) }),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...(options.ifMatch === undefined ? {} : { 'if-match': options.ifMatch }),
         },
@@ -125,7 +127,14 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
     }
     async function head(target: HostedDocumentTarget, draft: Input, visibility: 'draft' | 'published' = 'draft') {
       const { value, headers } = await request('GET', documentPath(target.documentId));
-      expect(value).toEqual({ ...draft, ...target, authorId, visibility, headRevisionId: target.revisionId });
+      expect(value).toEqual({
+        ...draft,
+        ...target,
+        authorId,
+        visibility,
+        headRevisionId: target.revisionId,
+        ...(visibility === 'published' ? { publishedRevisionId: target.revisionId, openingChanged: false } : {}),
+      });
       expect(headers.get('cache-control')).toBe('private, no-store');
       const validator = headers.get('etag');
       expect(validator).toBe(JSON.stringify(target.revisionId));
@@ -195,7 +204,7 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
       expect(result.document).toBeNull();
     }
 
-    async function prepare(expectedRevisionId: string) {
+    async function prepare(expectedRevisionId: string, gamebookEntryId?: string) {
       const stageId = id();
       const stage = `${path}/publicationPreparations/${stageId}`;
       let progress = await post<HostedPublicationPreparationProgress>(
@@ -205,6 +214,7 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
           expectedRevisionId,
           expectedPublicationId: null,
           mode: 'whole',
+          ...(gamebookEntryId ? { gamebookEntryId } : {}),
         },
         { status: 202 },
       );

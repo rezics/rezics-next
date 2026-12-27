@@ -1,11 +1,6 @@
-import type {
-  RealmPresentationImage,
-  RealmPresentationOptional,
-} from '../../../../packages/client/src/kernel/content/realm-media';
-export type {
-  RealmPresentationImage,
-  RealmPresentationOptional,
-} from '../../../../packages/client/src/kernel/content/realm-media';
+import type { RealmRuleSection } from '@rezics/document/realm-rules';
+import type { RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
+export type { RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
 import * as v from 'valibot';
 import { coverSrc } from '../media/cover-src';
 import type { RealmAppearanceCallerLifetime } from './realm-appearance-caller-lifetime';
@@ -37,7 +32,13 @@ export type RealmPresentation = v.InferOutput<typeof realmPresentationSchema>;
 export type RealmAppearanceCommand = v.InferOutput<typeof realmAppearanceCommandSchema>;
 export type RealmAppearanceChoice = v.InferOutput<typeof realmAppearanceChoiceSchema>;
 export type RealmImageSlot = 'avatar' | 'banner';
-export type RealmRulesSummary = Readonly<{ postId: string; revisionId: string; title: string; summary: string }>;
+export type RealmRulesSummary = Readonly<{
+  postId: string;
+  revisionId: string;
+  title: string;
+  summary: string;
+  sections: readonly RealmRuleSection[];
+}>;
 export type RealmAppearanceDraft = Readonly<{
   presentation: RealmPresentation;
   avatar: RealmPresentationOptional<RealmPresentationImage>;
@@ -89,13 +90,17 @@ export function realmPresentationAssets(draft: RealmAppearanceDraft) {
   return { avatar: draft.avatar, banner: draft.banner };
 }
 
+export function realmPresentationChanges(a: RealmPresentation, b: RealmPresentation) {
+  return {
+    avatar: a.avatarMediaId !== b.avatarMediaId,
+    banner: a.bannerMediaId !== b.bannerMediaId,
+    rules: a.rules?.postId !== b.rules?.postId || a.rules?.revisionId !== b.rules?.revisionId,
+  };
+}
+
 export function sameRealmPresentation(a: RealmPresentation, b: RealmPresentation): boolean {
-  return (
-    a.avatarMediaId === b.avatarMediaId &&
-    a.bannerMediaId === b.bannerMediaId &&
-    a.rules?.postId === b.rules?.postId &&
-    a.rules?.revisionId === b.rules?.revisionId
-  );
+  const changes = realmPresentationChanges(a, b);
+  return !changes.avatar && !changes.banner && !changes.rules;
 }
 
 export type RealmAppearanceState = Readonly<{
@@ -495,18 +500,16 @@ export function createRealmAppearance(
         purpose: uploadSlot === 'avatar' ? 'realm-icon' : 'realm-banner',
       });
       if (abort.signal.aborted || !owns(ticket)) return;
-      if (
-        !(
-          (choice.kind === 'image' &&
-            choice.image.id === mediaId &&
-            choice.image.containerId === realmId &&
-            realmImageSource({ state: 'available', value: choice.image })) ||
-          (choice.kind === 'image-reference' &&
-            choice.mediaId === mediaId &&
-            choice.realmId === realmId &&
-            choice.purpose === (uploadSlot === 'avatar' ? 'realm-icon' : 'realm-banner'))
-        )
-      )
+      if (!(
+        (choice.kind === 'image' &&
+          choice.image.id === mediaId &&
+          choice.image.containerId === realmId &&
+          realmImageSource({ state: 'available', value: choice.image })) ||
+        (choice.kind === 'image-reference' &&
+          choice.mediaId === mediaId &&
+          choice.realmId === realmId &&
+          choice.purpose === (uploadSlot === 'avatar' ? 'realm-icon' : 'realm-banner'))
+      ))
         throw new Error('Image summary unavailable');
       choose(uploadSlot, choice);
     } catch (error) {
@@ -571,6 +574,7 @@ export function createRealmAppearance(
       if (
         active() &&
         state.phase === 'conflict' &&
+        !state.busy &&
         state.reviewed &&
         admitted(state.read) &&
         state.read.snapshot.canManage

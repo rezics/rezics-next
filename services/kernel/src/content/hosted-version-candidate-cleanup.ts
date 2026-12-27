@@ -1,6 +1,8 @@
 import type { QueryResultRow } from 'pg';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import deleteEstimates from './hosted-manuscript-estimate-cleanup.sql';
 import { memoizedValue } from '../memoized.ts';
 import type { HostedPublicationStagingLocator } from './hosted-publication-staging-model.ts';
 import deleteNodes from './hosted-version-candidate-cleanup-nodes.sql';
@@ -641,6 +643,17 @@ async function advanceCleanup(
         const languages = await cleanupHostedLanguageCandidate(client, locator, remaining);
         deletedRows += languages.deletedRows;
         if (!languages.complete || deletedRows === HOSTED_VERSION_CANDIDATE_CLEANUP_STEP_LIMIT) break;
+        const estimates = await client.query<{ deleted: number }>(
+          deleteEstimates.sql,
+          nativeQueryValues(deleteEstimates, {
+            route,
+            catalogue_id: locator.catalogueId,
+            generation_id: row.generation_id,
+            row_limit: HOSTED_VERSION_CANDIDATE_CLEANUP_STEP_LIMIT - deletedRows,
+          }),
+        );
+        deletedRows += estimates.rows[0]!.deleted;
+        if (deletedRows === HOSTED_VERSION_CANDIDATE_CLEANUP_STEP_LIMIT) break;
         deletedRows += await deleteGeneration(client, route, locator, row, stage.mode);
         phase = 'done';
         cursor = null;

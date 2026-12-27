@@ -161,7 +161,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     const fencedAccountHome = homes - 2;
     const fencedAccountRoute = fencedAccountHome * 16;
     const fencedAccount = newId(fencedAccountRoute);
-    await runCommand(pool, { partition: fencedAccountHome }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: fencedAccountHome }, async (tx) => {
       await tx.query(
         `INSERT INTO access.account(route,account_id,kind,state,authn_fenced,transaction_id)
          VALUES ($1,$2,'actor','active',true,$2)`,
@@ -202,7 +202,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     const consumer = discoveryConsumer(prefix, generation);
     const replayHome = homes - 1;
     const replayId = newId(replayHome * 16);
-    const later = await runCommand(pool, { partition: replayHome }, async () => ({
+    const later = await runCommand(pool, { maintenance: true, partition: replayHome }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.search.recent-changed.v1', subject: replayId, data: { accountId: replayId } }],
     }));
@@ -536,7 +536,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
         )
       ).rows[0]!.position;
     const before = await checkpoint();
-    const noise = await runCommand(pool, { partition: home }, async () => ({
+    const noise = await runCommand(pool, { maintenance: true, partition: home }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
     }));
@@ -552,7 +552,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     await expect(advanceDiscovery(options)).rejects.toThrow('Discovery population partitions are incomplete');
 
     // The same home's next advance creates a public Account absent from the index. Its raw pass must reopen.
-    await runCommand(pool, { partition: home }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: home }, async (tx) => {
       await tx.query(
         `INSERT INTO access.account(route,account_id,kind,state,authn_fenced,transaction_id,membership_inverse_complete)
          VALUES ($1,$2,'actor','active',false,$2,true)`,
@@ -606,7 +606,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       });
     await verify();
     expect(winnerReads).toBe(1);
-    const advanced = await runCommand(pool, { partition: home }, async () => ({
+    const advanced = await runCommand(pool, { maintenance: true, partition: home }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
     }));
@@ -679,7 +679,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     });
     expect(removed.status).toBe(200);
     await expect(verifyRetained()).rejects.toThrow('Native generation keys or external versions do not match');
-    await runCommand(pool, { partition: home }, async (tx, command) => {
+    await runCommand(pool, { maintenance: true, partition: home }, async (tx, command) => {
       await tx.query('UPDATE access.account SET display_name=$3,transaction_id=$4 WHERE route=$1 AND account_id=$2', [
         route,
         id,

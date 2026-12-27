@@ -10,6 +10,41 @@ const dialog = (page) => page.getByRole('dialog');
 const title = 'Synthetic login';
 const account = 'vault-fixture@example.invalid';
 
+export const choiceField = (scope, name) => scope.getByRole('combobox', { name, exact: true });
+
+export async function selectChoice(trigger, name) {
+  const page = trigger.page();
+  await trigger.click();
+  await page.getByRole('option', { name, exact: true }).click();
+  await page.getByRole('listbox').waitFor({ state: 'hidden' });
+}
+
+export async function readChoices(trigger) {
+  const page = trigger.page();
+  await trigger.click();
+  const list = page.getByRole('listbox');
+  await list.waitFor();
+  const choices = await list.getByRole('option').evaluateAll((options) =>
+    options.map((option) => ({
+      label: option.innerText,
+      value: option.getAttribute('data-value'),
+      selected: option.getAttribute('aria-selected') === 'true',
+    })),
+  );
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'hidden' });
+  return choices;
+}
+
+export async function shareWith(page, id, scope) {
+  const sharing = choiceField(page, 'Share');
+  await sharing.waitFor();
+  const recipient = choiceField(page, 'Recipient');
+  if (await recipient.isVisible()) await selectChoice(recipient, new RegExp('^' + id.slice(0, 8)));
+  else await field(page, 'Recipient profile ID').fill(id);
+  await selectChoice(sharing, scope);
+}
+
 export async function createProfile(page, password = pass) {
   await field(page, 'New master password').fill(password);
   await field(page, 'Repeat master password').fill(password);
@@ -39,6 +74,7 @@ async function unlock(page, password = pass) {
 }
 async function save(page, newTitle, mode = 'New item') {
   await click(page, mode);
+  if (mode === 'New item') await selectChoice(choiceField(dialog(page), 'Type'), 'Password');
   await field(dialog(page), 'Title').fill(newTitle);
   await field(dialog(page), 'Secret').fill(secret);
   await click(dialog(page), 'Save');
@@ -47,10 +83,7 @@ async function save(page, newTitle, mode = 'New item') {
 export async function attach(page, name, buffer) {
   await click(page, 'New item');
   const form = dialog(page);
-  await form
-    .locator('select')
-    .filter({ has: page.locator('option[value="attachment"]') })
-    .selectOption('attachment');
+  await selectChoice(choiceField(form, 'Type'), 'Attachment');
   await field(form, 'Title').fill(name);
   await field(form, 'Attach file').setInputFiles({
     name: name + '.bin',

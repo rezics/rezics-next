@@ -5,6 +5,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { parseSearch, stringifySearch } from '../router-search';
+import { useAdvancedSearch } from './advanced-admission';
 import { useSession } from '../session/query';
 import { searchSessionOwner } from './search-session-owner';
 import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-search-lifetime';
@@ -155,7 +156,11 @@ function LoadedVisitResults({
   session: string | null;
   signedOut: boolean;
 }) {
-  const { data, readerOwner, retry } = useSearchQuery(locale, request, reader, { pathname, standalone: true });
+  const advancedSearch = useAdvancedSearch();
+  const { data, readerOwner, retry, checkSpelling } = useSearchQuery(locale, request, reader, {
+    pathname,
+    standalone: true,
+  });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
   return (
     <SearchResultsView
@@ -164,8 +169,10 @@ function LoadedVisitResults({
       data={data}
       locale={locale}
       session={session}
+      advancedSearch={advancedSearch}
       readerOwner={readerOwner}
       onRetry={retry}
+      onCheckSpelling={checkSpelling}
       {...(realms.data ? { realmDiscovery: realms.data } : {})}
       standalone
     />

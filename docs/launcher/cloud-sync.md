@@ -1,7 +1,7 @@
 # Launcher cloud sync
 
 A player can play, back up and restore games on an offline computer. To move selected data to a second
-computer, connect a [device](../accounts.md#launcher-device-authorization) and open **REZICS online**.
+computer, connect a [device](../accounts/clients.md#launcher-device-authorization) and open **REZICS online**.
 Use **Profile and sync** in a game's details to start from that installation. Check the account on each
 computer. The external browser can be using a different account.
 
@@ -18,7 +18,7 @@ computer. The external browser can be using a different account.
 4. A conflict keeps both copies. Compare again and decide whether to discard the pending change or submit
    a new reviewed edit. Clearing a namespace invalidates old reviews, even for a record whose ID is reused.
 
-Use [sync-preferences](../../apps/launcher/README.md#native-preference-sync) with `--device` to approve
+Use [sync-preferences](../../apps/launcher/host.md#native-preference-sync) with `--device` to approve
 one settings command. A short Library grant cannot write preferences. A disconnected desktop with a
 known device account can still review its pending settings in **Settings**. Signing out closes that view.
 
@@ -46,7 +46,7 @@ people who must keep their local data separate should use separate OS profiles.
 | Game profiles, journal | Reviewed status, rating and optional routes or notes. | An installation keeps its own [journal](visual-novel-journal.md). Changing it never publishes a rating. |
 | Game profiles, mods | Version, source, loader, dependencies and artifact digests for supported selections. | Obtaining code, enabling an extension and granting permissions require separate local decisions. |
 | Cloud saves | A [dedicated local-game save](saves.md#imported-local-games), a VN backup or one Minecraft world. | The player chooses a branch and reviews the imported local backup before restoring it. Other worlds and installations stay intact. |
-| Activity | Selected completed [Footprints](../footprint.md#local-game-capture) and separate Library, progress and rating decisions. | Recording a run does not assert completion, publish a rating or upload notes. |
+| Activity | Selected completed [Footprints](../library/footprint.md#local-game-capture) and separate Library, progress and rating decisions. | Recording a run does not assert completion, publish a rating or upload notes. |
 | Agent review | A limited offer, a proposed match and selected operations. | The desktop approves each plan. An agent receives neither the device token nor unrestricted access to cloud data. |
 | Data and sync | Settings, pending edits, incremental changes and a reviewed export or clear. | Clearing small records leaves local games, local saves and private file snapshots untouched. |
 
@@ -56,9 +56,11 @@ Open **Cloud saves** and choose **Show all backups**. The list also covers inter
 unfinished deletions and games no longer installed. A player with private file access can finish
 deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
 
-To keep a backup, copy its profile ID. Select the correct installation and **Game profiles** →
-**Recover a profile from a cloud backup**. If an existing link survived the clear, check its prefilled
-ID against the backup. Otherwise paste the ID. Review the name, edition and patch before confirming.
+Select the correct installation and open **Game profiles** → **Recover a profile from a cloud backup**.
+Choose **Show eligible backups**. A surviving link limits the list to that profile. Otherwise, the list
+shows backups for the same game type whose profiles are missing and free to link. Filter by date or
+exact reference. Open **Verify backup** to check the profile, backup and checksum before choosing.
+Confirm the edition matches this installation and review the new profile name, edition and patch.
 Check the game type and the save branch again before importing and restoring. Recovery does not bring
 back deleted journals or settings. New uploads require read access to the current profile and a fresh
 review when the profile changes.

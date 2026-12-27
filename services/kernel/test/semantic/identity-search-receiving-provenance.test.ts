@@ -102,8 +102,8 @@ test('same-account original and native actor origins survive one genuine deliver
       f.pool,
       {
         partition: value.partition,
+        principal: { kind: 'account', id: value.actor.accountId },
         basis: {
-          actorAccountId: value.actor.accountId,
           clientId: value.actor.clientId,
           requestedBy: value.actor.requestedBy,
         },
@@ -149,8 +149,8 @@ test('rollback retains the original actor origin and removes every attempted nat
       f.pool,
       {
         partition: value.partition,
+        principal: { kind: 'account', id: value.actor.accountId },
         basis: {
-          actorAccountId: value.actor.accountId,
           clientId: value.actor.clientId,
           requestedBy: value.actor.requestedBy,
         },

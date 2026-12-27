@@ -25,15 +25,7 @@ export function compileLibraryProfiles(schemas: Record<string, Node>, report: Re
   const groups = new Map<string, Map<string, Declaration>>();
   const authored = new Map<string, Declaration>();
   const parents = new Map<string, string>();
-  const locations = new Map<string, Location>();
   const nearest = new Map<string, Declaration | undefined>();
-  const children = new Set<string>();
-  for (const source of Object.values(schemas)) {
-    if (!record(source.classes)) continue;
-    for (const definition of Object.values(source.classes))
-      if (record(definition) && typeof definition.is_a === 'string') children.add(definition.is_a);
-  }
-
   function labelled(source: LibraryProfileSource) {
     const home = branch();
     const leaf = (parent: Home & { children: Map<string, Home> }, id: string): LibraryLabels => {
@@ -98,7 +90,6 @@ export function compileLibraryProfiles(schemas: Record<string, Node>, report: Re
     for (const [name, definition] of Object.entries(source.classes)) {
       if (!record(definition)) continue;
       const location = { file, pointer: at('/classes', name) };
-      locations.set(name, location);
       if (typeof definition.is_a === 'string') parents.set(name, definition.is_a);
       if (!record(definition.annotations) || !Object.hasOwn(definition.annotations, 'library')) continue;
       const declarationLocation = { ...location, pointer: `${location.pointer}/annotations/library` };
@@ -109,11 +100,6 @@ export function compileLibraryProfiles(schemas: Record<string, Node>, report: Re
         )
       )
         continue;
-      if (
-        value.id === 'legacy-fixed-v1' &&
-        (definition.abstract !== true || Object.hasOwn(definition, 'class_uri') || children.has(name))
-      )
-        report(declarationLocation, 'invalid', 'Legacy data requires an unattached abstract declaration without a URI');
       const declarations = groups.get(group) ?? new Map<string, Declaration>();
       groups.set(group, declarations);
       const canonical = canonicalize(value)!;
@@ -148,10 +134,6 @@ export function compileLibraryProfiles(schemas: Record<string, Node>, report: Re
     }
     for (const ancestor of trail) nearest.set(ancestor, declaration);
     if (!declaration) return undefined;
-    if (declaration.profile.id === 'legacy-fixed-v1') {
-      report(locations.get(name)!, 'invalid', 'Accepting types cannot inherit the legacy profile');
-      return undefined;
-    }
     return { profileId: declaration.profile.id };
   }
 

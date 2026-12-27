@@ -6,11 +6,9 @@ import { t } from 'elysia';
 import type { PresentationProfile } from '@rezics/composition';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest, SESSION_HEADER } from '../../http/request.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
 import { AuthenticationError, type Access, type AccessFactory } from '../../request/access.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -78,7 +76,7 @@ function profileProblem(error: unknown): never {
 }
 
 export function profileRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   {
     pool,
     access,

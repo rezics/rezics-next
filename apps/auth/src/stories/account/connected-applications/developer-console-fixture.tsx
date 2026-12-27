@@ -63,6 +63,7 @@ const reviewed: Client[] = [
   { ...first, status: 'testing', publication: { ...publication, listed: false }, feedback: 'privacy' },
   {
     ...first,
+    app_id: '224d88ef-8a7c-4582-bfe7-96a0771bc511',
     client_id: 'app-49d2921a-1ca7-4b54-9954-fc796f29a28c',
     redirect_uri: 'https://reader.example.com/prior',
     status: 'retired',

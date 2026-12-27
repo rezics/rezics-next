@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useCallback,
@@ -35,6 +36,7 @@ import {
   realmBanEpisodeForUnban,
   unavailableRealmBanCurrent,
   type InspectRealmBanCurrent,
+  type RealmBanCurrentObservation,
 } from './realm-ban-current';
 import {
   realmBanActionClass,
@@ -46,7 +48,7 @@ import {
 import { useCommunityManagementAdmission } from './community-management';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { useMemberRefreshBlock, type SelectedRealmMember } from './members/selected-account';
-import { ManagementField, ManagementReference, ManagementRow, ManagementReview } from './members/management-ui';
+import { ManagementField, MemberReviewTarget, ManagementRow, ManagementReview } from './members/management-ui';
 
 export type RealmBansControlProps = {
   realmId: string;
@@ -62,15 +64,36 @@ export type RealmBansControlProps = {
   write: (input: BanWriteInput) => Promise<BanWriteResult>;
 };
 
+type ReviewedAccount = Readonly<Extract<RealmBanRow['account'], { state: 'available' }> & { destination: null }>;
+type BanCommand = { input: Readonly<BanWriteInput>; reviewed: ReviewedAccount | null };
+
+/** Keep only the public identity shown for this episode, separate from the native request. */
+function reviewedAccount(input: BanWriteInput, ban?: Readonly<RealmBanRow> | null): ReviewedAccount | null {
+  const account = ban?.account;
+  if (
+    input.action !== 'unban' ||
+    !ban ||
+    ban.accountId !== input.accountId ||
+    realmBanEpisodeForUnban(ban, input.realmId) !== input.expectedEpisode ||
+    account?.state !== 'available' ||
+    account.accountId !== input.accountId ||
+    (!account.displayName && !account.handle)
+  )
+    return null;
+  return Object.freeze({ ...account, destination: null });
+}
+
 /** Native acceptance is distinct from completion of Accounts' membership removal. */
 export function RealmBanOutcome({
   result,
+  reviewed,
   boundaryId,
   latest = true,
   peers = [],
   inspect,
 }: {
   result: Extract<BanWriteResult, { ok: true }>;
+  reviewed?: ReviewedAccount | null;
   boundaryId?: string;
   latest?: boolean;
   peers?: readonly string[];
@@ -78,6 +101,7 @@ export function RealmBanOutcome({
 }) {
   const id = useId();
   const accountId = result.action === 'ban' ? result.ban.accountId : result.accountId;
+  const account = result.action === 'unban' && reviewed?.accountId === accountId ? reviewed : null;
   return (
     <ContentItemFrame
       as="div"
@@ -86,6 +110,7 @@ export function RealmBanOutcome({
       tabIndex={boundaryId ? -1 : undefined}
       data-slot="realm-ban-outcome"
       aria-labelledby={id}
+      aria-describedby={`${id}-account`}
       className="min-w-0 scroll-my-24 space-y-3 wrap-anywhere px-1 py-4 text-sm"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -97,8 +122,11 @@ export function RealmBanOutcome({
             {result.action === 'ban' ? m.realm_bans_details_banned_heading() : m.realm_bans_details_lifted_heading()}
           </ContentItemHeading>
         </div>
-        <span id={`${id}-account`}>
-          <RealmBanIdentity accountId={accountId} peers={peers} />
+        <span id={`${id}-account`} className="min-w-0">
+          {account ? (
+            <span className="block text-xs text-muted-foreground">{m.realm_bans_receipt_reviewed()}</span>
+          ) : null}
+          <RealmBanIdentity accountId={accountId} identity={account} peers={peers} exact />
         </span>
         {inspect ? (
           <Button
@@ -400,15 +428,16 @@ function RealmBansVisit({
   }, [setSelected, setBanConfirm, setSelectedReview, setSelectedReviewReason]);
   const [reason, setReason, reasonNow] = useBanDraftField('');
   const [expiryDraft, setExpiryDraft, expiryNow] = useBanDraftField('');
-  const [confirmedEpisode, setConfirmedEpisode] = useState<Readonly<RealmBanRow> | null>(null);
-  const [confirm, setConfirm, confirmNow] = useBanDraftField<string | null>(null);
+  const [confirmedEpisode, setConfirm, confirmNow] = useBanDraftField<Readonly<RealmBanRow> | null>(null);
+  const confirm = confirmedEpisode?.accountId ?? null;
   const [result, setResult] = useState<BanWriteResult | null>(null);
   // Bounded command receipts are independent of the selected episode and readback.
   // A new command replaces only the previous receipt for its own action.
-  const [receipts, setReceipts] = useState<
-    readonly { input: Readonly<BanWriteInput>; result: Extract<BanWriteResult, { ok: true }> }[]
-  >([]);
-  const [retry, setRetry] = useState<BanWriteInput | null>(null);
+  const [receipts, setReceipts] = useState<readonly (BanCommand & { result: Extract<BanWriteResult, { ok: true }> })[]>(
+    [],
+  );
+  const [retryCommand, setRetry, uncertain] = useBanDraftField<BanCommand | null>(null);
+  const retry = retryCommand?.input ?? null;
   const [busy, setBusy] = useState(false);
   const working = useRef<object | null>(null);
   const generation = useRef(0);
@@ -438,7 +467,7 @@ function RealmBansVisit({
   const banTrigger = useRef<HTMLButtonElement>(null);
   const restartAction = useRef<HTMLButtonElement>(null);
   const retryReadAction = useRef<HTMLButtonElement>(null);
-  const uncertain = useRef<BanWriteInput | null>(null);
+  const readStatus = useRef<HTMLParagraphElement>(null);
   const visible = useCommunityManagementAdmission('bans', gate.current() && view.state === 'ready');
 
   function cancelPageReadFocus() {
@@ -504,10 +533,11 @@ function RealmBansVisit({
       focus === writeFocus.current
         ? (document.getElementById(`${id}-outcome`) ??
           document.getElementById(`${id}-target-status`) ??
+          readStatus.current ??
           pageHeading.current)
         : view.state === 'ready'
           ? pageHeading.current
-          : (retryReadAction.current ?? restartAction.current);
+          : (retryReadAction.current ?? restartAction.current ?? readStatus.current);
     focus.controller.abort();
     if (boundary?.isConnected) boundary.focus();
   }, [view, visible, busy, result, gate, realmId, id]);
@@ -652,6 +682,28 @@ function RealmBansVisit({
     },
   );
 
+  // New observations can withdraw confirmation evidence, never fill it in or rename the receipt.
+  const reconcileDisclosure = useCallback((accounts: (RealmBanRow['account'] | null)[]) => {
+    setReceipts((previous) =>
+      previous.map((receipt) => {
+        const { reviewed } = receipt;
+        if (!reviewed) return receipt;
+        const changed = accounts.some(
+          (account) =>
+            account?.accountId === reviewed.accountId &&
+            (account.state !== 'available' || account.label !== reviewed.label || account.handle !== reviewed.handle),
+        );
+        return changed ? { ...receipt, reviewed: null } : receipt;
+      }),
+    );
+  }, []);
+
+  function observeAccount(observation: RealmBanCurrentObservation) {
+    reconcileDisclosure(
+      observation.state === 'current' ? [observation.ban.account, observation.ban.moderator] : [observation.account],
+    );
+  }
+
   const refresh = useCallback(
     async (cursor?: string, focusSource?: HTMLButtonElement, direction: BanWindowDirection = 'refresh') => {
       if (!gate.current() || working.current || uncertain.current) return;
@@ -692,6 +744,7 @@ function RealmBansVisit({
       if (!gate.owns(ticket)) return;
       pageReady.current = next.state === 'ready';
       if (next.state === 'ready') {
+        reconcileDisclosure(next.page.items.flatMap(({ account, moderator }) => [account, moderator]));
         const history = windows.current;
         if (direction === 'next') {
           history.previous.push(history.active);
@@ -722,6 +775,8 @@ function RealmBansVisit({
       invalidateTarget,
       gate,
       setConfirm,
+      setRetry,
+      reconcileDisclosure,
       setQuery,
       setReason,
       setExpiryDraft,
@@ -779,8 +834,9 @@ function RealmBansVisit({
     };
   }
 
-  async function send(input: BanWriteInput, operation: NonNullable<ReturnType<typeof acquire>>) {
+  async function send(command: BanCommand, operation: NonNullable<ReturnType<typeof acquire>>) {
     if (!operation.owns()) return;
+    const { input } = command;
     let next: BanWriteResult;
     try {
       await Promise.resolve();
@@ -796,15 +852,14 @@ function RealmBansVisit({
         next.action === 'ban' ? { ...next, ban: Object.freeze({ ...next.ban }) } : { ...next },
       );
       setReceipts((previous) => [
-        { input, result: accepted },
+        { ...command, result: accepted },
         ...previous.filter((receipt) => receipt.result.action !== accepted.action),
       ]);
       setResult(accepted);
     } else {
       setResult(next);
     }
-    uncertain.current = !next.ok && next.reason === 'unavailable' ? input : null;
-    setRetry(uncertain.current);
+    setRetry(!next.ok && next.reason === 'unavailable' ? command : null);
     selectedReviewIntent.current = null;
     selectedReviewCommand.current = null;
     setSelectedReview(null);
@@ -835,12 +890,15 @@ function RealmBansVisit({
     }
   }
 
-  async function change(input: BanWriteInput, source: HTMLButtonElement) {
-    if (uncertain.current && uncertain.current !== input) return;
+  async function change(input: BanWriteInput, source: HTMLButtonElement, ban?: Readonly<RealmBanRow> | null) {
+    if (uncertain.current && uncertain.current.input !== input) return;
     const operation = acquire(source);
     if (!operation) return;
     // The uncertain command is immutable and is retried only by explicit activation.
-    const command = Object.freeze({ ...input });
+    const command = uncertain.current ?? {
+      input: Object.freeze({ ...input }),
+      reviewed: reviewedAccount(input, ban),
+    };
     try {
       await send(command, operation);
     } finally {
@@ -946,7 +1004,7 @@ function RealmBansVisit({
       }
       setTarget(current);
       // The same synchronous owner covers revalidation through the final send.
-      await send(command, operation);
+      await send({ input: command, reviewed: null }, operation);
     } finally {
       operation.release();
     }
@@ -966,6 +1024,7 @@ function RealmBansVisit({
         observation = { state: 'unavailable' } as const;
       }
       if (!operation.owns() || !member.current()) return;
+      if (observation.state === 'current' || observation.state === 'absent') observeAccount(observation);
       if (observation.state !== 'current') {
         setResult({ ok: false, reason: observation.state === 'absent' ? 'conflict' : observation.state });
         return;
@@ -1038,13 +1097,6 @@ function RealmBansVisit({
         : [result.accountId],
     ),
   ];
-  // Only identify an uncertain unban from the exact episode still disclosed in this window.
-  const retryBan =
-    retry?.action === 'unban' && view.state === 'ready'
-      ? view.page.items.find(
-          (ban) => ban.accountId === retry.accountId && realmBanEpisodeForUnban(ban, realmId) === retry.expectedEpisode,
-        )
-      : undefined;
   const validExpiryDraft = realmBanExpiryFromDraft(expiryDraft) !== null;
   if (!visible || !gate.current()) return null;
   const banFields = (
@@ -1098,13 +1150,15 @@ function RealmBansVisit({
               {m.realm_bans_refresh()}
             </Button>
           ) : null}
-          {view.state !== 'ready' || windows.current.active.cursor ? (
+          {view.state === 'invalid-cursor' ||
+          view.state === 'unavailable' ||
+          (view.state === 'ready' && windows.current.active.cursor) ? (
             <Button
               ref={restartAction}
               type="button"
               variant="outline"
               className={realmBanActionClass}
-              disabled={disabled || view.state === 'loading'}
+              disabled={disabled}
               onClick={(event) => browse('restart', undefined, event)}
             >
               {m.realm_bans_restart()}
@@ -1132,11 +1186,7 @@ function RealmBansVisit({
                 {retry.action === 'ban' && selected?.account.id === retry.accountId ? (
                   <TargetPreview target={selected} />
                 ) : null}
-                <RealmBanIdentity
-                  accountId={retry.accountId}
-                  identity={retryBan?.account ? { ...retryBan.account, destination: null } : null}
-                  exact
-                />
+                <RealmBanIdentity accountId={retry.accountId} identity={retryCommand?.reviewed} peers={peers} exact />
                 {retry.action === 'ban' ? (
                   <>
                     <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -1163,7 +1213,12 @@ function RealmBansVisit({
       ) : null}
       {view.state !== 'ready' ? (
         <div className="space-y-3 rounded-xl bg-muted/40 p-4">
-          <p role={writeDenied ? 'alert' : 'status'} className="text-sm text-muted-foreground">
+          <p
+            ref={readStatus}
+            tabIndex={-1}
+            role={writeDenied ? 'alert' : 'status'}
+            className="scroll-my-24 text-sm text-muted-foreground"
+          >
             {readMessage(view.state)}
           </p>
           {view.state === 'unavailable' ? (
@@ -1189,6 +1244,7 @@ function RealmBansVisit({
             <RealmBanOutcome
               key={receipt.input.idempotencyKey}
               result={receipt.result}
+              reviewed={receipt.reviewed}
               latest={index === 0}
               peers={peers}
               {...(receipt.result === result ? { boundaryId: `${id}-outcome` } : {})}
@@ -1215,7 +1271,19 @@ function RealmBansVisit({
                   realm: selectedMember.realmLabel,
                 })}
               </h3>
-              <RealmBanIdentity accountId={selectedMember.accountId} peers={peers} />
+              {selectedMember.reference !== selectedMember.accountId ? (
+                <bdi className="text-sm text-muted-foreground">
+                  {selectedMember.accountKind ? '@' : ''}
+                  {selectedMember.reference}
+                </bdi>
+              ) : (
+                <ResourceIdentifier
+                  label={m.realm_bans_details_account()}
+                  value={selectedMember.accountId}
+                  preview={selectedMember.preview}
+                  peers={peers}
+                />
+              )}
               {selectedMember.advice.ban === 'available' ? (
                 <>
                   {banFields}
@@ -1273,24 +1341,11 @@ function RealmBansVisit({
                   <h4 id={`${id}-selected-review`} className="font-medium">
                     {selectedReview === 'ban' ? m.realm_bans_ban() : m.realm_bans_unban_confirm()}
                   </h4>
-                  <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
-                    <ManagementField label={m.realm_bans_details_account()}>
-                      <p className="flex flex-wrap gap-x-2">
-                        <bdi>{selectedMember.label}</bdi>
-                        {selectedMember.reference !== selectedMember.accountId &&
-                        selectedMember.reference !== selectedMember.label ? (
-                          <bdi>{selectedMember.reference}</bdi>
-                        ) : null}
-                      </p>
-                      <ManagementReference>{selectedMember.accountId}</ManagementReference>
-                    </ManagementField>
-                    <ManagementField label={m.realm_review_realm()}>
-                      <p>
-                        <bdi>{selectedMember.realmLabel}</bdi>
-                      </p>
-                      <ManagementReference>{realmId}</ManagementReference>
-                    </ManagementField>
-                  </dl>
+                  <MemberReviewTarget
+                    account={selectedMember}
+                    realmId={realmId}
+                    realmLabel={selectedMember.realmLabel}
+                  />
                   {selectedReview === 'ban' ? (
                     <>
                       <dl className="space-y-2 text-sm">
@@ -1325,7 +1380,12 @@ function RealmBansVisit({
                           !matchesReview(review, selectedReview, selectedMember.accountId)
                         )
                           return;
-                        void change(command.input, event.currentTarget);
+                        const account = command.ban?.account;
+                        const reviewed =
+                          account?.state === 'available' &&
+                          account.label === selectedMember.label &&
+                          (!account.handle || account.handle === selectedMember.reference);
+                        void change(command.input, event.currentTarget, reviewed ? command.ban : null);
                       }}
                     >
                       {selectedReview === 'ban' ? m.realm_bans_confirm_ban() : m.realm_bans_confirm()}
@@ -1491,12 +1551,9 @@ function RealmBansVisit({
                         </ContentItemHeading>
                         <TargetPreview target={selected} headingLevel={4} />
                         <dl className="min-w-0 text-sm">
-                          <div>
-                            <dt className="font-medium">{m.realm_bans_details_account()}</dt>
-                            <dd className="wrap-anywhere">
-                              <bdi>{selected.account.id}</bdi>
-                            </dd>
-                          </div>
+                          <ManagementField label={m.realm_bans_details_account()}>
+                            <RealmBanIdentity accountId={selected.account.id} peers={peers} fallbackLabel={false} />
+                          </ManagementField>
                         </dl>
                         <p className="whitespace-pre-wrap wrap-anywhere text-sm">
                           {reason || m.realm_bans_no_reason()}
@@ -1552,6 +1609,8 @@ function RealmBansVisit({
                   key={renderGeneration}
                   realmId={realmId}
                   inspect={inspect}
+                  onObservation={observeAccount}
+                  resolve={resolve}
                   inspectAccount={inspectAccount}
                   peers={peers}
                   cursor={pageRead.current.cursor}
@@ -1581,6 +1640,7 @@ function RealmBansVisit({
                         idempotencyKey: crypto.randomUUID(),
                       },
                       source,
+                      observation.ban,
                     );
                   }}
                 />
@@ -1624,8 +1684,7 @@ function RealmBansVisit({
                           ) {
                             intent.current++;
                             makeReview('unban', ban.accountId, event.currentTarget);
-                            setConfirmedEpisode(copyRealmBanEpisode(ban));
-                            setConfirm(ban.accountId);
+                            setConfirm(copyRealmBanEpisode(ban));
                           }
                         }}
                       >
@@ -1672,6 +1731,7 @@ function RealmBansVisit({
                                     idempotencyKey: crypto.randomUUID(),
                                   },
                                   event.currentTarget,
+                                  confirmedEpisode,
                                 );
                               }}
                             >

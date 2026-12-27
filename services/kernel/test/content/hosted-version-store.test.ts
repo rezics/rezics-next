@@ -47,14 +47,14 @@ type BookNodeValue = Readonly<{ label: string; count: bigint }> &
   (Readonly<{ kind: 'part'; target?: never }> | Readonly<{ kind: 'chapter'; target: HostedPostTarget }>);
 type BookWrite = HostedVersionWrite<BookNodeValue>;
 
-test('keeps exact temporal state and private generations separate from the legacy Book format', async () => {
+test('keeps private generation writes separate from the selected Book draft', async () => {
   const fixture = await hostedChaptersFixture();
   closeFixture = fixture.close;
   const { native } = fixture;
   const target = fixture.target(await native.thread());
   const chapterId = fixture.newOccurrenceId();
   const partId = fixture.newOccurrenceId();
-  const legacyCreated = await native.command('/v1/hostedCatalogues', {
+  const selectedDraft = await native.command('/v1/hostedCatalogues', {
     postId: fixture.catalogueId,
     threadId: fixture.threadId,
     placements: [
@@ -63,11 +63,11 @@ test('keeps exact temporal state and private generations separate from the legac
     ],
   });
   const path = `/v1/hostedCatalogues/${fixture.catalogueId}`;
-  const legacyBefore = await native.call('GET', `${path}/children?kind=structure`);
-  expect(legacyBefore.status).toBe(200);
-  expect(legacyBefore.value.items[0]).toMatchObject({ kind: 'chapter', target });
-  expect(legacyBefore.value.items[1]).toMatchObject({ kind: 'part' });
-  expect(legacyBefore.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([
+  const selectedBefore = await native.call('GET', `${path}/children?kind=structure`);
+  expect(selectedBefore.status).toBe(200);
+  expect(selectedBefore.value.items[0]).toMatchObject({ kind: 'chapter', target });
+  expect(selectedBefore.value.items[1]).toMatchObject({ kind: 'part' });
+  expect(selectedBefore.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([
     chapterId,
     partId,
   ]);
@@ -399,7 +399,6 @@ test('keeps exact temporal state and private generations separate from the legac
     readSnapshot.sql,
   ]);
   const storeReads = observer.records.filter((record) => storeSql.has(record.statement));
-  // A separate legacy manifest query would otherwise disappear from the known store statements.
   expect(storeReads).toHaveLength(observer.records.length);
   expect(
     storeReads.every((record) =>
@@ -408,13 +407,11 @@ test('keeps exact temporal state and private generations separate from the legac
       ),
     ),
   ).toBe(true);
-  expect(
-    storeReads.some((record) => /content\.(post|thread|hosted_placement|hosted_append)/.test(record.statement)),
-  ).toBe(false);
+  expect(storeReads.some((record) => /content\.(post|thread)/.test(record.statement))).toBe(false);
 
-  const legacyAfter = await native.call('GET', `${path}/children?kind=structure`);
-  expect(legacyAfter.status).toBe(200);
-  expect(legacyAfter.value).toEqual(legacyBefore.value);
+  const selectedAfter = await native.call('GET', `${path}/children?kind=structure`);
+  expect(selectedAfter.status).toBe(200);
+  expect(selectedAfter.value).toEqual(selectedBefore.value);
   const currentCatalogue = (
     await native.pool.query<{ head_revision_id: string; publication_id: string | null }>(
       `SELECT head_revision_id,publication_id FROM content.hosted_catalogue WHERE route=$1 AND catalogue_id=$2`,
@@ -422,5 +419,5 @@ test('keeps exact temporal state and private generations separate from the legac
     )
   ).rows[0]!;
   expect(currentCatalogue).toEqual(oldCatalogue);
-  expect(legacyCreated.revisionId).toBe(oldCatalogue.head_revision_id);
+  expect(selectedDraft.revisionId).toBe(oldCatalogue.head_revision_id);
 });

@@ -24,10 +24,10 @@ import type {
   IdentityIntent,
   IdentityJobRef,
   IdentityReceipt,
-} from '../../../src/semantic/identity-epoch-contract.ts';
+} from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { composeLibraryDomain, peekLibraryDomain } from '../../../src/composition/library.ts';
 import { stepIdentityEpochAdmission } from '../../../src/semantic/identity-epoch-admission.ts';
-import { identityJobPartition } from '../../../src/semantic/identity-epoch-store.ts';
+import { identityJobPartition } from '../../../src/semantic/identity-adapters/index.ts';
 import { digest, epochFixture, home, identityEpochDatabase, release, type EpochFixture } from './identity-epoch.ts';
 
 /** Own the database we perturb. Never fence, drop or stop a neighbour's resource. */
@@ -76,7 +76,8 @@ export async function ordinaryAdmission(f: EpochFixture, store: IdentityEpochSto
   async function authority() {
     const current = await f.actor();
     return {
-      basis: { actorAccountId: current.accountId, clientId: current.clientId, requestedBy: current.requestedBy },
+      principal: { kind: 'account' as const, id: current.accountId },
+      basis: { clientId: current.clientId, requestedBy: current.requestedBy },
       authorization: await f.authorization('subject:merge'),
     };
   }

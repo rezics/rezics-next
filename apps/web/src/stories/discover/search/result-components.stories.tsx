@@ -1,5 +1,8 @@
+import { bundledRelease } from '@rezics/definitions/bundled';
 import {
   reviewBooks,
+  reviewFacts,
+  reviewSummary,
   reviewCover,
   reviewCreators,
   reviewDate,
@@ -17,6 +20,8 @@ import { RealmAuthorResults } from '../../../search/realm-author-results';
 import { ReleaseResultRow } from '../../../search/release-child-row';
 import type { ReleaseSearchCard } from '../../../search/release-search-query';
 import { ResultList, type ResultHit } from '../../../search/results';
+import { ericWork, miraWork, pocketEdition, siege } from './glass-almanac';
+import { lanternBooks, namesake } from './book-namesakes';
 
 const book = reviewBooks[0]!;
 const bookId = book.id;
@@ -186,6 +191,7 @@ export const Subjects: Story = {
   name: 'Book, film and person hits',
   render: () => (
     <ResultList
+      analysis
       hits={subjects}
       hitTypes={{ 'schema:Book': { en: 'Book' }, 'schema:Movie': { en: 'Film' }, 'schema:Person': { en: 'Person' } }}
       locale={getLocale()}
@@ -209,6 +215,82 @@ export const Subjects: Story = {
     await expect(targetAt(explanation)).toBe(explanation);
   },
 };
+
+export const GlassAlmanac: Story = {
+  name: 'Compare the length of works and editions',
+  render: () => {
+    const count = (amount: number) => ({ kind: 'quantity' as const, amount: String(amount), unit: '1' });
+    const locale = getLocale();
+    return (
+      <ResultList
+        hits={[
+          ...[miraWork, siege, ericWork, pocketEdition].map((entry) => ({
+            id: entry.id,
+            type: entry.type,
+            labels: entry.labels,
+            summary: reviewSummary(entry, locale),
+            facts: reviewFacts(entry),
+          })),
+          {
+            ...namesake(14, 'Glass Almanac Field Notes'),
+            facts: { 'schema:wordCount': [count(23000)], 'rezics:chapterCount': [count(0)] },
+          },
+        ]}
+        librarySignedIn={false}
+        hitTypes={{
+          'schema:Book': bundledRelease.types['schema:Book']!.labels,
+          'bf:Instance': bundledRelease.types['bf:Instance']!.labels,
+        }}
+        factDefinitions={bundledRelease.properties}
+        locale={getLocale()}
+        yearProperties={['schema:datePublished']}
+      />
+    );
+  },
+};
+
+export const Namesakes: Story = {
+  name: 'Choose a book by author, publication date or reference',
+  render: () => (
+    <ResultList
+      hits={[
+        ...lanternBooks,
+        namesake(3, 'The Night Boat', undefined, 1931),
+        namesake(4, 'The Night Boat', undefined, 2025),
+        namesake(5, 'The Crossing'),
+        namesake(6, 'The Crossing'),
+      ]}
+      librarySignedIn={false}
+      scopeType="schema:Book"
+      hitTypes={{ 'schema:Book': bundledRelease.types['schema:Book']!.labels }}
+      factDefinitions={bundledRelease.properties}
+      locale={getLocale()}
+      yearProperties={['schema:datePublished']}
+    />
+  ),
+};
+
+export const SharedCredits: Story = {
+  name: 'Find authors and genres shared by books',
+  render: () => (
+    <ResultList
+      analysis
+      hits={reviewBooks.map((work) => ({
+        id: work.id,
+        type: work.type,
+        labels: work.labels,
+        summary: reviewSummary(work, getLocale()),
+        facts: reviewFacts(work),
+        listPresentation: { imageAspect: 'portrait', keyFacts: ['schema:author', 'schema:genre'] },
+      }))}
+      hitTypes={{ 'schema:Book': bundledRelease.types['schema:Book']?.labels ?? {} }}
+      factDefinitions={bundledRelease.properties}
+      locale={getLocale()}
+      yearProperties={['schema:datePublished']}
+    />
+  ),
+};
+
 export const Accounts: Story = {
   render: () => (
     <>
@@ -232,7 +314,15 @@ const release: ReleaseSearchCard = {
   id: releaseId,
   type: 'bf:Instance',
   kind: 'bf:Instance',
-  base: { kindLabel: { value: 'Edition', language: 'en' } },
+  base: {
+    id: releaseId,
+    kind: 'bf:Instance',
+    kindLabel: { value: 'Edition', language: 'en' },
+    title: null,
+    image: null,
+    url: { id: releaseId, label: null },
+  },
+  matchEvidence: { state: 'unavailable' },
   labels: { en: 'The Quiet Harbours Atlas, illustrated edition' },
   summary: {
     id: releaseId,

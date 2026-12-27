@@ -167,11 +167,7 @@ test('native issuance refuses an active record and a structural payload cannot a
   await expect(
     runCommand(
       fixture.pool,
-      {
-        partition: partitionOf(field.route),
-        deadline: Date.now() + 10_000,
-        clock: fixture.clock,
-      },
+      { maintenance: true, partition: partitionOf(field.route), deadline: Date.now() + 10_000, clock: fixture.clock },
       async (tx) => noEffect(await Reflect.apply(purgeAuthoredFieldForDeletedRecord, undefined, [tx, payload])),
     ),
   ).rejects.toThrow();

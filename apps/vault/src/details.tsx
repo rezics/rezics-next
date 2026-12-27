@@ -1,10 +1,16 @@
+import { RestoreDialog } from './restore-dialog';
+import type { Draft } from './editor';
+import { LinkedAccount, SignInMethods } from './sign-in-methods';
+import { SavedPasswords } from './password-history';
+import { passwordItem } from '@rezics/vault/view';
+import { ItemOrganization } from './organization';
 import { AttachmentName } from './attachment-field';
 import { ManagePassword, type PasswordAction } from './login-password';
 import { useId, useRef, useState } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
 import { ArrowDown, ArrowUpRight, CircleCheck, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
-import type { Attachment, Entry, View } from '@rezics/vault';
+import type { Attachment, Entry, RestoreRequest, Scope, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { date, Failure, kinds, useClient, useTask, Value } from './ui';
@@ -140,6 +146,7 @@ function AttachmentExport({ file }: { file: Attachment }) {
 }
 
 type FieldsProps = {
+  children?: import('react').ReactNode;
   view: View;
   row: Entry;
   groups: Groups;
@@ -148,7 +155,7 @@ type FieldsProps = {
   historical?: boolean;
 };
 
-export function Fields({ view, row, groups, follow, canSpend = false, historical = false }: FieldsProps) {
+export function Fields({ view, row, groups, follow, canSpend = false, historical = false, children }: FieldsProps) {
   if (row.redacted || row.destroyed) return <p>{items.redacted}</p>;
   const v = row.value;
   const file = v.file;
@@ -161,6 +168,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
     <div className="grid min-w-0 gap-4">
       {v.username && <Value label={items.account} value={v.username} />}
       {v.url && <Value label={items.address} value={v.url} />}
+      {children}
       {(v.kind === 'totp' || v.otpSecret || v.localOtp) && (
         <>
           <p className="text-sm text-muted-foreground">
@@ -174,6 +182,15 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
             </p>
           )}
         </>
+      )}
+      {v.kind === 'passkey' && (
+        <div className="grid gap-2">
+          {row.credential && <Value label="Relying party" value={row.credential.rpId} />}
+          <p className="text-sm text-muted-foreground">
+            Remove this passkey on the website before deleting it here. A deleted passkey cannot be restored from
+            history.
+          </p>
+        </div>
       )}
       {v.kind === 'certificate' && <CertificateDetails value={v} groups={groups} />}
       {v.secret &&
@@ -191,32 +208,29 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
       ))}
       {v.notes && <Value secret label={items.notes} value={v.notes} />}
       {file && <AttachmentExport key={file.id} file={file} />}
-      <LinkList groups={groups} follow={follow} label={items.folder} ids={v.folder ? [v.folder] : []} />
-      <LinkList groups={groups} follow={follow} label={items.tags} ids={v.tags ?? []} />
       <LinkList groups={groups} follow={follow} label={items.links} ids={v.links ?? []} />
-      <LinkList
-        groups={groups}
-        follow={follow}
-        label={v.kind === 'folder' ? items.children : items.backLinks}
-        ids={backlinks}
-      />
+      <LinkList groups={groups} follow={follow} label={items.backLinks} ids={backlinks} />
     </div>
   );
 }
 
 export function Details({
+  add,
   view,
   rows,
   manage,
+  organize,
   groups,
   writable,
   owner,
   edit,
   follow,
 }: {
+  add: (draft: Draft) => void;
   view: View;
   rows: Entry[];
   manage: (action: PasswordAction) => void;
+  organize: (scope: Scope) => void;
   groups: Groups;
   writable: boolean;
   owner: boolean;
@@ -225,11 +239,11 @@ export function Details({
 }) {
   const client = useClient();
   const { pending, error, run } = useTask();
+  const [restore, selectRestore] = useState<RestoreRequest>();
   const sections = useRef(new Map<string, HTMLElement>());
   const conflict = rows.length > 1;
   const first = rows[0]!;
-  const occupied =
-    rows.some((e) => e.value.kind === 'folder') && view.heads.some((e) => e.value.folder === first.item && !e.deleted);
+
   return (
     <div className="grid min-w-0 gap-6">
       {conflict && (
@@ -284,21 +298,35 @@ export function Details({
                   {m && ' · ' + date(m.recorded)}
                 </p>
               </header>
-              {writable && !row.redacted && (!row.deleted || conflict) && (
+              {writable && row.value.kind !== 'passkey' && !row.redacted && (!row.deleted || conflict) && (
                 <Button className="ui-control" onClick={() => edit(row)}>
                   <Pencil />
                   {conflict ? items.merge : items.edit}
                 </Button>
               )}
             </div>
+            {!conflict && !row.deleted && row.value.account && <LinkedAccount view={view} row={row} follow={follow} />}
             <Fields
               view={view}
               row={row}
               groups={groups}
               follow={follow}
               canSpend={writable && !row.deleted && !conflict}
-            />
-            {writable && !conflict && row.value.kind === 'login' && (
+            >
+              {!conflict && !row.deleted && row.value.kind === 'login' && (
+                <SignInMethods root={row} view={view} groups={groups} follow={follow} edit={add} manage={manage} />
+              )}
+            </Fields>
+            {!conflict &&
+              !row.deleted &&
+              row.value.kind === 'password' &&
+              view.heads.find((e) => e.id === row.id)?.previousVersion && (
+                <SavedPasswords key={row.id} view={view} current={row} writable={writable} />
+              )}
+            {row === rows.find((r) => !r.deleted && !r.redacted && !r.invalid) && (
+              <ItemOrganization view={view} row={row} open={organize} />
+            )}
+            {writable && !conflict && !row.deleted && passwordItem(row.value) && (
               <ManagePassword view={view} row={row} manage={manage} />
             )}
             <NativeDisclosure label={items.details}>
@@ -306,35 +334,49 @@ export function Details({
               <Value label={items.revision} value={row.id} />
               {m && <Value label={text.profile} value={m.actor} />}
             </NativeDisclosure>
-            {writable && !row.redacted && (!conflict || row.deleted) && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={pending || (occupied && (conflict || !row.deleted))}
-                  onClick={() =>
-                    run(() =>
-                      client.save(view.directory.id, [
-                        {
-                          item: row.item,
-                          parents: rows.map((e) => e.id),
-                          value: row.value,
-                          deleted: conflict || !row.deleted,
-                        },
-                      ]),
-                    )
-                  }
-                >
-                  {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
-                  {conflict ? items.deleteBoth : row.deleted ? items.restore : items.delete}
-                </Button>
-              </div>
-            )}
+            {writable &&
+              !(row.deleted && row.value.kind === 'passkey' && !conflict) &&
+              !row.redacted &&
+              (!conflict || row.deleted) && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() =>
+                      row.deleted && !conflict
+                        ? selectRestore({ mode: 'trash', source: row.id })
+                        : !conflict && (row.value.kind === 'login' || row.value.kind === 'passkey')
+                          ? selectRestore({ mode: 'discard', source: row.id })
+                          : run(() =>
+                              client.save(view.directory.id, [
+                                {
+                                  item: row.item,
+                                  parents: rows.map((e) => e.id),
+                                  value: row.value,
+                                  deleted: conflict || !row.deleted,
+                                },
+                              ]),
+                            )
+                    }
+                  >
+                    {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
+                    {conflict ? items.deleteBoth : row.deleted ? items.restore : items.delete}
+                  </Button>
+                </div>
+              )}
           </section>
         );
       })}
       <Failure message={error} />
-      {occupied && <p className="text-sm text-muted-foreground">{items.folderOccupied}</p>}
-      {owner && !occupied && (
+      {restore && (
+        <RestoreDialog
+          view={view}
+          request={restore}
+          close={() => selectRestore(undefined)}
+          done={() => selectRestore(undefined)}
+        />
+      )}
+      {owner && (
         <NativeDisclosure label={items.trash}>
           <Destroy view={view} kind="item" target={first.item} name={first.value.title} />
         </NativeDisclosure>

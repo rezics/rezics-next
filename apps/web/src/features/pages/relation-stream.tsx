@@ -13,10 +13,20 @@ import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigat
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList, isExactEdition } from './cover-list';
+import { useGameArcVisit } from '../catalogue/game-reader/reading/navigation';
+import { storyArcType } from '../catalogue/story-arc-profile';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';
 import { creditVisit } from '../catalogue/credit-inspection/model';
+import {
+  episodeMembershipProperty,
+  episodeType,
+  matchesScreenMembership,
+  screenMembershipPosition,
+  seasonType,
+  wholeScreenNumber,
+} from '../catalogue/screen-episode-membership';
 import {
   holderItems,
   pageRepresentation,
@@ -38,7 +48,7 @@ import {
   startRelationProgress,
   type RelationProgress,
 } from './relation-stream-progress';
-import { StreamHeading, type StreamHeadingLevel } from './view-heading';
+import { StreamHeading, useStreamHeadingLevel, type StreamHeadingLevel } from './view-heading';
 import { CreditList, CreditOrder, orderedCredits } from './credit-directory';
 import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow, type WorkCastNavigation } from '../catalogue/work-cast/view';
@@ -205,9 +215,44 @@ function failure(status: number | undefined, locale: string, retrySeconds?: numb
 
 export function relationStreamItems(section: Section, value: OverviewValue, limit = Number.POSITIVE_INFINITY) {
   if (!section.ok) return;
-  return section.read.kind === 'links'
-    ? holderItems(section.body, limit, value.locale, value.reader.spoilerLevel)
-    : statementItems(section, section.read.kind === 'relations' ? section.read.property : undefined, limit, value);
+  if (section.read.kind !== 'links')
+    return statementItems(section, section.read.kind === 'relations' ? section.read.property : undefined, limit, value);
+
+  const found = holderItems(section.body, limit, value.locale, value.reader.spoilerLevel);
+  if (
+    !found ||
+    value.readingView !== 'contents' ||
+    value.subjectType !== seasonType ||
+    !value.subject ||
+    section.read.id !== value.subject ||
+    section.read.property !== episodeMembershipProperty
+  )
+    return found;
+
+  const membership = value.relationDirections?.find(
+    (entry) => entry.direction === 'inverse' && entry.property === episodeMembershipProperty,
+  );
+  if (
+    membership?.state !== 'admitted' ||
+    membership.release !== value.releaseDigest ||
+    !membership.qualifiers.some((part) => part.id === 'schema:position' && part.datatype === 'string')
+  )
+    return found;
+
+  const options = { locale: value.locale as never };
+  for (const item of found.items) {
+    if (item.gated || item.summary?.type !== episodeType || !item.statement || !item.credit) continue;
+    const { statement } = item.credit;
+    if (!matchesScreenMembership(statement, item.statement, value.subject)) continue;
+    const position = screenMembershipPosition(statement);
+    if (position)
+      item.notes.push(
+        wholeScreenNumber.test(position)
+          ? m.screen_episode_reader_numbered({ kind: m.screen_episode_reader_episode({}, options), position }, options)
+          : position,
+      );
+  }
+  return found;
 }
 
 function windowItems(section: Section | undefined, value: OverviewValue): Item[] | undefined {
@@ -339,6 +384,7 @@ function StreamState({
   const queryClient = useQueryClient();
   const router = useRouter({ warn: false });
   const anchor = usePanelAnchor(node);
+  const inheritedHeadingLevel = useStreamHeadingLevel(node);
   const evidenceHref = useContext(RelationEvidenceLink);
   const relationHistory = useContext(RelationHistorySlot);
   type State = {
@@ -551,8 +597,21 @@ function StreamState({
   const base = value.subject
     ? subjectViewHref({ id: value.subject, label: value.subjectLabel ?? '' }, value.locale, currentView)
     : undefined;
+  const game = gameReaderEntry(value.subjectType ?? '');
+  const software = view === 'editions' && game;
+  const arcs =
+    game &&
+    view === 'contents' &&
+    value.readingView === 'contents' &&
+    visiblePage?.ok &&
+    visiblePage.read.kind === 'links' &&
+    visiblePage.read.property === 'wdt:P361' &&
+    items.length > 0 &&
+    items.every((item) => !item.gated && (item.summary?.type ?? item.type) === storyArcType);
   const relationHref = evidenceHref && value.currentHref ? evidenceHref(value.currentHref) : value.currentHref;
-  let returnTo = subjectVisitReturn(relationHref, value.locale);
+  // The Overview shortcut can enter on the add-on heading. Preserve the stream window
+  // before attaching the exact arc row in place of that fragment.
+  let returnTo = subjectVisitReturn(arcs ? relationHref?.split('#', 1)[0] : relationHref, value.locale);
   if (returnTo && pageCursor !== null && pageCursor !== currentCursor(section, routeHref)) {
     // In-place pagination changes the stream window without changing the browser address.
     const source = new URL(returnTo, 'https://rezics.invalid');
@@ -752,6 +811,8 @@ function StreamState({
     }
   }
 
+  const itemVisit = useGameArcVisit(arcs ? items : undefined, anchor, value, returnTo) ?? evidenceVisit;
+
   // Missing summaries do not prove that the source role is empty.
   const creditRows = view === 'credits' && visiblePage?.ok ? visiblePage.body[visiblePage.read.kind] : undefined;
   if (
@@ -783,16 +844,19 @@ function StreamState({
     visiblePage?.ok &&
     visiblePage.read.kind === 'relations' &&
     visiblePage.read.property === 'schema:contributor';
-  const software = view === 'editions' && gameReaderEntry(value.subjectType ?? '');
-  const sectionTitle = software ? m.subject_releases({}, options) : title;
+  const sectionTitle = software ? m.subject_releases({}, options) : arcs ? m.arc_reader_title({}, options) : title;
   const heading = (
     <StreamHeading
       level={headingLevel}
       node={node}
       id={`${anchor}-title`}
-      lang={software ? undefined : titleLang}
+      lang={software || arcs ? undefined : titleLang}
       className={
-        directory ? undefined : view === 'credits' ? 'text-base font-semibold' : 'text-2xl font-semibold tracking-tight'
+        directory
+          ? undefined
+          : view === 'credits' || arcs
+            ? 'text-base font-semibold'
+            : 'text-2xl font-semibold tracking-tight'
       }
     >
       {sectionTitle}
@@ -810,6 +874,7 @@ function StreamState({
       className={cn(
         'min-w-0 scroll-mt-32',
         directory ? '@container' : 'space-y-4',
+        arcs && '[&_a]:scroll-mt-32',
         view === 'credits' && !directory && 'border-t border-border py-4',
       )}
     >
@@ -875,6 +940,7 @@ function StreamState({
         />
       ) : items.length ? (
         <CoverList
+          headingLevel={view === 'relations' && (headingLevel ?? inheritedHeadingLevel) === 1 ? 2 : 3}
           openExactEditions={
             view === 'editions' &&
             visiblePage?.ok === true &&
@@ -883,10 +949,10 @@ function StreamState({
           }
           items={items}
           value={value}
-          label={title}
+          label={sectionTitle}
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
-          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+          {...(itemVisit ? { itemVisit } : {})}
         />
       ) : !visibleError ? (
         section.ok ? (

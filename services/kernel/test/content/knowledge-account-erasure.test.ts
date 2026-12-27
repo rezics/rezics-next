@@ -280,6 +280,20 @@ test('account disposition retains all selected revisions and media without priva
     const imagePath = `/v1/media/${mediaId}:authorizeDownload?${new URLSearchParams({ variant, ...knowledgeMediaQuery(mediaSource) })}`;
     expect((await call(null, 'GET', imagePath)).status).toBe(200);
 
+    const reportSubject = async (type: string) =>
+      (await command('/v1/subjects', { type, labels: { en: crypto.randomUUID() } }, 201)).subject.id;
+    const report = await command(`/v1/accounts/${accountId}/benchmarks`, {
+      kind: 'report',
+      subjectId: await reportSubject('rezics:Benchmark'),
+      visibility: 'public',
+      method: 'Test set 2',
+      metric: 'Accuracy',
+      unit: '%',
+      results: [{ releaseId: await reportSubject('rezics:AIModelRelease'), score: 85 }],
+    });
+    const reportPath = '/v1/benchmarks?view=reports&id=' + report.id;
+    expect((await call(null, 'GET', reportPath)).status).toBe(200);
+
     // Retention fixtures alter only the real native hold field, not disposition authority.
     await pool.query('UPDATE content.knowledge_document SET legal_hold=true WHERE route=$1 AND document_id=$2', [
       route,
@@ -290,11 +304,14 @@ test('account disposition retains all selected revisions and media without priva
       { version: 1, pool, auth: runtime.auth },
       { accountId, bearer: author.bearer },
     );
+    expect((await call(null, 'GET', reportPath)).status).toBe(404);
     let step = 0;
     const page = async (cursor: KnowledgeAccountErasureCursor | null, number: number) =>
       runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: accountId },
           partition: partitionOf(route),
           deadline: Date.now() + 120_000,
           authorization: {
@@ -309,7 +326,6 @@ test('account disposition retains all selected revisions and media without priva
             denied: () => new Error('Original immutable erasure obligation is missing'),
           },
           receipt: {
-            actorAccountId: accountId,
             kind: 'content.knowledge.account-disposition',
             key: `${accountId}:${number}`,
             digest: createHash('sha256')
@@ -369,6 +385,7 @@ test('account disposition retains all selected revisions and media without priva
     }
 
     expect((await page(null, step++)).value).toMatchObject({ next: null, found: 0 });
+    expect((await pool.query('SELECT id FROM content.benchmark_report WHERE id=$1', [report.id])).rowCount).toBe(0);
     expect((await page(null, 0)).value).toEqual(firstPage.value);
     expect(
       (

@@ -10,8 +10,10 @@ import {
   type BenchmarkDetail,
   type BenchmarkRun,
   type BenchmarkRanking,
-} from '@rezics/document/benchmarks';
+} from '@rezics/document/benchmark-tasks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { defaults, filterLabel, rankingRows, Rankings, type RankingOrder } from './rankings';
@@ -20,7 +22,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'rea
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-labels';
-import { Answer, Battle, conditions, Identity, originName, Remove } from './evidence';
+import { originName, Remove } from './evidence-controls';
+import { Answer, Battle, conditions, Identity } from './evidence';
 import { Participate } from './participate';
 import {
   columns,
@@ -35,13 +38,13 @@ import {
   prose,
   row,
   Select,
+  taskName,
   type Providers,
   type Send,
 } from './shared';
 
 type Actions = { detail: BenchmarkDetail; send: Send | null; locked: boolean };
 type Props = Actions & { labels: Labels };
-const taskName = (index: number) => m.benchmark_task({ n: String(index + 1) });
 
 function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { index: number }) {
   const task = detail.tasks[index]!;
@@ -50,15 +53,20 @@ function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { in
       <h2 className={heading}>{taskName(index)}</h2>
       {task.workId && (
         <p className={help}>
-          <SubjectLink labels={labels} id={task.workId} fallback={task.workId} /> · {m.exact_revision_id()}{' '}
-          {task.revision}
+          <SubjectLink labels={labels} id={task.workId} />
         </p>
       )}
       <p className={prose} dir="auto">
         {task.input}
       </p>
-      <NativeDisclosure label={m.creator_edition_details_digest()}>
-        <code>{task.digest}</code>
+      <NativeDisclosure label={task.revision ? m.statements_line_source_details() : m.creator_edition_details_digest()}>
+        {task.revision && (
+          <p>
+            {m.exact_revision_id()} <ResourceIdentifier label={m.exact_revision_id()} value={task.revision} full />
+          </p>
+        )}
+        {task.revision && <span>SHA-256 </span>}
+        <ResourceIdentifier label={m.creator_edition_details_digest()} value={task.digest} full />
       </NativeDisclosure>
     </section>
   );
@@ -123,6 +131,7 @@ function Rating({ detail, index, send, locked, signIn }: Actions & { index: numb
 
 type Answers = {
   pair: ReturnType<typeof usePairedPage>;
+  restart: ReactNode;
   choice: AnswerChoice | undefined;
   remember: (choice: AnswerChoice) => void;
 };
@@ -139,6 +148,7 @@ function Results({ rows, selected, ...props }: Props & Answers & { rows: Benchma
     groups.every((group) => group.some((run) => run.task === index)) ? [index] : [],
   );
   const [index, choose] = useState(props.choice?.task ?? tasks[0]);
+  if (pair?.state === 'restart') return props.restart;
   if (pair?.state === 'pending') return <p role="status">{m.candidate_loading()}</p>;
   if (pair?.state === 'failed')
     return (
@@ -174,8 +184,8 @@ function Results({ rows, selected, ...props }: Props & Answers & { rows: Benchma
           ...(index === undefined || !tasks.includes(index) ? { '': '—' } : {}),
           ...Object.fromEntries(tasks.map((id) => [id, taskName(id)])),
         }}
-        value={index !== undefined && tasks.includes(index) ? index : ''}
-        onChange={(e) => choose(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))}
+        value={index !== undefined && tasks.includes(index) ? String(index) : ''}
+        onValueChange={(value) => choose(value === '' ? undefined : Number(value))}
       />
       {index !== undefined && tasks.includes(index) ? (
         <>
@@ -211,7 +221,11 @@ function Compare({ groups, choice, remember, ...props }: Props & Answers & { gro
           ...(groups[1]
             ? []
             : [
-                props.labels.get(item.releaseId) ?? item.releaseId,
+                props.labels.get(item.releaseId) ??
+                  shortenIdentifier(
+                    item.releaseId,
+                    runs.map((run) => run.releaseId),
+                  ),
                 item.provider,
                 originName(item.origin),
                 conditions(item),
@@ -232,7 +246,7 @@ function Compare({ groups, choice, remember, ...props }: Props & Answers & { gro
               groups[0]!.filter((run) => run.id !== right),
               !first,
             )}
-            onChange={(e) => setLeft(e.currentTarget.value)}
+            onValueChange={setLeft}
           />
         )}
         {(other.length > 1 || (!groups[1] && other.length > 0) || (!!right && !second)) && (
@@ -240,7 +254,7 @@ function Compare({ groups, choice, remember, ...props }: Props & Answers & { gro
             label={'B · ' + m.board_compare_with()}
             value={second?.id ?? ''}
             options={choices(other, !groups[1] || !second)}
-            onChange={(e) => setRight(e.currentTarget.value)}
+            onValueChange={setRight}
           />
         )}
       </div>
@@ -293,6 +307,7 @@ export function Version({
   providers,
   releaseId,
   pager,
+  restart,
   selection,
   cursor,
   send,
@@ -306,6 +321,7 @@ export function Version({
   providers: Providers;
   releaseId: string | undefined;
   pager: ReactNode;
+  restart: ReactNode;
   selection: ReturnType<typeof useResultSelection>;
   cursor: string | undefined;
 }) {
@@ -333,7 +349,7 @@ export function Version({
   const [initial] = useState(
     target !== undefined
       ? 'tasks'
-      : arena && detail.battles.length
+      : arena && (detail.battles.length || pager)
         ? 'evidence'
         : detail.rankings.length
           ? 'rankings'
@@ -483,7 +499,7 @@ export function Version({
               <a className={link} href={href({ subjectId: detail.subjectId })}>
                 {m.benchmark_versions()}
               </a>
-              {send && detail.owned && <Remove id={detail.id} send={send} locked={locked} />}
+              {send && detail.owned && <Remove detail={detail} send={send} locked={locked} />}
             </div>
             {arena && (
               <p>
@@ -503,8 +519,7 @@ export function Version({
             )}
             {detail.rubric && detail.judge && (
               <NativeDisclosure label={m.benchmark_rubric()}>
-                <SubjectLink labels={labels} id={detail.judge.releaseId} fallback={detail.judge.releaseId} /> ·{' '}
-                {detail.judge.provider}
+                <SubjectLink labels={labels} id={detail.judge.releaseId} /> · {detail.judge.provider}
                 <p className={prose}>{detail.rubric}</p>
               </NativeDisclosure>
             )}
@@ -512,7 +527,7 @@ export function Version({
         </NativeDisclosure>
         {releaseId && (
           <div className={row}>
-            <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
+            <SubjectLink id={releaseId} labels={labels} />
             <a className={link} href={href({ id: detail.id })}>
               {m.benchmark_all_releases()}
             </a>
@@ -520,12 +535,30 @@ export function Version({
         )}
         {detail.jobs.length > 0 && (
           <NativeDisclosure label={m.benchmark_jobs() + ' · ' + detail.jobs.length}>
-            {detail.jobs.map((job) => (
-              <div className={row} key={job.id}>
-                {taskName(job.task)} · {job.state === 'pending' ? m.benchmark_pending() : m.orders_status_failed()}
-                {send && <Remove id={detail.id} entryId={job.id} send={send} locked={locked} />}
-              </div>
-            ))}
+            {detail.jobs.map((job) => {
+              const state = job.state === 'pending' ? m.benchmark_pending() : m.orders_status_failed();
+              const reference = shortenIdentifier(
+                job.id,
+                detail.jobs.map((other) => other.id),
+              );
+              const identity = (
+                <span>
+                  {state} · <bdi>{reference}</bdi>
+                </span>
+              );
+              return (
+                <div className={row} key={job.id}>
+                  <span>
+                    {taskName(job.task)} · {identity}
+                  </span>
+                  {send && (
+                    <Remove detail={detail} entry={job} send={send} locked={locked}>
+                      {identity}
+                    </Remove>
+                  )}
+                </div>
+              );
+            })}
           </NativeDisclosure>
         )}
       </header>
@@ -615,6 +648,7 @@ export function Version({
                 choice={answers.get(windowKey)}
                 remember={remember}
                 pair={pair}
+                restart={restart}
                 key={JSON.stringify([cursor, selected, filters, pair?.state, submitted])}
                 {...common}
                 rows={rows}
@@ -622,17 +656,17 @@ export function Version({
               />
             </div>
           )}
-          {pager}
+          {pair?.state !== 'restart' && pager}
         </TabsContent>
         <TabsContent value="tasks" keepMounted={visited.includes('tasks')} className="min-w-0">
           <div id={intent ? taskAnchor + '-' + intent : taskAnchor} className="grid min-w-0 gap-5 scroll-mt-24">
             {detail.tasks.length > 1 && (
               <Select
                 label={m.benchmark_tasks()}
-                value={task}
+                value={String(task)}
                 disabled={locked}
                 options={Object.fromEntries(detail.tasks.map((_, i) => [i, taskName(i)]))}
-                onChange={(e) => setTask(Number(e.currentTarget.value))}
+                onValueChange={(value) => setTask(Number(value))}
               />
             )}
             {instruction && (

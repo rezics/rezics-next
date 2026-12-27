@@ -430,7 +430,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
 
   // Hold a separate participant's locator open through the Content acknowledgement.
   await beginSemanticErasure(pool, person.accountId);
-  await runCommand(pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     const fence = await tx.query(
       'SELECT 1 FROM semantic.erasure_fence WHERE route=$1 AND account_id=$2 AND at IS NOT NULL FOR UPDATE',
       [route, person.accountId],

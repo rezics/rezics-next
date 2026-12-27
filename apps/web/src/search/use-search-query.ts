@@ -79,10 +79,13 @@ export function useSearchQuery(
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
   const actual = router?.state.location;
-  const bookFamilyRecovery = hasBookFamilyRecovery(params, routeOwner, locale);
+  // The filtered Book fast path skips suggestions. A correction request reuses exactly the same predicate.
+  const [spellingFor, setSpellingFor] = useState<string>();
+  const addressKey = actual?.publicHref ?? discoverySearchHref(locale, params, routeOwner);
+  const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(params, routeOwner, locale);
   const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
   const options = searchQueryOptions(locale, params, reader, queryKey, {
-    ...(routeOwner?.standalone && { deferBookFacets: true }),
+    ...(routeOwner?.standalone && { standalone: true, deferBookFacets: true }),
     ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
   });
   // Open the result page with a fresh read, including when Back restores its earlier address.
@@ -129,7 +132,13 @@ export function useSearchQuery(
       const target =
         next && !next.invalidInput
           ? JSON.stringify(
-              observerKey(locale, next, reader, routeOwner, hasBookFamilyRecovery(next, routeOwner, locale)),
+              observerKey(
+                locale,
+                next,
+                reader,
+                routeOwner,
+                spellingFor !== toLocation.publicHref && hasBookFamilyRecovery(next, routeOwner, locale),
+              ),
             )
           : null;
       if (target !== key) void client.cancelQueries({ queryKey, exact: true });
@@ -143,11 +152,17 @@ export function useSearchQuery(
     routeOwner?.cursorParam,
     routeOwner?.realmId,
     routeOwner?.standalone,
+    spellingFor,
     key,
   ]);
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
-      if (enabled && event.persisted) void query.refetch({ cancelRefetch: true });
+      if (
+        enabled &&
+        event.persisted &&
+        client.getQueryData<typeof query.data>(queryKey)?.recovery?.status !== 'collection-preparing'
+      )
+        void query.refetch({ cancelRefetch: true });
     };
     window.addEventListener('pageshow', restored);
     return () => window.removeEventListener('pageshow', restored);
@@ -158,7 +173,9 @@ export function useSearchQuery(
     const next = query.isSuccess && query.data.recovery?.status === 'ready' ? current : undefined;
     if (revealed !== next) setRevealed(next);
   }
-  const waiting = !currentWindow || (query.isFetching && revealed !== current);
+  // Keep the current preparation control mounted through a check, never a previous result.
+  const preparing = query.data?.recovery?.status === 'collection-preparing';
+  const waiting = !currentWindow || (query.isFetching && revealed !== current && !preparing);
   const [retrying, setRetrying] = useState<{ window: typeof current }>();
   useLoadingFeedback(enabled && matches && query.isFetching && (waiting || retrying?.window === current));
   const data = waiting
@@ -173,8 +190,14 @@ export function useSearchQuery(
   return {
     data,
     readerOwner: owner,
+    checkSpelling: bookFamilyRecovery && matches ? () => setSpellingFor(addressKey) : undefined,
     retry: () => {
       if (!enabled || !matches) return;
+      if (preparing) {
+        if (lifetime.current === current && address.isCurrent() && currentWindow)
+          void query.refetch({ cancelRefetch: false });
+        return;
+      }
       const retry = { window: current };
       setRetrying(retry);
       void query.refetch().finally(() => setRetrying((active) => (active === retry ? undefined : active)));

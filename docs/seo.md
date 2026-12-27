@@ -3,8 +3,6 @@
 How public pages are found, understood and shared. This document is the authority for URLs, indexing, metadata,
 structured data, sitemaps and HTTP status of public pages. Routing mechanics live in
 [apps/web](../apps/web/README.md#routing); subject page content lives in [subject pages](subject-pages.md).
-The [public discovery research](research/web-seo-design.md) supplies evidence for the adopted boundaries here;
-its checkout observations do not establish current native delivery.
 
 ## Principles
 
@@ -24,7 +22,7 @@ its checkout observations do not establish current native delivery.
 | Page          | Canonical path                                           | Notes                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Subject       | `/{locale}/subjects/{id}/{slug}`                         | `{slug}` comes from the subject's display label in that locale; a request with a missing or outdated slug redirects 301 to the current one. The id alone decides the page. |
-| Subject view  | `/{locale}/subjects/{id}/{slug}/{view}`                  | Views as in [subject pages](subject-pages.md#views).                                                                                                                       |
+| Subject view  | `/{locale}/subjects/{id}/{slug}/{view}`                  | Views as in [subject pages](catalogue/reading.md#views).                                                                                                                       |
 | Agent         | `/{locale}/@{handle}`                                    | A verified catalogue agent's subject URL redirects 301 here.                                                                                                               |
 | Board, thread | `/{locale}/boards/{id}`, `/{locale}/threads/{id}/{slug}` |                                                                                                                                                                            |
 | Realm         | `/{locale}/realms/{id}`, `/{locale}/realms/by-address/{address}` |                                                                                                                                                                            |
@@ -63,7 +61,7 @@ link on the general page.
 ## Agent discovery
 
 The home page links to `/llms.txt` as help. A comment in `/robots.txt` points to the same file using
-the configured public origin. The [guides](../apps/web/README.md#agent-guides) are public static
+the configured public origin. The [guides](../apps/web/docs/public-pages.md#agent-guides) are public static
 documents outside locale paths and sitemap populations. Their links use site-relative addresses.
 The guides describe supported operations. The live API catalogue and current viewer permissions
 determine which operations an agent can perform.
@@ -146,7 +144,7 @@ encoder uses the configured `PUBLIC_ORIGIN`. The renderer selects distinct Sourc
 faces by script and locale and reads CJK fonts through the Worker static assets binding. It bounds titles to 240
 code points and limits font inputs to six and 16 MiB. An SVG layout with embedded cover and glyph outlines may
 use up to 8 MiB. Both PNG export paths enforce a 4 MiB output limit and release raster allocations.
-[Sharing research](research/seo-sharing-posters-codex.md)
+[Sharing research](research/discovery/sharing-previews.md)
 
 ## Structured data
 
@@ -196,11 +194,11 @@ an undisclosed total. Publish a single list as the CollectionPage's `mainEntity`
 Keep disclosed titles, links and public curator notes at the original occurrence positions. Omit hidden
 occurrences and their notes, private reader state and occurrence IDs. Collection SSR owns its public read mode, filtered
 and unlisted head policy, and post-hydration curator state under
-[Collection presentation](collection-presentation.md) and [library and Collections](library-and-collections.md).
+[Collection presentation](library/collection-presentation.md) and [library and Collections](library/README.md).
 
 The 24 concrete profile mappings and the explicit `schema_org_type` annotation
-rule are authoritative in the [definitions README](../packages/definitions/README.md#schemaorg-subject-types), with
-[research evidence](research/catalogue-schema-org-mapping.md). The optional
+rule are authoritative in the [definitions README](../packages/definitions/docs/presentation.md#schemaorg-subject-types), with
+[research evidence](research/index/web-types.md). The optional
 `schemaOrgType` release field supplies a full Schema.org IRI. The web consumer
 resolves `@type` from `schemaOrgType`, then its existing `schema:` mapping, then
 `Thing`. Do not infer a class from a profile name, exact mapping, ancestor or
@@ -285,10 +283,9 @@ relay convergence and the next completed repair pass correct temporary omissions
 processing or rebuild time.
 
 Unknown, hidden, removed and unreadable ids remain indistinguishable 404s. A merged-source API response remains
-308, followed by the web's public 301. See the [publication research](research/subject-sitemap-publication.md) for
-evidence and [sitemap scale research](research/sitemaps-at-scale.md) for export constraints. The semantic feed
-source and default Web canonical projection are delivered; source registration and local typing do not establish
-the original native publication, lifecycle, growth or whole-feed acceptance.
+308, followed by the Web public 301. Use the [sitemap comparisons](research/discovery/sitemaps.md)
+to assess export constraints. Verify native publication, lifecycle, growth and whole-feed coverage
+independently of the default Web canonical URL.
 
 ## Status and change
 
@@ -369,7 +366,7 @@ live HTML disclosure. This policy does not purge public responses already held b
 | Join                                      | Owner and remaining boundary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Subject publication and eligible families | [Subject pages](subject-pages.md) and the [semantic publication design](../services/kernel/src/semantic/subject-pages-design.md) own positive public evidence, meaningful-change clocks and bounded repair. The canonical reader and family workers own view/profile families, sparse-language agreement and verified agent destinations. Registration or a proposed record is not native delivery.                                                                                                                                                                    |
-| Collection source and export              | [Collection source](collection-source.md), [dynamic Collections](dynamic-collections.md) and [Collection presentation](collection-presentation.md) own completed source generations, complete current dependency authorization and canonical export readiness. SSR consumes only delivered contracts; a public header or preview does not prove source completeness.                                                                                                                                                                                                   |
+| Collection source and export              | [Collection source](library/collection-source.md), [dynamic Collections](library/dynamic-collections.md) and [Collection presentation](library/collection-presentation.md) own completed source generations, complete current dependency authorization and canonical export readiness. SSR consumes only delivered contracts; a public header or preview does not prove source completeness.                                                                                                                                                                                                   |
 | Community families                        | Community owns each Realm's `canonicalDestination` with `kind: 'realm'`, the stable `realmId` and the current nullable `address`. One community feed enumerates Realm identities. Consumers retain native source ids, cursors and pages. Current head/newest-board clocks do not cover all shown changes; omit sitemap times until meaningful public-change coverage is supplied.                                                                                                                               |
 | Metadata projections                      | Subject/profile metadata workers own typed creator, identity, image and edition joins through actual public projections. The current public Subject page adapter and generated placeholder route are source-delivered; optional Subject head integration and native/cost/visual proof remain. Other missing projections retain the static fallback. No native fields or permissions are invented to fill a missing producer. Question-management reads parse generated Client DTOs at a local web contract; Kernel SQL and command modules stay off the browser graph. |
 | Withdrawal and restoration                | Web requires a current public render before mutable HTML/304 reuse; a source-owner fence that could safely skip it remains an outstanding binding. Mutable aliases resolve afresh. The daily offline exporter is discovery infrastructure, never live authorization.                                                                                                                                                                                                                                                                                                   |

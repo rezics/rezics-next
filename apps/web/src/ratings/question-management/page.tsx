@@ -1,3 +1,8 @@
+import { flushSync } from 'react-dom';
+import { grainLabel, meaningExcerpt } from '../question-presentation';
+import type { QuestionLabel } from '@rezics/client';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUp, ChevronRight, List, Plus } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -8,11 +13,11 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { DefinitionReview, DefinitionTextField, QuestionPublication, ScoreChoices } from './definition';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
-import type { BrowserObservationSnapshot } from '../../session/observation';
+import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import {
   executeQuestionManagementIntent,
   readQuestionManagementForViewer,
@@ -97,51 +102,22 @@ async function digest(value: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function grainLabel(grain: 'work' | 'release' | 'episode' | 'character') {
-  switch (grain) {
-    case 'work':
-      return m.home_question_work();
-    case 'release':
-      return m.home_question_release();
-    case 'episode':
-      return m.home_question_episode();
-    case 'character':
-      return m.home_question_character();
-  }
-}
-
 const newScale = { min: 0, max: 10, displayStep: 1 };
 
-function ScoreChoices({ scale }: { scale: QuestionDefinitionInput['scale'] }) {
-  const { min, max, displayStep } = scale;
-  const count = (max - min) / displayStep + 1;
-  const number = new Intl.NumberFormat(getLocale());
-  if (!Number.isSafeInteger(count) || count < 1 || count > 21) {
-    return m.rating_native_scale({
-      min: number.format(min),
-      max: number.format(max),
-      step: number.format(displayStep),
-    });
-  }
-  return (
-    <ol
-      aria-label={m.realm_question_management_units()}
-      className="flex w-fit max-w-full flex-wrap gap-y-1 rounded-md bg-muted p-1 text-sm font-medium tabular-nums"
-    >
-      {Array.from({ length: count }, (_, index) => (
-        <li className="min-w-7 px-1 py-0.5 text-center" key={index}>
-          {number.format(min + index * displayStep)}
-        </li>
-      ))}
-    </ol>
-  );
+function captionAuthor(author: NonNullable<QuestionLabel['author']>) {
+  if (author.state === 'deleted') return m.realm_question_author_deleted();
+  const name = author.displayName?.trim();
+  const handle = author.handle ? '@' + author.handle : null;
+  return name && handle && name !== handle ? name + ' ' + handle : name || handle || m.realm_question_author();
 }
 
 export function QuestionManagementInspection({
   question,
+  peers,
   onHeading,
 }: {
   question: ManagementQuestion;
+  peers?: readonly string[] | undefined;
   onHeading?: (node: HTMLHeadingElement | null) => void;
 }) {
   return (
@@ -169,6 +145,12 @@ export function QuestionManagementInspection({
           className="w-fit max-w-full scroll-mt-24 text-xl font-semibold leading-snug tracking-tight sm:text-2xl"
         >
           <bdi>{question.label}</bdi>
+          {peers && (
+            <>
+              {' '}
+              <ResourceIdentifier value={question.id} label={m.rating_population_source_question()} peers={peers} />
+            </>
+          )}
         </h2>
       </div>
       <dl className="space-y-4">
@@ -201,9 +183,7 @@ export function QuestionManagementInspection({
           ) : null}
           <p>{m.realm_question_management_caption_revision({ revision: String(question.labelRevision) })}</p>
           <p>{m.realm_question_management_lifecycle_revision({ revision: String(question.lifecycle.revision) })}</p>
-          <p className="select-all font-mono text-xs" dir="ltr">
-            {question.id}
-          </p>
+          <ResourceIdentifier full value={question.id} label={m.rating_population_source_question()} />
         </div>
       </details>
     </section>
@@ -380,7 +360,10 @@ export function QuestionManagementContent({
     }
   }, [captionOpen, captionReview]);
   useEffect(() => {
-    if (lifecycleConfirm) lifecycleHeading.current?.focus();
+    if (lifecycleConfirm) {
+      lifecycleHeading.current?.focus();
+      lifecycleHeading.current?.scrollIntoView?.({ block: 'start' });
+    }
     if (lifecycleConfirm === null && focusLifecycleTriggerOnReturn.current) {
       focusLifecycleTriggerOnReturn.current = false;
       lifecycleButton.current?.focus();
@@ -462,6 +445,36 @@ export function QuestionManagementContent({
   const history = observedHistory?.questionId === selectedId ? observedHistory : undefined;
   const historyLoading = historyPending || history?.state === 'loading';
   const historyBusy = historyLoading || navigationBusy || actionBusy;
+  const authors =
+    history?.state === 'ready' ? history.page.labels.flatMap((item) => (item.author ? [item.author] : [])) : [];
+  const authorPeers = identityPeers(
+    authors,
+    (author) => author.id,
+    (author) => [captionAuthor(author)],
+  );
+  // The selected definition can be retired or off this page. Its visible past captions still belong to that ID.
+  const selectedQuestion = page.selected?.question;
+  const visibleQuestions = [...page.directory.ratingQuestions];
+  if (selectedQuestion) {
+    visibleQuestions.push(selectedQuestion);
+    if (captionOpen && captionReview) visibleQuestions.push({ ...selectedQuestion, label: caption });
+    if (history?.state === 'ready') {
+      for (const item of history.page.labels)
+        if (item.questionId === selectedQuestion.id) visibleQuestions.push({ ...selectedQuestion, label: item.label });
+    }
+  }
+  const questionPeers = identityPeers(
+    visibleQuestions,
+    (question) => question.id,
+    (question) => [question.label, question.grain, question.scale.min, question.scale.max, question.scale.displayStep],
+  );
+  const selectedPeers = selectedId ? questionPeers.get(selectedId) : undefined;
+  const selectedMeaning =
+    selectedPeers && selectedQuestion ? (
+      <p className="text-sm text-muted-foreground wrap-anywhere" dir="auto">
+        {meaningExcerpt(selectedQuestion.meaning)}
+      </p>
+    ) : null;
   const backToDefinition = page.selected ? (
     <Button
       className="ui-control"
@@ -479,12 +492,14 @@ export function QuestionManagementContent({
       <header className="space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <GovernanceReturn realmId={page.realmId} section={canManage ? 'publishing' : undefined} />
-          <details className="min-w-0 text-xs text-muted-foreground">
-            <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
-              {m.realm_review_realm()}
-            </NativeDisclosureSummary>
-            <bdi className="block select-all font-mono">{page.realmId}</bdi>
-          </details>
+          {!createOpen && (
+            <details className="min-w-0 text-xs text-muted-foreground">
+              <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
+                {m.realm_review_realm()}
+              </NativeDisclosureSummary>
+              <ResourceIdentifier full value={page.realmId} label={m.realm_resource_label()} />
+            </details>
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -536,34 +551,8 @@ export function QuestionManagementContent({
             >
               {createReview ? m.realm_question_review_definition() : m.realm_question_create()}
             </h2>
-            {createReview ? (
-              <div className="space-y-4 border-y py-4">
-                <div className="space-y-1">
-                  <h3 className="text-xl font-semibold leading-snug sm:text-2xl">
-                    <bdi>{definition.label}</bdi>
-                  </h3>
-                  <p className="max-w-prose whitespace-pre-wrap leading-relaxed" dir="auto">
-                    {definition.meaning}
-                  </p>
-                </div>
-                <dl className="flex flex-wrap gap-x-10 gap-y-2">
-                  <div>
-                    <dt className="text-sm text-muted-foreground">{m.realm_question_grain()}</dt>
-                    <dd>{grainLabel(definition.grain)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-muted-foreground">{m.realm_question_management_units()}</dt>
-                    <dd className="mt-1">
-                      <ScoreChoices scale={definition.scale} />
-                    </dd>
-                  </div>
-                </dl>
-                {definition.scale.min === 0 ? (
-                  <p className="text-sm text-muted-foreground">{m.realm_question_management_zero()}</p>
-                ) : null}
-              </div>
-            ) : null}
-            <p className="max-w-prose text-sm leading-6">{m.realm_question_immutable_notice()}</p>
+            {createReview && <DefinitionReview definition={definition} />}
+            <QuestionPublication realmId={page.realmId} />
             {!createReview ? (
               <form
                 className="grid min-w-0 gap-4 sm:grid-cols-2"
@@ -572,35 +561,12 @@ export function QuestionManagementContent({
                   if (createValid && !actionBusy && !requireFreshInspection) setCreateReview(true);
                 }}
               >
-                <label className="space-y-1 sm:col-span-2">
-                  <span className="block text-sm font-medium">{m.realm_question_management_meaning()}</span>
-                  <Textarea
-                    required
-                    maxLength={4000}
-                    rows={4}
-                    className="w-full"
-                    value={definition.meaning}
-                    disabled={createState === 'uncertain' || requireFreshInspection}
-                    onChange={(event) => {
-                      const meaning = event.currentTarget.value;
-                      setDefinition((current) => ({ ...current, meaning }));
-                    }}
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="block text-sm font-medium">{m.home_question_label()}</span>
-                  <Input
-                    required
-                    maxLength={400}
-                    className="w-full"
-                    value={definition.label}
-                    disabled={createState === 'uncertain' || requireFreshInspection}
-                    onChange={(event) => {
-                      const label = event.currentTarget.value;
-                      setDefinition((current) => ({ ...current, label }));
-                    }}
-                  />
-                </label>
+                <DefinitionTextField
+                  field="label"
+                  value={definition.label}
+                  disabled={createState === 'uncertain' || requireFreshInspection}
+                  onChange={(label) => setDefinition((current) => ({ ...current, label }))}
+                />
                 <Field className="gap-1">
                   <FieldLabel htmlFor="question-management-grain">{m.realm_question_grain()}</FieldLabel>
                   <SharedSelect.Select
@@ -633,6 +599,14 @@ export function QuestionManagementContent({
                     </SharedSelect.SelectContent>
                   </SharedSelect.Select>
                 </Field>
+                <div className="sm:col-span-2">
+                  <DefinitionTextField
+                    field="meaning"
+                    value={definition.meaning}
+                    disabled={createState === 'uncertain' || requireFreshInspection}
+                    onChange={(meaning) => setDefinition((current) => ({ ...current, meaning }))}
+                  />
+                </div>
                 <fieldset
                   className="grid min-w-0 gap-3 sm:col-span-2 @min-[18rem]:grid-cols-3"
                   aria-describedby="question-scale-hint"
@@ -678,6 +652,7 @@ export function QuestionManagementContent({
                   ))}
                   <div className="space-y-2 @min-[18rem]:col-span-3" aria-live="polite">
                     {scaleValid && <ScoreChoices scale={definition.scale} />}
+                    <p className="text-sm">{m.realm_question_scale_direction()}</p>
                     <p
                       id="question-scale-hint"
                       className={scaleValid ? 'text-sm text-muted-foreground' : 'text-sm font-medium text-destructive'}
@@ -754,6 +729,7 @@ export function QuestionManagementContent({
           <div className="min-w-0 space-y-5">
             <QuestionManagementInspection
               question={page.selected.question}
+              peers={selectedPeers}
               onHeading={(node) => {
                 definitionHeading.current = node;
                 onSelectedHeading?.(node);
@@ -805,6 +781,17 @@ export function QuestionManagementContent({
                             <dt className="text-sm text-muted-foreground">{m.collection_review_before()}</dt>
                             <dd>
                               <bdi>{page.selected.question.label}</bdi>
+                              {selectedPeers && (
+                                <>
+                                  {' '}
+                                  <ResourceIdentifier
+                                    value={page.selected.question.id}
+                                    label={m.rating_population_source_question()}
+                                    peers={selectedPeers}
+                                  />
+                                </>
+                              )}
+                              {selectedMeaning}
                             </dd>
                           </div>
                           <div>
@@ -897,7 +884,18 @@ export function QuestionManagementContent({
                       >
                         {lifecycleConfirm === 'retire' ? m.realm_question_retire() : m.realm_question_restore()} ·{' '}
                         <bdi>{page.selected.question.label}</bdi>
+                        {selectedPeers && (
+                          <>
+                            {' '}
+                            <ResourceIdentifier
+                              value={page.selected.question.id}
+                              label={m.rating_population_source_question()}
+                              peers={selectedPeers}
+                            />
+                          </>
+                        )}
                       </h2>
+                      {selectedMeaning}
                       <p>
                         {lifecycleConfirm === 'retire'
                           ? m.realm_question_confirm_retire_text()
@@ -963,10 +961,21 @@ export function QuestionManagementContent({
                   ref={onHistoryHeading}
                   tabIndex={-1}
                   id="realm-question-history-heading"
+                  aria-describedby={selectedPeers ? 'realm-question-history-owner' : undefined}
                   className="scroll-mt-20 text-lg font-semibold"
                 >
                   {m.realm_question_caption_history()}
                 </h2>
+                {selectedPeers && (
+                  <p id="realm-question-history-owner" className="text-sm font-medium wrap-anywhere">
+                    <bdi>{page.selected.question.label}</bdi>{' '}
+                    <ResourceIdentifier
+                      value={page.selected.question.id}
+                      label={m.rating_population_source_question()}
+                      peers={selectedPeers}
+                    />
+                  </p>
+                )}
                 {historyLoading ? <p role="status">{m.home_questions_loading()}</p> : null}
                 {history?.state === 'ready' ? (
                   <>
@@ -999,13 +1008,23 @@ export function QuestionManagementContent({
                                 m.realm_question_time_unrecorded()
                               )}
                               {' · '}
-                              {item.author
-                                ? item.author.state === 'deleted'
-                                  ? m.realm_question_author_deleted()
-                                  : m.realm_question_author()
-                                : m.realm_question_author_unavailable()}
                               {item.author ? (
-                                <bdi className="ms-1 select-all font-mono text-xs">{item.author.id}</bdi>
+                                <bdi>{captionAuthor(item.author)}</bdi>
+                              ) : (
+                                m.realm_question_author_unavailable()
+                              )}
+                              {item.author &&
+                              (item.author.state === 'deleted' ||
+                                (!item.author.handle && !item.author.displayName?.trim()) ||
+                                authorPeers.has(item.author.id)) ? (
+                                <>
+                                  {' '}
+                                  <ResourceIdentifier
+                                    label={m.realm_question_author()}
+                                    value={item.author.id}
+                                    peers={authorPeers.get(item.author.id)}
+                                  />
+                                </>
                               ) : null}
                             </p>
                           </li>
@@ -1098,9 +1117,21 @@ export function QuestionManagementContent({
                   >
                     <span className="min-w-0 space-y-1">
                       <bdi className="block text-base font-medium">{question.label}</bdi>
-                      <span className="block text-sm font-normal text-muted-foreground tabular-nums">
-                        {grainLabel(question.grain)} · {question.scale.min}–{question.scale.max} ·{' '}
-                        {m.realm_question_management_display_step({ step: String(question.scale.displayStep) })}
+                      {questionPeers.has(question.id) && question.meaning !== question.label && (
+                        <bdi className="block text-sm font-normal leading-snug wrap-anywhere">
+                          {meaningExcerpt(question.meaning)}
+                        </bdi>
+                      )}
+                      <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-normal text-muted-foreground tabular-nums">
+                        <span>
+                          {grainLabel(question.grain)} · {question.scale.min}–{question.scale.max} ·{' '}
+                          {m.realm_question_management_display_step({ step: String(question.scale.displayStep) })}
+                        </span>
+                        {questionPeers.has(question.id) && (
+                          <code dir="ltr" className="min-w-0 text-xs wrap-anywhere">
+                            {shortenIdentifier(question.id, questionPeers.get(question.id))}
+                          </code>
+                        )}
                       </span>
                     </span>
                     <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
@@ -1147,6 +1178,7 @@ export function QuestionManagementPage({
   focusTicket,
   isFocusTicketCurrent,
   consumeFocusTicket,
+  consumeCreationFocus,
   captureFocusEpoch,
   acknowledgeFocus,
 }: {
@@ -1154,7 +1186,10 @@ export function QuestionManagementPage({
   windows?: QuestionManagementWindows;
   address: PageAddress | null;
   locale: string;
-  navigate: (search: { selectedQuestionId?: string; cursor?: string }) => void | Promise<unknown>;
+  navigate: (
+    search: { selectedQuestionId?: string; cursor?: string },
+    createdFocusEpoch?: number,
+  ) => void | Promise<unknown>;
   onSelectQuestion: (questionId: string) => void;
   sessionObservation: BrowserObservationSnapshot;
   isSessionObservationCurrent: () => boolean;
@@ -1163,6 +1198,7 @@ export function QuestionManagementPage({
   focusTicket: QuestionManagementFocusTicket | null;
   isFocusTicketCurrent: (ticket: QuestionManagementFocusTicket) => boolean;
   consumeFocusTicket: (ticket: QuestionManagementFocusTicket) => boolean;
+  consumeCreationFocus?: () => boolean;
   captureFocusEpoch: () => number;
   acknowledgeFocus: (questionId: string | null, focusEpoch: number, afterRead: number) => void;
 }) {
@@ -1204,6 +1240,7 @@ export function QuestionManagementPage({
   const generation = useRef(0);
   const admittedReadGeneration = useRef(0);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
+  const readRecovery = useRef<HTMLButtonElement>(null);
   const commandControllers = useRef(new Map<QuestionManagementAction, AbortController>());
   const visitRef = useRef<QuestionVisitLease | null>(null);
   let visit = visitRef.current;
@@ -1390,6 +1427,21 @@ export function QuestionManagementPage({
       candidate.controllers.delete(controller);
     };
   }, [address?.selectedQuestionId, address?.cursor, initial, locale, owner, retry, sessionCurrent]);
+
+  useEffect(() => {
+    if (
+      busy ||
+      retry !== 0 ||
+      sessionCurrent === null ||
+      (!read && initial.state !== 'unavailable') ||
+      !isVisitCurrent(owner) ||
+      !consumeCreationFocus?.()
+    )
+      return;
+    if (read?.state === 'ready' && read.page.selected?.question.id !== address?.selectedQuestionId) return;
+    const target = read?.state === 'ready' ? selectedHeading.current : readRecovery.current;
+    if (target?.isConnected) target.focus();
+  }, [address, busy, consumeCreationFocus, initial, owner, read, retry, sessionCurrent]);
 
   useEffect(() => {
     if (
@@ -1591,14 +1643,20 @@ export function QuestionManagementPage({
     candidate.controllers.delete(controller);
 
     if (result.kind === 'acknowledged') {
-      removeIntent(action);
-      setActionState(action, 'idle');
-      setPostAcknowledgementRead(true);
+      const finish = () => {
+        removeIntent(action);
+        setActionState(action, 'idle');
+        setPostAcknowledgementRead(true);
+      };
       windows.history = new QuestionWindow(null);
       if (action === 'create' && result.questionId) {
-        acknowledgeFocus(result.questionId, focusEpoch, 1);
-        navigate({ selectedQuestionId: result.questionId });
+        // The router consults the mounted departure guard before navigation starts.
+        // Commit this acknowledged review first so it cannot block its own selection.
+        flushSync(finish);
+        if (generation.current !== readGeneration || !isVisitCurrent(candidate)) return;
+        navigate({ selectedQuestionId: result.questionId }, retryOriginal ? undefined : focusEpoch);
       } else {
+        finish();
         acknowledgeFocus(address.selectedQuestionId, focusEpoch, generation.current + 1);
         setRetry((value) => value + 1);
       }
@@ -1708,7 +1766,12 @@ export function QuestionManagementPage({
         <GovernanceLoading />
       </QuestionManagementNotice>
     );
-  if (!isVisitAdmitted())
+  if (
+    !isVisitAdmitted() ||
+    (initial.viewer !== null && initial.viewer !== session.subject) ||
+    (sessionCurrent === false && initial.state !== 'unavailable') ||
+    read?.state === 'retired'
+  )
     return <QuestionManagementNotice realmId={initial.realmId} message={m.rw_governance_ratings_stale()} />;
   const keepDuringRequiredInspection = requiresFreshInspection && read?.state === 'ready';
   if (sessionCurrent === null || (busy && !keepDuringRequiredInspection) || (initial.state === 'preparing' && !read))
@@ -1717,8 +1780,6 @@ export function QuestionManagementPage({
         <GovernanceLoading />
       </QuestionManagementNotice>
     );
-  if (sessionCurrent === false || read?.state === 'retired')
-    return <QuestionManagementNotice realmId={initial.realmId} message={m.rw_governance_ratings_stale()} />;
   if (initial.state === 'unavailable' || !read || read.state !== 'ready') {
     const staleCursor = read?.state === 'stale-cursor';
     const denied = read?.state === 'denied';
@@ -1730,15 +1791,25 @@ export function QuestionManagementPage({
         }
       >
         {staleCursor ? (
-          <Button className="ui-control" type="button" variant="outline" onClick={restart}>
+          <Button ref={readRecovery} className="ui-control" type="button" variant="outline" onClick={restart}>
             {m.home_questions_restart_action()}
           </Button>
         ) : (
           <Button
+            ref={readRecovery}
             className="ui-control"
             type="button"
             variant="outline"
-            onClick={() => isVisitCurrent() && setRetry((value) => value + 1)}
+            onClick={() => {
+              if (!isVisitCurrent()) return;
+              if (initial.state === 'unavailable') {
+                // No visit was prepared. Reopen this address instead of retrying a bound read.
+                void navigate({
+                  ...(address.selectedQuestionId && { selectedQuestionId: address.selectedQuestionId }),
+                  ...(address.cursor && { cursor: address.cursor }),
+                });
+              } else setRetry((value) => value + 1);
+            }}
           >
             {m.home_questions_retry()}
           </Button>

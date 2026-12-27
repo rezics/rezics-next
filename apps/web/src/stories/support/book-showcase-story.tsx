@@ -2,7 +2,17 @@ import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { bookShelfState } from './book-shelf';
-import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
+import {
+  atlasEditions,
+  book,
+  bookEditions,
+  bookId,
+  bookRealm,
+  bookSeries,
+  bookSummary,
+} from '../../kernel/fixtures/book-showcase';
+import { prepareAtlasEditions } from '../../kernel/fake/book-catalogue-stress';
+import { prepareFirstChapterSave } from '../../kernel/fake/library-checkpoint-story';
 import { prepareReplyVisit } from './linked-replies';
 import {
   bookDiscussionIds,
@@ -24,6 +34,15 @@ type Context = { canvasElement: HTMLElement };
 
 export function prepareBookVisit(state: BookScenario, member: boolean) {
   const release = prepareBookShowcase(state);
+  if (state === 'edition-reading' || state === 'edition-coverage') {
+    const closeEditions = prepareAtlasEditions(state === 'edition-coverage');
+    const dispose = prepareFirstChapterSave(...atlasEditions.map(({ id }) => id));
+    return () => {
+      dispose();
+      closeEditions();
+      release();
+    };
+  }
   if (!member || state !== 'rich') return release;
   const { id, handle, displayName } = accounts.accounts[0]!;
   const releaseReplies = prepareReplyVisit({ id, handle, displayName, avatar: null }, bookDiscussionIds);
@@ -40,26 +59,39 @@ export function BookStory({
   subject = 'book',
   realm = false,
   reviewQuery,
+  ratingQuestionId,
+  relatedCursor,
+  fragment = '',
 }: {
   state?: BookScenario;
   view?: View;
   member?: boolean;
-  subject?: 'book' | 'edition' | 'series';
+  subject?: 'book' | 'edition' | 'serial' | 'series';
   realm?: boolean;
   reviewQuery?: string;
+  ratingQuestionId?: string;
+  relatedCursor?: string;
+  fragment?: string;
 }) {
   const locale = getLocale();
   const prepareFixture = useCallback(() => prepareBookVisit(state, member && !realm), [state, member, realm]);
-  const identity =
-    subject === 'edition'
-      ? { id: bookEditions[2]!.id, label: bookEditions[2]!.labels.en! }
-      : subject === 'series'
-        ? bookSeries
-        : bookStorySubject(state);
-  const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
+  const id =
+    subject === 'serial'
+      ? atlasEditions[0].id
+      : subject === 'edition'
+        ? bookEditions[2]!.id
+        : subject === 'series'
+          ? bookSeries.id
+          : bookStorySubject(state).id;
+  const localized = { id, label: bookSummary(id, locale).label.value };
   const search = new URLSearchParams();
   if (realm) search.set('realm', bookRealm);
+  if (view === 'relations' && relatedCursor) {
+    search.set('node', 'related-works');
+    search.set('cursor', relatedCursor);
+  }
   if (view === 'reviews' && reviewQuery) search.set('q', reviewQuery);
+  if (view === 'reviews' && ratingQuestionId) search.set('ratingQuestionId', ratingQuestionId);
   const page = (
     <PageStory
       previewNewTabs
@@ -67,7 +99,7 @@ export function BookStory({
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
-      path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
+      path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}${fragment}`}
       audienceFixture={state === 'rich' && !realm ? 'book' : undefined}
       ratingsFixture={
         state === 'sparse' || state === 'short'
@@ -111,7 +143,7 @@ export async function atView(context: Context, view: View | 'classification') {
           view === 'classification'
             ? '[data-slot="subject-concept-tags"]'
             : view === 'relations'
-              ? '[data-slot="relation-stream"]'
+              ? '[data-slot="book-related-works"][id^="detail-relations-"], [data-slot="relation-stream"]'
               : '[data-slot="book-contents-formats"], [data-slot="hosted-subject-contents"]',
         ),
       ).toBeVisible();

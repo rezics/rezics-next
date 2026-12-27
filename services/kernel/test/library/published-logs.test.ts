@@ -1,3 +1,4 @@
+import { storedProfilePin } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -76,6 +77,7 @@ async function writeSession(): Promise<ProgressSession> {
         total: null,
       },
       { transactionId: newId(route), time: startedAt },
+      storedProfilePin,
     ),
   );
 }

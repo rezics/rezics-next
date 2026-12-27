@@ -1,34 +1,23 @@
 import { randomInt } from 'node:crypto';
-import type { BenchmarkCommand } from '@rezics/document/benchmarks';
-import { canRunBenchmarks, listBenchmarkProviders } from '../../benchmarks/provider.ts';
-import {
-  preflightCommandReceipt,
-  principalCommandIdentity,
-  runCommand,
-  type CommandAuthorization,
-  type CommandTransaction,
-} from '../../command/command.ts';
-import { requestDigest } from '../../command/request.ts';
+import type { BenchmarkTaskCommand } from '@rezics/document/benchmark-tasks';
+import { benchmarkOptions } from '../../benchmarks/availability.ts';
+import type { CommandTransaction } from '../../command/command.ts';
 import { jsonParameter } from '../../database/json.ts';
 import type { AccountActor } from '../../request/access.ts';
-import { partitionOf, routeOf } from '../../route/route.ts';
+import { routeOf } from '../../route/route.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
-import { lockKnowledgeRevisionAccounts, readAccount } from '../access-port.ts';
+import { readAccount } from '../access-port.ts';
 import { ContentForbiddenError, RevisionPreconditionError } from '../commands.ts';
-import { accountUpdateAuthorization } from '../knowledge-commands.ts';
-import {
-  KnowledgeNotFoundError,
-  type KnowledgeCommandContext,
-  type KnowledgeDependencies,
-} from '../knowledge-model.ts';
-import { verify, visibleSet } from './disclosure.ts';
+import { benchmarkChange, requireChange } from '../benchmark-shared/change.ts';
+import { visibleSet } from '../benchmark-shared/disclosure.ts';
+import { invalid, missing, query } from '../benchmark-shared/model.ts';
+import type { KnowledgeCommandContext, KnowledgeDependencies } from '../knowledge-model.ts';
+import { verify } from './disclosure.ts';
 import {
   choices,
   compact,
   evaluate,
-  invalid,
   pair,
-  query,
   reversed,
   supplied,
   swap,
@@ -48,13 +37,7 @@ import respond from './respond.sql';
 import capacity from './capacity.sql';
 import addEntry from './add-entry.sql';
 
-type Change = Exclude<BenchmarkCommand, { kind: 'publish' | 'match' }>;
-function missing(): never {
-  throw new KnowledgeNotFoundError();
-}
-function requireChange(result: { rowCount: number | null }) {
-  if (result.rowCount !== 1) throw new RevisionPreconditionError();
-}
+type Change = Exclude<BenchmarkTaskCommand, { kind: 'publish' | 'match' }>;
 
 async function amend(tx: CommandTransaction, v: Version, author: string, c: Change) {
   const { id, route, info } = v;
@@ -97,10 +80,10 @@ async function amend(tx: CommandTransaction, v: Version, author: string, c: Chan
   if (usage.rows[0]!.used >= 1024) throw new RevisionPreconditionError();
   const fields = { version: id, id: Bun.randomUUIDv7(), author, task: c.task };
   if (c.kind === 'run') {
-    if (!canRunBenchmarks(author)) throw new ContentForbiddenError();
+    const providers = benchmarkOptions(author);
+    if (!providers) throw new ContentForbiddenError();
     if (info.mode === 'reported' || (info.mode === 'arena') !== !!c.opponent) invalid();
     if (c.opponent) verifyPair(c.target, c.opponent);
-    const providers = listBenchmarkProviders();
     for (const model of [c.target, c.opponent, info.judge]) {
       if (
         model &&
@@ -138,29 +121,19 @@ async function amend(tx: CommandTransaction, v: Version, author: string, c: Chan
   });
 }
 
-export async function changeBenchmark(
+export async function changeBenchmarkTask(
   deps: KnowledgeDependencies,
   actor: AccountActor,
   account: string,
-  command: BenchmarkCommand,
+  command: BenchmarkTaskCommand,
   context: KnowledgeCommandContext,
 ) {
-  const base = await accountUpdateAuthorization(deps, actor, account, context);
+  const change = await benchmarkChange(deps, actor, account, command, context);
   if ((command.kind === 'run' || command.kind === 'match') && actor.requestedBy !== null)
     throw new ContentForbiddenError();
   const { deadline } = context;
-  const kind = 'content.benchmark.' + command.kind;
-  const identity = {
-    ...principalCommandIdentity(actor),
-    deadline,
-    receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { account, command }) },
-  };
   if (command.kind === 'withdraw') {
-    const replay = await preflightCommandReceipt<{ id: string }>(deps.pool, {
-      ...identity,
-      partition: partitionOf(routeOf(account)!),
-      authorization: base,
-    });
+    const replay = await change.replay();
     if (replay) return replay;
   }
   const selected =
@@ -173,14 +146,14 @@ export async function changeBenchmark(
         );
   if (command.kind !== 'publish' && !selected) missing();
   const owner = selected?.owner_id ?? account;
-  const route = routeOf(owner) ?? missing();
   const id = selected?.id ?? Bun.randomUUIDv7();
   if (command.kind === 'publish') validateVersion(command);
   let match: Run | undefined;
   if (command.kind === 'match') {
-    if (!canRunBenchmarks(account)) throw new ContentForbiddenError();
+    const providers = benchmarkOptions(account);
+    if (!providers) throw new ContentForbiddenError();
     if (selected?.info.mode !== 'arena') invalid();
-    const candidates = listBenchmarkProviders().filter((p) => p.outputType === selected.info.outputType);
+    const candidates = providers.filter((p) => p.outputType === selected.info.outputType);
     const available = await visibleSet(
       deps,
       candidates.map((p) => p.releaseId),
@@ -218,28 +191,20 @@ export async function changeBenchmark(
     if (!row) missing();
     releases.push(row.release_id, row.opponent_id);
   }
-  const authorization: CommandAuthorization = {
-    ...base,
-    async prepare(attempt) {
+  return change.commit(owner, id, {
+    async prepare() {
       if (command.kind === 'publish') await verify(deps, command, command.tasks, [], deadline);
       else if (command.kind !== 'withdraw' && command.kind !== 'retract')
         await verify(deps, selected!.info, selected!.tasks, releases, deadline);
-      return base.prepare!(attempt);
     },
-    async authorize(tx, attempt, evidence) {
-      if ((await lockKnowledgeRevisionAccounts(tx, account, owner, route)) !== 'active') missing();
+    async authorize(tx) {
       if (command.kind === 'rate' || command.kind === 'vote') {
         const reader = await readAccount(tx, routeOf(account)!, account);
         if (actor.requestedBy !== null || !reader || reader.operatorAccountId !== null || reader.kind !== 'actor')
           throw new ContentForbiddenError();
       }
-      return base.authorize(tx, attempt, evidence);
     },
-  };
-  return runCommand<{ id: string }>(
-    deps.pool,
-    { ...identity, partition: partitionOf(route), authorization },
-    async (tx) => {
+    async write(tx, route) {
       if (command.kind === 'publish') {
         const { kind, permissionConfirmed, tasks, ...info } = command;
         requireChange(
@@ -255,7 +220,6 @@ export async function changeBenchmark(
           }),
         );
       } else await amend(tx, selected!, account, command.kind === 'match' ? match! : command);
-      return { events: [{ type: 'com.rezics.content.benchmark.changed.v1', subject: id, data: {} }], value: { id } };
     },
-  );
+  });
 }

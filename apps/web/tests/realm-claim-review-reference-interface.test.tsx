@@ -68,15 +68,10 @@ test('Realm claim review prioritizes the human request and preserves visible app
       await tick();
     });
   }
-  function identity(region: ParentNode, value = reviewRequest.claimantAccountId) {
-    if ((region as Element).matches('li, article[aria-labelledby$="-receipt"]')) value = shortenIdentifier(value);
-    const found = [...region.querySelectorAll('dd')].find(
-      (node) => node.querySelector('[dir="ltr"]')?.textContent === value,
-    );
-    expect(found).toBeDefined();
-    expect(found!.previousElementSibling?.textContent).toBe(m.realm_review_claimant());
-    expect(found!.closest('details')).toBeNull();
-    expect(found!.querySelector('[dir="ltr"]')?.textContent).toBe(value);
+  function identity(region: ParentNode) {
+    expect((region as Element).textContent).toContain(reviewRequest.claimant!.label);
+    expect((region as Element).textContent).toContain('@river');
+    expect((region as Element).textContent).not.toContain(reviewRequest.claimantAccountId);
   }
   async function references(region: ParentNode, requestId = reviewRequest.requestId) {
     const details = await openResourceDetails(region as Element, m.community_management_details_claim_summary());
@@ -87,6 +82,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       const field = [...details!.querySelectorAll('dt')].find((node) => node.textContent === label);
       expect(field?.nextElementSibling?.querySelector('[dir="ltr"]')?.textContent).toBe(value);
     }
+    expect(details.textContent).toContain(reviewRequest.claimantAccountId);
     const content = details.cloneNode(true) as HTMLElement;
     await closeResourceDetails(details);
     return content;
@@ -166,7 +162,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
         expect(description.every((element) => row.contains(element))).toBe(true);
         expect(description[0]?.textContent).toContain(reviewRequest.claimant!.label);
         expect(description[0]?.textContent).toContain('@river');
-        expect(description[1]?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
+        expect(description[1]?.querySelector('time')?.dateTime).toBe(reviewRequest.requestedAt);
         opener.focus();
         expect(window.document.activeElement).toBe(button(m.realm_review_review()));
         await click(m.realm_review_review());
@@ -205,7 +201,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       adapter: { read: () => delayedReview.promise, approve: reviewExample('success').adapter.approve },
     });
     await click(m.realm_review_review());
-    expect(host.querySelector('li')?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
+    identity(host.querySelector('li')!);
     const movedFocus = host.querySelector('h2')!;
     movedFocus.focus();
     await act(async () => {
@@ -254,8 +250,8 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(nextReads).toEqual([{ realmId: reviewRequest.realmId, cursor }]);
     const rows = [...host.querySelectorAll('li')];
     expect(rows).toHaveLength(2);
-    identity(rows[0]!, second.claimantAccountId);
-    identity(rows[1]!);
+    expect(rows[0]!.textContent).toContain(shortenIdentifier(second.claimantAccountId));
+    expect(rows[1]!.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
     expect(host.textContent).not.toContain(m.realm_review_next());
 
     for (const kind of ['invalid-cursor', 'stale-cursor'] as const) {
@@ -266,7 +262,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       expect(host.textContent).not.toContain(m.realm_review_retry_page());
       expect(host.textContent).not.toContain(m.realm_review_empty());
       await click(m.realm_review_restart());
-      expect(host.querySelector('li')?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
+      identity(host.querySelector('li')!);
     }
     const failedCursor = 'expired.signed.cursor';
     const recoveryReads: unknown[] = [];
@@ -399,24 +395,42 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(window.document.activeElement?.textContent).toContain(m.realm_review_denied());
     noIdentity();
 
-    let receiptReads = 0;
-    const approved = reviewExample('success');
+    const firstReadback = deferred<RealmClaimReviewRead>();
+    const approved = observed('success');
+    const exact = { realmId: reviewRequest.realmId, inspectRequestId: reviewRequest.requestId };
     await mount({
       initial: pendingReview,
       adapter: {
-        read: async () => (++receiptReads === 1 ? inspection : receiptReads === 2 ? { kind: 'unavailable' } : empty),
+        read: async (input) => {
+          if (approved.reads.length !== 1) return approved.adapter.read(input);
+          approved.reads.push(input);
+          return firstReadback.promise;
+        },
         approve: approved.adapter.approve,
       },
     });
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
+    const accepted = host.querySelector('article[aria-labelledby$="-receipt"]')!;
+    expect(accepted.textContent).toContain(m.realm_review_refreshing_queue());
+    expect(accepted.textContent).not.toContain(m.realm_review_refresh_after_approval());
+    expect(approved.reads).toEqual([exact, exact]);
+    await act(async () => {
+      firstReadback.resolve({ kind: 'unavailable' });
+      await tick();
+    });
     expect(host.textContent).toContain(m.realm_review_refresh_after_approval());
     expect(host.querySelector('[role="status"][aria-labelledby$="-receipt"]') === window.document.activeElement).toBe(
       true,
     );
-    identity(host.querySelector('article[aria-labelledby$="-receipt"]')!);
+    identity(accepted);
+    for (const value of [reviewRequest.realmId, reviewRequest.requestId]) {
+      expect(accepted.textContent).toContain(shortenIdentifier(value));
+      expect(accepted.textContent).not.toContain(value);
+    }
     await click(m.realm_review_refresh());
-    expect(receiptReads).toBe(3);
+    expect(approved.reads).toEqual([exact, exact, exact]);
+    expect(approved.approvals).toHaveLength(1);
     expect(window.document.activeElement?.getAttribute('role')).toBe('status');
     expect(host.textContent).toContain(m.realm_review_success());
     identity(host.querySelector('article[aria-labelledby$="-receipt"]')!);

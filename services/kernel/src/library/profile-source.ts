@@ -21,7 +21,7 @@ import { readSubjectReference, readSubjectReferenceVersion } from '../semantic/r
 import { identityEpochStore } from '../semantic/identity-adapters/index.ts';
 import type { SubjectComponent } from '../semantic/subject.ts';
 import { selectLibraryProfile, type LibraryProfileDescriptor, type LibraryProfilePin } from './profile.ts';
-import { resolveSubject } from './subject-anchor.ts';
+import { resolveSubject, SubjectIdentityUnavailableError } from './subject-anchor.ts';
 import { currentCommandWorkAssociation } from '../command/work-context.ts';
 
 export type LibraryProfileSourceDependencies = {
@@ -36,7 +36,7 @@ export type LibraryProfileAnchor = Source & { acceptingType: string; identityEpo
 export type LibraryProfileSource =
   | (Source & {
       kind: 'supported';
-      pin: Extract<LibraryProfilePin, { provenance: 'profile' }>;
+      pin: LibraryProfilePin;
       profile: LibraryProfileDescriptor;
     })
   | (Source & { kind: 'unsupported'; acceptingType: string })
@@ -114,6 +114,12 @@ export async function readLibraryProfileAnchor(
   return (await readLibraryProfileAnchorObservation(deps, subjectId))?.anchor ?? null;
 }
 
+async function readProfileMapping(pool: Pool, subjectId: string) {
+  const mapping = await identityEpochStore().readMapping(pool, subjectId);
+  if (mapping.state === 'unavailable') throw new SubjectIdentityUnavailableError(mapping.reason);
+  return mapping;
+}
+
 export async function readLibraryProfileAnchorObservation(deps: LibraryProfileSourceDependencies, subjectId: string) {
   const { pool, access, actor, at, deadline } = deps;
   return withRequestDeadline(deadline, async () => {
@@ -152,7 +158,7 @@ export async function readLibraryProfileAnchorObservation(deps: LibraryProfileSo
       )
         return null;
     }
-    const before = await identityEpochStore().readMapping(pool, subjectId);
+    const before = await readProfileMapping(pool, subjectId);
     if (before.state !== 'mapped') return null;
     const work = currentCommandWorkAssociation()?.access;
     const context = { pool, deadline, time: at, ...(work ? { work } : {}) };
@@ -184,7 +190,7 @@ export async function readLibraryProfileAnchorObservation(deps: LibraryProfileSo
         deadline,
       );
       if (!reference || !version) return null;
-      const after = await identityEpochStore().readMapping(pool, subjectId);
+      const after = await readProfileMapping(pool, subjectId);
       requireAccessDeadline(deadline);
       if (after.state !== 'mapped' || after.epoch !== before.epoch || after.terminal !== before.terminal) return null;
       return {
@@ -204,5 +210,3 @@ export async function readLibraryProfileAnchorObservation(deps: LibraryProfileSo
 }
 
 export { sameCopyProfileAnchor as sameLibraryProfileAnchor } from './copy-model.ts';
-
-export { assertPreProfileLibraryRead } from './profile-read-gate.ts';

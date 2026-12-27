@@ -80,11 +80,6 @@ export async function hostedOwnedCatalogue(client: AccessClient, route: number, 
   );
   return result.rows[0] ?? null;
 }
-export type HostedRevisionRow = {
-  revision_id: string;
-  kind: 'structure' | 'publication';
-  source_revision_id: string | null;
-};
 export async function hostedCatalogue(client: AccessClient, id: string, lock = false) {
   return (
     (
@@ -92,17 +87,6 @@ export async function hostedCatalogue(client: AccessClient, id: string, lock = f
         `SELECT route,catalogue_id,thread_id,head_revision_id,publication_id
      FROM content.hosted_catalogue WHERE route=$1 AND catalogue_id=$2${lock ? ' FOR UPDATE' : ''}`,
         [routeOf(id), id],
-      )
-    ).rows[0] ?? null
-  );
-}
-export async function hostedRevision(client: AccessClient, id: string, revisionId: string) {
-  return (
-    (
-      await client.query<HostedRevisionRow>(
-        `SELECT revision_id,kind,source_revision_id FROM content.hosted_structure_revision
-     WHERE route=$1 AND catalogue_id=$2 AND revision_id=$3`,
-        [routeOf(id), id, revisionId],
       )
     ).rows[0] ?? null
   );

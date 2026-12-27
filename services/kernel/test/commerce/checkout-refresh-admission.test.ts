@@ -188,8 +188,8 @@ async function begin(order: Order, workflowId = `wf:${entryKey()}`, executor = c
   if (result.kind !== 'claimed') throw new Error('Expected fresh native admission');
   return result;
 }
-async function apply(claim: CheckoutRefreshClaim) {
-  return commands.applyClaimedCheckoutSnapshot(await stripe.readCheckout(claim.order.checkoutSessionId!), claim);
+async function apply(claim: CheckoutRefreshClaim, executor = commands) {
+  return executor.applyClaimedCheckoutSnapshot(await stripe.readCheckout(claim.order.checkoutSessionId!), claim);
 }
 async function paid() {
   const order = await checkout();
@@ -411,7 +411,7 @@ test('native serialization retries reuse one physical admission key and never re
   expect(trace.filter((row) => row.error === '40001').length).toBeGreaterThan(1);
   expect((await state(order)).row.revision).toBe(c.command.value.order.revision);
   expect(await applyReceipt(a.command.value)).toHaveLength(0);
-  expect((await apply(c.command.value)).changed).toBe(false);
+  expect((await apply(c.command.value, otherCommands)).changed).toBe(false);
   console.log(
     'native PostgreSQL 40001: admission advanced once; stale apply retried with original revision and rolled back',
   );
@@ -510,6 +510,10 @@ test('invalid immutable binding, stable digest, native key length and revision e
   const claim = (await begin(order)).command.value;
   const bytes = await stripe.readCheckout(session);
   const beforeInvalid = await state(order);
+  await expect(commands.applyClaimedCheckoutSnapshot(bytes, structuredClone(claim))).rejects.toBeInstanceOf(
+    GrantDeniedError,
+  );
+  await expect(otherCommands.applyClaimedCheckoutSnapshot(bytes, claim)).rejects.toBeInstanceOf(GrantDeniedError);
   await expect(
     commands.applyClaimedCheckoutSnapshot({ ...bytes, metadataOrderId: other.id }, claim),
   ).rejects.toBeInstanceOf(GrantDeniedError);

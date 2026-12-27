@@ -272,8 +272,7 @@ test('restoration additionally requires current Global proposal permission while
   status(
     await call('POST', '/v1/grants:revoke', 'platform', {
       resource: global,
-      subjectId: accounts.owner,
-      subjectRole: '',
+      subject: { kind: 'account', id: accounts.owner },
       actions: ['statement:propose'],
       valid: '(,)',
     }),
@@ -287,8 +286,7 @@ test('restoration additionally requires current Global proposal permission while
     status(
       await call('POST', '/v1/grants', 'platform', {
         resource: global,
-        subjectId: accounts.owner,
-        subjectRole: '',
+        subject: { kind: 'account', id: accounts.owner },
         actions: ['statement:propose'],
         valid: '(,)',
       }),

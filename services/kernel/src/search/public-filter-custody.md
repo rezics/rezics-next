@@ -66,7 +66,33 @@ it does not assert population completeness. Each observation stores its own cove
 under a durable active use lease and retain the original start plus original/terminal rows. Exact retries are
 idempotent; different values under the same execution ID reject. Observation-only reads return execution:null.
 
-New public-filter generations use `public_filter_preparation_segment` under the exact
+`retainFacetPopulation` binds one unscoped statement property to the exact registered, prepared
+Source cut. It only accepts the original active registration with its own bootstrap still attached.
+The `facet` state has no raw or output ordinals, no cursor, no raw exhaustion claim and no publication job.
+It cannot enter a hit window, append hit segments, publish a generation or open a PIT. The authoritative
+[facet reader](docs/facets.md) enumerates active statement contributors separately. A text predicate uses
+a separate PIT under the same predicate and dependency closure.
+
+An unscoped Type facet carries `typeFacet: true` on its ordinary prepared Subject capture. The marker
+is part of the canonical definition and registration. It keeps the ordinary hit window. The separate
+text PIT, scoped facets and old unmarked registrations do not carry this purpose. Facet storage
+matches the purpose and read definition before consuming the prepared observation.
+
+Independent statement and Type facets can repair the same Subject. Each keeps its own verified Source
+steps, writer receipt and covered cut. A different settled repair can establish the current physical
+winner only for an identical indexed document on the same consumer, incarnation, alias and home epoch.
+The later Source version must reach the original completion, with a later enrollment and completion.
+Custody checks both writes and their recorded winners, locks the current writer and reads back the
+current indexed version and complete body. Absence cannot prove equivalence for a delete. Other
+hit windows and catalogue publication keep their existing repair obligations.
+
+The descriptor has a fixed 24-hour expiry. A retry returns the existing observation and deadline.
+Reopening across requests keeps the bootstrap delivery key until retirement. Each page execution stores
+the property, original population START and all contributor and target pairs including lookahead.
+Semantic FINAL checks them against the same consumer, even when the pair list is empty. An authenticated
+change retires only the affected observation. Missing coverage cannot prove a change.
+
+Prepared hit generations use `public_filter_preparation_segment` under the exact
 `(partition_no,registration,build,generation)` key. Each `appendPreparationSegment` transaction checks the expected
 raw/output counts and Source cursor, inserts at most 100 raw candidates with their already-checked owner witnesses,
 and advances the parent counts, cursor and exhaustion bit under one row lock. Exact retries compare the bounded raw

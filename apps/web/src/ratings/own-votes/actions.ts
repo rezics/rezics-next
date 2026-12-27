@@ -1,4 +1,4 @@
-import { createKernelClient, SESSION_HEADER } from '@rezics/client';
+import { createOwnVoteClient } from './transport';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { OwnVotesPage } from './types';
@@ -31,7 +31,7 @@ export type OwnVotesRead =
 
 export type OwnVoteCommandResult =
   | { kind: 'acknowledged'; readback: OwnVoteReadback }
-  | { kind: 'rejected' | 'uncertain' | 'signed-out' | 'stale' };
+  | { kind: 'rejected' | 'uncertain' | 'signed-out' | 'stale' | 'conflict' };
 
 type Address = { cursor: string | null; valid: boolean; audience?: 'private' | 'public' };
 function readInput(value: unknown): Address {
@@ -57,29 +57,6 @@ function commandInput(value: unknown): OwnVoteIntent {
   return intent;
 }
 
-function createNativeTransport(origin: string, authorization: string, fetcher: typeof fetch = globalThis.fetch) {
-  let sessionToken: string | null = null;
-  const transport: typeof fetch = Object.assign(
-    async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-      const headers = new Headers(init?.headers);
-      headers.set('authorization', authorization);
-      if (sessionToken !== null) headers.set(SESSION_HEADER, sessionToken);
-      const response = await fetcher(input, {
-        ...init,
-        headers,
-        cache: 'no-store',
-        credentials: 'omit',
-        redirect: 'manual',
-      });
-      const next = response.headers.get(SESSION_HEADER);
-      if (next !== null) sessionToken = next;
-      return response;
-    },
-    { preconnect: fetcher.preconnect.bind(fetcher) },
-  );
-  return { transport, client: createKernelClient(origin, { fetch: transport }) };
-}
-
 function emptyRead(
   state: Exclude<OwnVotesRead['state'], 'ready'>,
   subject: string | null,
@@ -100,7 +77,7 @@ async function readPage(address: Address): Promise<OwnVotesRead> {
   try {
     refused = await prepareSession(request, sessionEnv);
   } catch {
-    return emptyRead('preparing', null, address.cursor, locale);
+    return emptyRead('unavailable', null, address.cursor, locale);
   }
   const subject = sessionSubject(request) ?? null;
   const authorization = viewerCredential(request);
@@ -108,7 +85,7 @@ async function readPage(address: Address): Promise<OwnVotesRead> {
   const origin = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN;
   if (!origin) return emptyRead('unavailable', subject, address.cursor, locale);
   try {
-    const { client } = createNativeTransport(origin, authorization);
+    const client = createOwnVoteClient(origin, authorization);
     const response = await client.me['rating-votes'].get({
       query: {
         ...(address.cursor === null ? {} : { cursor: address.cursor }),
@@ -179,18 +156,16 @@ async function currentCommand(intent: OwnVoteIntent): Promise<OwnVoteCommandResu
   if (!isOwnVoteActions(intent.actions)) return { kind: 'stale' };
   const origin = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN;
   if (!origin) return { kind: 'uncertain' };
-  const { client } = createNativeTransport(origin, authorization);
+  const client = createOwnVoteClient(origin, authorization);
   const vote = client.subjects({ id: intent.targetId }).ratings({ questionId: intent.questionId }).vote;
   // The kernel reads Idempotency-Key as a structured-field string, so the UUID travels quoted.
   const headers = { authorization, 'idempotency-key': JSON.stringify(intent.key) } as { 'idempotency-key': string };
   try {
     const response =
       intent.method === 'PUT'
-        ? intent.body
-          ? await vote.put(intent.body, { headers })
-          : null
-        : await vote.delete(undefined, { headers });
-    if (!response) return { kind: 'stale' };
+        ? await vote.put(intent.body, { headers })
+        : await vote.delete(undefined, { headers, query: intent.query });
+    if (intent.method === 'DELETE' && response.status === 409) return { kind: 'conflict' };
     const outcome = commandOutcome(response.status, response.error);
     if (outcome !== 'acknowledged') return { kind: outcome };
     const readback = await readOriginalOwnVote(
@@ -232,7 +207,7 @@ async function reviewCommand(input: {
     return { kind: 'unavailable' };
   const origin = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN;
   if (!origin) return { kind: 'unavailable' };
-  const { client } = createNativeTransport(origin, authorization);
+  const client = createOwnVoteClient(origin, authorization);
   return readOriginalOwnVote(client, authorization, input.intent.targetId, input.intent.questionId, input.after);
 }
 

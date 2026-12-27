@@ -30,4 +30,5 @@ WITH mine AS MATERIALIZED (
   DELETE FROM content.benchmark_version WHERE id IN (SELECT id FROM mine)
     AND NOT EXISTS (SELECT 1 FROM ballot_page) AND NOT EXISTS (SELECT 1 FROM entry_page) RETURNING 1
 )
-SELECT ((SELECT count(*) FROM ballots)+(SELECT count(*) FROM removed_entries)+(SELECT count(*) FROM versions))::integer AS removed;
+SELECT ((SELECT count(*) FROM ballots)+(SELECT count(*) FROM removed_entries)+
+        (SELECT count(*) FROM versions))::integer AS removed;

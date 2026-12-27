@@ -132,7 +132,7 @@ test('a failed Book creation leaves no source, role, structure or receipt and th
   expect(await counts()).toEqual(committed);
 });
 
-test('opening publication needs an exact choice and an explicit withdrawal before editing', async () => {
+test('private editing, discarding and withdrawal keep the reviewed opening separate from the working head', async () => {
   const opening = input('Foreword');
   const { value: book } = await createManuscriptBook(deps, author, opening, context());
   const id = book.catalogueId;
@@ -142,33 +142,42 @@ test('opening publication needs an exact choice and an explicit withdrawal befor
   expect(first.value.revisionId).not.toBe(book.revisionId);
   expect(first.value.sha256).toBe(book.sha256);
   const updated = input('Corrected foreword');
+  const edit = await reviseManuscriptDocument(deps, author, id, id, first.value.revisionId, updated, context());
+  const discarded = await reviseManuscriptDocument(deps, author, id, id, edit.value.revisionId, opening, context());
+  const selected = await deps.pool.query(
+    'SELECT published_revision_id,copy_source_revision_id FROM content.manuscript WHERE route=$1 AND document_id=$2',
+    [route, id],
+  );
+  expect(selected.rows).toEqual([
+    { published_revision_id: first.value.revisionId, copy_source_revision_id: first.value.revisionId },
+  ]);
   const before = await counts();
   await expect(
-    reviseManuscriptDocument(deps, author, id, id, first.value.revisionId, updated, context()),
+    setManuscriptVisibility(deps, author, id, edit.value.revisionId, 'published', context()),
   ).rejects.toBeInstanceOf(RevisionPreconditionError);
-  await expect(setManuscriptVisibility(deps, author, id, book.revisionId, 'draft', context())).rejects.toBeInstanceOf(
-    RevisionPreconditionError,
-  );
+  await expect(
+    setManuscriptVisibility(deps, author, id, first.value.revisionId, 'draft', context()),
+  ).rejects.toBeInstanceOf(RevisionPreconditionError);
   expect(await counts()).toEqual(before);
 
-  const draft = await setManuscriptVisibility(deps, author, id, first.value.revisionId, 'draft', context());
+  const draft = await setManuscriptVisibility(deps, author, id, discarded.value.revisionId, 'draft', context());
   expect(draft.value.revisionId).not.toBe(first.value.revisionId);
   expect(draft.value.sha256).toBe(book.sha256);
   const identical = await reviseManuscriptDocument(deps, author, id, id, draft.value.revisionId, opening, context());
   const withdrawal = await deps.pool.query(
-    'SELECT withdrawn_revision_id FROM content.manuscript WHERE route=$1 AND document_id=$2',
+    'SELECT copy_source_revision_id FROM content.manuscript WHERE route=$1 AND document_id=$2',
     [route, id],
   );
-  expect(withdrawal.rows).toEqual([{ withdrawn_revision_id: first.value.revisionId }]);
+  expect(withdrawal.rows).toEqual([{ copy_source_revision_id: first.value.revisionId }]);
   const saved = await reviseManuscriptDocument(deps, author, id, id, identical.value.revisionId, updated, context());
   // A lost response to the original publish cannot republish the new private bytes.
   expect(await publish()).toEqual({ ...first, replayed: true });
   const current = await deps.pool.query(
-    'SELECT visibility,head_revision_id,withdrawn_revision_id FROM content.manuscript WHERE route=$1 AND document_id=$2',
+    'SELECT visibility,head_revision_id,copy_source_revision_id FROM content.manuscript WHERE route=$1 AND document_id=$2',
     [route, id],
   );
   expect(current.rows).toEqual([
-    { visibility: 'draft', head_revision_id: saved.value.revisionId, withdrawn_revision_id: null },
+    { visibility: 'draft', head_revision_id: saved.value.revisionId, copy_source_revision_id: null },
   ]);
   const events = await deps.pool.query(
     `SELECT data FROM core.outbox WHERE subject=$1 AND type='com.rezics.content.manuscript.visibility.v1'
@@ -176,8 +185,22 @@ test('opening publication needs an exact choice and an explicit withdrawal befor
     [id],
   );
   expect(events.rows).toEqual([
-    { data: { catalogueId: id, revisionId: first.value.revisionId, visibility: 'published' } },
-    { data: { catalogueId: id, revisionId: draft.value.revisionId, visibility: 'draft' } },
+    {
+      data: {
+        catalogueId: id,
+        revisionId: first.value.revisionId,
+        previousPublishedRevisionId: null,
+        visibility: 'published',
+      },
+    },
+    {
+      data: {
+        catalogueId: id,
+        revisionId: draft.value.revisionId,
+        previousPublishedRevisionId: first.value.revisionId,
+        visibility: 'draft',
+      },
+    },
   ]);
 });
 
@@ -220,15 +243,30 @@ test('private opening copies keep receipts and changes without projecting draft 
   );
   expect(notices.rows).toEqual([
     {
-      data: { catalogueId: id, revisionId: first.value.revisionId, visibility: 'published' },
+      data: {
+        catalogueId: id,
+        revisionId: first.value.revisionId,
+        previousPublishedRevisionId: null,
+        visibility: 'published',
+      },
       subject_ids: original.subjectIds,
     },
     {
-      data: { catalogueId: id, revisionId: withdrawn.value.revisionId, visibility: 'draft' },
+      data: {
+        catalogueId: id,
+        revisionId: withdrawn.value.revisionId,
+        previousPublishedRevisionId: first.value.revisionId,
+        visibility: 'draft',
+      },
       subject_ids: original.subjectIds,
     },
     {
-      data: { catalogueId: id, revisionId: published.value.revisionId, visibility: 'published' },
+      data: {
+        catalogueId: id,
+        revisionId: published.value.revisionId,
+        previousPublishedRevisionId: null,
+        visibility: 'published',
+      },
       subject_ids: revised.subjectIds,
     },
   ]);
@@ -345,7 +383,7 @@ test('malformed drafts are refused and erased documents cannot replay, mutate or
   const params = [route, result.value.documentId];
   const purge = () =>
     deps.pool.query(
-      `UPDATE content.manuscript_revision SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,
+      `UPDATE content.manuscript_revision SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,character_count_v1=NULL,word_count_v1=NULL,
            licence=NULL,subject_ids='{}',media_ids='{}' WHERE route=$1 AND document_id=$2`,
       params,
     );
@@ -400,7 +438,20 @@ test('an exact hold blocks an old receipt and cannot be removed by a visibility 
     { documentId: id, revisionId: first.value.revisionId, mode: 'public', reason: 'Exact opening' },
     context(),
   );
-  const draft = await setManuscriptVisibility(deps, author, id, first.value.revisionId, 'draft', context());
+  const correction = await reviseManuscriptDocument(
+    deps,
+    author,
+    id,
+    id,
+    first.value.revisionId,
+    input('Updated'),
+    context(),
+  );
+  const discard = await reviseManuscriptDocument(deps, author, id, id, correction.value.revisionId, opening, context());
+  await expect(
+    setManuscriptVisibility(deps, author, id, discard.value.revisionId, 'published', context()),
+  ).rejects.toBeInstanceOf(ContentNotFoundError);
+  const draft = await setManuscriptVisibility(deps, author, id, discard.value.revisionId, 'draft', context());
   const copy = await setManuscriptVisibility(deps, author, id, draft.value.revisionId, 'draft', context());
   expect(copy.value.revisionId).not.toBe(draft.value.revisionId);
   await expect(

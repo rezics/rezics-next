@@ -62,8 +62,8 @@ async function runProtectedStep(context: Awaited<ReturnType<typeof f.context>>, 
     {
       partition: partitionOf(f.resource.route),
       deadline: context.deadline,
+      principal: { kind: 'account', id: context.actor.accountId },
       basis: {
-        actorAccountId: context.actor.accountId,
         clientId: context.actor.clientId,
         requestedBy: context.actor.requestedBy,
       },

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { isProjectionCommandDeclined, runProjectionCommand, runProjectionReservation } from '../command/command.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IndexAction } from './document.ts';
 import { searchIdentityWriterChanged as changed } from './identity-epoch-participant-events.ts';
 import { SearchUnavailableError } from './opensearch.ts';

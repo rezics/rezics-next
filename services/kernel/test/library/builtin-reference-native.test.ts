@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg, { type PoolClient } from 'pg';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
@@ -201,8 +202,8 @@ test('native directory, entry CAS, support seek and exact removal plans keep fix
     for (const scale of [1024, 8192, 65536]) {
       await db.admin.query(
         `INSERT INTO library.entry
-        (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-        SELECT $1,$2,('10000000-0000-7000-8000-6c72'||lpad(to_hex(n),8,'0'))::uuid,
+        (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+        SELECT ${storedProfilePinSql},$1,$2,('10000000-0000-7000-8000-6c72'||lpad(to_hex(n),8,'0'))::uuid,
           'planned',1,'2026-10-28T00:00:00Z','2026-10-28T00:00:00Z',$2
         FROM generate_series($3::int+1,$4::int) n`,
         [route, id(1), previous, scale],

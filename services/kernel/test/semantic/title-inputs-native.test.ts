@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createSemanticTitleInputsAdapter } from '../../src/semantic/adapters/title-inputs.ts';
+import { openCollectionBarrier, readCollectionChanges } from '../../src/semantic/collection-changes.ts';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from './outcome-driver.ts';
@@ -58,6 +59,49 @@ async function titleClock(): Promise<Map<number, bigint>> {
   );
   return new Map(result.rows.map((row) => [row.partitionNo, BigInt(row.revision)]));
 }
+
+test('ordered Collection changes exclude rolled back writes and preserve a replacement beyond the barrier', async () => {
+  const id = await createSubject('Mutation coverage');
+  const route = routeOf(id)!;
+  const pool = driver.fixtures.pool;
+  const input = { pool, deadline: Date.now() + 10_000, charge() {} };
+  const opening = await openCollectionBarrier(input);
+  if (!opening.stamp) throw new Error('Expected an idle Collection barrier');
+  const since = { ...input, statements: false, after: opening.stamp, limit: 101 };
+  const writer = await pool.connect();
+  const setVisibility = (visibility: string) =>
+    writer.query(
+      'UPDATE semantic.subject SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2',
+      [route, id, visibility],
+    );
+  try {
+    await writer.query('BEGIN');
+    expect((await setVisibility('hidden')).rowCount).toBe(1);
+    expect(await openCollectionBarrier(input)).toEqual({ lineage: opening.lineage, stamp: null });
+    await writer.query('ROLLBACK');
+    expect((await readCollectionChanges(since)).changes.some((row) => row.id === id)).toBe(false);
+
+    await setVisibility('hidden');
+    const closing = await openCollectionBarrier(input);
+    if (!closing.stamp) throw new Error('Expected a drained writer');
+    await setVisibility('visible');
+    const result = await readCollectionChanges(since);
+    expect(result.reset).toBe(false);
+    expect(result.lineage).toBe(opening.lineage);
+    const rows = result.changes.filter((row) => row.id === id);
+    expect(rows).toHaveLength(1);
+    expect(BigInt(rows[0]!.stamp)).toBeGreaterThan(BigInt(closing.stamp));
+
+    expect(
+      (await writer.query('DELETE FROM semantic.collection_change WHERE route=$1 AND subject_id=$2', [route, id]))
+        .rowCount,
+    ).toBe(1);
+    expect((await readCollectionChanges(since)).reset).toBe(true);
+  } finally {
+    if (writer.getTransactionStatus() !== 'I') await writer.query('ROLLBACK');
+    writer.release();
+  }
+});
 
 test('a title home records committed writers across repeated changes, savepoints and overlapping transactions', async () => {
   const pool = driver.fixtures.pool;
@@ -484,13 +528,14 @@ test('an unrequested Semantic visibility write retires the basis while empty-she
 });
 
 test('integrated title preparation receives more than one chunk without retiring its source basis', async () => {
-  await driver.fixtures.openFeatures(['personal_library']);
+  await driver.fixtures.openFeatures(['personal_library', 'reading_progress']);
   const shelfOwner = await driver.fixtures.person('title-input-chunks', {
-    scopes: ['library_entry:list', 'library_entry:update', 'subject:read'],
+    scopes: ['library_entry:list', 'library_entry:update', 'progress_session:list', 'subject:read'],
   });
+  const samples = ['I Am a Cat', '一座城市之間', '另一座城市之間'];
   const subjectIds: string[] = [];
   for (let index = 0; index < 101; index++) {
-    const subjectId = await createSubject(`Chunked title input ${index} ${randomUUID()}`);
+    const subjectId = await createSubject(samples[index - 98] ?? `Chunked title input ${index} ${randomUUID()}`);
     subjectIds.push(subjectId);
   }
   const semanticBasis = await currentBasis();
@@ -580,4 +625,28 @@ test('integrated title preparation receives more than one chunk without retiring
   expect(firstKey.rows).toHaveLength(1);
   expect(firstKey.rows[0]).toMatchObject({ sourceId: firstSubjectId, missing: false });
   expect(firstKey.rows[0]!.keyBytes).toBeGreaterThan(0);
+
+  // Filter before taking a page and bind the rule as well as the normalized term to the continuation.
+  const lookup = (filter: Record<string, string>) =>
+    driver.fixtures.send(
+      shelfOwner,
+      'GET',
+      '/v1/libraryEntries?orderBy=title&direction=asc&state=planned&view=FULL&limit=1&' + new URLSearchParams(filter),
+      undefined,
+      { 'Accept-Language': 'en' },
+    );
+  const cat = await lookup({ titleContains: 'Cat' });
+  expect(cat.status, JSON.stringify(cat.body)).toBe(200);
+  expect(cat.body).toMatchObject({ libraryEntries: [{ subjectId: subjectIds[98] }], next: null });
+  expect((await lookup({ titlePrefix: 'Cat' })).body).toMatchObject({ libraryEntries: [], next: null });
+  expect((await lookup({ titleContains: '%' })).body).toMatchObject({ libraryEntries: [], next: null });
+  const first = await lookup({ titleContains: '市之' });
+  expect(first.body).toMatchObject({ libraryEntries: [{ subjectId: subjectIds[99] }] });
+  const cursor = first.body.next;
+  if (typeof cursor !== 'string') throw new Error('Expected the next matching title');
+  expect((await lookup({ titlePrefix: '市之', cursor })).status).toBe(400);
+  expect((await lookup({ titleContains: '市之', cursor })).body).toMatchObject({
+    libraryEntries: [{ subjectId: subjectIds[100] }],
+    next: null,
+  });
 });

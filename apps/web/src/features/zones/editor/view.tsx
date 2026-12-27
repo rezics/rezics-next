@@ -1,3 +1,6 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import * as Dialog from '@rezics/ui/shadcn/alert-dialog';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
@@ -32,7 +35,7 @@ import { zonePageTitle } from '../../../zones/zone-title';
 import { ShareLinkField } from '../../../media/share-link-field';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
-import { savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
+import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
 
 import { SiteAvatar } from '../manage/site-avatar';
 import { SimplePageFields } from './simple-page-fields';
@@ -56,6 +59,12 @@ const TextPreview = lazy(() => import('./text-preview'));
 const SavedPreview = lazy(() => import('./preview'));
 const actionButtonClass = 'ui-control text-start';
 const noHydrationSubscription = () => () => {};
+
+function visibilityLabel(visibility: Visibility) {
+  if (visibility === 'private') return m.zones_owner_private();
+  if (visibility === 'unlisted') return m.zones_owner_unlisted();
+  return m.zones_owner_public();
+}
 
 function audience(visibility: Visibility) {
   if (visibility === 'private') return m.zone_editor_visibility_private();
@@ -262,7 +271,6 @@ export function ZoneConfigurationEditor({
   } | null>(null);
   const [selected, setSelected] = useState(0);
   const [newRoute, setNewRoute] = useState('');
-  const [visibility, setVisibility] = useState<Visibility>(state.saved?.zone.visibility ?? 'private');
   const [composing, setComposing] = useState(false);
   const [block, setBlock] = useState<{ id: string; document: CompositionDocument } | null>(null);
   const reloadingPage = useRef<{ id: string | undefined; preview: boolean } | undefined>(undefined);
@@ -273,7 +281,7 @@ export function ZoneConfigurationEditor({
   const copyTrigger = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
   const [uploads, setUploads] = useState<ReadonlySet<ZoneImagePurpose>>(() => new Set());
-  const { saved, draft, loaded } = state;
+  const { saved, draft, loaded, pendingVisibility } = state;
   useEffect(() => {
     if (!current()) return;
     const target = reloadingPage.current;
@@ -292,9 +300,6 @@ export function ZoneConfigurationEditor({
     setFocusRequest(null);
     setUploads(new Set());
   }, [state.generation]);
-  useEffect(() => {
-    if (current() && saved) setVisibility(saved.zone.visibility);
-  }, [saved?.zone.visibility]);
   useEffect(() => {
     const leave = (event: BeforeUnloadEvent) => {
       if (session.dirty()) event.preventDefault();
@@ -403,9 +408,11 @@ export function ZoneConfigurationEditor({
         ? 'zone-validation'
         : state.failure
           ? 'zone-mutation-failure'
-          : undefined;
+          : state.notice === 'published' || state.notice === 'saved'
+            ? 'zone-live-note'
+            : undefined;
     if (id) editor.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
-  }, [state.violations, state.failure, state.conflict, state.generation, session]);
+  }, [state.violations, state.failure, state.conflict, state.notice, state.generation, session]);
   const issues = [
     ...state.violations.map((issue, index) => ({ issue, id: `zone-local-error-${index}` })),
     ...(state.failure?.errors ?? []).map((issue, index) => ({ issue, id: `zone-api-error-${index}` })),
@@ -502,18 +509,39 @@ export function ZoneConfigurationEditor({
     );
   }
   if (!session.isCurrent()) return <EditorLoading />;
-  const name = saved && pickZoneName(saved.zone, locale);
+  const head = state.conflict
+    ? state.conflict.resource.kind === 'ready'
+      ? state.conflict.resource.value.zone
+      : undefined
+    : saved?.zone;
+  const name = saved && pickZoneName(head ?? saved.zone, locale);
   const homeHref =
     saved && (route !== '' || !unavailable) && !state.conflict && state.preview?.kind !== 'changed'
       ? savedReaderHref(saved, '', locale)
       : undefined;
   const savedVisibility = saved?.zone.visibility;
-  const visibilityName =
-    savedVisibility === 'private'
-      ? m.zones_owner_private()
-      : savedVisibility === 'unlisted'
-        ? m.zones_owner_unlisted()
-        : m.zones_owner_public();
+  const visibilityName = head ? visibilityLabel(head.visibility) : '';
+  const narrowing = !!savedVisibility && narrowsVisibility(savedVisibility, pendingVisibility);
+  const publishFailure = operation === 'publish' ? state.failure : undefined;
+  const checkedFailure =
+    publishFailure &&
+    head &&
+    (publishFailure.status === 412 || publishFailure.status >= 500) &&
+    !publishFailure.errors?.length
+      ? publishFailure
+      : undefined;
+  const mutationFailure = state.failure && (
+    <EditorFailure
+      id="zone-mutation-failure"
+      failure={state.failure}
+      locale={locale}
+      context={operation}
+      draft={draft}
+      onCorrect={enabled ? correct : undefined}
+      issuePrefix="zone-api-error"
+      versionUnchanged={!!checkedFailure && !state.conflict}
+    />
+  );
   function linkAudience() {
     if (savedVisibility === 'private') return m.zone_editor_visibility_private();
     if (guest === 'open') return m.zone_editor_guest_open();
@@ -562,11 +590,30 @@ export function ZoneConfigurationEditor({
   const filterIds = saved?.configuration.scope ?? [];
   const available = scopeOptions.kind === 'ready' ? scopeOptions.value.ids : [];
   const otherFilters = available.filter((id) => !filterIds.includes(id));
+  function filterLabel(id: string) {
+    return scopeOptions.kind === 'ready'
+      ? pickText(scopeOptions.value.metadata.filters?.[id]?.labels ?? {}, locale)
+      : null;
+  }
+  const filters = [...filterIds, ...otherFilters];
+  const repeatedFilters = identityPeers(
+    filters,
+    (id) => id,
+    (id) => [filterLabel(id)?.text],
+  );
+  const mounts = mountOptions.kind === 'ready' ? mountOptions.value.items : [];
+  const mountIds = [...new Set([...(draft?.mounts ?? []), ...mounts.map((item) => item.id)])];
+  const repeatedTitles = identityPeers(
+    mounts,
+    (item) => item.id,
+    (item) => [item.title],
+  );
   function filterChoice(id: string) {
     if (!draft) return null;
     const checked = draft.configuration.scope.includes(id);
-    const label =
-      scopeOptions.kind === 'ready' ? pickText(scopeOptions.value.metadata.filters?.[id]?.labels ?? {}, locale) : null;
+    const label = filterLabel(id);
+    const code = shortenIdentifier(id, filters);
+    const identify = label?.text ? repeatedFilters.has(id) : code !== id;
     return (
       <Field orientation="horizontal" key={id}>
         <Checkbox
@@ -576,12 +623,17 @@ export function ZoneConfigurationEditor({
           onCheckedChange={(next) => toggle(id, next === true, true)}
         />
         <FieldLabel className="min-w-0 flex-wrap gap-x-2 gap-y-0.5 wrap-anywhere" htmlFor={`scope-${id}`}>
-          {label?.text && <span lang={label.lang ?? undefined}>{label.text}</span>}
-          <code className={label?.text ? 'text-xs text-muted-foreground' : undefined} dir="ltr">
-            {id}
-          </code>
+          {label?.text ? (
+            <span lang={label.lang ?? undefined}>{label.text}</span>
+          ) : !identify ? (
+            <bdi>{id}</bdi>
+          ) : available.includes(id) ? (
+            m.zone_editor_scopes()
+          ) : null}
+          {identify && <span className="sr-only">{code}</span>}
           {!available.includes(id) && <span>{m.zone_editor_option_unavailable()}</span>}
         </FieldLabel>
+        {identify && <ResourceIdentifier value={id} peers={filters} locale={locale} />}
       </Field>
     );
   }
@@ -614,7 +666,7 @@ export function ZoneConfigurationEditor({
       <header className="space-y-3">
         {saved ? (
           <div className="@container flex min-w-0 items-start gap-3">
-            <SiteAvatar zone={saved.zone} />
+            <SiteAvatar zone={head ?? saved.zone} />
             <div className="min-w-0 space-y-1">
               <PageHeading className="text-2xl sm:text-3xl">
                 <span className="sr-only">{m.zone_editor_heading()} </span>
@@ -632,10 +684,10 @@ export function ZoneConfigurationEditor({
                 </a>
               </PageHeading>
               <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                <span>{visibilityName}</span>
+                {visibilityName && <span>{visibilityName}</span>}
                 <span>
                   {m.rw_curation_visible_pages({
-                    count: new Intl.NumberFormat(locale).format(saved.zone.navigation.length),
+                    count: new Intl.NumberFormat(locale).format((head ?? saved.zone).navigation.length),
                   })}
                 </span>
               </p>
@@ -678,17 +730,7 @@ export function ZoneConfigurationEditor({
       {!draft || !saved ? (
         <>
           {loaded.resource.kind === 'failure' ? <EditorFailure failure={loaded.resource} locale={locale} /> : null}
-          {state.failure ? (
-            <EditorFailure
-              id="zone-mutation-failure"
-              failure={state.failure}
-              locale={locale}
-              context={operation}
-              draft={draft}
-              onCorrect={enabled ? correct : undefined}
-              issuePrefix="zone-api-error"
-            />
-          ) : null}
+          {mutationFailure}
           <Button className={actionButtonClass} disabled={!enabled || state.busy} onClick={readCurrent}>
             {m.zone_editor_retry()}
           </Button>
@@ -706,17 +748,7 @@ export function ZoneConfigurationEditor({
           ) : !loaded.permissions.configure ? (
             <p role="note">{m.zone_editor_denied()}</p>
           ) : null}
-          {state.failure ? (
-            <EditorFailure
-              id="zone-mutation-failure"
-              failure={state.failure}
-              locale={locale}
-              context={operation}
-              draft={draft}
-              onCorrect={enabled ? correct : undefined}
-              issuePrefix="zone-api-error"
-            />
-          ) : null}
+          {!publishFailure && mutationFailure}
           {state.violations.length ? (
             <Alert id="zone-validation" tabIndex={-1} aria-describedby="zone-validation-guidance">
               <AlertTitle>{m.zone_editor_validation()}</AlertTitle>
@@ -996,24 +1028,23 @@ export function ZoneConfigurationEditor({
                 )}
                 <Field data-invalid={invalid('zone-header-mode')}>
                   <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
-                  <select
+                  <ChoiceField
                     id="zone-header-mode"
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                     value={draft.configuration.headerMode ?? DEFAULT_ZONE_HEADER_MODE}
                     disabled={editDisabled}
                     aria-invalid={invalid('zone-header-mode')}
                     aria-describedby={['zone-header-mode-hint', descriptions['zone-header-mode']]
                       .filter(Boolean)
                       .join(' ')}
-                    onChange={(event) => {
-                      const headerMode = event.currentTarget.value;
+                    onValueChange={(headerMode) => {
                       if (!canEdit() || !isZoneHeaderMode(headerMode)) return;
                       session.edit({ ...draft, configuration: { ...draft.configuration, headerMode } });
                     }}
-                  >
-                    <option value="replace">{m.zone_editor_header_replace()}</option>
-                    <option value="auto-hide">{m.zone_editor_header_auto_hide()}</option>
-                  </select>
+                    items={[
+                      { value: 'replace', label: m.zone_editor_header_replace() },
+                      { value: 'auto-hide', label: m.zone_editor_header_auto_hide() },
+                    ]}
+                  />
                   <FieldDescription id="zone-header-mode-hint">{m.zone_editor_header_mode_hint()}</FieldDescription>
                 </Field>
               </NativeDisclosure>
@@ -1119,16 +1150,9 @@ export function ZoneConfigurationEditor({
                   !draft.mounts.length ? (
                     <p>{m.zone_editor_no_options()}</p>
                   ) : null}
-                  {[
-                    ...new Set([
-                      ...draft.mounts,
-                      ...(mountOptions.kind === 'ready' ? mountOptions.value.items.map((item) => item.id) : []),
-                    ]),
-                  ].map((id) => {
-                    const item =
-                      mountOptions.kind === 'ready'
-                        ? mountOptions.value.items.find((entry) => entry.id === id)
-                        : undefined;
+                  {mountIds.map((id) => {
+                    const item = mounts.find((entry) => entry.id === id);
+                    const identify = !item?.title || repeatedTitles.has(id);
                     return (
                       <Field orientation="horizontal" key={id}>
                         <Checkbox
@@ -1138,8 +1162,10 @@ export function ZoneConfigurationEditor({
                           onCheckedChange={(checked) => toggle(id, checked === true, false)}
                         />
                         <FieldLabel className="break-words" htmlFor={`mount-${id}`}>
-                          {item?.title ?? `${id} · ${m.zone_editor_option_unavailable()}`}
+                          {item?.title || m.zone_editor_option_unavailable()}
+                          {identify && <span className="sr-only">{shortenIdentifier(id, mountIds)}</span>}
                         </FieldLabel>
+                        {identify && <ResourceIdentifier value={id} peers={mountIds} locale={locale} />}
                       </Field>
                     );
                   })}
@@ -1172,46 +1198,41 @@ export function ZoneConfigurationEditor({
               >
                 {m.zone_editor_changes()}
               </h2>
-              {!state.conflict && (
-                <p className="text-sm text-muted-foreground">
-                  {m.zone_editor_saved_head({ revision: saved.zone.revision })}
+              {head && (
+                <p
+                  id="zone-save-target"
+                  className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm wrap-anywhere"
+                >
+                  <bdi className="font-medium" lang={name?.lang ?? undefined}>
+                    {name?.text || m.zones_owner_unnamed()}
+                  </bdi>
+                  <span className="text-muted-foreground">{m.zone_editor_saved_head({ revision: head.revision })}</span>
                 </p>
               )}
-              {state.notice ? (
-                <p role="status">
-                  {state.notice === 'refreshed'
-                    ? m.zone_editor_refreshed()
-                    : state.notice === 'saved'
-                      ? m.zone_editor_saved()
-                      : m.zone_editor_published()}
-                </p>
-              ) : null}
               {!state.conflict && pageChanges}
               {!state.conflict && dirty && (
                 <NameChanges saved={saved.configuration} draft={draft.configuration} locale={locale} />
               )}
-              {loaded.permissions.configure || loaded.permissions.publish ? (
-                <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
-                  {m.zone_editor_live_note()}
-                </p>
-              ) : null}
+              {publishFailure && !(checkedFailure && state.conflict) && mutationFailure}
               {state.conflict ? (
                 <section
                   className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
                   id="zone-conflict"
                   tabIndex={-1}
-                  aria-label={m.zone_editor_conflict()}
+                  aria-label={head ? m.zone_editor_conflict() : m.zone_recovery_read()}
                 >
-                  <p role="alert" className="font-semibold">
-                    {m.zone_editor_conflict()}
-                  </p>
                   {state.conflict.resource.kind === 'failure' ? (
                     <EditorFailure failure={state.conflict.resource} locale={locale} />
                   ) : (
                     <>
+                      <p role="alert" className="font-semibold">
+                        {m.zone_editor_conflict()}
+                      </p>
                       <p>
-                        {m.zone_editor_saved_head({ revision: state.conflict.resource.value.zone.revision })} ·{' '}
-                        {audience(state.conflict.resource.value.zone.visibility)}
+                        <strong className="block">
+                          {m.zone_editor_current_visibility({ visibility: visibilityName })}
+                        </strong>
+                        <span className="text-sm">{audience(state.conflict.resource.value.zone.visibility)}</span>
                       </p>
                       {dirty &&
                         pageChangeSummary({
@@ -1220,6 +1241,7 @@ export function ZoneConfigurationEditor({
                         })}
                     </>
                   )}
+                  {checkedFailure && <TechnicalDetails failure={checkedFailure} locale={locale} />}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       className={actionButtonClass}
@@ -1257,98 +1279,140 @@ export function ZoneConfigurationEditor({
                     </Button>
                   </div>
                 </section>
-              ) : null}
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-                <div role="group" aria-label={m.zone_editor_save()} className="flex min-w-0 flex-col items-start gap-3">
-                  <Button
-                    className={actionButtonClass}
-                    aria-describedby={loaded.permissions.configure ? 'zone-live-note' : undefined}
-                    disabled={editDisabled || !writeEnabled || !dirty || uploads.size > 0}
-                    onClick={() => {
-                      if (currentDraft()) {
-                        setOperation('save');
-                        void session.save();
-                      }
-                    }}
+              ) : (
+                <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+                  <div
+                    role="group"
+                    aria-label={m.zone_editor_save()}
+                    className="flex min-w-0 flex-col items-start gap-3"
                   >
-                    {m.zone_editor_save()}
-                  </Button>
-                  {state.notice === 'saved' && !dirty && previewShortcut()}
-                </div>
-                <div
-                  role="group"
-                  aria-label={m.zone_editor_visibility()}
-                  className="flex min-w-0 flex-col items-start gap-3"
-                >
-                  <Field
-                    className="w-full min-w-0 sm:w-auto"
-                    data-invalid={invalid('zone-visibility')}
-                    tabIndex={-1}
-                    data-correction-section=""
-                  >
-                    <FieldLabel htmlFor="zone-visibility">{m.zone_editor_visibility()}</FieldLabel>
-                    <SharedSelect.Select
-                      value={visibility}
-                      disabled={disabled || !writeEnabled || !loaded.permissions.publish}
-                      items={[
-                        { value: 'private', label: m.library_visibility_private() },
-                        { value: 'unlisted', label: m.library_visibility_unlisted() },
-                        { value: 'public', label: m.library_visibility_public() },
-                      ]}
-                      onValueChange={(value) => {
-                        if (value !== null && current()) setVisibility(value as Visibility);
+                    <div
+                      id="zone-live-note"
+                      role="status"
+                      aria-atomic="true"
+                      tabIndex={-1}
+                      className="max-w-prose scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    >
+                      <strong>{m.zone_editor_current_visibility({ visibility: visibilityName })}</strong>
+                      {state.notice && (
+                        <p>
+                          {state.notice === 'refreshed'
+                            ? m.zone_editor_refreshed()
+                            : state.notice === 'saved'
+                              ? m.zone_editor_saved()
+                              : m.zone_editor_published()}
+                        </p>
+                      )}
+                      {state.notice === 'published' && dirty && <p>{m.zone_editor_draft_kept()}</p>}
+                      <p className="text-muted-foreground">
+                        {dirty && saved.zone.visibility !== 'private'
+                          ? saved.zone.visibility === 'public'
+                            ? m.zone_editor_save_public()
+                            : m.zone_editor_save_unlisted()
+                          : audience(saved.zone.visibility)}
+                      </p>
+                      {!loaded.permissions.publish &&
+                        loaded.permissions.configure &&
+                        dirty &&
+                        saved.zone.visibility !== 'private' && <p>{m.zone_editor_no_publish()}</p>}
+                    </div>
+                    <Button
+                      className={actionButtonClass}
+                      aria-describedby="zone-save-target zone-live-note"
+                      disabled={editDisabled || !writeEnabled || !dirty || uploads.size > 0 || narrowing}
+                      onClick={() => {
+                        if (currentDraft() && session.snapshot().saved === saved) {
+                          setOperation('save');
+                          void session.save();
+                        }
                       }}
                     >
-                      <SharedSelect.SelectTrigger
-                        id="zone-visibility"
-                        aria-invalid={invalid('zone-visibility')}
-                        aria-describedby={descriptions['zone-visibility']}
-                        className="w-full"
-                      >
-                        <SharedSelect.SelectValue />
-                      </SharedSelect.SelectTrigger>
-                      <SharedSelect.SelectContent>
-                        <SharedSelect.SelectGroup>
-                          <SharedSelect.SelectItem value="private">
-                            {m.library_visibility_private()}
-                          </SharedSelect.SelectItem>
-                          <SharedSelect.SelectItem value="unlisted">
-                            {m.library_visibility_unlisted()}
-                          </SharedSelect.SelectItem>
-                          <SharedSelect.SelectItem value="public">
-                            {m.library_visibility_public()}
-                          </SharedSelect.SelectItem>
-                        </SharedSelect.SelectGroup>
-                      </SharedSelect.SelectContent>
-                    </SharedSelect.Select>
-                  </Field>
-                  {loaded.permissions.publish && (
-                    <p id="zone-audience" role="status" className="text-sm text-muted-foreground">
-                      {audience(visibility)}
-                    </p>
-                  )}
-                  <Button
-                    className={actionButtonClass}
-                    variant="outline"
-                    aria-describedby={loaded.permissions.publish ? 'zone-live-note zone-audience' : undefined}
-                    disabled={
-                      disabled ||
-                      !writeEnabled ||
-                      dirty ||
-                      !loaded.permissions.publish ||
-                      visibility === saved.zone.visibility
-                    }
-                    onClick={() => {
-                      if (current()) {
-                        setOperation('publish');
-                        void session.publish(visibility);
-                      }
-                    }}
+                      {m.zone_editor_save()}
+                    </Button>
+                    {state.notice === 'saved' && !dirty && previewShortcut()}
+                  </div>
+                  <div
+                    role="group"
+                    aria-label={m.zone_editor_visibility()}
+                    className="flex min-w-0 flex-col items-start gap-3"
                   >
-                    {m.zone_editor_publish()}
-                  </Button>
+                    {loaded.permissions.publish && (
+                      <Field
+                        className="w-full min-w-0 sm:w-auto"
+                        data-invalid={invalid('zone-visibility')}
+                        tabIndex={-1}
+                        data-correction-section=""
+                      >
+                        <FieldLabel htmlFor="zone-visibility">{m.zone_editor_visibility()}</FieldLabel>
+                        <ChoiceField<Visibility>
+                          id="zone-visibility"
+                          value={pendingVisibility ?? saved.zone.visibility}
+                          disabled={disabled || !writeEnabled}
+                          aria-invalid={invalid('zone-visibility')}
+                          aria-describedby={['zone-live-note', 'zone-audience', descriptions['zone-visibility']]
+                            .filter(Boolean)
+                            .join(' ')}
+                          items={(['private', 'unlisted', 'public'] as const).map((value) => ({
+                            value,
+                            label: visibilityLabel(value),
+                          }))}
+                          onValueChange={(value) => {
+                            if (current() && writeEnabled) session.selectVisibility(value);
+                          }}
+                        />
+                      </Field>
+                    )}
+                    <div id="zone-audience" role="status" className="max-w-prose space-y-1 text-sm empty:hidden">
+                      {pendingVisibility && (
+                        <p>
+                          <strong>
+                            {m.zone_editor_pending_visibility({ visibility: visibilityLabel(pendingVisibility) })}
+                          </strong>{' '}
+                          {loaded.permissions.publish &&
+                            dirty &&
+                            (narrowing ? m.zone_editor_narrow_first() : m.zone_editor_widen_later())}
+                        </p>
+                      )}
+                      {pendingVisibility &&
+                        loaded.permissions.publish &&
+                        (!dirty || pendingVisibility === 'unlisted') && (
+                          <p className="text-muted-foreground">
+                            {m.zone_editor_after_apply()} · {audience(pendingVisibility)}
+                          </p>
+                        )}
+                    </div>
+                    {loaded.permissions.publish ? (
+                      <Button
+                        className={actionButtonClass}
+                        variant={narrowing && dirty ? 'default' : 'outline'}
+                        aria-describedby="zone-save-target zone-live-note zone-audience"
+                        disabled={disabled || !writeEnabled || !pendingVisibility || (dirty && !narrowing)}
+                        onClick={() => {
+                          if (
+                            current() &&
+                            session.snapshot().saved === saved &&
+                            session.snapshot().pendingVisibility === pendingVisibility
+                          ) {
+                            setOperation('publish');
+                            void session.publish();
+                          }
+                        }}
+                      >
+                        {m.zone_editor_publish()}
+                      </Button>
+                    ) : pendingVisibility && loaded.permissions.configure ? (
+                      <Button
+                        className={actionButtonClass}
+                        variant="outline"
+                        disabled={disabled}
+                        onClick={() => session.selectVisibility(saved.zone.visibility)}
+                      >
+                        {m.zone_editor_keep_visibility({ visibility: visibilityName })}
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </section>
           <section
@@ -1496,7 +1560,7 @@ export function ZoneConfigurationEditor({
                   request={previewRequest}
                   route={route}
                   locale={locale}
-                  scope={saved.configuration.scope}
+                  scope={saved.configuration.scope.map((id) => ({ id, label: filterLabel(id)?.text }))}
                   collections={mountOptions.kind === 'ready' ? mountOptions.value.items : []}
                   onEdit={
                     editDisabled

@@ -1,10 +1,8 @@
 import { t } from 'elysia';
 import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
 import type { CommandAuthorization, CommandOutcome } from '../command/command.ts';
-import type { createApp } from '../http/app.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import { AuthenticationError, type Actor } from '../request/access.ts';
 
@@ -37,14 +35,12 @@ export function economyMarketRepairRoutes(app: ReturnType<typeof createApp>, por
         403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
         404: problemSchema('not_found'),
         422: problemSchema('idempotency_conflict'),
-        429: problemSchema('rate_limited'),
         503: problemSchema(
           'dependency_unavailable',
           'deadline_exceeded',
           'overloaded',
           'partition_unavailable',
           'transaction_retry_exhausted',
-          'rate_limit_unavailable',
         ),
       },
       detail: {

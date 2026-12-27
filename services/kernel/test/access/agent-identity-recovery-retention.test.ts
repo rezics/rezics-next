@@ -14,7 +14,7 @@ import { readAgentIdentitySDKRetirementGap } from '../../src/history/adapters/ag
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { readOriginalAccountAgentIdentity } from '../../src/semantic/account-agent-identity-recovery.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { epochFixture, type EpochFixture } from '../semantic/support/identity-epoch.ts';
@@ -66,7 +66,7 @@ test('missing-source recovery seals its exact receipt and account-updated cut wi
   await recordPendingAgentVerification(fixture.pool, { ...decision.value, receiptId: receipt }, () => new Date());
   const identityReceipt = { kind: 'account-agent.verify' as const, account: accounts.owner, receipt };
   const original = await loadAccountIdentitySource(fixture.pool, identityReceipt);
-  const job = await identityEpochStore().prepareAdmission(fixture.pool, {}, original.input);
+  const job = await identityEpochStore().prepareAdmission(fixture.pool, { maintenance: true }, original.input);
   for (let page = 0; page < 512; page++) {
     const progress = await stepIdentityEpochAdmission(fixture.pool, job);
     if (progress.state === 'pending') break;
@@ -240,7 +240,7 @@ test('missing-source recovery seals its exact receipt and account-updated cut wi
   ).resolves.toBe('agent-identity-sdk-recording-port-unavailable');
 
   const recoveryReceiving = (
-    await runCommand(fixture.pool, { partition: partitionOf(route) }, async (tx) => {
+    await runCommand(fixture.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
       const current = await readAgentIdentityRecoveryInventoryInTransaction(tx, {
         route: routeOf(accounts.owner)!,
         accountId: accounts.owner,

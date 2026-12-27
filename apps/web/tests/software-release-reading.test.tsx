@@ -2,6 +2,14 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
+import { SubjectCatalogueDetail } from '../src/features/pages/catalogue-detail-view';
+import { subjectBody } from '../src/features/pages/subject-read';
+import {
+  fieldnotes,
+  fieldnotesPreview,
+  prepareSoftwareShowcase,
+  softwareShowcasePage,
+} from '../src/kernel/fake/software-showcase';
 import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
 import {
   currentSoftwareRelease,
@@ -51,7 +59,9 @@ test('the current release and exact historical license use their own published f
   expect(historicHtml).toContain('declaration-631');
   expect(historicHtml).not.toContain('Apache-2.0');
   expect(historicHtml).not.toContain('MPL-2.0');
-  expect(renderToStaticMarkup(<SoftwareReleaseFacts fields={fields(sparse)!} locale="en" />)).toBe('');
+  const sparseHtml = renderToStaticMarkup(<SoftwareReleaseFacts fields={fields(sparse)!} locale="en" />);
+  expect(sparseHtml).toContain(m.software_release_sparse({}, { locale: 'en' }));
+  expect(sparseHtml).not.toContain('href=');
 });
 
 test('current selection refuses a release belonging to another application and does not follow hidden referrals', async () => {
@@ -143,4 +153,104 @@ test('the history adapter keeps native order, bound and sparse continuation with
   expect(projectSoftwareReleaseHistory({ ...history, freshness: { caught_up: false } }, input)).toEqual({
     state: 'preparing',
   });
+});
+
+test('the Global list binds optional facts independently to the reading and keeps native month precision', () => {
+  const { application, history, definitions } = softwareReleaseExample();
+  const globalDigest = application.subject.release;
+  const input = { definitions, application: application.subject.id, limit: 12 };
+  const page = {
+    ...history,
+    links: history.links.map((row, index) => ({
+      ...row,
+      summary: { ...row.summary, label: { value: 'Drift Ledger', language: 'en' } },
+      softwareRelease: index
+        ? { definitions: globalDigest, version: '', date: '2025-11' }
+        : { definitions: globalDigest, version: '2026.02+ledger.4', date: '2026-02-30' },
+    })),
+  };
+  const render = (digest?: string) =>
+    renderToStaticMarkup(
+      <SoftwareReleaseHistory
+        history={projectSoftwareReleaseHistory(page, { ...input, globalDigest: digest })}
+        firstHref="/en/releases"
+        locale="en"
+      />,
+    );
+  const bound = render(globalDigest);
+  expect(bound).toContain('2026.02+ledger.4');
+  expect(bound).toContain('November 2025');
+  expect(bound).not.toContain('2026-02-30');
+  expect(bound).not.toContain('0000…000612');
+  for (const other of [render(), render('different-definitions')]) {
+    expect(other).not.toContain('2026.02+ledger.4');
+    expect(other).not.toContain('November 2025');
+    expect(other).toContain('0000…000612');
+    expect(other).toContain('0000…000611');
+  }
+  const denied = projectSoftwareReleaseHistory(page, {
+    ...input,
+    globalDigest,
+    withheldSelection: application.subject,
+  });
+  expect(JSON.stringify(denied)).not.toContain('2026.02+ledger.4');
+  expect(denied).toMatchObject({ state: 'ready', partial: true, rows: [{ date: { dateTime: '2025-11' } }] });
+});
+
+test('a Realm fallback or changed Subject Context cannot reuse Global row facts', () => {
+  const restore = prepareSoftwareShowcase({ winterHistory: true });
+  try {
+    const page = softwareShowcasePage(fieldnotes, 'en', 'releases');
+    const render = (requestedRealm?: string) =>
+      renderToStaticMarkup(<SubjectCatalogueDetail page={{ ...page, requestedRealm }} view="releases" locale="en" />);
+    expect(render()).toContain(fieldnotesPreview.version);
+    expect(render('journals')).not.toContain(fieldnotesPreview.version);
+    subjectBody(page)!.subject.context = '00000000-0000-8000-8000-000000000040';
+    const local = render();
+    expect(local).toContain(fieldnotesPreview.id);
+    expect(local).not.toContain(fieldnotesPreview.version);
+  } finally {
+    restore();
+  }
+});
+
+test('same-name releases show disclosed descriptions or distinct short IDs, and a denied selection stays hidden', () => {
+  const { application, history, newer, older, definitions } = softwareReleaseExample();
+  const input = { definitions, application: application.subject.id };
+  const links = history.links.map((row) => ({
+    ...row,
+    summary: { ...row.summary, label: { value: 'Drift Ledger', language: 'en' } },
+  }));
+  const render = (data: unknown) =>
+    renderToStaticMarkup(
+      <SoftwareReleaseHistory
+        history={projectSoftwareReleaseHistory(data, input)}
+        firstHref="/en/releases"
+        locale="en"
+      />,
+    );
+  const identical = render({ ...history, links });
+  expect(identical).toContain('0000…000612');
+  expect(identical).toContain('0000…000611');
+  const described = links.map((row, index) => ({
+    ...row,
+    summary: { ...row.summary, description: { value: index ? 'Maintenance release' : 'Preview', language: 'en' } },
+  }));
+  const html = render({ ...history, links: described });
+  expect(html).toContain('Preview');
+  expect(html).toContain('Maintenance release');
+  expect(html).not.toContain('0000…000612');
+  const denied = projectSoftwareReleaseHistory(
+    { ...history, links: described },
+    {
+      ...input,
+      withheldSelection: application.subject,
+    },
+  );
+  expect(denied).toMatchObject({
+    state: 'ready',
+    partial: true,
+    rows: [{ release: { id: older.subject.id } }],
+  });
+  expect(JSON.stringify(denied)).not.toContain(newer.subject.id);
 });

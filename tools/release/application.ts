@@ -18,6 +18,7 @@ import {
   type Track,
 } from '../../packages/updater/src/index.ts';
 import { current, download } from '../../packages/updater/src/client.ts';
+import { acquireLock, productionRoot, requirePublishedTool } from './operator.ts';
 import { issue, signed } from './app-sign.ts';
 import { read, repository as sourceRepo, run } from './runtime.ts';
 
@@ -292,6 +293,10 @@ export async function applications(args: string[]) {
     (action === 'plan' ? values.approve : !values.approve)
   )
     throw Error(applicationUsage);
+  if (action !== 'plan') {
+    if (!acquireLock(productionRoot(), true)) return;
+    requirePublishedTool();
+  }
   const base = await head(product, channel);
   let release = base.prior.release;
   let dir: string | undefined;

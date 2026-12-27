@@ -6,7 +6,7 @@ import type {
 } from '../library/native-source-custody.ts';
 import type { NativePublicOutputIdentity } from '../library/contract/native-public-output.ts';
 import type { WorkAllowance, WorkReceipt } from '../library/contract/work-dimensions.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityReceivingRecord, IdentityReceivingSelection } from './identity-receiving-effects-types.ts';
 import type { NativePublicSource } from './public-filter-source-binding.ts';
 import type { PublicIdentityOutputCapture } from './identity-public-output-types.ts';
@@ -28,6 +28,8 @@ export type IdentityScopeWork = Readonly<{
   bytes: number;
   /** Complete eight-axis debit for the explicit public-output branch, instead of its legacy projection. */
   outputWork?: WorkReceipt;
+  /** Full Source receipt for a curated member page, including its registration entry. */
+  memberWork?: WorkReceipt;
 }>;
 export type IdentityScopeFailure = Readonly<{
   status: 'unavailable' | 'stale';

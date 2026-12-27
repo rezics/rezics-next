@@ -238,7 +238,7 @@ test('the shared mapper treats read methods and read actions as not applicable',
     );
   }
   await problem(
-    problemResponse(new ProblemError('account_suspended'), { method: 'POST', action: 'zone:read', id: 'action' }),
+    problemResponse(new ProblemError('account_suspended'), { method: 'POST', readOnly: true, id: 'action' }),
     403,
     'account_suspended',
     'not_applicable',
@@ -246,11 +246,10 @@ test('the shared mapper treats read methods and read actions as not applicable',
   );
 });
 
-test('a command action with a read prefix still has a not applied defensive problem', async () => {
+test('a suspended command has no applied effect', async () => {
   await problem(
     problemResponse(new ProblemError('account_suspended'), {
       method: 'POST',
-      action: 'zone:read_report',
       id: 'command',
     }),
     403,

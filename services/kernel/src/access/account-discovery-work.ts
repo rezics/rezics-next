@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
+import { SUBJECT_ADOPTED, SUBJECT_REVISED } from '../semantic/events.ts';
 import {
   maintainPublicFilterCoverageHome,
   nextPublicFilterCoverageHome,
@@ -14,11 +15,10 @@ import type { WorkContext } from '../work/registry.ts';
 import { handleRoute } from './handle-route.ts';
 import { classifyUnavailability } from './unavailable.ts';
 
-const basis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-access',
-  requestedBy: null,
-};
+const serviceIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-access', requestedBy: null },
+} as const;
 type Intent = { route: number; accountId: string; revision: string };
 function validate(input: Intent) {
   const route = routeOf(input.accountId);
@@ -52,7 +52,7 @@ export async function consumeAccountDiscoveryClaim(deps: { pool: Pool; clock?: (
   if (!source.rowCount) return false;
   const command = await runCommand(
     deps.pool,
-    { partition: partitionOf(route), clock: deps.clock, basis },
+    { partition: partitionOf(route), clock: deps.clock, ...serviceIdentity },
     async (tx) => {
       const account = await tx.query<{ state: string }>(
         'SELECT state FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE',
@@ -96,24 +96,28 @@ export async function deliverAccountDiscoveryIntent(
   source: 'account' | 'claim',
 ) {
   validate(input);
-  return runCommand(deps.pool, { partition: partitionOf(input.route), clock: deps.clock, basis }, async (tx) => {
-    const table = source === 'account' ? 'account_discovery_intent' : 'account_discovery_claim_intent';
-    const removed = await tx.query(
-      `DELETE FROM access.${table} WHERE route=$1 AND account_id=$2 AND revision=$3::bigint RETURNING revision`,
-      [input.route, input.accountId, input.revision],
-    );
-    if (!removed.rowCount) return noEffect(false);
-    return {
-      value: true,
-      events: [
-        {
-          type: 'com.rezics.access.account-discovery-changed.v1',
-          subject: input.accountId,
-          data: { ...input, source },
-        },
-      ],
-    };
-  });
+  return runCommand(
+    deps.pool,
+    { partition: partitionOf(input.route), clock: deps.clock, ...serviceIdentity },
+    async (tx) => {
+      const table = source === 'account' ? 'account_discovery_intent' : 'account_discovery_claim_intent';
+      const removed = await tx.query(
+        `DELETE FROM access.${table} WHERE route=$1 AND account_id=$2 AND revision=$3::bigint RETURNING revision`,
+        [input.route, input.accountId, input.revision],
+      );
+      if (!removed.rowCount) return noEffect(false);
+      return {
+        value: true,
+        events: [
+          {
+            type: 'com.rezics.access.account-discovery-changed.v1',
+            subject: input.accountId,
+            data: { ...input, source },
+          },
+        ],
+      };
+    },
+  );
 }
 
 /** One indexed finite native page, with released custody between anchors. A
@@ -202,7 +206,7 @@ const timers: AccountDiscoveryTimers = {
 /** Recovery shares one serial worker with source-event wakeups, so it holds at
  * most one pool connection, leaving the rest for boot and foreground requests.
  * It starts after SDK launch with a one-second grace. Ordinary recovery yields
- * to pool pressure. An admitted withdrawal can queue its bounded Source step.
+ * to pool pressure. Admitted subject and statement changes can queue their bounded Source step.
  * A pass seeks the next home with a native intent or live Source interval.
  * Empty passes use two bounded statements then enter the 15-minute idle interval.
  * Events wake only their home without restarting that pass. Durable intents make
@@ -211,6 +215,7 @@ const timers: AccountDiscoveryTimers = {
 export function registerAccountDiscoveryWork(context: WorkContext, time: AccountDiscoveryTimers = timers): void {
   const wakeups = new Set<number>();
   const withdrawals = new Set<number>();
+  const statements = new Set<number>();
   let wake = () => {};
   const wakeHome = (event: CloudEvent) => {
     const data = event.data as { accountId?: string; id?: string; visibility?: string };
@@ -223,9 +228,8 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
       wake();
     }
   };
-  // A successful registration changes two native populations. Both intents
-  // already exist before relay admission. Coalesce each committed anchor in
-  // the service queue, retaining its ordinary sweep after a missed wakeup.
+  // Relay admission wakes the serial service. The committed native work
+  // survives a lost wakeup and is still found by the ordinary sweep.
   context.addNativeEffects?.([
     {
       name: 'account_discovery_registration',
@@ -244,6 +248,28 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
           return;
         }
         wakeups.add(partitionOf(handleRoute(data.handle)));
+        wake();
+      },
+    },
+    {
+      name: 'public_filter_statement_redrive',
+      delivery: 'native',
+      types: [
+        SUBJECT_REVISED,
+        SUBJECT_ADOPTED,
+        'com.rezics.subject.statement_visibility_changed.v1',
+        'com.rezics.statement.retracted.v1',
+      ],
+      async admit(_client, event) {
+        // A Global selection can be replaced by an ordinary adoption or a direct
+        // assertion. Both commit the property barrier before the event is relayed.
+        const data = event.data as { kind?: string; id?: string; visibility?: string };
+        if (event.type === SUBJECT_REVISED && data.kind !== 'adopt') return;
+        const id = data.id ?? event.subject;
+        if (data.visibility === 'visible' || !id || (event.subject && event.subject !== id)) return;
+        const route = routeOf(id);
+        if (route === null) return;
+        statements.add(partitionOf(route));
         wake();
       },
     },
@@ -274,11 +300,19 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
     let passWorked = false;
     let passHadWork = false;
     let preferSweep = false;
-    let preferWithdrawal = true;
+    let preferSource = true;
     let sweepAt = time.now() + ACCOUNT_DISCOVERY_START_DELAY_MS;
     let availableAt = sweepAt;
     let retry = ACCOUNT_DISCOVERY_RETRY_MS;
-    type Turn = { home: number; kind: 'seek' | 'seek-coverage' | 'coverage' | 'sweep' | 'wake' | 'withdrawal' };
+    type Turn = {
+      home: number;
+      kind: 'seek' | 'seek-coverage' | 'coverage' | 'sweep' | 'wake' | 'withdrawal' | 'statement';
+    };
+    const queueFor = (kind: Turn['kind']) => {
+      if (kind === 'withdrawal') return withdrawals;
+      if (kind === 'statement') return statements;
+      if (kind === 'wake') return wakeups;
+    };
     let failed: Turn | undefined;
     let cancel: (() => void) | undefined;
     let pending: Promise<void> = Promise.resolve();
@@ -286,18 +320,19 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
     const schedule = () => {
       if (stopped || running) return;
       cancel?.();
-      const next = failed || withdrawals.size || wakeups.size ? time.now() : sweepAt;
+      const next = failed || withdrawals.size || statements.size || wakeups.size ? time.now() : sweepAt;
       cancel = time.schedule(serviceTick, Math.max(0, Math.max(availableAt, next) - time.now()));
     };
     const step = async () => {
       const pool = context.pool;
       const pressure = pool.waitingCount > 0 || pool.totalCount - pool.idleCount >= (pool.options.max ?? 10) - 1;
       const withdrawal = withdrawals.values().next().value;
-      // Earlier failures keep their owner and backoff. An admitted withdrawal
-      // or a live Source barrier can queue for one checkout under pressure.
+      const sourceHome = withdrawal ?? statements.values().next().value;
+      // Earlier failures keep their owner and backoff. An admitted Source
+      // change can queue for one checkout under pressure.
       if (
         pressure &&
-        withdrawal === undefined &&
+        sourceHome === undefined &&
         failed &&
         failed.kind !== 'coverage' &&
         failed.kind !== 'seek-coverage'
@@ -307,13 +342,13 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
       }
       const accountHome = wakeups.values().next().value;
       const sweepDue =
-        time.now() >= sweepAt && (preferSweep || (accountHome === undefined && withdrawal === undefined));
+        time.now() >= sweepAt && (preferSweep || (accountHome === undefined && sourceHome === undefined));
       let turn: Turn;
       if (failed) turn = failed;
-      else if (pressure && withdrawal === undefined) turn = { home: coverageFrom, kind: 'seek-coverage' };
+      else if (pressure && sourceHome === undefined) turn = { home: coverageFrom, kind: 'seek-coverage' };
       else if (!pressure && sweepDue) turn = { home: partition, kind: 'seek' };
-      else if (withdrawal !== undefined && (pressure || preferWithdrawal || accountHome === undefined))
-        turn = { home: withdrawal, kind: 'withdrawal' };
+      else if (sourceHome !== undefined && (pressure || preferSource || accountHome === undefined))
+        turn = { home: sourceHome, kind: withdrawal === undefined ? 'statement' : 'withdrawal' };
       else turn = { home: accountHome!, kind: 'wake' };
       try {
         if (turn.kind === 'seek-coverage') {
@@ -346,13 +381,15 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
         }
         const { home, kind } = turn;
         const sweep = kind === 'sweep';
-        const queue = kind === 'withdrawal' ? withdrawals : wakeups;
-        if (kind === 'withdrawal' || kind === 'wake') queue.delete(home);
+        const queue = queueFor(kind);
+        queue?.delete(home);
+        // Only a whole-Subject withdrawal owns the exact Subject scope. A
+        // selection change must seek the live input key at the same home.
         const result =
-          kind === 'withdrawal'
+          kind === 'withdrawal' || kind === 'statement'
             ? await maintainPublicFilterCoverageHome(pool, home, {
                 deadline: deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
-                subjectWithdrawal: true,
+                subjectWithdrawal: kind === 'withdrawal',
               })
             : await redriveAccountDiscovery({ pool, clock: context.clock }, home);
         failed = undefined;
@@ -364,16 +401,15 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
         }
         preferSweep = !sweep;
         if (!sweep) {
-          preferWithdrawal = kind === 'wake';
-          if (result.more) queue.add(home);
+          preferSource = kind === 'wake';
+          if (result.more) queue?.add(home);
           return;
         }
         passHadWork = true;
         passWorked ||= result.more || ('delivered' in result && result.delivered > 0);
         partition = result.more ? home : home + 1;
       } catch (error) {
-        if (turn.kind === 'wake') wakeups.add(turn.home);
-        if (turn.kind === 'withdrawal') withdrawals.add(turn.home);
+        queueFor(turn.kind)?.add(turn.home);
         failed = turn;
         // A failed step never completes its frontier. Retry from durable state,
         // including after an unexpected database defect, with fresh command custody.

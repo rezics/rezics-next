@@ -1,4 +1,5 @@
 import type { CoverSummary } from '@rezics/ui/cover';
+import type { SubjectSummary } from '../../../media/summary';
 import { nativeSummary } from '../../pages/type-list-page-admission';
 import type { Subject } from '../../../subject/types';
 import { originalLanguage } from '../../../subject/language';
@@ -101,6 +102,7 @@ export type LiteraryRow = LiteraryAssertion & {
   type: string;
   key: string;
   cover?: CoverSummary;
+  description?: NonNullable<SubjectSummary>['description'];
 };
 export type LiteraryWindow = {
   native: ProfileRelationWindow;
@@ -303,12 +305,14 @@ function projectLiteraryWindow(
         : pageText(row.label, locale);
     // This projection is scoped to this assertion. It never resolves a parent or hydrates a row.
     const related = (isRecord(row.related) ? row.related : {}) as Related;
+    const summary = nativeSummary(row.summary, id, row.summary.type) ? row.summary : undefined;
     result.rows.push({
       id,
       key: `${native.node}:${native.direction}:${native.property}:${assertion.id}:${index}`,
       label,
       type: row.summary.type,
-      ...(nativeSummary(row.summary, id, row.summary.type) && row.summary.cover ? { cover: row.summary.cover } : {}),
+      ...(summary?.cover ? { cover: summary.cover } : {}),
+      ...(summary?.description ? { description: summary.description } : {}),
       statement: assertion,
       related,
     });

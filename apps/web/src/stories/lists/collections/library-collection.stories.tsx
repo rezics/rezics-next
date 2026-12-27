@@ -1,3 +1,5 @@
+import { memberPageLabel } from '../../../library/collection-page-trail';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -17,10 +19,12 @@ import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { getLocale } from '../../../paraglide/runtime.js';
+import collectionRecording from '../../../kernel/recorded/library-collection.json';
 import memberRecording from '../../../kernel/recorded/library-collection-members.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import definitionsRecording from '../../../kernel/recorded/definitions-release.json';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
+import { sessionQuery } from '../../../session/query';
 import { resetCollectionStatus } from '../../../kernel/fake/collection-status';
 import {
   collectionStoryMembers,
@@ -364,7 +368,7 @@ export const PageOrderAndReturn: Story = {
     await expect(original).toHaveLength(collectionStoryMembers.length);
     const reading = canvas.getByRole('region', { name: m.library_collection_members() });
     await expect(reading.querySelectorAll('[data-collection-occurrence-availability]')).toHaveLength(original.length);
-    const next = () => canvas.getByRole('link', { name: m.library_next_page() });
+    const next = () => canvas.getByRole('link', { name: memberPageLabel(m.library_next_page()) });
     const continuation = next().getAttribute('href')!;
     const params = new URL(continuation, 'https://rezics.invalid').searchParams;
     await expect(params.get('cursor')).toBe('next-page');
@@ -378,10 +382,10 @@ export const PageOrderAndReturn: Story = {
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     await expect(rows()[0]).toHaveTextContent(m.library_collection_position_on_page({ position: 4 }));
     await expect(next()).toHaveAttribute('href', continuation);
-    const jump = canvas.getByRole('button', { name: m.rwshelfspot_page_links() });
+    const jump = canvas.getByRole('button', { name: memberPageLabel(m.rwshelfspot_page_links()) });
     jump.focus();
     await userEvent.keyboard('{Enter}');
-    const navigation = canvas.getByRole('navigation', { name: m.rwshelfspot_page_links() });
+    const navigation = canvas.getByRole('navigation', { name: memberPageLabel(m.rwshelfspot_page_links()) });
     await expect(navigation).toHaveFocus();
     await expect(navigation).toHaveAccessibleDescription(
       `${variants.ReaderPublicMany.title} · ${m.library_collection_position_first()}`,
@@ -611,12 +615,12 @@ export const ReaderStatus: Story = {
     const disclosure = canvas.getByText(m.collection_reading_bulk_actions());
     await userEvent.click(disclosure);
     await waitFor(() => expect(picker()).toBeVisible());
-    await userEvent.selectOptions(picker(), 'planned');
+    await chooseSelectValue(picker(), 'planned');
     await userEvent.click(disclosure);
     await userEvent.click(disclosure);
-    await expect(picker()).toHaveValue('planned');
+    await expectSelectValue(picker(), 'planned');
     await expect(canvas.getByRole('button', { name: m.library_filtered_status_prepare() })).toBeEnabled();
-    await userEvent.selectOptions(picker(), '');
+    await chooseSelectValue(picker(), '');
   },
   render: () => (
     <PageStory
@@ -753,10 +757,12 @@ function CollectionPageFixture({
   mode,
   visitor,
   path,
+  onReady,
 }: {
   mode: CollectionStoryMode;
   visitor: 'Signed In' | 'Signed Out';
   path: string;
+  onReady?: (context: PageStoryContext) => void;
 }) {
   const prepareFixture = useCallback(() => {
     setCollectionStoryMode(mode);
@@ -767,7 +773,15 @@ function CollectionPageFixture({
     };
   }, [mode, visitor]);
   const credentialMode = visitor === 'Signed In' ? 'session' : 'anonymous';
-  return <PageStory visitor={visitor} path={path} credentialMode={credentialMode} prepareFixture={prepareFixture} />;
+  return (
+    <PageStory
+      visitor={visitor}
+      path={path}
+      credentialMode={credentialMode}
+      prepareFixture={prepareFixture}
+      {...(onReady && { onReady })}
+    />
+  );
 }
 
 function render(
@@ -806,6 +820,49 @@ export const PrivateCurator: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await expect(view.getByText(m.library_visibility_private(), { exact: true })).toBeVisible();
+  },
+};
+
+export const PrivateSessionExpires: Story = {
+  name: 'Private collection closes while the owner menu is open',
+  tags: ['!dev', 'interaction'],
+  render: () => render('private'),
+  play: async ({ canvasElement, mount }) => {
+    const ready = Promise.withResolvers<PageStoryContext>();
+    await mount(
+      <CollectionPageFixture
+        mode="private"
+        visitor="Signed In"
+        path={pagePaths['library-collection']}
+        onReady={ready.resolve}
+      />,
+    );
+    const { queryClient, router } = await ready.promise;
+    const view = await detailReady({ canvasElement });
+    const { title, description } = collectionRecording.collection;
+    const book = collectionStoryMembers[0]!.subject.label.value;
+    await expect(view.getByText(m.library_visibility_private(), { exact: true })).toBeVisible();
+    await expect(view.getByText(description)).toBeVisible();
+    await expect(await view.findByRole('link', { name: book })).toBeVisible();
+    await expect(view.getByRole('button', { name: m.library_collection_edit() })).toBeEnabled();
+    const trigger = view.getByRole('button', { name: m.library_collection_actions() });
+    await userEvent.click(trigger);
+    const actions = await menuForTrigger(trigger);
+    await expect(actions.getByText(m.rwcountshelf_followers())).toBeVisible();
+
+    // Keep the route and its open portal mounted until the session read settles.
+    const url = router.state.location.publicHref;
+    setStoryRequestContext({ visitor: 'Signed Out', url });
+    const session = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    await expect(session).toMatchObject({ state: 'signed-out', subject: null });
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole('heading', { name: m.not_found_heading() })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(url);
+    await expect(trigger).not.toBeInTheDocument();
+    await expect(body.queryByText(m.rwcountshelf_followers())).toBeNull();
+    for (const text of [title, description, book]) await expect(body.queryByText(text, { exact: false })).toBeNull();
+    for (const name of [m.library_collection_edit(), m.library_follow(), m.library_following()])
+      await expect(body.queryByRole('button', { name })).toBeNull();
   },
 };
 
@@ -901,7 +958,7 @@ export const OnePage: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await view.findByRole('link', { name: 'Snow Country' });
-    await expect(view.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    await expect(view.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
   },
 };
 
@@ -911,7 +968,7 @@ export const ManyPages: Story = {
   render: () => render('many-pages'),
   play: async (context) => {
     const view = await detailReady(context);
-    await view.findByRole('link', { name: m.library_next_page() });
+    await view.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
   },
 };
 
@@ -970,7 +1027,7 @@ export const LongNotesSparseContinuation: Story = {
       await userEvent.click(within(detail).getByRole('button', { name: m.collection_reading_close() }));
       await expect(openers[index]).toHaveFocus();
     }
-    await view.findByRole('link', { name: m.library_next_page() });
+    await view.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
     const withheld = context.canvasElement.querySelector<HTMLElement>(
       `[data-collection-member-id="${collectionLongNotesSparse.withheldOccurrenceId}"][data-collection-occurrence-availability="unavailable"]`,
     );
@@ -1001,10 +1058,10 @@ export const EmptyLaterWindow: Story = {
   play: async (context) => {
     const canvas = await detailReady(context);
     await expect(await canvas.findByRole('heading', { name: m.library_dynamic_page_reader_empty() })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: memberPageLabel(m.rwshelfspot_page_links()) })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
-    const first = canvas.getByRole('link', { name: m.library_dynamic_page_reader_first_page() });
+    await expect(canvas.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
+    const first = canvas.getByRole('link', { name: memberPageLabel(m.library_dynamic_page_reader_first_page()) });
     const address = new URL(first.getAttribute('href')!, window.location.origin);
     await expect(address.searchParams.get('cursor')).toBeNull();
     await expect(address.searchParams.get('layout')).toBe('grid');
@@ -1018,7 +1075,7 @@ export const FinalPage: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await view.findByRole('link', { name: 'Kokoro' });
-    await expect(view.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    await expect(view.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
   },
 };
 
@@ -1053,7 +1110,7 @@ export const MembersPreparing: Story = {
     await variantReady(context, 'A collection across many kinds of work');
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: memberPageLabel(m.rwshelfspot_page_links()) })).toBeNull();
     await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
@@ -1072,7 +1129,7 @@ export const Unavailable: Story = {
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
     await expect(await canvas.findByText(m.library_dynamic_unavailable())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: memberPageLabel(m.rwshelfspot_page_links()) })).toBeNull();
   },
 };
 

@@ -1,20 +1,28 @@
-import type { CataloguePlan } from '@rezics/distribution/catalogue';
-import type { SolveIssue } from '@rezics/distribution/solver';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
+import type { ProjectManifest } from '@rezics/distribution/project';
+import type { PackageLock, SolveIssue } from '@rezics/distribution/solver';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useRef, useState } from 'react';
 import { Download, GitFork } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { Reader } from '../../subject/reader';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { loadPackagePlan, type PlanChoices } from './package-plan-query';
-import { linkClass, linkColor, type Subject, type PageLink } from './shared';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { downloadLocalBlob } from '../../shell/local-download';
+import type { AssetField } from './asset-publication';
+import { requiredDependency } from './package-dependency-levels';
+import { PreviousProject, ProjectEvidence } from './package-project';
+import { loadPackagePlan, type PackageReview, type PlanChoices } from './package-plan-query';
+import { linkClass, linkColor, pageText, type Related, type Subject, type PageLink } from './shared';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 
 type Props = {
   subject: Subject;
+  fields: AssetField[];
+  related: Related;
   locale: string;
   viewer: string | null | undefined;
   realm: string | undefined;
@@ -58,28 +66,91 @@ export function PackagePlan(props: Props) {
   return <Planner {...props} key={lifetime.key} current={lifetime.isCurrent} />;
 }
 
-function Planner({ subject, locale, realm, viewer, link: Link, current }: Props & { current: () => boolean }) {
+function Planner({
+  subject,
+  fields,
+  related,
+  locale,
+  realm,
+  viewer,
+  link: Link,
+  current,
+}: Props & { current: () => boolean }) {
   const o = { locale: locale as never };
   const [choices, setChoices] = useState(defaults);
-  const [snapshot, setSnapshot] = useState<{ plan: CataloguePlan; input: PlanChoices }>();
+  const [snapshot, setSnapshot] = useState<PackageReview & { input: PlanChoices }>();
+  // A local file never enters PlanChoices or the server request.
+  const [baseline, setBaseline] = useState<ProjectManifest>();
+  const [downloadFailed, setDownloadFailed] = useState(false);
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const busy = state === 'busy';
   const previous = snapshot?.plan;
-  const plan = state === 'idle' && snapshot?.input === choices ? previous : undefined;
+  const result = state === 'idle' && snapshot?.input === choices ? snapshot : undefined;
+  const plan = result?.plan;
+  const project = result?.project;
+  const parents = fields.find((field) => field.property === 'rezics:releaseOfPackage')?.rows;
+  const packageId =
+    subject.type === 'rezics:Package' ? subject.id : parents?.length === 1 ? parents[0]?.content : undefined;
   const entries = new Map(previous?.entries.map((row) => [row.id, row]));
+  const versions = new Map(previous?.candidates.map(({ releaseId, version }) => [releaseId, version]));
+  // A reopened snapshot can refer to external software before the first solve.
+  const requirements = new Map(
+    fields
+      .find((field) => field.property === requiredDependency)
+      ?.rows.map(({ content }) => [content, pageText(related[content]?.labels, locale).text] as const),
+  );
+  const entryName = (id: string) => {
+    const label = entries.get(id)?.label.trim() || requirements.get(id);
+    const version = versions.get(id);
+    const title = label && label !== id ? label : '';
+    return version && title !== version && !title.endsWith(' · ' + version)
+      ? [title, version].filter(Boolean).join(' · ')
+      : title;
+  };
+  const ids = [
+    ...new Set([
+      ...entries.keys(),
+      ...versions.keys(),
+      ...(previous?.environment ?? []),
+      ...Object.keys(choices.pins),
+      ...Object.values(choices.pins),
+      ...Object.keys(choices.present),
+    ]),
+  ];
+  const peers = identityPeers(
+    ids,
+    (id) => id,
+    (id) => [entryName(id)],
+  );
+  const optionName = (id: string) => {
+    const name = entryName(id);
+    const reference = shortenIdentifier(id, peers.get(id));
+    return !name ? reference : peers.has(id) ? name + ' · ' + reference : name;
+  };
   const show = (id: string) => {
     const row = entries.get(id);
-    return row ? (
-      <Link
-        className={linkClass + ' ' + linkColor + ' hover:underline'}
-        href={subjectViewHref(row, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
-      >
-        <bdi>{row.label}</bdi>
-      </Link>
-    ) : (
-      <bdi>{id}</bdi>
+    const name = entryName(id);
+    return (
+      <>
+        {row && name ? (
+          <Link
+            className={linkClass + ' ' + linkColor + ' hover:underline'}
+            href={subjectViewHref(row, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
+          >
+            <bdi>{name}</bdi>
+          </Link>
+        ) : (
+          name
+        )}
+        {(!name || peers.has(id)) && (
+          <>
+            {' '}
+            <ResourceIdentifier value={id} locale={locale} peers={peers.get(id)} />
+          </>
+        )}
+      </>
     );
   };
   function change(part: Partial<PlanChoices>) {
@@ -95,6 +166,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
     if (!current() || controller.current) return;
     const pending = new AbortController();
     controller.current = pending;
+    setDownloadFailed(false);
     setState('busy');
     try {
       const response = await loadPackagePlan({
@@ -111,7 +183,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
         signal: pending.signal,
       });
       if (!pending.signal.aborted && current()) {
-        setSnapshot(response ? { plan: response, input: choices } : undefined);
+        setSnapshot(response ? { ...response, input: choices } : undefined);
         setState(response ? 'idle' : 'error');
       }
     } catch {
@@ -123,33 +195,43 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
       if (controller.current === pending) controller.current = null;
     }
   }
-  function save() {
-    if (!current() || !plan?.result.lock) return;
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(plan.result.lock, null, 2) + '\n'], { type: 'application/json' }),
-    );
-    const a = document.createElement('a');
-    a.download = 'rezics-' + subject.id + '.lock.json';
-    a.href = url;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  function save(data: ProjectManifest | PackageLock, filename: string) {
+    if (!current() || !lock) return;
+    setDownloadFailed(false);
+    try {
+      downloadLocalBlob(new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }), filename);
+    } catch {
+      setDownloadFailed(true);
+    }
   }
-  const issue = (row: SolveIssue, index: number) => (
-    <li key={index} className="space-x-2 wrap-anywhere">
-      <strong>{reason[row.code]({}, o)}</strong>
-      {row.chain.map((item) => (
-        <span key={item.releaseId}>{show(item.releaseId)} → </span>
-      ))}
-      {show(row.requirement.releaseId ?? row.requirement.packageId)}
-      {row.requirement.constraint && <code dir="ltr">{row.requirement.constraint}</code>}
-      {row.related && <span> · {show(row.related.releaseId)}</span>}
-    </li>
-  );
-  const labels = new Map(
-    previous?.candidates.map((item) => [item.packageId, entries.get(item.packageId)?.label ?? item.packageId]),
-  );
+  const lock = plan?.result.lock;
+  const issue = (row: SolveIssue, index: number) => {
+    // A release skipped because a different pin was requested says nothing about that pin's availability.
+    const excluded = row.code === 'pinned' && row.related;
+    const installed = row.requirement.external && choices.present[row.requirement.packageId]?.trim();
+    return (
+      <li key={index} className="space-x-2 wrap-anywhere">
+        <strong>{excluded ? m.package_project_excluded({}, o) : reason[row.code]({}, o)}</strong>
+        {row.chain.map((item) => (
+          <span key={item.releaseId}>{show(item.releaseId)} → </span>
+        ))}
+        {show(excluded ? excluded.releaseId : (row.requirement.releaseId ?? row.requirement.packageId))}
+        {row.requirement.constraint && <code dir="ltr">{row.requirement.constraint}</code>}
+        {installed && (
+          <span>
+            {' '}
+            · <bdi>{m.package_project_installed({ version: installed }, o)}</bdi>
+          </span>
+        )}
+        {row.related && !excluded && <span> · {show(row.related.releaseId)}</span>}
+      </li>
+    );
+  };
+  const rootRelease = baseline?.catalogue?.edges?.find((edge) => edge.kind === 'root')?.to?.releaseId;
+  const previousTitle = baseline?.catalogue?.nodes.find((node) => node.id === rootRelease)?.label;
+  const packages = new Set(previous?.candidates.map((item) => item.packageId));
   const environment = [...new Set([...(previous?.environment ?? []), ...Object.keys(choices.present)])];
-  const pins = [...new Set([...labels.keys(), ...Object.keys(choices.pins)])].filter(
+  const pins = [...new Set([...packages, ...Object.keys(choices.pins)])].filter(
     (id) => choices.pins[id] || (previous?.candidates.filter((row) => row.packageId === id).length ?? 0) > 1,
   );
   return (
@@ -158,17 +240,48 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
         {m.package_plan_title({}, o)}
       </NativeDisclosureSummary>
       <p className="text-sm text-muted-foreground">{m.package_plan_note({}, o)}</p>
+      {packageId && (
+        <PreviousProject
+          packageId={packageId}
+          context={subject.context}
+          locale={locale}
+          current={current}
+          previous={baseline}
+          select={setBaseline}
+        />
+      )}
+      {baseline && !project && (
+        <NativeDisclosure
+          label={
+            <>
+              {m.package_project_previous({}, o)} · <bdi>{previousTitle}</bdi>
+            </>
+          }
+        >
+          <ProjectEvidence
+            previous={baseline}
+            proposed={null}
+            locale={locale}
+            name={entryName}
+            show={show}
+            current={current}
+          />
+        </NativeDisclosure>
+      )}
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-4">
-          <NativeSelect
+          <ChoiceField<PlanChoices['optional']>
             aria-label={m.package_plan_title({}, o)}
+            className="w-fit"
             value={choices.optional}
-            onChange={(event) => change({ optional: event.target.value as PlanChoices['optional'] })}
-          >
-            <NativeSelectOption value="none">{m.package_plan_required({}, o)}</NativeSelectOption>
-            <NativeSelectOption value="recommended">{m.package_plan_recommended({}, o)}</NativeSelectOption>
-            <NativeSelectOption value="all">{m.package_plan_all({}, o)}</NativeSelectOption>
-          </NativeSelect>
+            disabled={busy}
+            onValueChange={(optional) => change({ optional })}
+            items={[
+              { value: 'none', label: m.package_plan_required({}, o) },
+              { value: 'recommended', label: m.package_plan_recommended({}, o) },
+              { value: 'all', label: m.package_plan_all({}, o) },
+            ]}
+          />
           <label className="flex gap-2 items-center text-sm">
             <input
               type="checkbox"
@@ -189,7 +302,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
                     checked={Object.hasOwn(choices.present, id)}
                     onChange={(event) => choose('present', id, event.target.checked ? '' : undefined)}
                   />
-                  <bdi>{entries.get(id)?.label ?? id}</bdi>
+                  <bdi>{optionName(id)}</bdi>
                 </label>
                 {Object.hasOwn(choices.present, id) && (
                   <Input
@@ -197,7 +310,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
                     value={choices.present[id]}
                     maxLength={128}
                     placeholder={m.package_plan_label({}, o)}
-                    aria-label={m.package_plan_label({}, o) + ' · ' + (entries.get(id)?.label ?? id)}
+                    aria-label={m.package_plan_label({}, o) + ' · ' + optionName(id)}
                     onChange={(event) => choose('present', id, event.target.value)}
                   />
                 )}
@@ -208,27 +321,26 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
         {pins.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium">{m.package_plan_pins({}, o)}</legend>
-            {pins.map((id) => (
-              <label className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere" key={id}>
-                <bdi>{labels.get(id) ?? id}</bdi>
-                <NativeSelect
-                  value={choices.pins[id] ?? ''}
-                  onChange={(event) => choose('pins', id, event.target.value || undefined)}
-                >
-                  <NativeSelectOption value="">{m.package_plan_auto({}, o)}</NativeSelectOption>
-                  {previous?.candidates
-                    .filter((item) => item.packageId === id)
-                    .map((row) => (
-                      <NativeSelectOption key={row.releaseId} value={row.releaseId}>
-                        {entries.get(row.releaseId)?.label ?? row.version ?? row.releaseId}
-                      </NativeSelectOption>
-                    ))}
-                  {choices.pins[id] && !previous?.candidates.some((item) => item.releaseId === choices.pins[id]) && (
-                    <NativeSelectOption value={choices.pins[id]}>{choices.pins[id]}</NativeSelectOption>
-                  )}
-                </NativeSelect>
-              </label>
-            ))}
+            {pins.map((id) => {
+              const pin = choices.pins[id];
+              const releases =
+                previous?.candidates.filter((item) => item.packageId === id).map((item) => item.releaseId) ?? [];
+              if (pin && !releases.includes(pin)) releases.push(pin);
+              return (
+                <ChoiceField
+                  key={id}
+                  wrap
+                  label={<bdi className="wrap-anywhere">{optionName(id)}</bdi>}
+                  value={pin ?? ''}
+                  disabled={busy}
+                  onValueChange={(value) => choose('pins', id, value || undefined)}
+                  items={[
+                    { value: '', label: m.package_plan_auto({}, o) },
+                    ...releases.map((value) => ({ value, label: optionName(value) })),
+                  ]}
+                />
+              );
+            })}
           </fieldset>
         )}
       </fieldset>
@@ -256,12 +368,11 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
           <p role="status" className="font-semibold">
             {status[plan.result.status]({}, o)}
           </p>
-          {plan.result.selected.length > 0 && (
+          {plan.result.selected.length > 0 && !project && (
             <ol className="list-decimal space-y-3 ps-5">
               {plan.result.selected.map((row) => (
                 <li key={row.releaseId}>
                   {show(row.releaseId)}{' '}
-                  {row.version && <code className="ms-1 text-muted-foreground">{row.version}</code>}
                   <ul className="ps-2 text-muted-foreground">
                     {plan.result.edges
                       .filter((edge) => edge.from?.releaseId === row.releaseId)
@@ -297,11 +408,40 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
             </details>
           )}
           {(plan.incomplete.length > 0 || plan.unavailable > 0) && <p>{m.package_plan_partial({}, o)}</p>}
-          {plan.result.lock && (
-            <Button type="button" variant="outline" size="sm" onClick={save}>
-              <Download aria-hidden />
-              {m.package_plan_save({}, o)}
-            </Button>
+          {lock && !project && <p role="alert">{m.package_project_failed({}, o)}</p>}
+          {project && (
+            <ProjectEvidence
+              previous={baseline}
+              proposed={project}
+              locale={locale}
+              name={entryName}
+              show={show}
+              current={current}
+            />
+          )}
+          {lock && (
+            <div className="flex flex-wrap items-center gap-2">
+              {project && (
+                <Button
+                  type="button"
+                  className="h-auto min-h-10 max-w-full whitespace-normal"
+                  onClick={() => save(project, 'rezics-' + project.sha256 + '.project.json')}
+                >
+                  <Download aria-hidden />
+                  {m.package_project_save({}, o)}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-10 max-w-full whitespace-normal"
+                onClick={() => save(lock, 'rezics-' + subject.id + '.lock.json')}
+              >
+                <Download aria-hidden />
+                {m.package_plan_save({}, o)}
+              </Button>
+              {downloadFailed && <p role="alert">{m.package_project_download_error({}, o)}</p>}
+            </div>
           )}
         </div>
       )}

@@ -80,6 +80,7 @@ async function subject(
   route: number,
   labels = { en: 'Title' },
   statements: Record<string, unknown[]> = {},
+  descriptions: Record<string, string> = {},
 ) {
   const id = newId(route);
   const projectedStatements = Object.fromEntries(
@@ -93,7 +94,7 @@ async function subject(
     target: { route, id },
     idempotencyKey: randomUUID(),
     digest: createHash('sha256').update(id).digest(),
-    item: { type, labels, statements: projectedStatements },
+    item: { type, labels, descriptions, statements: projectedStatements },
     release: { digest: bundledDigest, release: bundledRelease },
     authorize: async () => true,
   });
@@ -261,6 +262,23 @@ test("a subject read returns the subject's type, types and cover summary, and th
   );
   expect(contextual.status).toBe(200);
   expect((await contextual.json()).summary).toEqual(body.summary);
+});
+
+test('an exact title does not bypass the original-language fallback for a localized Summary', async () => {
+  const id = await subject(
+    'schema:Book',
+    32112,
+    { en: 'The Atlas of Borrowed Days' },
+    { 'schema:inLanguage': [value('schema:inLanguage', 'ja')] },
+    { fr: 'Une rue pour chaque jour oublié.', ja: '地図職人が、町の忘れた一日を路地で見つける。' },
+  );
+  const read = async (language: string) =>
+    (await readSubjectSummaries(dependencies(), [id], { languages: [language] })).get(id);
+  expect(await read('en')).toMatchObject({
+    label: { language: 'en', value: 'The Atlas of Borrowed Days' },
+    description: { language: 'ja', value: '地図職人が、町の忘れた一日を路地で見つける。' },
+  });
+  expect((await read('fr-CA'))?.description).toEqual({ language: 'fr', value: 'Une rue pour chaque jour oublié.' });
 });
 
 test("a work without its own cover shows its representative edition's cover in the title's language", async () => {

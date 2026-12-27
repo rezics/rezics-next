@@ -55,9 +55,10 @@ export function createRevisionLocatorEffect(pool: Pool): Effect {
       await runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: '00000000-0000-4000-8000-000000000001' },
           partition: partitionOf(route),
           receipt: {
-            actorAccountId: '00000000-0000-4000-8000-000000000001',
             kind: 'community.revision-locator.project',
             key: event.id,
             digest: createHash('sha256')

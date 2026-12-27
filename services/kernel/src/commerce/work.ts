@@ -1,6 +1,4 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { AccessUnavailableError } from '../access/unavailable.ts';
-import type { WorkerAuthorization } from '../work/authorization.ts';
 import { registerSubjectOfferWork } from './subject-offer-work.ts';
 import { registerCreatorSales } from './creator-sales-work.ts';
 import { registerCommerceErasure } from './erasure-participant.ts';
@@ -10,7 +8,7 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { createCheckoutAnchorResolver, type CheckoutAnchor, type CheckoutAnchorResult } from './checkout-anchor.ts';
 import { CheckoutMismatchError } from './settlement.ts';
 import { readCommerceProviderConfig } from './config.ts';
-import type { WorkContext, WorkModule } from '../work/registry.ts';
+import type { WorkModule } from '../work/registry.ts';
 import { createCommerceCommands, type CheckoutOutcome } from './commands.ts';
 import { createCheckoutForOrder } from './creation-attempt.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
@@ -18,7 +16,6 @@ import {
   StripeUnavailableError,
   type CheckoutLocator,
   type StripeCheckoutLocatorPort,
-  type Order,
   type StripeEventRef,
   type StripePort,
 } from './model.ts';
@@ -73,12 +70,8 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
         provider,
       });
       if (!Object.hasOwn(queues, WORKFLOWS_QUEUE)) throw new Error('Commerce requires the workflows queue');
-      // Accounts supplies this getter on the actual context, memoized across work modules.
-      // Keep the consumer declaration here until its producer-owned registry binding lands.
-      const authorizedContext = context as WorkContext & { getAuthorization(): WorkerAuthorization };
-      if (typeof authorizedContext.getAuthorization !== 'function') throw new AccessUnavailableError('overloaded');
-      const { access, readConsent } = authorizedContext.getAuthorization();
-      const commands = createCommerceCommands({ pool, access, readConsent, clock: authorizedContext.clock });
+      const { access, readConsent } = context.getAuthorization();
+      const commands = createCommerceCommands({ pool, access, readConsent, clock: workClock });
       const stripeRetries = {
         retriesAllowed: true,
         intervalSeconds: 1,
@@ -103,8 +96,7 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
         }
       }
       const resolveCheckout = DBOS.registerStep(
-        // Preserve the name and distinguish old cached string outputs from new routing results.
-        (ref: StripeEventRef): Promise<CheckoutAnchorResult | string | null> =>
+        (ref: StripeEventRef): Promise<CheckoutAnchorResult> =>
           attempt(async () => {
             let identity: CheckoutLocator | undefined;
             const eventResolver = createCheckoutAnchorResolver({
@@ -130,14 +122,6 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
             return result;
           }),
         { name: 'commerce.resolveCheckout', ...stripeRetries },
-      );
-      const clock = DBOS.registerStep(
-        async () => {
-          const row = await clockQuery.run(pool);
-          if (!row) throw new Error('PostgreSQL clock is unavailable');
-          return row.observedAt;
-        },
-        { name: 'commerce.clock' },
       );
       const expiryDelay = DBOS.registerStep(
         async (checkoutExpiresAt: string) => {
@@ -196,71 +180,22 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
           }),
         { name: 'commerce.refreshCheckout', ...refreshRetries },
       );
-      // These legacy registrations retain every old function position. Cached financial outputs are
-      // consumed only for their Session locator; no old bytes are passed to any native apply port.
-      const readCheckout = DBOS.registerStep(async (sessionId: string, _observedAt: string) => ({ sessionId }), {
-        name: 'commerce.readCheckout',
-        ...stripeRetries,
+      const checkoutSync = DBOS.registerWorkflow(async (input: Refresh) => refresh(input), {
+        name: CHECKOUT_SYNC_WORKFLOW,
       });
-      const applyCheckout = DBOS.registerStep(
-        async (old: { sessionId: string; clientReferenceId?: string | null }, workflowId: string) => {
-          const anchor = await attempt(async () => {
-            // An old snapshot's correlation is only a candidate native key, never financial authority.
-            // This also lets native completion answer a lost acknowledgement without any provider send.
-            if (old.clientReferenceId) {
-              const known = await resolver.resolveKnownOrder({ orderId: old.clientReferenceId });
-              return known.kind === 'anchor' && known.anchor.sessionId === old.sessionId ? known.anchor : null;
-            }
-            return sessionAnchor(old.sessionId);
-          });
-          if (!anchor) return;
-          const handle = await client.enqueue(
-            {
-              workflowName: CHECKOUT_SYNC_WORKFLOW,
-              workflowID: `${workflowId}:refresh`,
-              workflowIDReusePolicy: 'return-existing',
-              queueName: 'effects',
-              queuePartitionKey: checkoutPartitionKey(provider, anchor.sessionId),
-            },
-            anchor.sessionId,
-            { anchor, intent: workflowId },
-          );
-          await handle.getResult();
-        },
-        { name: 'commerce.applyCheckout', ...stripeRetries },
-      );
-      async function legacySync(sessionId: string, workflowId: string) {
-        const observedAt = await clock();
-        await applyCheckout(await readCheckout(sessionId, observedAt), workflowId);
-      }
-      const checkoutSync = DBOS.registerWorkflow(
-        async (sessionId: string, input?: Refresh) => {
-          if (input) await refresh(input);
-          else await legacySync(sessionId, DBOS.workflowID!);
-        },
-        { name: CHECKOUT_SYNC_WORKFLOW },
-      );
       async function sync(anchor: CheckoutAnchor, intent: string, workflowID = intent) {
         const child = await DBOS.startWorkflow(checkoutSync, {
           workflowID,
           workflowIDReusePolicy: 'return-existing',
           queueName: 'effects',
           enqueueOptions: { queuePartitionKey: checkoutPartitionKey(provider, anchor.sessionId) },
-        })(anchor.sessionId, { anchor, intent });
+        })({ anchor, intent });
         await child.getResult();
       }
       DBOS.registerWorkflow(
         async (ref: StripeEventRef) => {
           const resolved = await resolveCheckout(ref);
-          if (typeof resolved === 'string') {
-            // Old parents may have checkpointed only a Session. Replay their original child input.
-            const child = await DBOS.startWorkflow(checkoutSync, {
-              workflowID: checkoutWorkflowId(resolved, ref.eventId),
-              workflowIDReusePolicy: 'return-existing',
-              queueName: WORKFLOWS_QUEUE,
-            })(resolved);
-            await child.getResult();
-          } else if (resolved?.kind === 'anchor') {
+          if (resolved.kind === 'anchor') {
             await sync(resolved.anchor, checkoutWorkflowId(resolved.anchor.sessionId, ref.eventId));
           }
         },
@@ -281,13 +216,15 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
           const route = routeOf(orderId);
           if (route === null) return null;
           const order = await readOrder(pool, route, orderId);
-          return order && !order.workBuyout ? { ...order, refresh: 'combined' as const } : null;
+          if (!order || order.workBuyout) return null;
+          const { settlement, checkoutSessionId, checkoutExpiresAt } = order;
+          return { settlement, checkoutSessionId, checkoutExpiresAt };
         },
         { name: 'commerce.readOrder' },
       );
       const createCheckout = DBOS.registerStep(
-        (order: Order): Promise<CheckoutOutcome | null> =>
-          attempt(() => createCheckoutForOrder({ commands, stripe, urls: checkout }, order.id)),
+        (orderId: string): Promise<CheckoutOutcome | null> =>
+          attempt(() => createCheckoutForOrder({ commands, stripe, urls: checkout }, orderId)),
         { name: 'commerce.createCheckout', ...stripeRetries },
       );
       const recordCheckout = DBOS.registerStep(
@@ -307,13 +244,7 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
             !order.checkoutExpiresAt
           )
             return;
-          if (order.refresh === 'combined')
-            await sync(
-              { orderId, sessionId: order.checkoutSessionId },
-              DBOS.workflowID!,
-              `${DBOS.workflowID!}:refresh`,
-            );
-          else await legacySync(order.checkoutSessionId, DBOS.workflowID!);
+          await sync({ orderId, sessionId: order.checkoutSessionId }, DBOS.workflowID!, `${DBOS.workflowID!}:refresh`);
         },
         { name: EXPIRY_SYNC_WORKFLOW },
       );
@@ -322,16 +253,14 @@ export function createCommerceWork(deps: CommerceWorkDependencies): WorkModule {
           let order = await getOrder(orderId);
           if (!order || order.settlement === 'paid' || order.settlement === 'failed') return;
           if (!order.checkoutSessionId) {
-            const outcome = await createCheckout(order);
+            const outcome = await createCheckout(orderId);
             if (outcome) await recordCheckout(orderId, outcome);
             order = await getOrder(orderId);
             if (!order || order.settlement === 'paid' || order.settlement === 'failed') return;
           }
           if (!order.checkoutSessionId || !order.checkoutExpiresAt) return;
           const workflowId = DBOS.workflowID!;
-          if (order.refresh === 'combined')
-            await sync({ orderId, sessionId: order.checkoutSessionId }, `${workflowId}:initial`);
-          else await legacySync(order.checkoutSessionId, `${workflowId}:initial`);
+          await sync({ orderId, sessionId: order.checkoutSessionId }, `${workflowId}:initial`);
           order = await getOrder(orderId);
           if (
             !order ||

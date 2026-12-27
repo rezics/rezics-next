@@ -1,3 +1,4 @@
+import { claimCheckout } from './support/checkout-refresh.ts';
 import { expect, test } from 'bun:test';
 import Stripe from 'stripe';
 import { createCommerceCommands } from '../../src/commerce/commands.ts';
@@ -143,7 +144,7 @@ test('absent actual presentment stays absent and exceptional settlement fee unit
   }
 });
 
-test('interpretation never changes raw movement identity, stale payment truth or incompatible totals', async () => {
+test('interpretation never changes raw movement identity or incompatible totals', async () => {
   const fake = startFakeStripe();
   try {
     const stripe = provider(fake);
@@ -162,8 +163,6 @@ test('interpretation never changes raw movement identity, stale payment truth or
     };
     const replay = decideCheckout(state, snapshot);
     if (replay.changed) expect(replay.newTransactions).toEqual([]);
-    const stale = decideCheckout(state, { ...snapshot, observedAt: '2026-10-29T12:00:00.000Z' });
-    expect(stale).toEqual({ changed: false });
     expect(() =>
       decideCheckout(state, { ...snapshot, transactions: [{ ...known, amountMinor: known.amountMinor + 1 }] }),
     ).toThrow(MovementIntegrityError);
@@ -209,6 +208,7 @@ test('native metadata-only refresh commits one interpretation, refuses supersede
       ],
     );
     fake.pay(session.id);
+    const original = await claimCheckout(commands, orderId, session.id, `old:${orderId}`);
     const fresh = await stripe.readCheckout(session.id);
     // A historical raw capture lacks unit lineage. It still records the actual paid truth.
     const legacy = {
@@ -223,17 +223,19 @@ test('native metadata-only refresh commits one interpretation, refuses supersede
         providerApiVersion: null,
       })),
     };
-    expect((await commands.applyCheckoutSnapshot(legacy, `old:${orderId}`)).changed).toBe(true);
+    expect((await commands.applyClaimedCheckoutSnapshot(legacy, original)).changed).toBe(true);
     const before = await readOrderTransactions(f.pool, route, orderId);
     expect(before[0]!.moneyUnit).toBeNull();
     const a = await commands.beginCheckoutRefresh({ orderId, sessionId: session.id, workflowId: `a:${orderId}` });
+    const superseded = await stripe.readCheckout(session.id);
     const b = await commands.beginCheckoutRefresh({ orderId, sessionId: session.id, workflowId: `b:${orderId}` });
     if (a.kind !== 'claimed' || b.kind !== 'claimed') throw new Error('Expected physical admissions');
-    expect(await commands.applyClaimedCheckoutSnapshot(fresh, a.command.value)).toEqual({
+    expect(await commands.applyClaimedCheckoutSnapshot(superseded, a.command.value)).toEqual({
       changed: false,
       superseded: true,
     });
-    const applied = await commands.applyClaimedCheckoutSnapshot(fresh, b.command.value);
+    const observed = await stripe.readCheckout(session.id);
+    const applied = await commands.applyClaimedCheckoutSnapshot(observed, b.command.value);
     expect(applied.changed).toBe(true);
     if (!applied.changed) throw new Error('Expected metadata command');
     expect(applied.value).toMatchObject({
@@ -241,10 +243,12 @@ test('native metadata-only refresh commits one interpretation, refuses supersede
       newTransactions: [],
       entitlementAction: { kind: 'none' },
     });
-    await commands.applyClaimedCheckoutSnapshot(fresh, b.command.value);
+    await commands.applyClaimedCheckoutSnapshot(observed, b.command.value);
     const c = await commands.beginCheckoutRefresh({ orderId, sessionId: session.id, workflowId: `c:${orderId}` });
     if (c.kind !== 'claimed') throw new Error('Expected fresh admission');
-    expect((await commands.applyClaimedCheckoutSnapshot(fresh, c.command.value)).changed).toBe(false);
+    expect(
+      (await commands.applyClaimedCheckoutSnapshot(await stripe.readCheckout(session.id), c.command.value)).changed,
+    ).toBe(false);
     const rows = await f.pool.query('SELECT context FROM commerce.money_observation WHERE route=$1 AND order_id=$2', [
       route,
       orderId,

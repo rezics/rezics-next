@@ -131,9 +131,16 @@ export function focusThreadPostLocation(
 function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   const empty = fromPlainText('', 'blocks');
   const threadRecord = page.thread as typeof page.thread & { authorId?: string };
-  const { authorId: _threadAuthor, firstPost, subjectIds: _subjectIds, ...threadFields } = threadRecord;
+  const {
+    authorId: _threadAuthor,
+    publishedByDelegate: _threadDelegate,
+    firstPost,
+    subjectIds: _subjectIds,
+    ...threadFields
+  } = threadRecord;
   const {
     authorId: _openingAuthor,
+    publishedByDelegate: _openingDelegate,
     revisedAt: _openingRevisedAt,
     revisionId: _openingRevisionId,
     sha256: _openingSha256,
@@ -144,6 +151,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     ...openingFields
   } = firstPost as typeof firstPost & {
     authorId?: string;
+    publishedByDelegate?: true;
     revisedAt?: string;
     revisionId?: string;
     sha256?: string | null;
@@ -154,6 +162,8 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   };
   void [
     _threadAuthor,
+    _threadDelegate,
+    _openingDelegate,
     _subjectIds,
     _openingAuthor,
     _openingRevisedAt,
@@ -181,13 +191,14 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     };
     const {
       authorId: _postAuthor,
+      publishedByDelegate: _postDelegate,
       revisedAt: _revisedAt,
       revisionId: _revisionId,
       body: _body,
       mediaIds: _mediaIds,
       ...safePost
     } = value;
-    void [_postAuthor, _revisedAt, _revisionId, _body, _mediaIds];
+    void [_postAuthor, _postDelegate, _revisedAt, _revisionId, _body, _mediaIds];
     return { ...safePost, body: empty, mediaIds: [], sha256: null } as unknown as typeof post;
   });
   const {
@@ -863,13 +874,6 @@ export function ThreadReading({
   }
   const hasReplyRows = posts.posts.some((post) => post.id !== thread.firstPost.id);
   const openingOnly = posts.posts.length === 1 && !hasReplyRows;
-  const emptyDiscussion =
-    openingOnly &&
-    !continuation &&
-    !posts.next &&
-    page.conversationActivity?.state === 'current' &&
-    page.conversationActivity.count.kind === 'exact' &&
-    page.conversationActivity.count.value === 0;
   const resume = replyState === 'paused' || replyTarget.parentId !== null;
   const write = (
     <Button
@@ -878,7 +882,7 @@ export function ThreadReading({
       variant="outline"
       data-slot="thread-reply-entry"
       aria-controls={guestReply ? undefined : 'reply'}
-      aria-expanded={guestReply ? undefined : replyExpanded}
+      aria-expanded={guestReply || replyExpanded ? undefined : false}
       className="ui-control col-start-1 row-start-1 my-2 min-h-11 w-full justify-start rounded-full px-4 text-start font-normal text-muted-foreground shadow-none"
       onClick={
         guestReply
@@ -888,7 +892,11 @@ export function ThreadReading({
             }
       }
     >
-      {!guestReply && resume ? m.conversation_resume_reply() : m.thread_reply_placeholder()}
+      {!guestReply && replyExpanded
+        ? m.conversation_jump_reply()
+        : !guestReply && resume
+          ? m.conversation_resume_reply()
+          : m.thread_reply_placeholder()}
     </Button>
   );
   const replyTrigger = guestReply ? (
@@ -911,6 +919,9 @@ export function ThreadReading({
     isCurrent: isPageCallbackCurrent,
     onRetry: refreshPage,
   });
+  // Use the same live count as the opening action. A retired or partial read cannot confirm an empty discussion.
+  const count = activity().replyCount;
+  const noPublicReplies = openingOnly && !continuation && !posts.next && count?.kind === 'exact' && count.value === 0;
   const openErasure = useRef<OpenAuthorErasure>(null);
   const openingMenu = useRef<HTMLButtonElement>(null);
   const erasureEntry: MenuEntry | undefined = currentPersonal?.viewerId
@@ -996,10 +1007,17 @@ export function ThreadReading({
           {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
           <SlowModePortProvider port={publicationSlowMode}>
             <ThreadReplyComposer
+              threadTitle={displayTitle}
               key={`${thread.id}:${composer.current.viewerId}`}
               initialKey={composer.current.initialKey}
               quoteReplyRef={quoteReplyRef}
               canStart={replyAvailable}
+              publishingSupported={
+                readableDiscussion &&
+                !thread.question &&
+                !page.hasPoll &&
+                (page.publicationPlace?.kind === 'global' || page.realm?.visibility === 'public')
+              }
               canSubmit={canSubmitReply}
               suspendedReply={!currentPersonal || !pageCurrent}
               slowModeAdvice={
@@ -1021,12 +1039,12 @@ export function ThreadReading({
               focusRequest={replyExpanded ? replyTarget.focusRequest : 0}
               pending={replyPending}
               onPendingChange={setReplyPending}
-              onCancel={() => selectReplyParent(null)}
+              onReplyToThread={() => selectReplyParent(null)}
               onCollapse={(hasDraft) => {
                 returnToReply.current = true;
                 setReplyState(hasDraft || replyTarget.parentId ? 'paused' : 'idle');
               }}
-              onSubmit={async ({ body, idempotencyKey, mediaIds, parentId }) => {
+              onSubmit={async ({ body, idempotencyKey, mediaIds, parentId, publishingAs }) => {
                 if (!currentReplyAccess()?.canSubmit) throw new Error('Thread reader changed');
                 const result = await replyToThread({
                   data: {
@@ -1034,11 +1052,22 @@ export function ThreadReading({
                     body,
                     idempotencyKey,
                     ...(parentId === undefined ? {} : { parentId }),
+                    ...(publishingAs ? { publishingAs } : {}),
                     ...(mediaIds.length > 0 ? { mediaIds } : {}),
                   },
                   headers: csrfHeaders(),
                   fetch: draftFetch(body),
                 });
+                if (
+                  result.ok &&
+                  publishingAs &&
+                  (result.post.availability !== 'available' ||
+                    result.post.authorId !== publishingAs.accountId ||
+                    !result.post.publishedByDelegate ||
+                    result.post.threadId !== thread.id ||
+                    result.post.parentId !== (parentId ?? null))
+                )
+                  return { ok: false as const, reason: 'unavailable' as const };
                 if (!result.ok && result.reason === 'thread-locked') currentReplyAccess()?.refused();
                 return result.ok ? { ok: true as const, value: result.post } : result;
               }}
@@ -1053,7 +1082,7 @@ export function ThreadReading({
                 if (
                   currentPersonal?.viewerId &&
                   post.availability === 'available' &&
-                  post.authorId === currentPersonal.viewerId
+                  (post.authorId === currentPersonal.viewerId || post.publishedByDelegate === true)
                 )
                   setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
                 if (replyPanel.current?.closest('[data-reply-dock]')) {
@@ -1092,7 +1121,7 @@ export function ThreadReading({
             : 'mx-auto w-full max-w-3xl'
         }
       >
-        <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-3">
+        <div data-slot="thread-reading-column" className="group/reading mx-auto w-full min-w-0 max-w-3xl space-y-3">
           {renderHeader(displayTitle, page)}
           {/* Retain confirmation and uncertain intent through menu closures and personal read gaps. */}
           {composer.current?.viewerId ? (
@@ -1211,6 +1240,7 @@ export function ThreadReading({
               placeReturn={placeReturn}
               isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
               hash={location.hash}
+              history={router.history}
               listRef={postList}
               renderPost={(row, parentInPath, firstAnchor) => {
                 const post = posts.posts[row.index]!;
@@ -1257,6 +1287,7 @@ export function ThreadReading({
                     documentIndex={localIndex}
                     post={post}
                     threadTitle={thread.title}
+                    placeId={thread.placeId}
                     readAuthority={readAuthority}
                     historyReadAuthority={historyReadAuthority}
                     historySessionPending={session === 'unknown'}
@@ -1374,9 +1405,9 @@ export function ThreadReading({
                 {m.thread_posts_empty()}
               </p>
             ) : null}
-            {pageCurrent && openingOnly && !posts.next && !emptyDiscussion ? (
+            {pageCurrent && openingOnly && !posts.next ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
-                {m.rw_discussion_no_replies()}
+                {noPublicReplies ? m.rwreplies_zero() : m.rw_discussion_no_replies()}
               </p>
             ) : null}
             {pageCurrent ? stream.edge : null}

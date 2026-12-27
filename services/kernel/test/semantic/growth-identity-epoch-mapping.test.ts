@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
@@ -23,7 +23,7 @@ import {
   settle,
   type GrowthDatabase,
 } from '../support/growth.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 
 type Fixture = Awaited<ReturnType<typeof createIdentityMappingFixture>>;
 let route = 0x8000;
@@ -309,7 +309,7 @@ async function addIncoming(f: Fixture, subject: string, count: number) {
       order_key: 'source',
       filter_value: '00000000-0000-0000-0000-000000000000',
     }));
-    await runCommand(f.pool, { partition: home(subject) }, async (tx, { transactionId }) => {
+    await runCommand(f.pool, { maintenance: true, partition: home(subject) }, async (tx, { transactionId }) => {
       await inbound.run(tx, { route: routeOf(subject)!, transaction_id: transactionId, changes });
       return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [subject] } }] };
     });
@@ -965,7 +965,7 @@ test('identity preparation and relation publication cannot both claim the same r
     };
     async function arm(generation: number) {
       return (
-        await runCommand(fixture.pool, { partition }, async (tx) => ({
+        await runCommand(fixture.pool, { maintenance: true, partition }, async (tx) => ({
           value: await armRelationReceiver(tx, { id, generation }, ranges),
           events: [{ type: LINKS_PROJECTED, data: { subjects: [original, survivor] } }],
         }))
@@ -976,7 +976,7 @@ test('identity preparation and relation publication cannot both claim the same r
       code: 'identity_epoch_unavailable',
       message: 'A local relation projection is publishing',
     });
-    await runCommand(fixture.pool, { partition }, async (tx) => {
+    await runCommand(fixture.pool, { maintenance: true, partition }, async (tx) => {
       await settleRelationReceiver(tx, { id, generation: 1 }, ranges);
       return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [original, survivor] } }] };
     });

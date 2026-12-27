@@ -83,7 +83,9 @@ test('Changed selected native cursor refuses before affected dispatch and failed
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: home }, async (tx) => noEffect(await admitSharedHistory(tx, account, job)));
+  await runCommand(f.pool, { maintenance: true, partition: home }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, account, job)),
+  );
   await f.admin.query(
     `UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,
     next_run='-infinity' WHERE job_id=$1`,
@@ -191,8 +193,15 @@ test('deferred native creator NEW and OLD delivery shares actual Source enrollme
       source_transaction: row.sourceTransaction,
       grant_transaction: row.grantTransaction,
     });
-    const duplicate = await runCommand(single, { partition: partitionOf(resource.route), basis }, async (tx) =>
-      noEffect(await deliverContextRoleProvenance(tx, { route: resource.route, occurrence: row.occurrence })),
+    const duplicate = await runCommand(
+      single,
+      {
+        partition: partitionOf(resource.route),
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+      },
+      async (tx) =>
+        noEffect(await deliverContextRoleProvenance(tx, { route: resource.route, occurrence: row.occurrence })),
     );
     expect(duplicate.value).toEqual({ state: 'delivered' });
   }
@@ -218,22 +227,30 @@ test('released bounded redrive enrolls pending native input under its real platf
   const resource = await create();
   const partition = partitionOf(resource.route);
   let sourceTransaction = '';
-  await runCommand(single, { partition, basis }, async (tx, command) => {
-    sourceTransaction = command.transactionId;
-    await tx.query(
-      `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+  await runCommand(
+    single,
+    {
+      partition,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx, command) => {
+      sourceTransaction = command.transactionId;
+      await tx.query(
+        `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
        VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
-      [resource.route, resource.id, f.accounts.editor, sourceTransaction],
-    );
-    // An early native trigger has no forthcoming Source commit or editorial fence yet.
-    // It must preserve pending, even though the actual Context key already exists.
-    await tx.query('SET CONSTRAINTS access.resource_role_provenance_deliver IMMEDIATE');
-    const input = await readContextRoleProvenance(tx, { resource, accountId: f.accounts.editor });
-    expect(input).toHaveLength(1);
-    expect(input[0]!.delivery).toBe('pending');
-    expect(input[0]!.contextKey).toBeNull();
-    return { value: null, events: [{ type: 'com.rezics.fixture.created.v1', data: {} }] };
-  });
+        [resource.route, resource.id, f.accounts.editor, sourceTransaction],
+      );
+      // An early native trigger has no forthcoming Source commit or editorial fence yet.
+      // It must preserve pending, even though the actual Context key already exists.
+      await tx.query('SET CONSTRAINTS access.resource_role_provenance_deliver IMMEDIATE');
+      const input = await readContextRoleProvenance(tx, { resource, accountId: f.accounts.editor });
+      expect(input).toHaveLength(1);
+      expect(input[0]!.delivery).toBe('pending');
+      expect(input[0]!.contextKey).toBeNull();
+      return { value: null, events: [{ type: 'com.rezics.fixture.created.v1', data: {} }] };
+    },
+  );
   const pending = (await readContextRoleProvenance(f.admin, { resource, accountId: f.accounts.editor }))[0]!;
   const after = { route: resource.route, occurrence: (BigInt(pending.occurrence) - 1n).toString() };
   const drive = () =>

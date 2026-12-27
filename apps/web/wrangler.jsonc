@@ -1,8 +1,0 @@
-{
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "rezics-web",
-  "compatibility_date": "2026-10-29",
-  "vars": {
-    "COLLECTION_FILTERS": "false",
-  },
-}

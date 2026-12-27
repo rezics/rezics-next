@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
@@ -326,7 +327,6 @@ export function MusicReleaseWindow({
   const inspectionId = useId();
   const listHeading = useId();
   const inspectionHeading = useRef<HTMLHeadingElement>(null);
-  const selectionOpener = useRef<HTMLButtonElement | null>(null);
   const keyboardSelection = useRef(false);
   const mounted = useRef(false);
   const sequence = useRef(0);
@@ -348,7 +348,6 @@ export function MusicReleaseWindow({
   });
 
   const clearSelection = () => {
-    selectionOpener.current = null;
     keyboardSelection.current = false;
     setSelectedKey(null);
   };
@@ -420,14 +419,11 @@ export function MusicReleaseWindow({
     (address: MusicReleaseAddress, intent: MusicReleaseWindowIntent) => (event: MouseEvent<HTMLButtonElement>) => {
       if (!busy) void read(address, intent, event.currentTarget, event.detail === 0);
     };
-  const closeInspection = (event?: MouseEvent<HTMLButtonElement>) => {
-    const opener = selectionOpener.current;
-    const keyboard = !event || event.detail === 0;
+  const closeInspection = (opener: HTMLButtonElement | null) => {
     clearSelection();
-    if (!keyboard || !current()) return;
+    if (!current()) return;
     if (opener?.isConnected) opener.focus();
-    else if (document.activeElement === document.body || document.activeElement === event?.currentTarget || !event)
-      focusHeading();
+    else focusHeading();
   };
   useLayoutEffect(() => {
     if (selectedKey && keyboardSelection.current && current()) {
@@ -472,6 +468,7 @@ export function MusicReleaseWindow({
             <MusicList
               key={JSON.stringify([page.stream.key, page.address.cursor])}
               rows={page.rows}
+              stream={page.stream}
               label={
                 page.stream.property === 'schema:track' ? m.music_release_occurrences({}, o) : page.stream.label.text
               }
@@ -486,6 +483,7 @@ export function MusicReleaseWindow({
                   <li
                     key={summary ? key : `withheld:${rowIndex}`}
                     data-slot="music-release-row"
+                    tabIndex={summary ? undefined : -1}
                     data-selected={summary && chosen ? true : undefined}
                     className="min-w-0"
                   >
@@ -509,7 +507,6 @@ export function MusicReleaseWindow({
                         onClose={closeInspection}
                         onInspect={(event) => {
                           if (!current() || busy) return;
-                          selectionOpener.current = event.currentTarget;
                           keyboardSelection.current = event.detail === 0;
                           setSelectedKey(key);
                         }}
@@ -657,13 +654,17 @@ function MusicReleaseWindowIdentity({
   return (
     <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
       <p>
-        <span lang={page.stream.label.lang ?? undefined}>{page.stream.label.text || page.stream.property}</span>
+        <span lang={page.stream.label.lang ?? undefined}>
+          {page.stream.label.text && page.stream.label.text !== page.stream.property
+            ? page.stream.label.text
+            : m.work_parts_relation({}, o)}
+        </span>
         {' · '}
         {page.stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}
       </p>
       <p>{m.work_parts_slice({}, o)}</p>
       <p>
-        {page.stream.property} ·{' '}
+        <ResourceIdentifier full label={m.work_parts_relation({}, o)} value={page.stream.property} locale={locale} /> ·{' '}
         {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
       </p>
       <p>

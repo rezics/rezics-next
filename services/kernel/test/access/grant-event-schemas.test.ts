@@ -18,7 +18,6 @@ const subjects = [
 ];
 const base = { resource: PLATFORM_RESOURCE, actions: ['access:grant'], valid: '(,)' };
 const direct = subjects.map((subject) => ({ ...base, subject }));
-const legacy = ['', 'owner', 'member'].map((subjectRole) => ({ ...base, subjectId: account, subjectRole }));
 const roles = subjects.map((subject) => ({
   resource: PLATFORM_RESOURCE,
   subject,
@@ -29,13 +28,13 @@ const assignment = { requestedBy: `urn:rezics:request:${account}:${request}` };
 const cases = [
   ...['create', 'change', 'revoke'].map((operation) => ({
     type: `com.rezics.access.grant.${operation}.v1`,
-    values: [...direct, ...legacy],
+    values: direct,
   })),
   ...['create', 'change', 'revoke'].map((operation) => ({
     type: `com.rezics.access.role-grant.${operation}.v1`,
     values: roles,
   })),
-  ...['create', 'revoke'].map((operation) => ({
+  ...['claim', 'create', 'revoke'].map((operation) => ({
     type: `com.rezics.access.assignment.${operation}.v1`,
     values: [assignment],
   })),
@@ -71,6 +70,7 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.role-grant.create.v1',
       'com.rezics.access.role-grant.change.v1',
       'com.rezics.access.role-grant.revoke.v1',
+      'com.rezics.access.assignment.claim.v1',
       'com.rezics.access.assignment.create.v1',
       'com.rezics.access.assignment.revoke.v1',
       'com.rezics.access.governance.bootstrapped.v1',
@@ -102,7 +102,6 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.membership-changed.v1',
       'com.rezics.access.account-tombstoned.v1',
       'com.rezics.access.membership-inverse-reserved.v1',
-      'com.rezics.access.membership-inverse-bootstrapped.v1',
       'com.rezics.access.membership-inverse-released.v1',
       'com.rezics.access.membership-coordination-released.v1',
       'com.rezics.access.operator.management-provisioned.v1',
@@ -203,9 +202,8 @@ test('grant and role-grant schemas reject invalid or mixed subjects and malforme
     } else {
       for (const actions of [[], [''], ['access.grant'], ['access:grant', 1], 'access:grant'])
         expect(Value.Check(definition, { ...value, actions })).toBe(false);
-      for (const subjectRole of ['admin', null])
+      for (const subjectRole of ['', 'owner', 'member'])
         expect(Value.Check(definition, { ...base, subjectId: account, subjectRole })).toBe(false);
-      expect(Value.Check(definition, { ...base, subjectId: nil, subjectRole: '' })).toBe(false);
     }
   }
 });

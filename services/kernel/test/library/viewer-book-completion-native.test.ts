@@ -23,7 +23,7 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
       [bundledDigest, JSON.stringify(bundledRelease), randomUUID()],
     );
     const pinned = await fixture.createSubject();
-    const legacy = await fixture.createSubject();
+    const series = await fixture.createSubject();
     const deadline = Date.now() + 60_000;
     const credential = await fixture.bearerForScopes(['subject:read', 'library_entry:read']);
     const reader = await fixture.access.authenticate(credential, { pool, deadline });
@@ -40,12 +40,12 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
         },
       ],
       [
-        legacy,
+        series,
         {
-          provenance: 'legacy',
+          provenance: 'profile',
           releaseDigest: bundledDigest,
-          acceptingType: 'schema:Book',
-          profileId: 'legacy-fixed-v1',
+          acceptingType: 'schema:TVSeries',
+          profileId: 'anime.series',
         },
       ],
     ];
@@ -68,7 +68,7 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
       reader,
       [
         { rowKey: 'pinned', subjectId: pinned, resourceType: 'schema:Book' },
-        { rowKey: 'legacy', subjectId: legacy, resourceType: 'schema:Book' },
+        { rowKey: 'series', subjectId: series, resourceType: 'schema:Book' },
       ],
       STANDARD_QUESTION_ID,
       deadline,
@@ -82,7 +82,7 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
           subjectId: pinned,
           entry: { state: 'present', entryState: 'completed', bookCompleted: true },
         },
-        { rowKey: 'legacy', subjectId: legacy, entry: { state: 'present', entryState: 'completed' } },
+        { rowKey: 'series', subjectId: series, entry: { state: 'present', entryState: 'completed' } },
       ],
     });
     if (facts.state !== 'current') throw new Error('Expected current Collection viewer facts');

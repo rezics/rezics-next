@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
 import { cachedBrowserSession } from '../session/browser-state';
@@ -16,6 +16,7 @@ import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject } from '../media/summary';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { bookReadLink } from '../books/reader/book-link';
 import { subjectHref } from '../subject/subject-href';
 import { progressView, shelfProgress } from './progress-label';
 import { pageText } from '../features/pages/shared';
@@ -69,11 +70,14 @@ export function ContinueRow({
     const cover = { subject, cover: coverOf(entry.summary), src: coverSrc };
     const linkLabel = m.home_continue_label({ title }, options);
     const menuLabel = m.home_continue_actions({ title }, options);
+    const details = subjectHref({ id: entry.subjectId, label: title }, locale).href;
+    const read = bookReadLink(details, entry.summary);
     const menuEntries = [
+      ...(read ? [{ type: 'link' as const, label: m.book_subject_read({}, options), href: read }] : []),
       {
         type: 'link' as const,
-        label: m.home_continue_open_subject({}, options),
-        href: subjectHref({ id: entry.subjectId, label: title }, locale).href,
+        label: m.library_menu_open({}, options),
+        href: details,
       },
     ];
     if (shelfPreview || destination) {
@@ -188,7 +192,7 @@ export function ContinueRow({
   }
   return (
     <>
-      {heading ? <SectionHeading>{m.home_continue_heading()}</SectionHeading> : null}
+      {heading ? <SectionHeading>{m.library_progress_index_list_heading()}</SectionHeading> : null}
       {/* Keep the card's extended interaction area and focus ring inside the snapping viewport. */}
       <div
         ref={rowHost}
@@ -202,13 +206,13 @@ export function ContinueRow({
         {shelfPreview ? (
           <ul
             data-continue-rail
-            aria-label={m.home_continue_heading()}
+            aria-label={m.library_progress_index_list_heading()}
             className="-mx-1 flex min-w-0 snap-x scroll-px-1 gap-3 overflow-x-auto overscroll-x-contain p-1"
           >
             {cards}
           </ul>
         ) : (
-          <CoverRow ratio={ratio} label={m.home_continue_heading()} density={density}>
+          <CoverRow ratio={ratio} label={m.library_progress_index_list_heading()} density={density}>
             {cards}
           </CoverRow>
         )}
@@ -366,12 +370,14 @@ export function ContinueSection({
     );
   }, [router, client, result, shelfPreview, destination, busy]);
   const retry = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
+  const localRetry = destination || shelfPreview;
   useLayoutEffect(() => {
-    if (destination && region.current === document.activeElement && !busy) retry.current?.focus();
-  }, [destination, busy, result.state]);
+    if (localRetry && region.current === document.activeElement && !busy) retry.current?.focus();
+  }, [localRetry, busy, result.state]);
   if (result.state === 'signed-out') return null;
   const options = { locale: locale as Locale };
-  const title = m.home_continue_heading({}, options);
+  const title = m.library_progress_index_list_heading({}, options);
   const address =
     result.state === 'unavailable' && (result.reason === 'invalid-address' || result.reason === 'stale-address')
       ? result.reason
@@ -413,7 +419,7 @@ export function ContinueSection({
         event.preventDefault();
         void router.navigate({ href: key });
       }}
-      tabIndex={destination ? -1 : undefined}
+      tabIndex={localRetry ? -1 : undefined}
       data-continue-state={result.state}
       className={cn(
         'min-w-0 max-w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -473,6 +479,7 @@ export function ContinueSection({
           aria-busy={busy || result.state === 'unknown'}
         >
           <p
+            id={messageId}
             role={result.state === 'unavailable' ? 'alert' : 'status'}
             className="text-sm leading-relaxed wrap-anywhere text-muted-foreground"
           >
@@ -507,8 +514,9 @@ export function ContinueSection({
               }
               disabled={busy}
               ref={retry}
+              aria-describedby={messageId}
               onClick={(event) => {
-                if (destination && event.detail === 0) region.current?.focus();
+                if (localRetry && event.detail === 0) region.current?.focus();
                 onRetry();
               }}
             >

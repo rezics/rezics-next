@@ -97,8 +97,8 @@ export function validateSearchInput(input: unknown): SearchRequestParams {
         }
       : {}),
     ...(input.condition ? { condition: parseFilter(input.condition) } : {}),
-    ...(input.representation === 'subjects-v1' ? { representation: 'subjects-v1' } : {}),
     ...(input.panel === 'editor' || input.panel === 'preview' ? { panel: input.panel } : {}),
+    ...(input.standalone === true ? { standalone: true as const } : {}),
     ...(input.deferBookFacets === true ? { deferBookFacets: true as const } : {}),
     ...(input.bookFamilyRecovery === true ? { bookFamilyRecovery: true as const } : {}),
     ...(typeof input.kindCursor === 'string' ? { kindCursor: input.kindCursor } : {}),

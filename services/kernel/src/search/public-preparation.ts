@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { createCatalogueDelivery } from './catalogue-delivery.ts';
 import { nextCatalogueHome, settleCatalogueWithdrawal } from './catalogue-receiver.ts';
@@ -12,7 +13,7 @@ import type {
   PublicFilterConsumerUnavailable,
 } from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
-import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
+import type { DefaultPublicFilterRuntime, DiscoveryPopulation } from './public-runtime.ts';
 import { releaseStockBookRankPits, stepRetainedObservationErasure } from './public-filter-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError } from './opensearch.ts';
@@ -46,11 +47,10 @@ export type PublicPreparationOptions = {
 };
 
 const publicationTurnsPerDelivery = 4;
-// A cold Subject generation can reach thousands of occupied homes. Admit a
-// bounded prefix before paying another workflow dispatch. The scheduler
-// still releases and reclaims each committed revision between turns.
-const coldPublicationTurns = 64;
-const coldPublicationWindowMs = 2_000;
+// Cold publication and prepared repairs can cross thousands of homes.
+// Give verified progress a bounded start window within one delivery.
+const progressTurns = 64;
+const progressWindowMs = 2_000;
 // Reserve time inside the delivery for the frontier commit and successor enqueue.
 const preparationHandoffMs = 1000;
 
@@ -373,7 +373,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     async publishBookView(target: DiscoveryTarget, deadline: number) {
       return (await attemptBookPublication(target, deadline)) === 'published';
     },
-    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: 'home' | 'book-filters' = 'home') {
+    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: DiscoveryPopulation = 'home') {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
         try {
@@ -455,18 +455,21 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         ),
       };
       return track(context.deadline, async () => {
-        const coldWindowEnd = Date.now() + coldPublicationWindowMs;
+        const progressWindowEnd = Date.now() + progressWindowMs;
         let longestTurnMs = 0;
+        let held: PreparationRecord | undefined;
         for (let turn = 1; !paused && !stopped; turn++) {
           const started = Date.now();
-          const record = await store.claim(id, revision, context.deadline);
+          const continuingLease = held !== undefined;
+          const record: PreparationRecord | null = held ?? (await store.claim(id, revision, context.deadline));
+          held = undefined;
           if (!record) return;
           if (Number(record.expires_at) <= Date.now()) {
             await store.advance(record, null, 0, context.deadline);
             return;
           }
           try {
-            const mayContinue = (sourceAdvanced: boolean, coldPublication = false) => {
+            const mayContinue = (sourceAdvanced: boolean, boundedProgress = false) => {
               const now = Date.now();
               longestTurnMs = Math.max(longestTurnMs, now - started);
               return (
@@ -474,7 +477,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 !stopped &&
                 (turn < publicationTurnsPerDelivery ||
                   sourceAdvanced ||
-                  (coldPublication && turn < coldPublicationTurns && now + 2 * longestTurnMs < coldWindowEnd)) &&
+                  (boundedProgress && turn < progressTurns && now + 2 * longestTurnMs < progressWindowEnd)) &&
                 now + 2 * longestTurnMs < context.deadline - preparationHandoffMs
               );
             };
@@ -485,12 +488,31 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               await continueBookPublication(record, record.locator, record.locator.bookView, context.deadline);
             } else {
               const mixed = record.locator.job.consumer.physicalTarget.startsWith(`${options.prefix}discovery-g`);
+              const valueFacet = record.locator.assetFacet ?? record.locator.bookFacet;
+              const repairDeadline = context.deadline - preparationHandoffMs;
               const outcome = await options.runtime.repair(
                 record.locator.job,
-                mixed ? { deadline: context.deadline - preparationHandoffMs } : context,
+                record.locator.assetFacet
+                  ? { deadline: Math.min(Number(record.expires_at), repairDeadline) }
+                  : mixed || continuingLease || valueFacet
+                    ? { deadline: repairDeadline }
+                    : context,
+                valueFacet,
               );
+              if (outcome.status === 'replaced') {
+                // Retain the new locator before releasing the old delivery. A
+                // lost reply reopens the same registered work on the next turn.
+                await enqueueRepair(outcome.job, context.deadline);
+                await store.advance(record, null, 0, context.deadline);
+                return;
+              }
               if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
-                const expired = await readExpiredPreparedRepair(options.pool, record.locator.job, context.deadline);
+                const expired = await readExpiredPreparedRepair(
+                  options.pool,
+                  record.locator.job,
+                  context.deadline,
+                  valueFacet,
+                );
                 if (expired) {
                   for (const queried of expired) await options.runtime.closeRetainedObservation(queried, context);
                   await store.advance(record, null, 0, context.deadline);
@@ -498,7 +520,27 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 }
               }
               const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
-              const inline = (outcome.status === 'progress' || bookView !== undefined) && mayContinue(mixed);
+              const bookFacet = outcome.status === 'settled' && !valueFacet ? outcome.bookFacet : undefined;
+              const preparedProgress =
+                outcome.status === 'progress' &&
+                (outcome.preparedAdvanced === true || outcome.typeFacetPage === true) &&
+                !record.locator.retry &&
+                isDeepStrictEqual(outcome.job, record.locator.job);
+              // A saved Type page can share the ordinary four turns, never the extended window.
+              const extended = preparedProgress && outcome.preparedAdvanced === true && !outcome.typeFacetPage;
+              // One revision hands enrollment to the original value builder.
+              // A value batch already spends the full finite step allowance.
+              const inline =
+                !valueFacet &&
+                (outcome.status === 'progress' || bookView !== undefined || bookFacet !== undefined) &&
+                mayContinue(mixed, extended);
+              // Native progress is durable under this fixed job. A crash leaves the
+              // same lease to expire and resume from the last committed frontier.
+              if ((mixed || preparedProgress) && inline && outcome.status === 'progress' && !record.locator.retry) {
+                failures.delete(record.locator.kind);
+                held = record;
+                continue;
+              }
               const { retry: _prior, ...locator } = record.locator;
               const retry = 'reason' in outcome ? retryAfter(record.locator, outcome.reason) : undefined;
               const completed = outcome.status === 'settled' || outcome.status === 'retired';
@@ -509,9 +551,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                       ...locator,
                       bookView: { ...bookView, retryUntil: Number(record.expires_at) },
                     }
-                  : completed
-                    ? null
-                    : { ...locator, ...(retry && { retry }) },
+                  : bookFacet
+                    ? { ...locator, bookFacet }
+                    : completed
+                      ? null
+                      : { ...locator, ...(retry && { retry }) },
                 retry?.delayMs ?? 0,
                 context.deadline,
                 inline,

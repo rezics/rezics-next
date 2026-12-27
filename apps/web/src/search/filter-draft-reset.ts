@@ -1,3 +1,5 @@
+import type { DiscoveryKinds } from './discovery';
+import type { GridDraft } from './asset-criteria';
 import type { FilterDocument } from '@rezics/filter';
 
 export type FilterDraftBaseline = {
@@ -11,6 +13,9 @@ export type FilterDraftBaseline = {
 export type FilterDraftState = FilterDraftBaseline & {
   key: string;
   attempted: boolean;
+  grid?: GridDraft | null;
+  kindNames?: { owner: string; values: DiscoveryKinds['values'] } | undefined;
+  tagNames?: { owner: string; values: ReadonlyMap<string, string> } | undefined;
 };
 
 export function createFilterDraft(key: string, baseline: FilterDraftBaseline): FilterDraftState {

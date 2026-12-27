@@ -1,3 +1,4 @@
+import { AppShell } from '../../../shell/shell';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -6,7 +7,14 @@ import type {
   ReporterHistoryPage as HistoryPage,
 } from '../../../moderation/reporter-history/model';
 import { ReporterHistoryPage } from '../../../moderation/reporter-history/view';
-import { postFiling, prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
+import {
+  postFiling,
+  prepareAccountReports,
+  prepareReportReads,
+  reporterStatusViewports,
+  submittedReport,
+} from './fixtures';
+import { ruleRef, rulesPath, rulesRevision } from './rule';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory } from '../../page';
@@ -61,7 +69,11 @@ function loaded(value: HistoryPage) {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  return <PatternStory>{children}</PatternStory>;
+  return (
+    <PatternStory visitor="Signed In" path="/moderation/reports">
+      <AppShell>{children}</AppShell>
+    </PatternStory>
+  );
 }
 
 export const Loading: Story = {
@@ -114,6 +126,8 @@ export const PendingResolvedAndWithheld: Story = {
             [
               {
                 ...row,
+                reason: 'realm_rule',
+                ruleRef,
                 targetSummary: {
                   state: 'available',
                   label:
@@ -216,6 +230,8 @@ const reviewed = {
   ...row,
   target: { kind: 'post', id: postFiling.targetId },
   revisionId: postFiling.revisionId,
+  reason: 'realm_rule',
+  ruleRef,
   targetSummary: { state: 'available', label: discussion, href: `/v1/posts/${postFiling.targetId}` },
   actions: { ...row.actions, target: { method: 'GET', href: `/v1/posts/${postFiling.targetId}` } },
   outcome: 'dismissed',
@@ -226,7 +242,7 @@ const pending = suppliedRow('0192f3a0-6c1e-7b2a-9d4e-0f5163d482b9', {
   reason: 'inappropriate',
   evidence: 'A reply included the private address of a passenger.',
 });
-const older = {
+const older: ReporterHistoryEntry = {
   ...withheld,
   reason: 'spam',
   createdAt: '2026-10-25T08:00:00.000Z',
@@ -236,6 +252,7 @@ const historyRows = [pending, reviewed];
 function prepareHistory() {
   let postUnavailable = false;
   return prepareReportReads((url) => {
+    if (url.pathname === rulesPath) return rulesRevision;
     if (url.pathname === '/v1/reports/me') {
       const cursor = url.searchParams.get('cursor');
       const selection = url.searchParams.get('reportId');
@@ -271,6 +288,7 @@ function prepareHistory() {
         target,
         revisionId,
         reason,
+        ...(entry.ruleRef ? { ruleRef: entry.ruleRef } : {}),
         evidence,
         createdAt,
         outcome,
@@ -291,6 +309,19 @@ export const MyReports: Story = {
       credentialMode="session"
       path="/moderation/reports"
       prepareFixture={prepareHistory}
+    />
+  ),
+};
+
+export const SameMinuteReports: Story = {
+  name: 'Two spam reports in the same minute',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={submittedReport.reporterId}
+      credentialMode="session"
+      path="/moderation/reports"
+      prepareFixture={prepareAccountReports}
     />
   ),
 };

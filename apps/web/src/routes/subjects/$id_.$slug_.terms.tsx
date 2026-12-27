@@ -1,5 +1,6 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { SubjectTermsSession } from '../../features/catalogue/subject-terms-session';
+import { fileDescriptionEntry, termsLanguageFromHash } from '../../features/catalogue/subject-terms-link';
 import { SubjectTermsPublicVisitNotice } from '../../features/catalogue/subject-terms-entry';
 import { parseTermsPublicVisit, termsPublicVisitUnsupported } from '../../features/catalogue/terms-public-visit';
 import { NamesTermsReturn } from '../../features/catalogue/work-names/navigation';
@@ -41,6 +42,8 @@ function TermsRoute() {
     visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
   const showGeneralReturn = returnHref !== undefined && !(visit.kind !== 'legacy' && visit.via);
   const legacySearch = new URLSearchParams();
+  const fileDescription = fileDescriptionEntry(location.searchStr);
+  if (fileDescription) legacySearch.set('fileDescription', fileDescription);
   if (via) legacySearch.set('via', via);
   if (returnToChanges) legacySearch.set('returnTo', 'changes');
   const signInSearch = visit.kind === 'legacy' ? legacySearch.toString() : location.searchStr.slice(1);
@@ -63,11 +66,12 @@ function TermsRoute() {
         </div>
       )}
       <SubjectTermsSession
-        key={JSON.stringify([id, locale, freshSessionKey, returnToChanges, via])}
+        key={JSON.stringify([id, locale, freshSessionKey, returnToChanges, via, fileDescription])}
+        fileDescription={fileDescription}
         id={id}
         locale={locale}
         signInSearch={signInSearch}
-        returnLanguage={/^#?language-([a-zA-Z0-9-]{1,64})$/.exec(location.hash)?.[1]}
+        returnLanguage={termsLanguageFromHash(location.hash)}
         returnToChanges={returnToChanges === true}
         via={via}
       />

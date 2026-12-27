@@ -219,7 +219,7 @@ export function createSearchWorkModule(
           const route = routeOf(accountId);
           if (route === null) throw new TypeError('Invalid erasure account');
           await stepSearchErasure(context.pool, accountId, false);
-          await runCommand(context.pool, { partition: partitionOf(route) }, async (tx) => {
+          await runCommand(context.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
             const status = await readErasureStatus(tx, accountId);
             if (!status || !status.participants.search)
               throw new Error('Search erasure requires its committed obligation');
@@ -276,7 +276,7 @@ export function createSearchWorkModule(
       const prune = DBOS.registerStep(
         async (partition: number, cutoff: string) =>
           (
-            await runCommand(context.pool, { partition }, async (tx) => {
+            await runCommand(context.pool, { maintenance: true, partition }, async (tx) => {
               const removed = await tx.query(
                 `WITH due AS MATERIALIZED (
             SELECT partition_no,route,account_id,id FROM search.recent_search

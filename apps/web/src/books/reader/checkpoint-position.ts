@@ -7,6 +7,7 @@ import {
 } from '../../knowledge/quotation-location';
 import { checkpointBody, type CheckpointAddress, type CheckpointView } from './checkpoint-api';
 import { isVisibleChapterBlock, readChapterFindText } from './chapter-find-text';
+import { offerQuotationDisclosure } from './quotation-disclosure';
 import { sameBookBody, type BookPage } from './source';
 
 type DocumentPosition = NonNullable<CheckpointAddress['documentPosition']>;
@@ -20,12 +21,14 @@ export type CheckpointPosition = {
 };
 
 type QuotationTarget = { offset: number; length: number } & ({ sha256: string } | { text: string });
-type QuotationReveal = { state: 'opened'; selector: QuotationSelector } | { state: 'retired' | 'unavailable' };
+type QuotationReveal =
+  | { state: 'opened'; selector: QuotationSelector }
+  | { state: 'offered' | 'retired' | 'unavailable' };
 
 export type ReaderPassagePosition = CheckpointPosition & {
   beforeTools: (controls: HTMLElement) => void;
   bookmark: () => DocumentPosition | null;
-  passageText: () => string;
+  passageText: (position: DocumentPosition) => string | null;
   findQuotation: (exact: string) => ReturnType<typeof findQuotationMatches>;
   revealQuotation: (
     blockId: string,
@@ -233,10 +236,11 @@ export function createCheckpointPosition(
       const body = currentArticle();
       return body && opening && visibleAnchor(body, checkpointAnchor(body, opening.blockId)) ? opening : null;
     },
-    passageText() {
+    passageText({ blockId }) {
       const body = currentArticle();
-      const anchor = body && opening && checkpointAnchor(body, opening.blockId);
-      if (!body || !anchor || !visibleAnchor(body, anchor)) return '';
+      if (!body) return null;
+      const anchor = checkpointAnchor(body, blockId);
+      if (!visibleAnchor(body, anchor)) return null;
       // Only the visible opening of this paragraph. Never include spoiler or hidden descendants.
       const text = readChapterFindText(anchor, true).find((run) => run.block === anchor)?.text ?? '';
       if (text.length <= 72) return text;
@@ -266,7 +270,12 @@ export function createCheckpointPosition(
         ? findQuotationMatches(body, exact, (element) => isVisibleChapterBlock(body, element))
         : { state: 'matches', matches: [] };
     },
-    async revealQuotation(blockId, target, controls, opening = false) {
+    revealQuotation: async function revealQuotation(
+      blockId,
+      target,
+      controls,
+      opening = false,
+    ): Promise<QuotationReveal> {
       const intent = {};
       quotationIntent = intent;
       const body = currentArticle();
@@ -275,6 +284,17 @@ export function createCheckpointPosition(
       if (!visibleAnchor(body, anchor)) return { state: 'unavailable' };
       const visible = (element: HTMLElement) => isVisibleChapterBlock(body, element);
       const candidate = locateQuotationRange(anchor, target, visible);
+      if (!candidate && opening && 'sha256' in target) {
+        const control = offerQuotationDisclosure(anchor, target, async () => {
+          if (currentArticle() !== body || !body.contains(anchor)) return 'retired';
+          const result = await revealQuotation(blockId, target, controls);
+          return result.state === 'offered' ? 'unavailable' : result.state;
+        });
+        if (control) {
+          revealExplicit(control, control.getBoundingClientRect().top, controls, true);
+          return { state: 'offered' };
+        }
+      }
       if (!candidate || ('text' in target && candidate.text !== target.text)) return { state: 'unavailable' };
       const stillCurrent = () => quotationIntent === intent && currentArticle() === body;
       let sha256: string;

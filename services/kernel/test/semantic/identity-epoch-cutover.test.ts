@@ -25,7 +25,7 @@ import {
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { readIdentityMappingFollowPageAt } from '../../src/semantic/identity-epoch-mapping-follow.ts';
 import { pendingLibraryMappingSQL } from '../../src/semantic/identity-pending-library-mapping-statements.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
@@ -41,7 +41,7 @@ import { newId, PARTITIONS, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createSubjectPagePublicationStore } from '../../src/semantic/subject-page-publication-store.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
-import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import {
   type AccountIdentityPublicationReceipt,
   publishAccountIdentity,
@@ -257,7 +257,7 @@ test('retained immutable group inputs admit exact capped pending work before par
   expect(saved?.mapping).toBeNull();
   expect(saved?.participants).toEqual({ 'search-canonical-index': null, 'library-private-follow-counts': null });
   await expect(
-    runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });
 
@@ -277,7 +277,7 @@ test('released mapping observes pending once and coherently revalidates epoch', 
     redirected: current,
     release: release.digest,
   });
-  let job: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+  let job: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
   const observed = await afterSourceRelease(
     f,
     () => store.readMapping(f.pool, original),
@@ -459,7 +459,7 @@ async function readPublishedAgentIdentity(
   const job = await probeAccountIdentityPublication(f.pool, receipt);
   const store = identityEpochStore();
   return (
-    await runCommand(f.pool, { partition: identityJobPartition(job) }, async (tx) =>
+    await runCommand(f.pool, { maintenance: true, partition: identityJobPartition(job) }, async (tx) =>
       noEffect(await store.readJob(tx, job)),
     )
   ).value;
@@ -856,7 +856,7 @@ for (const boundary of ['install', 'promote', 'ack'] as const) {
         expect(before.ack).toBeTruthy();
         // Even an empty export cannot seal over the captured but still held head.
         const partition = home(original);
-        await runCommand(f.pool, { partition }, async (tx) => {
+        await runCommand(f.pool, { maintenance: true, partition }, async (tx) => {
           const closed = await tx.query(sealHome.sql, [
             partition,
             exported.generation.toString(),
@@ -1160,7 +1160,9 @@ test('Library canonical directory effects are required before the fixed particip
         // A real canonical effect is still uncommitted: a follow-only observation cannot publish it.
         expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
         await expect(
-          runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
+          runCommand(f.pool, { maintenance: true, partition: identityJobPartition(job) }, (tx) =>
+            store.publish(tx, job),
+          ),
         ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
       },
       { worker: true },
@@ -1229,7 +1231,9 @@ test('Library canonical directory foreign ownership retains a pending handoff be
     );
     expect(handedOff.rowCount).toBe(1);
     expect((await store.readJob(f.pool, job))?.participants['library-private-follow-counts']).toBeNull();
-    await expect(runCommand(f.pool, { partition }, (tx) => store.publish(tx, job))).rejects.toMatchObject({
+    await expect(
+      runCommand(f.pool, { maintenance: true, partition }, (tx) => store.publish(tx, job)),
+    ).rejects.toMatchObject({
       code: 'identity_participants_incomplete',
     });
     expect(await store.readEpoch(f.pool, partition)).toMatchObject({ state: 'pending', job });
@@ -1292,7 +1296,7 @@ test('publication between released mapping reads and a newer pending job never r
       redirected: terminal,
       release: release.digest,
     });
-    let newer: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+    let newer: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
     const afterNewer = await afterSourceRelease(
       f,
       () => store.readMapping(f.pool, original),
@@ -1340,7 +1344,7 @@ test('native receipt reconciliation rejects same-position wrong transaction owne
     ])
       await expect(store.reconcileStepReceipt(f.pool, receipt)).rejects.toBeDefined();
     await expect(
-      runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
+      runCommand(f.pool, { maintenance: true, partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
     ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
     expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
     const last = await mapToCompletion(f, job, 103);
@@ -1455,7 +1459,7 @@ test('same-effect home admission rolls back its caller effect and first absent g
     ).value;
     const before = await f.snapshot([original, terminal]);
     await expect(
-      runCommand(f.pool, { partition: home(terminal) }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition: home(terminal) }, async (tx) => {
         await store.admitHomeEffect(tx, { kind: 'structural', job, original });
         return noEffect(null);
       }),
@@ -1471,7 +1475,7 @@ test('same-effect home admission rolls back its caller effect and first absent g
         // The installer owns the local command gate before its first INSERT.
         // Queue the stale writer now and release the installer before awaiting it.
         stale.resolve(
-          runCommand(f.pool, { partition: home(terminal) }, async (tx) => {
+          runCommand(f.pool, { maintenance: true, partition: home(terminal) }, async (tx) => {
             admitted = true;
             await store.admitHomeEffect(tx, { kind: 'follow-count', original, terminal, epoch: basis.epoch });
             return noEffect(null);
@@ -1597,14 +1601,14 @@ test('current generation reads stay independent of completed history while deep 
     let terminal = original;
     const store = identityEpochStore();
     const receipts: Awaited<ReturnType<typeof ordinaryAdmission>>[] = [];
-    const history: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef[] = [];
+    const history: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef[] = [];
     const statements = new Map<number, number>();
-    let undoJob: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+    let undoJob: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
     for (let generation = 1; generation <= 64; generation++) {
       if (generation % 8 === 0) await f.real.renew('editor');
       // Fixed two-subject population: grow history independently of membership and owner data.
       const merging = generation % 2 === 1;
-      const intent: import('../../src/semantic/identity-epoch-contract.ts').IdentityIntent = merging
+      const intent: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityIntent = merging
         ? { kind: 'merge', survivor: other, redirected: original, release: release.digest }
         : { kind: 'unmerge', original, undoJob: undoJob!, verificationReceipt: null, release: release.digest };
       const request = await ordinaryAdmission(f, store, intent);
@@ -1658,8 +1662,9 @@ test('same transaction birth initialization rolls back with the actual source co
         f.pool,
         {
           partition: home(original),
-          receipt: { kind: CREATE_SUBJECT, actorAccountId: actor.accountId, key, digest: digest(key) },
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+          receipt: { kind: CREATE_SUBJECT, key, digest: digest(key) },
+          principal: { kind: 'account', id: actor.accountId },
+          basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
           authorization: await f.authorization('subject:create'),
         },
         async (tx, { transactionId }) => {
@@ -1685,7 +1690,7 @@ test('same transaction birth initialization rolls back with the actual source co
     const store = identityEpochStore();
     expect(await store.readMapping(f.pool, original)).toMatchObject({ state: 'mapped', original, terminal: original });
     await expect(
-      runCommand(f.pool, { partition: home(original) }, (tx) =>
+      runCommand(f.pool, { maintenance: true, partition: home(original) }, (tx) =>
         store.initializeSubject(tx, original).then(() => noEffect(null)),
       ),
     ).rejects.toBeDefined();
@@ -1852,7 +1857,7 @@ async function replayExport(f: Fixture, original: string, saved: Awaited<ReturnT
 // originals must drain before the native source mutation can advance either head.
 async function changeMembership(f: Fixture, terminal: string, member: string, replacement?: string) {
   const partition = home(terminal);
-  await runIdentityTerminalCommand(f.pool, { partition }, async (tx) => {
+  await runIdentityTerminalCommand(f.pool, { maintenance: true, partition }, async (tx) => {
     await admitIdentityTerminalCapture(tx, replacement ? [terminal, replacement] : [terminal]);
     const key = [routeOf(terminal), terminal, member];
     const result = replacement
@@ -2023,13 +2028,13 @@ test('reclamation refuses active immutable inputs and crash replay reclaims firs
     const store = identityEpochStore();
     // Match the owner's actual membership/generation DELETE, without choosing a new table or public port.
     const deletion = /DELETE\s+FROM\s+semantic\.identity_epoch_(?:original|mapping_generation)\b/i;
-    let undoJob: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+    let undoJob: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
     const saved: {
       request: Awaited<ReturnType<typeof ordinaryAdmission>>;
-      job: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef;
+      job: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef;
     }[] = [];
     for (let history = 0; history < 3; history++) {
-      const intent: import('../../src/semantic/identity-epoch-contract.ts').IdentityIntent =
+      const intent: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityIntent =
         history === 1
           ? { kind: 'unmerge', original, undoJob: undoJob!, verificationReceipt: null, release: release.digest }
           : { kind: 'merge', redirected: original, survivor: terminal, release: release.digest };

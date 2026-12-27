@@ -1,3 +1,7 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { OccurrenceRemovalResult } from './bulk-occurrence-remove-review';
+import { OperationReference } from './bulk-operation-presentation';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -34,10 +38,12 @@ export function FilteredOccurrenceRemovalReview({
   journey,
   canPreview,
   canConfirm,
+  canRead,
 }: {
   journey: FilteredOccurrenceRemoval;
   canPreview: boolean;
   canConfirm: boolean;
+  canRead: boolean;
 }) {
   const id = useId();
   const { state, source, busy } = journey;
@@ -97,7 +103,7 @@ export function FilteredOccurrenceRemovalReview({
   };
   if (!source || state.phase === 'retired') return null;
   const operation = state.operation;
-  const read = state.read;
+  const read = canRead ? state.read : undefined;
   const result = read?.state === 'ready' ? read : null;
   const retryPreview = ['preparing', 'unavailable', 'preview_uncertain'].includes(state.phase);
   return (
@@ -111,20 +117,21 @@ export function FilteredOccurrenceRemovalReview({
       <h3 id={`${id}-heading`} className="font-medium">
         {m.library_filtered_occurrence_remove_title()}
       </h3>
-      <p>{m.library_filtered_occurrence_remove_source({ title: source.title, id: source.id })}</p>
+      <p>{m.library_bulk_occurrence_remove_source({ title: source.title })}</p>
       <p className="text-sm text-muted-foreground">{m.library_filtered_occurrence_remove_scope()}</p>
       {operation ? (
         <>
           <p>{m.library_filtered_occurrence_remove_count({ count: operation.counts.targets })}</p>
-          <p className="break-all text-sm">
-            {m.library_filtered_occurrence_remove_capture({
-              revision: operation.selectionSource!.revision,
-              id: operation.id,
-            })}
-          </p>
-          {operation.selectionSource?.filter ? (
-            <pre className="whitespace-pre-wrap break-all text-xs">{operation.selectionSource.filter}</pre>
-          ) : null}
+          <OperationReference id={operation.id}>
+            <p>
+              {m.library_filtered_add_source()}{' '}
+              <ResourceIdentifier label={m.library_filtered_add_source()} value={source.id} full />
+            </p>
+            <p>{m.collection_save_native_revision({ revision: operation.selectionSource!.revision })}</p>
+            {operation.selectionSource?.filter && (
+              <pre className="whitespace-pre-wrap break-all text-xs">{operation.selectionSource.filter}</pre>
+            )}
+          </OperationReference>
           {operation.counts.targets === 0 ? <p role="status">{m.library_filtered_occurrence_remove_empty()}</p> : null}
         </>
       ) : null}
@@ -190,7 +197,7 @@ export function FilteredOccurrenceRemovalReview({
           </Button>
         </>
       ) : null}
-      {operation ? (
+      {canRead && operation ? (
         <Button
           className="ui-control-sm"
           type="button"
@@ -205,32 +212,19 @@ export function FilteredOccurrenceRemovalReview({
           {m.library_filtered_occurrence_remove_read()}
         </Button>
       ) : null}
-      {state.reading ? <p role="status">{m.library_filtered_occurrence_remove_reading()}</p> : null}
+      {canRead && state.reading ? <p role="status">{m.library_filtered_occurrence_remove_reading()}</p> : null}
       {read && read.state !== 'ready' ? (
         <p role="status">{m.library_filtered_occurrence_remove_read_failed()}</p>
       ) : null}
       {result ? (
         <>
-          <ol className="space-y-2" data-filtered-occurrence-remove-results>
-            {result.page.outcomes.map((outcome) => (
-              <li key={outcome.ordinal} className="break-all text-sm">
-                <code className="break-all">{outcome.memberId}</code>
-                {' · '}
-                <code className="break-all">{outcome.subjectId}</code>
-                {' · '}
-                {label(outcome)}
-                {outcome.state === 'applied' && outcome.memberDeletion ? (
-                  <p>
-                    {m.library_filtered_occurrence_remove_receipt({
-                      id: outcome.memberDeletion.deletionId,
-                      revision: outcome.memberDeletion.revision,
-                      deadline: outcome.memberDeletion.purgeAfter,
-                    })}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ol>
+          <PreviewScope>
+            <ol className="space-y-2" data-filtered-occurrence-remove-results>
+              {result.page.outcomes.map((outcome) => (
+                <OccurrenceRemovalResult key={outcome.ordinal} outcome={outcome} label={label(outcome)} />
+              ))}
+            </ol>
+          </PreviewScope>
           {result.page.next ? (
             <Button
               className="ui-control-sm"

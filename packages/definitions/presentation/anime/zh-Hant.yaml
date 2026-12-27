@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想看'
+      in_progress: '正在看'
+      completed: '看過'
       paused: '暫停'
       dropped: '放棄'
     units:
@@ -55,9 +55,9 @@ libraryProfiles:
         owned: '擁有'
   anime.season:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想看'
+      in_progress: '正在看'
+      completed: '看過'
       paused: '暫停'
       dropped: '放棄'
     units:
@@ -77,9 +77,9 @@ libraryProfiles:
         owned: '擁有'
   anime.episode:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想看'
+      in_progress: '正在看'
+      completed: '看過'
       paused: '暫停'
       dropped: '放棄'
     units:
@@ -99,9 +99,9 @@ libraryProfiles:
         owned: '擁有'
   anime.film:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想看'
+      in_progress: '正在看'
+      completed: '看過'
       paused: '暫停'
       dropped: '放棄'
     units:

@@ -158,23 +158,27 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
         data: { captureId: id, version, phase },
       });
       if (expected === null) {
-        await runCommand(config.pool, { partition, deadline: request.context.deadline }, async (tx) => {
-          const inserted = await tx.query(
-            `INSERT INTO semantic.identity_public_capture
+        await runCommand(
+          config.pool,
+          { maintenance: true, partition, deadline: request.context.deadline },
+          async (tx) => {
+            const inserted = await tx.query(
+              `INSERT INTO semantic.identity_public_capture
             (partition_no,capture_id,source_id,source_epoch,configuration,read_definition,definition_digest)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (partition_no,capture_id) DO NOTHING`,
-            [
-              partition,
-              id,
-              definition.source.id,
-              definition.source.epoch,
-              definition.source.configuration,
-              definition.readDefinition,
-              d,
-            ],
-          );
-          return inserted.rowCount ? { value: null, events: [progress('opened', '1')] } : noEffect(null);
-        });
+              [
+                partition,
+                id,
+                definition.source.id,
+                definition.source.epoch,
+                definition.source.configuration,
+                definition.readDefinition,
+                d,
+              ],
+            );
+            return inserted.rowCount ? { value: null, events: [progress('opened', '1')] } : noEffect(null);
+          },
+        );
         cost = { ...cost, frontierWrites: cost.frontierWrites + 1 };
       }
       const head = await withReadTransaction(
@@ -208,7 +212,7 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
       if (eligible.status !== 'eligible') return { status: 'unready', cost };
       const page = await runCommand(
         config.pool,
-        { partition: head.home, deadline: request.context.deadline },
+        { maintenance: true, partition: head.home, deadline: request.context.deadline },
         async (tx) => {
           const previous = (
             await tx.query<{ payload: RawPage }>(
@@ -311,43 +315,47 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
       );
       if (!exported || digest(exported.payload) !== digest(page.value)) return { status: 'unavailable', cost };
       const raw = exported.payload;
-      const committed = await runCommand(config.pool, { partition, deadline: request.context.deadline }, async (tx) => {
-        const locked = (
-          await tx.query<Head>(
-            'SELECT * FROM semantic.identity_public_capture WHERE partition_no=$1 AND capture_id=$2 FOR UPDATE',
-            [partition, id],
-          )
-        ).rows[0];
-        if (!locked || locked.version !== head.version || locked.definition_digest !== d) throw unavailable();
-        await tx.query(
-          `INSERT INTO semantic.identity_public_capture_key SELECT $1,$2,o FROM unnest($3::uuid[]) o ON CONFLICT DO NOTHING`,
-          [partition, id, raw.ids],
-        );
-        if (raw.complete && partition !== head.home)
+      const committed = await runCommand(
+        config.pool,
+        { maintenance: true, partition, deadline: request.context.deadline },
+        async (tx) => {
+          const locked = (
+            await tx.query<Head>(
+              'SELECT * FROM semantic.identity_public_capture WHERE partition_no=$1 AND capture_id=$2 FOR UPDATE',
+              [partition, id],
+            )
+          ).rows[0];
+          if (!locked || locked.version !== head.version || locked.definition_digest !== d) throw unavailable();
           await tx.query(
-            `INSERT INTO semantic.identity_public_capture_home VALUES($1,$2,$3,$4,$5,true)
-            ON CONFLICT(partition_no,capture_id,home) DO UPDATE SET owner_epoch=excluded.owner_epoch,writer_revision=excluded.writer_revision,complete=true`,
-            [partition, id, head.home, raw.epoch, raw.writer],
+            `INSERT INTO semantic.identity_public_capture_key SELECT $1,$2,o FROM unnest($3::uuid[]) o ON CONFLICT DO NOTHING`,
+            [partition, id, raw.ids],
           );
-        const home = raw.complete ? head.home + 1 : head.home;
-        const completed = home === 4096;
-        await tx.query(
-          `UPDATE semantic.identity_public_capture SET home=$3,after_route=$4,after_id=$5,version=version+1,complete=$6,transaction_id=$7
+          if (raw.complete && partition !== head.home)
+            await tx.query(
+              `INSERT INTO semantic.identity_public_capture_home VALUES($1,$2,$3,$4,$5,true)
+            ON CONFLICT(partition_no,capture_id,home) DO UPDATE SET owner_epoch=excluded.owner_epoch,writer_revision=excluded.writer_revision,complete=true`,
+              [partition, id, head.home, raw.epoch, raw.writer],
+            );
+          const home = raw.complete ? head.home + 1 : head.home;
+          const completed = home === 4096;
+          await tx.query(
+            `UPDATE semantic.identity_public_capture SET home=$3,after_route=$4,after_id=$5,version=version+1,complete=$6,transaction_id=$7
           WHERE partition_no=$1 AND capture_id=$2`,
-          [
-            partition,
-            id,
-            home,
-            raw.complete ? null : (raw.after?.route ?? null),
-            raw.complete ? null : (raw.after?.id ?? null),
-            completed,
-            currentCommand(tx).transactionId,
-          ],
-        );
-        recordIdentityEpochNativeCommit(tx, 'identity-public-capture');
-        const version = (BigInt(head.version) + 1n).toString();
-        return { value: { completed, version }, events: [progress(completed ? 'completed' : 'advanced', version)] };
-      });
+            [
+              partition,
+              id,
+              home,
+              raw.complete ? null : (raw.after?.route ?? null),
+              raw.complete ? null : (raw.after?.id ?? null),
+              completed,
+              currentCommand(tx).transactionId,
+            ],
+          );
+          recordIdentityEpochNativeCommit(tx, 'identity-public-capture');
+          const version = (BigInt(head.version) + 1n).toString();
+          return { value: { completed, version }, events: [progress(completed ? 'completed' : 'advanced', version)] };
+        },
+      );
       cost = {
         ...cost,
         inputKeys: cost.inputKeys + limit,

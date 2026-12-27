@@ -5,12 +5,10 @@ import { withHeaders } from '@elysia/openapi';
 import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import type { Access } from '../request/access.ts';
 import { geoClusterPageSchema } from '../geo/http-schema.ts';
 import { problemSchema } from '../http/problem.ts';
-import { customMethod } from '../http/custom-method.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { actionForRequest, IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { SearchService } from '../search/service-scope.ts';
@@ -130,7 +128,7 @@ function ensureZoneResourceApplication(): ZoneResourceApplication {
 
 /** Resource routes and the one common-page composition over native source owners. */
 export function zoneRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: {
     pool: Pool;
     access: () => Access;
@@ -374,7 +372,7 @@ export function zoneRoutes(
             'retry-after': t.String(),
           }),
         },
-        detail: { ...detail('read_page', 'zone:read', true), 'x-private-response': true },
+        detail: { ...detail('read_page', 'zone:read', true), 'x-read-only': true, 'x-private-response': true },
       },
       async ({ params, body, actor, request, route, admission, job, session, set }) => {
         const result = await admission.run('normal', job, () =>

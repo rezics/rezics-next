@@ -1,4 +1,6 @@
-import { useSelectionIdentity } from './selection-identity';
+import { lookupSubjectPreviews } from '../subject/preview-lookup';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { TagsIcon } from 'lucide-react';
@@ -10,7 +12,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
-import { searchContentSubjects } from '../threads/content-subject-search';
+import { searchSubjectChoices } from '../subject/choice-search';
 import {
   readCollectionAppliedMembers,
   readSubjectApplications,
@@ -48,12 +50,28 @@ export function SubjectApplicationsEditor({
 
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
     active.current = true;
     void readSubjectApplications({ data: targetRef.current }).then(
       (result) => {
         if (!current || !admission.current()) return;
         setIds(result);
         setFailed(result === null);
+        if (result?.length)
+          void lookupSubjectPreviews(result, controller.signal)
+            .then((previews) => {
+              if (!current || !admission.current()) return;
+              setLabels((previous) => ({
+                ...previous,
+                ...Object.fromEntries(
+                  result.flatMap((id) => {
+                    const item = previews.get(id);
+                    return item?.id === id ? [[id, item.title]] : [];
+                  }),
+                ),
+              }));
+            })
+            .catch(() => {});
       },
       () => {
         if (current && admission.current()) setFailed(true);
@@ -61,6 +79,7 @@ export function SubjectApplicationsEditor({
     );
     return () => {
       current = false;
+      controller.abort();
       active.current = false;
     };
   }, [targetKey, reload]);
@@ -114,9 +133,15 @@ export function SubjectApplicationsEditor({
         <ul className="grid min-w-0 gap-2">
           {ids.map((id) => (
             <li key={id} className="flex min-w-0 flex-wrap items-center gap-2">
-              <a className="break-all underline" href={subjectHref({ id, label: labels[id] ?? id }, getLocale()).href}>
-                {labels[id] ?? id}
+              <a
+                className="wrap-anywhere underline"
+                href={subjectHref({ id, label: labels[id] ?? '' }, getLocale()).href}
+              >
+                {labels[id] || m.subject_value_unlabelled()}
               </a>
+              {!labels[id] || ids.some((other) => other !== id && labels[other] === labels[id]) ? (
+                <ResourceIdentifier value={id} peers={ids} />
+              ) : null}
               <Button
                 className="ui-control-sm"
                 size="sm"
@@ -133,7 +158,7 @@ export function SubjectApplicationsEditor({
       ) : null}
       <EntityPicker
         label={m.library_collection_find_subject()}
-        search={searchContentSubjects}
+        search={searchSubjectChoices}
         value={selection}
         onValueChange={setSelection}
         src={coverSrc}
@@ -233,7 +258,7 @@ function ApplicationFilter({ collectionId, titles, positions, compact }: FilterP
         <EntityPicker
           label={m.library_collection_find_subject()}
           placeholder={m.library_collection_find_subject()}
-          search={searchContentSubjects}
+          search={searchSubjectChoices}
           preserveSelectionOnSearch
           value={value}
           onValueChange={(next) => {
@@ -304,19 +329,24 @@ function CollectionApplicationResults({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const labelId = useId();
+  const factsId = useId();
+  const statusId = useId();
   const [path, setPath] = useState<string[]>([]);
-  const [result, setResult] = useState<AppliedPage>();
-  const [pending, setPending] = useState(true);
+  const [settled, setSettled] = useState<{ path: string[]; result: AppliedPage }>();
   const [missing, setMissing] = useState<string>();
   const appliedSubjectId = selected.id;
+  // Retain the last admitted rows under their own page number only while this filter is reading.
+  const pending = settled?.path !== path;
+  const result = settled?.result;
+  const displayed = settled?.path ?? path;
+  const page = displayed.length + 1;
   useLoadingFeedback(pending);
   useEffect(() => {
     const controller = new AbortController();
     const cursor = path.at(-1);
-    const settle = (page: AppliedPage) => {
+    const settle = (result: AppliedPage) => {
       if (controller.signal.aborted) return;
-      setResult(page);
-      setPending(false);
+      setSettled({ path, result });
     };
     void readCollectionAppliedMembers({
       data: { collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) },
@@ -326,9 +356,9 @@ function CollectionApplicationResults({
   }, [collectionId, appliedSubjectId, path]);
 
   function move(nextPath: string[]) {
+    if (pending) return;
     onVisit(undefined);
     setMissing(undefined);
-    setPending(true);
     setPath(nextPath);
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView?.({ block: 'start' });
@@ -358,46 +388,61 @@ function CollectionApplicationResults({
   }
 
   const next = result?.next;
-  const subject = { subjectId: selected.id, title: selected.title };
-  const rows = (pending ? [] : (result?.members ?? [])).map((member) => ({
+  const rows = (result?.members ?? []).map((member) => ({
     ...member,
-    title: titles.get(member.subjectId) ?? '',
+    title: titles.get(member.subjectId) || m.subject_value_unlabelled(),
   }));
-  const identity = useSelectionIdentity([subject, ...rows]);
+  const peers = identityPeers(
+    rows,
+    (row) => row.id,
+    (row) => [row.title, row.note, positions.get(row.id)],
+  );
   return (
-    <section id={identity.id} aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
+    <section aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-auto">
-          <h3 data-application-matches id={labelId} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
+          <h3
+            data-application-matches
+            id={labelId}
+            ref={heading}
+            tabIndex={-1}
+            aria-describedby={factsId}
+            className="scroll-mt-24 font-semibold"
+          >
             {m.rwappdetails_matches({ title: selected.title })}
           </h3>
-          <p className="text-sm text-muted-foreground">
-            {[selected.typeLabel, selected.year, identity.showId(subject) ? selected.id : null]
-              .filter((part) => part != null && part !== '')
-              .join(' · ')}
+          <p id={factsId} className="text-sm text-muted-foreground">
+            {[selected.typeLabel, selected.year].filter((part) => part != null && part !== '').join(' · ')}
           </p>
         </div>
-        {identity.toggle}
         <Button type="button" className={actionClass} variant="outline" onClick={clear}>
           {m.collection_workbench_clear_selection()}
         </Button>
       </div>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {pending
-          ? m.library_bangumi_label_loading()
-          : result && (next || path.length)
-            ? m.subject_connections_page_status({ page: path.length + 1 })
-            : null}
-      </p>
-      {result === null && !pending ? <p role="alert">{m.error_message()}</p> : null}
-      {result && !result.members.length && !pending ? (
-        <p role="status">{next || path.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
-      ) : null}
+      {result === null && !pending ? (
+        <p id={statusId} role="alert" aria-describedby={`${labelId} ${factsId}`}>
+          {m.collection_application_page_failed({ page })}
+        </p>
+      ) : (
+        <div id={statusId} role="status" className="grid gap-1 text-sm empty:hidden">
+          {pending && (
+            <p>
+              {m.library_bangumi_label_loading()} · {m.collection_application_page({ page: path.length + 1 })}
+            </p>
+          )}
+          {result && (next || displayed.length > 0) ? (
+            <p className="text-muted-foreground">{m.collection_application_page({ page })}</p>
+          ) : null}
+          {result && !rows.length && (
+            <p>{next || displayed.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
+          )}
+        </div>
+      )}
       {rows.length ? (
         <ul aria-busy={pending} className="grid min-w-0 divide-y divide-border border-y border-border">
           {rows.map((row, index) => {
             const { id, subjectId, note } = row;
-            const title = row.title || subjectId;
+            const title = row.title;
             const position = positions.get(id);
             const evidenceId = `${labelId}-match-${index}`;
             return (
@@ -411,18 +456,18 @@ function CollectionApplicationResults({
                   >
                     {title}
                   </a>
-                  {position ? (
-                    <span className="ms-2 text-sm text-muted-foreground">
-                      {m.library_collection_position_on_page({ position })}
-                    </span>
-                  ) : null}
-                  {note ? <p className="mt-2 border-s-2 ps-2 text-sm whitespace-pre-wrap">{note}</p> : null}
-                  <p
-                    id={evidenceId}
-                    className={identity.showId(row) ? 'mt-1 text-xs leading-5 text-muted-foreground' : 'sr-only'}
-                  >
-                    {m.rwappdetails_occurrence({ id })}
-                  </p>
+                  <span id={evidenceId} className="text-sm text-muted-foreground">
+                    {position ? (
+                      <span className="ms-2">{m.library_collection_position_on_page({ position })}</span>
+                    ) : null}
+                    {peers.has(id) || title === m.subject_value_unlabelled() ? (
+                      <>
+                        {' '}
+                        <ResourceIdentifier value={id} peers={peers.get(id)} />
+                      </>
+                    ) : null}
+                    {note ? <span className="mt-2 block border-s-2 ps-2 whitespace-pre-wrap">{note}</span> : null}
+                  </span>
                 </div>
                 {position && titles.has(subjectId) ? (
                   <Button
@@ -446,26 +491,37 @@ function CollectionApplicationResults({
           })}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        role="group"
+        aria-labelledby={labelId}
+        aria-describedby={`${factsId} ${statusId}`}
+        className="flex flex-wrap items-center gap-2"
+      >
         {result === null ? (
-          <Button type="button" className={actionClass} disabled={pending} onClick={() => move([...path])}>
-            {m.collection_discovery_retry()}
+          <Button
+            type="button"
+            className={actionClass}
+            disabled={pending}
+            aria-describedby={`${labelId} ${factsId}`}
+            onClick={() => move([...path])}
+          >
+            {m.collection_application_retry({ page })}
           </Button>
         ) : null}
-        {path.length > 1 ? (
+        {displayed.length > 1 ? (
           <Button type="button" className={actionClass} variant="outline" disabled={pending} onClick={() => move([])}>
-            {m.library_collections_first_page()}
+            {m.collection_application_first()}
           </Button>
         ) : null}
-        {path.length ? (
+        {displayed.length ? (
           <Button
             type="button"
             className={actionClass}
             variant="outline"
             disabled={pending}
-            onClick={() => move(path.slice(0, -1))}
+            onClick={() => move(displayed.slice(0, -1))}
           >
-            {m.library_label_previous_page()}
+            {m.collection_application_previous()}
           </Button>
         ) : null}
         {next ? (
@@ -474,9 +530,9 @@ function CollectionApplicationResults({
             className={actionClass}
             variant="outline"
             disabled={pending}
-            onClick={() => move([...path, next])}
+            onClick={() => move([...displayed, next])}
           >
-            {m.library_next_page()}
+            {m.collection_application_next()}
           </Button>
         ) : null}
         <Button type="button" className={actionClass} variant="link" onClick={focusFilter}>

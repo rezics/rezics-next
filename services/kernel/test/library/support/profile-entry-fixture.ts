@@ -9,7 +9,7 @@ import {
   compiledProfile,
   libraryLabels,
   libraryProfile,
-  legacyProfile,
+  multiModeProfile,
   registryOf,
   unitData,
   type ProfileData,
@@ -42,7 +42,7 @@ import { identityEpochStore } from '../../../src/semantic/identity-adapters/inde
 import { stepIdentityEpochAdmission } from '../../../src/semantic/identity-epoch-admission.ts';
 import { installIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { stepIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap.ts';
-import type { IdentityJobRef } from '../../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
@@ -51,10 +51,6 @@ import { testReceiptKeys, testReceiptKeysEnv } from '../../support/receipt-keys.
 import { testRouteKey, testTokens } from '../../support/test-kernel.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { readLibraryMergeDispatch, startErasureWorker } from './erasure-worker.ts';
-import {
-  createProfileHistoricalNativeFixture,
-  createProfileReceiptObservations,
-} from './profile-historical-native-fixture.ts';
 export type ProfileVertical = 'game' | 'recipe' | 'record' | 'unprofiled';
 export const entryTypes = { game: 'ex:Child', recipe: 'ex:Recipe', record: 'ex:Record', unprofiled: 'ex:Person' };
 export const entryStates = { game: 'playing', recipe: 'cooking', record: 'listening' };
@@ -89,7 +85,7 @@ export async function compileLibraryOutcomeRelease(personLibraryProfile = false)
   for (const profile of profiles) {
     // The old outcomes exercise every original mode/unit, plus independent lending.
     // Declare those choices in compiler input rather than defaulting arbitrary requests.
-    profile.progress = legacyProfile().progress;
+    profile.progress = multiModeProfile().progress;
     profile.copies.kinds = [
       { id: 'physical', statuses: ['ordered', 'owned', 'lent', 'disposed'].map((id) => ({ id })) },
       { id: 'digital', statuses: [{ id: 'owned' }] },
@@ -1000,22 +996,6 @@ export async function createProfileEntryFixture(
       activate,
       readHead,
       inspect,
-      async historical(identity: { actor: AccountActor; bearer: string }) {
-        const open = await send('steward', 'POST', '/v1/platform/exposure/reading_progress:open');
-        expect(open.status).toBe(200);
-        const receipts = createProfileReceiptObservations(pool);
-        return {
-          receipts,
-          ...createProfileHistoricalNativeFixture({
-            pool,
-            actor: identity.actor,
-            ...(options.clock === undefined ? {} : { clock: options.clock }),
-            createSubject: () => createSubject('game'),
-            send: (method, path, body, key) => send(identity.bearer, method, path, body, key),
-            receipts,
-          }),
-        };
-      },
       setLibraryOpen,
       async grantLibraryGate(accountId: string) {
         await grantOnDeadline({ kind: 'account', id: accountId }, ['gate:personal_library']);

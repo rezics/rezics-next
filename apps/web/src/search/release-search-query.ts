@@ -6,15 +6,17 @@ import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { refreshRelease } from '../subject/definitions';
 import { localizedLabel } from './results';
-import { discoveryFailure, parseLegacySearchPage, type DiscoveryState } from './discovery';
+import { catalogueBase, discoveryFailure, parseCatalogueCard, type DiscoveryState } from './discovery';
 import {
   parseReleaseSearch,
   releaseSearchRequest,
   type ParsedReleaseSearch,
   type ReleaseSearchRequest,
+  type ReleaseChildrenRequest,
   type ReleaseSearchSelections,
   type ReleaseSearchType,
 } from './release-search';
+import { evidencePageWithinLimit } from './match-evidence';
 import { browserObservation } from '../session';
 import { assertReaderCurrent } from '../session/reader';
 
@@ -26,11 +28,13 @@ export type ReleaseSearchResult = {
 };
 
 type FailureState = { status: Exclude<DiscoveryState['status'], 'ready' | 'preparing'> };
-type SerializableJson = null | boolean | number | string | SerializableJson[] | { [key: string]: SerializableJson };
-type ReleaseSearchBase = { [key: string]: SerializableJson };
-export type ReleaseSearchCard = NonNullable<ReturnType<typeof parseLegacySearchPage>>['subjects'][number] & {
+type SearchPage = NonNullable<Awaited<ReturnType<typeof postGrouped>>['data']>;
+type Groups = Extract<SearchPage, { groups: unknown }>;
+type Children = Extract<SearchPage, { children: unknown }>;
+const workLink = v.picklist(['missing', 'unknown', 'conflicting', 'unavailable', 'unproven']);
+export type ReleaseSearchCard = NonNullable<ReturnType<typeof parseCatalogueCard>> & {
   kind: string;
-  base: ReleaseSearchBase;
+  base: v.InferOutput<typeof catalogueBase>;
 };
 export type ReleaseSearchGroup =
   | { kind: 'work'; id: string; work: ReleaseSearchCard; releases: ReleaseSearchCard[]; next: string | null }
@@ -38,21 +42,10 @@ export type ReleaseSearchGroup =
       kind: 'release';
       id: string;
       release: ReleaseSearchCard;
-      workLink: ReleaseWorkLinkState;
+      workLink: Extract<Groups['groups'][number], { kind: 'release' }>['workLink'];
     };
-type ReleaseWorkLinkState = 'missing' | 'unknown' | 'conflicting' | 'unavailable' | 'unproven';
-export type ReleaseSearchGroupsPage = {
-  status: 'ready' | 'preparing';
-  groups: ReleaseSearchGroup[];
-  next: string | null;
-  as_of: string;
-};
-export type ReleaseSearchChildrenPage = {
-  status: 'ready' | 'preparing';
-  children: ReleaseSearchCard[];
-  next: string | null;
-  as_of: string;
-};
+export type ReleaseSearchGroupsPage = Omit<Groups, 'groups'> & { groups: ReleaseSearchGroup[] };
+export type ReleaseSearchChildrenPage = Omit<Children, 'children'> & { children: ReleaseSearchCard[] };
 export type ReleaseSearchState =
   | FailureState
   | { status: 'ready'; page: ReleaseSearchGroupsPage }
@@ -64,19 +57,12 @@ export type ReleaseSearchChildrenState =
 
 const cursorLimit = 4864;
 
-type GroupedSearchResponse = { status: number; data?: unknown; error?: unknown };
-
-async function postGrouped(
-  request: ReleaseSearchRequest,
+function postGrouped(
+  request: ReleaseSearchRequest | ReleaseChildrenRequest,
   locale: string,
   signal: AbortSignal | undefined,
-): Promise<GroupedSearchResponse> {
-  // The shared generated client still describes discovery-v1; this route's new representation is parsed below.
-  const post = kernelClient(locale).subjects.$search.post as unknown as (
-    body: ReleaseSearchRequest,
-    options?: { fetch?: RequestInit },
-  ) => Promise<GroupedSearchResponse>;
-  return post(request, signal ? { fetch: { signal } } : {});
+) {
+  return kernelClient(locale).subjects.$search.post(request, signal ? { fetch: { signal } } : {});
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -92,15 +78,14 @@ function timestamp(value: unknown): value is string {
 }
 
 function releaseCard(value: unknown): ReleaseSearchCard | undefined {
-  if (!record(value) || typeof value.id !== 'string' || typeof value.type !== 'string' || value.kind !== value.type)
-    return;
-  if (!record(value.base) || value.base.id !== value.id || value.base.kind !== value.type || !record(value.base.url))
-    return;
-  if (value.base.url.id !== value.id || !Object.hasOwn(value, 'figure')) return;
-  const page = parseLegacySearchPage({ subjects: [value], next: null, as_of: '2000-01-01T00:00:00.000Z' });
-  const subject = page?.subjects[0];
-  if (!subject) return;
-  return { ...subject, kind: value.kind, base: value.base as ReleaseSearchBase };
+  if (!record(value)) return;
+  const subject = parseCatalogueCard(value);
+  if (!subject?.figure || value.kind !== subject.type) return;
+  const parsed = v.safeParse(catalogueBase, value.base);
+  if (!parsed.success) return;
+  const base = parsed.output;
+  if (base.id !== subject.id || base.url.id !== subject.id || base.kind !== subject.type) return;
+  return { ...subject, kind: subject.type, base };
 }
 
 export function parseReleaseSearchGroupsPage(value: unknown): ReleaseSearchGroupsPage | undefined {
@@ -129,35 +114,34 @@ export function parseReleaseSearchGroupsPage(value: unknown): ReleaseSearchGroup
         !cursor(raw.next)
       )
         return;
-      const releases = raw.releases.map(releaseCard);
-      if (releases.some((release) => !release)) return;
+      const releases: ReleaseSearchCard[] = [];
       const workIdentity = `work:${work.id}`;
       if (identities.has(workIdentity)) return;
       identities.add(workIdentity);
-      for (const release of releases as ReleaseSearchCard[]) {
+      for (const card of raw.releases) {
+        const release = releaseCard(card);
+        if (!release) return;
+        releases.push(release);
         const identity = `release:${release.id}`;
         if (identities.has(identity)) return;
         identities.add(identity);
       }
-      groups.push({ kind: 'work', id: raw.id, work, releases: releases as ReleaseSearchCard[], next: raw.next });
+      groups.push({ kind: 'work', id: raw.id, work, releases, next: raw.next });
     } else if (raw.kind === 'release') {
       const release = releaseCard(raw.release);
-      if (
-        !release ||
-        release.id !== raw.id ||
-        !['missing', 'unknown', 'conflicting', 'unavailable', 'unproven'].includes(String(raw.workLink)) ||
-        identities.has(`release:${release.id}`)
-      )
-        return;
+      const link = v.safeParse(workLink, raw.workLink);
+      if (!release || release.id !== raw.id || !link.success || identities.has(`release:${release.id}`)) return;
       identities.add(`release:${release.id}`);
       groups.push({
         kind: 'release',
         id: raw.id,
         release,
-        workLink: raw.workLink as ReleaseWorkLinkState,
+        workLink: link.output,
       });
     } else return;
   }
+  const cards = groups.flatMap((group) => (group.kind === 'work' ? [group.work, ...group.releases] : [group.release]));
+  if (!evidencePageWithinLimit(cards.map((card) => card.matchEvidence))) return;
   return { status: value.status, groups, next: value.next, as_of: value.as_of };
 }
 
@@ -172,9 +156,16 @@ export function parseReleaseSearchChildrenPage(value: unknown): ReleaseSearchChi
     (value.status === 'preparing' && (value.children.length > 0 || value.next === null))
   )
     return;
-  const children = value.children.map(releaseCard);
-  if (children.some((child) => !child) || new Set(children.map((child) => child!.id)).size !== children.length) return;
-  return { status: value.status, children: children as ReleaseSearchCard[], next: value.next, as_of: value.as_of };
+  const children: ReleaseSearchCard[] = [];
+  const identities = new Set<string>();
+  for (const card of value.children) {
+    const child = releaseCard(card);
+    if (!child || identities.has(child.id)) return;
+    children.push(child);
+    identities.add(child.id);
+  }
+  if (!evidencePageWithinLimit(children.map((child) => child.matchEvidence))) return;
+  return { status: value.status, children, next: value.next, as_of: value.as_of };
 }
 
 async function sendGrouped(
@@ -189,7 +180,7 @@ async function sendGrouped(
 }
 
 async function sendChildren(
-  request: ReleaseSearchRequest,
+  request: ReleaseChildrenRequest,
   locale: string,
   signal: AbortSignal | undefined,
 ): Promise<ReleaseSearchChildrenState> {
@@ -202,7 +193,7 @@ async function sendChildren(
 function failureState(status: number, error: unknown): FailureState {
   const failure = discoveryFailure(status, error);
   if (failure.status === 'preparing') return { status: 'not-ready' };
-  return { status: failure.status as FailureState['status'] };
+  return { status: failure.status };
 }
 
 const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -288,11 +279,8 @@ export const readReleaseSearchChildren = createServerFn({ method: 'POST' })
     const raw = v.parse(v.record(v.string(), v.unknown()), JSON.parse(data.rawJson));
     const parsed = parseReleaseSearch(raw, release, data.locale);
     if (parsed.invalid.length) return { status: 'invalid' };
-    const request = releaseSearchRequest(parsed.search, release);
-    delete request.cursor;
-    request.work = data.work;
-    request.childCursor = data.cursor;
-    return sendChildren(request, data.locale, getRequest().signal);
+    const { cursor: _cursor, ...request } = releaseSearchRequest(parsed.search, release);
+    return sendChildren({ ...request, work: data.work, childCursor: data.cursor }, data.locale, getRequest().signal);
   });
 
 export function releaseSearchQueryOptions(locale: string, raw: Record<string, unknown>, principal: string) {

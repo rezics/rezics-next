@@ -1,9 +1,20 @@
+import { chooseSelectOptionByName, chooseSelectValue } from '../support/select-option';
 import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
-import { mixedScale, prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
+import {
+  mixedScale,
+  prepareBenchmarks,
+  timetable,
+  kestrel,
+  comparison,
+  reportComparison,
+  releaseComparison,
+  reportForm,
+  versionForm,
+} from './benchmark-fixture';
 
 const submission = () => prepareBenchmarks('submission');
 const extended = () => prepareBenchmarks('extended');
@@ -42,22 +53,28 @@ export const MeasuredAnswers: Story = {
     const page = within(canvas.getByRole('main'));
     await userEvent.click(await page.findByRole('link', { name: m.discover_benchmarks() }));
     await userEvent.click(await page.findByRole('link', { name: 'Timetable extraction · 2.0' }));
-    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.candidate_source() }), 'platform');
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.candidate_source() }),
+      m.benchmark_platform(),
+    );
     const [first, second] = page.getAllByRole('button', { name: m.board_compare_action() });
     await userEvent.click(first!);
     await userEvent.click(second!);
-    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_evidence_task() }), '1');
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.benchmark_evidence_task() }),
+      m.benchmark_task({ n: '2' }),
+    );
     const answer = { name: 'A · ' + m.benchmark_output() };
-    const picker = page.getByRole<HTMLSelectElement>('combobox', answer);
-    const secondSample = picker.options[1]!.value;
-    await userEvent.selectOptions(picker, secondSample);
+    await chooseSelectOptionByName(page.getByRole('combobox', answer), /^#2 ·/);
     const method = page.getByText(m.benchmark_method(), { exact: false }).closest('summary')!;
     await userEvent.click(method);
     await userEvent.click(await page.findByRole('link', { name: m.benchmark_versions() }));
     await page.findByRole('link', { name: 'Timetable extraction · 1.0' });
     canvasElement.ownerDocument.defaultView!.history.back();
-    await waitFor(() => expect(page.getByRole('combobox', answer)).toHaveValue(secondSample));
-    await expect(page.getByRole('combobox', { name: m.benchmark_evidence_task() })).toHaveValue('1');
+    await waitFor(() => expect(page.getByRole('combobox', answer)).toHaveTextContent(/^#2 ·/));
+    await expect(page.getByRole('combobox', { name: m.benchmark_evidence_task() })).toHaveTextContent(
+      m.benchmark_task({ n: '2' }),
+    );
     const answers = page.getAllByRole('article');
     await expect(answers).toHaveLength(2);
     await expect(within(answers[0]!).getByText('05:40')).toBeVisible();
@@ -72,7 +89,10 @@ export const RetryEvidence: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.candidate_source() }), 'external');
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.candidate_source() }),
+      m.benchmark_external(),
+    );
     await userEvent.click(page.getByRole('button', { name: m.authored_evidence() }));
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
@@ -94,12 +114,38 @@ export const SplitEvidence: Story = {
     await userEvent.click(buttons[2]!);
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
-    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_tasks() }), '2');
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.benchmark_tasks() }),
+      m.benchmark_task({ n: '3' }),
+    );
     const answers = page.getAllByRole('article');
     await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
     await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
     await expect(within(answers[1]!).getByRole('link', { name: /example\.org\/model-report/ })).toBeVisible();
     answers[0]!.scrollIntoView({ block: 'center' });
+  },
+};
+
+const staleEvidence = () => prepareBenchmarks('staleEvidence');
+export const RestartEvidence: Story = {
+  name: 'Restart a comparison when its other page expires',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={staleEvidence} />,
+  play: async (context) => {
+    await SplitEvidence.play!(context);
+    const page = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(page.getByRole('button', { name: m.geography_previous() }));
+    await userEvent.click(await page.findByRole('button', { name: m.knowledge_collaboration_first_page() }));
+    const next = { name: m.geography_next() };
+    await waitFor(() => expect(page.getByRole('button', next)).toBeEnabled());
+    await userEvent.click(page.getByRole('button', next));
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.benchmark_tasks() }),
+      m.benchmark_task({ n: '3' }),
+    );
+    const answers = page.getAllByRole('article');
+    await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
+    await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
   },
 };
 
@@ -118,7 +164,7 @@ export const VersionBelowIndex: Story = {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
     const picker = { name: m.benchmark_index() + ' · ' + m.catalogue_page_jump() };
-    await userEvent.selectOptions(await page.findByRole('combobox', picker), '5');
+    await chooseSelectValue(await page.findByRole('combobox', picker), '5');
     await userEvent.click(page.getByRole('button', { name: m.benchmark_versions() }));
     const version = { name: 'Timetable extraction · 1.0' };
     await userEvent.click(page.getByRole('link', version));
@@ -127,13 +173,43 @@ export const VersionBelowIndex: Story = {
     view.history.back();
     // The version can receive focus while the results above it are still loading.
     await waitFor(() => {
-      expect(page.getByRole('combobox', picker)).toHaveValue('5');
+      expect(page.getByRole('combobox', picker)).toHaveTextContent(m.library_window_number({ page: 5 }));
       const link = page.getByRole('link', version);
       expect(link).toHaveFocus();
       const { top, bottom } = link.getBoundingClientRect();
       expect(top).toBeGreaterThanOrEqual(0);
       expect(bottom).toBeLessThanOrEqual(view.innerHeight);
     });
+  },
+};
+
+export const PublishVersion: Story = {
+  name: 'Leave a public arena for a private exact match',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path="/benchmarks?publish=1"
+      prepareFixture={submission}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const method = await page.findByRole('combobox', { name: m.benchmark_method() });
+    const data = () => new FormData(method.closest('form')!);
+    await chooseSelectOptionByName(method, m.benchmark_arena());
+    await chooseSelectOptionByName(
+      page.getByRole('combobox', { name: m.benchmark_output_type() }),
+      m.benchmark_image(),
+    );
+    await expect(data().get('visibility')).toBe('public');
+    await expect(data().get('outputType')).toBe('image');
+    await chooseSelectOptionByName(method, m.benchmark_exact());
+    await expect(data().get('visibility')).toBe('private');
+    await expect(data().get('outputType')).toBe('text');
   },
 };
 
@@ -156,14 +232,16 @@ export const SubmittedAnswer: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    await userEvent.click(await page.findByRole('button', { name: m.bd_collection_use() }));
-    await userEvent.type(page.getByLabelText(m.draft_preview_subject_id()), kestrel);
+    await userEvent.type(await page.findByRole('combobox', { name: m.conversation_release() }), 'Kestrel');
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Kestrel 3.2/ }));
     await userEvent.type(page.getByLabelText(m.benchmark_provider()), 'Station East');
     await userEvent.type(page.getByLabelText(m.benchmark_output()), '08:45');
     await userEvent.type(page.getByLabelText(m.benchmark_source()), 'https://example.org/december-trains');
     await userEvent.click(page.getByRole('button', { name: m.benchmark_submit() }));
     const answer = await page.findByRole('article');
-    await expect(page.getByRole('combobox', { name: m.benchmark_evidence_task() })).toHaveValue('2');
+    await expect(page.getByRole('combobox', { name: m.benchmark_evidence_task() })).toHaveTextContent(
+      m.benchmark_task({ n: '3' }),
+    );
     await expect(within(answer).getByText('08:45')).toBeVisible();
     await expect(within(answer).getByRole('link', { name: /example\.org\/december-trains/ })).toBeVisible();
     answer.scrollIntoView({ block: 'center' });
@@ -174,4 +252,92 @@ const limits = () => prepareBenchmarks('limits');
 export const SeparateScales: Story = {
   name: 'Replace an incompatible reported metric',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + mixedScale} prepareFixture={limits} />,
+};
+
+const contributions = () => prepareBenchmarks('reports');
+const samePublisher = () => prepareBenchmarks('samePublisher');
+const repeatedEvidence = () => prepareBenchmarks('repeatedEvidence');
+const retryReport = () => prepareBenchmarks('reportRetry');
+const expiredReports = () => prepareBenchmarks('expiredReports');
+const sparseReports = () => prepareBenchmarks('sparseReports');
+const accountVisit = (prepareFixture: typeof contributions, path = '/benchmarks?view=reports') => (
+  <PageStory
+    visitor="Signed In"
+    credentialMode="session"
+    accountId={accounts.accounts[0]!.id}
+    path={path}
+    prepareFixture={prepareFixture}
+  />
+);
+const withdrawals = () => prepareBenchmarks('withdrawals');
+const blindWithdrawal = () => prepareBenchmarks('blindWithdrawal');
+const retryVersion = () => prepareBenchmarks('versionRetry');
+
+export const Withdrawals: Story = {
+  name: 'Review a version, run or answer before withdrawing',
+  render: () => accountVisit(withdrawals, '/benchmarks?id=' + timetable),
+};
+export const BlindWithdrawal: Story = {
+  name: 'Review a blind pair before retracting',
+  render: () => accountVisit(blindWithdrawal, '/benchmarks?id=' + timetable),
+};
+export const RetryVersion: Story = {
+  name: 'Recover an uncertain version publication',
+  render: () => accountVisit(retryVersion, versionForm),
+};
+
+export const Reports: Story = {
+  name: 'Find a reported score',
+  render: () => accountVisit(contributions),
+};
+export const ExpiredReports: Story = {
+  name: 'Restart a report list after its page expires',
+  render: () => accountVisit(expiredReports),
+};
+export const SparseReports: Story = {
+  name: 'Continue past a page with no visible reports',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={sparseReports} />,
+};
+export const ComparedReports: Story = {
+  name: 'Compare results across publications',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
+};
+export const SamePublisher: Story = {
+  name: 'Compare close scores from the same publisher',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={samePublisher} />,
+};
+export const ComparedReleases: Story = {
+  name: 'Compare two single-release reports',
+  render: () => <PageStory visitor="Signed Out" path={releaseComparison} prepareFixture={prepare} />,
+};
+export const RepeatedEvidence: Story = {
+  name: 'Inspect repeated and conflicting evidence',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={repeatedEvidence} />,
+};
+export const MissingConditions: Story = {
+  name: 'Compare a paper with a declaration in other units',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('unknown')} prepareFixture={prepare} />,
+};
+export const RetryReport: Story = {
+  name: 'Recover an uncertain report submission',
+  render: () => accountVisit(retryReport, reportForm),
+};
+
+export const ReportVisibilityDraft: Story = {
+  name: 'Keep a report after editing only its visibility',
+  tags: ['!dev', 'interaction'],
+  render: RetryReport.render,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const visibility = await page.findByRole('combobox', { name: m.collection_review_visibility() });
+    await chooseSelectOptionByName(visibility, m.library_visibility_public());
+    await userEvent.click(page.getByRole('link', { name: '← ' + m.benchmark_reports() }));
+    const screen = within(canvasElement.ownerDocument.body);
+    const prompt = await screen.findByRole('alertdialog', { name: m.benchmark_leave_title() });
+    await userEvent.click(within(prompt).getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(prompt).not.toBeInTheDocument());
+    await expect(visibility).toHaveTextContent(m.library_visibility_public());
+    await expect(new FormData(visibility.closest('form')!).get('visibility')).toBe('public');
+  },
 };

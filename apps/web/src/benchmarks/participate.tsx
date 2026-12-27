@@ -1,4 +1,4 @@
-import type { BenchmarkAnswer, BenchmarkDetail, BenchmarkTarget } from '@rezics/document/benchmarks';
+import type { BenchmarkAnswer, BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type FormEvent } from 'react';
@@ -9,6 +9,8 @@ import {
   heading,
   help,
   Multiline,
+  modelOptions,
+  targetKey,
   row,
   Select,
   SubjectField,
@@ -17,8 +19,6 @@ import {
   type Providers,
   type Send,
 } from './shared';
-
-const targetKey = ({ releaseId, provider }: BenchmarkTarget) => JSON.stringify([releaseId, provider]);
 
 function settings(form: FormData, prefix: string) {
   const temperature = value(form, prefix + 'temperature');
@@ -65,7 +65,14 @@ function Model({
     <div className="grid min-w-0 content-start gap-4">
       {detail.mode === 'arena' && <h3 className="text-base font-semibold">{prefix}</h3>}
       {options ? (
-        <Select name={prefix} label={m.conversation_release()} required options={options} defaultValue="" />
+        <Select
+          name={prefix}
+          label={m.conversation_release()}
+          required
+          disabled={locked}
+          options={options}
+          defaultValue=""
+        />
       ) : (
         <>
           <SubjectField
@@ -182,17 +189,13 @@ export function Participate({
   const options = run
     ? {
         '': m.benchmark_choose(),
-        ...Object.fromEntries(
-          available.map((model) => [
-            targetKey(model),
-            (labels.get(model.releaseId) ?? model.releaseId) + ' · ' + model.provider,
-          ]),
-        ),
+        ...modelOptions(available, labels),
       }
     : null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locked) return;
     const form = new FormData(event.currentTarget);
     const id = detail.id;
     function target(prefix: string) {
@@ -225,7 +228,7 @@ export function Participate({
             <Select
               label={m.benchmark_action()}
               value={action}
-              onChange={(e) => setAction(e.currentTarget.value)}
+              onValueChange={setAction}
               disabled={locked}
               options={{
                 ...(pair && available.length >= 2 ? { match: m.benchmark_match() } : {}),

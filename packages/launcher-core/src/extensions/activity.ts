@@ -44,10 +44,7 @@ export class AppliedModRefreshError extends Error {
 
 function failure(error: unknown): ExtensionActivity['outcome'] {
   if (error instanceof AppliedModRefreshError) return 'applied';
-  if (error instanceof ProviderError) {
-    const { code } = error;
-    if (code === 'timeout' || code === 'unavailable' || code === 'busy' || code === 'interrupted') return code;
-  }
+  if (error instanceof ProviderError) return error.code;
   return 'failed';
 }
 

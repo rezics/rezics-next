@@ -1,3 +1,5 @@
+import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
+import { ReadingLink } from './reading-link';
 import { languageName } from '../../subject/language';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -12,6 +14,7 @@ import {
   ChevronDown,
   CircleAlert,
   Ellipsis,
+  GitBranch,
   List,
   SlidersHorizontal,
   X,
@@ -90,10 +93,16 @@ export type HostedBookReaderProps = {
   /** Establish a route-owned scope at mount; return the generation only when it was replaced. */
   prepareContentsScope?: () => number | undefined;
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
-  /** The route supplies the admitted work, chooser or Books destination. */
-  exit?: ReactNode;
+  /** Returning to an opening can retain the current chapter position just like the Tools action. */
+  exit?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
+  /** A localized summary for the admitted publication's root contents. */
+  contentsNote?: string | undefined;
+  /** An alternate reading mode for this exact release, independent of the chapter checkpoint. */
+  interactiveReading?: { href: string; label: string } | undefined;
+  /** Interactive publications can present the native outline and checkpoint as one tab. */
+  renderContents?: ((address: BookContentsAddress, chapters: ReactNode) => ReactNode) | undefined;
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
   currentPublicationLink?: ReactNode;
   /** Only an admitted older online chapter can request the same placement in another publication. */
@@ -116,6 +125,7 @@ export type HostedBookReaderProps = {
 
 /** A mounted reader usable with a supplied native projection source, without a second Studio/editor. */
 type OnlineFeatures = {
+  freePassage: typeof import('../../narrata/free-passage').freePassage;
   renderBookAtlas: typeof import('./atlas').renderBookAtlas;
   ChapterManuscriptDetails: typeof import('./book-subjects').ChapterManuscriptDetails;
 };
@@ -280,6 +290,9 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'exit'
   | 'publicationActions'
+  | 'contentsNote'
+  | 'interactiveReading'
+  | 'renderContents'
   | 'currentPublicationLink'
   | 'renderCurrentChapter'
   | 'renderRecovery'
@@ -311,8 +324,11 @@ function BookReaderView({
   restart,
   hrefForAddress,
   contentsReturn,
-  exit,
+  exit: exitAction,
   publicationActions,
+  contentsNote,
+  interactiveReading,
+  renderContents,
   currentPublicationLink,
   renderCurrentChapter,
   renderRecovery,
@@ -610,7 +626,7 @@ function BookReaderView({
         </p>
       ) : null;
     const label = forward ? m.book_reader_next({}, options) : m.book_reader_previous({}, options);
-    if (value.state === 'unavailable')
+    if (value.state !== 'available')
       return (
         <div
           className={cn('min-w-0 px-2 py-2 text-sm text-muted-foreground', forward && 'text-end')}
@@ -754,6 +770,18 @@ function BookReaderView({
       }
     : null;
   const rootPage = page?.kind === 'contents' && page.address.parentOccurrenceId === null;
+  const note =
+    contentsNote &&
+    rootPage &&
+    state.state === 'ready' &&
+    !offline &&
+    !page.address.languagePreference &&
+    selectedRelease &&
+    selectedRelease === page.currentReleaseRevisionId &&
+    page.address.publication.structureRevisionId === page.currentStructureRevisionId
+      ? contentsNote
+      : null;
+  const story = !offline && state.state === 'ready' && page?.kind === 'chapter' ? interactiveReading : undefined;
   const progress =
     page?.kind === 'chapter' && state.state === 'ready' ? (
       <ChapterProgress
@@ -775,6 +803,7 @@ function BookReaderView({
       </>,
       { appearance: 'contents', movement: 'exact' },
     );
+  const exit = typeof exitAction === 'function' ? exitAction(chapterReturn.leave) : exitAction;
   const offers =
     !offline && (page || state.state === 'idle' || state.state === 'loading')
       ? typeof publicationActions === 'function'
@@ -810,6 +839,13 @@ function BookReaderView({
       }}
     />
   );
+  const chapters = page?.kind === 'contents' && (
+    <>
+      {renderContents && checkpoint}
+      <Contents page={page} locale={locale} destination={destination} />
+      {outline}
+    </>
+  );
   return (
     <>
       {page?.kind !== 'chapter' && exit && <div className="mx-auto w-full max-w-3xl">{exit}</div>}
@@ -821,7 +857,7 @@ function BookReaderView({
         headingId={headingId}
         headingRef={heading}
         title={<bdi>{title}</bdi>}
-        titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : null}
+        titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : note}
         titleNoteAction={
           earlierRelease && page?.kind === 'chapter' && renderCurrentChapter ? (
             <PublicationChoices
@@ -831,9 +867,9 @@ function BookReaderView({
               {currentPublicationLink}
               {renderCurrentChapter(page, isPageCurrent)}
             </PublicationChoices>
-          ) : (
+          ) : earlierRelease ? (
             currentPublicationLink
-          )
+          ) : null
         }
         titleLabel={
           page?.kind === 'contents' && title !== labels.contents ? (
@@ -844,11 +880,12 @@ function BookReaderView({
           ) : null
         }
         identity={
-          page && !rootPage && (page.publicationTitle !== title || chapterLanguage) ? (
+          page && !rootPage && (page.publicationTitle !== title || chapterLanguage || story) ? (
             <p
               className={cn(
                 'flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed',
                 page.kind === 'chapter' && 'justify-center text-muted-foreground tracking-wide',
+                story && 'items-center',
               )}
             >
               {page.kind !== 'chapter' && (
@@ -856,6 +893,15 @@ function BookReaderView({
               )}
               {page.publicationTitle !== title && <bdi>{page.publicationTitle}</bdi>}
               {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
+              {story && (
+                <ReadingLink
+                  className="ui-control-sm inline-flex min-w-0 items-center gap-1.5 px-1 text-foreground underline underline-offset-4 hover:no-underline"
+                  href={story.href}
+                >
+                  <GitBranch aria-hidden className="size-4 shrink-0" />
+                  {story.label}
+                </ReadingLink>
+              )}
             </p>
           ) : null
         }
@@ -954,7 +1000,7 @@ function BookReaderView({
                 </div>
               </details>
             </>
-          ) : (
+          ) : renderContents ? null : (
             checkpoint
           )
         }
@@ -983,7 +1029,13 @@ function BookReaderView({
                 <PostReadingBody
                   {...page.body}
                   {...(online && !offline && state.state === 'ready'
-                    ? { renderExtension: online.renderBookAtlas }
+                    ? {
+                        renderExtension: story
+                          ? (occurrence: DocumentExtensionOccurrence) =>
+                              online.freePassage(occurrence, isLocale(locale) ? locale : getLocale()) ??
+                              online.renderBookAtlas(occurrence)
+                          : online.renderBookAtlas,
+                      }
                     : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}
@@ -1063,11 +1115,11 @@ function BookReaderView({
             </div>
           </>
         ) : page?.kind === 'contents' ? (
-          <>
-            <Contents page={page} locale={locale} destination={destination} />
-            {/* The contents page owns its outline; the global Menu must not gate rendering it. */}
-            {outline}
-          </>
+          renderContents ? (
+            renderContents(page.address, chapters)
+          ) : (
+            chapters
+          )
         ) : (
           <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 justify-items-start gap-4 border-y py-6 wrap-anywhere">
             {state.address.kind === 'contents' &&

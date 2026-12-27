@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
-  atlasIntroduction,
+  atlasEditions,
+  atlasIntroductionFor,
   book,
   bookAuthor,
   bookCoauthor,
@@ -18,9 +19,15 @@ import {
   editionSpecs,
   sideStories,
 } from '../../../kernel/fixtures/book-showcase';
-import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
-import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
+import {
+  bookDiscussionTitles,
+  bookReviewTitles,
+  prepareBookShowcase,
+  staleComparisonEdition,
+} from '../../../kernel/fake/book-showcase';
+import { chapterReaderId, prepareEditionChapters } from '../../../kernel/fake/library-checkpoint-story';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
+import { bookContentsChaptersFragment } from '../../../books/reader/book-link';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -34,8 +41,8 @@ import {
   tabs,
   visit,
 } from '../../support/book-showcase-story';
-import { pageReady } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { PageStory, pageReady } from '../../page';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Book/Works/The Atlas of Borrowed Days',
@@ -82,7 +89,9 @@ async function pinnedArticle({ canvasElement }: Context) {
   await waitFor(
     () => {
       const article = canvasElement.querySelector('[data-slot="about-post"]');
-      expect(article).toHaveTextContent('the harbour clock strikes thirteen');
+      expect(article).toHaveTextContent(
+        getLocale().startsWith('zh') ? '港口的钟都会敲十三下' : 'the harbour clock strikes thirteen',
+      );
       expect(article).not.toHaveTextContent('A new map of the east quay');
     },
     { timeout: 15000 },
@@ -101,9 +110,9 @@ export const SideStoryReturn: Story = {
     const side = (story: (typeof sideStories)[number]) =>
       within(
         canvasElement.querySelector<HTMLElement>(
-          '[data-slot="reading-overview-sections"] [data-slot="relation-groups"]',
+          '[data-slot="reading-overview-sections"] [data-slot="book-related-works"]',
         )!,
-      ).getByRole('link', { name: story.labels.en! });
+      ).getByRole('link', { name: bookSummary(story.id, getLocale()).label.value });
     const first = sideStories[0]!;
     const second = sideStories[1]!;
     const link = side(first);
@@ -113,10 +122,15 @@ export const SideStoryReturn: Story = {
     await expect(destination.pathname.split('/')[3]).toBe(first.id);
     link.focus();
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('heading', { level: 1, name: first.labels.en! });
+    const firstSummary = bookSummary(first.id, getLocale());
+    await canvas.findByRole('heading', { level: 1, name: firstSummary.label.value });
     const lead = canvasElement.querySelector<HTMLElement>('[data-slot="subject-header"]')!;
-    await expect(lead.querySelector('[data-slot="cover-placeholder-title"]')).toHaveTextContent(first.labels.en!);
-    await expect(lead.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(first.descriptions.en!);
+    await expect(lead.querySelector('[data-slot="cover-placeholder-title"]')).toHaveTextContent(
+      firstSummary.label.value,
+    );
+    await expect(lead.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
+      firstSummary.description!.value,
+    );
     await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toBeNull();
     await expect(
       within(lead).getByRole('link', { name: bookSummary(book.id, getLocale()).label.value }),
@@ -127,7 +141,7 @@ export const SideStoryReturn: Story = {
     await waitFor(() => expect(side(first)).toHaveFocus(), { timeout: 8000 });
     // The newer browser visit must win over the first title still in the return URL.
     await userEvent.click(side(second));
-    await canvas.findByRole('heading', { level: 1, name: second.labels.en! });
+    await canvas.findByRole('heading', { level: 1, name: bookSummary(second.id, getLocale()).label.value });
     await historyTo(context, 'back', 'overview');
     await waitFor(() => expect(side(second)).toHaveFocus(), { timeout: 8000 });
   },
@@ -140,6 +154,8 @@ export const IntroductionSections: Story = {
   play: async (context) => {
     await bookReady(context);
     const article = await pinnedArticle(context);
+    const atlasIntroduction = atlasIntroductionFor(getLocale());
+    const lastSection = getLocale().startsWith('zh') ? '最后一道折痕' : 'The last fold';
     const details = article.getByRole('button', { name: m.conversation_post_details() });
     await userEvent.click(details);
     await expect(article.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
@@ -150,11 +166,11 @@ export const IntroductionSections: Story = {
     await expect(details).toHaveFocus();
     const title = m.book_reader_outline();
     const outline = within(article.getByRole('navigation', { name: title }));
-    await expect(outline.queryByRole('button', { name: 'The last fold' })).toBeNull();
+    await expect(outline.queryByRole('button', { name: lastSection })).toBeNull();
     await userEvent.click(outline.getByRole('button', { name: m.book_reader_expand_outline() }));
-    const last = outline.getByRole('button', { name: 'The last fold' });
+    const last = outline.getByRole('button', { name: lastSection });
     await userEvent.click(last);
-    await expect(article.getByRole('heading', { name: /The last fold/ })).toHaveFocus();
+    await expect(article.getByRole('heading', { name: new RegExp(lastSection) })).toHaveFocus();
     await userEvent.tab();
     await expect(article.getByRole('button', { name: m.post_sections_return() })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
@@ -201,7 +217,7 @@ export const CreditsAndReviewActions: Story = {
     await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(
       m.subject_review_profile_reviews({ count: '181' }),
     );
-    await expect(lead.querySelector('[data-slot="book-publication"]')).toHaveTextContent(
+    await expect(lead.querySelector('[data-slot="book-length"]')).toHaveTextContent(
       m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
     );
     const destinations = lead.querySelector<HTMLElement>('[data-slot="overview-fact-links"]')!;
@@ -260,10 +276,10 @@ export const CreditsAndReviewActions: Story = {
     const author = canvas.getByRole('region', { name: m.subject_about_author() });
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const rows = Array.from(community.querySelectorAll<HTMLElement>('[data-slot="subject-review"]'));
-    await expect(rows).toHaveLength(10);
+    await expect(rows).toHaveLength(3);
     await expect(within(community).queryByRole('searchbox')).toBeNull();
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
-      m.subject_book_review_window({ first: '1', last: '10', count: '181' }),
+      m.subject_book_review_window({ first: '1', last: '3', count: '181' }),
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
@@ -271,7 +287,11 @@ export const CreditsAndReviewActions: Story = {
     const formatCount = new Intl.NumberFormat(getLocale());
     await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(7)} / ${formatCount.format(10)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
-    await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
+    const reviewer = within(profile).getByRole('link');
+    await expect(reviewer).toHaveAccessibleName(expect.stringContaining(atlasShowcaseReviewer.displayName));
+    await expect(reviewer).toHaveAccessibleName(
+      expect.stringContaining(m.subject_review_profile_reviews({ count: '494' })),
+    );
     profile.scrollIntoView({ block: 'center' });
     await expect(
       await within(profile).findByRole('button', {
@@ -320,11 +340,9 @@ export const CreditsAndReviewActions: Story = {
     }
     collection.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-    const short = within(rows[4]!);
-    await waitFor(() => expect(short.getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());
-    await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
+    await expect(within(community).queryByRole('link', { name: bookReviewTitles[3]! })).toBeNull();
     const more = within(community).getByRole('link', { name: m.subject_book_more_reviews() });
-    await expect(rows[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(rows.at(-1)!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const region of [author, review])
       await expect(bar.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(within(author).getByRole('link', { name: bookAuthor.label })).toBeVisible();
@@ -335,6 +353,8 @@ export const CreditsAndReviewActions: Story = {
     await userEvent.keyboard('{Enter}');
     await atView(context, 'reviews');
     await expect(await canvas.findByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
+    const short = (await canvas.findByRole('link', { name: bookReviewTitles[4]! })).closest('article')!;
+    await waitFor(() => expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());
     const distribution = await waitFor(
       () => {
         const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');
@@ -351,6 +371,148 @@ export const CreditsAndReviewActions: Story = {
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
   },
 };
+export const ReadingEditions: Story = {
+  name: 'Choose a Japanese edition',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On page two of Editions, open the Web serial or bunko edition. Save a different chapter in each. The first printing has no hosted text. All three listings and checkpoints use local fixtures.',
+      },
+    },
+  },
+  render: () => <BookStory state="edition-reading" />,
+};
+
+export const EditionCoverage: Story = {
+  name: 'Japanese editions · catalogue record and online chapters',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On page two, compare the Japanese editions. The paperback lists 120 chapters in the catalogue. Open Reading options for its three hosted chapters and for the 80-chapter serial with five extra letters.',
+      },
+    },
+  },
+  render: () => <BookStory state="edition-coverage" view="editions" member={false} />,
+};
+
+function savedEditions() {
+  const release = prepareBookShowcase('edition-reading');
+  const close = prepareEditionChapters();
+  return () => {
+    close();
+    release();
+  };
+}
+
+export const SavedEditions: Story = {
+  name: 'Saved passage in the bunko edition without a shelf entry',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={subjectViewHref({ id: atlasEditions[1].id, label: book.label }, getLocale(), 'overview')}
+      prepareFixture={savedEditions}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const direct = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await expect(direct).toHaveAccessibleDescription(/帰港/);
+    await expect(direct).toHaveAttribute('hreflang', 'ja');
+    await expect(direct).toHaveAttribute('href', expect.stringContaining('subject=' + atlasEditions[1].id));
+  },
+};
+
+export const EditionReadingReturn: Story = {
+  ...ReadingEditions,
+  name: 'Interaction · two editions with a chapter of the same name',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByText(m.literary_edition_choose()));
+    await userEvent.click(
+      await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
+    );
+    const row = async (description: string) => {
+      const detail = await canvas.findByText(description);
+      return within(detail.closest('li')!);
+    };
+    const choose = async (description: string) => {
+      const item = await row(description);
+      await userEvent.click(item.getByRole('button', { name: m.literary_edition_reading() }));
+      return item;
+    };
+    const saveAndReturn = async (description: string) => {
+      await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() }));
+      await canvas.findByText(m.book_reader_checkpoint_saved());
+      await userEvent.click(canvas.getByRole('link', { name: m.literary_edition_compare_change() }));
+      const item = await row(description);
+      await waitFor(() => expect(item.getByRole('link', { name: book.label })).toHaveFocus());
+    };
+    const serial = await choose('Web serial.');
+    const read = await serial.findByRole('link', { name: m.book_subject_read() });
+    const start = new URL(linkHref(read), window.location.origin);
+    await expect(start.searchParams.get('subject')).toBe(atlasEditions[0].id);
+    await userEvent.click(read);
+    await canvas.findByText(/ソラは空白の地図/);
+    await saveAndReturn('Web serial.');
+
+    const bunko = await choose('Bunko edition.');
+    await userEvent.click(await bunko.findByRole('link', { name: m.literary_edition_online_contents() }));
+    await canvas.findByRole('link', { name: /番外編/ });
+    const last = await canvas.findByRole('link', { name: /出発/ });
+    const end = new URL(linkHref(last), window.location.origin);
+    await expect(end.searchParams.get('subject')).toBe(atlasEditions[1].id);
+    await userEvent.click(last);
+    await canvas.findByText(/父の手紙を折って/);
+    await saveAndReturn('Bunko edition.');
+
+    for (const [label, target] of [
+      ['Web serial.', start],
+      ['Bunko edition.', end],
+    ] as const) {
+      const item = await choose(label);
+      const resume = await item.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+      await expect(resume).toHaveAccessibleDescription(expect.stringContaining(label));
+      await expect(within(resume).getByText('出発')).toBeVisible();
+      const saved = new URL(linkHref(resume), window.location.origin);
+      await expect(saved.pathname).toBe(target.pathname);
+      for (const field of ['subject', 'release', 'occurrence', 'bodyRevision', 'bodyLanguage', 'bodySha256'])
+        await expect(saved.searchParams.get(field)).toBe(target.searchParams.get(field));
+    }
+    const print = await choose('First printing.');
+    await print.findByText(m.literary_edition_unconfirmed());
+    await expect(print.queryByRole('link', { name: m.book_subject_read() })).toBeNull();
+  },
+};
+
+export const EditionOverviewReturn: Story = {
+  name: 'Interaction · return from a chapter to the chosen edition by keyboard',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory state="edition-reading" view="editions" member={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
+    );
+    const serial = within((await canvas.findByText('Web serial.')).closest('li')!);
+    await userEvent.click(serial.getByRole('link', { name: book.label }));
+    const read = await canvas.findByRole('link', { name: m.book_subject_read() });
+    read.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByText(/ソラは空白の地図/);
+    const back = await canvas.findByRole('link', { name: m.book_reader_back_to_edition() });
+    await expect(new URL(linkHref(back), window.location.origin).pathname.split('/')[3]).toBe(atlasEditions[0].id);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const title = await canvas.findByRole('heading', { level: 1, name: book.label });
+    const returned = await canvas.findByRole('link', { name: m.book_subject_read() });
+    const chapter = new URL(linkHref(returned), window.location.origin);
+    await expect(chapter.searchParams.get('subject')).toBe(atlasEditions[0].id);
+    await waitFor(() => expect([title, returned]).toContain(title.ownerDocument.activeElement));
+  },
+};
+
 export const Editions: Story = {
   name: 'Editions and translations',
   render: () => <BookStory view="editions" />,
@@ -365,6 +527,18 @@ export const Contents: Story = {
   parameters: { __id: 'book-works-the-atlas-of-borrowed-days--contents' },
   render: () => <BookStory view="contents" />,
   play: (context) => atView(context, 'contents'),
+};
+export const EditionContents: Story = {
+  name: 'Edition contents · two online chapters',
+  render: () => (
+    <BookStory
+      state="edition-reading"
+      subject="serial"
+      view="contents"
+      fragment={bookContentsChaptersFragment}
+      member={false}
+    />
+  ),
 };
 export const Credits: Story = {
   render: () => <BookStory view="credits" />,
@@ -414,11 +588,11 @@ export const CreditOrder: Story = {
       ).filter((name) => name === bookAuthor.label || name === bookCoauthor.label);
     const original = [bookAuthor.label, bookCoauthor.label];
     await expect(authorOrder()).toEqual(original);
-    await selectSharedOption(select, m.subject_credit_name_asc());
+    await chooseSelectOptionByName(select, m.subject_credit_name_asc());
     await waitFor(() => expect(authorOrder()).toEqual([...original].reverse()));
-    await selectSharedOption(select, m.subject_credit_name_desc());
+    await chooseSelectOptionByName(select, m.subject_credit_name_desc());
     await waitFor(() => expect(authorOrder()).toEqual(original));
-    await selectSharedOption(select, m.work_cast_original_order());
+    await chooseSelectOptionByName(select, m.work_cast_original_order());
     await waitFor(() => expect(authorOrder()).toEqual(original));
   },
 };
@@ -519,6 +693,13 @@ async function editionWorkLink(context: Context) {
   await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
   const workTitle = bookSummary(book.id, getLocale()).label.value;
   const publication = context.canvasElement.querySelector('[data-slot="book-publication"]')!;
+  const length = context.canvasElement.querySelector('[data-slot="book-length"]')!;
+  await expect(length).toHaveTextContent(
+    m.book_overview_characters({ count: new Intl.NumberFormat(getLocale()).format(687300) }),
+  );
+  await expect(length).not.toHaveTextContent(
+    m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
+  );
   await expect(publication).toHaveTextContent(editionSpecs[2][4]);
   await expect(publication.querySelector('time')).toHaveAttribute('datetime', editionSpecs[2][2]);
   const workLink = await canvas.findByRole('link', { name: workTitle });
@@ -584,15 +765,15 @@ export const TabNavigationInteraction: Story = {
         await expect(linkHref(editor)).toContain('/relation-edit?property=');
         await waitFor(() =>
           expect(
-            context.canvasElement.querySelector('[data-slot="relation-stream"][data-node="out-related"]'),
-          ).toHaveTextContent(atlasSimilarBooks[0]!.title),
+            context.canvasElement.querySelector('[data-slot="book-related-works"][id^="detail-relations-"]'),
+          ).toHaveTextContent(bookSummary(sideStories[0]!.id, getLocale()).label.value),
         );
       }
       await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
       await expect(bar.querySelector(`[data-view="${view}"]`)).toHaveAttribute('aria-selected', 'true');
       await expect(window.location.href).toBe(frameUrl);
     }
-    for (const id of ['literary-reader', 'out-related', 'side-stories']) {
+    for (const id of ['literary-reader', 'related-works', 'detail-relations-related-works']) {
       await expect(context.canvasElement.querySelectorAll('#' + id)).toHaveLength(1);
     }
     const destination = (view: 'details' | 'editions') =>
@@ -645,9 +826,12 @@ export const EditionsComparisonInteraction: Story = {
     await canvas.findByRole('link', { name: editions[0]!.labels.en! });
     await userEvent.click(canvas.getByText(m.favorites_filter_page(), { selector: 'summary' }));
     const filters = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="edition-page-filters"]')!);
-    await selectSharedOption(filters.getByRole('combobox', { name: m.correction_year() }), '2024');
+    await chooseSelectOptionByName(filters.getByRole('combobox', { name: m.correction_year() }), '2024');
     await expect(canvas.queryByRole('link', { name: staleComparisonEdition.labels.en! })).toBeNull();
-    await selectSharedOption(filters.getByRole('combobox', { name: m.literary_edition_compare_format() }), 'E-book');
+    await chooseSelectOptionByName(
+      filters.getByRole('combobox', { name: m.literary_edition_compare_format() }),
+      'E-book',
+    );
     await expect(canvas.getByRole('link', { name: editions[0]!.labels.en! })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: editions[1]!.labels.en! })).toBeNull();
     await expect(filters.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 3 }));
@@ -684,6 +868,12 @@ export const EditionsComparisonInteraction: Story = {
     await expect(await withheld.findByText(m.literary_edition_compare_unavailable())).toBeVisible();
     await expect(stale.querySelector('dl')).toBeNull();
     await expect(withheld.queryByRole('link', { name: staleTitle })).toBeNull();
+    await userEvent.click(results.getByRole('tab', { name: m.book_contents_chapters() }));
+    const table = within(await results.findByRole('table', { name: m.book_contents_chapters() }));
+    await expect(table.getByRole('link', { name: editions[0]!.labels.en! })).toBeVisible();
+    const staleIndex = table.getByRole('heading', { name: staleTitle }).closest('th')!;
+    await expect(within(staleIndex).getByText(m.literary_edition_compare_unavailable())).toBeVisible();
+    await expect(region.querySelector(`a[data-holder="${staleComparisonEdition.id}"]`)).toBeNull();
     await userEvent.click(picker.getByRole('button', { name: m.literary_edition_compare_change() }));
     await expect(picker.getAllByRole('checkbox', { checked: true })).toHaveLength(3);
     await userEvent.click(picker.getByRole('button', { name: m.collection_workbench_clear_selection() }));

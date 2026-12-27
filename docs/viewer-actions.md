@@ -4,7 +4,7 @@ Viewer actions tell an interface which actions and operations current Access per
 already displayed. A Collection curator and a delegated editor receive the same editing operations when their
 current authority and client scopes permit them. Curator identity describes attribution; it does not decide editing.
 
-This document owns the viewer-actions contract. [Research](research/viewer-actions.md) supplies evidence, while the
+This document owns the viewer-actions contract. [Research](research/index/viewer-actions.md) supplies evidence, while the
 [Access README](../services/kernel/src/access/README.md) owns the permission formula and [accounts](accounts.md) owns
 account behaviour. The outcome suite in [viewer-actions-outcomes.test.ts](../specs/viewer-actions-outcomes.test.ts)
 is an executable specification; implementation must bind its real kernel driver before claiming product acceptance.

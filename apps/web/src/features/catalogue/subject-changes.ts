@@ -7,12 +7,15 @@ import type { SubjectSummary } from '../../media/summary';
 import type { Related } from '../../subject/types';
 import { sourceFact } from './source-fields';
 import { publicSourceStatements, type SourceFact, type SourceDefinitions } from './subject-sources';
-import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
+import { matchesValueRevision } from './value-explanation';
+import { readRevisionTerms, readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 
 /** Metadata comes from the generated native listing, never from a second history store. */
 type NativePage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['revisions']['get']>>['data']>;
 type NativeViewerActionsResponse = Awaited<ReturnType<KernelClient['viewerActions']['post']>>;
-export type RevisionRow = Pick<NativePage['revisions'][number], 'revision' | 'kind'>;
+export type RevisionRow = Pick<NativePage['revisions'][number], 'revision' | 'kind'> & {
+  terms?: Extract<NativeRevisionDetail['change'], { kind: 'terms' }>['fields'];
+};
 export type CurrentOperation = 'subject.propose' | 'subject.terms';
 export type CurrentOperationsRead =
   | { state: 'available'; operations: CurrentOperation[] }
@@ -60,7 +63,7 @@ export type ChangeDetail = {
   revision: number;
   summary: ChangeSummary;
   publicField?: {
-    values: { snak: SourceFact['snak']; matches: boolean }[];
+    values: { snak: SourceFact['snak']; statement?: string; proposed: boolean }[];
     related: Related;
   };
   metadata?: NativeRevisionDetail['revision'];
@@ -116,7 +119,18 @@ export function changesState(state: ChangesState, event: ChangesEvent): ChangesS
       (event.result.detail.id !== state.page?.id || event.result.detail.revision !== state.selected)
     )
       return { ...state, loading: undefined, detail: { kind: 'unavailable' }, currentOperations };
-    return { ...state, loading: undefined, detail: event.result, currentOperations };
+    // A newer refusal supersedes the page hint for this revision, including in Jump.
+    const conceal =
+      event.result.kind === 'missing' ||
+      event.result.kind === 'denied' ||
+      (event.result.kind === 'ready' && event.result.detail.summary.kind === 'limited');
+    let page = state.page;
+    const hinted = conceal && page?.revisions.find((row) => row.revision === state.selected && row.terms);
+    if (page && hinted) {
+      const { revision, kind } = hinted;
+      page = { ...page, revisions: page.revisions.map((row) => (row === hinted ? { revision, kind } : row)) };
+    }
+    return { ...state, loading: undefined, detail: event.result, currentOperations, page };
   }
   if (event.result.kind !== 'ready') {
     const currentOperations = event.result.currentOperations ?? { state: 'unavailable' as const };
@@ -276,7 +290,10 @@ export async function readSubjectChanges(
         typeLabel: pageText(definitions?.types[current.data.subject.type]?.labels, locale),
         href: subjectHref({ id, label: title.text }, locale).href,
         // No provenance or release identifiers are serialized into the private page model.
-        revisions: revisions.data.revisions.map(({ revision, kind }) => ({ revision, kind })),
+        revisions: revisions.data.revisions.map((row) => {
+          const terms = readRevisionTerms(row);
+          return { revision: row.revision, kind: row.kind, ...(terms ? { terms } : {}) };
+        }),
         next: revisions.data.next,
         currentOperations,
       },
@@ -290,10 +307,11 @@ export async function readSubjectChanges(
 /** Only the current public Global reading can supply values. Never fill a historical slot by position. */
 function currentField(
   read: SubjectRead,
-  summary: ChangeSummary,
+  detail: ChangeDetail,
   locale: string,
   definitions?: SourceDefinitions,
 ): ChangeDetail['publicField'] {
+  const { summary } = detail;
   if (
     !('property' in summary) ||
     summary.context !== candidateContext ||
@@ -302,11 +320,25 @@ function currentField(
   )
     return;
   const property = summary.property;
-  if (!Object.hasOwn(read.subject.statements, property)) return;
+  if (!property || property.length > 256 || !Object.hasOwn(read.subject.statements, property)) return;
+  const statements = read.subject.statements[property]!;
+  const candidate =
+    summary.kind !== 'adoption' && summary.reading?.selected
+      ? statements.find((row) => row.id === summary.candidate && row.rank === summary.reading?.rank)
+      : undefined;
+  // A decision has its own revision. Only a proposal can bind the statement's original revision and release.
+  const match =
+    candidate &&
+    (summary.kind === 'decision' ||
+      (detail.metadata?.kind === 'propose' &&
+        candidate.rezics?.release === detail.metadata.release &&
+        matchesValueRevision(read.subject, candidate, detail)))
+      ? candidate.id
+      : undefined;
   const rows = publicSourceStatements(
     read.subject,
     property,
-    read.subject.statements[property] as Stmt[],
+    statements as Stmt[],
     locale,
     originalLanguage(read.subject),
   );
@@ -320,9 +352,11 @@ function currentField(
         if (typeof key !== 'string' || !Object.hasOwn(read.related, key) || !read.related[key]) return [];
         related[key] = read.related[key];
       }
-      const matches =
-        summary.kind !== 'adoption' && summary.reading?.selected === true && summary.candidate === statement;
-      return [{ snak, matches }];
+      // A different displayed statement can explain itself, even when its text equals the proposal.
+      // A conflicting reading of the candidate cannot supply its evidence link.
+      const proposed = !!match && statement === match;
+      const addressable = proposed || summary.kind === 'adoption' || statement !== summary.candidate;
+      return [{ snak, proposed, ...(statement && uuid.test(statement) && addressable ? { statement } : {}) }];
     });
   return values.length ? { values, related } : undefined;
 }
@@ -386,7 +420,7 @@ export async function readSubjectChange(
       const definitions = await options.definitions?.catch(() => undefined);
       const publicField =
         current.status === 200 && current.data
-          ? currentField(current.data, detail.detail.summary, options.locale ?? 'en', definitions)
+          ? currentField(current.data, detail.detail, options.locale ?? 'en', definitions)
           : undefined;
       if (publicField) detail.detail.publicField = publicField;
       if (definitions)

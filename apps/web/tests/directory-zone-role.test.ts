@@ -45,6 +45,8 @@ test('a real directory mounts only from its configured exact public home read', 
   expect(admittedDirectoryZoneRole(env, input, ready('realms'))).toBeUndefined();
   expect(admittedDirectoryZoneRole({ CATALOGUE_ZONE_ID: page.zone.id }, input, page)).toBe('catalogue');
   expect(admittedDirectoryZoneRole({ ...env, CATALOGUE_ZONE_ID: page.zone.id }, input, page)).toBeUndefined();
+  expect(admittedDirectoryZoneRole({ BOOKS_ZONE_ID: page.zone.id }, input, page)).toBe('books');
+  expect(admittedDirectoryZoneRole({ ...env, BOOKS_ZONE_ID: page.zone.id }, input, page)).toBeUndefined();
   const upper = page.zone.id.toUpperCase();
   expect(admittedDirectoryZoneRole({ ...env, ZONES_DIRECTORY_ZONE_ID: upper }, input, page)).toBe('zones');
   expect(admittedDirectoryZoneRole({ ...env, REALMS_DIRECTORY_ZONE_ID: upper }, input, page)).toBeUndefined();

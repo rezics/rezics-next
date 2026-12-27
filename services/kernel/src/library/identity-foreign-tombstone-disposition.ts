@@ -3,7 +3,7 @@ import { classifyUnavailability } from '../access/unavailable.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition, serializeIdentityValue as json } from '../semantic/identity-adapters/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
 import {
   identitySourceConsumerLibraryWork,

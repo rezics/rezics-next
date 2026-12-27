@@ -165,7 +165,6 @@ test('each recorded JSON response type-checks against the kernel client', async 
     'my-realms.json': 'MyRealmsResponse',
     'offer.json': 'OfferResponse',
     'offer-cjk.json': 'OfferResponse',
-    'offer-delisted.json': 'OfferResponse',
     'order-paid.json': 'OrderResponse',
     'order-pending.json': 'OrderResponse',
     'order-failed.json': 'OrderResponse',

@@ -61,6 +61,8 @@ export type BookSummaryPublicationInputs = {
   media: string | null;
   reference: ContentCoverRef | null;
   sourceAllowed: boolean;
+  /** All imported translations can affect the selected Summary after a takedown or restoration. */
+  descriptionSources?: { sources: Record<string, ContentCoverRef['source']>; withheld: string[] };
 };
 
 type BasisRow = {

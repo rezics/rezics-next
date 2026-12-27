@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
-import { runCommand, type CommandOutcome } from '../command/command.ts';
+import { principalCommandIdentity, runCommand, type CommandOutcome } from '../command/command.ts';
 import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
@@ -78,11 +78,11 @@ export function createRateTierCommands(config: { pool: Pool; access: Access; clo
         config.pool,
         {
           partition,
-          basis,
+          ...principalCommandIdentity(actor),
           deadline: context.deadline,
           clock: config.clock,
           authorization,
-          receipt: { actorAccountId: actor.accountId, kind: 'access.account.set_rate_tier', key: input.key, digest },
+          receipt: { kind: 'access.account.set_rate_tier', key: input.key, digest },
         },
         async (tx, { transactionId }) => {
           const account = await accountLock.run(tx, { route, account_id: input.accountId });

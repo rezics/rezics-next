@@ -37,7 +37,14 @@ An unavailable approval reply preserves the original intent and key. Inspect ori
 replace or erase that intent, produce a receipt, generate a key or replay the command. A separate recovery button is
 available only after an admitted inspection. It sends the original command/key, even if the selected pending row has
 left the queue. An approved observation remains distinct from a committed command receipt. A validated native receipt
-remains visible while the first-page readback is pending or unavailable; current refusal conceals private facts.
+remains visible while the first-page readback is pending or unavailable.
+
+Once the Realm has an owner, a queue-only read can return 404. The single first-page read after approval
+and each explicit refresh of that receipt include its original `inspectRequestId` without a cursor.
+The [producer example](../../../../services/kernel/test/community/realm-claim-review.test.ts) shows the terminal
+observation with no claimant history. Current Global admission still governs this read. A refusal, signed-out
+response or closure retires the private receipt and intent. A later queue read cannot restore them.
+Refresh never resends approval. Reviewing the refreshed queue consumes the admitted page without another read.
 
 The existing caller lifetime binds the Realm, actor/session generation and original CSRF token. Departure Stay retains
 the intent; Leave retires callers synchronously, conceals private facts and fences late effects without cancelling
@@ -49,13 +56,15 @@ approved receipt after re-orphaning never requests ownership in the new episode 
 
 ## Recognition and return
 
-The queue identifies pending requests once. Preserve native order and keep each account ID and request time
-visible beside its review action. Use short, expandable account IDs with exact copy and compare
-against the rest of the queue to avoid ambiguous abbreviations. If the Realm name is unavailable, show
-its reference on admitted queues. Show exact request and Realm targets before approval or withdrawal.
-Display each event once in UTC and preserve its original precision in the time element and tooltip. Long display names can share a prefix. Keep the complete claimant label in
-request details and the complete Realm name in the review guidance. Confirmation shows both the Realm and
-account IDs even when names are available. Cancellation returns focus to the same request on the retained
+Preserve native queue order. Place the claimant name, admitted handle and original request time beside
+the review action. Use a short copyable reference when the handle is missing or shared by different accounts.
+Compare against the admitted queue to avoid ambiguous abbreviations. A missing Realm name falls back
+to its reference. Show the labeled Realm and request references together at confirmation and on the receipt,
+including when the title is available. A failed read supplies no current Realm title or link. Keep the exact
+request, Realm and account references available in details through review.
+Display each event once in UTC and preserve its original precision in the time element and tooltip.
+Long display names can share a prefix. Keep the complete claimant label in request details and the
+complete Realm name in the review guidance. Cancellation returns focus to the same request on the retained
 page. Staff tools returns to the claims entry. The Realm link opens the admitted Realm.
 
 The requester follows the exact request link and returns to the same Realm. Distinguish a previous pending
@@ -64,6 +73,6 @@ request from a current one before the chronology. Only a current pending request
 On the Realm home, put ownership recovery beside the Realm identity before rules and publications.
 An admitted exact requester read can show the title from the final matching Realm read. Keep its ID
 available even when a title is present. A staff queue uses the handle from the admitted claimant
-profile link alongside the display name and account ID. Keep that distinction through confirmation
+profile link alongside the display name. Keep that distinction through confirmation
 and receipt. A missing profile link supplies no handle. The Realm title and claimant identity precede
 the exact approval references and original dates.

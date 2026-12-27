@@ -65,7 +65,6 @@ export type VisitCopies = {
   items: CopyItem[];
   next: string | null;
   addKey: string;
-  sendKind: boolean;
   profile: CopyProfile;
   requestedCursor: string | null;
   cursorRestarted?: boolean;
@@ -229,7 +228,6 @@ function copiesFromPage(page: CopiesPageData, profile: CopyProfile): VisitCopies
     items: page.copies,
     next: page.next,
     addKey: page.addKey,
-    sendKind: page.sendKind ?? true,
     profile,
     requestedCursor: page.requestedCursor ?? null,
     ...(page.cursorRestarted ? { cursorRestarted: true } : {}),
@@ -314,7 +312,7 @@ export async function loadConfiguredLibraryVisit(
         : presentProgress(capabilities, sessionsPage.sessions);
     const copies = copiesPage
       ? copiesFromPage(copiesPage, capabilities.copies)
-      : { items: [], next: null, addKey: '', sendKind: false, profile: { kinds: [] }, requestedCursor: null };
+      : { items: [], next: null, addKey: '', profile: { kinds: [] }, requestedCursor: null };
     const projection = {
       identity: capabilities.identity,
       entry,

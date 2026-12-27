@@ -38,6 +38,118 @@ $$;
 
 
 --
+-- Name: capture_collection_figure(); Type: FUNCTION; Schema: rating; Owner: -
+--
+
+CREATE FUNCTION rating.capture_collection_figure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  standard CONSTANT uuid := '00000000-0000-7000-8000-000000000001';
+BEGIN
+  -- The figure and rank share the Subject home. Never use the population route here.
+  IF TG_OP='UPDATE' AND NEW IS NOT DISTINCT FROM OLD THEN RETURN NULL; END IF;
+  IF OLD.question_id IS DISTINCT FROM standard AND NEW.question_id IS DISTINCT FROM standard THEN RETURN NULL; END IF;
+  INSERT INTO rating.collection_change AS current_key(route,population_id,subject_id,stamp)
+  SELECT get_byte(uuid_send(subject_id),10)*256+get_byte(uuid_send(subject_id),11),
+         population_id,subject_id,semantic.collection_change_stamp()
+  FROM (
+    SELECT OLD.population_id,OLD.subject_id WHERE OLD.question_id=standard
+    UNION
+    SELECT NEW.population_id,NEW.subject_id WHERE NEW.question_id=standard
+  ) AS keys(population_id,subject_id)
+  ORDER BY population_id,subject_id
+  ON CONFLICT (route,population_id,subject_id) DO UPDATE
+    SET stamp=GREATEST(current_key.stamp,EXCLUDED.stamp);
+  RETURN NULL;
+END;
+$$;
+
+
+--
+-- Name: capture_collection_reset(); Type: FUNCTION; Schema: rating; Owner: -
+--
+
+CREATE FUNCTION rating.capture_collection_reset() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  standard CONSTANT uuid := '00000000-0000-7000-8000-000000000001';
+  global_id CONSTANT uuid := '00000000-0000-8000-8000-000000000000';
+BEGIN
+  IF TG_OP='TRUNCATE' THEN
+    -- Even a truncation of the markers themselves must retire pre-truncate watermarks.
+    IF TG_TABLE_NAME IN ('partition_subjects','realm_rank','realm_rank_generation','realm_rank_canonical_state') THEN
+      PERFORM rating.mark_collection_reset(0,'canonical',global_id);
+    ELSE
+      PERFORM rating.mark_collection_reset(0,'standard',global_id);
+    END IF;
+    RETURN NULL;
+  END IF;
+
+  CASE TG_TABLE_NAME
+    WHEN 'partition_subjects', 'realm_rank_canonical_state' THEN
+      -- An unrelated Subject can invalidate the canonical certificate of an unseen rank.
+      IF TG_TABLE_NAME='partition_subjects' AND TG_OP='UPDATE' THEN
+        IF ROW(OLD.partition_no,OLD.canonical_generation,OLD.canonical_populated)
+           IS NOT DISTINCT FROM ROW(NEW.partition_no,NEW.canonical_generation,NEW.canonical_populated)
+        THEN RETURN NULL; END IF;
+      END IF;
+      IF TG_OP<>'INSERT' THEN
+        PERFORM rating.mark_collection_reset(OLD.partition_no,'canonical',global_id);
+      END IF;
+      IF TG_OP='INSERT' OR (TG_OP='UPDATE' AND OLD.partition_no<>NEW.partition_no) THEN
+        PERFORM rating.mark_collection_reset(NEW.partition_no,'canonical',global_id);
+      END IF;
+    WHEN 'question' THEN
+      IF OLD.id=standard OR NEW.id=standard THEN
+        PERFORM rating.mark_collection_reset(0,'standard',global_id);
+      END IF;
+    WHEN 'question_label_head', 'question_lifecycle' THEN
+      IF OLD.question_id=standard OR NEW.question_id=standard THEN
+        PERFORM rating.mark_collection_reset(0,'standard',global_id);
+      END IF;
+    WHEN 'realm_rank_generation' THEN
+      -- First publication and a normal counter advance already have exact affected
+      -- figure/rank keys. A lost or replaced generation invalidates the whole selection.
+      IF TG_OP='INSERT' THEN RETURN NULL; END IF;
+      IF TG_OP='UPDATE' AND NEW.generation>OLD.generation AND
+         (NEW.partition_no,NEW.question_id,NEW.population_id)=(OLD.partition_no,OLD.question_id,OLD.population_id)
+      THEN RETURN NULL; END IF;
+      IF OLD.question_id=standard THEN
+        PERFORM rating.mark_collection_reset(OLD.partition_no,'population',OLD.population_id);
+      END IF;
+      IF NEW.question_id=standard AND (OLD.question_id IS DISTINCT FROM standard OR
+         (NEW.partition_no,NEW.population_id)<>(OLD.partition_no,OLD.population_id)) THEN
+        PERFORM rating.mark_collection_reset(NEW.partition_no,'population',NEW.population_id);
+      END IF;
+    WHEN 'population_prior_epoch' THEN
+      IF OLD.question_id=standard THEN
+        PERFORM rating.mark_collection_reset(OLD.partition_no,'population',OLD.population_id);
+      END IF;
+      IF NEW.question_id=standard AND (OLD.question_id IS DISTINCT FROM standard OR NEW.population_id<>OLD.population_id) THEN
+        PERFORM rating.mark_collection_reset(NEW.partition_no,'population',NEW.population_id);
+      END IF;
+    WHEN 'collection_reset' THEN
+      -- A removed population marker cannot silently release readers of the old cut.
+      PERFORM rating.mark_collection_reset(OLD.partition_no,'standard',global_id);
+    WHEN 'population_pending', 'collection_change' THEN
+      -- Jobs can finish between two reads. Pruning a key must leave a local loss floor.
+      IF TG_OP<>'INSERT' THEN
+        PERFORM rating.mark_collection_reset(OLD.route/16,'population',OLD.population_id);
+      END IF;
+      IF TG_OP='INSERT' OR (TG_OP='UPDATE' AND NEW.population_id<>OLD.population_id) THEN
+        PERFORM rating.mark_collection_reset(NEW.route/16,'population',NEW.population_id);
+      END IF;
+    ELSE
+      RAISE EXCEPTION 'Unrecognized Collection rating input';
+  END CASE;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: capture_realm_rank_canonical_name(); Type: FUNCTION; Schema: rating; Owner: -
 --
 
@@ -53,6 +165,21 @@ BEGIN
     WHERE subject.route=get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11)
       AND subject.subject_id=NEW.subject_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Realm rank canonical Subject is unavailable'; END IF;
+  -- The successor is in the entire Semantic home, including hidden Subjects.
+  -- Check its membership by primary key, never by a possibly rebuilding rank name.
+  NEW.run_continues := EXISTS (
+    SELECT FROM (
+      SELECT s.subject_id FROM semantic.subject s
+      WHERE s.route/16=NEW.partition_no
+        AND ROW(s.canonical_name IS NULL,COALESCE(s.canonical_name,'') COLLATE "C",s.subject_id)
+          > ROW(NEW.canonical_name IS NULL,COALESCE(NEW.canonical_name,'') COLLATE "C",NEW.subject_id)
+      ORDER BY (s.canonical_name IS NULL),COALESCE(s.canonical_name,'') COLLATE "C",s.subject_id LIMIT 1
+    ) successor
+    JOIN rating.realm_rank r ON r.partition_no=NEW.partition_no AND r.question_id=NEW.question_id
+      AND r.population_id=NEW.population_id AND r.subject_id=successor.subject_id
+      AND r.question_identity=NEW.question_identity AND r.prior_generation=NEW.prior_generation
+      AND r.prior_epoch=NEW.prior_epoch
+  );
   RETURN NEW;
 END;
 $$;
@@ -119,6 +246,22 @@ $$;
 
 
 --
+-- Name: mark_collection_reset(integer, text, uuid); Type: FUNCTION; Schema: rating; Owner: -
+--
+
+CREATE FUNCTION rating.mark_collection_reset(home integer, kind text, population uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  INSERT INTO rating.collection_reset AS current_reset(partition_no,scope,population_id,stamp)
+    VALUES (home,kind,population,semantic.collection_change_stamp())
+  ON CONFLICT (partition_no,scope,population_id) DO UPDATE
+    SET stamp=GREATEST(current_reset.stamp,EXCLUDED.stamp);
+END;
+$$;
+
+
+--
 -- Name: nonnegative_histogram(bigint[]); Type: FUNCTION; Schema: rating; Owner: -
 --
 
@@ -138,7 +281,12 @@ $$;
 CREATE FUNCTION rating.publish_realm_rank() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE changed integer;
+DECLARE
+  changed integer;
+  home integer := COALESCE(NEW.partition_no,OLD.partition_no);
+  target uuid := COALESCE(NEW.subject_id,OLD.subject_id);
+  target_name text;
+  predecessor uuid;
 BEGIN
   IF TG_OP <> 'DELETE' AND NEW.population_id <> '00000000-0000-8000-8000-000000000000'::uuid
      AND NEW.score IS NOT NULL AND NEW.as_of IS NOT NULL THEN
@@ -165,6 +313,33 @@ BEGIN
             COALESCE(NEW.population_id,OLD.population_id),1)
     ON CONFLICT (partition_no,question_id,population_id) DO UPDATE
       SET generation=realm_rank_generation.generation+1;
+
+    -- The generation write serializes this question/population in the home.
+    -- Recompute *after* it, including our own edge on insert. A stale fixed
+    -- snapshot loses that write. A fresh snapshot sees the preceding publisher.
+    -- Deletion, including erasure, must repair the surviving predecessor too.
+    IF TG_OP <> 'UPDATE' OR
+       ROW(OLD.question_identity,OLD.published_prior_generation,OLD.prior_epoch,OLD.score IS NOT NULL AND OLD.as_of IS NOT NULL)
+       IS DISTINCT FROM
+       ROW(NEW.question_identity,NEW.published_prior_generation,NEW.prior_epoch,NEW.score IS NOT NULL AND NEW.as_of IS NOT NULL) THEN
+      PERFORM 1 FROM semantic.partition_subjects WHERE partition_no=home FOR SHARE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Realm rank canonical population is unavailable'; END IF;
+      SELECT s.canonical_name INTO target_name FROM semantic.subject s
+        WHERE s.route=get_byte(uuid_send(target),10)*256+get_byte(uuid_send(target),11)
+          AND s.subject_id=target;
+      -- Physical Subject removal already invalidated the entire home's coverage.
+      IF FOUND THEN
+        SELECT s.subject_id INTO predecessor FROM semantic.subject s
+          WHERE s.route/16=home
+            AND ROW(s.canonical_name IS NULL,COALESCE(s.canonical_name,'') COLLATE "C",s.subject_id)
+              < ROW(target_name IS NULL,COALESCE(target_name,'') COLLATE "C",target)
+          ORDER BY (s.canonical_name IS NULL) DESC,COALESCE(s.canonical_name,'') COLLATE "C" DESC,s.subject_id DESC LIMIT 1;
+        UPDATE rating.realm_rank r SET canonical_name=r.canonical_name
+          WHERE r.partition_no=home AND r.question_id=COALESCE(NEW.question_id,OLD.question_id)
+            AND r.population_id=COALESCE(NEW.population_id,OLD.population_id)
+            AND r.subject_id IN (target,predecessor);
+      END IF;
+    END IF;
   END IF;
   RETURN NULL;
 END;
@@ -219,7 +394,7 @@ BEGIN
   LOOP
     FETCH keys INTO candidate;
     EXIT WHEN NOT FOUND;
-    -- The installed native capture trigger copies the current Semantic key for this exact row.
+    -- The installed native capture trigger refreshes the current Semantic key and its successor edge.
     UPDATE rating.realm_rank AS rank SET canonical_name=rank.canonical_name
       WHERE rank.partition_no=p_partition AND rank.question_id=candidate.question_id
         AND rank.population_id=candidate.population_id AND rank.subject_id=candidate.subject_id;
@@ -421,6 +596,34 @@ CREATE TABLE rating.classification_contribution (
     CONSTRAINT classification_contribution_revision_check CHECK ((revision > 0)),
     CONSTRAINT classification_contribution_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT classification_contribution_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: collection_change; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.collection_change (
+    route integer NOT NULL,
+    population_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    stamp bigint NOT NULL,
+    CONSTRAINT collection_change_route_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT collection_change_stamp_check CHECK ((stamp > 0))
+);
+
+
+--
+-- Name: collection_reset; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.collection_reset (
+    partition_no integer NOT NULL,
+    scope text NOT NULL,
+    population_id uuid NOT NULL,
+    stamp bigint NOT NULL,
+    CONSTRAINT collection_reset_partition_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT collection_reset_stamp_check CHECK ((stamp > 0))
 );
 
 
@@ -819,6 +1022,7 @@ CREATE TABLE rating.realm_rank (
     as_of timestamp with time zone NOT NULL,
     question_identity text DEFAULT '[1,"work",0,20,1]'::text NOT NULL,
     canonical_name text COLLATE pg_catalog."C",
+    run_continues boolean NOT NULL,
     CONSTRAINT realm_rank_check CHECK ((partition_no = (((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) >> 4))),
     CONSTRAINT realm_rank_count_check CHECK ((count >= 5)),
     CONSTRAINT realm_rank_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
@@ -1170,6 +1374,22 @@ ALTER TABLE ONLY rating.classification_contribution
 
 
 --
+-- Name: collection_change collection_change_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.collection_change
+    ADD CONSTRAINT collection_change_pkey PRIMARY KEY (route, population_id, subject_id);
+
+
+--
+-- Name: collection_reset collection_reset_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.collection_reset
+    ADD CONSTRAINT collection_reset_pkey PRIMARY KEY (partition_no, scope, population_id);
+
+
+--
 -- Name: erasure_page erasure_page_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
 --
 
@@ -1455,6 +1675,20 @@ CREATE INDEX classification_ballot_cleanup_idx ON rating.classification_ballot U
 
 
 --
+-- Name: collection_change_after; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX collection_change_after ON rating.collection_change USING btree (population_id, stamp) INCLUDE (subject_id);
+
+
+--
+-- Name: collection_reset_after; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX collection_reset_after ON rating.collection_reset USING btree (scope, population_id, stamp);
+
+
+--
 -- Name: erasure_page_pending_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
@@ -1518,6 +1752,13 @@ CREATE INDEX public_figure_prior_pending_idx ON rating.public_figure USING btree
 
 
 --
+-- Name: public_figure_rank_pending_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX public_figure_rank_pending_idx ON rating.public_figure USING btree (partition_no, question_id, population_id, question_identity, published_prior_generation, prior_epoch) WHERE ((pending_position IS NOT NULL) AND (score IS NOT NULL));
+
+
+--
 -- Name: question_realm_directory_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
@@ -1529,6 +1770,20 @@ CREATE INDEX question_realm_directory_idx ON rating.question USING btree (realm_
 --
 
 CREATE INDEX realm_rank_generation_population_idx ON rating.realm_rank_generation USING btree (question_id, population_id, partition_no);
+
+
+--
+-- Name: realm_rank_local_scored_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX realm_rank_local_scored_idx ON rating.realm_rank USING btree (question_id, population_id, question_identity, prior_generation, prior_epoch, ((- score)), ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
+
+
+--
+-- Name: realm_rank_run_end_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX realm_rank_run_end_idx ON rating.realm_rank USING btree (partition_no, question_id, population_id, question_identity, prior_generation, prior_epoch, ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id) WHERE (NOT run_continues);
 
 
 --
@@ -1595,6 +1850,15 @@ CREATE INDEX voter_realm_waiting_idx ON rating.voter_realm USING btree (route, v
 
 
 --
+-- Name: collection_change collection_rating_loss; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER collection_rating_loss AFTER DELETE OR UPDATE OF route, population_id, subject_id ON rating.collection_change FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.collection_change ENABLE ALWAYS TRIGGER collection_rating_loss;
+
+
+--
 -- Name: vote identity_rating_repair_later_vote; Type: TRIGGER; Schema: rating; Owner: -
 --
 
@@ -1636,6 +1900,195 @@ CREATE TRIGGER question_label_initial AFTER INSERT ON rating.question FOR EACH R
 --
 
 CREATE TRIGGER question_label_revision_immutable BEFORE UPDATE ON rating.question_label_revision FOR EACH ROW EXECUTE FUNCTION rating.keep_question_label_revision();
+
+
+--
+-- Name: collection_change rating_collection_change_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_change_truncate AFTER TRUNCATE ON rating.collection_change FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.collection_change ENABLE ALWAYS TRIGGER rating_collection_change_truncate;
+
+
+--
+-- Name: population_pending rating_collection_population_pending; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_population_pending AFTER INSERT OR DELETE OR UPDATE ON rating.population_pending FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.population_pending ENABLE ALWAYS TRIGGER rating_collection_population_pending;
+
+
+--
+-- Name: population_pending rating_collection_population_pending_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_population_pending_truncate AFTER TRUNCATE ON rating.population_pending FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.population_pending ENABLE ALWAYS TRIGGER rating_collection_population_pending_truncate;
+
+
+--
+-- Name: population_prior_epoch rating_collection_population_prior_epoch; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_population_prior_epoch AFTER INSERT OR DELETE OR UPDATE ON rating.population_prior_epoch FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.population_prior_epoch ENABLE ALWAYS TRIGGER rating_collection_population_prior_epoch;
+
+
+--
+-- Name: population_prior_epoch rating_collection_population_prior_epoch_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_population_prior_epoch_truncate AFTER TRUNCATE ON rating.population_prior_epoch FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.population_prior_epoch ENABLE ALWAYS TRIGGER rating_collection_population_prior_epoch_truncate;
+
+
+--
+-- Name: public_figure rating_collection_public_figure; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_public_figure AFTER INSERT OR DELETE OR UPDATE ON rating.public_figure FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_figure();
+
+ALTER TABLE rating.public_figure ENABLE ALWAYS TRIGGER rating_collection_public_figure;
+
+
+--
+-- Name: public_figure rating_collection_public_figure_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_public_figure_truncate AFTER TRUNCATE ON rating.public_figure FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.public_figure ENABLE ALWAYS TRIGGER rating_collection_public_figure_truncate;
+
+
+--
+-- Name: question rating_collection_question; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_question AFTER INSERT OR DELETE OR UPDATE ON rating.question FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.question ENABLE ALWAYS TRIGGER rating_collection_question;
+
+
+--
+-- Name: question_label_head rating_collection_question_label_head; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_question_label_head AFTER INSERT OR DELETE OR UPDATE ON rating.question_label_head FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.question_label_head ENABLE ALWAYS TRIGGER rating_collection_question_label_head;
+
+
+--
+-- Name: question_label_head rating_collection_question_label_head_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_question_label_head_truncate AFTER TRUNCATE ON rating.question_label_head FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.question_label_head ENABLE ALWAYS TRIGGER rating_collection_question_label_head_truncate;
+
+
+--
+-- Name: question_lifecycle rating_collection_question_lifecycle; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_question_lifecycle AFTER INSERT OR DELETE OR UPDATE ON rating.question_lifecycle FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.question_lifecycle ENABLE ALWAYS TRIGGER rating_collection_question_lifecycle;
+
+
+--
+-- Name: question_lifecycle rating_collection_question_lifecycle_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_question_lifecycle_truncate AFTER TRUNCATE ON rating.question_lifecycle FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.question_lifecycle ENABLE ALWAYS TRIGGER rating_collection_question_lifecycle_truncate;
+
+
+--
+-- Name: question rating_collection_question_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_question_truncate AFTER TRUNCATE ON rating.question FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.question ENABLE ALWAYS TRIGGER rating_collection_question_truncate;
+
+
+--
+-- Name: realm_rank rating_collection_realm_rank; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_realm_rank AFTER INSERT OR DELETE OR UPDATE ON rating.realm_rank FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_figure();
+
+ALTER TABLE rating.realm_rank ENABLE ALWAYS TRIGGER rating_collection_realm_rank;
+
+
+--
+-- Name: realm_rank_canonical_state rating_collection_realm_rank_canonical_state; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_realm_rank_canonical_state AFTER INSERT OR DELETE OR UPDATE ON rating.realm_rank_canonical_state FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.realm_rank_canonical_state ENABLE ALWAYS TRIGGER rating_collection_realm_rank_canonical_state;
+
+
+--
+-- Name: realm_rank_canonical_state rating_collection_realm_rank_canonical_state_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_realm_rank_canonical_state_truncate AFTER TRUNCATE ON rating.realm_rank_canonical_state FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.realm_rank_canonical_state ENABLE ALWAYS TRIGGER rating_collection_realm_rank_canonical_state_truncate;
+
+
+--
+-- Name: realm_rank_generation rating_collection_realm_rank_generation; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_realm_rank_generation AFTER INSERT OR DELETE OR UPDATE ON rating.realm_rank_generation FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.realm_rank_generation ENABLE ALWAYS TRIGGER rating_collection_realm_rank_generation;
+
+
+--
+-- Name: realm_rank_generation rating_collection_realm_rank_generation_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_realm_rank_generation_truncate AFTER TRUNCATE ON rating.realm_rank_generation FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.realm_rank_generation ENABLE ALWAYS TRIGGER rating_collection_realm_rank_generation_truncate;
+
+
+--
+-- Name: realm_rank rating_collection_realm_rank_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_realm_rank_truncate AFTER TRUNCATE ON rating.realm_rank FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.realm_rank ENABLE ALWAYS TRIGGER rating_collection_realm_rank_truncate;
+
+
+--
+-- Name: collection_reset rating_collection_reset_loss; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_reset_loss AFTER DELETE OR UPDATE OF partition_no, scope, population_id ON rating.collection_reset FOR EACH ROW EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.collection_reset ENABLE ALWAYS TRIGGER rating_collection_reset_loss;
+
+
+--
+-- Name: collection_reset rating_collection_reset_truncate; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER rating_collection_reset_truncate AFTER TRUNCATE ON rating.collection_reset FOR EACH STATEMENT EXECUTE FUNCTION rating.capture_collection_reset();
+
+ALTER TABLE rating.collection_reset ENABLE ALWAYS TRIGGER rating_collection_reset_truncate;
 
 
 --

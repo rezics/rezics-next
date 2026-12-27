@@ -392,13 +392,12 @@ export function copyRetentionRestoreStatementPlan(input: Parameters<typeof copyR
 export type CopyPrivateReadInput = { route: number; copy_id: string; account_id: string };
 export type CopyPrivateReadRow = {
   subject_id: string;
-  kind: string | null;
+  kind: string;
   status: string;
-  library_profile_pin: unknown;
   kind_profile_pin: unknown;
   status_profile_pin: unknown;
 };
-const COPY_PRIVATE_READ_SQL = `SELECT subject_id, kind, status, library_profile_pin, kind_profile_pin, status_profile_pin
+const COPY_PRIVATE_READ_SQL = `SELECT subject_id, kind, status, kind_profile_pin, status_profile_pin
 FROM library.copy WHERE route=$1 AND copy_id=$2 AND account_id=$3`;
 
 export function copyPrivateReadStatementPlan(input: CopyPrivateReadInput) {
@@ -422,7 +421,8 @@ export function copyPrivateReadStatementPlan(input: CopyPrivateReadInput) {
       subject_id: UUID,
       kind: ID64,
       status: ID64,
-      library_profile_pin: PIN,
+      kind_profile_pin: PIN,
+      status_profile_pin: PIN,
     },
     9,
   );
@@ -511,14 +511,7 @@ function COPY_PRESENTATION_RESPONSE_BYTES() {
 
 /** Construct plans from static supplied account/source work, independently of SQL execution. */
 export function createCopyOperationPlans(work: CopyOperationWork) {
-  const {
-    sessionPartitionWork,
-    sessionProfileMigrationWork,
-    sessionReadTimeWork,
-    sessionReleaseWork,
-    sessionShelfWork,
-    sessionSourceWork,
-  } = work;
+  const { sessionPartitionWork, sessionReadTimeWork, sessionReleaseWork, sessionShelfWork, sessionSourceWork } = work;
   function commandEnvelope(input: {
     route: number;
     accountId: string;
@@ -665,10 +658,8 @@ VALUES (:route, :account_id, 1) ON CONFLICT (route, account_id) DO UPDATE SET ge
 VALUES(:route,'account',:owner_id,1,:owner_id) ON CONFLICT (route,kind,owner_id)
 DO UPDATE SET generation=library.native_source_fence.generation+1,
 account_id=COALESCE(library.native_source_fence.account_id,EXCLUDED.account_id)`;
-    const migrationReadSql = `SELECT profile_migration_phase FROM library.fact_source_head
-WHERE route=:route AND account_id=:account_id FOR UPDATE`;
     const liveCopySql = `SELECT EXISTS (SELECT 1 FROM library.copy WHERE route=:route AND account_id=:account_id
-AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_pin,'{}'::jsonb)=:pin)`;
+AND subject_id=:subject_id AND deletion_id IS NULL AND library_profile_pin=:pin)`;
     const headLockSql = `SELECT 1 FROM library.fact_source_head WHERE route=:route AND account_id=:account_id FOR UPDATE`;
     const ownerActivitySql = `SELECT GREATEST(
     (SELECT e.activity_at FROM library.entry e WHERE e.route=:route AND e.account_id=:account_id AND e.subject_id=:subject_id),
@@ -720,31 +711,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       operationSql(liveCopySql, input, { candidateKeys: 1, nativeRows: 1, points: 1, emptySeeks: 1 }),
       maximumCopyBound(liveScope, absentScope),
     );
-    const profileMigration =
-      operation === 'delete'
-        ? bytes(0)
-        : sumBounds(
-            operationSql(
-              `INSERT INTO library.fact_source_head (route, account_id, generation) VALUES (:route,:account_id,1) ON CONFLICT DO NOTHING`,
-              input,
-              {
-                candidateKeys: 1,
-                nativeRows: 1,
-                points: 1,
-                emptySeeks: 1,
-              },
-            ),
-            operationSql(migrationReadSql, input, { candidateKeys: 1, nativeRows: 1, points: 1, emptySeeks: 1 }),
-            ...['entry', 'progress_session', 'copy', 'entry_deleted'].map((table) =>
-              point(
-                `SELECT 1 FROM library.${table} WHERE route=:route AND account_id=:account_id AND library_profile_pin IS NULL LIMIT 1`,
-              ),
-            ),
-            point(
-              `UPDATE library.fact_source_head SET profile_migration_phase='ready' WHERE route=:route AND account_id=:account_id`,
-            ),
-          );
-    const copyIndexes = 20; // PK plus the 19 live, retained, export and owner-scope indexes in schema.sql.
+    const copyIndexes = 18; // PK plus live, retained, export and owner-scope indexes.
     const copyRow = declareBound({
       candidateKeys: copyIndexes + 1,
       nativeRows: copyIndexes + 1,
@@ -758,7 +725,6 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
     });
     return sumBounds(
       repeatBound(copyRow, operation === 'insert' ? 1 : 2),
-      profileMigration,
       operationSql(sourceHeadSql, input, { candidateKeys: 1, nativeRows: 1, points: 1, emptySeeks: 1 }),
       repeatBound(
         operationSql(
@@ -804,10 +770,6 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       component('command.terminal.commit-or-rollback', controls.terminal),
       component('command.receipt.lookup', controls.receipt),
       component('command.shelf', sessionShelfWork(input.route, input.accountId, false)),
-      component(
-        'copy.pre-profile-read-fences',
-        repeatBound(sessionProfileMigrationWork(input.route, input.accountId), 3),
-      ),
       component('command.partition', controls.partition),
       component('command.retry.recovery', controls.retryRecovery),
       component('command.input.serialization', bytes(Buffer.byteLength(JSON.stringify(input.commandInput)))),
@@ -973,18 +935,16 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
     return copyAccountPlan(route, accountId, read);
   }
 
-  /** Point read owner: current floor, one RR observation, private migration gate and response projection. */
+  /** Point read owner: current floor, one RR observation and response projection. */
   function copyReadOperationPlan(route: number, accountId: string, copyId: string): CopyOperationPlan {
     const read = copyReadStatementPlan({ route, copy_id: copyId }).bound;
     const transaction = sumBounds(
       ...['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', 'COMMIT', 'ROLLBACK'].map(textBound),
       work.account.floor(route, accountId),
     );
-    const migration = sessionProfileMigrationWork(route, accountId);
     return copyReadPlan(route, accountId, copyId, {
       read,
       transaction,
-      migration,
       partition: sessionPartitionWork(partitionOf(route)),
       response: bytes(COPY_RESPONSE_BYTES()),
     });
@@ -1077,7 +1037,6 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       work.account.floor(input.route, input.accountId),
       sessionPartitionWork(partitionOf(input.route)),
     );
-    const migration = sessionProfileMigrationWork(input.route, input.accountId);
     const distinctPins = repeatBound(sessionReleaseWork('sha256:' + 'f'.repeat(64)), 2 * MAX_COPY_FILTER_OPTIONS);
     const rawResponses = sumBounds(
       repeatBound(bytes(COPY_PAGE_RESPONSE_BYTES()), input.limit),
@@ -1088,7 +1047,6 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       readonly,
       page,
       sentinel,
-      migration,
       options,
       pins: distinctPins,
       cursor: bytes(Buffer.byteLength(input.cursor ?? '')),
@@ -1117,5 +1075,3 @@ export const copyPresentationOperationPlan: ReturnType<typeof createCopyOperatio
   createCopyOperationPlans(requireLibraryCopyWork()).presentation(...args);
 export const copyInventoryOperationPlan: ReturnType<typeof createCopyOperationPlans>['inventory'] = (...args) =>
   createCopyOperationPlans(requireLibraryCopyWork()).inventory(...args);
-export const copyProfileMigrationWork: CopyOperationWork['sessionProfileMigrationWork'] = (...args) =>
-  requireLibraryCopyWork().sessionProfileMigrationWork(...args);

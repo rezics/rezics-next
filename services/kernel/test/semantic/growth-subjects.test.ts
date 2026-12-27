@@ -264,12 +264,12 @@ growthTest('Command and receipt stays within its bound as N grows', 1, async () 
           {
             partition,
             receipt: {
-              actorAccountId: actor.accountId,
               kind: 'growth.history',
               key,
               digest: createHash('sha256').update(key).digest(),
             },
-            basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
+            principal: { kind: 'account', id: actor.accountId },
+            basis: { clientId: actor.clientId, requestedBy: null },
           },
           async () => ({ value: null, events: [{ type: 'com.rezics.growth.v1', data: { ordinal } }] }),
         );
@@ -283,12 +283,12 @@ growthTest('Command and receipt stays within its bound as N grows', 1, async () 
         {
           partition,
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'growth.replay',
             key,
             digest: createHash('sha256').update(key).digest(),
           },
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
+          principal: { kind: 'account', id: actor.accountId },
+          basis: { clientId: actor.clientId, requestedBy: null },
         },
         async () => ({ value: null, events: [{ type: 'com.rezics.growth.v1', data: { repetition } }] }),
       );

@@ -1,7 +1,6 @@
 import { pickText } from '@rezics/composition';
 import recording from '../../kernel/recorded/definitions-release.json';
-import { m } from '../../paraglide/messages.js';
-import { isLocale } from '../../paraglide/runtime.js';
+import { readerStateText } from '../../shell/reader-facts';
 import { displayTypeLabel, type Release } from '../../subject/definitions';
 import type { PersonalLibraryEntry } from '../entries-read';
 import { prepareShelfWorkContext } from './context';
@@ -51,7 +50,7 @@ export function shelfContextExamples(locale: string): PersonalLibraryEntry[] {
       createdAt: '2026-10-01T00:00:00Z',
       updatedAt: '2026-11-01T00:00:00Z',
       state: 'in_progress',
-      stateLabel: m.library_state_in_progress({}, { locale: isLocale(locale) ? locale : 'en' }),
+      stateLabel: readerStateText(type ?? '', 'in_progress', locale)!,
       changeKey: shelfExampleId(300 + index),
       removeKey: shelfExampleId(400 + index),
       subject: type

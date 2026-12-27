@@ -13,18 +13,24 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { ContentNotFoundError, RevisionPreconditionError, type ContentCommandDependencies } from './commands.ts';
 import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import { validateHostedTarget } from './hosted-target.ts';
-import { prepareHostedPublicationPoint, type HostedPublicationPointPreparation } from './hosted-publication-point.ts';
-import type { HostedPointSelectionReads, HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
+import {
+  prepareHostedPublicationPoint,
+  type HostedPublicationPointPreparation,
+  type HostedPublicationPointReads,
+} from './hosted-publication-point.ts';
+import { prepareHostedDirectPublication } from './hosted-direct-publication.ts';
+import type { HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
 import { commitHostedVersionPublicationPoint } from './hosted-version-publication-write.ts';
 import { HostedVersionPublicationWriteError } from './hosted-version-publication-write-model.ts';
+import { advanceManuscriptEstimate, replaceManuscriptEstimate } from './hosted-manuscript-estimate.ts';
 import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import { prepareHostedChapterReleases, type ReleaseEvidence } from './hosted-chapter-release-eligibility.ts';
 import { snapshot } from './reads.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
 import { commitHostedDirectSelection } from './hosted-direct-selection.ts';
-import { appendHostedOrderedRootChapter, hostedOrderedReleasePlacements } from './hosted-ordered-compatibility.ts';
-import { orderHostedPlacements, selectHostedRelease } from './hosted-chapters-tree.ts';
-import { hostedCatalogue, hostedRevision } from './hosted-chapters-store.ts';
+import { appendHostedOrderedRootChapter } from './hosted-ordered-chapters.ts';
+import { orderHostedPlacements } from './hosted-chapters-tree.ts';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
   InvalidHostedStructureError,
   type HostedCommandContext,
@@ -40,13 +46,11 @@ import {
 } from './hosted-chapters-model.ts';
 import { commitHostedDraftPointWrite, type HostedDraftPointMutation } from './hosted-version-draft-write.ts';
 import {
-  prepareHostedChapterLanguageRows,
   retainHostedChapterLanguageAssociations,
   freezeHostedChapterLanguageNamespaces,
   commitHostedChapterLanguageNamespace,
   type HostedLanguageSnapshotRow,
 } from './hosted-chapter-languages.ts';
-import { HOSTED_PLACEMENT_LIMIT } from './hosted-chapters-limits.ts';
 
 export type HostedCommandDependencies = HostedDependencies & ContentCommandDependencies;
 
@@ -149,7 +153,7 @@ export async function prepareHostedPublicationPointCommand(
   actor: Actor,
   catalogueId: string,
   operation: HostedPublicationPointInput,
-  reads: HostedPointSelectionReads,
+  reads: HostedPublicationPointReads,
   context: HostedCommandContext,
 ) {
   // Receipt preflight and every authorization attempt must select the same chapter and ancestors.
@@ -224,7 +228,7 @@ export async function publishHostedPublicationPoint(
   actor: Actor,
   catalogueId: string,
   operation: HostedPublicationPointInput,
-  reads: HostedPointSelectionReads,
+  reads: HostedPublicationPointReads,
   context: HostedCommandContext,
 ) {
   const command = await prepareHostedPublicationPointCommand(deps, actor, catalogueId, operation, reads, context);
@@ -277,7 +281,10 @@ export async function publishHostedPublicationPoint(
           recordedTransactionId: transactionId,
           recordedAt: authoritativeTimeValue(time),
           selection: prepared.selection,
+          gamebookEntryId: prepared.gamebookEntryId,
         });
+        if (current.thread_id === null)
+          await advanceManuscriptEstimate(tx, catalogueId, revisionId, prepared.selection);
         if (prepared.languageRows !== null)
           await commitHostedChapterLanguageNamespace(
             tx,
@@ -361,49 +368,14 @@ async function mutate(
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
-      let placements =
-        mutation.kind === 'publish'
-          ? (
-              await snapshot(deps, catalogueId, context, async (client) => {
-                const selected = mutation.input;
-                const revision = await hostedRevision(client, catalogueId, selected.expectedRevisionId);
-                if (revision?.kind !== 'structure') throw new ContentNotFoundError();
-                const ordered = await hostedOrderedReleasePlacements(
-                  client,
-                  catalogueId,
-                  revision.revision_id,
-                  selected.occurrenceIds,
-                );
-                return selectHostedRelease(ordered, selected.occurrenceIds);
-              })
-            ).value
-          : authored!;
-      if (mutation.kind === 'revise')
-        placements = await retainHostedChapterLanguageAssociations(
-          deps,
-          catalogueId,
-          mutation.input.expectedRevisionId,
-          placements,
-          { actor, deadline: context.deadline },
-        );
-      await validateHostedChapterAttachments(deps, placements, { actor, deadline: context.deadline }, catalogueId);
+      const read = { actor, deadline: context.deadline };
+      let placements: readonly OrderedHostedPlacement[];
       let languageRows: readonly HostedLanguageSnapshotRow[] | null = null;
       if (mutation.kind === 'publish') {
-        const languages = await prepareHostedChapterLanguageRows(
-          deps,
-          catalogueId,
-          placements,
-          { actor, deadline: context.deadline },
-          HOSTED_PLACEMENT_LIMIT,
-        );
-        await validateHostedChapterAttachments(
-          deps,
-          languages.placements,
-          { actor, deadline: context.deadline },
-          catalogueId,
-        );
+        const selection = await prepareHostedDirectPublication(deps, catalogueId, mutation.input, read);
+        placements = selection.placements;
         if (placements.some((placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined)) {
-          languageRows = languages.rows;
+          languageRows = selection.languageRows;
           placements = freezeHostedChapterLanguageNamespaces(placements, revisionId);
         }
         releaseEvidence.set(
@@ -418,6 +390,17 @@ async function mutate(
             context.deadline,
           ),
         );
+      } else {
+        placements = authored!;
+        if (mutation.kind === 'revise')
+          placements = await retainHostedChapterLanguageAssociations(
+            deps,
+            catalogueId,
+            mutation.input.expectedRevisionId,
+            placements,
+            read,
+          );
+        await validateHostedChapterAttachments(deps, placements, read, catalogueId);
       }
       // Attachment currentness can outlast Access evidence. Mint the write
       // proof afterward; transactional authorization still rechecks authority.
@@ -481,14 +464,21 @@ async function mutate(
           recordedAt: authoritativeTimeValue(time),
           expectedDraftRevisionId: mutation.kind === 'create' ? revisionId : mutation.input.expectedRevisionId,
         };
-        await commitHostedDirectSelection(
+        const generationId = await commitHostedDirectSelection(
           tx,
           catalogueId,
           prepared.get(time)!,
           mutation.kind === 'publish'
-            ? { ...recorded, kind: 'publication', expectedPublicationId: mutation.input.expectedPublicationId }
+            ? {
+                ...recorded,
+                kind: 'publication',
+                expectedPublicationId: mutation.input.expectedPublicationId,
+                gamebookEntryId: mutation.input.gamebookEntryId ?? null,
+              }
             : { ...recorded, kind: 'structure' },
         );
+        if (mutation.kind === 'publish' && threadId === null)
+          await replaceManuscriptEstimate(tx, catalogueId, generationId, revisionId, prepared.get(time)!);
       }
       const languageRows = preparedLanguages.get(time);
       if (mutation.kind === 'publish' && languageRows != null)

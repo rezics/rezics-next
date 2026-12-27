@@ -82,7 +82,7 @@ export function createSubjectPagePublicationRelay({
 }): Relay {
   const write = async (partition: number, rows: readonly ReceivedDependency[]) => {
     if (await confirmInitialDependencies(pool, partition, rows)) return;
-    await runCommand(pool, { partition, clock }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition, clock }, async (tx) => {
       const { installed, outbox } = await applySubjectPageDependencyPage(tx, rows);
       if (!installed) return noEffect(null);
       return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
@@ -134,48 +134,60 @@ export function createSubjectPagePublicationRelay({
                   continue;
                 }
                 for (const delta of deltas)
-                  await runCommand(pool, { partition: partitionOf(delta.owner.route), clock }, async (tx) => {
-                    const outbox: CommandEvent[] = [];
-                    // Retain the admitted envelope identity for replay of this exact membership version.
-                    await applySubjectPageDependencyDelta(tx, { ...delta, eventId: event.id, outbox });
-                    return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
-                  });
+                  await runCommand(
+                    pool,
+                    { maintenance: true, partition: partitionOf(delta.owner.route), clock },
+                    async (tx) => {
+                      const outbox: CommandEvent[] = [];
+                      // Retain the admitted envelope identity for replay of this exact membership version.
+                      await applySubjectPageDependencyDelta(tx, { ...delta, eventId: event.id, outbox });
+                      return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
+                    },
+                  );
               } else if (event.type === SUBJECT_PAGE_REPAIR_REQUESTED) {
                 const delivery = event.data as Delivery;
-                await runCommand(pool, { partition: partitionOf(delivery.subject.route), clock }, async (tx) => {
-                  await enqueueSubjectPageRepair(tx, { subject: delivery.subject, cause: 'owner', delivery });
-                  return {
-                    value: null,
-                    events: [
-                      {
-                        type: SUBJECT_PAGE_WORK_COMMITTED,
-                        data: { partition: partitionOf(delivery.subject.route), kind: 'delivery' },
-                      },
-                    ],
-                  };
-                });
+                await runCommand(
+                  pool,
+                  { maintenance: true, partition: partitionOf(delivery.subject.route), clock },
+                  async (tx) => {
+                    await enqueueSubjectPageRepair(tx, { subject: delivery.subject, cause: 'owner', delivery });
+                    return {
+                      value: null,
+                      events: [
+                        {
+                          type: SUBJECT_PAGE_WORK_COMMITTED,
+                          data: { partition: partitionOf(delivery.subject.route), kind: 'delivery' },
+                        },
+                      ],
+                    };
+                  },
+                );
               } else if (event.type === FENCE) {
                 const data = event.data as SourceFenceEventData<typeof FENCE>;
                 const owner: OwnerKey = { kind: 'source-fence', route: data.route, key: fenceKey(data) };
                 const known = !!data.takenDownAt && !!data.takedownId;
-                await runCommand(pool, { partition: partitionOf(owner.route), clock }, async (tx) => {
-                  await applySubjectPageOwnerChange(tx, {
-                    owner,
-                    changeId: known ? data.takedownId! : event.id,
-                    time: known
-                      ? { effectiveAt: data.takenDownAt!, evidence: 'known' }
-                      : { effectiveAt: null, evidence: 'missing' },
-                  });
-                  return {
-                    value: null,
-                    events: [
-                      {
-                        type: SUBJECT_PAGE_WORK_COMMITTED,
-                        data: { partition: partitionOf(owner.route), kind: 'owner' },
-                      },
-                    ],
-                  };
-                });
+                await runCommand(
+                  pool,
+                  { maintenance: true, partition: partitionOf(owner.route), clock },
+                  async (tx) => {
+                    await applySubjectPageOwnerChange(tx, {
+                      owner,
+                      changeId: known ? data.takedownId! : event.id,
+                      time: known
+                        ? { effectiveAt: data.takenDownAt!, evidence: 'known' }
+                        : { effectiveAt: null, evidence: 'missing' },
+                    });
+                    return {
+                      value: null,
+                      events: [
+                        {
+                          type: SUBJECT_PAGE_WORK_COMMITTED,
+                          data: { partition: partitionOf(owner.route), kind: 'owner' },
+                        },
+                      ],
+                    };
+                  },
+                );
               } else if (
                 event.type.startsWith('com.rezics.semantic.subject_page.') &&
                 event.type !== SUBJECT_PAGE_REPAIR_QUEUED &&

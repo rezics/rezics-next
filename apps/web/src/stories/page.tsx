@@ -19,7 +19,7 @@ import {
 } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { StoryObj } from '@storybook/react-vite';
-import { anonymousReadMode, type ReadCredentialMode } from '../kernel/credential';
+import { anonymousReadMode, type ReadCredentialMode } from '../reader/lifetime/contract';
 import { sessionQuery } from '../session/query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
@@ -56,7 +56,6 @@ import threadOwnedRecording from '../kernel/recorded/thread-owned.json';
 import threadOwnedPostsRecording from '../kernel/recorded/thread-owned-posts.json';
 import offerRecording from '../kernel/recorded/offer.json';
 import offerCjkRecording from '../kernel/recorded/offer-cjk.json';
-import offerDelistedRecording from '../kernel/recorded/offer-delisted.json';
 import orderFailedRecording from '../kernel/recorded/order-failed.json';
 import orderPaidRecording from '../kernel/recorded/order-paid.json';
 import orderPendingRecording from '../kernel/recorded/order-pending.json';
@@ -73,7 +72,7 @@ import libraryProgressSessionsRecording from '../kernel/recorded/library-progres
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { PageVisitBinding } from '../subject/page-visit-binding';
-import { bindPreviewNavigation, type PreviewNewTabs } from './support/preview-navigation';
+import { bindPreviewNavigation, createPreviewHistory, type PreviewNewTabs } from './support/preview-navigation';
 
 const missingSubjectId = '00000000-0000-4000-8000-000000000000';
 
@@ -103,7 +102,6 @@ export const pagePaths = {
   'discussion-new': `/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
   offer: `/offers/${offerRecording.offer.id}`,
   'offer-cjk': `/offers/${offerCjkRecording.offer.id}`,
-  'offer-delisted': `/offers/${offerDelistedRecording.offer.id}`,
   'order-paid': `/orders/${orderPaidRecording.order.id}?checkout=success`,
   'order-pending': `/orders/${orderPendingRecording.order.id}?checkout=success`,
   'order-canceled': `/orders/${orderPendingRecording.order.id}?checkout=canceled`,
@@ -269,7 +267,7 @@ export function PageStory({
     const router = createRouter({
       routeTree,
       context: { queryClient, credentialMode, ...(buyerHistory && { buyerHistory }) },
-      history: createMemoryHistory({ initialEntries: [entry] }),
+      history: createPreviewHistory(entry),
       defaultPendingComponent: PendingPage,
       defaultPendingMs: Infinity,
       parseSearch,
@@ -452,7 +450,7 @@ export async function threadPolishReady(context: { canvasElement: HTMLElement })
 }
 
 /** The offer page shows its locale's subject label, the read's price and one checkout control. */
-function offerReady(recording: typeof offerRecording, available: boolean) {
+function offerReady(recording: typeof offerRecording) {
   return async (context: { canvasElement: HTMLElement }) => {
     await pageReady(context);
     const view = viewOf(context);
@@ -464,19 +462,14 @@ function offerReady(recording: typeof offerRecording, available: boolean) {
     await expect(subject.getAttribute('href')).toContain('/subjects/');
     await view.findByText(
       new Intl.NumberFormat(getLocale(), { style: 'currency', currency }).format(unitAmountMinor / 10 ** (digits ?? 2)),
+      { collapseWhitespace: false },
     );
-    const buy = await view.findByRole('button', { name: m.offer_buy() });
-    if (available) await expect(buy).toBeEnabled();
-    else {
-      await expect(buy).toBeDisabled();
-      await view.findByText(m.offer_unavailable());
-    }
+    await waitFor(() => expect(view.getByRole('button', { name: m.offer_buy() })).toBeEnabled());
   };
 }
 
-export const offerPageReady = offerReady(offerRecording, true);
-export const offerCjkReady = offerReady(offerCjkRecording, true);
-export const offerDelistedReady = offerReady(offerDelistedRecording, false);
+export const offerPageReady = offerReady(offerRecording);
+export const offerCjkReady = offerReady(offerCjkRecording);
 
 /** The order page states what happened to the payment in its heading. */
 function orderReady(heading: () => string, note?: () => string) {
@@ -574,7 +567,7 @@ async function searchViewOf(context: { canvasElement: HTMLElement }) {
 export async function searchReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
-  await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('');
+  await expect(await view.findByLabelText(m.search_sort_label())).toHaveTextContent(m.search_sort_relevance());
   await recordedSearchLinks(view, searchRecording);
 }
 
@@ -587,10 +580,8 @@ export async function searchTypedReady(context: { canvasElement: HTMLElement }) 
 export async function searchRatingReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
   const locale = getLocale();
-  await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('rating');
-  await expect(await view.findByLabelText(m.search_population_label())).toHaveDisplayValue(
-    m.search_population_global(),
-  );
+  await expect(await view.findByLabelText(m.search_sort_label())).toHaveTextContent(m.search_sort_rating());
+  await expect(await view.findByLabelText(m.search_population_label())).toHaveTextContent(m.search_population_global());
   const book = await view.findByRole('link', { name: locale === 'zh-Hans' ? '心' : 'Kokoro' });
   const rating = book.closest('[data-slot="list-row"]')?.querySelector('[data-slot="public-rating-figure"]');
   const number = new Intl.NumberFormat(locale);

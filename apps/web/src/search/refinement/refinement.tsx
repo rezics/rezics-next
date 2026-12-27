@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from '@rezics/ui/utils';
 import { XIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { assetKindLabel } from '../../features/catalogue/asset-codes';
+import { assetValueLabel } from '../../features/catalogue/asset-codes';
 import { localizedLabel } from '../results';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { FacetContinuationLedger, MAX_CACHED_FACET_PROPERTIES } from './facet-continuation';
@@ -66,6 +66,7 @@ type RefinementProps = {
   sort?: 'rating';
   load: Load;
   showSummary?: boolean;
+  fixedProperties?: boolean;
   onNavigate?: (href: string) => void;
   hrefForConditions?: ((conditions: RefinementConditions) => string) | undefined;
   rangeDraftKey?: string;
@@ -83,7 +84,7 @@ type RefinementProps = {
   selectedLabels?: Record<string, string>;
   clearActions?: Record<string, string>;
   preserveSelectedWhenUnavailable?: readonly string[];
-  selectedValueFallbacks?: readonly string[];
+  resultChoices?: ReadonlyMap<string, readonly string[]> | undefined;
   selectionLimits?: Record<string, number>;
   onShownChange?: (properties: string[]) => void;
   rangeName?: (property: string, bound: 'from' | 'to') => string;
@@ -114,6 +115,7 @@ function RefinementInstance({
   sort,
   load,
   showSummary = true,
+  fixedProperties = false,
   onNavigate,
   hrefForConditions,
   rangeDraftKey,
@@ -126,7 +128,7 @@ function RefinementInstance({
   selectedLabels = {},
   clearActions = {},
   preserveSelectedWhenUnavailable = [],
-  selectedValueFallbacks = [],
+  resultChoices,
   selectionLimits = {},
   onShownChange,
   rangeName,
@@ -435,6 +437,29 @@ function RefinementInstance({
       : read([property], undefined, focusId, true));
   }
 
+  // Only suggestions for a missing first page can be edited while the native options wait.
+  const suggestions =
+    !pages.length &&
+    (state?.status === 'preparing' || (state?.status === 'unavailable' && state.code !== 'invalid_facet_response'))
+      ? resultChoices
+      : undefined;
+  const picker = !fixedProperties && (
+    <PropertyPicker
+      properties={data.properties}
+      locale={locale}
+      onSelect={(property) => {
+        const nextShown = [property, ...shownRef.current.filter((entry) => entry !== property)].slice(
+          0,
+          MAX_CACHED_FACET_PROPERTIES,
+        );
+        shownRef.current = nextShown;
+        setShown(nextShown);
+        setPages((current) => current.filter((page) => nextShown.includes(page.property)));
+        continuations.current.retain(nextShown);
+        if (!pages.some((entry) => entry.property === property)) void read([property]);
+      }}
+    />
+  );
   return (
     <div
       className="min-w-0 space-y-4"
@@ -462,7 +487,7 @@ function RefinementInstance({
             <ul className="flex flex-wrap gap-2" aria-label={m.refinement_selected({}, options)}>
               {selected.map(({ property, value }) => {
                 const text =
-                  assetKindLabel(property, value, locale) ||
+                  assetValueLabel(property, value, locale) ||
                   label(
                     pages.find((entry) => entry.property === property)?.values.find((entry) => entry.value === value)
                       ?.labels ?? {},
@@ -539,21 +564,7 @@ function RefinementInstance({
             </a>
           </>
         )}
-      <PropertyPicker
-        properties={data.properties}
-        locale={locale}
-        onSelect={(property) => {
-          const nextShown = [property, ...shownRef.current.filter((entry) => entry !== property)].slice(
-            0,
-            MAX_CACHED_FACET_PROPERTIES,
-          );
-          shownRef.current = nextShown;
-          setShown(nextShown);
-          setPages((current) => current.filter((page) => nextShown.includes(page.property)));
-          continuations.current.retain(nextShown);
-          if (!pages.some((entry) => entry.property === property)) void read([property]);
-        }}
-      />
+      {!resultChoices && picker}
       {failed && (
         <div
           ref={(node) => {
@@ -564,13 +575,15 @@ function RefinementInstance({
           className="space-y-2 text-sm text-muted-foreground"
         >
           <p>
-            {state.status === 'refused'
-              ? m.refinement_refused({}, options)
-              : state.status === 'preparing'
-                ? m.search_reader_facets_not_ready({}, options)
-                : state.status === 'restart'
-                  ? m.refinement_restart({}, options)
-                  : m.search_reader_facets_unavailable({}, options)}
+            {shown.some((property) => suggestions?.has(property))
+              ? m.search_choices_from_results({}, options)
+              : state.status === 'refused'
+                ? m.refinement_refused({}, options)
+                : state.status === 'preparing'
+                  ? m.search_reader_facets_not_ready({}, options)
+                  : state.status === 'restart'
+                    ? m.refinement_restart({}, options)
+                    : m.search_reader_facets_unavailable({}, options)}
           </p>
           {waiting && state.status !== 'refused' && state.status !== 'withheld' && (
             <p>{m.search_recovery_wait({}, options)}</p>
@@ -622,7 +635,8 @@ function RefinementInstance({
         .filter(
           ({ property, value }) =>
             !shown.includes(property) ||
-            (!perPropertyState &&
+            ((!suggestions?.has(property) || busy) &&
+              !perPropertyState &&
               (disabled ||
                 !pages.find((entry) => entry.property === property)?.values.some((entry) => entry.value === value))),
         )
@@ -634,7 +648,8 @@ function RefinementInstance({
         const page = pages.find((entry) => entry.property === property);
         const currentState = propertyState(property);
         const selectedValues = [...new Set(conditions.facetValues[property] ?? [])];
-        const visibleValues = page?.values ?? [];
+        const suggested = suggestions?.get(property);
+        const visibleValues = page?.values ?? suggested?.map((value) => ({ value, labels: {} })) ?? [];
         const keepSelectedEditable = preserveSelectedWhenUnavailable.includes(property) && selectedValues.length > 0;
         const values = [
           ...visibleValues,
@@ -655,6 +670,7 @@ function RefinementInstance({
         const propertyDisabled =
           (busy && !keepSelectedEditable) ||
           (!perPropertyState &&
+            !suggested &&
             !keepSelectedEditable &&
             (state?.status === 'refused' ||
               state?.status === 'restart' ||
@@ -713,11 +729,19 @@ function RefinementInstance({
               <>
                 {values.map((entry, index) => {
                   const picked = localizedLabel(entry.labels, locale);
+                  const assetLabel = assetValueLabel(property, entry.value, locale);
                   const text =
-                    assetKindLabel(property, entry.value, locale) ||
+                    assetLabel ||
                     picked.text.trim() ||
                     (selectedValues[0] === entry.value ? selectedLabels[property] : undefined) ||
-                    (selectedValueFallbacks.includes(property) || selectedValues.includes(entry.value)
+                    (currentState?.status === 'preparing' &&
+                    definition.datatype === 'wikibase-item' &&
+                    selectedValues.length === 1 &&
+                    selectedValues[0] === entry.value
+                      ? m.search_constraint_identity_value_preparing({}, options)
+                      : undefined) ||
+                    ((definition.mode === 'values' && definition.datatype === 'string') ||
+                    selectedValues.includes(entry.value)
                       ? entry.value
                       : undefined) ||
                     (perPropertyState ? entry.value : m.refinement_selected_value({}, options));
@@ -737,7 +761,7 @@ function RefinementInstance({
                         checked={selectedValues.includes(entry.value)}
                         disabled={
                           (busy && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
-                          (disabled && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
+                          (disabled && !suggested && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
                           (perPropertyState && propertyFailed(property) && !selectedValues.includes(entry.value)) ||
                           (!selectedValues.includes(entry.value) &&
                             selectedValues.length >= (selectionLimits[property] ?? Number.POSITIVE_INFINITY))
@@ -746,13 +770,14 @@ function RefinementInstance({
                           const nextValues = event.currentTarget.checked
                             ? [...selectedValues, entry.value]
                             : selectedValues.filter((value) => value !== entry.value);
+                          // Collection addresses retain the supplied label, without the format display hint.
                           if (onValueSelectionChange)
                             onValueSelectionChange(
                               property,
                               nextValues,
                               nextValues[0],
                               nextValues[0] === entry.value
-                                ? assetKindLabel(property, entry.value, locale) ||
+                                ? (property !== 'schema:encodingFormat' && assetLabel) ||
                                     picked.text.trim() ||
                                     selectedLabels[property]
                                 : undefined,
@@ -865,6 +890,7 @@ function RefinementInstance({
           </FieldSet>
         );
       })}
+      {resultChoices && picker}
     </div>
   );
 }

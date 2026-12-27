@@ -1,4 +1,4 @@
-import { ThreadPageCursorError } from './thread-page-errors';
+import { checkThreadRead, ThreadPageCursorError } from './thread-page-errors';
 export { isThreadPageCursorError } from './thread-page-errors';
 import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -79,14 +79,19 @@ function threadPublicationPlace(thread: object): ThreadPublicationPlace | undefi
 /** Named place context uses the admitted thread's native placement. */
 export async function readThreadPublicationContext(
   client: KernelClient,
-  thread: { placeId: string },
+  thread: { placeId: string; kind?: string },
   authorization: string | null,
   signal: AbortSignal,
 ): Promise<Pick<LoadedThreadPage, 'realm' | 'publicationPlace'>> {
   const publicationPlace = threadPublicationPlace(thread);
   if (!publicationPlace) return {};
   if (publicationPlace.kind === 'global') return { publicationPlace };
-  const realm = await readBoardRealm(client, publicationPlace.id, authorization);
+  const realm = await readBoardRealm(
+    client,
+    publicationPlace.id,
+    authorization,
+    thread.kind === 'discussion' ? { signal } : undefined,
+  );
   signal.throwIfAborted();
   return { publicationPlace, ...(realm ? { realm } : {}) };
 }
@@ -183,14 +188,6 @@ async function readAcceptedAnswerSelection(
   }
 }
 
-function checkRead<T>(result: { error?: unknown; status?: number; data?: T | null }, resource: string): NonNullable<T> {
-  if (result.error) {
-    if (result.status === 404) throw notFound();
-    throw new Error(`Kernel ${resource} read failed`);
-  }
-  return result.data as NonNullable<T>;
-}
-
 export function loadThreadPage(
   client: KernelClient,
   request: Request,
@@ -250,7 +247,7 @@ export async function loadThreadPage(
         linkedPostUnavailable = true;
         cursor = undefined;
       } else {
-        const location = checkRead<{ cursor: string | null }>(result, 'post location');
+        const location = checkThreadRead<{ cursor: string | null }>(result, 'post location', !!authorization);
         if (!location || (location.cursor !== null && typeof location.cursor !== 'string'))
           throw new Error('Invalid kernel post location');
         cursor = location.cursor ?? undefined;
@@ -272,7 +269,7 @@ export async function loadThreadPage(
       fetch: { cache: 'no-store', signal },
     });
     signal.throwIfAborted();
-    const thread = checkRead<Thread>(threadResult, 'thread');
+    const thread = checkThreadRead<Thread>(threadResult, 'thread', !!authorization);
     if (thread.thread.id !== data.id) throw notFound();
     if (!sameThreadSlug(data.expectedSlug, thread.thread.title))
       return { redirect: { id: thread.thread.id, title: threadTitle(thread.thread) } };
@@ -281,7 +278,7 @@ export async function loadThreadPage(
   signal.throwIfAborted();
   if (readingPageResult.status === 400 && problemCode(readingPageResult.error) === 'invalid_cursor')
     throw new ThreadPageCursorError('invalid_cursor');
-  const readingPage = checkRead<ReadingPage>(readingPageResult, 'thread reading page');
+  const readingPage = checkThreadRead<ReadingPage>(readingPageResult, 'thread reading page', !!authorization);
   const thread = readingPage.thread;
   if (thread.id !== data.id || readingPage.target.threadId !== data.id || readingPage.target.boardId !== thread.boardId)
     throw notFound();

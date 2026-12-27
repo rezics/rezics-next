@@ -8,7 +8,8 @@ For the tools enabled in a particular session, use `rezics_capabilities` or the 
 | Task                                                       | Guide                                                         | Topic for `rezics_guide` |
 | ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------ |
 | Find a tool or inspect an API operation                    | [API discovery](/agents/skills/rezics-api/SKILL.md)           | `api`                    |
-| Curate Home or Following with your own model               | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
+| Publish an approved Thread or reply for another account | [Shared publishing](/agents/skills/rezics-publishing/SKILL.md) | `publishing` |
+| Curate Home and edit private feeds, tabs and sidebar groups | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
 | Prepare a chat excerpt or continue an answer privately     | [Conversations](/agents/skills/rezics-conversations/SKILL.md) | `conversations`          |

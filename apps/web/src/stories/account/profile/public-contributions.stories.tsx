@@ -1,5 +1,5 @@
 import { collectionItemCount } from '../../../shell/collection-item-count';
-import { ReadingVisit, interruptReading, admittedReading } from './reading-visit';
+import { ReadingVisit, interruptReading, admittedReading, restoreReading } from './reading-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
@@ -15,6 +15,7 @@ import { AppShell } from '../../../shell/shell';
 import { threadHref } from '../../../threads/thread-href';
 import { PageStory, PatternStory, type PageStoryContext } from '../../page';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { installProfileAccessFixture, profileReviewer } from './profile-access-fixture';
 import {
   activityReturnCursor,
   activityReturnFirstTitle,
@@ -386,7 +387,6 @@ export const RecordedContributions: Story = {
     await contributionsReady(canvasElement);
     const locale = getLocale();
     const prefix = `/${encodeURIComponent(locale)}`;
-    const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
     const posts = contributionRows(canvasElement, 'account-posts');
     await expect(posts).toHaveLength(recording.reads.r11.body.posts.length);
     for (const [index, post] of recording.reads.r11.body.posts.entries()) {
@@ -397,9 +397,7 @@ export const RecordedContributions: Story = {
         post.thread.title || m.threads_untitled(),
       );
       await expect(row.querySelector('time')).toHaveAttribute('datetime', post.createdAt);
-      await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
-        dates.format(new Date(post.createdAt)),
-      );
+      await expect(row.querySelector('time')).toHaveAttribute('title');
       await expect(row.querySelector('[data-content-item-slot="preview"] [data-slot="excerpt"]')).toHaveTextContent(
         post.body.doc.content[0]!.content[0]!.text,
       );
@@ -426,9 +424,7 @@ export const RecordedContributions: Story = {
       const row = reviews[index]!;
       await expect(within(row).getByText(m.rwprofileedits_read_review())).toBeVisible();
       await titleDestination(row, thread.title, `${prefix}${threadHref(thread)}`);
-      await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
-        dates.format(new Date(thread.firstPost.createdAt)),
-      );
+      await expect(row.querySelector('time')).toHaveAttribute('datetime', thread.firstPost.createdAt);
       await expect(row.querySelector('[data-content-item-slot="preview"] [data-slot="excerpt"]')).toHaveTextContent(
         thread.firstPost.body.doc.content[0]!.content[0]!.text,
       );
@@ -713,7 +709,71 @@ export const WithheldCollectionContinuation: Story = {
 
 export const ConservativeReading: Story = { render: () => <ReadingVisit posts signedOut /> };
 export const RecoveringReading: Story = { render: () => <ReadingVisit posts />, play: interruptReading };
+export const RestoredReading: Story = {
+  name: 'Restore the profile image and inspect its credit in Posts',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReadingVisit posts />,
+  play: restoreReading,
+};
 export const AdmittedReading: Story = { render: () => <ReadingVisit posts />, play: admittedReading };
+
+function withdrawnCollections(member: boolean): Story {
+  let visit: PageStoryContext;
+  const reads = { named: false, continued: false };
+  const cursor = largeProfileCollections(null)!.next!;
+  const prepare = () => {
+    reads.named = reads.continued = false;
+    return installProfileAccessFixture('linked', { withdrawnCollections: reads });
+  };
+  return {
+    render: () => (
+      <PageStory
+        visitor={member ? 'Signed In' : 'Signed Out'}
+        {...(member ? { accountId: profileReviewer, credentialMode: 'session' as const } : {})}
+        path={`/@mira/collections?from=reading%2Bgroup&cursor=${encodeURIComponent(cursor)}#main-content`}
+        prepareFixture={prepare}
+        onReady={(context) => {
+          visit = context;
+        }}
+      />
+    ),
+    async play({ canvasElement }) {
+      const main = await within(canvasElement).findByRole('main');
+      const view = within(main);
+      const notice = await view.findByText(m.public_account_view_unavailable());
+      await expect(notice).toBeVisible();
+      await expect(notice).toHaveAttribute('role', 'status');
+      const heading = view.getByRole('heading', { name: 'Mira Okabe', level: 1 });
+      await expect(heading).toHaveAccessibleDescription('@mira');
+      const address = `/${getLocale()}/@mira?from=reading%2Bgroup&viewUnavailable=1#main-content`;
+      await expect(visit.router.history.location.href).toBe(address);
+      await expect(reads).toEqual({ named: true, continued: false });
+      if (member) {
+        await expect(await view.findByRole('button', { name: m.library_follow_publicly() })).toBeEnabled();
+        await expect(view.queryByRole('link', { name: m.library_follow() })).toBeNull();
+      } else {
+        const follow = await view.findByRole('link', { name: m.library_follow() });
+        await expect(follow).toHaveAttribute('href', '/auth/sign-in?return_to=' + encodeURIComponent(address));
+        await expect(view.queryByRole('button', { name: m.library_follow_publicly() })).toBeNull();
+      }
+      await expect(
+        main.querySelector(
+          '[data-slot="account-collections"], a[href*="/collections"], [data-slot="account-management-links"]',
+        ),
+      ).toBeNull();
+      await expect(view.queryByText(m.library_public_records())).toBeNull();
+    },
+  };
+}
+
+export const WithdrawnCollections: Story = {
+  ...withdrawnCollections(false),
+  name: 'Guest opens an old Collections link',
+};
+export const WithdrawnCollectionsAsMember: Story = {
+  ...withdrawnCollections(true),
+  name: 'Member opens an old Collections link',
+};
 
 function installLargeProfileCollectionsFixture() {
   const existingFetch = globalThis.fetch;

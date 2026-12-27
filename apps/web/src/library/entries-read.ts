@@ -4,6 +4,8 @@ import {
   numberedShelf,
   shelfAddressIssues,
   shelfSort,
+  shelfTitleFilter,
+  type ShelfTitleFilter,
   type LibraryEntryStateWrite,
   type ShelfAddressField,
   type ShelfSort,
@@ -22,7 +24,13 @@ import { isPlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { nativeProgressPresentation, type NativeProgressPresentation } from './progress-reads';
 import type { ProgressLabelInput } from './progress-label';
-import { libraryAnyStateLabel, libraryStateLabel, libraryStateOptions, type LibraryStateChoice } from './profiles';
+import {
+  libraryAnyStateLabel,
+  libraryStateLabel,
+  libraryStateOptions,
+  shelfFilterLabels,
+  type LibraryStateChoice,
+} from './profiles';
 import type { Release } from '../subject/definitions.ts';
 import { prepareExpectedReader, type ExpectedReader } from '../session/expected-reader';
 import { prepareSession, viewerCredential } from '../session/request';
@@ -73,6 +81,7 @@ export type PersonalLibraryView =
       typeLabel?: string;
       state?: LibraryEntryStateWrite;
       stateLabel?: string;
+      filterLabels?: Record<string, string>;
       sort?: ShelfSort;
       sortExplicit?: boolean;
       cursorReset?: boolean;
@@ -112,6 +121,7 @@ export type LibraryMutationResult =
 
 export type LibraryChangeInput = Partial<ExpectedReader> & {
   subjectId: string;
+  exactSubject?: true;
   audience?: 'private' | 'public';
   state: LibraryEntryStateWrite;
   revision?: number;
@@ -290,15 +300,16 @@ export async function readEntryPage(
   limit?: number,
   sort?: ShelfSort,
   type?: string,
-  titlePrefix?: string,
+  title?: ShelfTitleFilter,
   pageNumber?: number,
 ) {
+  const titleTerm = title?.titleContains ?? title?.titlePrefix;
   const addressIssues = shelfAddressIssues({
     type,
     state,
     cursor,
     page: pageNumber,
-    titlePrefix,
+    ...title,
     orderBy: sort?.orderBy,
   });
   if (addressIssues.length) throw new InvalidShelfAddressError(addressIssues);
@@ -308,7 +319,7 @@ export async function readEntryPage(
       ...(sort && !cursor && numberedShelf(sort.orderBy, state) && limit === PERSONAL_SHELF_PAGE_LIMIT
         ? { page: pageNumber ?? 1 }
         : {}),
-      ...(titlePrefix ? { titlePrefix } : {}),
+      ...(title ? shelfTitleFilter(title) : {}),
       ...(state ? { state } : {}),
       ...sort,
       ...(type ? { type } : {}),
@@ -320,10 +331,10 @@ export async function readEntryPage(
     const status = statusOf(result);
     const code = codeOf(result.error);
     if (status === 400 && code === 'invalid_cursor') throw new StaleCursorError();
-    if (titlePrefix && status === 400) throw new ShelfPageUnavailableError('unavailable');
+    if (titleTerm && status === 400) throw new ShelfPageUnavailableError('unavailable');
     if (status === 403 && code !== 'platform_closed') throw new ShelfPageUnavailableError('denied');
     if (status === 503) {
-      if (titlePrefix && code === 'dependency_unavailable' && detailOf(result.error)?.includes('Content '))
+      if (titleTerm && code === 'dependency_unavailable' && detailOf(result.error)?.includes('Content '))
         throw new ShelfPageUnavailableError('unavailable');
       const scoreState = sort.orderBy === 'personalScore' ? scoreOrderReadState(detailOf(result.error)) : undefined;
       throw new ShelfPageUnavailableError(
@@ -355,11 +366,16 @@ export function presentLibraryStateLabels(
 ): PersonalLibraryView {
   if (!view.signedIn) return view;
   const other = m.library_other({}, { locale: locale as Locale });
+  const stateLabel =
+    release && view.state
+      ? view.type
+        ? libraryStateLabel(release, view.type, view.state, locale)
+        : libraryAnyStateLabel(release, view.state, locale)
+      : undefined;
   return {
     ...view,
-    ...(view.state
-      ? { stateLabel: release ? (libraryAnyStateLabel(release, view.state, locale)?.text ?? other) : other }
-      : {}),
+    ...(release && { filterLabels: shelfFilterLabels(release, view.type, locale) }),
+    ...(view.state && { stateLabel: stateLabel?.text ?? other }),
     entries: view.entries.map((entry) => {
       const type = entry.subject?.type;
       const stateLabel = release && type ? libraryStateLabel(release, type, entry.state, locale)?.text : undefined;
@@ -382,12 +398,11 @@ export async function loadPersonalLibrary(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: {
+  input: ShelfTitleFilter & {
     type?: string;
     state?: string;
     cursor?: string;
     page?: string;
-    titlePrefix?: string;
     orderBy?: ShelfSort['orderBy'];
     direction?: ShelfSort['direction'];
   },
@@ -425,7 +440,7 @@ export async function loadPersonalLibrary(
       PERSONAL_SHELF_PAGE_LIMIT,
       sort,
       type,
-      input.titlePrefix,
+      shelfTitleFilter(input),
       input.page ? Number(input.page) : undefined,
     );
   let cursorReset = false;
@@ -535,6 +550,7 @@ export async function changePersonalLibraryEntry(
     const result = await client.libraryEntries({ subjectId: input.subjectId }).put(
       {
         state: input.state,
+        ...(input.exactSubject && { exactSubject: input.exactSubject }),
         ...(input.audience ? { audience: input.audience } : {}),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
         ...(typeof input.incarnationId === 'string' ? { incarnationId: input.incarnationId } : {}),

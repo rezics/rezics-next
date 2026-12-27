@@ -69,7 +69,18 @@ const revision = {
 };
 const revisionSchema = v.strictObject({
   ...revision,
+  gamebookEntryId: v.exactOptional(hostedId),
   title: v.exactOptional(v.pipe(v.string(), v.maxLength(512))),
+});
+const estimatedLength = v.exactOptional(v.pipe(v.number(), v.safeInteger(), v.minValue(0)));
+export const hostedEstimatesSchema = v.strictObject({
+  chapterCount: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+  characterCount: estimatedLength,
+  wordCount: estimatedLength,
+});
+const estimatedRevisionSchema = v.strictObject({
+  ...revisionSchema.entries,
+  estimates: v.exactOptional(hostedEstimatesSchema),
 });
 const pageSchema = v.strictObject({
   ...revision,
@@ -116,7 +127,8 @@ const resolutionSchema = v.strictObject({
 type CatalogueResource = ReturnType<KernelClient['hostedCatalogues']>;
 type OccurrenceResource = ReturnType<CatalogueResource['occurrences']>;
 export type HostedRevision = NonNullable<Awaited<ReturnType<CatalogueResource['get']>>['data']>;
-type CatalogueRevision = HostedRevision & { hasPublicOpening?: true };
+export type HostedEstimates = NonNullable<HostedRevision['estimates']>;
+type CatalogueRevision = HostedRevision & { hasPublicOpening?: true; openingRevision?: string };
 export type HostedPage = NonNullable<Awaited<ReturnType<CatalogueResource['children']['get']>>['data']>;
 export type HostedMetadata = NonNullable<Awaited<ReturnType<OccurrenceResource['metadata']['get']>>['data']>;
 export type HostedResolution = NonNullable<Awaited<ReturnType<OccurrenceResource['get']>>['data']>;
@@ -140,7 +152,7 @@ const languagesSchema = v.strictObject({
   ),
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
 });
-const bodySchema = v.strictObject({ ...resolutionSchema.entries, selectedLanguage: v.nullable(language) });
+export const bodySchema = v.strictObject({ ...resolutionSchema.entries, selectedLanguage: v.nullable(language) });
 export type HostedOccurrence = HostedPage['items'][number] & { selectedLanguage?: string | null };
 export type HostedFailure = { state: 'denied' | 'not-found' | 'unavailable' | 'changed' };
 export type HostedRead<T> = { state: 'ready'; value: T } | HostedFailure;
@@ -161,7 +173,10 @@ export type HostedQuery = Readonly<{
 export type HostedCatalogueApi = Readonly<{
   languages?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedLanguagePage>>;
   body?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedBodyResolution>>;
-  catalogue(id: string, query: HostedQuery & { includeTitle?: '1' }): Promise<HostedRead<CatalogueRevision>>;
+  catalogue(
+    id: string,
+    query: HostedQuery & { includeTitle?: '1'; includeEstimates?: '1' },
+  ): Promise<HostedRead<CatalogueRevision>>;
   children(id: string, query: HostedQuery): Promise<HostedRead<HostedPage>>;
   outline?(id: string, query: Pick<HostedQuery, 'kind' | 'revisionId' | 'limit'>): Promise<HostedRead<HostedPage>>;
   metadata(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedMetadata>>;
@@ -271,10 +286,12 @@ export function createHostedCatalogueApi(
       read<CatalogueRevision>(
         () => client.hostedCatalogues({ id }).get({ ...options, query }),
         (data, response) => {
-          const result = v.safeParse(revisionSchema, data);
+          const estimates = query.includeEstimates === '1' && query.revisionId === undefined;
+          const result = v.safeParse(estimates ? estimatedRevisionSchema : revisionSchema, data);
           if (!result.success) return null;
           const revision = result.output;
           // Only the current publication's title read can advertise an original opening.
+          const opening = response?.headers.get('rezics-manuscript-opening');
           if (
             query.kind === 'publication' &&
             query.includeTitle === '1' &&
@@ -282,9 +299,9 @@ export function createHostedCatalogueApi(
             revision.catalogueId === id &&
             revision.kind === 'publication' &&
             revision.sourceRevisionId !== null &&
-            v.is(hostedId, response?.headers.get('rezics-manuscript-opening'))
+            v.is(hostedId, opening)
           )
-            return { ...revision, hasPublicOpening: true };
+            return { ...revision, hasPublicOpening: true, ...(estimates && { openingRevision: opening }) };
           return revision;
         },
       ),

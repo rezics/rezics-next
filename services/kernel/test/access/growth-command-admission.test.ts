@@ -187,8 +187,9 @@ for (const mode of ['generic', 'multi-action'] as const) {
             {
               partition: partitionOf(f.resource.route),
               deadline: context.deadline,
-              basis: { actorAccountId: f.actorId, clientId: actor.clientId, requestedBy: null },
-              receipt: { actorAccountId: f.actorId, kind: 'growth.admission', key, digest: Buffer.alloc(32) },
+              principal: { kind: 'account', id: f.actorId },
+              basis: { clientId: actor.clientId, requestedBy: null },
+              receipt: { kind: 'growth.admission', key, digest: Buffer.alloc(32) },
               authorization: resourceAuthorization({
                 access,
                 actor,

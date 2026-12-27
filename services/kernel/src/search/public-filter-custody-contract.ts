@@ -51,6 +51,7 @@ export type CustodyRetainedDefinition = Omit<CustodyDefinition<PublicCanonicalCa
 export type CustodyRegistration = Readonly<{ partition: number; id: string }>;
 export type CustodyExecution = Readonly<{
   id: string;
+  facetPopulation?: string;
   start: PrivacyReductionStart;
   ownRows: readonly Readonly<{
     original: string;
@@ -58,6 +59,17 @@ export type CustodyExecution = Readonly<{
     metadataKind?: 'collection' | 'review' | 'realm' | 'template';
   }>[];
 }>;
+export type AssetCloseStage =
+  | 'before'
+  | 'barrier'
+  | 'meter'
+  | 'inventory'
+  | 'transfer'
+  | 'delete'
+  | 'settlement'
+  | 'closed'
+  | 'source';
+export type AssetClose = Readonly<{ released(cost: CustodyCost): void; stage?: (stage: AssetCloseStage) => void }>;
 /** Durable bounded lease: the producer must release in finally, including failed native work. */
 export type CustodyUse = Readonly<{ observation: string; token: string }>;
 export type CustodyRankedPitGrant =
@@ -253,6 +265,17 @@ export interface PublicFilterCustody {
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<CustodyRetained | CustodyFailure>;
+  /** Preserve the Source observation and its property, with no readable hit segment. */
+  retainFacetPopulation(
+    request: Readonly<{
+      registration: CustodyRegistration;
+      covered: PrivacyReductionStart;
+      build: string;
+      property: string;
+      expiresAt: number;
+    }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<CustodyRetained | CustodyFailure>;
   /** Read the small source cursor/count frontier for one exact immutable build. */
   readPreparationFrontier(
     request: Readonly<{
@@ -317,6 +340,8 @@ export interface PublicFilterCustody {
       use: CustodyUse;
       afterOutputOrdinal: number;
       size: number;
+      /** Optional membership lookup within this same complete, bounded preparation. */
+      titleWorks?: readonly string[];
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<CustodyPreparationWindow | CustodyPreparationUnavailable | CustodyFailure>;
@@ -383,6 +408,7 @@ export interface PublicFilterCustody {
     release?: CustodyUse,
     retireBookSource?: true,
     committedFence?: true,
+    assetClose?: AssetClose,
   ): Promise<
     | Readonly<{ status: 'closed'; consumerWork: string | null; sourceRetired?: true; cost: CustodyCost }>
     | CustodyFailure

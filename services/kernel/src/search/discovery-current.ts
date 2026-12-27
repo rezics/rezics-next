@@ -59,7 +59,7 @@ import { projectMatchEvidence } from './match-evidence.ts';
 import type { CreditSearchWitness } from './credit-search.ts';
 import { creditMatchView, verifyCreditedHit } from './credit-hit.ts';
 import { createCurrentSourceReader } from './disclosure/current-source.ts';
-import { bookFilterPredicate } from './book-filter-predicate.ts';
+import { bookFilterPredicate, bookShelfFacet } from './book-filter-predicate.ts';
 import { predicateIdentity } from './current-predicate.ts';
 
 function unavailable(): never {
@@ -454,6 +454,7 @@ type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngin
   context: CurrentCandidateContext;
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'>;
   admitHomeRead: AdmitHomeRead;
+  titleSubjects?: Map<Candidate, IndexedSubject>;
 }>;
 
 export async function currentDiscoveryCandidates<Candidate extends DiscoveryCandidate | DiscoveryEngineHit>(
@@ -463,6 +464,7 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   release: FilterRelease,
   context: CurrentCandidateContext,
   disclosure: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'> = { checkHits, discloseOwnerHits },
+  titleSubjects?: Map<Candidate, IndexedSubject>,
 ): Promise<Map<Candidate, DiscoveryUnionHit>> {
   if (candidates.length > 200) unavailable();
   for (const candidate of candidates) {
@@ -493,7 +495,19 @@ export async function currentDiscoveryCandidates<Candidate extends DiscoveryCand
   const ownerResults = await Promise.allSettled(
     [readCurrentSubjects, readCurrentAccounts, readCurrentMetadata].map(async (read) => {
       const result = new Map<Candidate, DiscoveryUnionHit>();
-      await read({ registry, candidates, filter, release, context, disclosure, admitHomeRead }, result);
+      await read(
+        {
+          registry,
+          candidates,
+          filter,
+          release,
+          context,
+          disclosure,
+          admitHomeRead,
+          ...(titleSubjects && { titleSubjects }),
+        },
+        result,
+      );
       return result;
     }),
   );
@@ -639,6 +653,8 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     if (admitted.length) checks.push({ currentFilter: true, group: admitted });
     const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
     const hasNativeNegatives = semanticEntry?.hydrateCurrent !== undefined;
+    // Specialization drops the type clause. Recognize the exact shelf on the original tree.
+    const shelf = !context.textQuery && !context.conceptFilter ? bookShelfFacet(filter) : undefined;
     const page = context.initialBookTerms && hasNativeNegatives ? context.bookPage : undefined;
     const mayDeferUnproven =
       page &&
@@ -691,7 +707,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         relationProperties: currentRelationProperties(currentFilter, release),
         ...(context.currentBookTextBatch && { currentTextBatch: context.currentBookTextBatch }),
         ...(mayDeferUnproven && { includeUnprovenCandidates: true }),
-        ...(context.allowDefiniteRelationNonmatches && {
+        ...((context.allowDefiniteRelationNonmatches ||
+          (shelf &&
+            relationFacetProperty(release, shelf.property) &&
+            group.every(({ key }) => key.kind === 'schema:Book'))) && {
           allowDefiniteRelationNonmatches: true,
           candidateTermsDeadline: context.deadline,
         }),
@@ -974,6 +993,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         };
         admitDiscoveryHit(hit);
         passed.set(candidate, hit);
+        input.titleSubjects?.set(candidate, subject);
       }
       const installPreparedClose = opening?.retainCandidateClose;
       if (installPreparedClose && closeAnchors)

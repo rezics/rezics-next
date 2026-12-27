@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createShelfFinishedAscReader } from '../../src/library/shelf-page-finished-asc.ts';
 import type { ShelfQuery, ShelfSeek } from '../../src/library/shelf-contract.ts';
@@ -38,8 +39,8 @@ async function seed(count: number, group: number, query: ShelfQuery) {
   const filtered = group === 2;
   await db.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-    SELECT $1,$2,subject_id,CASE WHEN $5::boolean THEN 'dropped' WHEN n%2=0 THEN 'planned' ELSE 'completed' END,
+    (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
+    SELECT ${storedProfilePinSql},$1,$2,subject_id,CASE WHEN $5::boolean THEN 'dropped' WHEN n%2=0 THEN 'planned' ELSE 'completed' END,
       1,'2026-10-20T00:00:00.000001Z','2026-10-21T00:00:00.000002Z',$2,
       '2026-10-22T00:00:00.000003Z',CASE WHEN n%8<4 THEN NULL ELSE
         '2026-10-27'::timestamptz + (n/64)*interval '1 microsecond' END,

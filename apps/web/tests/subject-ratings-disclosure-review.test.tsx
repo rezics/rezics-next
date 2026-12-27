@@ -56,6 +56,8 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     statistics: [
       {
         source: 'vndb',
+        sourceRecordId: 'v4',
+        observation: { kind: 'unversioned', digest: 'ab'.repeat(32) },
         mean: 84,
         scale: { min: 1, max: 100 },
         count: 50,
@@ -132,6 +134,8 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       ])
         expect(imported.textContent).toContain(text);
       const rights = await openResourceDetails(imported, m.rating_source_details({}, options));
+      expect(rights.textContent).toContain(m.subject_classification_source_record({ record: 'v4' }, options));
+      expect(rights.querySelector('button code')?.textContent).toBe('ab'.repeat(32));
       expect(rights.textContent).toContain(m.rating_import_licence({ licence: data.statistics[0]!.licence! }, options));
       expect(rights.textContent).toContain(
         m.rating_import_attribution({ attribution: data.statistics[0]!.attribution! }, options),
@@ -144,7 +148,7 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       );
       const comparisons = disclosure('rating-comparisons', m.subject_ratings_comparisons({}, options));
       const more = comparisons.querySelector<HTMLButtonElement>('button')!;
-      expect(more.textContent).toBe(m.subject_ratings_more_comparisons({ count: number(1) }, options));
+      expect(more.textContent).toBe(m.subject_ratings_more_comparisons_one({ count: number(1) }, options));
       expect(host.querySelector('[data-slot="see-reviews"]')).toBeNull();
       expect(reads).toBe(0);
     }
@@ -192,6 +196,19 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     expect(recoveries.at(-1)).toBe('statistics');
     expect(host.querySelector('[data-slot="rating-distribution"]')).not.toBeNull();
 
+    await paint({
+      ...data,
+      figure: { ...data.figure, count: 1, state: 'insufficient_data', mean: null, score: null },
+      figures: [{ population: GLOBAL, count: 1, remaining: 4 }],
+      statistics: [{ ...data.statistics[0]!, count: 1 }],
+    });
+    const firstRating = host.querySelector('[data-slot="public-rating-figure"]')!;
+    expect(firstRating.querySelector('p')?.textContent).toBe('Global · 1 rating');
+    expect(firstRating.textContent).toContain('4 more ratings to show a score');
+    expect(host.querySelector('[data-slot="imported-score"]')?.textContent).toContain(
+      '1 rating · as of January 1, 2025',
+    );
+
     for (const [grain, count] of [
       ['work', 4],
       ['episode', 9],
@@ -205,7 +222,7 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       });
       expect(host.querySelector('[data-slot="rating-distribution"]')).toBeNull();
       expect(host.querySelector('[data-slot="rating-figures"]')?.textContent).toContain(
-        m.subject_ratings_remaining({ count: '1' }, english),
+        '1 more rating to show a score',
       );
     }
     await paint({ ...sources, figure: { kind: 'ready', value: { ...data.figure, state: 'updating', mean: null } } });

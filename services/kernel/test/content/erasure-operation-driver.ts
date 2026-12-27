@@ -1363,30 +1363,34 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
               valid,
             });
         } else {
-          await runCommand(resources.pool, { partition: partitionOf(route) }, async (tx, command) => {
-            await tx.query(
-              `INSERT INTO access.resource_grant
+          await runCommand(
+            resources.pool,
+            { maintenance: true, partition: partitionOf(route) },
+            async (tx, command) => {
+              await tx.query(
+                `INSERT INTO access.resource_grant
                  (route,resource_id,subject_id,subject_role,action,valid,transaction_id)
                VALUES ($1,$2,$2,'','account:read',tstzrange($3::timestamptz,NULL,'[)'),$4)`,
-              [route, accountId, authoritativeTimeValue(command.time), command.transactionId],
-            );
-            const valid = `[${authoritativeTimeValue(command.time)},)`;
-            return {
-              value: null,
-              events: [
-                {
-                  type: 'com.rezics.access.grant.create.v1',
-                  subject: accountId,
-                  data: {
-                    resource: { route, id: accountId },
-                    subject: { kind: 'account', id: accountId },
-                    actions: ['account:read'],
-                    valid,
+                [route, accountId, authoritativeTimeValue(command.time), command.transactionId],
+              );
+              const valid = `[${authoritativeTimeValue(command.time)},)`;
+              return {
+                value: null,
+                events: [
+                  {
+                    type: 'com.rezics.access.grant.create.v1',
+                    subject: accountId,
+                    data: {
+                      resource: { route, id: accountId },
+                      subject: { kind: 'account', id: accountId },
+                      actions: ['account:read'],
+                      valid,
+                    },
                   },
-                },
-              ],
-            };
-          });
+                ],
+              };
+            },
+          );
         }
         return;
       }
@@ -1429,8 +1433,8 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
                     partition: partitionOf(route),
                     deadline: Date.now() + 30_000,
                     authorization,
+                    principal: { kind: 'account', id: governor.accountId },
                     basis: {
-                      actorAccountId: governor.accountId,
                       clientId: governor.clientId,
                       requestedBy: governor.requestedBy,
                     },

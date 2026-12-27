@@ -8,7 +8,13 @@ import reportCreate from './report-create.sql';
 import reportResolve from './report-resolve.sql';
 import releaseRevoke from './release-revoke.sql';
 import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
-import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import type { Pool } from 'pg';
 import { jsonParameter } from '../database/json.ts';
@@ -58,8 +64,8 @@ function commandOptions(
     clock: config.clock,
     deadline,
     authorization,
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
-    receipt: { actorAccountId: actor.accountId, kind: operation, key, digest: requestDigest(operation, actor, input) },
+    ...principalCommandIdentity(actor),
+    receipt: { kind: operation, key, digest: requestDigest(operation, actor, input) },
   };
 }
 

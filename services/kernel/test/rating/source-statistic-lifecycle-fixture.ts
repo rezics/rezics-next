@@ -60,7 +60,7 @@ export async function createSourceStatisticLifecycleFixture(
     const kid = `source-statistic-${crypto.randomUUID()}`;
     const jwk = { ...(await exportJWK(keys.publicKey)), kid, alg: 'ES256' };
     const clientId = `source-statistic-lifecycle-${crypto.randomUUID()}`;
-    const issue = (requestedScopes: readonly string[]) =>
+    const issue = (requestedScopes: readonly string[], subjectId = accountId) =>
       new SignJWT({
         client_id: clientId,
         scope: requestedScopes.join(' '),
@@ -71,7 +71,7 @@ export async function createSourceStatisticLifecycleFixture(
         .setProtectedHeader({ alg: 'ES256', kid, typ: 'at+jwt' })
         .setIssuer(issuer)
         .setAudience(audience)
-        .setSubject(accountId)
+        .setSubject(subjectId)
         .setIssuedAt()
         .setExpirationTime('5m')
         .sign(keys.privateKey);

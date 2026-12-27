@@ -39,6 +39,12 @@ export const reviewQuestions = [
     id: '0193b700-0000-7000-8000-000000000073',
     label: 'Dans quelle mesure la traduction restitue-t-elle le rythme et la voix de chaque personnage ?',
   },
+  {
+    ...standardRatingQuestion,
+    id: '0193b700-0000-7000-8000-000000000074',
+    meaning: 'How much did you enjoy the writing style?',
+    scale: { min: 1, max: 5, displayStep: 1 },
+  },
 ] as const;
 const emptyPublicFigure: PublicFigure = {
   questionId: QUESTION,
@@ -63,7 +69,7 @@ export const ratingPopulationRealms = [
   { id: '01a1a000-0000-7000-8000-000000000052', name: 'Hearth and Skillet' },
   { id: '01a1a000-0000-7000-8000-000000000053', name: 'Weekend Readers' },
   { id: '01a1a000-0000-7000-8000-000000000054', name: 'Small Press Discussion' },
-  { id: '01a1a000-0000-7000-8000-000000000055', name: 'Archive Readers' },
+  { id: '01a1a000-0000-7000-8000-000000000055', name: 'Small Press Discussion' },
 ];
 
 const histogram = (entries: [number, number][]) => {
@@ -427,9 +433,11 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/rating-questions',
     story: ({ request }) => {
+      if (requestUrl(request).searchParams.has('realm')) return;
       const fixture = selectedFixture(request);
       if (
         fixture === ratingsFixtures['book-showcase-ratings'] ||
+        fixture === ratingsFixtures['subject-ratings-global'] ||
         fixture === ratingsFixtures['subject-ratings-below-threshold']
       )
         return { status: 200, ratingQuestions: [...reviewQuestions], next: null };

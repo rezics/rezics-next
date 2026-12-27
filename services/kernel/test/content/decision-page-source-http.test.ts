@@ -6,7 +6,11 @@ import source from '../../src/content/decision-page-source.sql';
 import postHeaders from '../../src/content/read-post-batch.sql';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { capturePointEvent, createNativePointFixture, type NativePointFixture } from './moderation-native-point-fixture.ts';
+import {
+  capturePointEvent,
+  createNativePointFixture,
+  type NativePointFixture,
+} from './moderation-native-point-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 let fixture: NativePointFixture;
@@ -286,7 +290,7 @@ test('a retained board decision has no affected author, notice or appeal deadlin
   const decisionId = newId(boardRoute);
   const readEvent = await capturePointEvent(pool, boardId);
   // Policy takedown is no longer mounted. Exercise the retained source and its projector directly.
-  await runCommand(pool, { partition: partitionOf(boardRoute) }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(boardRoute) }, async (tx, { transactionId }) => {
     await insertDecision.run(tx, {
       route: boardRoute,
       decision_id: decisionId,

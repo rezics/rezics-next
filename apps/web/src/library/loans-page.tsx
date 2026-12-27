@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { Link, useLocation } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from '../search/get-choice-field';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { Exposure } from '../kernel/exposure';
@@ -14,7 +14,15 @@ import { loansFilterCopy } from './loans-filter-copy';
 import { loanVoidCopy } from './loans-void-copy';
 import type { LoansOrigin } from './loan-intent';
 import { LoanControls } from './loan-controls';
-import { LoanFacts, LoanIdentity, LoanReferences, loanButton, loanQuiet, type LoanItem } from './loan-reading';
+import {
+  LoanFacts,
+  LoanIdentity,
+  LoanReferences,
+  loanPeers,
+  loanButton,
+  loanQuiet,
+  type LoanItem,
+} from './loan-reading';
 import { CalendarDayField } from './calendar-day-field';
 export type { LoansOrigin } from './loan-intent';
 
@@ -150,6 +158,7 @@ export function LoansPage({
     originating.isCurrent('copy.create');
   const firstSearch = loansFirstSearch(address);
   const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
+  const peers = loanPeers(page.items);
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
   const copyReturnSearch = {
     loanFilter: address.filter,
@@ -248,6 +257,7 @@ export function LoansPage({
                 ) : (
                   <LoanIdentity
                     item={item}
+                    peers={peers.get(item.loan.id)}
                     reviewed={selected?.item === item && selected.expanded && originating.isCurrent('copy.get')}
                     id={`${listId}-identity-${index}`}
                   />
@@ -358,17 +368,17 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
       {address.filter === 'history' ? <input type="hidden" name="filter" value="history" /> : null}
       <Field className="min-w-0">
         <FieldLabel htmlFor={`${id}-direction`}>{m.library_loans_direction()}</FieldLabel>
-        <NativeSelect
+        <GetChoiceField
           id={`${id}-direction`}
           name="direction"
           defaultValue={address.direction ?? ''}
           disabled={!current}
-          className="w-full"
-        >
-          <NativeSelectOption value="">{m.library_copy_filter_any()}</NativeSelectOption>
-          <NativeSelectOption value="borrowed">{m.library_loans_borrowed()}</NativeSelectOption>
-          <NativeSelectOption value="lent">{m.library_loans_lent()}</NativeSelectOption>
-        </NativeSelect>
+          items={[
+            { value: '', label: m.library_copy_filter_any() },
+            { value: 'borrowed', label: m.library_loans_borrowed() },
+            { value: 'lent', label: m.library_loans_lent() },
+          ]}
+        />
       </Field>
       {address.filter === 'open' ? (
         <CalendarDayField

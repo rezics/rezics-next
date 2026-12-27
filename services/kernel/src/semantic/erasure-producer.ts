@@ -9,7 +9,7 @@ import {
   type CommandCallback,
   type CommandResult,
   type CommandTransaction,
-  type LegacyCommandOptions,
+  type CommandOptions,
 } from '../command/command.ts';
 import { withReadTransaction } from './read.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -219,7 +219,7 @@ export async function recordSemanticSourceCommit(tx: CommandTransaction, transac
 /** Fence newly received copies under their own transaction, leaving inherited origins intact. */
 export async function runSemanticCopyCommand<T>(
   pool: Pool,
-  options: Pick<LegacyCommandOptions, 'partition' | 'clock'> & {
+  options: Pick<CommandOptions, 'partition' | 'clock'> & {
     clientId: string;
     roleSources?: readonly { subjectId: string; candidateId: string }[];
     claim?: { acquire: (tx: CommandTransaction, transactionId: string) => Promise<boolean>; replay: T };
@@ -227,8 +227,11 @@ export async function runSemanticCopyCommand<T>(
   body: (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => Promise<CommandResult<T>>,
 ) {
   const { clientId, roleSources, claim, ...command } = options;
-  const basis = { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId, requestedBy: null };
-  const commandOptions = { ...command, basis };
+  const commandOptions = {
+    ...command,
+    principal: { kind: 'account' as const, id: '00000000-0000-8000-8000-000000000001' },
+    basis: { clientId, requestedBy: null },
+  };
   const receive = async (
     tx: CommandTransaction,
     { transactionId }: { transactionId: string },

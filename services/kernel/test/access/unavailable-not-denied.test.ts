@@ -177,7 +177,8 @@ function application(fault: Fault, requestDeadlineMs = 5000, preparationDelayMs 
             partition: 0,
             deadline: job.deadline,
             authorization,
-            basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+            principal: { kind: 'account', id: actor.accountId },
+            basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
           },
           async () => {
             executed++;

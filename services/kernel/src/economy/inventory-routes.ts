@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -69,7 +69,6 @@ function failures() {
     400: problemSchema('invalid_request', 'invalid_cursor'),
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-    429: problemSchema('rate_limited'),
     503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
   };
 }
@@ -125,7 +124,7 @@ export function inventoryItemRoutes(app: ReturnType<typeof createApp>, deps: Dep
         200: t.Object({ items: t.Array(item, { maxItems: WALLET_BALANCE_PAGE_LIMIT }), next }, closed),
         ...failures(),
       },
-      detail: detail('inventory.items'),
+      detail: { ...detail('inventory.items'), 'x-requires-mount': 'inventory-items' },
     },
     async (ctx) => {
       ctx.set.headers['cache-control'] = 'private, no-store';

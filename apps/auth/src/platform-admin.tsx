@@ -1,3 +1,6 @@
+import { AuthIdentifier } from './auth-identifier';
+import { AccountIdentifier } from './private-account';
+import { AdminActivityList } from './platform-admin-activity';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, Fingerprint, History, Search, ShieldCheck } from 'lucide-react';
@@ -153,7 +156,7 @@ export function PlatformAdminPage() {
                 <ShieldCheck size={16} aria-hidden="true" />
                 {m.auth_admin_until({ time: new Date(view.expiresAt).toLocaleTimeString(locale) })}
               </p>
-              <code dir="ltr">{view.viewerId}</code>
+              <AccountIdentifier accountId={view.viewerId} />
             </AuthNotice>
             <AdminWorkspace key={view.viewerId} session={view} leave={setView} />
           </>
@@ -364,7 +367,7 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
               ) : status === 'stale' ? (
                 <>
                   <p>{m.auth_admin_stale()}</p>
-                  <code dir="ltr">{identity}</code>
+                  <AccountIdentifier accountId={identity} />
                 </>
               ) : (
                 m.auth_admin_identity()
@@ -374,7 +377,7 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
           {receipt && (
             <AuthNotice role="status">
               <p>{m.auth_admin_saved()}</p>
-              <code dir="ltr">{receipt}</code>
+              <AuthIdentifier value={receipt} label={m.auth_admin_saved()} />
             </AuthNotice>
           )}
           {pending && <p role="status">{m.auth_inventory_loading()}</p>}
@@ -390,10 +393,10 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
                   >
                     {account.handle ? <bdi>@{account.handle}</bdi> : kinds[account.kind]}
                   </h2>
-                  <code id="admin-target" dir="ltr">
-                    {account.accountId}
-                  </code>
-                  <p>
+                  {(!account.handle || review) && (
+                    <AccountIdentifier accountId={account.accountId} peers={[viewerId]} />
+                  )}
+                  <p id="admin-target">
                     {account.handle && <>{kinds[account.kind]} · </>}
                     {states[account.state]}
                     {account.fenced && <> · {m.auth_admin_fenced()}</>}
@@ -541,12 +544,10 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
         <AuthTaskSection>
           <h2 ref={activityHeading} className={authFocusClass} tabIndex={-1}>
             {target ? m.auth_admin_account_log() : m.auth_admin_all()}
-            {target && account?.handle && <bdi> · @{account.handle}</bdi>}
+            {target && target === account?.accountId && account.handle && <bdi> · @{account.handle}</bdi>}
           </h2>
-          {target && (
-            <code className="text-sm" dir="ltr">
-              {target}
-            </code>
+          {target && (!account?.handle || account.accountId !== target) && (
+            <AccountIdentifier accountId={target} peers={[viewerId]} />
           )}
           <AuthActions>
             <Button variant="outline" disabled={pending} onClick={back}>
@@ -556,30 +557,14 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
           </AuthActions>
           {pending && <p role="status">{m.auth_inventory_loading()}</p>}
           {!activity.items.length && <p role="status">{m.auth_admin_empty()}</p>}
-          <ol className="platform-admin-rows text-sm">
-            {activity.items.map((item, index) => (
-              <li key={index}>
-                <time dateTime={item.at} className="text-muted-foreground">
-                  {new Date(item.at).toLocaleString(locale)}
-                </time>
-                <p className="font-medium">
-                  <bdi>
-                    {item.action} · {item.result}
-                  </bdi>
-                </p>
-                <code dir="ltr">
-                  {item.actorId}
-                  <br />→ {item.targetId}
-                </code>
-                {item.permissions.length > 0 && (
-                  <code dir="ltr">
-                    {item.permissions.join(', ')}
-                    {item.omitted > 0 && ` +${item.omitted}`}
-                  </code>
-                )}
-              </li>
-            ))}
-          </ol>
+          <AdminActivityList
+            key={activity.next}
+            items={activity.items}
+            viewerId={viewerId}
+            account={account}
+            productNames={productNames}
+            locale={locale}
+          />
           {activity.items.length > 4 && (
             <AuthActions>
               <Button variant="outline" disabled={pending} onClick={back}>

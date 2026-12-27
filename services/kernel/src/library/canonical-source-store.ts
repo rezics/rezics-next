@@ -1,5 +1,6 @@
 import publication from './logical-everything-publication.sql';
-import { nativeSourceFence } from './native-source-fence.ts';
+import { registrationHandoff, type RegistrationAdvance } from './canonical-source-registration.ts';
+import { nativeSourceFence, accountSourceIdentity } from './native-source-fence.ts';
 export { nativeSourceFence } from './native-source-fence.ts';
 /** Derived native access paths. References and ready pointers never grant membership or Access. */
 import type { Pool } from 'pg';
@@ -131,6 +132,7 @@ export interface CanonicalGroupProgress {
 }
 
 export type CanonicalNotReady = {
+  readonly registration?: RegistrationAdvance;
   readonly state: 'not_ready';
   readonly reason: 'source' | 'identity' | 'unbuilt' | 'incomplete' | 'registration_pending' | 'stale' | 'allowance';
   readonly work: CanonicalWork;
@@ -258,17 +260,11 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 export function nativeSourceIdentity(metadata: NativeCollectionMetadata): NativeSourceIdentity {
   if (!metadata.curatorAccountId || (metadata.authority !== 'curated' && metadata.authority !== 'private_builtin'))
     throw new ProblemError('dependency_unavailable');
-  return {
-    route: metadata.route,
-    collectionId: metadata.collectionId,
-    accountId: metadata.curatorAccountId,
-    incarnation: metadata.incarnation,
-    generation: metadata.sourceGeneration,
-    scope: metadata.authority,
-    ownerEpoch: metadata.stamp.epoch,
-    receivingEpoch: metadata.stamp.epoch.toString(),
-    effectKey: `collection-source:${nativeSourceFence(metadata)}`,
-  };
+  return accountSourceIdentity({
+    ...metadata,
+    authority: metadata.authority,
+    curatorAccountId: metadata.curatorAccountId,
+  });
 }
 /** Original native command only. Uses its SAME pool/transaction and existing Source identity storage. */
 export async function initializeCanonicalCollectionSource(
@@ -465,7 +461,11 @@ async function observe(pool: Pool, input: CanonicalCall, l: CollectionSourceLedg
   return { metadata, basis: observedBasis(metadata, observation), capture: observation };
 }
 
-function observedBasis(
+export function canonicalObservationDigest(captureId: string, revision: string) {
+  return hash([captureId, revision]);
+}
+
+export function observedBasis(
   metadata: NativeCollectionMetadata,
   observation: LibrarySemanticScopeObservation,
 ): CanonicalBasis {
@@ -477,7 +477,9 @@ function observedBasis(
         : { kind: 'curated' };
   if (metadata.authority === 'private_builtin' && !metadata.curatorAccountId)
     throw new ProblemError('dependency_unavailable');
-  const identity = { digest: hash([observation.captureId, observation.committedRevision.toString()]) };
+  const identity = {
+    digest: canonicalObservationDigest(observation.captureId, observation.committedRevision.toString()),
+  };
   const components = {
     incarnation: metadata.incarnation,
     authority,
@@ -1160,6 +1162,7 @@ export async function advanceCanonicalSourceCapture(
   pool: Pool,
   input: CanonicalCall,
   continueRegistration = false,
+  previous?: RegistrationAdvance,
 ): Promise<CanonicalAuthorityRead> {
   input = bindSemanticObservations(input);
   const l = ledger(input);
@@ -1293,28 +1296,38 @@ export async function advanceCanonicalSourceCapture(
       ]),
     );
     const observations = semanticObservations(input);
-    const registered = await observations.canonical.registerScope(pool, {
-      key: scopeKey(row.identity),
-      ...(predecessor?.frontier
-        ? {
-            replaces: {
-              key: scopeKey(predecessor.identity),
-              captureId: predecessor.capture,
-            },
-          }
-        : {}),
-      deadline: input.deadline,
-      capture: { kind: 'library', capture: completed.capture, frontier: row.frontier, allowance: l.allowance() },
+    const key = scopeKey(row.identity);
+    const frontier = row.frontier;
+    const { registered } = await l.run(async (allowance) => {
+      const registered = await observations.canonical.registerScope(pool, {
+        key,
+        ...(predecessor?.frontier
+          ? {
+              replaces: {
+                key: scopeKey(predecessor.identity),
+                captureId: predecessor.capture,
+              },
+            }
+          : {}),
+        deadline: input.deadline,
+        capture: { kind: 'library', capture: completed.capture, frontier, allowance },
+      });
+      return { registered, work: semanticObservationReceipt(registered.work, allowance.reservationId) };
     });
-    takeScopeWork(l, registered.work);
     if (registered.status === 'pending') {
-      const progress = registered.progressTransaction;
-      if (continueRegistration && metadata.createdAt === null && progress) {
+      const { step, successor } = registrationHandoff(
+        fence,
+        registered.progressTransaction,
+        continueRegistration,
+        previous,
+      );
+      if (step) return { ...notReady(l, 'registration_pending'), registration: step };
+      if (successor && (metadata.createdAt === null || metadata.authority === 'curated')) {
         await mutate(pool, input, l, metadata, (tx) =>
           enqueueIntent(tx, {
             queue: 'maintenance',
             workflowName: CANONICAL_SOURCE_WORKFLOW,
-            workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:registration:${progress}`,
+            workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:registration:${successor}`,
             input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
           }),
         );

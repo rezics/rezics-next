@@ -30,7 +30,7 @@ import { parentCreationAuthorization } from '../../src/access/parent-creation.ts
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { principalCommandIdentity, runCommand, authoritativeTimeValue } from '../../src/command/command.ts';
 import { ProblemError } from '../../src/http/problem.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import type { Access } from '../../src/request/access.ts';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -11,7 +11,7 @@ WITH selected AS MATERIALIZED (
     AND s.custody_id = h.original_custody_id
   WHERE h.route = :route::integer AND h.owner_account_id = :owner_account_id::uuid
     AND h.collection_id = :collection_id::uuid AND h.episode_id = :episode_id::uuid
-    AND h.state = 'live' AND s.result IS NULL
+    AND h.mode = 'queued' AND h.state = 'live' AND s.result IS NULL
     AND s.selected_tuple->>'version' = h.progress_version::text
     AND s.selected_tuple->>'basis' = h.canonical_basis
     AND s.selected_tuple->>'digest' = encode(h.basis_digest, 'hex')

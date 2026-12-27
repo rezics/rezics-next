@@ -1,3 +1,12 @@
+import { currentList } from '../current-list';
+import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import { sessionQuery } from '../../../session/query';
+import {
+  collectionCreationFixture,
+  draftReader,
+  replacementReader,
+  refusedCreates,
+} from './collection-creation-fixture';
 import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
 import { likeVisit } from '../../support/like-visit';
 import book from '../../../kernel/recorded/subject-page.json';
@@ -66,15 +75,18 @@ function pinButtonName(target: string) {
   return m.library_pin_actions() + ' · ' + target;
 }
 
+async function pinMenu(trigger: HTMLElement) {
+  const sheet = phoneLibrary() || window.matchMedia('(pointer: coarse)').matches;
+  const menu = await within(trigger.ownerDocument.body).findByRole(sheet ? 'dialog' : 'menu', {
+    name: sheet ? m.library_pin_actions() : trigger.getAttribute('aria-label')!,
+  });
+  return { menu, sheet };
+}
+
 async function choosePinAction(row: HTMLElement, label: string, target?: string) {
-  await userEvent.click(
-    within(row).getByRole('button', { name: target ? pinButtonName(target) : m.library_pin_actions() }),
-  );
-  const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
-  const menu = await within(document.body).findByRole(
-    sheet ? 'dialog' : 'menu',
-    sheet ? { name: target ?? m.library_pin_actions() } : undefined,
-  );
+  const trigger = within(row).getByRole('button', { name: target ? pinButtonName(target) : m.library_pin_actions() });
+  await userEvent.click(trigger);
+  const { menu, sheet } = await pinMenu(trigger);
   await userEvent.click(await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name: label }));
 }
 
@@ -236,19 +248,24 @@ export const LaterTitleMatch: Story = {
   },
 };
 
+async function findReadingGroups(context: { canvasElement: HTMLElement }) {
+  await collectionsReady(context);
+  const canvas = within(context.canvasElement);
+  await userEvent.type(
+    await canvas.findByRole('searchbox', { name: m.library_collections_search() }),
+    'Books I{Enter}',
+  );
+  await canvas.findByText(m.library_collections_matches({ title: 'Books I', count: 3 }));
+  return canvas;
+}
+
 // Two same-name Collections preview the same Subject. Return must not depend on either title.
 export const ReturnToMatchingPreview: Story = {
   tags: ['!dev', 'interaction'],
   render: readingArchive,
   play: async (context) => {
-    await collectionsReady(context);
-    const canvas = within(context.canvasElement);
-    await userEvent.type(
-      await canvas.findByRole('searchbox', { name: m.library_collections_search() }),
-      'Books I{Enter}',
-    );
+    const canvas = await findReadingGroups(context);
     const club = 'Books I come back to · Harbour book club discussions.';
-    await canvas.findByRole('button', { name: pinButtonName(club) });
     await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
     await userEvent.click(
       await within(context.canvasElement.ownerDocument.body).findByRole('option', {
@@ -570,20 +587,37 @@ export const CollectionsNoPins: Story = {
 
 export const PinAndUnpin: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => render('one', pagePaths['library-collections'], { pinCount: 0, builtins: 'none', collectionCount: 1 }),
+  render: readingArchive,
   play: async (context) => {
-    await collectionsReady(context);
-    const main = within(context.canvasElement).getByRole('main');
-    const card = collectionCard(main, 'To read this winter');
-    await choosePinAction(card, m.library_pin_pin(), 'To read this winter');
+    const canvas = await findReadingGroups(context);
+    const main = canvas.getByRole('main');
+    const title = 'Books I come back to';
+    const note = 'Bedtime stories for my nephews.';
+    const detail = m.library_visibility_private() + ' · ' + note;
+    const target = title + ' · ' + detail;
+    const link = within(
+      main.querySelector<HTMLElement>('[data-collections-list-region]')!,
+    ).getByRole<HTMLAnchorElement>('link', { name: title + ' · ' + note });
+    const destination = link.pathname;
+    await choosePinAction(link.closest<HTMLElement>('[data-collection-row]')!, m.library_pin_pin(), target);
+    await waitFor(() => expect(main.querySelector('[data-library-pin-manager] summary')).toBeVisible());
     await openPinManager(context.canvasElement);
-    await expect(main.querySelector('[data-library-pin-manager] summary')).toBeVisible();
-    const manager = main.querySelector<HTMLElement>('[data-library-pin-manager]');
-    if (!manager) throw new globalThis.Error('Missing pin manager');
-    const pin = within(manager).getByText('To read this winter').closest('li');
-    if (!pin) throw new globalThis.Error('The pinned Collection has no list row.');
-    await choosePinAction(pin, m.library_pin_unpin(), 'To read this winter');
-    await expect(main.querySelector('[data-library-pin-manager] details')).toBeNull();
+    const manager = main.querySelector<HTMLElement>('[data-library-pin-manager]')!;
+    const pinned = within(manager).getByRole<HTMLAnchorElement>('link', { name: target });
+    await expect(pinned.pathname).toBe(destination);
+    await expect(within(manager).getByText(detail)).toBeVisible();
+    const trigger = within(manager).getByRole('button', { name: pinButtonName(target) });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const { menu, sheet } = await pinMenu(trigger);
+    if (sheet) {
+      await expect(within(menu).getByText(title)).toBeVisible();
+      await expect(within(menu).getByText(detail)).toBeVisible();
+    }
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await choosePinAction(manager, m.library_pin_unpin(), target);
+    await waitFor(() => expect(main.querySelector('[data-library-pin-manager] details')).toBeNull());
   },
 };
 
@@ -672,6 +706,121 @@ async function creationReady(context: { canvasElement: HTMLElement }) {
   await expect(title).toBeVisible();
   return { view, title };
 }
+
+function createVisit(unavailable = false) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={draftReader}
+      path="/collections/new"
+      credentialMode="session"
+      prepareFixture={() => collectionCreationFixture(unavailable)}
+      onReady={captureCreationVisit}
+    />
+  );
+}
+
+export const CreateDenied: Story = {
+  name: 'Reader without permission to create',
+  parameters: { admitted: ['personal_library'] },
+  render: () => createVisit(),
+};
+
+export const CreateUnavailable: Story = {
+  name: 'Reader can retry the permission check',
+  render: () => createVisit(true),
+};
+
+const readingTitle =
+  'Winter reading by the sea — islands, lighthouses and long journeys home in novels from Scotland, Japan and the Caribbean';
+const readingDescription = [
+  'For our Sunday reading group, start with To the Lighthouse and The Sound of Waves. Bring both translations of the island chapter and mark where each narrator first mentions the weather.',
+  'For the last meeting, read Wide Sargasso Sea again. Compare the places Antoinette remembers with the ones other people describe for her. Which details would change if the story began at sea?',
+  'Keep this list private until we have agreed on the final selection and checked which editions everyone can borrow.',
+].join('\n\n');
+
+async function preparePrivateDraft(context: { canvasElement: HTMLElement }) {
+  const { view, title } = await creationReady(context);
+  const description = view.getByRole('textbox', { name: m.library_collection_description() });
+  const visibility = view.getByRole('radio', { name: new RegExp(m.library_visibility_private()) });
+  await userEvent.click(title);
+  await userEvent.paste(readingTitle);
+  await userEvent.click(visibility);
+  await userEvent.click(description);
+  await userEvent.paste(readingDescription);
+  await expect(visibility).toBeChecked();
+  return { view, title, description, visibility };
+}
+
+export const CreatePrivateDraft: Story = {
+  name: 'Prepare a private reading list',
+  render: () => createVisit(),
+  play: async (context) => {
+    const { view } = await preparePrivateDraft(context);
+    await userEvent.tab();
+    await expect(view.getByRole('button', { name: m.library_collection_create() })).toBeEnabled();
+    await expect(view.getByText(readingTitle)).toBeVisible();
+  },
+};
+
+async function reviewRefusal(context: { canvasElement: HTMLElement }) {
+  const fields = await preparePrivateDraft(context);
+  const { view, title, description, visibility } = fields;
+  const submit = view.getByRole('button', { name: m.library_collection_create() });
+  await userEvent.click(submit);
+  const alert = await view.findByRole('alert');
+  await expect(alert).toHaveTextContent(m.library_collection_create_refused());
+  await expect(alert).toHaveFocus();
+  await expect(refusedCreates).toMatchObject([
+    { reader: draftReader, body: { title: readingTitle, description: readingDescription, visibility: 'private' } },
+  ]);
+  await expect(title).toHaveValue(readingTitle);
+  await expect(description).toHaveValue(readingDescription);
+  await expect(visibility).toBeChecked();
+  await expect(title).toBeEnabled();
+  await expect(description).toBeEnabled();
+  await expect(submit).toBeEnabled();
+  return fields;
+}
+
+export const CreateRefused: Story = {
+  ...CreatePrivateDraft,
+  name: 'Review a private draft after creation is refused',
+  play: async (context) => {
+    await reviewRefusal(context);
+  },
+};
+
+export const ReplaceDraftReader: Story = {
+  ...CreatePrivateDraft,
+  tags: ['!dev', 'interaction'],
+  name: 'Another reader starts with an empty form',
+  play: async (context) => {
+    const { title, description } = await reviewRefusal(context);
+    await userEvent.type(title, ' — January');
+    await expect(title).toHaveValue(readingTitle + ' — January');
+
+    // Re-read the session in the same mounted route. A fresh preview would discard the draft by itself.
+    const { queryClient, router } = creationVisit;
+    const url = router.state.location.publicHref;
+    setStoryRequestContext({ visitor: 'Signed In', accountId: replacementReader, url });
+    const session = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    await expect(session.subject).toBe(replacementReader);
+    await waitFor(() => expect(title).not.toBeInTheDocument());
+    await expect(description).not.toBeInTheDocument();
+    const fresh = await creationReady(context);
+    await expect(fresh.title).toHaveValue('');
+    await expect(fresh.view.getByRole('textbox', { name: m.library_collection_description() })).toHaveValue('');
+    await expect(fresh.view.queryByRole('alert')).toBeNull();
+    await expect(fresh.view.queryByText(readingTitle, { exact: false })).toBeNull();
+    const submit = fresh.view.getByRole('button', { name: m.library_collection_create() });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await userEvent.click(submit);
+    await expect(fresh.title).toBeInvalid();
+    await expect(fresh.title).toHaveFocus();
+    await expect(refusedCreates).toHaveLength(1);
+  },
+};
 
 export const CreateValid: Story = {
   tags: ['!dev', 'interaction'],
@@ -782,6 +931,41 @@ export const CollectionsAndPinsUnavailable: Story = {
       1,
     );
     await expect(main.getByRole('button', { name: m.library_collections_retry() })).toBeVisible();
+  },
+};
+
+const collections = currentList('mine-collections-current-viewer');
+function prepareLists() {
+  setCollectionStoryMode('many');
+  setLibraryNavigationStoryState({ collectionCount: 3 });
+  return () => setLibraryNavigationStoryState({});
+}
+
+export const ListRefused: Story = {
+  name: 'Member cannot read their collections',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library/collections"
+      onReady={collections.onReady}
+      prepareFixture={prepareLists}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const main = await canvas.findByRole('main');
+    const view = within(main);
+    const first = await view.findByRole('heading', { level: 2, name: collectionsRecording.collections[0]!.title });
+    setLibraryNavigationStoryState({ collectionCount: 3, collectionsDenied: true });
+    await collections.reread();
+    await expect(await view.findByText(m.library_collections_denied())).toBeVisible();
+    await expect(first).not.toBeInTheDocument();
+    await expect(main.querySelector('[data-collection-row], [data-collection-preview]')).toBeNull();
+    await expect(view.queryByRole('button', { name: m.library_collections_retry() })).toBeNull();
+    await expect(view.getByRole('link', { name: m.library_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library`,
+    );
   },
 };
 

@@ -32,19 +32,19 @@ The official SDK transport remains restricted to `packages/client/src/kernel`, w
 keep their separate limits. Capture reports the actual count, total bytes and largest member. Paths, private regular
 inodes, symlink refusal, source binding and digests remain required independently of these size budgets.
 
-Declaration entry points name recursive query results through their owning compiler's return type, so publication
-does not expand an inferred cyclic structure. Publisher failure leaves dependent workspace typing pending; missing
-generated declarations are repaired through this publisher rather than handwritten consumer contracts.
-An incomplete emitted import closure reports its importing declaration and specifier before publication, so a
-missing compiler output is distinguishable from a misplaced relative import. The public Client entry imports
-`kernel/zones/subjects`; the producer exports `SubjectRoutes` from `semantic/http/subjects.ts` and re-exports it
-from `semantic/http/definitions.ts` so declaration ownership stays with that emitter.
+[Client emission](client.ts) keeps the compiler's raw declarations in the checkout cache.
+[Projection](client-projection.ts) visits every operation in the mounted document, including AIP verbs.
+It reads request fields and successful response types from Eden, pairs each numeric error status with the
+operation's published problem codes and resolves extension types from their owning response. Named data
+types are followed by symbol. Add further public type exports in [models.ts](../../../packages/client/src/models.ts).
+Generation rejects missing mounts, models or extensions, paths outside the model tree and external imports
+absent from the client's dependencies. SQL, database clients, workflow engines and service packages stay
+outside the installed client. A source module can contain a data type and a database function
+without publishing the function. Keep portable model definitions as type aliases.
 
-Decision: `CLIENT_RUNTIME_ENTRIES` copies the Realm question-management and caption-history schema closure as
-installed package source, byte for byte, beside the generated declarations. Only `elysia` may be imported from
-outside that closure. Web receiving uses those published schemas and the mounted callable response types.
-Installed declaration SQL specifiers are rewritten to `.sql.d.ts` so a consumer content mapper cannot follow them
-into Kernel SQL sources.
+The runtime entries are separate. `CLIENT_RUNTIME_ENTRIES` copies each listed schema or validator and
+its local imports byte for byte. The installed client provides `elysia`, `typebox` and `typebox/value` for
+this closure. Web uses the published schemas and the mounted callable response types.
 
 Prepare changed SQL files by importing them through the public `reylo/register` loader in a child process. This writes the same `reylo/.cache/queries` entries that TypeScript and the runtime read. The `generate` command runs output generators and cannot populate this cache on its own.
 
@@ -64,7 +64,7 @@ When `REZICS_CHECK_PHASES` is set, stderr also records source HEAD, argv, concur
 
 Observation: the preceding labelled-volume Kernel typecheck on host a recorded 334s command, 324s compiler, 4.6s slot wait, 1.8s rsync, IO full 34% at start, and pre-existing compiler errors. That is an a-host command whose admitted time is mostly the broad compiler bucket; a failed compiler cannot establish a successful full typecheck and does not identify the 10–25 minute host-b symptom. Required-check ledger Kernel typechecks (`bun run --cwd services/kernel typecheck`) on 2026-11-04 used revision `7a651ea717c21e8c659dc7f447d371e556a973d4`, ledger host `remote`, compiler exit 2, command 269–591s and wrapper 330–1375s, with slot wait 4.4–512s. A passing Kernel typecheck on 2026-11-02 (revision `5be89aeae377487d93986e05d0f074321dd149b4`) had command 223s and wrapper 1591s at slot wait 4.6s, so wrapper wall time is not compiler duration. The [compiler placement contract](../../../docs/development/compiler-check-placement.md) records a host-b Kernel typecheck of 362s that returned 0, without nested compiler markers or slice memory/IO.
 
-Cache-aware admission (`3afee00d49` / `b1841e43808feae3d6f1c1f8617bc8ffdde2512f`) is on current dev and is not an ancestor of `main`. `main`'s `scripts/remote-check.ts` blob is `7d324057c430665feaf0c05d75ab1137c4cbe00b`; this tree's blob is `adf74d4a2321dd56bcea95279339f42dfd3c33f4`. Source integration is not live producer identity. Reclaim-stopgap state on the hosts is unobserved. Nested compiler markers exist so a later like-class b-host receipt can separate client emit, type checking, construct and OpenAPI without timing assertions. File-cache pressure remains a correlation until that receipt exists. Supermanager handoff: publish the live remote-check producer and confirm or remove the reclaim stopgap; do not treat this outcome as that deployment.
+Cache-aware admission (`3afee00d49` / `b1841e43808feae3d6f1c1f8617bc8ffdde2512f`) is on current dev and is not an ancestor of `main`. `main`'s `scripts/remote-check.ts` blob is `7d324057c430665feaf0c05d75ab1137c4cbe00b`; this tree's blob is `adf74d4a2321dd56bcea95279339f42dfd3c33f4`. Source integration is not live producer identity. Reclaim-stopgap state on the hosts is unobserved. Nested compiler markers exist so a later like-class b-host receipt can separate client emit, type checking, construct and OpenAPI without timing assertions. File-cache pressure remains a correlation until that receipt exists. The host owner must confirm the deployed producer and any temporary reclaim settings separately.
 
 ## Check quality and tests
 
@@ -86,7 +86,7 @@ Decision: One Kernel check and its permitted rerun report every reached product 
 
 ## Reylo native engine
 
-Use Reylo 0.12.0 with its optional platform engine installed; the removed per-database engine packages are unnecessary.
+Use Reylo 0.13.0 with its optional platform engine installed; the removed per-database engine packages are unnecessary.
 The lockfile and Reylo's native engine launcher participate in SQL-analysis cache identity.
 
 Pass a pg pool or client directly to `.run()`. In a command, use `transactionQueries` to lend the query and
@@ -168,7 +168,7 @@ encoded source metadata; detached SQL declarations reserve a 512-byte comment en
 therefore consume less than its conservative declaration. Keep inferred cardinalities and nullability at call sites.
 The statement-byte regression test pins the envelope against all Kernel SQL paths and the actual Reylo transport.
 
-Compatibility follows the [0.12.0 release notes](https://github.com/reylosql/reylo/releases/tag/v0.12.0).
+Compatibility follows the [0.13.0 release notes](https://github.com/reylosql/reylo/releases/tag/v0.13.0).
 Decision: use one focused Kernel regression file for SQL transport byte bounds and the migrated server import graph;
 include a PostgreSQL round trip for JSON wire normalization and parameter subscripts; reuse workspace typechecks for inferred result contracts. Run it with
 `bun run --cwd services/kernel check test/scripts/reylo-compatibility.test.ts`.

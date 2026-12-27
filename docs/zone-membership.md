@@ -5,8 +5,8 @@ Decision: Zone membership constructs its request work ledger through the Zone co
 [Filtered lists](filtered-lists.md) is the shared authority for complete indexed observations, current disclosure,
 admitted direct/prepared plans, freshness, useful pages, canonical identity and cost. This document owns Zone
 composition obligations. [Zones](zones.md) owns resources, transport and lifecycle; Collections remain owned by
-[Library and Collections](library-and-collections.md), [Dynamic Collections](dynamic-collections.md) and their
-[source contract](collection-source.md). A Zone grants no rights in its sources and is no second personal library.
+[Library and Collections](library/README.md), [Dynamic Collections](library/dynamic-collections.md) and their
+[source contract](library/collection-source.md). A Zone grants no rights in its sources and is no second personal library.
 
 ## Observable membership
 
@@ -132,12 +132,11 @@ One page-work read reserves one statement/point/row and 1,049,600 bytes; a progr
 
 Durable preparation remains ≤1,000 input keys and result writes, one frontier write, eight points per input, 64+16×input rows, 16 statements per backend, four engine searches, one connection per backend and 4 MiB response; GET still retains the 256 structural-key cap. Query privacy work is at most two statements and 64+2×(behind+changed homes) rows within the page, with no hidden 4,096-head sweep. Summary batches are at most 256 IDs. Keep ≤1 MiB per preparation slot and 32 slots per Zone/viewer. Default cursors remain ≤4,096 characters, eight keys, 256 bytes per key and 2,048 aggregate key bytes. Owner preparation separately keeps 32 live requests per owner with 24-hour idle expiry; public outputs keep one current and one building generation. These quotas compose, they do not replace each other.
 
-Search provides an ordered Scope implementation through scope-source.ts and scope-ordered-native.ts. orderedPrefix restores or captures a complete retained observation, checks privacy-reduction coverage and currentness, reads bounded ordered rows, verifies native hits and revalidates before return. Collection input also requires complete bounded population and current membership. Missing complete population, privacy acknowledgement, source currentness or affordable work still returns readiness; implementation presence is not proof for every native case. Commerce must provide current curated, built-in, published and frozen source plans. Structural UUID work keeps the aggregate 256 raw-key cap. Name/count bounds are in [Filtered lists](filtered-lists.md#cost); other native batch, string, byte and cursor limits remain independent. See the [callable runtime inventory](../services/kernel/src/zones/README.md).
+Search provides an ordered Scope implementation through scope-source.ts and scope-ordered-native.ts. orderedPrefix restores or captures a complete retained observation, checks privacy-reduction coverage and currentness, reads bounded ordered rows, verifies native hits and revalidates before return. Collection input also requires complete bounded population and current membership. Missing complete population, privacy acknowledgement, source currentness or affordable work still returns readiness; implementation presence is not proof for every native case. Commerce must provide current curated, built-in, published and frozen source plans. Structural UUID work keeps the aggregate 256 raw-key cap. Name/count bounds are in [Filtered lists](search/filtered-list-cost.md#cost); other native batch, string, byte and cursor limits remain independent. See the [callable runtime inventory](../services/kernel/src/zones/README.md).
 
-The [integration audit](research/semantic-integration-audit-zone-composition.md) establishes the resource substrate,
-not membership/page/default execution or Zone withholding/purge/account/scheduler completion. Typed schemas,
-immutable release loading, pure cursor capacity and helper setup prove only their own boundaries. Preserve
-original resource/membership/lifecycle assertions and real native persona/API/default/growth requirements.
+Verify membership, real pages and the default execution path independently. Zone withholding,
+purge, account cleanup and scheduler completion each need their own native outcome. Exercise
+personas, API results and growth with real resource and membership changes.
 
 The [shared acceptance matrix](filtered-lists.md#shared-acceptance-matrix) requires harem light novels, Book
 wordCount > 1,000,000 (exact threshold/absent excluded) and combined, across public Zones/Collections and own library without
@@ -159,7 +158,7 @@ core/graph/history/command/lifecycle acceptance remains required. Old proof repo
 - Bound: derive per plan in candidates/keys, native points, examined/removed rows, buffers, statements/connections,
   bytes, engine work and output slots, then admit the whole common page within 16 distinct reads and 128 TOTAL
   output slots. Each page/step supplies the INTERNAL cost object plus separate shared harness captures in
-  [Filtered lists](filtered-lists.md#cost). No executable counter ABI is invented here. A LIMIT or small response
+  [Filtered lists](search/filtered-list-cost.md#cost). No executable counter ABI is invented here. A LIMIT or small response
   does not bound engine work; sixteen independently maximal budgets do not prove aggregate admission.
 - Growth check: real native/API first/deep/sparse pages at three geometric scales, all owner pools, unrelated
   history/population and alias/duplicate axes; equivalent and independently overlapping descriptors, mixed subject/

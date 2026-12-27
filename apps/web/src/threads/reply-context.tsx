@@ -14,7 +14,12 @@ import { useReplyParentNavigation } from './conversation-branches';
 
 export type ReplyParents = ReadonlyMap<
   string,
-  Pick<ThreadPost, 'id' | 'availability'> & { authorId?: string; body?: ThreadPost['body']; revisionId?: string }
+  Pick<ThreadPost, 'id' | 'availability'> & {
+    authorId?: string;
+    publishedByDelegate?: true;
+    body?: ThreadPost['body'];
+    revisionId?: string;
+  }
 >;
 
 type ParentView = { open: boolean; result: { state: 'idle' | 'loading' } | ReplyParentResult };
@@ -198,7 +203,6 @@ export function ReplyContext({
   docked?: boolean;
 }) {
   const navigation = useReplyParentNavigation();
-  const targetAuthor = useId();
   if (parentId === null) return null;
   const candidate = parents.get(parentId);
   const parent = candidate?.id === parentId ? candidate : undefined;
@@ -216,18 +220,24 @@ export function ReplyContext({
       <a
         data-slot="reply-context"
         href={`#post-${parent.id}`}
-        aria-label={label}
-        aria-describedby={targetAuthor}
         title={excerpt || label}
-        className="flex min-w-0 items-center gap-2 rounded-sm text-sm hover:underline"
+        className="block min-w-0 rounded-sm text-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <span className="shrink-0 text-muted-foreground">{m.conversation_reply()}</span>
-        <span aria-hidden className="shrink-0">
-          <BylinePortrait size="sm" author={author} />
+        <span className="flex min-w-0 items-start gap-1.5">
+          <span aria-hidden className="shrink-0">
+            <BylinePortrait size="sm" author={author} />
+          </span>
+          <span className="min-w-0 wrap-anywhere">
+            <span className="text-muted-foreground">{m.conversation_reply()}</span>{' '}
+            <bdi className="font-semibold">
+              <ParentAuthor author={author} peers={authors} link={false} />
+            </bdi>
+          </span>
         </span>
-        <bdi id={targetAuthor} className="truncate font-semibold">
-          <ParentAuthor author={author} peers={authors} link={false} />
-        </bdi>
+        {parent.publishedByDelegate && (
+          <span className="block text-xs text-muted-foreground">{m.publishing_byline()}</span>
+        )}
+        {excerpt && <bdi className="block truncate text-xs text-muted-foreground">{excerpt}</bdi>}
       </a>
     );
   }
@@ -238,12 +248,13 @@ export function ReplyContext({
         <a
           href={`#post-${parent.id}`}
           title={excerpt || label}
-          className="ui-touch-target inline-flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="ui-touch-target inline-flex min-h-6 min-w-0 max-w-full flex-wrap items-center gap-x-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ReplyIcon aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="sr-only">{label}</span>
-          <span className="max-w-[50%] shrink-0 truncate font-medium text-primary">
+          <span className="min-w-0 max-w-full shrink-0 wrap-anywhere font-medium text-primary">
             <ParentAuthor author={author} peers={authors} link={false} />
+            {parent.publishedByDelegate && <> · {m.publishing_byline()}</>}
           </span>
           {excerpt ? <bdi className="truncate">{excerpt}</bdi> : null}
         </a>
@@ -267,6 +278,7 @@ export function ReplyContext({
         ) : (
           <span>{label}</span>
         )}
+        {disclosed && parent.publishedByDelegate && <span>{m.publishing_byline()}</span>}
         {disclosed ? (
           <ParentAuthor
             peers={authors}
@@ -352,6 +364,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
             <>
               <p className="font-medium">
                 <ParentAuthor author={result.author} />
+                {result.publishedByDelegate && <span>{m.publishing_byline()}</span>}
               </p>
               {result.excerpt ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{result.excerpt}</p> : null}
               <p className="text-xs">

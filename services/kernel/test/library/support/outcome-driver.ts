@@ -1,3 +1,4 @@
+import { storedProfilePin, storedCopyFields } from './stored-profile.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { AuthService } from '@rezics/auth';
 import { issuer } from '../../access/native-account-bindings-fixture.ts';
@@ -1296,6 +1297,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
               ],
               'library.entry': [
                 {
+                  library_profile_pin: storedProfilePin,
                   route,
                   account_id: account,
                   subject_id: subjectId,
@@ -1309,6 +1311,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
               ],
               'library.progress_session': [
                 {
+                  library_profile_pin: storedProfilePin,
                   route,
                   session_id: sessionId,
                   account_id: account,
@@ -1343,6 +1346,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
               ],
               'library.copy': [
                 {
+                  ...storedCopyFields,
                   route,
                   copy_id: copyId,
                   account_id: account,

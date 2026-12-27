@@ -1,8 +1,9 @@
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
-import { locales } from '../paraglide/runtime.js';
+import { getLocale, locales } from '../paraglide/runtime.js';
+import { discoveryCollectionHref } from './discovery-public-links';
 import type { SearchRecoveryState } from './search-recovery';
 import { useRetryWait } from '../kernel/use-retry-wait';
 
@@ -18,6 +19,10 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
   switch (state.status) {
     case 'loading':
       return m.discovery_loading({}, options);
+    case 'collection-preparing':
+      return m.search_collection_preparing({}, options);
+    case 'collection-order-unsupported':
+      return m.search_population_collection_unsupported({}, options);
     case 'invalid':
       return state.problem?.code === 'unsupported_query'
         ? m.discovery_unsupported({}, options)
@@ -38,19 +43,84 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
       return m.discovery_restart({}, options);
     case 'index-not-ready':
     case 'source-not-ready':
-      return m.search_reader_results_unavailable({}, options);
+      return m.search_reader_results_not_ready({}, options);
     default:
       return m.search_reader_results_unavailable({}, options);
   }
 }
 
-/** The timer enables a manual action. It never fetches, polls or advances a preparation. */
+/** One opt-in per mounted reader and exact window. Recheck only a fresh, committed checkpoint. */
+function CollectionChecks({
+  retryAt,
+  waiting,
+  onRetry,
+  options,
+}: {
+  retryAt: number;
+  waiting: boolean;
+  onRetry: () => void;
+  options?: MessageOptions | undefined;
+}) {
+  const [watching, setWatching] = useState(false);
+  const [sent, setSent] = useState<number>();
+  const claimed = useRef<number | undefined>(undefined);
+  const check = () => {
+    if (waiting || Date.now() < retryAt || claimed.current === retryAt) return;
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    claimed.current = retryAt;
+    setSent(retryAt);
+    onRetry();
+  };
+  useEffect(() => {
+    if (!watching || waiting || sent === retryAt) return;
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    window.addEventListener('pageshow', check);
+    check();
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+      window.removeEventListener('pageshow', check);
+    };
+  }, [watching, waiting, retryAt, sent, onRetry]);
+  return (
+    <div className="grid min-w-0 justify-items-center gap-3">
+      <p className="max-w-prose text-sm text-muted-foreground">
+        {watching ? m.search_collection_check_active({}, options) : m.search_collection_check_help({}, options)}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button
+          type="button"
+          variant={watching ? 'outline' : 'default'}
+          className="ui-control"
+          onClick={() => setWatching(!watching)}
+        >
+          {watching ? m.search_collection_check_stop({}, options) : m.search_collection_check_start({}, options)}
+        </Button>
+        {!watching && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            disabled={waiting || sent === retryAt}
+            onClick={check}
+          >
+            {m.search_collection_check_once({}, options)}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ordinary failures only enable a manual action when their native delay expires. */
 export function SearchRecovery({
   headingLevel = 3,
   state,
   retryHref,
   restartHref,
   onRetry,
+  onRestart,
   locale,
   retryRef,
   onRetryFocus,
@@ -62,6 +132,7 @@ export function SearchRecovery({
   retryHref: string;
   restartHref: string;
   onRetry?: (() => void) | undefined;
+  onRestart?: () => void;
   locale?: string;
   retryRef?: Ref<HTMLButtonElement | null> | undefined;
   onRetryFocus?: ((source: HTMLButtonElement) => void) | undefined;
@@ -72,14 +143,26 @@ export function SearchRecovery({
   const options = locale === undefined ? undefined : messageOptions(locale);
   const retry = ['index-not-ready', 'source-not-ready', 'unavailable'].includes(state.status);
   const restart = ['restart', 'invalid-cursor', 'sparse', 'exhausted'].includes(state.status);
-  const description =
+  let description =
     waiting && retry
       ? m.search_recovery_wait({}, options)
       : state.status === 'invalid'
         ? m.search_recovery_edit({}, options)
         : undefined;
   let action = state.status === 'closed' ? closedAction : undefined;
-  if (retry) {
+  if (state.status === 'collection-preparing' && onRetry) {
+    action = <CollectionChecks retryAt={state.retryAt} waiting={waiting} onRetry={onRetry} options={options} />;
+  } else if (state.status === 'collection-order-unsupported') {
+    description = m.search_population_collection_details({}, options);
+    action = (
+      <a
+        href={discoveryCollectionHref(state.collectionId, options?.locale ?? getLocale())}
+        className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+      >
+        {m.search_population_collection_open({}, options)}
+      </a>
+    );
+  } else if (retry) {
     action = onRetry ? (
       <Button
         ref={retryRef}
@@ -107,7 +190,11 @@ export function SearchRecovery({
       </a>
     );
   } else if (restart) {
-    action = (
+    action = onRestart ? (
+      <Button variant="outline" onClick={onRestart}>
+        {m.discovery_restart_action({}, options)}
+      </Button>
+    ) : (
       <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
         {m.discovery_restart_action({}, options)}
       </a>
@@ -134,7 +221,7 @@ export function SearchRecovery({
         actions={action}
         headingLevel={headingLevel}
         density="compact"
-        role={state.status === 'loading' || retry ? 'status' : 'alert'}
+        role={state.status === 'loading' || state.status === 'collection-preparing' || retry ? 'status' : 'alert'}
         busy={state.status === 'loading'}
       />
     </div>

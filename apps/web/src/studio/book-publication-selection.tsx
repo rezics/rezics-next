@@ -1,8 +1,18 @@
-import { type ReactNode, useId, useMemo, useState, useRef, useLayoutEffect } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { HostedOwnedBook } from './hosted-contract';
+import { GamebookReleaseField, GamebookReleaseError } from './gamebook-release-view';
+import { gamebookReleaseCopy } from './gamebook-release-copy';
 import { bookReleaseCopy } from './book-release-copy';
-import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
+import {
+  ChapterActions,
+  ChapterNotes,
+  PublicationChapter,
+  releaseChapters,
+  publicationPeers,
+  useChapterInspection,
+  versionLabel,
+} from './publication-chapter';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
@@ -24,21 +34,18 @@ export function BookPublicationSelection({
   owner: HostedOwnedBook | undefined;
   manuscriptHref: string | undefined;
 }) {
-  const [inspection, setInspection] = useState<{ outline: StudioState['structure']; id: string } | null>(null);
-  const inspectedRow = useRef<HTMLLIElement>(null);
-  const rowId = useId();
-  useLayoutEffect(() => {
-    if (inspection) inspectedRow.current?.scrollIntoView?.({ block: 'start' });
-  }, [inspection]);
   const structure = state.structure;
+  const inspect = useChapterInspection(structure);
+  const rowId = useId();
   const adapter = useMemo(() => {
     if (!structure) return { outline: null, error: false };
     try {
-      return { outline: bookTocIndex(structure), error: false };
+      const outline = bookTocIndex(structure);
+      return { outline, error: false, peers: owner ? publicationPeers(outline.rows, true) : undefined };
     } catch {
       return { outline: null, error: true };
     }
-  }, [structure]);
+  }, [structure, owner]);
   const locale = getLocale();
   const options = { locale };
   if (!structure) return null;
@@ -47,6 +54,22 @@ export function BookPublicationSelection({
   const positions = chapterNumbers(outline.rows);
   const release = state.currentBookPublication;
   const published = releaseChapters(release);
+  const chapterTitle = (id: string) => {
+    const row = outline.byId.get(id);
+    if (!row) return published.get(id)?.title;
+    const number = positions.get(id);
+    return number === undefined ? row.placement.title : number.toLocaleString(locale) + '. ' + row.placement.title;
+  };
+  const chapters = new Map<string, string>();
+  const entry = state.gamebookEntryId;
+  if (owner) {
+    for (const id of positions.keys())
+      if (state.selectedOccurrences.has(id) || id === entry) chapters.set(id, chapterTitle(id)!);
+    if (entry && !chapters.has(entry)) chapters.set(entry, chapterTitle(entry) ?? entry);
+  }
+  const excludedStart = !!entry && state.selectedOccurrences.size > 0 && !state.selectedOccurrences.has(entry);
+  const problem = state.issue?.gamebook;
+  const excluded = problem?.destinationId ?? (problem?.reason === 'missing_entry' ? problem.occurrenceId : undefined);
   const selections = bookChapterSelection(outline, state.selectedOccurrences);
   const disabled = Boolean(state.busy) || controller.hasUnresolvedCommand() || !controller.input.canPublish;
   return (
@@ -67,12 +90,15 @@ export function BookPublicationSelection({
       <ol className="studio-book-release-entries">
         {outline.rows.map(({ placement, depth }, index) => {
           const previous = published.get(placement.occurrenceId);
-          const expanded = inspection?.outline === structure && inspection.id === placement.occurrenceId;
+          const inspection = inspect(placement.occurrenceId);
+          const namesake = adapter.peers?.get(placement.occurrenceId);
+          const position = positions.get(placement.occurrenceId);
+          const peer = namesake && position && namesake.position < position ? namesake : undefined;
           const target = placement.target;
           const selection = selections.get(placement.occurrenceId)!;
           return (
             <li
-              ref={expanded ? inspectedRow : undefined}
+              ref={inspection.row}
               className="scroll-mt-20 min-w-0"
               key={placement.occurrenceId}
               style={{ marginInlineStart: `min(22%, ${Math.min(depth, 8) * 0.75}rem)` }}
@@ -83,10 +109,13 @@ export function BookPublicationSelection({
                     target.kind === 'chapter' ? (
                       <>
                         <span className="sr-only">
-                          {m.studio_book_release_chapter({ title: placement.title }, options)}
+                          {m.studio_book_release_chapter(
+                            { title: namesake ? chapterTitle(placement.occurrenceId)! : placement.title },
+                            options,
+                          )}
                         </span>
                         <span className="font-semibold" aria-hidden="true">
-                          {positions.get(placement.occurrenceId)?.toLocaleString(locale)}. {placement.title}
+                          {position?.toLocaleString(locale)}. {placement.title}
                         </span>
                       </>
                     ) : (
@@ -103,39 +132,47 @@ export function BookPublicationSelection({
                   }
                 />
                 {target.kind === 'chapter' ? (
-                  <p id={rowId + '-position-' + index} className="studio-help ps-7">
+                  <div className="ps-7" id={rowId + '-position-' + index}>
                     <span className="sr-only">
-                      {m.studio_book_outline_heading({}, options)} ·{' '}
-                      {positions.get(placement.occurrenceId)?.toLocaleString(locale)}.{' '}
+                      {m.studio_book_outline_heading({}, options)} · {position?.toLocaleString(locale)}.{' '}
                     </span>
-                    {release?.state === 'published' ? versionLabel(previous, target.document) : null}
-                  </p>
+                    <ChapterNotes
+                      document={target.document}
+                      peer={peer}
+                      start={
+                        entry === placement.occurrenceId
+                          ? excludedStart
+                            ? gamebookReleaseCopy[locale].missing_entry
+                            : bookReleaseCopy[locale].start
+                          : undefined
+                      }
+                      version={release?.state === 'published' ? versionLabel(previous, target.document) : undefined}
+                    />
+                  </div>
                 ) : null}
               </div>
               {target.kind === 'chapter' && owner ? (
                 <>
-                  <Button
-                    type="button"
-                    className="ui-control"
-                    variant="outline"
-                    aria-describedby={rowId + index}
-                    aria-expanded={expanded}
+                  <ChapterActions
+                    document={target.document}
+                    previous={previous}
+                    peer={peer}
+                    inspection={inspection}
                     disabled={disabled}
-                    onClick={() => setInspection(expanded ? null : { outline: structure, id: placement.occurrenceId })}
-                  >
-                    {expanded
-                      ? m.studio_workspace_preview_close({}, options)
-                      : canCompare(previous, target.document)
-                        ? bookReleaseCopy[locale].compare
-                        : m.studio_book_history_inspect({}, options)}
-                  </Button>
-                  {expanded ? (
+                    description={rowId + index}
+                  />
+                  {inspection.preview ? (
                     <div className="col-span-full">
                       <PublicationChapter
                         owner={owner}
                         controller={controller}
                         scope={structure}
                         previous={previous}
+                        comparison={
+                          inspection.preview === 'pair' && peer && position
+                            ? { peer, position, title: placement.title }
+                            : undefined
+                        }
                         manuscriptHref={disabled ? undefined : manuscriptHref}
                         occurrenceId={placement.occurrenceId}
                         document={target.document}
@@ -152,6 +189,47 @@ export function BookPublicationSelection({
           );
         })}
       </ol>
+      {owner ? (
+        <GamebookReleaseField
+          locale={locale}
+          disabled={disabled}
+          entryId={entry}
+          chapters={chapters}
+          unavailable={excludedStart}
+          onChange={controller.setGamebookEntry}
+        />
+      ) : null}
+      {problem ? (
+        <GamebookReleaseError
+          locale={locale}
+          title={chapterTitle}
+          problem={problem}
+          source={
+            owner
+              ? {
+                  catalogueId: structure.catalogueId,
+                  revision: structure.revision,
+                  viewer: owner.viewer,
+                  current: controller.current,
+                  bookHref: manuscriptHref,
+                }
+              : undefined
+          }
+          action={
+            excluded && positions.has(excluded) && !state.selectedOccurrences.has(excluded) ? (
+              <Button
+                type="button"
+                disabled={disabled}
+                variant="outline"
+                className="ui-control mt-2 h-auto whitespace-normal text-foreground"
+                onClick={() => controller.toggleOccurrence(excluded, true)}
+              >
+                {m.studio_book_release_chapter({ title: chapterTitle(excluded)! }, options)}
+              </Button>
+            ) : null
+          }
+        />
+      ) : null}
     </div>
   );
 }

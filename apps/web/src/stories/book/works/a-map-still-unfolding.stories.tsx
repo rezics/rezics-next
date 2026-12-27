@@ -19,7 +19,7 @@ export const Home: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'A Map Still Unfolding' })).toBeVisible();
     await expect(canvas.queryByRole('region', { name: m.subject_about_author() })).toBeNull();
-    await expect(canvas.queryByRole('region', { name: 'Readers also enjoyed' })).toBeNull();
+    await expect(canvas.queryByRole('region', { name: m.work_franchise_title() })).toBeNull();
   },
 };
 

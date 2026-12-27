@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { ArrowRight, ChevronDown, Globe, History, LockKeyhole } from 'lucide-react';
@@ -40,6 +41,14 @@ function TesterGrants() {
   );
 }
 
+export function matchingExposureNames(groups: readonly string[]) {
+  return identityPeers(
+    groups,
+    (group) => group,
+    (group) => [exposureGroupName(group)],
+  );
+}
+
 export function Availability({
   rows,
   paged,
@@ -52,7 +61,7 @@ export function Availability({
   paged: boolean;
   readOnly: boolean;
   busy: boolean;
-  actions(row: Group): ReactNode;
+  actions(row: Group, name: string): ReactNode;
   review(group: string): ReactNode;
 }) {
   const [source, setSource] = useState(false);
@@ -67,7 +76,7 @@ export function Availability({
     );
   const peers = rows.map(({ group }) => group);
   // A translated label and an unfamiliar ID can produce the same visible name.
-  const byName = Map.groupBy(rows, ({ group }) => exposureGroupName(group));
+  const byName = matchingExposureNames(peers);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -125,6 +134,7 @@ export function Availability({
               {members.map((row) => {
                 const { group } = row;
                 const label = exposureGroupName(group);
+                const ambiguous = byName.has(group);
                 const name = <bdi>{label}</bdi>;
                 return (
                   <li key={group} className="min-w-0">
@@ -146,11 +156,11 @@ export function Availability({
                             name
                           )}
                         </h3>
-                        <div hidden={!source && byName.get(label)?.length === 1}>
-                          <ResourceIdentifier value={group} peers={peers} />
-                        </div>
+                        {(source || ambiguous) && (
+                          <ResourceIdentifier value={group} peers={peers} label={label} full={source} />
+                        )}
                       </div>
-                      {actions(row)}
+                      {actions(row, ambiguous ? label + ' · ' + group : label)}
                     </div>
                     {review(group)}
                   </li>

@@ -230,7 +230,7 @@ independent observations, and the same private transaction-bound allocator admis
 Page and segment limits remain 100, command deadline 5,000ms, workflow 4,096 bytes, cursor 2,048 bytes, edge 256 bytes
 and staging 25,600 bytes. Each worker segment retains the original run/epoch/sequence/segment and enqueues its successor;
 recovery enqueues the exact indexed intent before conditional acknowledgement. Publication and retirement remain native
-phase outcomes, never matching counts or arithmetic evidence. See [invocation custody](performance-contract.md#shelf-rebuild-invocation-custody).
+phase outcomes, never matching counts or arithmetic evidence. See [invocation custody](cost-personal.md#shelf-rebuild-invocation-custody).
 
 ## Purge authority, inventory and honest completion
 

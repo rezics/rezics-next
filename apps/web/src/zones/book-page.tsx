@@ -1,3 +1,4 @@
+import { TermIdentity } from './term-identity';
 import {
   bookFeedFilter,
   MAX_BOOK_FILTERS,
@@ -65,7 +66,7 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
     return;
   const nodes = new Map<string, CompositionNode>();
   // A classification read with no eligible terms is still a scoped Books page.
-  let enabled = page.classifications !== undefined || !!visit.selection || !!visit.focus;
+  let enabled = page.classifications !== undefined || !!visit.selection;
   for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
     nodes.set(node.props.id, node);
     if (
@@ -78,6 +79,14 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
           (node.props.types.length === 1 && node.props.types[0] === 'schema:Book' && !!node.props.statisticLabel)))
     )
       enabled = true;
+  }
+  // A direct link to an ordinary list must retain the Zone's own reading sections.
+  if (!enabled && visit.focus) {
+    const focused = nodes.get(visit.focus);
+    enabled =
+      focused?.type !== 'TypeList' ||
+      !Array.isArray(focused.props.types) ||
+      focused.props.types.some((type) => type === 'schema:Book' || type === 'bf:Instance');
   }
   return enabled ? { visit, page, nodes } : undefined;
 }
@@ -126,7 +135,15 @@ export function restoreBookFocus(
       ? !section.querySelector('[data-page-read-state]')
       : ![...root.querySelectorAll('[data-page-read-state]')].some((state) => !state.closest('[data-book-section]')));
   if (options?.move !== false) {
-    const target = link ?? section ?? root;
+    // Mixed pages can include ordinary lists outside the Book sections.
+    const heading = !section && node && !subject ? root.ownerDocument.getElementById(node + '-title') : null;
+    const list = heading?.closest('[data-slot="type-list"]');
+    const mounted =
+      list && root.contains(list) && !list.closest('[hidden], [inert]') && !list.querySelector('[data-page-read-state]')
+        ? heading
+        : null;
+    if (mounted) mounted.tabIndex = -1;
+    const target = link ?? section ?? mounted ?? root;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: link ? 'nearest' : 'start', inline: 'nearest' });
   }
@@ -202,6 +219,10 @@ function choiceClass(active: boolean) {
   );
 }
 
+function supportsBookFilters({ types, geo }: Record<string, unknown>) {
+  return Array.isArray(types) && types.length === 1 && types[0] === 'schema:Book' && geo === undefined;
+}
+
 function BookFilterLimit({ context, node, locale }: { context: BookContext; node: string; locale: Locale }) {
   const overview = useContext(OverviewContext);
   const selected = new Set(context.visit.selection?.filters?.map((term) => term.node));
@@ -213,8 +234,7 @@ function BookFilterLimit({ context, node, locale }: { context: BookContext; node
     const list = context.nodes.get(id);
     if (
       list?.type !== 'TypeList' ||
-      !Array.isArray(list.props.types) ||
-      !list.props.types.includes('schema:Book') ||
+      !supportsBookFilters(list.props) ||
       !nativeTypeListPage(slot.read, slot.body, list.props)
     )
       continue;
@@ -347,8 +367,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
                         </>
                       }
                     >
-                      <p>{m.bd_names_scheme({ id: term.scheme }, options)}</p>
-                      <p>{m.bd_names_concept({ id: term.concept }, options)}</p>
+                      <TermIdentity item={term} peers={peers} locale={locale} />
                     </NativeDisclosure>
                   </div>
                 );
@@ -441,7 +460,8 @@ function BookList(props: Record<string, unknown>) {
   const current = value?.sections.get(node);
   if (!current || (!current.ok && current.status === 204)) return null;
   const heading = pageText(props.title, visit.locale);
-  const admitted = current.ok && nativeTypeListPage(current.read, current.body, props);
+  // Only an exact Work list can supply classification shortcuts, including on a mixed Books page.
+  const admitted = supportsBookFilters(props) && current.ok && nativeTypeListPage(current.read, current.body, props);
   return (
     <div
       data-book-section={node}

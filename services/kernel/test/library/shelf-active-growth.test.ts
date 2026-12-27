@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { createShelfActiveReader } from '../../src/library/shelf-active.ts';
@@ -30,10 +31,10 @@ async function insert(
   const id = values.id ?? newId(route);
   await client.query(
     `INSERT INTO library.progress_session
-       (route, session_id, account_id, subject_id, version_subject_id, mode, unit, total, amount,
+       (library_profile_pin,route, session_id, account_id, subject_id, version_subject_id, mode, unit, total, amount,
         locator, position, completed_unit_count, state, revision, started_at, completed_at,
         transaction_id, last_changed_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+     VALUES (${storedProfilePinSql},$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
     [
       route,
       id,
@@ -273,9 +274,9 @@ test('active probes stay bounded behind private session history', async () => {
         phase('seed.insert.begin', { scale, previous, expectedRows, backend });
         const inserted = await client.query(
           `INSERT INTO library.progress_session
-           (route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state,
+           (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state,
             revision, started_at, completed_at, transaction_id, last_changed_at)
-         SELECT $1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') ||
+         SELECT ${storedProfilePinSql},$1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') ||
                      lpad(to_hex(((subject_no - 1) * 3 + kind_no) * 4096 + n), 8, '0'))::uuid,
                 CASE WHEN kind = 'active' THEN $3::uuid ELSE $2::uuid END,
                 subject_id, 'scalar_amount', 'page', 0, kind, 1, '2026-10-28',

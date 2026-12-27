@@ -3,10 +3,8 @@ import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../../access/bootstrap-governance.ts';
 import type { CommandAuthorization, CommandOutcome } from '../../command/command.ts';
 import { requireLiveJob } from '../../http/admission.ts';
-import type { createApp } from '../../http/app.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest } from '../../http/request.ts';
 import { AuthenticationError, type AccountActor, type Actor } from '../../request/access.ts';
 import {
@@ -158,14 +156,12 @@ const writeFailures = {
   ...failures,
   409: problemSchema('conflict'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema(
     'dependency_unavailable',
     'deadline_exceeded',
     'overloaded',
     'partition_unavailable',
     'transaction_retry_exhausted',
-    'rate_limit_unavailable',
   ),
 };
 
@@ -234,7 +230,7 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
       {
         body: searchBody,
         response: { 200: lookupResult, ...failures },
-        detail: detail('geo.place_search', 'geo:read'),
+        detail: { ...detail('geo.place_search', 'geo:read'), 'x-read-only': true },
       },
       async ({ actor, body, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -252,7 +248,7 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
       {
         body: reverseBody,
         response: { 200: lookupResult, ...failures },
-        detail: detail('geo.place_reverse', 'geo:read'),
+        detail: { ...detail('geo.place_reverse', 'geo:read'), 'x-read-only': true },
       },
       async ({ actor, body, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -270,7 +266,7 @@ export function placeRoutes(app: ReturnType<typeof createApp>, ports?: PlaceRout
       {
         body: PlaceDetailsInputSchema,
         response: { 200: PlaceDetailsSchema, ...failures },
-        detail: detail('geo.place_get', 'geo:read'),
+        detail: { ...detail('geo.place_get', 'geo:read'), 'x-read-only': true },
       },
       async ({ actor, body, job, admission, set }) => {
         set.headers['cache-control'] = 'private, no-store';

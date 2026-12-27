@@ -1,16 +1,40 @@
 # Benchmark workspace
 
-[Product contract](../../../../docs/benchmarks.md) · [Shared data](../../../../packages/document/src/benchmarks.ts)
+[Product contract](../../../../docs/benchmarks.md) · [Reports](../../../../packages/document/src/benchmark-reports.ts) · [Tasks](../../../../packages/document/src/benchmark-tasks.ts)
 
-Open **Browse by type → Benchmarks** or **More → Benchmarks**. The **Versions** scope in the site
+In **Browse by type**, choose **Benchmark methods** for indexed Subjects, **Reported scores**
+for aggregate evidence or **Benchmarks** for task versions. **More → Benchmarks** also opens versions. The **Versions** scope in the site
 header filters the current directory page by title, version, publisher or category. Remove the scope
-to search the site. **Search · Benchmark subject / Model release** opens catalogue lookups and exact ID entry.
+to search the site. **Search · Benchmark subject / Model release** accepts a name, subject link or exact ID.
+Choose a matching entry to open it. Model release fields restrict results to releases, including
+when you paste a link. Changing the search clears the previous selection until you choose again.
 A Benchmark Subject links to `/benchmarks?subjectId=…` and a model release to
 `/benchmarks?releaseId=…`. Open a specific version at `/benchmarks?id=…`. The optional release
 filter selects the evidence stream for that release. Kernel still returns the complete ranking, so Web
 also scopes the displayed ranking and the directory index to the release. Arena comparisons always
 use the unfiltered version.
 
+- **Reports** opens aggregate evidence at `/benchmarks?view=reports`. Switch between **Reports**
+  and **Versions** without losing the Subject or release filter. **Add a report** opens a private
+  draft with that filter preselected. Record a score for each distinct release and include a
+  citation or HTTPS link for an external claim. A saved report opens its sources and results.
+  Only the contributing account can withdraw the report.
+- Use **Compare** to select A, then **Compare reports** to select B on this or a later page.
+  A stays above the other reports with its method, conditions and source. Expand its scores
+  to check multiple model releases. **Cancel** restores its original row if it is on this page.
+  A public comparison link includes `id` and `against`. Both reports require fresh access.
+  Each publisher heads a column of scores and sample counts. If the names match, use the
+  citation, date or short report reference to tell the columns apart. Open a column heading
+  for its report. The comparison keeps missing scores visible. Differences require matching
+  methods and conditions. A percentage difference is expressed in percentage points.
+  Reports sharing a source and locator flag repeated scores and identify conflicting scores
+  or sample sizes. A shared publication with different table labels leaves the comparison open.
+  If only one copy supplies the sample size, the comparison identifies which side omitted it.
+  A citation consisting of an HTTPS address opens the cited location. Open either report
+  under **Sources** and use **Copy link** to cite a public report. **Back to this comparison**
+  restores the original pair at the link you followed. **Start a new comparison with this report**
+  makes the open report A and lists reports for its benchmark. Returning from a comparison to
+  the directory restores the selected report, page and comparison link.
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
   the immutable version. Withdrawal returns to its Subject directory.
@@ -51,9 +75,12 @@ use the unfiltered version.
   follows its condition and version even when the model name and score repeat.
 
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
-the same payload and request key for retry. Changing account, locale or address retires the local
-workspace. Repeated returns to the last directory entry in the same locale and session restore
-the page, query, versions, weights and opener. A version has its own in-memory position when following
+the same payload and request key for retry. Before retrying a report or version, check the submitted
+name and visibility above the locked form. Before confirming a withdrawal, match the version or
+report and, for an entry, the task and run details. A blind pair keeps both model identities hidden.
+Changing account, locale or address retires the local workspace. Repeated returns to the last directory
+entry in the same locale and session restore the page, query, versions, weights and opener.
+A version has its own in-memory position when following
 an internal link. Returning to the same entry, viewer, session and locale restores its panel, ranking
 order, page, filters, conditions, task and selected sample IDs for each visited evidence page.
 A sibling version or a fresh address starts independently. A missing answer needs another explicit
@@ -65,8 +92,15 @@ set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts com
 Filters apply to rankings and their identified evidence. A new ranking order or filter follows
 the selected condition if still present. Filtered-out conditions leave the comparison. With
 no selection, a new order or filter starts with its first result. Changing pages alone keeps
-both selections. Only the complete ranking and index support numbered jumps. Evidence and
-version lists use the cursors returned by Kernel.
+both selections. Only the complete ranking and index support numbered jumps.
+
+Reports, Versions and entry evidence keep [opaque page positions](../../../../docs/benchmarks.md#continue-a-list)
+in memory for the current reader and query. **Next page** can follow an empty window. If a position
+expires or becomes invalid, **Back to the first page** clears saved positions and rereads page one,
+even if only the other page of a comparison expired.
+Keep the same URL and filters. A selected report retains only its ID and needs a fresh read before
+comparison. A temporary outage still offers retry at that position.
+
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
 The second selection brings the comparison into view. Use **Edit versions and weights** to change
@@ -79,7 +113,22 @@ file preserves the common input as a parent turn, each reply's release and avail
 measurements. Review the import in Studio before sharing it. Ballots, reader responses, answer keys
 and private execution settings stay out of the file.
 
-Storybook **Pages / Discover / Benchmarks** uses fictional examples. **Submitted Answer** accepts
+Storybook **Pages / Discover / Benchmarks** uses fictional examples.
+In **Reports**, select Station Lab’s **Service disruption notices** on page two. Return to
+page one and compare it with the same publisher’s **Timetable extraction**. Both use accuracy
+in percent. Check the conditions, table references and releases before choosing the second report.
+**Compared Reports** shows two sources with
+partial overlap. **Same Publisher** pairs two tables with close scores and sample counts
+under one long publisher name. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
+uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample
+size conflicts and the zero with one missing sample size. **Missing Conditions** shows incompatible measures.
+**Retry Report** lets you save, retry an uncertain receipt and withdraw the saved report locally.
+**Retry Version** interrupts publication after you choose a scoring method and visibility.
+In **Withdrawals**, compare the two Cloud Nine answers to Task 1 and check the temperature
+before retracting either one. **Blind Withdrawal** shows both answers without attribution.
+**Expired Reports** asks you to restart after **Next page**. **Sparse Reports** leads through an
+empty page to another result.
+**Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.
 **Long Rankings** and **Long Index** show 76 conditions over seven pages. Compare the last

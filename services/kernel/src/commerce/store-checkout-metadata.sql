@@ -1,12 +1,10 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :observed_at::timestamptz AS observation_at, :at::timestamptz AS written_at,
          :transaction_id::uuid AS receipt_id, NULLIF(:paid_disposition::text, '') AS disposition,
-         :claimed_refresh::boolean AS claimed_refresh, :has_other_metadata::boolean AS has_other_metadata
+         :has_other_metadata::boolean AS has_other_metadata
 ), disposition AS NOT MATERIALIZED (
   SELECT o.route, o.order_id, o.revision, o.paid_disposition,
-         input.disposition IS NOT NULL AND o.first_paid_at IS NOT NULL
-           AND (input.claimed_refresh OR o.paid_disposition_at IS NULL
-                OR input.observation_at >= o.paid_disposition_at) AS applies
+         input.disposition IS NOT NULL AND o.first_paid_at IS NOT NULL AS applies
   FROM commerce.purchase_order o CROSS JOIN input
   WHERE o.route = :route::integer AND o.order_id = :id::uuid AND o.revision = :revision::integer
 ), applied AS (

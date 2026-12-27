@@ -1,3 +1,6 @@
+import { ResourceIdentifier } from '../resource-identifier';
+import { titleCopy } from './manuscript-title-copy';
+import { RevisionReference } from './version-reference';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -12,7 +15,17 @@ import type { HostedOwnedBook } from './hosted-contract';
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { bookReleaseCopy } from './book-release-copy';
-import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
+import {
+  ChapterActions,
+  ChapterNotes,
+  PublicationChapter,
+  releaseChapters,
+  publicationPeers,
+  useChapterInspection,
+  versionLabel,
+} from './publication-chapter';
+import { gamebookReleaseCopy } from './gamebook-release-copy';
+import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { BookPublicationSelection } from './book-publication-selection';
 import type { StudioController, StudioState } from './controller';
 import {
@@ -20,7 +33,7 @@ import {
   ArticlePublicationReview,
   type ArticlePublicationPresentation,
 } from './publication-body';
-import type { PublicationReview } from './contract';
+import { sameBookDocument, type PublicationReview, type PublicationTarget, type WithdrawalOpening } from './contract';
 
 export function SupersededRelease({
   owner,
@@ -49,13 +62,64 @@ export function SupersededRelease({
         {manuscriptCopy[locale].openBook}
       </a>
       <NativeDisclosure label={m.catalogue_technical_details({}, { locale })}>
-        {m.studio_book_history_release_title({ revision }, { locale })}
+        <RevisionReference value={revision} locale={locale} message={m.studio_book_history_release_title} full />
       </NativeDisclosure>
     </div>
   );
 }
 
-export function WithdrawalDetails({ revision, locale }: { revision: string; locale: Locale }) {
+export function withdrawalConfirmation(opening: WithdrawalOpening | undefined, locale: Locale) {
+  const title = opening?.publishedTitle;
+  return title
+    ? bookReleaseCopy[locale].withdrawNamed.replace('{title}', () => title)
+    : m.studio_withdraw_confirm({}, { locale });
+}
+
+export function WithdrawalBook({
+  opening,
+  catalogueId,
+  revision,
+  locale,
+}: {
+  opening: WithdrawalOpening;
+  catalogueId: string;
+  revision: string;
+  locale: Locale;
+}) {
+  const { publishedTitle, draftTitle } = opening;
+  const release = m.studio_book_history_current_release({}, { locale });
+  return (
+    <div className="min-w-0 space-y-1 wrap-anywhere">
+      {publishedTitle ? (
+        <>
+          <p className="studio-help">{m.studio_books_published({}, { locale })}</p>
+          <h3 className="text-xl font-semibold">
+            <bdi>{publishedTitle}</bdi>
+          </h3>
+        </>
+      ) : (
+        <>
+          <p role="status">{bookReleaseCopy[locale].withdrawalTitleUnavailable}</p>
+          <p className="studio-action-row">
+            {titleCopy[locale].bookId}
+            <ResourceIdentifier value={catalogueId} label={titleCopy[locale].bookId} locale={locale} />
+          </p>
+        </>
+      )}
+      {draftTitle && draftTitle !== publishedTitle ? (
+        <p className="studio-help">
+          {m.studio_revision_current({}, { locale })} · <bdi>{draftTitle}</bdi>
+        </p>
+      ) : null}
+      <p className="studio-action-row font-semibold">
+        {release}
+        <ResourceIdentifier value={revision} label={release} locale={locale} />
+      </p>
+    </div>
+  );
+}
+
+export function WithdrawalDetails({ revision, locale }: { revision?: string | undefined; locale: Locale }) {
   const options = { locale };
   return (
     <div className="studio-stack">
@@ -63,9 +127,11 @@ export function WithdrawalDetails({ revision, locale }: { revision: string; loca
       <p>{m.studio_withdraw_discovery({}, options)}</p>
       <p>{m.studio_withdraw_drafts({}, options)}</p>
       <p>{m.studio_withdraw_history({}, options)}</p>
-      <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
-        {m.studio_withdraw_release({ revision }, options)}
-      </NativeDisclosure>
+      {revision ? (
+        <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
+          <RevisionReference value={revision} locale={locale} message={m.studio_withdraw_release} full />
+        </NativeDisclosure>
+      ) : null}
     </div>
   );
 }
@@ -101,7 +167,7 @@ export function StudioPublication({
 }) {
   const review = state.review;
   const withdrawal = review?.withdrawal;
-  const [inspection, setInspection] = useState<{ review: PublicationReview; occurrenceId: string } | null>(null);
+  const inspect = useChapterInspection(review);
   const includesPosts = review?.target.kind === 'book' && review.entries.some(({ document }) => 'postId' in document);
   const current = state.currentBookPublication;
   const published = releaseChapters(current);
@@ -109,20 +175,27 @@ export function StudioPublication({
     review?.target.kind === 'book' &&
     current?.state === 'published' &&
     current.revision === review.expectedPublicationRevision;
-  const sourcePositions =
-    bookOwner && review?.bookOutline && state.structure && !withdrawal
-      ? chapterNumbers(bookTocRows(state.structure))
-      : null;
+  const entry = review?.target.kind === 'book' ? review.target.gamebookEntryId : undefined;
+  const previousStart = comparing && !entry && !withdrawal ? current.gamebookEntryId : undefined;
+  const stopsGamebook = !!previousStart;
+  const sourceRows =
+    bookOwner && review?.bookOutline && state.structure && !withdrawal ? bookTocRows(state.structure) : [];
+  const sourcePositions = chapterNumbers(sourceRows);
+  const sourcePeers = publicationPeers(sourceRows, true);
+  const reviewedRows =
+    review?.bookOutline && !withdrawal ? bookTocRows({ ...review.bookOutline, canOrganize: false }) : [];
+  const reviewPeers = bookOwner ? publicationPeers(reviewedRows) : undefined;
   const included = new Map(review?.entries.map((entry, index) => [entry.occurrenceId, index + 1]));
   const previousPositions = new Map(current?.entries.map((entry, index) => [entry.occurrenceId, index + 1]));
   const omitted = comparing && !withdrawal ? current.entries.filter((entry) => !included.has(entry.occurrenceId)) : [];
   const needsConfirmation =
-    omitted.length > 0 || !!withdrawal || review?.target.kind !== 'book' || review.notices.length > 0 || includesPosts;
+    stopsGamebook ||
+    omitted.length > 0 ||
+    !!withdrawal ||
+    review?.target.kind !== 'book' ||
+    review.notices.length > 0 ||
+    includesPosts;
   const outlineId = useId();
-  const inspectedRow = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (inspection) inspectedRow.current?.scrollIntoView?.({ block: 'start' });
-  }, [inspection]);
   const reviewTitles = new Map(review?.entries.map((entry) => [entry.occurrenceId, entry.title] as const));
   const locale = getLocale();
   const options = { locale };
@@ -156,7 +229,6 @@ export function StudioPublication({
     }
   }, [review]);
   useEffect(() => {
-    setInspection(null);
     setConfirmed(false);
     setNow(Date.now());
     if (!review || review.authority === 'local') return;
@@ -176,6 +248,7 @@ export function StudioPublication({
   const unresolved = controller.hasUnresolvedCommand();
   const [continued, setContinued] = useState<StudioState['published']>(null);
   const receipt = bookOwner && state.published && continued !== state.published;
+  const publishedEntry = state.published?.gamebookEntryId;
   const interrupted = bookOwner && review && unresolved && state.issue;
   const outcome = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -189,13 +262,56 @@ export function StudioPublication({
   const book = Boolean(state.structure);
   const hasChapters = state.structure?.placements.some((row) => row.target.kind === 'chapter');
   const readback = state.published?.readbackSelection;
+  let heading: string = bookOwner ? copy.next : m.own_drafts_publish({}, options);
+  if (withdrawal?.opening) heading = m.studio_withdraw_heading({}, options);
+  else if (receipt && state.published?.state === 'withdrawn') heading = m.studio_release_region({}, options);
+  else if (book && (review || receipt)) heading = controller.input.title;
   const showingArticle = !book && Boolean(review || readback);
   const privateOpening = controller.input.profile.kind === 'book' && controller.input.profile.manuscript === 'draft';
-  let hasTarget = false;
+  const serial = bookOwner?.item.threadId === null && !privateOpening && current?.state === 'published' && hasChapters;
+  let target: PublicationTarget | null = null;
   try {
-    hasTarget = Boolean(controller.publicationTarget());
+    target = controller.publicationTarget();
   } catch {
     /* The organizer presents an invalid structure. */
+  }
+  const hasTarget = Boolean(target);
+  // Keep the consequences beside the action even when the affected rows are many screens away.
+  const proposal = review ? (comparing && !withdrawal ? review.target : null) : target;
+  let impact: ReactNode;
+  if (serial && proposal?.kind === 'book') {
+    const versions = new Map(proposal.chapters.map((chapter) => [chapter.occurrenceId, chapter.document]));
+    const removed = review
+      ? omitted
+      : current.entries.filter((entry) => !entry.occurrenceId || !versions.has(entry.occurrenceId));
+    const changed = current.entries.filter((entry) => {
+      const next = entry.occurrenceId && versions.get(entry.occurrenceId);
+      return next && !sameBookDocument(entry.document, next);
+    });
+    if (removed.length || changed.length) {
+      impact = (
+        <ul className="space-y-1 wrap-anywhere">
+          {(
+            [
+              [copy.removed, removed],
+              [copy.replaces, changed],
+            ] as const
+          ).map(([label, rows]) =>
+            rows.length ? (
+              <li key={label}>
+                {label} · <strong>{chapterCount(rows.length)}</strong>
+                {rows.length === 1 ? (
+                  <>
+                    {' '}
+                    · <bdi>{rows[0]!.title}</bdi>
+                  </>
+                ) : null}
+              </li>
+            ) : null,
+          )}
+        </ul>
+      );
+    }
   }
   if (bookOwner && state.issue?.replacedPublicationId)
     return (
@@ -219,11 +335,7 @@ export function StudioPublication({
     <section className="studio-stack" aria-label={m.studio_release_region({}, options)}>
       <div className={showingArticle || receipt ? 'sr-only' : 'studio-section-heading'}>
         <h2 ref={reviewHeading} tabIndex={book && (review || bookOwner) ? -1 : undefined} className="scroll-mt-20">
-          {book && (review || receipt)
-            ? controller.input.title
-            : bookOwner
-              ? copy.next
-              : m.own_drafts_publish({}, options)}
+          {heading}
         </h2>
         {book && review && !withdrawal ? (
           <span>
@@ -245,15 +357,36 @@ export function StudioPublication({
               ? m.studio_withdraw_done({}, options)
               : m.studio_workspace_published({}, options)}
           </div>
+          {publishedEntry ? (
+            <p className="wrap-anywhere">
+              {gamebookReleaseCopy[locale].entry} ·{' '}
+              <strong>
+                {previousPositions.get(publishedEntry)?.toLocaleString(locale)}. {published.get(publishedEntry)?.title}
+              </strong>
+            </p>
+          ) : null}
           {state.published.state === 'withdrawn' ? <p>{m.studio_withdraw_drafts({}, options)}</p> : releaseLinks}
           <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
-            {state.published.state === 'withdrawn'
-              ? m.studio_withdraw_receipt({ revision: state.published.revision }, options)
-              : m.studio_release_receipt({ revision: state.published.revision }, options)}
+            <RevisionReference
+              full
+              message={state.published.state === 'withdrawn' ? m.studio_withdraw_receipt : m.studio_release_receipt}
+              value={state.published.revision}
+              locale={options.locale}
+            />
           </NativeDisclosure>
         </div>
       ) : null}
-      {!withdrawal && !review && !readback && !receipt ? (
+      {!review && !readback && !receipt && serial ? (
+        <div className="studio-stack">
+          {controller.input.canPublish && !blocked && !unsaved ? (
+            <HostedPublicationPointLink owner={bookOwner} locale={locale} />
+          ) : null}
+          <div>
+            <h3 className="font-semibold">{copy.whole}</h3>
+            <p className="studio-help">{copy.selection}</p>
+          </div>
+        </div>
+      ) : !review && !readback && !receipt ? (
         <p className="studio-help">
           {bookOwner
             ? copy.choose
@@ -303,10 +436,31 @@ export function StudioPublication({
               </Button>
             </div>
           ) : null}
-          <h3>{withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}</h3>
+          {withdrawal?.opening && review.target.kind === 'book' ? (
+            <WithdrawalBook
+              opening={withdrawal.opening}
+              catalogueId={review.target.catalogueId}
+              revision={withdrawal.revision}
+              locale={locale}
+            />
+          ) : (
+            <h3>
+              {withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}
+            </h3>
+          )}
+          {entry ? (
+            <p className="wrap-anywhere">
+              {gamebookReleaseCopy[locale].entry} ·{' '}
+              <strong>
+                {included.get(entry)?.toLocaleString(locale)}. {reviewTitles.get(entry)}
+              </strong>
+            </p>
+          ) : null}
           {withdrawal && comparing ? (
             <section>
-              <h4 className="font-semibold">{m.studio_book_history_current_release({}, options)}</h4>
+              {!withdrawal.opening ? (
+                <h4 className="font-semibold">{m.studio_book_history_current_release({}, options)}</h4>
+              ) : null}
               <ol className="list-decimal ps-5 wrap-anywhere">
                 {current.entries.map((entry) => (
                   <li key={entry.occurrenceId}>{entry.title}</li>
@@ -315,7 +469,7 @@ export function StudioPublication({
             </section>
           ) : null}
           {withdrawal ? (
-            <WithdrawalDetails revision={withdrawal.revision} locale={locale} />
+            <WithdrawalDetails revision={withdrawal.opening ? undefined : withdrawal.revision} locale={locale} />
           ) : bookOwner ? null : (
             <p>
               {review.expectedPublicationRevision
@@ -329,19 +483,26 @@ export function StudioPublication({
                 <h4 className="font-semibold">{m.studio_release_frozen_outline({}, options)}</h4>
               ) : review.entries.some(
                   (entry) =>
-                    entry.occurrenceId && sourcePositions?.get(entry.occurrenceId) !== included.get(entry.occurrenceId),
+                    entry.occurrenceId && sourcePositions.get(entry.occurrenceId) !== included.get(entry.occurrenceId),
                 ) ? (
                 <h4 className="studio-help mb-2">{copy.next}</h4>
               ) : null}
               <ol className="studio-review-entries">
-                {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }, index) => {
-                  const expanded = inspection?.review === review && inspection.occurrenceId === placement.occurrenceId;
+                {reviewedRows.map(({ placement, depth }, index) => {
+                  const inspection = inspect(placement.occurrenceId);
+                  const position = included.get(placement.occurrenceId);
+                  const sourcePeer = sourcePeers.get(placement.occurrenceId);
+                  const peer =
+                    reviewPeers?.get(placement.occurrenceId) ??
+                    (sourcePeer && !included.has(sourcePeer.occurrenceId)
+                      ? { ...sourcePeer, outside: true }
+                      : undefined);
                   const previous = comparing ? published.get(placement.occurrenceId) : undefined;
-                  const sourcePosition = sourcePositions?.get(placement.occurrenceId);
+                  const sourcePosition = sourcePositions.get(placement.occurrenceId);
                   const title = reviewTitles.get(placement.occurrenceId);
                   return (
                     <li
-                      ref={expanded ? inspectedRow : undefined}
+                      ref={inspection.row}
                       className="min-w-0 scroll-mt-20 wrap-anywhere"
                       key={placement.occurrenceId}
                       style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}
@@ -349,51 +510,56 @@ export function StudioPublication({
                       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <div id={outlineId + index} className="min-w-0">
                           {bookOwner && placement.target.kind === 'chapter' ? (
-                            <span>{included.get(placement.occurrenceId)?.toLocaleString(locale)}. </span>
+                            <span>{position?.toLocaleString(locale)}. </span>
                           ) : null}
                           <strong>{placement.title}</strong>
-                          {sourcePosition && sourcePosition !== included.get(placement.occurrenceId) ? (
+                          {sourcePosition && (sourcePosition !== position || peer?.outside) ? (
                             <p className="studio-help">
                               {m.studio_book_outline_heading({}, options)} · {numbers.format(sourcePosition)}
                             </p>
                           ) : null}
-                          {comparing && placement.target.kind === 'chapter' ? (
-                            <p className="studio-help">{versionLabel(previous, placement.target.document)}</p>
+                          {placement.target.kind === 'chapter' ? (
+                            <ChapterNotes
+                              document={placement.target.document}
+                              peer={peer}
+                              start={entry === placement.occurrenceId ? copy.start : undefined}
+                              version={comparing ? versionLabel(previous, placement.target.document) : undefined}
+                            />
                           ) : null}
                         </div>
                         {placement.target.kind === 'chapter' ? (
                           <>
                             {title && title !== placement.title ? <p>{title}</p> : null}
                             {bookOwner ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                className="ui-control"
+                              <ChapterActions
+                                document={placement.target.document}
+                                previous={previous}
+                                peer={peer}
+                                inspection={inspection}
                                 disabled={blocked}
-                                aria-expanded={expanded}
-                                aria-describedby={outlineId + index}
-                                onClick={() =>
-                                  setInspection(expanded ? null : { review, occurrenceId: placement.occurrenceId })
-                                }
-                              >
-                                {expanded
-                                  ? m.studio_workspace_preview_close({}, options)
-                                  : canCompare(previous, placement.target.document)
-                                    ? copy.compare
-                                    : m.studio_book_history_inspect({}, options)}
-                              </Button>
+                                description={outlineId + index}
+                              />
                             ) : null}
                           </>
                         ) : null}
                       </div>
                       {placement.target.kind === 'chapter' ? (
                         <>
-                          {expanded && bookOwner ? (
+                          {inspection.preview && bookOwner ? (
                             <PublicationChapter
                               owner={bookOwner}
                               controller={controller}
                               scope={review}
                               previous={previous}
+                              comparison={
+                                inspection.preview === 'pair' && peer && position
+                                  ? {
+                                      peer,
+                                      position: peer.outside && sourcePosition ? sourcePosition : position,
+                                      title: placement.title,
+                                    }
+                                  : undefined
+                              }
                               manuscriptHref={blocked ? undefined : manuscriptHref}
                               occurrenceId={placement.occurrenceId}
                               document={placement.target.document}
@@ -425,7 +591,12 @@ export function StudioPublication({
           ) : null}
           {review.target.kind === 'book' && !withdrawal ? (
             <NativeDisclosure label={m.studio_book_structure_version({}, options)}>
-              {m.studio_release_structure_revision({ revision: review.target.structureRevision }, options)}
+              <RevisionReference
+                full
+                message={m.studio_release_structure_revision}
+                value={review.target.structureRevision}
+                locale={options.locale}
+              />
             </NativeDisclosure>
           ) : null}
           {review.entries.some(({ document }) => 'documentId' in document) ? (
@@ -443,20 +614,41 @@ export function StudioPublication({
             </p>
           ) : null}
           {expired ? <p role="status">{m.studio_release_expired({}, options)}</p> : null}
+          {impact}
+          {previousStart ? (
+            <div id={confirmationId + '-impact'} className="grid gap-1 border-s-2 border-foreground ps-3 wrap-anywhere">
+              <strong>{gamebookReleaseCopy[locale].ordinary}</strong>
+              <p>
+                {copy.previousStart} ·{' '}
+                {published.get(previousStart) ? (
+                  <bdi>
+                    {previousPositions.get(previousStart)?.toLocaleString(locale)}.{' '}
+                    {published.get(previousStart)?.title}
+                  </bdi>
+                ) : (
+                  m.studio_book_chapter_unavailable({}, options)
+                )}
+              </p>
+              <p>{copy.readingOnlyEffect}</p>
+            </div>
+          ) : null}
           {needsConfirmation ? (
             <label className="studio-confirm" htmlFor={confirmationId}>
               <Checkbox
                 id={confirmationId}
+                aria-describedby={stopsGamebook ? confirmationId + '-impact' : undefined}
                 checked={confirmed}
                 disabled={blocked || expired}
                 onCheckedChange={(checked) => setConfirmed(checked)}
               />
-              <span>
+              <span className={withdrawal?.opening ? 'min-w-0 wrap-anywhere' : undefined}>
                 {withdrawal
-                  ? m.studio_withdraw_confirm({}, options)
-                  : review.authority === 'local'
-                    ? m.studio_account_confirm({}, options)
-                    : m.studio_release_confirm({}, options)}
+                  ? withdrawalConfirmation(withdrawal.opening, locale)
+                  : stopsGamebook
+                    ? copy.confirmReadingOnly
+                    : review.authority === 'local'
+                      ? m.studio_account_confirm({}, options)
+                      : m.studio_release_confirm({}, options)}
               </span>
             </label>
           ) : null}
@@ -489,6 +681,7 @@ export function StudioPublication({
           </div>
         </section>
       ) : null}
+      {!review && !receipt && !readback ? impact : null}
       <div className={bookOwner ? 'studio-action-row' : 'contents'}>
         {receipt ? (
           <Button
@@ -552,7 +745,13 @@ export function StudioPublication({
                   ) : null}
                   {book ? chapterCount(publication.entries.length) : articleCount(publication.entries.length)}
                 </p>
-                <p className="studio-break">{m.studio_release_revision({ revision: publication.revision }, options)}</p>
+                <p className="studio-break">
+                  <RevisionReference
+                    message={m.studio_release_revision}
+                    value={publication.revision}
+                    locale={options.locale}
+                  />
+                </p>
                 {publication.entries.length ? (
                   <details>
                     <NativeDisclosureSummary>{m.studio_release_included({}, options)}</NativeDisclosureSummary>

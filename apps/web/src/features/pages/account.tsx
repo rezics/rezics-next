@@ -14,7 +14,7 @@ import { accountOf } from './account-profile-reading';
 import { accountOperationAllowed, readAccountViewerActions } from './account-read';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../../kernel/query';
-import { browserObservation } from '../../session/observation';
+import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import type { OverviewValue } from './overview';
 import { useOverview } from './overview-section';
@@ -156,6 +156,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
   const state = useOverview(props.id);
   const compact = useContributionIdentity();
   const linksHeadingId = useId();
+  const handleId = useId();
   if (!state?.section?.ok || state.section.read.kind !== 'account') return null;
   const { value } = state;
   const profile = accountOf(state.section.body);
@@ -234,13 +235,21 @@ export function AccountIdentity(props: Record<string, unknown>) {
           {compact ? (
             <p className="text-lg font-semibold wrap-anywhere">{name}</p>
           ) : (
-            <h1 className="min-w-0 font-sans text-3xl font-semibold tracking-tight wrap-anywhere text-balance sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl">
+            <h1
+              tabIndex={-1}
+              aria-describedby={handle && name !== handle ? handleId : undefined}
+              className="w-fit min-w-0 max-w-full rounded-sm font-sans text-3xl font-semibold tracking-tight wrap-anywhere text-balance focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl"
+            >
               {name}
             </h1>
           )}
           {((handle && name !== handle) || profile.kind === 'organization') && (
             <p className="flex flex-wrap items-baseline gap-x-2 text-sm wrap-anywhere text-muted-foreground">
-              {handle && name !== handle && <bdi data-slot="agent-handle">{handle}</bdi>}
+              {handle && name !== handle && (
+                <bdi id={handleId} data-slot="agent-handle">
+                  {handle}
+                </bdi>
+              )}
               {profile.kind === 'organization' && (
                 <span data-slot="agent-kind">{m.settings_verification_organization({}, options)}</span>
               )}

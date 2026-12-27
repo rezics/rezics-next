@@ -16,7 +16,12 @@ import { slashPluginKey } from './editor-slash-menu.tsx';
 
 export type EditorExtensionControls = Readonly<{
   editable: boolean;
-  update: (payload: unknown, fallback: string) => boolean;
+  /** Read root placement anchors only on demand, while this occurrence still owns its position. */
+  snapshot: () => DocumentSnapshot | null;
+  /** Move a root block in the same undo step. A null anchor means before the first block. */
+  update: (payload: unknown, fallback: string, afterBlockId?: string | null) => boolean;
+  /** Copy one root component as an independent block immediately after this occurrence. */
+  duplicate: (payload: unknown, fallback: string) => string | null;
   remove: () => boolean;
 }>;
 
@@ -31,7 +36,11 @@ export type EditorExtensionTools = Readonly<{
   /** Read the admitted live document, including edits still pending a controlled echo. */
   snapshot: () => DocumentSnapshot | null;
   /** Return a one-use insertion at the reviewed selection. A moved or replaced document declines the edit. */
-  prepareInsertion: () => ((document: DocumentSnapshot) => boolean) | null;
+  prepareInsertion: (options?: { rootCaret?: boolean }) => ((document: DocumentSnapshot) => boolean) | null;
+  /** Plain prose selected for conversion. A caret or a typed request starts empty. */
+  selectedProse: () => string | null;
+  /** Collect an exact working copy for an approved, undoable revision, including pending edits. */
+  prepareRevision: () => { body: DocumentSnapshot; apply: (next: DocumentSnapshot) => boolean } | null;
   /** A pending typed shortcut. Cancelling it leaves the author's text in place. */
   request: number | null;
   shortcut: string | null;
@@ -183,11 +192,17 @@ export function insertExtensionText(editor: Editor, text: string, isCurrent: () 
   return apply(editor, tr.insertText(text).scrollIntoView());
 }
 
-export function prepareBlockInsertion(editor: Editor, isCurrent: () => boolean, request?: ExtensionRequest | null) {
+export function prepareBlockInsertion(
+  editor: Editor,
+  isCurrent: () => boolean,
+  request?: ExtensionRequest | null,
+  options?: { rootCaret?: boolean },
+) {
   if (!canEdit(editor, isCurrent)) return null;
   if (request && !currentExtensionRequest(editor, request)) return null;
   const { selection, doc, schema } = editor.state;
   if (!(selection instanceof TextSelection) || selection.$from.parent.type.name === 'codeBlock') return null;
+  if (options?.rootCaret && (!selection.empty || selection.$from.depth !== 1)) return null;
   // A text selection must remain in one container. Never delete through a cell or list boundary.
   if (selection.$from.node(-1) !== selection.$to.node(-1)) return null;
   let used = false;
@@ -209,16 +224,81 @@ export function prepareBlockInsertion(editor: Editor, isCurrent: () => boolean, 
   };
 }
 
+export function selectedProse(editor: Editor, current: () => boolean): string | null {
+  if (!canEdit(editor, current)) return null;
+  const { selection, doc } = editor.state;
+  if (!(selection instanceof TextSelection) || selection.$from.depth !== 1 || selection.$to.depth !== 1) return null;
+  if (selection.empty) return selection.$from.parent.type.name === 'codeBlock' ? null : '';
+  let plain = true;
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (node.type.name !== 'paragraph' && !(node.isText && !node.marks.length)) plain = false;
+  });
+  return plain ? doc.textBetween(selection.from, selection.to, '\n\n') : null;
+}
+
+export function prepareRevision(editor: Editor, current: () => boolean) {
+  const body = extensionSnapshot(editor, current);
+  if (!body) return null;
+  const { doc, schema } = editor.state;
+  return {
+    body,
+    apply(next: DocumentSnapshot) {
+      if (!canEdit(editor, current) || editor.state.doc !== doc || next.profile !== 'blocks' || !checkDocument(next))
+        return false;
+      try {
+        const originals = new Map<string, Node>();
+        doc.forEach((node) => originals.set(node.attrs.id, node));
+        const blocks = Fragment.fromArray(
+          next.doc.content!.map((item) => {
+            const parsed = schema.nodeFromJSON(item);
+            const original = originals.get(parsed.attrs.id);
+            return original?.eq(parsed) ? original : parsed;
+          }),
+        );
+        if (!doc.canReplace(0, doc.childCount, blocks)) return false;
+        if (doc.content.eq(blocks)) return true;
+        return apply(editor, editor.state.tr.replaceWith(0, doc.content.size, blocks));
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 export function extensionControls(target: MediaEditTarget, isCurrent: () => boolean): EditorExtensionControls {
   const { editor, node } = target;
   const editable = editor.isEditable;
   const position = () => (editable ? currentMediaPosition(target, isCurrent) : null);
   return {
     editable,
-    update(payload, fallback) {
+    snapshot: () => (position() === null ? null : extensionSnapshot(editor, isCurrent)),
+    update(payload, fallback, afterBlockId) {
       const pos = position();
       if (pos === null) return false;
-      return apply(editor, editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, payload, fallback }));
+      const attrs = { ...node.attrs, payload, fallback };
+      const { tr, doc } = editor.state;
+      const replacement = node.type.create(attrs, node.content, node.marks);
+      // ProseMirror can keep a matching node view when moving an unchanged block.
+      // Keep its exact node too, so its guarded controls still own the new position.
+      const unchanged = node.eq(replacement);
+      if (afterBlockId === undefined) return unchanged || apply(editor, tr.setNodeMarkup(pos, undefined, attrs));
+      if (node.isInline || doc.resolve(pos).depth !== 0 || node.attrs.id === afterBlockId) return false;
+      let destination = afterBlockId === null ? 0 : -1;
+      if (afterBlockId !== null)
+        doc.forEach((block, offset) => {
+          if (block.attrs.id === afterBlockId) destination = offset + block.nodeSize;
+        });
+      if (destination < 0) return false;
+      tr.delete(pos, pos + node.nodeSize);
+      tr.insert(tr.mapping.map(destination), unchanged ? node : replacement);
+      return apply(editor, tr.scrollIntoView());
+    },
+    duplicate(payload, fallback) {
+      const pos = position();
+      if (pos === null || node.isInline || editor.state.doc.resolve(pos).depth !== 0) return null;
+      const id = crypto.randomUUID();
+      const copy = node.type.create({ ...node.attrs, id, payload, fallback }, node.content, node.marks);
+      return apply(editor, editor.state.tr.insert(pos + node.nodeSize, copy)) ? id : null;
     },
     remove() {
       const pos = position();

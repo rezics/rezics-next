@@ -50,6 +50,10 @@ function route(path: string) {
 export const Daily: Story = { render: route('/check-in') };
 export const Settings: Story = { render: route('/settings#account') };
 export const Inbox: Story = { render: route('/inbox?selection=all') };
+export const InboxPages: Story = {
+  name: 'Return from achievement proof to older unread notifications',
+  render: route('/inbox?selection=all&fixture=sparse-unread'),
+};
 export const Earned: Story = { render: route('/achievements') };
 
 // The claim is recorded, but its response fails. A new current read confirms the crossing and refreshes the open list.
@@ -61,9 +65,10 @@ export const RecordedAfterInterruption: Story = {
     await userEvent.click(global.getByRole('button', { name: m.checkin_history() }));
     await expect(await global.findAllByRole('listitem')).toHaveLength(3);
     await userEvent.click(global.getByRole('button', { name: m.checkin_action() }));
-    const subject = await global.findByRole('textbox', { name: m.checkin_subject() });
+    const subject = await global.findByRole('combobox', { name: m.checkin_subject() });
     await waitFor(() => expect(subject).toBeEnabled());
     await userEvent.type(subject, '/subjects/' + checkInSubject);
+    await userEvent.click(await within(subject.ownerDocument.body).findByRole('option', { name: /The Little Prince/ }));
     await userEvent.click(global.getByRole('button', { name: m.checkin_claim() }));
     await expect(await global.findByText(m.checkin_task_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_xp({ level: 2, xp: 100 }))).toBeVisible();

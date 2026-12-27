@@ -1,7 +1,8 @@
 import type { RatingVoteSemantic } from '../../rating/index.ts';
 import { readableSubjects, resolveSubject } from '../../library/subject-anchor.ts';
 import { withRequestDeadline } from '../../request/deadline.ts';
-import { globalReadEligibility } from '../eligibility.ts';
+import { globalReadEligibility, standardDefinitionEligibility } from '../eligibility.ts';
+import { supportsDefinitionPoint } from '../../access/factory.ts';
 import { withReadTransaction } from '../read.ts';
 import { readIdentityMappings } from '../identity-adapters/read.ts';
 import { readIdentityRatingReview } from '../identity-adapters/identity-epoch-read.ts';
@@ -13,9 +14,16 @@ import { admitIdentityRatingEffect, readIdentityRatingEpochs } from '../identity
  * Disclosure uses the ordinary Subject reader, including both original and terminal authorization.
  */
 export function createNativeRatingVoteSemantic(): RatingVoteSemantic {
-  return Object.freeze({
+  const native: RatingVoteSemantic = Object.freeze({
     snapshot: withReadTransaction,
     definitionsEligibility: () => globalReadEligibility('definitions:read'),
+    standardDefinitions(access, actor, pool, check, accept) {
+      const available = () => supportsDefinitionPoint(access, actor, pool, check);
+      if (this !== native || !available()) return undefined;
+      // The separate reader enters Access after validating metadata. Preserve
+      // that boundary if the original bearer expires during the shared read.
+      return standardDefinitionEligibility((row) => accept(row) && available());
+    },
     mappings: (pool, ids, deadline) => withRequestDeadline(deadline, () => readIdentityMappings(pool, ids)),
     readable: (context, actor, ids, deadline) =>
       withRequestDeadline(deadline, () => readableSubjects(context, actor, ids)),
@@ -26,4 +34,5 @@ export function createNativeRatingVoteSemantic(): RatingVoteSemantic {
     createCommitParticipant: createIdentityRatingCommitParticipant,
     admit: admitIdentityRatingEffect,
   });
+  return native;
 }

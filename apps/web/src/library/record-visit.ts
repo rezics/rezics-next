@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useRef, useState, type MouseEvent } from 'react';
-import { browserObservation, type BrowserObservationSnapshot } from '../session/observation';
+import { browserObservation, type BrowserObservationSnapshot } from '../reader/lifetime/index';
 
 type Row = { id: string; index: number };
 type Visit = { key: string; href: string; offset?: number; pages: string[]; row: Row };

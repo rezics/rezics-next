@@ -22,7 +22,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { presentationViewNames } from '../../../features/pages/curate-view-editor';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { Button } from '@rezics/ui/shadcn/button';
 
 // Contract-shaped native aggregates reuse a recorded anonymous subject; these examples do not attest native execution.
@@ -164,12 +164,13 @@ type Story = StoryObj<typeof meta>;
 async function capture(canvasElement: HTMLElement) {
   const panel = await within(canvasElement).findByRole('region', { name: m.draft_preview_title() });
   const controls = within(panel);
+  await userEvent.click(controls.getByRole('button', { name: m.presentation_preview_exact() }));
   const subject = controls.getByRole('textbox', { name: m.draft_preview_subject_id() });
   await expect(subject).toHaveAccessibleDescription(m.draft_preview_subject_help());
   await userEvent.type(subject, recorded.subject.id);
   const view = controls.getByRole('combobox', { name: m.draft_preview_view() });
   const details = presentationViewNames(getLocale()).details;
-  await selectSharedOption(view, details);
+  await chooseSelectOptionByName(view, details);
   await expect(view).toHaveAttribute('aria-expanded', 'false');
   await expect(view).toHaveTextContent(details);
   const submit = controls.getByRole('button', { name: m.draft_preview_capture() });
@@ -206,6 +207,7 @@ export const PreviewAndReturn: Story = {
     }
     const controls = await capture(canvasElement);
     const active = within(canvas.getByRole('region', { name: m.presentation_preview_title() }));
+    await userEvent.click(active.getByRole('button', { name: m.presentation_preview_exact() }));
     await userEvent.type(active.getByRole('textbox', { name: m.draft_preview_subject_id() }), recorded.subject.id);
     const inspect = active.getByRole('button', { name: m.presentation_preview_inspect() });
     await userEvent.click(inspect);
@@ -272,12 +274,18 @@ export const IdentityCorrection: Story = {
   render: () => <Connected state="redirect" />,
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
-    await userEvent.click(
-      await controls.findByRole('button', { name: m.draft_preview_correct({ handle: 'current-account' }) }),
-    );
+    const correction = await controls.findByRole('button', {
+      name: m.draft_preview_correct({ handle: 'current-account' }),
+    });
+    await userEvent.click(controls.getByRole('button', { name: m.classification_search() }));
+    await userEvent.click(controls.getByRole('button', { name: m.realm_picker_choose() }));
+    const recapture = controls.getByRole('button', { name: m.draft_preview_recapture() });
+    await expect(recapture).toBeDisabled();
+    await userEvent.click(correction);
     const account = controls.getByRole('textbox', { name: m.draft_preview_account() });
     await expect(account).toHaveValue('current-account');
     await expect(account).toHaveAccessibleDescription(m.draft_preview_account_help());
-    await expect(controls.getByRole('button', { name: m.draft_preview_recapture() })).toHaveFocus();
+    await expect(recapture).toBeEnabled();
+    await expect(recapture).toHaveFocus();
   },
 };

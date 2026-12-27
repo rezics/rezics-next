@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { epochFixture, type EpochFixture } from './support/identity-epoch.ts';
 import { admittedReceivingJob, completeReceivingParticipant } from './support/identity-receiving-effects.ts';

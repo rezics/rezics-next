@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useState, type ComponentProps, 
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
+import { editionCues } from './catalogue-list-context/editions';
 import { CoverList } from './cover-list';
 import { OverviewContext, type Item, type OverviewValue } from './overview';
 import { pageText } from './shared';
@@ -27,6 +28,9 @@ function typeListLabel(hit: NativeTypeListPage['subjects'][number], locale: stri
       : undefined;
   return pageText(hit.labels, locale, fallback);
 }
+
+// Only the owner of a mounted route can supply actions for its admitted lists.
+export const TypeListActionContext = createContext<((node: string) => ReactNode) | undefined>(undefined);
 
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
@@ -52,6 +56,7 @@ export function TypeList({
   const value = useContext(OverviewContext);
   const { target, full, cursor, listHref, memberHref, wrapPreview, editionRows } = useContext(TypeListContext);
   const zoneGeoCluster = useContext(ZoneGeoClusterContext);
+  const action = useContext(TypeListActionContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
   const isFull = full === id;
@@ -93,6 +98,23 @@ export function TypeList({
         : {}),
     };
   });
+  if (editionRows && page) {
+    const linked = items.filter((_, index) => page.subjects[index]!.catalogue.context.target);
+    const cues = editionCues(
+      linked.map(({ id, label, summary }) => {
+        const description = summary?.description;
+        return {
+          id,
+          title: label.text || value.unlabelled,
+          description: description?.language === (label.lang ?? value.locale) ? description.value : undefined,
+        };
+      }),
+    );
+    for (const item of linked) {
+      const { cue, short } = cues.get(item.id)!;
+      item.label.text = [item.label.text || value.unlabelled, cue, short].filter(Boolean).join(' · ');
+    }
+  }
   const slotHref = listHref ?? value.listHref;
   const href =
     slotHref?.(id, isFull ? cursor : undefined) ??
@@ -144,6 +166,7 @@ export function TypeList({
             )}
           </ListHeading>
         </div>
+        {page && action?.(id)}
         {isFull && page && (
           <p className="text-sm text-muted-foreground wrap-anywhere">
             {m.search_input_field_order({}, options)} ·{' '}
@@ -160,6 +183,9 @@ export function TypeList({
           key={JSON.stringify(section)}
           failure={section && !section.ok ? section : {}}
           locale={value.locale}
+          {...(!isFull && !inDirectory && target && 'route' in target && target.route === '/' && title.text
+            ? { label: m.home_catalogue_retry({ name: title.text }, options) }
+            : {})}
           {...(href ? { href } : {})}
         />
       ) : directory ? (

@@ -1,3 +1,10 @@
+export type {
+  PublishingAction,
+  PublishingAs,
+  PublishingGrant,
+  PublishingGrantInput,
+  PublishingRecipient,
+} from './publishing.ts';
 export {
   VAULT_GATE,
   VAULT_GATE_ACTION,
@@ -8,7 +15,12 @@ export {
   type Exposure,
 } from './exposure-contract.ts';
 export { decideExposure, type ExposureDecision, type ExposureDecisionInput } from './exposure.ts';
-export { compileExposureCatalogue, type ExposureCatalogue, type ExposureOperation } from './exposure-catalogue.ts';
+export {
+  compileExposureCatalogue,
+  exposureGroups,
+  type ExposureCatalogue,
+  type ExposureOperation,
+} from './exposure-catalogue.ts';
 export { compilePolicyCatalogue } from './policy-catalogue.ts';
 export { decidePolicy, describeRequiredOperands, qualifyTemporalEvidence } from './policy-evaluate.ts';
 export { evaluatePolicyResidual, specializePolicy } from './policy-residual.ts';

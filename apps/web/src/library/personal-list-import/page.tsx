@@ -80,7 +80,7 @@ type VndbSessionProps = {
 
 function VndbImportAccess({ visit, libraryReturn, address, onAddressChange }: VndbSessionProps) {
   const { store, value } = useLibraryWorkspaceAdmission(importOperations);
-  const version = value.dispatch[0];
+  const [entryVersion, importVersion] = value.dispatch;
   const scoped = useMemo<VndbVisit>(() => {
     const controller = new AbortController();
     return {
@@ -89,39 +89,32 @@ function VndbImportAccess({ visit, libraryReturn, address, onAddressChange }: Vn
       controller,
       retire: () => controller.abort(),
       current: (signal) => {
+        const access = store.read();
         if (
           !visit.current(signal) ||
-          !store.allowed('library_entry.put') ||
-          store.dispatchVersion('library_entry.put') !== version
+          !access.allowed.every(Boolean) ||
+          access.dispatch[0] !== entryVersion ||
+          access.dispatch[1] !== importVersion
         )
           controller.abort();
         return !controller.signal.aborted;
       },
     };
-  }, [visit, store, version]);
-  const identity = [visit.identity, visit.subject, visit.csrfToken, getLocale(), version].join(':');
-  if (!value.allowed[0]) return <VndbUnavailable />;
+  }, [visit, store, entryVersion, importVersion]);
+  const identity = [visit.identity, visit.subject, visit.csrfToken, getLocale(), entryVersion, importVersion].join(':');
+  if (!value.allowed.every(Boolean)) return <VndbUnavailable />;
   return (
     <VndbImportSession
       key={identity}
       visit={scoped}
       libraryReturn={libraryReturn}
-      canDownloadResults={() =>
-        store.allowed('library_vndb.preview') && store.dispatchVersion('library_vndb.preview') === value.dispatch[1]
-      }
       {...(address ? { address } : {})}
       {...(onAddressChange ? { onAddressChange } : {})}
     />
   );
 }
 
-function VndbImportSession({
-  visit,
-  libraryReturn,
-  address,
-  onAddressChange,
-  canDownloadResults,
-}: VndbSessionProps & { canDownloadResults: () => boolean }) {
+function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: VndbSessionProps) {
   const router = useRouter();
   const currentAddress = useLocation({ select: (location) => location.publicHref.split('#', 1)[0] });
   const port = useVndbImportPort(visit);
@@ -186,8 +179,7 @@ function VndbImportSession({
   }
 
   function downloadResults(rows: readonly VndbResultRow[]): boolean {
-    const current = () =>
-      visit.current() && canDownloadResults() && router.history.location.href.split('#', 1)[0] === currentAddress;
+    const current = () => visit.current() && router.history.location.href.split('#', 1)[0] === currentAddress;
     if (!current() || snap.stage !== 'results' || !snap.uploadId || rows.length === 0) return false;
     const latest = journey.current?.snapshot();
     if (
@@ -208,6 +200,7 @@ function VndbImportSession({
     }
   }
 
+  const opening = snap.stage === 'review' && !snap.page && snap.busy;
   const locked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
   useLoadingFeedback(snap.busy);
   const showSourceRetry = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'source';
@@ -287,7 +280,7 @@ function VndbImportSession({
               {m.library_vndb_download_source()}
             </ImportAction>
           ) : null}
-          {snap.uploadId && !snap.cleanupPending && snap.stage !== 'removed' ? (
+          {snap.uploadId && !opening && !snap.cleanupPending && snap.stage !== 'removed' ? (
             <div className="flex min-w-0 flex-wrap gap-3">
               {snap.stage === 'review' || snap.stage === 'results' ? (
                 <ImportAction
@@ -349,7 +342,9 @@ function VndbImportSession({
           onReadFailure={() => void act((current) => current.fileReadFailed(), 'stage')}
         />
       ) : null}
-      {snap.stage === 'review' ? (
+      {opening ? (
+        <p role="status">{m.library_vndb_loading_review()}</p>
+      ) : snap.stage === 'review' ? (
         <>
           {snap.limits ? (
             <ImportDetails>
@@ -403,7 +398,7 @@ function VndbImportSession({
             onDownload={downloadResults}
           />
           <CurrentImportLibrary
-            key={`${snap.uploadId}:${snap.outcomes.map((row) => `${typeof row.scoreReviewId === 'string' ? 'score' : 'entry-state'}:${typeof row.scoreReviewId === 'string' ? row.scoreReviewId : row.reviewId}:${row.status}`).join(',')}`}
+            key={`${snap.uploadId}:${snap.outcomes.map((row) => `${'scoreReviewId' in row ? `score:${row.scoreReviewId}` : `entry-state:${row.reviewId}`}:${row.status}`).join(',')}`}
             visit={visit}
             returned={libraryReturn}
           />

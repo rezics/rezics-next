@@ -1,5 +1,9 @@
 # Baseline enrollment receiving
 
+The [Source](public-filter-source-contract.md) uses a single registration generation across enrollment.
+Check the shared hold and receiver ACK below before [serving or withdrawing published coverage](docs/baseline-serving.md).
+[Preparation cost](#preparation-cost) includes Access, receiving and registration.
+
 `beginPublicFilterCoverageBaseline` pins the original registration generation before native home enrollment.
 Each Access enrollment commits under its own writer-home locks and retains the compiler-key frontier, creation pin
 and complete original receipt. The receiver verifies the exact committed receipt, active home epoch and creation
@@ -151,6 +155,101 @@ ten-key name request on a fourteen-key publication costs at least 78 inputs per 
 would require 64 + 14 + 3 + 2 × 230 + 2 × 230 = 1,001 inputs. Refuse it before reading the
 selected rows. The [role regression](../../test/semantic/public-filter-population-lifetime.test.ts)
 uses the smaller ordinary request and checks that a changed child is still rejected.
+
+### Live Feed windows
+
+A continuation changes the exact Discovery request. For a fresh descending ID or scored Feed
+window, only the population lookup may ignore the validated sort tuple and ID direction.
+The child retains its original filter, compiled text, query order and cursor. An interior window
+cannot supply a population. Source still compares release, incarnation, registered consumer,
+kind set, dependencies and coverage keys, then rereads the current receiver and withdrawal gates.
+
+A Home requiring About posts has a separate population for each placement scope. Both the
+compiled Subject or mixed placement predicate and the selected About dependency must agree.
+A plain visitor, a Subject-only visitor and a mixed visitor cannot borrow each other's publication.
+Content resolves the selected post, language, revision and authorization on every live read.
+These rules [leave Book views and terminal search unchanged](../../test/semantic/public-filter-source-binding.test.ts).
+
+### Empty Book projections
+
+Mixed Discovery, a prepared statement facet and the original Subject publication with ordinary
+enrollment and acknowledgement can prove up to 128 consecutive Books in a home have no public
+filter records to write. A facet's original definition must carry the exact property dependency.
+It gains no hit window, publication privilege or permission to skip the creation bridge. The
+[Source query](public-filter-unselected-books.sql) starts at the first raw route and ID with one
+lookahead. It requires the active release, owner, enrollment and privacy cut, a visible first
+revision, ready selection, no active selections or redirects and a direct local identity with no
+pending job. At the first unproved key, retain only the preceding verified prefix. The independent
+reader requests that exact width and checks the lookahead again. Held and manifest publications
+keep their own proofs.
+
+An adopted ordinary prepared Subject cut can also count up to 64 creation events within one
+open window. This grants no wider home scan or empty Book proof. Exclude publications, borrowed
+coverage, held births, catalogue enrollment, mixed captures, suggestions and statement facets
+from this additional path. Stop at the first Subject or statement event and resume at its exact
+successor after repair. A missing slot blocks progress.
+
+Apply the same eligibility on independent replay. Each successful ordinary range read charges
+three authority keys plus the events read. Require the original interval, count, digest and
+successor for counted receipts, including prepared statement facets. Retained single events
+replay singly. Only the original Subject publication can combine commands for one Subject
+in a packed receipt.
+
+An existing projection can stay in place when its route, release, revisions, terminal, owner,
+source position and sole local privacy head agree with this observation. Reclamation or another
+dependency requires ordinary projection. Bind the build ID, generation and source position to
+the original receipt. A scan-only continuation has no allowance to open a new Book proof.
+
+Reserve six ranges of 129 rows, 16 controls, 128 privacy probes and up to eight pairs of head
+and reclamation checks. An incomplete home sample or more than eight relevant builds selects a
+24-key page with exact identity-job and build lookups. Each original then costs at most six points
+across five indexed probes. Both paths fit 942 points and 162 input keys per observation.
+
+[Privacy baselines](public-filter-unselected-baselines.sql) are keyed by the original Subject. A
+fresh write locks the same owner position and privacy head, then checks the original enrollment
+before inserting missing keys. The independent reader reopens the exact raw range and requires those baselines. Its receipt
+binds the ordered originals and lookahead, release and original enrollment. No replay may create a
+missing baseline. An ambiguous write can restart from the retained key or original predecessor.
+Account inventory, creation windows, receiver ACK, writer settlement and live disclosure still run.
+
+### Edits during Subject publication
+
+An editor can finish a change while Search is settling an earlier page. The producer and ordinary
+receipt reader require the exact original revision. Only the original prepared Subject publication
+with ordinary enrollment and acknowledgement can [reopen a completed page after an edit](public-filter-source-binding-repair-revised.sql).
+The verified predecessor, retained page, original locators and dependency heads must still agree.
+The page must have actual repair obligations. A mixed, held or facet preparation cannot borrow this path.
+
+Check the original owner, direct visible Subject, release, security and privacy state in one
+home-local statement. Seek the original revision, its immediate successor and the latest revision.
+The successor must follow the captured position. Both later endpoints require their recorded
+transactions and original revision events on this owner. Inspect slot zero and at most the final
+three slots of each command, allowing links before an approval or after an identity change.
+The settled writer for this physical instance must already cover the latest edit. Reserve 24 points
+and 37 inputs for this fallback, independent of the number of revisions and unrelated writes.
+
+Search still compares the original effect with the locked writer and physical winner. Its
+[publication renewal case](../../test/semantic/public-filter-generation-completion.test.ts) changes
+the Book after the original repair. A stale writer, a missing effect or a different physical winner
+keeps publication pending. The retained page never supplies current results to a reader.
+
+### Mixed discovery during creation
+
+A mixed scan can record a full empty span just before a Subject is created. If replay now encounters
+a key, [reopen the same homes](public-filter-source-binding-replay-empty-homes.sql) only for an
+original scan starting at a home boundary. Seek at most 17 keys in route order. At most 16 may be
+present. Each must have a creation on the original owner after enrollment, with the pinned checkpoint,
+write transaction and single intact creation event for that Subject. Reserve the span again and six
+probes per key including lookahead. A full lookahead or missing proof blocks replay. Recompute the
+original receipt from the ordered owner epochs. The later creation window still processes those keys
+and must settle before publication. Held inventories and nonempty receipts keep their own checks.
+
+A mixed worker keeps its scheduler lease only while the same repair job makes progress and the
+original deadline has room for another turn. Every verified cursor remains durable. The worker
+releases the lease for a changed locator or retry, and a lost delivery recovers from the expired
+claim. [Interruption and changed keys](../../test/semantic/public-filter-unselected-books.test.ts)
+and [delivery liveness](../../test/search/public-preparation-delivery-liveness.test.ts) exercise
+these boundaries.
 
 ### Two-home Source preparation cost
 
@@ -324,138 +423,24 @@ requested consumer and a later native enqueue is outstanding, the worker can sta
 enrollment. Earlier unrelated dirt can mask a later native gap in this bounded probe. Serving
 still has to prove the requested scope at capture, START and FINAL.
 
-The pending selector keeps a partial Home ACK with the original repair. A published Book view
-continues to own its named proof. A later baseline replaces receiver rows under the same
-registration. A zero dirty count on the old baseline after this change does not prove settlement.
+The pending selector keeps a partial Home ACK with the original repair.
+
+## Reconciliation after a selected statement changes
+
+The active Book publication can remain discoverable through a settled home zero after a
+different home loses a selected keyword or genre. The same background lookup checks at most
+nine dirty homes on that publication. This includes the existing withdrawal allowance of eight
+homes and one lookahead. The exact registered consumer, pointer, baseline and original ACK
+must agree. The home must have advanced beyond the original generation and privacy position.
+At that position a selection, statement moderation or consent reduction must identify an
+enrolled property in the current owner's log. A whole-Book withdrawal keeps its own proof.
+A change beyond this bounded window can remain masked by earlier unrelated homes.
+
+This evidence lets the worker begin a fresh enrollment. The original capture and repair
+still own any unfinished work. A later baseline replaces receiver rows under the same
+registration, so zero dirty homes on the old baseline cannot establish settlement. The
+ordinary publisher must independently confirm the new receipt and current authority.
 [Native selector cases](../../test/search/discovery-book-withdrawal-scope.test.ts)
-
-## Serving from published catalogue coverage
-
-Full Subject publication enrolls a catalogue-text key for label, alias, description, name-order and relevance
-reductions. The same native outbox fanout writes this key alongside each matching exact dependency. Its receiver
-uses the original enrollment, creation pin, verified terminal chain and contiguous ACK.
-
-An eligible serving plan retains its own definition, bootstrap and observation. The bootstrap pins the exact job
-and current receiver generation of a clean active publication whose coverage includes every compiled dependency.
-The publication keeps its own coverage seal and its maintenance payload stays unavailable to serving. Each current
-population read resolves the pinned publication again and applies the existing pending, fence, receiver-generation
-and keyed own-row checks. A missing or incompatible parent follows ordinary independent enrollment at capture.
-Later loss of the parent prevents the attached read from completing. The first attached request may retain a
-single preparation segment within the existing prepared-page allowance. An unfinished build uses the ordinary
-worker; recovery identifies the original observation by bootstrap and snapshot kind.
-
-Catalogue publication enrolls the physical `name_sort` field. The experimental worker setting
-`KERNEL_SEARCH_CATALOGUE_PROPERTIES` is absent by default. It accepts one to eight distinct comma-separated
-property IDs. The [Subject publisher](../search/public-runtime.ts) sorts this set and admits only quantities and
-relation facets supported by the current release. The resulting list belongs to the immutable publication
-definition. The compiler and Source binding both reject an unsupported, duplicate or unordered list, or an
-attempt to add it to a filtered capture. A change to the setting does not alter an active publication.
-
-Readers still have their own predicate, snapshot, order and disclosure checks. Only a matching release, generation
-and complete dependency subset can attach. A missing property can require independent enrollment. Every added
-key widens the receiver's obligations. A pending change to any enrolled key can delay a text-only reader sharing
-that parent. Property enrollment alone cannot clear a withdrawal.
-
-A first-public name-ordered Book TypeList can attach after up to eight direct Subject withdrawals. Its predicate uses the original’s type and its order uses
-that original’s labels and ID. Source checks the entire outstanding privacy interval against the moderation commands
-and the ordinary writer’s refresh-visible settlements on the published incarnation. The PIT pins the withdrawn IDs
-and receiver generation. Start and final recheck their current owners and visibility, and refuse any withdrawn ID
-in the raw candidate window. A Subject born at an already advanced privacy position requires its original creation
-command. Other reductions keep ordinary preparation and the catalogue receiver keeps its outstanding obligations.
-
-A [complete Books window](../search/zone-book-window.ts) has no retained snapshot. The exhaustive
-type-only NAME read can prove one direct Book withdrawal. Its [opening and final observations](public-filter-terminal-population.ts)
-check the same generation, complete original keys, one-step privacy interval and refresh-visible physical
-settlement. The withdrawn key must be absent from the rank and the matching raw hits. A second outstanding
-position, another home, an unproved writer or a changed proof prevents release. Zone refinements use the
-surviving originals under current access. The receiver still owes the catalogue ACK.
-
-An [exhaustive lexical Subject window](../search/public-filter-consumer-contract.md#terminal-lexical-subject-reads)
-can reuse that one-step withdrawal proof for intrinsic relevance. A single-term ID or name query with one
-keyword additionally requires that the active publication enrolled that property. Its literal must be a
-visible singleton Concept. The original keys include the literal and every raw hit, even a rejected hit.
-Each hit must be a visible direct Book identity. Source checks the same release and ready selection in a
-fresh snapshot. A keyed read of up to two selected tags per Book distinguishes absence, one native direct
-assertion and an unsupported set. Extra item dependencies, imports, qualifiers or ambiguous identity
-prevent release. Neither the empty case nor negation can bypass the literal checks. A pending writer
-refuses disclosure. These proofs leave the receiver's generation and outstanding maintenance unchanged.
-
-### Incremental catalogue withdrawal on a new store
-
-The [Search receiver](../search/catalogue-receiver.ts) handles one verified deletion at a time
-on an active Subject publication with both subscription and ACK protocols at zero. The
-original preparation, observation, execution, coverage root and physical index remain the
-same. A new visit captures the current receiver generation. Its request key includes that
-generation. Completing the work never resets the recorded change or a captured start.
-
-This is an opt-in experiment for a co-located installation. Before any statement, candidate,
-redirect or coverage preparation, call `semantic.enable_catalogue_withdrawals()` offline on a
-fresh store. It installs synchronous tracking on the original inputs, enrollment and writer.
-Leave the triggers disabled for an ordinary installation. The Search worker also needs
-[additional properties](#serving-from-published-catalogue-coverage) on initial publication.
-The released fixture's `KERNEL_SEARCH_CATALOGUE_WITHDRAWALS=1` requests the offline setup
-on its private database. Setting an environment variable on a worker cannot upgrade an old cut.
-
-The receiver uses the following evidence.
-
-1. Before the first home, retain the original preparation key, definition, root, placement
-   generation, registration authority, restore generation and physical store. Any placement
-   rotation invalidates this proof for all homes. Verify the first predecessor, the changed
-   home's enrollment and creation checkpoint, original execution, closed settlement,
-   Account tuple and predecessor ACK. No new enrollment or scan of all homes runs on a hide.
-2. Record membership by SHA-256 of the binary target UUID for every UUID-shaped content value
-   in native statements and proposals, including qualifiers and reference parts. Record
-   redirect targets too. This conservative set includes unselected and retracted records.
-   It cannot enumerate referrers. Even a false positive requires another repair path.
-   A reference racing a claim either wins the unique key first or fences the claiming
-   publication. Existing positive entries need no repeated write.
-3. Seek the next dirty home in registration order. Only its next contiguous privacy record
-   may advance. Require a matching single-Subject moderation event, active owner, current
-   visibility and revision, no redirect and no foreign target membership. A gap, unrelated
-   earlier event, pending delivery or different owner leaves the work outstanding.
-4. The ordinary writer consumes the exact delete intent and validated bulk item on the same
-   dispatch. Preserve the token only for that visible settlement. Compare physical UUID and
-   write alias around an independent engine winner read. Reopen the original and current
-   evidence with the registration and writer locked. Never hold a database connection across
-   an engine request.
-5. Commit the target claim, one receipt and one home ACK together. A later position remains
-   behind. Neither a locator nor a worker's in-memory cursor grants authority. A failed turn
-   or restart can find the work again on the existing behind index. A blocked home
-   retains its own pending position.
-
-An exhaustive keyword visit that opened on a settled one-step withdrawal can cross this ACK.
-If no home remains behind, FINAL looks up the opening home on the same active publication.
-It requires the original enrollment, observation and execution, the exact acknowledged position
-and generation, and an unreferenced target claimed by this bootstrap. The immutable receipt
-must bind the moderation transaction to the original visible delete token, source position
-and settlement. FINAL repeats the withdrawal proof, including exclusion from every raw hit.
-The receiver generation and all other opening evidence must still match.
-
-On the opt-in catalogue, a successful Subject relay batch containing a hide or takedown
-[wakes the receiver](../search/catalogue-delivery.ts) for the current index. Discovery also checks for
-missed wakes and restart work. The worker retains one timer or one running turn. Each turn
-has two seconds for one indexed seek and at most one verified receipt. It yields at least
-10 ms between turns. A pass visits dirty homes in order, wrapping after progress so a long
-home shares the worker with other homes. Refusals and settlement errors back off per home
-from 250 ms to five seconds. A failed seek retains its cursor for one second before retry.
-The worker keeps at most 4,096 retry hints, discards them on index replacement and disarms
-after an empty pass. Pause and stop drain any admitted turn. A wake carries no proof.
-
-The work grows with distinct referenced targets, claimed withdrawals and publications.
-The membership set retains neither source pairs nor statement bodies. Its fingerprints
-still need an approved retention and retirement policy before general use. Repeated
-withdrawals of a claimed target, referenced targets and non-moderation reductions require
-another verified cut or complete dependent repair. A later birth in a changed home still
-needs its own proof. None of these cases may borrow the new position as a blanket
-exemption. Keep the shared-subscription and manifest protocols separate.
-
-An eligible turn reads the scheduling cursor, opens the proof, sends two allocation reads
-and one winner search, then locks the receiver, repeats the proof and commits the change.
-The original delete and refresh still belong to the publisher. Price those separately.
-The membership set adds work on every enrolled input write. Resolving published coverage
-also consults the enrollment and receipt indexes, even on a store with tracking disabled.
-See the [serving decision](../../../../docs/development/performance/product-serving.md#incremental-catalogue-receiver)
-for the capacity limit.
 
 ## Preparation cost
 
@@ -475,11 +460,11 @@ after the five shared inputs. Each adopted page writes two durable cursors. Thes
 replay, lock waits and writer work.
 
 | Additional properties | Inputs per home | Maximum homes per offer | Minimum turns across 4,096 homes |
-| ---: | ---: | ---: | ---: |
-| 0 | 56 | 15 | 274 |
-| 2 | 60 | 14 | 293 |
-| 5 | 66 | 13 | 316 |
-| 8 | 72 | 12 | 342 |
+| --------------------: | --------------: | ----------------------: | -------------------------------: |
+|                     0 |              56 |                      15 |                              274 |
+|                     2 |              60 |                      14 |                              293 |
+|                     5 |              66 |                      13 |                              316 |
+|                     8 |              72 |                      12 |                              342 |
 
 A default Search preparation delivery can claim exact ready revisions inline while Source advances and time remains
 in the delivery's deadline. During cold Subject publication, one revision can enroll up to 32 Source pages under

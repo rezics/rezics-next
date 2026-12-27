@@ -1,0 +1,253 @@
+---
+import { getCollection } from 'astro:content';
+import { contracts, referenceKind } from './documents';
+
+interface Props {
+  section: 'pages' | 'reports' | 'measurements';
+}
+const { section } = Astro.props;
+const headings = {
+  pages: 'Engineering pages by area',
+  reports: 'Research by topic',
+  measurements: 'Performance guides',
+};
+const areas: Record<string, string> = {
+  apps: 'Applications',
+  areas: 'Product areas and acceptance',
+  scripts: 'Repository scripts',
+};
+function directoryGroup(id: string) {
+  const [, area, child, folder, module] = id.split('/');
+  if (area === 'research' && child) return child.replaceAll('-', ' ');
+  if (area === 'ref') return 'Interface studies';
+  if (area === 'apps' || area === 'packages' || area === 'services') {
+    if (folder === 'src' && (child === 'kernel' || child === 'web')) {
+      const workspace = child === 'kernel' ? 'Kernel' : 'Web';
+      return `${workspace} · ${module?.replaceAll('-', ' ') ?? 'modules'}`;
+    }
+    if (child && folder) return `${areas[area] ?? area} · ${child.replaceAll('-', ' ')}`;
+    return areas[area] ?? area;
+  }
+  if (id.startsWith('engineering/development/performance/')) return 'Performance';
+  return child ? (areas[area!] ?? area!.replaceAll('-', ' ')) : 'Contracts and directories';
+}
+const entries = (await getCollection('docs')).flatMap(({ id, data }) => {
+  if (!id.startsWith('engineering/')) return [];
+  const kind = referenceKind(id);
+  if (
+    section === 'reports'
+      ? kind !== 'research'
+      : section === 'measurements'
+        ? kind !== 'measurements'
+        : kind === 'research' || kind === 'measurements'
+  )
+    return [];
+
+  const group = directoryGroup(id);
+  return [
+    {
+      group,
+      href: '/' + id + '/',
+      title: data.title,
+      keywords: [id, group].join(' ').replaceAll(/[-/]/g, ' '),
+      decision: contracts.get(id),
+    },
+  ];
+});
+entries.sort((a, b) => a.group.localeCompare(b.group) || a.title.localeCompare(b.title));
+const groups = Object.groupBy(entries, (entry) => entry.group);
+---
+
+<section id={section} data-pagefind-ignore data-directory>
+  <h2>{headings[section]}</h2>
+  <div class="filter" hidden>
+    <label for={section + '-query'}>
+      Filter {entries.length} {section === 'reports' ? 'studies' : section === 'pages' ? 'pages' : 'guides'}
+    </label>
+    <output for={section + '-query'} aria-live="polite"></output>
+    <input id={section + '-query'} type="search" placeholder="Title or topic" autocomplete="off" />
+  </div>
+  {Object.entries(groups).map(([name, items]) => (
+    <details open={section === 'measurements'}>
+      <summary>
+        {name.charAt(0).toUpperCase() + name.slice(1)} (<span>{items!.length}</span>)
+      </summary>
+      <ul>
+        {items!.map((item) => (
+          <li data-keywords={item.keywords}>
+            <a class="entry" href={item.href}>
+              {item.title}
+            </a>
+            {item.decision && (
+              <div class="entry-info">
+                <a href={item.decision} aria-label={'Current contract for ' + item.title}>
+                  Current contract <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  ))}
+</section>
+<script>
+  for (const directory of document.querySelectorAll('[data-directory]')) {
+    const groups = [...directory.querySelectorAll('details')].map((group) => ({
+      group,
+      count: group.querySelector('summary span')!,
+      open: group.open,
+      items: [...group.querySelectorAll('li')].map((item) => ({
+        item,
+        text: (item.querySelector('a')!.textContent + ' ' + item.dataset.keywords).toLowerCase(),
+      })),
+    }));
+    directory.querySelector<HTMLElement>('.filter')!.hidden = false;
+    const input = directory.querySelector('input')!;
+    const output = directory.querySelector('output')!;
+    function filter() {
+      const terms = input.value
+        .toLowerCase()
+        .split(/[\s-]+/)
+        .filter(Boolean);
+      let total = 0;
+      for (const row of groups) {
+        let matches = 0;
+        for (const { item, text } of row.items) {
+          item.hidden = !terms.every((term) => text.includes(term));
+          if (!item.hidden) matches++;
+        }
+        if (!output.textContent) row.open = row.group.open;
+        row.count.textContent = String(matches);
+        row.group.hidden = !matches;
+        row.group.open = terms.length ? !!matches : row.open;
+        total += matches;
+      }
+      output.textContent = terms.length ? (total === 1 ? '1 match' : total + ' matches') : '';
+    }
+    input.addEventListener('input', filter);
+    // Restore just this history entry, including a manual disclosure with an empty filter.
+    const links = [...directory.querySelectorAll<HTMLAnchorElement>('li a')];
+    directory.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest('a');
+      if (!link || !links.includes(link)) return;
+      const listing = {
+        query: input.value,
+        open: groups.map(({ group }) => group.open),
+        index: links.indexOf(link),
+        href: link.getAttribute('href'),
+      };
+      history.replaceState({ ...history.state, listing }, '');
+    });
+    const saved = history.state?.listing;
+    if (saved) {
+      input.value = saved.query;
+      filter();
+      groups.forEach(({ group }, i) => {
+        group.open = saved.open[i] ?? group.open;
+      });
+      const link = links[saved.index]?.getAttribute('href') === saved.href ? links[saved.index] : undefined;
+      window.addEventListener(
+        'pageshow',
+        () => {
+          if (document.activeElement === document.body) link?.focus({ preventScroll: true });
+        },
+        { once: true },
+      );
+    }
+  }
+</script>
+<style>
+  section:target {
+    min-block-size: calc(100svh - var(--sl-nav-height) - 9rem);
+  }
+  section {
+    margin-block-start: 2rem;
+  }
+  h2 {
+    margin-block-end: 1rem;
+  }
+  .filter {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+    align-items: baseline;
+    font-size: var(--sl-text-sm);
+  }
+  label {
+    font-weight: 600;
+  }
+  output {
+    margin: 0;
+    color: var(--sl-color-gray-2);
+  }
+  input {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
+    background: var(--sl-color-bg);
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+    margin: 0;
+  }
+  details {
+    padding: 0;
+    margin-block: 0.85rem;
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.6rem;
+  }
+  summary {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    line-height: 1.4;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    background: var(--sl-color-bg);
+    border-radius: 0 0 0.55rem 0.55rem;
+  }
+  li {
+    padding: 0.75rem 1rem;
+    margin: 0;
+    border-block-start: 1px solid var(--sl-color-hairline);
+    overflow-wrap: anywhere;
+  }
+  .entry {
+    display: block;
+    color: var(--sl-color-white);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .entry-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    align-items: baseline;
+    margin: 0.3rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+  .entry-info a {
+    margin: 0;
+    min-block-size: 1.5rem;
+  }
+  a {
+    text-decoration: none;
+    text-underline-offset: 0.2em;
+  }
+  a:hover,
+  a:focus-visible {
+    color: var(--sl-color-text-accent);
+    text-decoration: underline;
+  }
+  [hidden] {
+    display: none;
+  }
+</style>

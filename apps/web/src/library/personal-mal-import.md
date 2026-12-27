@@ -51,15 +51,27 @@ status deselection survives the saved review and confirmation, so labels and sco
 native per-value outcomes, assignment identities and remaining source indices. A separate exact canonical Subject
 assignment read reports current facts after acknowledgement and does not settle uncertain dispatch. Native limits,
 reservations, expiry, authorization and cancellation remain authoritative; see the
-[tag adoption owner](../../../../docs/library-import-mal-labels.md).
+[tag adoption owner](../../../../docs/library/import-mal-labels.md).
 
-Confirmation separates status effect, retained source evidence, score effect and source admission. Results also separate
-the overall row outcome, whether status was applied, the score receipt and any later current-vote reading. A state result
+Confirmation follows the reviewed target and the saved field selection for each row. A pending or unreadable catalogue
+title leaves the exact target link and an inspectable identifier. Original privacy, creation and update values remain
+visible before the source checks, including absent, unknown and unsupported fields. For a row with a selected
+status and target, an unsupported source field means the entire
+[private observation](../../../../docs/library/entry-provenance.md) will be skipped. The selected status can
+still apply. Source privacy never sets Library visibility.
+The source disclosure keeps the record, review version, label reasons and unchanged score details.
+Returning to review preserves an unchecked status and lets the owner select it again. Results also separate the
+overall row outcome, whether status was applied, the score receipt and any later current-vote reading. A state result
 does not imply a score result. Exact supplied native reasons (including `atomic_guard_unavailable`) remain visible.
 Unavailable or stale score review can return to the existing deliberate fresh-review path by choosing the score again
 and saving a new review. Changing target clears the score choice and exact vote readback; native units and replacement
 must be selected for the new target before saving. If a command loses delivery, the visit locks new mutations and exact
 Retry resends the retained command. A point read never resolves uncertain command delivery.
+
+If the apply response is lost during confirmation, the submitted choices and recorded consent stay visible and
+locked. Focus moves to the uncertainty notice, with Retry next in the tab order. The control below the choices
+returns to that notice without sending anything. Only an explicit retry resends the original command. The
+notice and results take focus only while the initiating visit and focus handoff are still current.
 
 Web makes one preview command per upload, one page GET for page zero and each page load, and one review POST plus a
 page GET for each deliberate row review. After an uncertain apply is acknowledged by exact Retry, Web makes one GET
@@ -92,5 +104,5 @@ supplied unavailable reason through the same flow. Same-home selected votes comp
 foreign-home `atomic_guard_unavailable` is shown verbatim and leaves status and source effects visible. Native, signed-in
 browser and full importer acceptance remain with their existing owners and controller.
 
-The native caller-cost account is in [personal MAL import](../../../../docs/library-import-mal.md). Its bounded page,
+The native caller-cost account is in [personal MAL import](../../../../docs/library/import-mal.md). Its bounded page,
 guard, prepared vote command, receipt, journal and transaction work are unchanged by the Web composition.

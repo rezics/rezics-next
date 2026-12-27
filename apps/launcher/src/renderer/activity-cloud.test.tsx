@@ -12,6 +12,8 @@ test('global vote review keeps zero distinct from clearing, and queues only unti
       key: 'change',
       status: 'queued',
       subjectId: 'subject',
+      instanceId: instance.id,
+      reference: 'change',
       summary: 'Global rating · 7.5/10',
     };
     const api = {

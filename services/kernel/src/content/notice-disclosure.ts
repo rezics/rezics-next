@@ -6,9 +6,9 @@ import type { ReportId } from './model.ts';
 import { readModerationDecisionForAuthor } from './moderation-decisions.ts';
 import {
   readNoticeBoardContexts,
-  readNoticePostContexts,
+  readInboxPostContexts,
   type NoticeBoardContext,
-  type NoticePostContext,
+  type InboxPostContext,
   type NoticePostReference,
 } from './reads.ts';
 import { readReporterNoticeOutcome } from './reports.ts';
@@ -37,6 +37,8 @@ export type NoticeTarget = Readonly<{
   state: 'available' | 'withheld';
   threadId: string | null;
   postId: string | null;
+  publishedByDelegate?: true;
+  place?: InboxPostContext['place'];
   boardId: string | null;
   threadTitle: string | null;
   boardTitle: string | null;
@@ -103,12 +105,14 @@ function contextKey(reference: NoticePostReference): string {
   return `${reference.threadId}/${reference.postId ?? ''}`;
 }
 
-function projectionTarget(context: NoticePostContext | undefined): NoticeTarget {
+function projectionTarget(context: InboxPostContext | undefined, kind: NoticeKind): NoticeTarget {
   return context
     ? {
         state: 'available',
         threadId: context.threadId,
         postId: context.postId,
+        ...(context.publishedByDelegate ? { publishedByDelegate: true } : {}),
+        ...(kind === 'reply' ? { place: context.place } : {}),
         boardId: context.boardId,
         threadTitle: context.threadTitle,
         boardTitle: context.boardTitle,
@@ -345,7 +349,7 @@ export async function discloseNoticeCandidates(
     }
   }
 
-  const contexts = await readNoticePostContexts(
+  const contexts = await readInboxPostContexts(
     {
       pool: dependencies.pool,
       access: dependencies.access,
@@ -466,7 +470,7 @@ export async function discloseNoticeCandidates(
       }
     }
   }
-  const currentContexts = await readNoticePostContexts(
+  const currentContexts = await readInboxPostContexts(
     {
       pool: dependencies.pool,
       access: dependencies.access,
@@ -525,7 +529,7 @@ export async function discloseNoticeCandidates(
     result.set(candidate.notice_id, {
       actor,
       actorId: actor.state === 'available' ? actor.accountId : null,
-      target: boardContext ? projectionBoardTarget(board) : projectionTarget(context),
+      target: boardContext ? projectionBoardTarget(board) : projectionTarget(context, candidate.kind),
       // The author's decision receipt has its own identifiers even when the content context is withheld.
       ...(disclosed.decisionId && disclosed.ref ? { decisionTarget: disclosed.ref } : {}),
       summary: disclosed.summary,

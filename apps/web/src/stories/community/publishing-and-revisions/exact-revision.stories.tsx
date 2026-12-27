@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { createKernelClient } from '@rezics/client';
 import { expect, userEvent, within } from 'storybook/test';
@@ -28,8 +29,10 @@ export const SelectedRevision: Story = {
   play: async (context) => {
     await pattern.SelectedRevision.play?.(context);
     const canvas = await openRevisionDetails(context.canvasElement);
-    await expect(canvas.getByText(selected.revisionId, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(selected.revisionId), { exact: true })).toBeVisible();
+    await expect(
+      canvas.getByText(m.discussion_provenance_details_subject_unavailable(), { selector: 'li' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
     const number = new Intl.NumberFormat(getLocale());
     const vote = selected.voteCitation!;
@@ -37,7 +40,6 @@ export const SelectedRevision: Story = {
       canvas.getByText(
         m.thread_provenance_vote({
           units: number.format(vote.units),
-          questionId: vote.questionId,
           revision: number.format(vote.revision),
         }),
       ),
@@ -83,10 +85,12 @@ export const LongSourceReferences: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
     const details = await openRevisionDetails(canvasElement);
-    await expect(details.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
+    await expect(
+      details.getByText(m.discussion_provenance_details_subject_unavailable(), { selector: 'li' }),
+    ).toBeVisible();
     await userEvent.click(details.getByText(m.discussion_provenance_details_heading()));
-    await expect(details.getByText(m.thread_provenance_subject_reference({ id: longSubjectId }))).toBeVisible();
-    await expect(details.getByText((text) => text.includes(longQuestionId))).toBeVisible();
+    await expect(details.getByText(shortenIdentifier(longSubjectId))).toBeVisible();
+    await expect(details.getByText((text) => text.includes(shortenIdentifier(longQuestionId)))).toBeVisible();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
@@ -190,7 +194,7 @@ export const RecordedPost: Story = {
     await expect(view.queryByRole('link', { name: m.revision_return_to_history() })).toBeNull();
     await expect(view.queryByText(m.revision_return_unavailable())).toBeNull();
     const details = await openRevisionDetails(view.getByRole('region', { name: m.exact_revision_heading() }));
-    await expect(details.getByText(recorded.revisionId, { exact: true })).toBeVisible();
+    await expect(details.getByText(shortenIdentifier(recorded.revisionId), { exact: true })).toBeVisible();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

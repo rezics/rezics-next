@@ -1,3 +1,5 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
+import { draftChoices } from './draft-choices';
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
@@ -132,7 +134,12 @@ async function prepare(scenario: Scenario): Promise<Prepared> {
       current = await makeSelection({
         title: command.title,
         body: command.body,
-        native: { threadId, boardId: command.placeId === PAGE_GLOBAL_CONTEXT ? boardId : command.placeId, licence: command.licence, subjectIds: command.subjectIds },
+        native: {
+          threadId,
+          boardId: command.placeId === PAGE_GLOBAL_CONTEXT ? boardId : command.placeId,
+          licence: command.licence,
+          subjectIds: command.subjectIds,
+        },
       });
       documents = [
         {
@@ -256,6 +263,7 @@ function NativeDraftIllustration({ scenario }: { scenario: Scenario }) {
   }, [scenario]);
   return prepared ? (
     <StudioWorkspace
+      draftChoices={draftChoices}
       {...prepared}
       articlePresentation={(review) =>
         review.articleSnapshot?.boardId === boardId ? { destinationLabel: m.ctxw_global() } : {}
@@ -306,8 +314,10 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
-  await userEvent.click(form.getByText(m.studio_account_review_destination(), { exact: false }));
-  await userEvent.type(form.getByRole('textbox', { name: m.studio_account_board() }), 'community/fiction');
+  await userEvent.click(form.getByRole('button', { name: m.realm_picker_choose() }));
+  await userEvent.click(await form.findByRole('button', { name: m.realms_more() }));
+  await chooseSelectOptionByName(await form.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
+  await userEvent.click(form.getByRole('button', { name: m.home_realm_select() }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
   const editor = form.getByRole('textbox', { name: m.studio_account_body() });
   const clipboardData = new DataTransfer();
@@ -387,7 +397,9 @@ export const CreationAndReview: Story = {
     await canvas.findByRole('checkbox');
     const review = within(canvas.getByRole('region', { name: m.studio_release_review_label() }));
     await expect(review.getByText(m.ctxw_global())).toBeVisible();
-    await expect(review.getByRole('heading', { name: 'Why does the fox ask the prince to come back at the same time?' })).toBeVisible();
+    await expect(
+      review.getByRole('heading', { name: 'Why does the fox ask the prince to come back at the same time?' }),
+    ).toBeVisible();
   },
 };
 
@@ -402,7 +414,8 @@ export const AcknowledgedPublication: Story = {
     await userEvent.click(confirmation);
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_publish_article() }));
     const acknowledged = within(await canvas.findByRole('region', { name: m.studio_article_acknowledged() }));
-    await expect(acknowledged.getByRole('status')).toHaveTextContent(m.studio_account_published());
+    const article = within(acknowledged.getByRole('article', { name: 'A private opening' }));
+    await expect(article.getByRole('status')).toHaveTextContent(m.studio_account_published());
   },
 };
 
@@ -429,11 +442,9 @@ export const UncertainIntent: Story = {
     const canvas = within(canvasElement);
     const locale = getLocale();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
-    await userEvent.click(await canvas.findByText(m.studio_account_review_destination(), { exact: false }));
-    await userEvent.type(
-      await canvas.findByRole('textbox', { name: m.studio_account_board({}, { locale }) }),
-      'community/fiction',
-    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.realm_picker_input() }), 'fiction{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.home_realm_select() }));
     await userEvent.type(
       await canvas.findByRole('textbox', { name: m.studio_account_title({}, { locale }) }),
       'A response was lost',

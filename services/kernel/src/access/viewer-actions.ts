@@ -12,7 +12,7 @@ import { authorizeExposureGroup } from './gates/admission.ts';
 import { fixedGlobalResourceId, parseExposure, type Exposure } from './gates/declaration.ts';
 import openGroups from './gates/open-groups.sql';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { actionLabelOfMountedRoute, type MountedRoute } from '../http/request.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {
@@ -57,7 +57,9 @@ export type ViewerActionBinding = Readonly<{
   action: string;
   operationId: string;
   exposure: Exposure;
-  authority: 'resource' | 'own-account';
+  /** Token-scope advice is installed only by private, operation-specific projections.
+   * The generic resource catalogue cannot declare it. */
+  authority: 'resource' | 'own-account' | 'token-scope';
   accountAuthority?: AccountAuthorityKind;
   fixedResourceId?: string;
 }>;
@@ -241,6 +243,7 @@ export async function readViewerActions(
   for (const type of selected.keys()) {
     admit(type, deps.resources.get(type)!.readAction);
     for (const binding of bindings.get(type) ?? []) {
+      if (binding.authority === 'token-scope') continue;
       for (const action of viewerActionBindingActions(binding))
         admit(binding.authority === 'own-account' ? 'access.account' : type, action);
     }
@@ -339,11 +342,21 @@ export async function readViewerActions(
         // Only the ordinary projection consumes this packet. Keep the source, container,
         // gate, account and native eligibility decisions on their existing boundaries.
         const reader =
-          !deps.work && selected.size === 2 && selected.get('content.thread')?.length === 1 &&
-          selected.has('content.post') && !bindings.get(type)?.some((b) => b.fixedResourceId !== undefined)
+          !deps.work &&
+          selected.size === 2 &&
+          selected.get('content.thread')?.length === 1 &&
+          selected.has('content.post') &&
+          !bindings.get(type)?.some((b) => b.fixedResourceId !== undefined)
             ? directViewerReader(decisions)
             : undefined;
-        const packet = reader?.(client, { type, ids, readAction: owner.readAction, eligibility, time, actions: candidates });
+        const packet = reader?.(client, {
+          type,
+          ids,
+          readAction: owner.readAction,
+          eligibility,
+          time,
+          actions: candidates,
+        });
         const allowed = packet ? await packet : new Map<string, Readonly<Record<string, { allowed: boolean }>>>();
         for (const action of candidates) {
           if (allowed.has(action)) continue;
@@ -409,9 +422,11 @@ export async function readViewerActions(
             if (
               !(binding.accountAuthority
                 ? native?.allowed
-                : binding.authority === 'own-account'
-                  ? ownAllowed.get(binding.action)
-                  : allowed.get(binding.action)?.[id]?.allowed) ||
+                : binding.authority === 'token-scope'
+                  ? binding.exposure.kind === 'gate' && actor.kind === 'account' && actor.scopes.includes(action)
+                  : binding.authority === 'own-account'
+                    ? ownAllowed.get(binding.action)
+                    : allowed.get(binding.action)?.[id]?.allowed) ||
               (binding.exposure.kind === 'gate' &&
                 !open.has(binding.exposure.group) &&
                 (actor.kind !== 'account' ||
@@ -462,6 +477,7 @@ export function viewerActionsRoutes(
       },
       detail: {
         operationId: 'viewer_actions.read',
+        'x-read-only': true,
         'x-action': 'viewer_actions:read',
         'x-exposure': 'public',
         security: [{ bearerAuth: [] }, {}],

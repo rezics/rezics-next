@@ -1,4 +1,5 @@
-import { CommunityRouteNotFound, readCommunityRoute } from '../../community/protected-route';
+import { readCommunityRoute } from '../../community/protected-route';
+import { RealmLinkNotFound } from '../../community/realm-link-recovery';
 import { realmReadingSearch } from '../../community/realm-reading-return';
 import { realmCataloguePageSearch } from '../../community/realm-catalogue-entry';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
@@ -6,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useSession } from '../../session/query';
 import { personalRead } from '../../session/reading-policy';
-import { CommunityReaderStatus, useCurrentCommunityRoutePage } from '../../community/current-route-page';
+import { useCurrentCommunityRoutePage } from '../../community/current-route-page';
 import { realmPageQuery } from '../../community/realm-queries';
 import { RealmPage } from '../../session/community-application';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -41,7 +42,7 @@ export const Route = createFileRoute('/realms/$id')({
       `/realms/${encodeURIComponent(params.id)}`,
     ),
   errorComponent: ClosedErrorPage,
-  notFoundComponent: CommunityRouteNotFound,
+  notFoundComponent: RealmLinkNotFound,
   component: RealmRoute,
 });
 
@@ -68,22 +69,20 @@ function RealmRoute() {
     refetch: sessionPage.refetch,
   });
   return (
-    <>
-      <CommunityReaderStatus status={current.status} refetch={sessionPage.refetch} />
-      <RealmPageLifetimeHost
+    <RealmPageLifetimeHost
+      page={current.page}
+      admission={current.admission}
+      target={current.request.target}
+      locale={locale}
+      credentialMode={current.request.credentialMode}
+    >
+      <RealmPage
         page={current.page}
-        admission={current.admission}
-        target={current.request.target}
-        locale={locale}
-        credentialMode={current.request.credentialMode}
-      >
-        <RealmPage
-          page={current.page}
-          realmTabs
-          onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
-          onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
-        />
-      </RealmPageLifetimeHost>
-    </>
+        realmTabs
+        membershipCheck={current.membershipCheck}
+        onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
+        onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
+      />
+    </RealmPageLifetimeHost>
   );
 }

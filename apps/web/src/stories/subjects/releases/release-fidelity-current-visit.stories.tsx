@@ -1,27 +1,71 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
+import { expect, within } from 'storybook/test';
+import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { PathLanding } from '../../../paths/landing';
+import { pathHref } from '../../../paths/address';
 import { AppShell } from '../../../shell/shell';
-import { releaseEntryHref } from '../../../features/catalogue/release-fidelity/navigation';
+import { releaseEntryHref, releaseVisitFromHash } from '../../../features/catalogue/release-fidelity/navigation';
 import { ReleaseFidelityPage, type ReleaseFidelityTransport } from '../../../features/catalogue/release-fidelity/view';
 import { releaseVisitExample, visitContext, visitRelease } from '../../../features/catalogue/release-fidelity/examples';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { candidateContext } from '../../../subject/candidates';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
 import { ProjectRelease } from '../../../open-source-market/project-release';
-import { projectReleaseHref } from '../../../open-source-market/project-release-data';
-import { PatternStory } from '../../page';
+import { projectReleaseHref, type ProjectReleaseData } from '../../../open-source-market/project-release-data';
+import { PageStory, PatternStory } from '../../page';
+import { m } from '../../../paraglide/messages.js';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+
+const packageId = 'example.harbor';
+const selectedBuild: ProjectReleaseData = {
+  title: 'Lantern Bay',
+  publisher: 'Harbor Studio',
+  release: {
+    packageId,
+    id: '0195d177-1570-7b21-972f-32553810ba12',
+    version: '1.2.0',
+    compatibility: { kind: 'native-game' },
+    requires: [],
+    provenance: { repository: 'https://github.com/example/lantern-bay', commit: 'af17'.repeat(10), license: 'MIT' },
+    artifacts: [
+      {
+        platform: 'win32',
+        arch: 'x64',
+        size: 2097152,
+        sha256: 'a13f0d2c'.repeat(8),
+        url: 'https://example.invalid/windows.zip',
+      },
+      {
+        platform: 'linux',
+        arch: 'arm64',
+        size: 1048576,
+        sha256: '371fea6b'.repeat(8),
+        url: 'https://example.invalid/linux.zip',
+      },
+    ],
+  },
+};
+const releases = [
+  { id: selectedBuild.release.id, version: selectedBuild.release.version },
+  { id: '0195d177-1570-7b21-9c2f-32553810ba12', version: '1.2.0' },
+  { id: 'harbor-stable', version: '1.1.0' },
+];
 
 function CurrentVisit({
   context = 'selected',
   state = 'current',
   origin = 'unavailable',
-  launcher = false,
+  launcher,
   correction = 'admitted',
 }: {
   context?: 'selected' | 'global';
   state?: 'current' | 'empty' | 'concealed' | 'withheld' | 'unavailable' | 'destination-unavailable';
-  launcher?: boolean;
+  launcher?: 'unavailable' | 'selected';
   correction?: 'admitted' | 'denied' | 'changed';
   origin?: 'available' | 'unavailable';
 }) {
@@ -75,17 +119,20 @@ function CurrentVisit({
             launcher && selected === candidateContext ? (
               <ProjectRelease
                 context={{ subjectId: visitRelease, subjectType: 'wd:Q20631656', locale }}
-                data={undefined}
-                alternatives={[
-                  {
-                    version: '1.2.0',
-                    href: projectReleaseHref(
-                      subjectHref({ id: visitRelease, label: 'Lantern Bay · 1.2.0 · Windows · 日本語' }, locale),
-                      { packageId: 'example.harbor', releaseId: '1.2.0' },
-                      new URLSearchParams({ context: selected }).toString(),
-                    ),
-                  },
-                ]}
+                data={launcher === 'selected' ? selectedBuild : undefined}
+                alternatives={
+                  launcher === 'selected'
+                    ? []
+                    : releases.map(({ id, version }) => ({
+                        id,
+                        version,
+                        href: projectReleaseHref(
+                          subjectHref({ id: visitRelease, label: 'Lantern Bay · 1.2.0 · Windows · 日本語' }, locale),
+                          { packageId, releaseId: id },
+                          new URLSearchParams({ context: selected }).toString(),
+                        ),
+                      }))
+                }
               />
             ) : undefined
           }
@@ -110,6 +157,87 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const SelectedContext: Story = {};
 export const SelectedContextWithPublicOrigin: Story = { args: { origin: 'available' } };
+
+// Use the installed route for both reads. Only Global has a published month.
+function prepareCorrectionVisit() {
+  const release = prepareStoryServerRequests();
+  const selected = releaseVisitExample(visitContext, 'wd:Q20631656', getLocale(), true);
+  delete selected.subject.statements['schema:datePublished'];
+  const global = releaseVisitExample(candidateContext, 'wd:Q20631656', getLocale(), true);
+  const selectedRead = selected.transport().fetch;
+  const globalRead = global.transport(true).fetch;
+  const previous = globalThis.fetch;
+  const fetcher = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+    const path = '/v1/subjects/' + visitRelease;
+    if (
+      url.origin === storyKernelOrigin &&
+      ([path, path + '/relations', path + '/links', '/v1/viewerActions'].includes(url.pathname) ||
+        url.pathname.startsWith('/v1/definitions/'))
+    ) {
+      const request = new Request(input instanceof Request ? input.clone() : input, init);
+      const context = url.searchParams.get('context');
+      if (request.method === 'GET' || url.pathname === '/v1/viewerActions') {
+        if (context === visitContext) return selectedRead(request);
+        if (context === null || context === candidateContext) return globalRead(request);
+      }
+    }
+    return previous(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fetcher;
+  return () => {
+    if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    release();
+  };
+}
+
+const releaseTitle = 'Lantern Bay · 1.2.0 · Windows · 日本語';
+export const CheckInGlobal: Story = {
+  name: 'Check a release date in Global and return to the selected context',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      prepareSessionOnEntry
+      accountId={catalogueContributor}
+      prepareFixture={prepareCorrectionVisit}
+      path={releaseEntryHref({ id: visitRelease, label: releaseTitle, locale: getLocale(), context: visitContext })}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByText(m.release_fidelity_date_context());
+    await userEvent.click(await canvas.findByRole('button', { name: m.release_fidelity_next() }));
+    await canvas.findByRole('button', { name: m.prq_previous() });
+    const link = await canvas.findByRole('link', {
+      name: (name) => name.includes(m.release_fidelity_global_facts()) && name.includes(releaseTitle),
+    });
+    const url = new URL(link.getAttribute('href')!, location.origin);
+    await expect(url.pathname).toContain('/subjects/' + visitRelease + '/');
+    await expect(url.searchParams.get('context')).toBe(candidateContext);
+    const via = new URL(url.searchParams.get('via')!, url);
+    await expect(releaseVisitFromHash(via.hash)).toMatchObject({
+      id: visitRelease,
+      context: visitContext,
+      cursor: 'later',
+    });
+    await userEvent.click(link);
+    const back = await canvas.findByRole('link', { name: m.release_fidelity_global_return() });
+    await expect(back.getAttribute('href')).toBe(url.searchParams.get('via'));
+    await expect(await canvas.findByRole('link', { name: releaseTitle })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-slot="release-date"] time[datetime="2024-05"]')).toBeVisible();
+    const correction = await canvas.findByText(m.release_fidelity_current_edit(), { selector: 'summary' });
+    await expect(correction.closest('details')).not.toHaveAttribute('open');
+    await expect(canvas.queryByText(m.candidate_choose_field())).toBeNull();
+    await userEvent.click(correction);
+    await canvas.findByText(m.candidate_choose_field());
+    await userEvent.click(back);
+    await canvas.findByText(m.release_fidelity_date_context());
+    // A fresh return restores the same window without fabricating a previous-page stack.
+    await expect(await canvas.findByRole('link', { name: 'Lantern Bay · 1.0.0 · macOS · 日本語' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.release_fidelity_restart() })).toBeEnabled();
+    await expect(canvas.queryByText(m.release_fidelity_current_edit(), { selector: 'summary' })).toBeNull();
+  },
+};
+
 export const GlobalDestinations: Story = { args: { context: 'global' } };
 export const CorrectionDenied: Story = { args: { context: 'global', correction: 'denied' } };
 export const ChangedRevision: Story = { args: { context: 'global', correction: 'changed' } };
@@ -119,4 +247,54 @@ export const DestinationUnavailable: Story = { args: { state: 'destination-unava
 
 export const WithheldStream: Story = { args: { state: 'withheld' } };
 export const UnavailableStream: Story = { args: { state: 'unavailable' } };
-export const UnavailableLauncherRelease: Story = { args: { context: 'global', launcher: true } };
+
+async function checkReleaseChoices({ canvasElement }: { canvasElement: HTMLElement }) {
+  const canvas = within(canvasElement);
+  const ids = releases.filter(({ version }) => version === '1.2.0').map(({ id }) => id);
+  for (const id of ids) {
+    const link = await canvas.findByRole('link', { name: '1.2.0 · ' + shortenIdentifier(id, ids) });
+    const query = new URL(link.getAttribute('href')!, document.baseURI).searchParams;
+    await expect(query.get('launcherPackage')).toBe(packageId);
+    await expect(query.get('launcherRelease')).toBe(id);
+  }
+  await expect(canvas.getByRole('link', { name: '1.1.0' })).toBeVisible();
+}
+
+export const UnavailableLauncherRelease: Story = {
+  args: { context: 'global', launcher: 'unavailable' },
+  play: checkReleaseChoices,
+};
+
+export const SelectedLauncherRelease: Story = { args: { context: 'global', launcher: 'selected' } };
+
+export const LauncherPackagePath: Story = {
+  render: () => {
+    const path = 'lantern-bay';
+    const { title, publisher } = selectedBuild;
+    return (
+      <PatternStory path={pathHref(getLocale(), path)} visitor="Signed Out">
+        <AppShell>
+          <PathLanding
+            address={{ path }}
+            after={undefined}
+            data={{
+              viewer: null,
+              kind: 'package',
+              binding: {
+                namespaceId: ROOT_NAMESPACE_ID,
+                path,
+                primary: true,
+                revision: 1,
+                target: { family: 'launcher-package', id: packageId },
+              },
+              project: { id: packageId, title, publisher, kind: 'native-game', subjectId: visitRelease, summary: '' },
+              releases,
+              next: null,
+            }}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  },
+  play: checkReleaseChoices,
+};

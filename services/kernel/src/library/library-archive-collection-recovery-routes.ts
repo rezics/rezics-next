@@ -4,50 +4,30 @@ import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { KernelClock } from '../clock.ts';
 import { LIBRARY_ARCHIVE_LIMITS, LIBRARY_ARCHIVE_RECOVERY_LIMITS } from './library-archive.ts';
-import { exportSections } from './library-export-format.ts';
+import { exportSections, LIBRARY_EXPORT_FORMAT } from './library-export-format.ts';
+import { sectionTotals } from './library-export-schema.ts';
 import { exportAuthorityTypes } from './library-export.ts';
-import { createLibraryArchiveCollectionRecovery } from './library-archive-collection-recovery.ts';
+import {
+  collectionRecoveryActions,
+  createLibraryArchiveCollectionRecovery,
+} from './library-archive-collection-recovery.ts';
 
 const closed = { additionalProperties: false } as const;
 const text = t.String();
 const nullableText = t.Union([text, t.Null()]);
 const id = t.String({ format: 'uuid' });
-const exportSection = t.Union([
-  t.Literal('entries'),
-  t.Literal('labels'),
-  t.Literal('assignments'),
-  t.Literal('sessions'),
-  t.Literal('holdings'),
-  t.Literal('collections'),
-  t.Literal('collectionPins'),
-  t.Literal('bangumiUploads'),
-  t.Literal('bangumiEvidence'),
-  t.Literal('malImports'),
-  t.Literal('units'),
-  t.Literal('history'),
-  t.Literal('occurrences'),
-  t.Literal('malEvidence'),
-  t.Literal('annotations'),
-  t.Literal('provenance'),
-  t.Literal('journals'),
-  t.Literal('vndbUploads'),
-  t.Literal('vndbEvidence'),
-  t.Literal('anilistUploads'),
-  t.Literal('anilistEvidence'),
-  t.Literal('hostedReading'),
-]);
+const exportSection = t.Enum([...exportSections]);
 const manifestV1 = t.Object(
   {
-    format: t.Literal('https://rezics.com/formats/library-export'),
+    format: t.Literal(LIBRARY_EXPORT_FORMAT),
     version: t.Literal(1),
     exportId: id,
     capturedAt: text,
@@ -78,15 +58,7 @@ function manifestSchema() {
       {
         ...manifestV1.properties,
         coverage: t.Literal('private-library-owner-facts-v1'),
-        sectionTotals: t.Object(
-          Object.fromEntries(
-            exportSections.map((section) => [
-              section,
-              t.Object({ rows: t.Integer({ minimum: 0 }), recordBytes: t.Integer({ minimum: 0 }) }, closed),
-            ]),
-          ),
-          closed,
-        ),
+        sectionTotals: sectionTotals(),
       },
       closed,
     ),
@@ -289,38 +261,38 @@ const collectionPreview = t.Object(
   },
   closed,
 );
-const occurrencePreview = t.Object(
-  {
-    sourceOccurrenceId: id,
-    sourceTarget: collectionTargetSchema(),
-    sourceSubjectId: nullableText,
-    note: nullableText,
-    notePresent: t.Boolean(),
-    noteValid: t.Boolean(),
-    noteState: t.Union([
-      t.Literal('missing'),
-      t.Literal('invalid'),
-      t.Literal('cleared'),
-      t.Literal('empty'),
-      t.Literal('value'),
-    ]),
-    orderKey: text,
-    orderPresent: t.Boolean(),
-    orderState: t.Union([t.Literal('supported'), t.Literal('unsupported')]),
-  },
-  closed,
-);
 function occurrencesPage() {
-  return memoizedValue(occurrencesPage, () =>
-    t.Object(
+  return memoizedValue(occurrencesPage, () => {
+    const occurrencePreview = t.Object(
+      {
+        sourceOccurrenceId: id,
+        sourceTarget: collectionTargetSchema(),
+        sourceSubjectId: nullableText,
+        note: nullableText,
+        notePresent: t.Boolean(),
+        noteValid: t.Boolean(),
+        noteState: t.Union([
+          t.Literal('missing'),
+          t.Literal('invalid'),
+          t.Literal('cleared'),
+          t.Literal('empty'),
+          t.Literal('value'),
+        ]),
+        orderKey: text,
+        orderPresent: t.Boolean(),
+        orderState: t.Union([t.Literal('supported'), t.Literal('unsupported')]),
+      },
+      closed,
+    );
+    return t.Object(
       {
         ...rootPageFields(),
         collection: t.Union([collectionPreview, t.Null()]),
         occurrences: t.Array(occurrencePreview),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 const reviewSummary = t.Object(
   {
@@ -351,58 +323,63 @@ function reviewed() {
     ),
   );
 }
-const outcome = t.Object(
-  {
-    sourceOccurrenceId: id,
-    sourceTarget: collectionTargetSchema(),
-    sourceSubjectId: nullableText,
-    target: t.Union([collectionTargetSchema(), t.Null()]),
-    targetSubjectId: nullableText,
-    nativeMemberId: t.Union([id, t.Null()]),
-    note: nullableText,
-    notePresent: t.Boolean(),
-    noteValid: t.Boolean(),
-    sourceNoteState: t.Union([
-      t.Literal('missing'),
-      t.Literal('invalid'),
-      t.Literal('cleared'),
-      t.Literal('empty'),
-      t.Literal('value'),
-    ]),
-    orderKey: text,
-    orderPresent: t.Boolean(),
-    addState: t.Union([
-      t.Literal('pending'),
-      t.Literal('applied'),
-      t.Literal('failed'),
-      t.Literal('unresolved'),
-      t.Literal('unsupported'),
-    ]),
-    noteState: t.Union([t.Literal('pending'), t.Literal('applied'), t.Literal('failed'), t.Literal('unsupported')]),
-    orderState: t.Union([t.Literal('pending'), t.Literal('applied'), t.Literal('failed'), t.Literal('unsupported')]),
-    outcomeReason: nullableText,
-    outcome: t.Union([
-      t.Literal('pending'),
-      t.Literal('applied'),
-      t.Literal('failed'),
-      t.Literal('unresolved'),
-      t.Literal('unsupported'),
-      t.Literal('partial'),
-    ]),
-  },
-  closed,
-);
 function outcomesPage() {
-  return memoizedValue(outcomesPage, () =>
-    t.Object(
+  return memoizedValue(outcomesPage, () => {
+    const outcome = t.Object(
+      {
+        sourceOccurrenceId: id,
+        sourceTarget: collectionTargetSchema(),
+        sourceSubjectId: nullableText,
+        target: t.Union([collectionTargetSchema(), t.Null()]),
+        targetSubjectId: nullableText,
+        nativeMemberId: t.Union([id, t.Null()]),
+        note: nullableText,
+        notePresent: t.Boolean(),
+        noteValid: t.Boolean(),
+        sourceNoteState: t.Union([
+          t.Literal('missing'),
+          t.Literal('invalid'),
+          t.Literal('cleared'),
+          t.Literal('empty'),
+          t.Literal('value'),
+        ]),
+        orderKey: text,
+        orderPresent: t.Boolean(),
+        addState: t.Union([
+          t.Literal('pending'),
+          t.Literal('applied'),
+          t.Literal('failed'),
+          t.Literal('unresolved'),
+          t.Literal('unsupported'),
+        ]),
+        noteState: t.Union([t.Literal('pending'), t.Literal('applied'), t.Literal('failed'), t.Literal('unsupported')]),
+        orderState: t.Union([
+          t.Literal('pending'),
+          t.Literal('applied'),
+          t.Literal('failed'),
+          t.Literal('unsupported'),
+        ]),
+        outcomeReason: nullableText,
+        outcome: t.Union([
+          t.Literal('pending'),
+          t.Literal('applied'),
+          t.Literal('failed'),
+          t.Literal('unresolved'),
+          t.Literal('unsupported'),
+          t.Literal('partial'),
+        ]),
+      },
+      closed,
+    );
+    return t.Object(
       {
         ...rootPageFields(),
         collection: t.Union([t.Object({ id, visibility: t.Literal('private') }, closed), t.Null()]),
         outcomes: t.Array(outcome),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 /** Elysia checks each JSONB-derived result against the declared response schema before sending it. */
 function responseValue<S extends TSchema>(_schema: S, value: unknown): Static<S> {
@@ -414,6 +391,9 @@ function detail(operationId: string, write = false) {
     // Owner-account admission. collection:read keeps its resource authority for every Collection read, so this
     // route uses its own action; the owner gate rejects anonymous actors.
     'x-action': 'library_archive:read',
+    ...((operationId === 'review' || operationId === 'apply') && {
+      'x-required-actions': ['library_archive:read', ...collectionRecoveryActions],
+    }),
     'x-exposure': 'gate:collections',
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': exportAuthorityTypes(),
@@ -429,7 +409,7 @@ function requestSignal(request: Request, signal?: AbortSignal) {
 }
 
 export function libraryArchiveCollectionRecoveryRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     readResources?: ResourceReader;
     pool: Pool;

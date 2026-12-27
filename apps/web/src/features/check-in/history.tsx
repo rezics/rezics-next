@@ -6,7 +6,7 @@ import { ArrowUp, ChevronDown } from 'lucide-react';
 import { personalRead } from '../../kernel/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import type { BrowserReader } from '../../session/observation';
+import type { BrowserReader } from '../../reader/lifetime/index';
 import { readCheckInXpHistory, type CheckInScope } from './server';
 
 export function creditDay(day: string) {

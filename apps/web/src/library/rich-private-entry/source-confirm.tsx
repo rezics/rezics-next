@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
@@ -33,14 +34,27 @@ export function sourceAdmissionText(outcome: SourceAdmissionOutcome): string {
 export function ImportSourceEvidence({ preview }: { preview: SourceAdmissionPreview }) {
   return (
     <dl className="mt-2 space-y-1 text-sm" data-import-source-record={preview.recordId}>
+      <ImportSourceReference preview={preview} />
+      <ImportSourceFields preview={preview} />
+    </dl>
+  );
+}
+
+export function ImportSourceReference({ preview }: { preview: SourceAdmissionPreview }) {
+  return (
+    <>
       <div>
         <dt className="font-medium">{m.library_rich_entry_provider()}</dt>
         <dd data-import-source-provider={preview.provider}>{preview.provider}</dd>
       </div>
-      <div>
-        <dt className="font-medium">{m.library_rich_entry_record()}</dt>
-        <dd className="break-all">{preview.recordId}</dd>
-      </div>
+      <IdentifierDetail label={m.library_rich_entry_record()} value={preview.recordId} />
+    </>
+  );
+}
+
+export function ImportSourceFields({ preview }: { preview: SourceAdmissionPreview }) {
+  return (
+    <>
       <div>
         <dt className="font-medium">{m.library_rich_entry_privacy()}</dt>
         <dd>{sourcePreviewFieldText(preview.privacy)}</dd>
@@ -53,12 +67,13 @@ export function ImportSourceEvidence({ preview }: { preview: SourceAdmissionPrev
         <dt className="font-medium">{m.library_rich_entry_source_updated()}</dt>
         <dd className="h-auto break-words">{sourcePreviewFieldText(preview.sourceUpdated)}</dd>
       </div>
-    </dl>
+    </>
   );
 }
 
 export function ImportSourceChecks({
   prefix,
+  help = m.library_import_source_help(),
   privacy,
   timestamps,
   disabled,
@@ -66,6 +81,7 @@ export function ImportSourceChecks({
   onTimestamps,
 }: {
   prefix: string;
+  help?: string;
   privacy: boolean;
   timestamps: boolean;
   disabled?: boolean;
@@ -76,7 +92,7 @@ export function ImportSourceChecks({
   const timestampsId = `${prefix}-source-timestamps`;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{m.library_import_source_help()}</p>
+      <p className="text-sm text-muted-foreground">{help}</p>
       <Field orientation="horizontal" className="min-w-0">
         <Checkbox
           id={privacyId}

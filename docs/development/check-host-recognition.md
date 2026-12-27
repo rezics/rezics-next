@@ -1,8 +1,8 @@
 # Check-host recognition
 
 This document records the physical handoff used by `scripts/remote-check.ts` and received by
-`scripts/check-placement.ts` and `scripts/stack-run.ts`. A recognition result proves placement custody only; it is not
-a native test or compiler result.
+`scripts/check-placement.ts` and `scripts/stack-run.ts`. Recognition establishes physical placement. A native test or
+compiler result requires separate evidence.
 
 ## Producer handoff
 
@@ -17,7 +17,7 @@ Version 1 is a closed JSON object with exactly these seven fields:
 | Field     | Meaning and bound                                                              |
 | --------- | ------------------------------------------------------------------------------ |
 | `schema`  | Integer `1`.                                                                   |
-| `host`    | Selected approved host name, exactly `a` or `b`.                               |
+| `host`    | Configured host name matching `^[A-Za-z0-9][A-Za-z0-9-]{0,63}$`.                               |
 | `run`     | The lowercase run id, matching `[a-z0-9-]{1,64}`.                              |
 | `pid`     | The lifetime monitor pid, a safe integer of at least `2`.                      |
 | `started` | The monitor's `/proc/<pid>/stat` start-time token, one to twenty ASCII digits. |
@@ -37,17 +37,17 @@ cwd's real path remains below that run directory. It then requires one well-form
 exactly one matching run slice and scope.
 
 The receiver opens the marker without following symlinks, requires a regular file no larger than 4 KiB, and parses
-the exact seven-field version 1 object. Its host must be `a` or `b`, its run must equal the directory name, and its uid
+the exact seven-field version 1 object. Its host must match the name pattern, its run must equal the directory name, and its uid
 must equal the fixed current process uid. It then reads `/proc/<pid>/stat` with a 4 KiB bound and checks the pid,
 known live state, start time and process group. A pid below `2`, unsafe numeric values, a nonleader group, unknown
 schema, missing or extra fields, and malformed or foreign evidence are refused. The optional recognition reader is
 an inert in-memory test seam; the regular entry uses fixed filesystem, cgroup, proc and uid sources. Environment
 markers and caller-supplied run ids do not supply identity.
 
-The producer records the selected alias (`a` or `b`), but the installed protocol contains no fixed local mapping
-from those aliases to a machine identity. The receiver can enforce the approved two-name set and bind the physical
-run directory, scope and live monitor; it cannot independently prove that alias `a` maps to a particular machine
-rather than `b` without an additional installed identity source.
+The producer records the selected name from the [hosts file](../../scripts/docs/hosts.md#hosts-file).
+The receiver validates its spelling and binds the physical directory, scope and live monitor.
+Only `performance: true` in the configured pool admits a host for heavy checks. Neither a familiar
+name nor the presence of a marker independently proves that the name maps to a particular machine.
 
 For a lexical candidate below the run root, a failed physical predicate is terminal. `stack-run` preserves the
 bounded predicate diagnostic and returns transport failure before host discovery. It neither nests host admission nor
@@ -58,7 +58,7 @@ remain remote.
 
 ## Prepared-input transport
 
-Decision: every remote command containing `--emit-client` requests the closed client-output transport before upload
+Every remote command containing `--emit-client` requests the closed client-output transport before upload
 and host admission; mutable sources are fingerprinted there, while frozen callers must already declare that
 transport. The prepared-input receipt remains available through output publication and physical terminal custody.
 
@@ -76,13 +76,11 @@ Ordinary stack and gate commands that do not emit client output still represent 
 ## Evidence and limits
 
 The inert recognition matrix derives marker keys from the shared schema and inspects the generated producer source
-included by `runScript`. It covers accepted `a` and `b` fixtures; stale three-field, missing, extra, unsupported,
+included by `runScript`. It covers accepted host names, stale three-field, missing, extra, unsupported,
 malformed and foreign marker values; pid, start, group, state, uid, cgroup, symlink, size and escaped-path refusals;
 and refusal without nested discovery. The authored lifetime oracle also keeps `unknown` ahead of `pending` when
 cleanup is unknown and candidate observations are rejected, while preserving the original final and immutable history.
 
-This source repair does not establish physical host behavior. The recognition and stack-run acceptance suites, the
-lifetime acceptance suite and workspace typing are intentionally unrun here. No remote host filesystem, `/proc`,
-cgroup or uid evidence was observed; no SSH attempt, consumer retry, native check, compiler or database result was
-produced. The historical `75` refusals remain unclassified until an authorized receiving run records its
-predicate-specific diagnostic. No compiler is claimed to work, and no historical failure is claimed as repaired.
+[Recognition fixtures](../../scripts/check-placement-recognition.test.ts) exercise the shared schema.
+For a real refusal, retain the receiving predicate and original physical run identity. Historical exit 75
+alone cannot identify which observation failed.

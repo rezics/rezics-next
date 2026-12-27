@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../../../resource-identifier';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
 import { MusicList, MusicQualifierLabel } from '../music-overview';
@@ -20,7 +21,7 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { albumUuid } from '../contract/album';
 import type { AlbumTrackAddress, AlbumTrackRead, AlbumTrackTransport } from './model';
 
-const action = 'ui-control justify-start text-start';
+const action = 'ui-control justify-start text-start aria-disabled:opacity-50';
 const link = cn(buttonVariants({ variant: 'link' }), action, 'underline');
 type Ready = Extract<AlbumTrackRead, { ok: true }>;
 type Failure = Extract<AlbumTrackRead, { ok: false }>;
@@ -57,6 +58,7 @@ export function AlbumTrackReader(props: Props) {
       className="has-[[data-empty=true]]:[&>[data-slot=subject-section-heading]]:sr-only"
       headingId={headingId}
       title={m.album_tracks_title({}, o)}
+      headingClassName="scroll-mt-32"
       headingProps={{ ref: heading, tabIndex: -1 }}
       onFocusCapture={(event) => {
         focused.current = event.target;
@@ -119,7 +121,6 @@ export function AlbumTrackWindow({
   const priorAddresses = useRef<AlbumTrackAddress[]>([]);
   const pending = useRef<AlbumTrackAddress>(initialAddress);
   const pendingIsPrevious = useRef(false);
-  const selectionOpener = useRef<HTMLButtonElement | null>(null);
   const keyboardSelection = useRef(false);
   const inspectionHeadingId = `${inspectionId}-heading`;
 
@@ -173,7 +174,6 @@ export function AlbumTrackWindow({
       setPreviousCount(priorAddresses.current.length);
       setStreams(result.streams);
       setSelectedStream(result.stream?.key);
-      selectionOpener.current = null;
       const returned =
         address.expectedRevision !== undefined &&
         result.rows.find(
@@ -191,7 +191,6 @@ export function AlbumTrackWindow({
     } else {
       setFailure(result);
       if (result.reason !== 'unavailable') {
-        selectionOpener.current = null;
         keyboardSelection.current = false;
         setSelectedKey(null);
         setPage(undefined);
@@ -208,6 +207,7 @@ export function AlbumTrackWindow({
     };
     // The parent remounts this window for every source, address, viewer or locale observation.
   }, []);
+  // Keep focus on the initiating button while a page or relation is pending.
   const request =
     (address: AlbumTrackAddress, isPrevious = false) =>
     (event: MouseEvent<HTMLButtonElement>) => {
@@ -216,9 +216,7 @@ export function AlbumTrackWindow({
   const selected = page?.rows.find((row) => `${row.holder}:${row.statementId}` === selectedKey);
   const currentSubjectHref = contextHref(subjectHref({ id, label: page?.album.label.text ?? '' }, locale).href, realm);
 
-  const closeInspection = () => {
-    const opener = selectionOpener.current;
-    selectionOpener.current = null;
+  const closeInspection = (opener: HTMLButtonElement | null) => {
     setSelectedKey(null);
     if (current() && opener?.isConnected) opener.focus();
     else focusHeading();
@@ -350,7 +348,14 @@ export function AlbumTrackWindow({
                     {reference.parts.map((snak, part) => (
                       <div key={part}>
                         <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
-                          {page.labels[snak.property.id]?.text || snak.property.id}
+                          {page.labels[snak.property.id]?.text || (
+                            <ResourceIdentifier
+                              full
+                              value={snak.property.id}
+                              label={m.identifiers_inspect_property({}, o)}
+                              locale={locale}
+                            />
+                          )}
                         </dt>
                         <dd className="min-w-0">{evidenceValue(snak)}</dd>
                       </div>
@@ -367,22 +372,14 @@ export function AlbumTrackWindow({
         )}
         <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
           <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
-            <div>
-              <dt>{m.work_parts_holder({}, o)}</dt>
-              <dd>{selected.holder}</dd>
-            </div>
-            <div>
-              <dt>{m.album_tracks_membership({}, o)}</dt>
-              <dd>{selected.statementId}</dd>
-            </div>
-            <div>
-              <dt>{m.album_tracks_target({}, o)}</dt>
-              <dd>{summary.id}</dd>
-            </div>
-            <div>
-              <dt>{m.work_parts_relation({}, o)}</dt>
-              <dd>{page.stream.property}</dd>
-            </div>
+            <IdentifierDetail label={m.work_parts_holder({}, o)} value={selected.holder} locale={locale} />
+            <IdentifierDetail label={m.album_tracks_membership({}, o)} value={selected.statementId} locale={locale} />
+            <IdentifierDetail
+              label={m.album_tracks_target({}, o)}
+              value={page.stream.direction === 'inverse' ? page.album.id : summary.id}
+              locale={locale}
+            />
+            <IdentifierDetail label={m.work_parts_relation({}, o)} value={page.stream.property} locale={locale} />
           </dl>
         </ResourceDetails>
         <a className={link} href={visitHref(correction, selected)}>
@@ -434,9 +431,11 @@ export function AlbumTrackWindow({
             <div className="ms-auto">
               <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
                 <p lang={page.album.label.lang ?? undefined}>{page.album.label.text}</p>
-                <p>{page.album.id}</p>
+                <dl className="space-y-3">
+                  <IdentifierDetail label={m.album_identity({}, o)} value={page.album.id} locale={locale} />
+                  <IdentifierDetail label={m.work_parts_relation({}, o)} value={page.stream.property} locale={locale} />
+                </dl>
                 <p>
-                  {page.stream.property} ·{' '}
                   {page.stream.direction === 'forward'
                     ? m.work_parts_order_forward({}, o)
                     : m.work_parts_order_inverse({}, o)}
@@ -454,6 +453,7 @@ export function AlbumTrackWindow({
             <MusicList
               key={JSON.stringify([page.stream.key, acceptedAddress.current.cursor])}
               rows={page.rows}
+              stream={page.stream}
               selected={selected}
               label={m.album_tracks_title({}, o)}
               locale={locale}
@@ -461,7 +461,12 @@ export function AlbumTrackWindow({
               {(row, index) => {
                 if (!row.summary)
                   return (
-                    <li key={`withheld:${index}`} data-slot="album-track-row" className="py-3 text-muted-foreground">
+                    <li
+                      key={`withheld:${index}`}
+                      data-slot="album-track-row"
+                      tabIndex={-1}
+                      className="py-3 text-muted-foreground"
+                    >
                       <p role="status">{m.work_parts_unresolved({}, o)}</p>
                     </li>
                   );
@@ -483,7 +488,6 @@ export function AlbumTrackWindow({
                       onClose={closeInspection}
                       onInspect={(event) => {
                         if (!current() || busy) return;
-                        selectionOpener.current = event.currentTarget;
                         keyboardSelection.current = event.detail === 0;
                         setSelectedKey(key);
                       }}
@@ -510,7 +514,7 @@ export function AlbumTrackWindow({
                 key={stream.key}
                 type="button"
                 aria-pressed={stream.key === selectedStream}
-                disabled={busy}
+                aria-disabled={busy}
                 className={cn(
                   buttonVariants({ variant: stream.key === selectedStream ? 'secondary' : 'outline' }),
                   action,
@@ -535,7 +539,8 @@ export function AlbumTrackWindow({
       >
         <button
           type="button"
-          disabled={busy || previousCount === 0}
+          disabled={previousCount === 0}
+          aria-disabled={busy || undefined}
           className={cn(buttonVariants({ variant: 'outline' }), action)}
           onClick={request(priorAddresses.current.at(-1) ?? base, true)}
         >
@@ -543,7 +548,7 @@ export function AlbumTrackWindow({
         </button>
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy}
           className={cn(buttonVariants({ variant: 'outline' }), action)}
           onClick={request({ ...base, ...(selectedStream ? { stream: selectedStream } : {}) })}
         >
@@ -564,7 +569,7 @@ export function AlbumTrackWindow({
         {page?.next && !failure ? (
           <button
             type="button"
-            disabled={busy}
+            aria-disabled={busy}
             className={cn(buttonVariants({ variant: 'outline' }), action)}
             onClick={request({ ...base, stream: page.stream!.key, cursor: page.next })}
           >

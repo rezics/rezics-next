@@ -1,8 +1,15 @@
 import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import type { RecoveryCut } from './recovery-cut.ts';
-import type { DiscoveryFilterDocument, FilterDocument, FilterRelease, SpoilerThreshold } from '@rezics/filter';
+import type {
+  CollectionFilter,
+  DiscoveryFilterDocument,
+  FilterDocument,
+  FilterRelease,
+  SpoilerThreshold,
+} from '@rezics/filter';
 import type { AdmissionYield } from '../http/request.ts';
 import type { Pool } from 'pg';
+import type { WorkClient } from '../work/client.ts';
 import type { KernelClock } from '../clock.ts';
 import type { RealmSubjectSource } from '../content/realm-subject-source.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -44,6 +51,8 @@ export type SearchRequest = {
   filter?: unknown;
   geo?: SearchGeoCriteria;
   sort?: SearchOrder;
+  /** All books preview. The held UTC day stays fixed through the last page. */
+  bookPreviewDay?: number;
   spoilerThreshold?: number;
   population?: { realm: string };
   limit?: number;
@@ -63,6 +72,7 @@ export type SearchFilterDocument = FilterDocument | DiscoveryFilterDocument;
 
 /** Parsed and admitted once at the Search service boundary. */
 export type AdmittedSearchRequest = Readonly<{
+  collection?: CollectionFilter;
   text?: TextNode;
   filter?: SearchFilterDocument;
   geo?: SearchGeoCriteria;
@@ -116,6 +126,12 @@ export type PublicSearchReadContext = Readonly<{
   /** Aggregate only the complete, authorized native catalogue selection. */
   geoClusters?: Readonly<{ request: GeoScopedClusterRequest; complete(page: GeoClusterPage): void }>;
   realmAuthority?: RealmRatingQuery['authority'];
+  /** Request-only execution and current route checks for an authenticated owner's derived work. */
+  collectionPreparation?: Readonly<{
+    wakeSource?: true;
+    workClient(): Promise<WorkClient>;
+    authorize(requireLive: () => void): Promise<void>;
+  }>;
   /** Internal saved Collection read: retain its admitted meaning and bind continuation to its native identity. */
   savedCollection?: Readonly<{
     id: string;

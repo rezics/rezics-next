@@ -1,28 +1,27 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { FollowSignIn } from '../../library/follow-sign-in';
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
-import { cn } from '@rezics/ui/utils';
-import { createPortal } from 'react-dom';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@rezics/ui/shadcn/tooltip';
-import { ChevronUp, Star } from 'lucide-react';
-import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
+import { Star } from 'lucide-react';
+import { TextContentPreview } from '../feed/content-preview';
 import { DocumentBody } from '../../document-body';
-import { NativeDocumentImage } from '../../threads/document-media-image';
 import { m } from '../../paraglide/messages.js';
+import { meaningExcerpt } from '../../ratings/question-presentation';
 import { isMentionHandle } from '../../kernel/mention-handles';
 import { useSession } from '../../session/query';
 import { PostAuthorFollow } from '../../threads/post-author-follow';
 import { PostImageGallery } from '../../threads/post-image-gallery';
+import { recordedUnits } from '../../threads/review-rating-display';
 import type { CommunityThread } from './subject-community';
+import { SelectedReviewQuestion } from './subject-review-criteria';
 import { SpoilerBlur } from './values';
-import { Byline, fullDateTime, timeText } from '../../threads/byline';
+import { Byline } from '../../threads/byline';
 import type { PageAuthor, PageAuthors } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
 import { ReviewScore } from './book-rating-stars';
-import { standardBookReviewRating } from '@rezics/composition';
+import { BOOK_REVIEW_QUESTION_ID, standardBookReviewRating } from '@rezics/composition';
 
 type ReviewProfile = {
   authorId: string;
@@ -37,157 +36,51 @@ export const SubjectReviewProfileContext = createContext<Readonly<Record<string,
 const disclosureClass =
   'w-fit cursor-pointer rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11';
 
-const reviewPreviewClass =
-  'line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground';
-
-function reviewPreview(thread: CommunityThread) {
-  const text = thread.reviewBody
-    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n', plain: true })
-    : { text: thread.summary, complete: !thread.reviewBodyTruncated };
-  // Empty paragraphs and embedded blank lines share the same six-line preview budget.
-  const previewText = text.text.replace(/\n\s*\n/gu, '\n');
-  return { previewText, complete: text.complete };
-}
-
-function ReviewPassage({
-  thread,
-  locale,
-  children,
-  retainDisclosure,
-  actionEnd,
-}: {
-  thread: CommunityThread;
-  locale: string;
-  children: ReactNode;
-  retainDisclosure: boolean;
-  actionEnd: RefObject<HTMLDivElement | null>;
-}) {
-  const { previewText, complete } = reviewPreview(thread);
-  const fullRef = useRef<HTMLDivElement>(null);
-  const [collapseTarget, setCollapseTarget] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (fullRef.current?.closest('details')?.open) setCollapseTarget(actionEnd.current);
-  }, [actionEnd]);
-  useLayoutEffect(() => {
-    if (collapseTarget) fullRef.current?.focus({ preventScroll: true });
-  }, [collapseTarget]);
-  const previewRef = useRef<HTMLParagraphElement>(null);
-  const [clipped, setClipped] = useState<boolean>();
-  const canFit = complete && !retainDisclosure;
-  useLayoutEffect(() => {
-    const preview = previewRef.current;
-    if (!preview) return;
-    const measure = () => {
-      // The shared disclosure hides this node while open. Keep its last visible measurement.
-      if (preview.clientWidth > 0) setClipped(preview.scrollHeight > preview.clientHeight + 1);
-    };
-    measure();
-    if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(preview);
-    return () => observer.disconnect();
-  }, [previewText]);
-  const options = { locale: locale as never };
-  const collapseLabel = m.disclosure_show_less({}, options);
-  return (
-    <NativeTextDisclosure
-      lang={thread.nativeCard?.presentation?.language ?? undefined}
-      moreLabel={m.disclosure_show_more({}, options)}
-      lessLabel={<ChevronUp aria-label={collapseLabel} className="size-4" />}
-      onOpenChange={(open) => setCollapseTarget(open ? actionEnd.current : null)}
-      className={cn(
-        canFit && clipped === false && '[&>details:not([open])]:hidden',
-        collapseTarget && '[&>details[open]>summary]:hidden!',
-      )}
-      preview={
-        previewText ? (
-          <p
-            ref={previewRef}
-            data-content-item-slot="preview"
-            data-slot="subject-review-excerpt"
-            className={cn(
-              reviewPreviewClass,
-              clipped && '[mask-image:linear-gradient(to_bottom,black_91%,transparent)]',
-            )}
-          >
-            {previewText}
-          </p>
-        ) : null
-      }
-    >
-      <div ref={fullRef} tabIndex={-1} className="outline-none">
-        {children}
-      </div>
-      {collapseTarget &&
-        createPortal(
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger
-                render={<Button type="button" variant="ghost" size="icon-sm" />}
-                aria-label={collapseLabel}
-                onClick={() => {
-                  const details = fullRef.current?.closest('details');
-                  if (!details) return;
-                  details.open = false;
-                  details.querySelector('summary')?.focus();
-                }}
-              >
-                <ChevronUp aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>{collapseLabel}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>,
-          collapseTarget,
-        )}
-    </NativeTextDisclosure>
-  );
-}
-
-function SubjectReviewBody({
-  thread,
-  href,
-  locale,
-  actionEnd,
-}: {
-  thread: CommunityThread;
-  href: string;
-  locale: string;
-  actionEnd: RefObject<HTMLDivElement | null>;
-}) {
+function SubjectReviewBody({ thread, href, locale }: { thread: CommunityThread; href: string; locale: string }) {
   const native = thread.nativeCard;
   if (native && !native.presentation) return null;
   const options = { locale: locale as never };
-  const media = native?.media.length ? native.media : thread.card?.media;
+  const media = native?.media ?? thread.card?.media;
   const body = thread.reviewBody;
   if (!body && !thread.summary && !media?.length && !thread.reviewBodyTruncated) return null;
 
-  const previewClass = 'max-w-prose break-words text-sm leading-6 text-muted-foreground sm:text-base';
-  const full = (
-    <div className="space-y-3">
-      {body ? (
-        <DocumentBody
-          document={body}
+  // The row already has the admitted rich review. Keep photos in one stable strip in both states.
+  const preview = body
+    ? documentExcerpt(body, 2048, {
+        maxParagraphs: Infinity,
+        paragraphSeparator: '\n',
+        plain: true,
+        gallery: true,
+      })
+    : { text: thread.summary, complete: true };
+  const text = preview.text.replace(/\n\s*\n/gu, '\n');
+  const content = (
+    <div data-content-item-slot="preview" className="min-w-0 space-y-2">
+      {(text || !preview.complete) && (
+        <TextContentPreview
+          text={text}
           locale={locale}
-          className="mx-0! min-w-0 max-w-prose overflow-x-auto wrap-anywhere"
-          renderImage={({ mediaId, alt, decorative }) => {
-            const photo = media?.find(({ image }) => image.id === mediaId);
-            return photo ? (
-              <NativeDocumentImage
-                image={photo.image}
-                alt={decorative ? '' : alt}
-                locale={locale}
-                feedHref={href}
-                inspectable={false}
-              />
-            ) : null;
-          }}
+          language={native?.presentation?.language ?? undefined}
+          rich={
+            body
+              ? {
+                  complete: preview.complete,
+                  body: (
+                    <div className="min-w-0 whitespace-normal">
+                      <DocumentBody
+                        document={body}
+                        locale={locale}
+                        className="mx-0! min-w-0 max-w-none! overflow-x-auto text-base! leading-[1.55]! wrap-anywhere [&_p]:my-0!"
+                        renderImage={() => null}
+                      />
+                    </div>
+                  ),
+                }
+              : undefined
+          }
         />
-      ) : (
-        <>
-          {thread.summary && <p className={previewClass}>{thread.summary}</p>}
-          {media?.length ? <PostImageGallery images={media} href={href} locale={locale} /> : null}
-        </>
       )}
+      {media?.length ? <PostImageGallery images={media} locale={locale} /> : null}
       {thread.reviewBodyTruncated && (
         <a data-book-review-return="excerpt" className={disclosureClass} href={href}>
           {m.home_card_open({ title: thread.title ?? m.threads_untitled({}, options) }, options)}
@@ -195,25 +88,13 @@ function SubjectReviewBody({
       )}
     </div>
   );
-  const content = (
-    <ReviewPassage
-      actionEnd={actionEnd}
-      thread={thread}
-      locale={locale}
-      retainDisclosure={!!media?.length || !!thread.reviewBodyTruncated}
-    >
-      {full}
-    </ReviewPassage>
-  );
-
   if (!native?.presentation?.spoiler) return content;
-  const { previewText } = reviewPreview(thread);
   return (
     <SpoilerBlur
       label={m.subject_spoiler_show({}, options)}
       hideLabel={m.subject_spoiler_hide({}, options)}
       defer
-      placeholder={previewText ? <p className={reviewPreviewClass}>{previewText}</p> : null}
+      placeholder={text ? <p className="line-clamp-5 whitespace-pre-line wrap-anywhere">{text}</p> : null}
     >
       {content}
     </SpoilerBlur>
@@ -246,7 +127,6 @@ export function SubjectReviewRow({
   actions: ReactNode;
   headingLevel: 2 | 3;
 }) {
-  const actionEnd = useRef<HTMLDivElement>(null);
   const identity = useRef<HTMLDivElement>(null);
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
@@ -326,13 +206,13 @@ export function SubjectReviewRow({
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <SubjectReviewScore thread={thread} locale={locale} />
-          <time
+          <ActivityTime
             className="ms-auto text-sm text-muted-foreground"
-            dateTime={thread.publishedAt ?? thread.createdAt}
-            title={fullDateTime(thread.publishedAt ?? thread.createdAt, locale)}
-          >
-            {timeText(thread.publishedAt ?? thread.createdAt, now, locale)}
-          </time>
+            value={thread.publishedAt ?? thread.createdAt}
+            now={now}
+            locale={locale}
+            inspect
+          />
         </div>
         {thread.title && (
           <ContentItemHeading
@@ -349,13 +229,7 @@ export function SubjectReviewRow({
             </ContentItemTitleLink>
           </ContentItemHeading>
         )}
-        <SubjectReviewBody
-          actionEnd={actionEnd}
-          key={thread.postRevisionId ?? thread.summary}
-          thread={thread}
-          href={href}
-          locale={locale}
-        />
+        <SubjectReviewBody key={thread.postRevisionId ?? thread.summary} thread={thread} href={href} locale={locale} />
         {!thread.title && (
           <a data-book-review-return="" className={`${linkClass} inline-block text-sm`} href={href}>
             {m.board_feed_open_thread({}, options)}
@@ -363,10 +237,9 @@ export function SubjectReviewRow({
         )}
         <ListRowControl
           data-content-item-slot="actions"
-          className="flex w-full min-w-0 items-center gap-2 [&:has(>div:only-child:empty)]:hidden"
+          className="flex w-full min-w-0 items-center gap-2 empty:hidden"
         >
           {actions}
-          <div ref={actionEnd} className="ms-auto shrink-0 empty:hidden" />
         </ListRowControl>
       </div>
     </ContentItemFrame>
@@ -374,6 +247,7 @@ export function SubjectReviewRow({
 }
 
 function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
+  if (thread.matchedCitation !== undefined) return <MatchedReviewScore thread={thread} locale={locale} />;
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const stars = thread.bookRating ?? standardBookReviewRating(thread.voteCitation);
@@ -403,5 +277,56 @@ function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; local
         <span className="font-normal"> / {scale}</span>
       </span>
     </span>
+  );
+}
+
+function MatchedReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
+  const current = useContext(SelectedReviewQuestion);
+  const options = { locale: locale as never };
+  const match = thread.matchedCitation;
+  const overall = standardBookReviewRating(match);
+  if (overall !== undefined) return <ReviewScore value={overall} locale={locale} />;
+  if (!match || match.questionId === BOOK_REVIEW_QUESTION_ID)
+    return (
+      <span className="text-sm text-muted-foreground">{m.subject_community_citation_unavailable({}, options)}</span>
+    );
+
+  // A historical card describes the opening's primary citation only. A filter can match any of its citations.
+  const citation = thread.card?.citation;
+  const historical =
+    citation?.state === 'available' &&
+    citation.recorded.questionId === match.questionId &&
+    citation.recorded.units === match.units &&
+    citation.recorded.revision === match.revision
+      ? citation.question
+      : undefined;
+  const number = new Intl.NumberFormat(locale);
+  return (
+    <div data-slot="review-score" className="min-w-0 space-y-0.5 text-sm wrap-anywhere">
+      <p>
+        {historical ? (
+          <bdi>{historical.label}</bdi>
+        ) : current?.id === match.questionId ? (
+          <>
+            {m.thread_review_current_question({}, options)} ·{' '}
+            <bdi>{current.meaning ? meaningExcerpt(current.meaning) : current.label}</bdi>
+          </>
+        ) : (
+          m.subject_book_review_filtered({}, options)
+        )}
+      </p>
+      <p className="tabular-nums">
+        {historical ? (
+          <strong>
+            {number.format(match.units)} / {number.format(historical.scale.max)}
+          </strong>
+        ) : (
+          <>
+            <strong>{recordedUnits(match.units, locale)}</strong>
+            <span className="text-muted-foreground"> · {m.review_rating_scale_unknown({}, options)}</span>
+          </>
+        )}
+      </p>
+    </div>
   );
 }

@@ -26,7 +26,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { createApp } from './app.ts';
 import { idempotencyKeyOf } from './idempotency-key.ts';
 import { ProblemError, problemSchema } from './problem.ts';
-import { defineRateLimit } from './rate-limit.ts';
+import { defineRateLimit } from './route-metadata.ts';
 import type { Admission, AdmissionYield, JobContext } from './request.ts';
 
 const prefix = '/v1/messaging/conversations';
@@ -174,14 +174,7 @@ export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, t
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     413: problemSchema('content_too_large'),
-    429: problemSchema('rate_limited'),
-    503: problemSchema(
-      'deadline_exceeded',
-      'dependency_unavailable',
-      'overloaded',
-      'partition_unavailable',
-      'rate_limit_unavailable',
-    ),
+    503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
   };
 
   async function run<T>(ctx: RouteRequest, work: Operation<T>, mutation = false): Promise<T> {

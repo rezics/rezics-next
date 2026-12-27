@@ -1,3 +1,4 @@
+import { problemVariants } from '../../src/http/openapi.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
@@ -108,15 +109,12 @@ test('entry undo OpenAPI publishes both response headers and the closed restore 
   const schema = restored?.requestBody?.content?.['application/json']?.schema;
   expect(schema).toMatchObject({ additionalProperties: false });
   expect(Object.keys((schema as { properties: object }).properties).sort()).toEqual(['deletionId', 'revision']);
-  expect(restored?.responses?.[409]?.content?.['application/problem+json']?.schema).toMatchObject({
-    properties: {
-      code: {
-        enum: expect.arrayContaining([
-          'library_entry_restore_occupied',
-          'library_entry_restore_stale',
-          'library_entry_restore_expired',
-        ]),
-      },
-    },
-  });
+  const conflict = restored?.responses?.[409]?.content?.['application/problem+json']?.schema;
+  expect(problemVariants(conflict, committedOpenApi().components.schemas)?.map(({ code }) => code)).toEqual(
+    expect.arrayContaining([
+      'library_entry_restore_occupied',
+      'library_entry_restore_stale',
+      'library_entry_restore_expired',
+    ]),
+  );
 });

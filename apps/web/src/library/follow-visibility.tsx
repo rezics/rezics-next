@@ -3,16 +3,17 @@ import { ArrowRightIcon } from 'lucide-react';
 import { followingKindLabel } from './following-kind-navigation/labels';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { assertHistoryCurrent, useHistoryAddress, useHistoryCurrentOrigin } from './history-current-origin';
+import { readMyProfileCollections } from './record-entries-server';
 import { readFollowVisibility } from './follow-visibility-server';
 import { changeSavedAudience } from './saved-record-actions';
 import type { RecordAudience } from './record-audience';
 import { FollowAudienceChoices } from './follow-audience-choices';
 
-const operations = ['follow.get', 'follow.audience', 'follow.list'] as const;
+const operations = ['follow.get', 'follow.audience', 'follow.list', 'account.collections'] as const;
 
 /** Mounted only while the options for an existing follow are open. */
 export function FollowVisibility({
@@ -70,7 +71,30 @@ export function FollowVisibility({
       ? draft.audience
       : record.audience);
   const busy = saving || read.isFetching;
+  // The reviewed edge supplies the audience. Only the follower's own profile can supply the switch.
+  const checkProfile = !busy && record?.audience === 'public' && !!origin.subject && origin.allowed[3] === true;
+  const profile = useQuery(
+    {
+      queryKey: ['follow-profile', origin.readKey(0), origin.readKey(3), targetId, record?.transactionId],
+      enabled: checkProfile,
+      queryFn: async ({ signal }) => {
+        const admitted = () => current() && origin.current(3);
+        assertHistoryCurrent(admitted, signal);
+        const collections = await readMyProfileCollections({ data: origin.subject!, signal });
+        assertHistoryCurrent(admitted, signal);
+        return collections;
+      },
+      gcTime: 0,
+      retry: false,
+    },
+    origin.client,
+  );
+  const collections = checkProfile && profile.isSuccess && !profile.isFetching ? profile.data : null;
   const canEdit = origin.allowed[1] && !!origin.session.csrfToken;
+  function visit(event: MouseEvent<HTMLAnchorElement>, operation: 2 | 3) {
+    if (!current() || !origin.current(operation)) event.preventDefault();
+    else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
+  }
   async function save() {
     if (
       !record ||
@@ -126,6 +150,7 @@ export function FollowVisibility({
         <>
           <FollowAudienceChoices
             value={choice}
+            profileCollections={collections}
             locale={locale}
             disabled={!canEdit}
             allowPublic={allowPublic || record.audience === 'public'}
@@ -134,21 +159,31 @@ export function FollowVisibility({
               setDraft({ transactionId: record.transactionId, audience });
             }}
           />
-          {showDirectory && record.directory && origin.allowed[2] && choice === record.audience && (
-            <Link
-              to="/library/following"
-              search={{ kind: record.directory }}
-              preload={false}
-              className="ui-control inline-flex w-fit max-w-full items-center gap-2 text-sm text-primary hover:underline"
-              onClick={(event) => {
-                if (!current() || !origin.current(2)) event.preventDefault();
-                else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
-              }}
-            >
-              {m.library_nav_following({}, options)} · {followingKindLabel(record.directory)}
-              <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 empty:hidden">
+            {showDirectory && record.directory && origin.allowed[2] && choice === record.audience && (
+              <Link
+                to="/library/following"
+                search={{ kind: record.directory }}
+                preload={false}
+                className="ui-control inline-flex w-fit max-w-full items-center gap-2 text-sm text-primary hover:underline"
+                onClick={(event) => visit(event, 2)}
+              >
+                {m.library_nav_following({}, options)} · {followingKindLabel(record.directory)}
+                <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              </Link>
+            )}
+            {collections && choice === 'public' && origin.subject && (
+              <Link
+                to="/library/records"
+                search={{ kind: 'following', accountId: origin.subject, audience: 'public' }}
+                preload={false}
+                className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
+                onClick={(event) => visit(event, 3)}
+              >
+                {m.library_follow_visitor({}, options)}
+              </Link>
+            )}
+          </div>
           {!canEdit && <p role="status">{m.library_follow_forbidden({}, options)}</p>}
           {outcome === 'saved' && (
             <p role="status">

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { pageVersionedHostedPlacements } from '../../src/content/hosted-chapters-version-reads.ts';
-import { readHostedDraftPointSnapshot } from '../../src/content/hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from '../../src/content/hosted-version-draft-write.ts';
 import readOccurrence from '../../src/content/hosted-version-read-occurrence.sql';
 import readOccurrences from '../../src/content/hosted-version-read-occurrences.sql';
 import readNodes from '../../src/content/hosted-version-read-nodes.sql';
@@ -53,7 +53,7 @@ test('outline and chapter windows hydrate only visible rows with bounded tempora
   expect(created.status).toBe(201);
   const revisionId = created.value.revisionId as string;
   const client = f.native.pool;
-  const snapshot = await readHostedDraftPointSnapshot(client, catalogue.firstPost.id, revisionId);
+  const snapshot = await readHostedRevisionSnapshot(client, catalogue.firstPost.id, revisionId);
   if (!snapshot) throw new Error('Created hosted catalogue has no exact ordered snapshot');
   observer = observeSql(f.native.pool);
 
@@ -244,7 +244,7 @@ test('outline and chapter windows hydrate only visible rows with bounded tempora
     { expectedRevisionId: revisionId, placements: movedPlacements },
     200,
   );
-  const movedSnapshot = await readHostedDraftPointSnapshot(client, catalogue.firstPost.id, moved.revisionId as string);
+  const movedSnapshot = await readHostedRevisionSnapshot(client, catalogue.firstPost.id, moved.revisionId as string);
   if (!movedSnapshot) throw new Error('Moved hosted catalogue has no exact ordered snapshot');
   const oldSnapshotPage = await page(snapshot, 'outline', null, 1, [firstChapters[9]!], [firstPart], 9);
   const movedSnapshotPage = await page(movedSnapshot, 'outline', null, 1, [firstChapters[9]!], [secondPart], 20);

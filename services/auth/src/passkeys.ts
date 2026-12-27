@@ -1,5 +1,10 @@
-import { parseSignInOptions, signInResponseBytes } from '@rezics/auth-contract';
-import { parsePasskeyEnrollmentOptions, passkeyEnrollmentResponseBytes } from '@rezics/auth-contract';
+import {
+  parsePasskeyEnrollmentOptions,
+  parseSignInOptions,
+  passkeyEnrollmentLimits,
+  passkeyEnrollmentResponseBytes,
+  signInResponseBytes,
+} from '@rezics/auth-contract';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { passkey, type PasskeyOptions } from '@better-auth/passkey';
@@ -24,11 +29,10 @@ export function passkeyPlugin(issuer: string) {
     origin: issuer,
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     registration: {
+      supportedAlgorithmIDs: passkeyEnrollmentLimits.algorithms,
       afterVerification({ verification, clientData, ctx }) {
         const ceremony = passkeyCeremonies.getStore();
         const info = verification.registrationInfo;
-        // This plugin version requests UV but passes requireUserVerification:false
-        // to the verifier. Enforce the verified authenticator flag in both hooks.
         if (!ceremony || !info?.userVerified) throw new APIError('UNAUTHORIZED');
         const input = registrationInput(clientData, ctx.body.name);
         ceremony.credential = {
@@ -46,11 +50,6 @@ export function passkeyPlugin(issuer: string) {
           registrationDigest: input.digest,
         };
         throw new APIError('BAD_REQUEST', { code: 'AUTH_CREDENTIAL_EFFECT_REQUIRED' });
-      },
-    },
-    authentication: {
-      afterVerification({ verification }) {
-        if (!verification.authenticationInfo.userVerified) throw new APIError('UNAUTHORIZED');
       },
     },
   });
@@ -123,7 +122,7 @@ export async function receiveAuthenticationOptions(response: Response) {
   let complete = false;
   try {
     const announced = response.headers.get('content-length');
-    if (announced && /^\d+$/.test(announced) && Number(announced) > signInResponseBytes.pluginOptions)
+    if (announced && /^\d+$/.test(announced) && Number(announced) > signInResponseBytes.options)
       throw new APIError('SERVICE_UNAVAILABLE');
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -133,12 +132,12 @@ export async function receiveAuthenticationOptions(response: Response) {
         complete = true;
         break;
       }
-      if (value.byteLength > signInResponseBytes.pluginOptions - size) throw new APIError('SERVICE_UNAVAILABLE');
+      if (value.byteLength > signInResponseBytes.options - size) throw new APIError('SERVICE_UNAVAILABLE');
       size += value.byteLength;
       chunks.push(value);
     }
     const bytes = Buffer.concat(chunks, size);
-    const options = parseSignInOptions(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)), true);
+    const options = parseSignInOptions(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
     if (!options) throw new APIError('SERVICE_UNAVAILABLE');
     return options;
   } catch {

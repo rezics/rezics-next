@@ -1,5 +1,8 @@
 import {
   isActiveMinecraftPreparation,
+  minecraftDownloadSummary,
+  type MinecraftDownloadSummary,
+  type MinecraftDownloadSource,
   type MinecraftJavaPolicy,
   type MinecraftPreparation,
   type MinecraftPreparationMode,
@@ -27,12 +30,15 @@ type Request = { mode: BuildMode } | Upgrade;
 export type MinecraftPreparationJob = Request & {
   id: string;
   signal: AbortSignal;
+  downloads: MinecraftDownloadSummary;
+  reportDownloads(): Promise<void>;
   report(phase: MinecraftPreparationPhase, progress?: MinecraftPreparationProgress): Promise<void>;
   commit(write: () => Promise<unknown>, resultInstanceId?: string): Promise<void>;
 };
 
 type Options = {
   directory(instanceId: string): string;
+  readDownloadSource(): Promise<MinecraftDownloadSource>;
   prepare(instanceId: string, job: MinecraftPreparationJob): Promise<void>;
   withInstance?(instanceId: string, work: () => Promise<MinecraftPreparation>): Promise<MinecraftPreparation>;
   recoverCommitted?(preparation: MinecraftPreparation): Promise<string | undefined>;
@@ -40,12 +46,19 @@ type Options = {
 
 type Work = {
   status: MinecraftPreparation;
+  downloads: MinecraftDownloadSummary;
   controller: AbortController;
   request: Request;
   done?: Promise<MinecraftPreparation>;
 };
 
-export function createMinecraftPreparation({ directory, prepare, withInstance, recoverCommitted }: Options) {
+export function createMinecraftPreparation({
+  directory,
+  prepare,
+  readDownloadSource,
+  withInstance,
+  recoverCommitted,
+}: Options) {
   const locks = new Locks();
   const running = new Map<string, Work>();
   const observers = new Set<(value: MinecraftPreparation) => void>();
@@ -62,7 +75,8 @@ export function createMinecraftPreparation({ directory, prepare, withInstance, r
   }
 
   async function update(work: Work, patch: Partial<MinecraftPreparation>) {
-    const next = { ...work.status, ...patch, updatedAt: Date.now() };
+    // The transfer workers keep counting while this snapshot is written or delivered.
+    const next = { ...work.status, ...patch, downloads: { ...work.downloads }, updatedAt: Date.now() };
     if (next.phase !== work.status.phase && !patch.progress) delete next.progress;
     await writeJson(recordPath(next.instanceId), next);
     work.status = next;
@@ -109,6 +123,12 @@ export function createMinecraftPreparation({ directory, prepare, withInstance, r
         ...work.request,
         id: work.status.id,
         signal,
+        downloads: work.downloads,
+        reportDownloads: () =>
+          locks.run(id, async () => {
+            signal.throwIfAborted();
+            await update(work, {});
+          }),
         report: (phase, progress) =>
           locks.run(id, async () => {
             signal.throwIfAborted();
@@ -199,12 +219,13 @@ export function createMinecraftPreparation({ directory, prepare, withInstance, r
           id: randomUUID(),
           instanceId: id,
           phase: 'queued',
+          downloads: minecraftDownloadSummary(await readDownloadSource()),
           state: 'running',
           updatedAt: Date.now(),
           cancellable: true,
         };
         await writeJson(recordPath(id), status);
-        const work: Work = { status, controller: new AbortController(), request };
+        const work: Work = { status, downloads: { ...status.downloads }, controller: new AbortController(), request };
         running.set(id, work);
         work.done = withInstance ? withInstance(id, () => run(id, work)) : run(id, work);
         void work.done.catch(() => {});

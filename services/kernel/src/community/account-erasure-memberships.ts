@@ -31,6 +31,7 @@ export async function eraseAccountRealmOwnership(
   return runCommand(
     deps.pool,
     {
+      maintenance: true,
       partition: partitionOf(route),
       deadline: context.deadline,
       clock: deps.clock,
@@ -98,7 +99,7 @@ export async function eraseAccountMembershipsPage(
     // can repeat the insert, and a lost unlink can still find a settled Realm.
     const owners = await createRealmOwnershipCommands(native).readErasureOwnerPage(accountId, after, { deadline });
     if (owners.resources.length) {
-      await runCommand(pool, { partition: partitionOf(route), clock, deadline }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: partitionOf(route), clock, deadline }, async (tx) => {
         const inserted = await stageOwners.run(tx, {
           ...args,
           realm_routes: owners.resources.map((resource) => resource.route),
@@ -117,11 +118,15 @@ export async function eraseAccountMembershipsPage(
     }
     if (owners.next) return { next: owners.next, found: 0, pending: 0 };
   }
-  const keys = await withConnection(pool, async (client) =>
-    (await memberLocatorQuery<{ realm_route: number; realm_id: string }>(client, page, {
-      ...args,
-      after: discovering ? null : after,
-    })).rows,
+  const keys = await withConnection(
+    pool,
+    async (client) =>
+      (
+        await memberLocatorQuery<{ realm_route: number; realm_id: string }>(client, page, {
+          ...args,
+          after: discovering ? null : after,
+        })
+      ).rows,
   );
   const completedKeys: string[] = [];
   let pendingOwners = 0;
@@ -136,31 +141,35 @@ export async function eraseAccountMembershipsPage(
         continue;
       }
     }
-    await runCommand(pool, { partition: partitionOf(key.realm_route), clock, deadline }, async (tx, command) => {
-      const realmArgs = {
-        route: key.realm_route,
-        realm_id: key.realm_id,
-        account_id: accountId,
-        at: authoritativeTimeValue(command.time),
-        transaction_id: command.transactionId,
-      };
-      await memberLocatorQuery(tx, close, realmArgs);
-      await memberLocatorQuery(tx, purge, realmArgs);
-      return {
-        value: null,
-        events: [
-          {
-            type: 'com.rezics.community.realm.memberships-erased.v1',
-            subject: key.realm_id,
-            data: { accountId, realmId: key.realm_id, at: realmArgs.at, transactionId: command.transactionId },
-          },
-        ],
-      };
-    });
+    await runCommand(
+      pool,
+      { maintenance: true, partition: partitionOf(key.realm_route), clock, deadline },
+      async (tx, command) => {
+        const realmArgs = {
+          route: key.realm_route,
+          realm_id: key.realm_id,
+          account_id: accountId,
+          at: authoritativeTimeValue(command.time),
+          transaction_id: command.transactionId,
+        };
+        await memberLocatorQuery(tx, close, realmArgs);
+        await memberLocatorQuery(tx, purge, realmArgs);
+        return {
+          value: null,
+          events: [
+            {
+              type: 'com.rezics.community.realm.memberships-erased.v1',
+              subject: key.realm_id,
+              data: { accountId, realmId: key.realm_id, at: realmArgs.at, transactionId: command.transactionId },
+            },
+          ],
+        };
+      },
+    );
     completedKeys.push(key.realm_id);
   }
   if (completedKeys.length) {
-    await runCommand(pool, { partition: partitionOf(route), clock, deadline }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(route), clock, deadline }, async (tx) => {
       await memberLocatorQuery(tx, unlink, { ...args, realm_ids: completedKeys });
       return {
         value: null,

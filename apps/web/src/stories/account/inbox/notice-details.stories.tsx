@@ -19,7 +19,8 @@ export const Reply: Story = {
     const view = within(canvasElement);
     await expect(await view.findByRole('heading', { level: 1, name: recordedThread.thread.title })).toBeVisible();
     await expect(view.getByText('@mira')).toBeVisible();
-    await expect(view.getByRole('link', { name: m.inbox_notice_open_post() })).toHaveAttribute(
+    await expect(view.getByText(m.publishing_byline())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.inbox_notice_open_reply() })).toHaveAttribute(
       'href',
       expect.stringContaining('#post-'),
     );

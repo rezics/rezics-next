@@ -27,7 +27,11 @@ import {
 } from './identity-native-planner-work.ts';
 import sealRead from './identity-scope-effects-seal.sql';
 import { libraryIdentityBoundedEffectPageSQL } from './identity-native-planner-projection.ts';
-import type { IdentityJobRef, IdentityFrontier, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityJobRef,
+  IdentityFrontier,
+  IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type {
   IdentityReceivingSelection,
   IdentityReceivingDisposition,

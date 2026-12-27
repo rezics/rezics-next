@@ -305,6 +305,12 @@ test('contradictory mixed identity, unknown kind and account-nil marker fail bef
   });
   const base = options(96);
   for (const forged of [
+    { partition: 96 },
+    { partition: 96, basis: { actorAccountId: actor.accountId, clientId: 'invalid', requestedBy: null } },
+    { partition: 96, maintenance: true, receipt: base.receipt },
+    { partition: 96, maintenance: true, principal: { kind: 'account', id: actor.accountId } },
+    { ...base, maintenance: true },
+    { partition: 96, maintenance: true, principal: base.principal, receipt: base.receipt },
     { ...base, actorAccountId: actor.accountId },
     { ...base, basis: { ...base.basis, actorAccountId: actor.accountId } },
     { ...base, receipt: { ...base.receipt, actorAccountId: actor.accountId } },

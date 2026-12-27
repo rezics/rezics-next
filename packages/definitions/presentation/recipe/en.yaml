@@ -11,9 +11,9 @@ inverseProperties:
 libraryProfiles:
   recipe.cooking:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to make'
+      in_progress: 'Currently cooking'
+      completed: 'Made'
       paused: 'Paused'
       dropped: 'Dropped'
     units:

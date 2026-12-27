@@ -132,6 +132,9 @@
           "$ref": "#/$defs/SubjectList"
         },
         {
+          "$ref": "#/$defs/RelatedWorks"
+        },
+        {
           "$ref": "#/$defs/RelationGroups"
         },
         {
@@ -673,6 +676,38 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 24
+            },
+            "paged": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "RelatedWorks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "props"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "RelatedWorks"
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "limit"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
             },
             "paged": {
               "type": "boolean"
@@ -1887,6 +1922,30 @@
                   "additionalProperties": {
                     "type": "string",
                     "maxLength": 120,
+                    "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                  },
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*(?![\\s\\S])"
+                  },
+                  "minProperties": 1,
+                  "maxProperties": 16
+                }
+              ]
+            },
+            "statisticLabel": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 40,
                     "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
                   },
                   "propertyNames": {

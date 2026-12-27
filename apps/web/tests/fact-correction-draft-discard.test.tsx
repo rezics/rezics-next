@@ -1,6 +1,7 @@
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ReactNode } from 'react';
+import type { CandidateViewerActions } from '../src/subject/candidate-contract';
 import { stageFact, type FactCommand, type FactDraft, type FactResult } from '../src/features/catalogue/subject-facts';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -26,6 +27,7 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
   const { MangaCorrections } = await import('../src/features/catalogue/manga-profile-corrections');
   const { mangaFixture, mangaVolumeId } = await import('../src/kernel/fake/catalogue-manga-profile');
   const { readMangaProfile } = await import('../src/features/catalogue/manga-profile');
+  const { shortenIdentifier } = await import('@rezics/ui/short-identifier');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
   setLocale('en', { reload: false });
@@ -64,7 +66,11 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
     for (const manga of [false, true]) {
       const ready = await readMangaProfile(mangaFixture().client, mangaVolumeId);
       if (!ready.ok || !ready.public) throw new Error('Expected Manga fixture');
-      const read = { ...ready, public: ready.public, source: null };
+      const actions: CandidateViewerActions = {
+        subject: { state: 'available', actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }] },
+        context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+      };
+      const read = { ...ready, public: ready.public, source: null, actions };
       const property = 'schema:numberOfPages';
       const source = read.public.subject.statements[property]![0]!;
       const second = { ...structuredClone(source), id: crypto.randomUUID() };
@@ -105,11 +111,23 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
         : h(SubjectFacts, { initial: read, locale: 'en', transport: facts, review });
       await render(h('div', { key: String(manga) }, node));
       const row = field(property);
-      await chooseSelect(selectTrigger(row), m.facts_selected_value({ number: 1 }));
+      const peers = [source.id, second.id];
+      const cue = (id: string) => '+192 · ' + shortenIdentifier(id, peers);
+      await chooseSelect(selectTrigger(row), cue(source.id));
       await click(button(row, 'Edit this field'));
       await enter(row, '+240');
       const discardedScalar = scalarDelivery(row);
-      for (const id of properties.slice(1, manga ? 2 : 12)) await click(button(field(id), 'Edit this field'));
+      if (manga) await click(button(field(properties[1]!), 'Edit this field'));
+      else {
+        for (const id of properties.slice(1)) {
+          const name = id === properties[12] ? m.facts_other_fields() : m.facts_add_field();
+          const picker = [...host.querySelectorAll<HTMLElement>('summary')].find(
+            (el) => el.textContent?.trim() === name,
+          )!;
+          await click(picker);
+          await click(button(picker.closest('details')!, id));
+        }
+      }
       await enter(field(properties[1]!), 'private-sibling');
       await click(field(properties[1]!).querySelector<HTMLElement>('[data-slot="checkbox"]')!);
       const sibling = values(field(properties[1]!));
@@ -134,15 +152,15 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
       expect(values(field(properties[1]!))).toEqual(sibling);
       expect(requests).toBe(0);
       if (!manga) expect(button(field(properties[12]!), 'Edit this field').disabled).toBe(false);
-      await chooseSelect(selectTrigger(row), m.facts_selected_value({ number: 2 }));
+      await chooseSelect(selectTrigger(row), cue(second.id));
       expect(selectValue(selectTrigger(row))).toBe(second.id);
       await click(button(row, 'Edit this field'));
-      expect(row.textContent).toContain('Selected value 2');
+      expect(row.querySelector('[data-fact-holder]')?.textContent).toContain(cue(second.id));
       await enter(row, '+241');
       const restaged = values(row);
       await act(async () => discardedScalar());
       expect(values(row)).toEqual(restaged);
-      expect(row.textContent).toContain('Selected value 2');
+      expect(row.querySelector('[data-fact-holder]')?.textContent).toContain(cue(second.id));
       const beforeCitation = scalarDelivery(row);
       const citation = row.querySelector<HTMLInputElement>('input[aria-label="Value"]')!;
       await enter(citation, 'https://example.org/private-citation');

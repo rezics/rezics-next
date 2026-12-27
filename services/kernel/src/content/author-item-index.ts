@@ -123,8 +123,10 @@ export function createAuthorItemEffect(pool: Pool): Effect {
         const result = await runCommand<{ late: true; locators: string[] } | { late: false }>(
           pool,
           {
+            maintenance: true,
+            principal: { kind: 'account', id: projectorId },
             partition: partitionOf(authorRoute),
-            receipt: { actorAccountId: projectorId, kind: 'content.author-item.project', key: event.id, digest },
+            receipt: { kind: 'content.author-item.project', key: event.id, digest },
           },
           async (tx) => {
             if (creation || restored) {

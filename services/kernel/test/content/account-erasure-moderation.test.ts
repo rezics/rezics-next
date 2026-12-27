@@ -172,7 +172,7 @@ async function remove(person: Persona, actingHuman?: Persona) {
   partitions.add(partitionOf(route));
   // These page-level tests enter after the Content participant starts.
   // Keep its actual write fence and progress record for retention updates.
-  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     await closeErasureFence(tx, person.accountId);
     await tx.query(
       `INSERT INTO content.account_erasure_progress(route,account_id,step,phase,cursor,erased_at)

@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { CloudContext } from './cloud-context';
 import { lookupProfile } from './profile-bindings';
-import { reviewMods } from './profile-mods';
+import { collectProfileMods, reviewMods } from './profile-mods';
 import { createCloud } from './profiles-cloud';
 
 const catalogUrl = 'https://api.example.invalid';
@@ -96,7 +96,7 @@ async function device(storage: ReturnType<typeof cloud>, prefix: string, fetcher
     await handlers.applyPortableProfile(account, review.key, 'push');
     return review.id;
   }
-  return { dataDir, handlers, create, local, writes, collections, controller, instances };
+  return { dataDir, handlers, create, local, writes, collections, controller, instances, core };
 }
 
 test('two editions of one Subject travel between computers only by deliberate one-to-one links', async () => {
@@ -229,6 +229,35 @@ test('mod toggles require a matching loader, local artifacts and digests before 
   await blocked({ ...remote, artifacts: [{ ...artifact, digest: 'b'.repeat(64) }] });
   expect(core.previewModState).not.toHaveBeenCalled();
 
+  const begin = mock(async () => ({ job: 'verified-files' }));
+  const signal = new AbortController().signal;
+  const collect = (artifacts: typeof remote.artifacts) =>
+    collectProfileMods(
+      { ...core, manualMods: { ...core.manualMods, begin } } as unknown as typeof core,
+      game,
+      { ...remote, artifacts },
+      signal,
+    );
+  await expect(collect([{ ...missing, requires: [artifact.id] }])).rejects.toThrow('omits a required');
+  expect(begin).not.toHaveBeenCalled();
+  const sha512 = 'c'.repeat(128);
+  const requested = await collect([artifact, { ...missing, digest: sha512, requires: [artifact.id] }]);
+  expect(requested.queue?.job).toBe('verified-files');
+  expect(begin).toHaveBeenCalledWith(
+    [
+      {
+        id: missing.id,
+        algorithm: 'sha512',
+        digest: sha512,
+        page: 'https://modrinth.com/mod/extra',
+        version: '1',
+        releaseId: 'R2',
+      },
+    ],
+    signal,
+  );
+  expect(core.applyModState).not.toHaveBeenCalled();
+
   const exact = await compare(remote);
   expect(exact.warnings).toEqual([]);
   expect(core.previewModState).toHaveBeenCalledWith(game.id, 'modrinth:example', true);
@@ -279,4 +308,46 @@ test('recovering a cleared profile verifies the local game family and surviving 
   await pc.handlers.applyPortableProfile(account, (await recover()).key, 'push');
   expect(await lookupProfile(pc.dataDir, catalogUrl, account, game.id)).toBe(id);
   expect(storage.read({ kind: 'profile', id }).value).toMatchObject({ kind: 'local', edition: 'Deluxe' });
+});
+
+test('collecting a cloud mod list rereads the linked profile and never queues a provider as a file', async () => {
+  const storage = cloud();
+  const { instances, handlers, core, create } = await device(storage, 'mods');
+  const game = instances[0]!;
+  game.kind = 'minecraft';
+  game.minecraft = { loader: 'fabric', version: '1.21', fabricVersion: '0.16', prepared: true };
+  const id = await create('a', '1.21');
+  const selection = { kind: 'mods', id, instanceId: game.id, loader: 'fabric' } as const;
+  const begin = mock(async () => ({ job: 'reviewed' }));
+  Object.assign(core, { manualMods: { begin }, portableMinecraftMods: async () => ({ managed: [], other: [] }) });
+  const file = {
+    source: 'local' as const,
+    id: 'local.compass',
+    version: '',
+    releaseId: '',
+    enabled: true,
+    requires: ['provider.example'],
+    digest: '7'.repeat(64),
+  };
+  const manifest = {
+    game: 'rezics.minecraft',
+    version: '1.21',
+    loader: 'fabric',
+    loaderVersion: '0.16',
+    artifacts: [file, { ...file, id: 'provider.example', enabled: false, requires: [], digest: '5'.repeat(64) }],
+  };
+  storage.write(selection, manifest);
+  const prior = await handlers.reviewPortableProfile(account, selection);
+  expect(prior.choices).toContain('collect');
+  storage.write(selection, manifest);
+  await expect(handlers.applyPortableProfile(account, prior.key, 'collect')).rejects.toThrow('changed');
+  expect(begin).not.toHaveBeenCalled();
+  const review = await handlers.reviewPortableProfile(account, selection);
+  expect(await handlers.applyPortableProfile(account, review.key, 'collect')).toEqual({ job: 'reviewed' });
+  expect(begin.mock.calls).toHaveLength(1);
+  expect(begin).toHaveBeenCalledWith(
+    [{ id: file.id, algorithm: 'sha256', digest: file.digest }],
+    expect.any(AbortSignal),
+  );
+  expect(storage.read(selection).revision).toBe(2);
 });

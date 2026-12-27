@@ -57,13 +57,10 @@ import { appealRoutes } from './appeal-routes.ts';
 import { moderationRoutes } from './moderation-routes.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { deadlineClient, within } from './access-port.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
-import type { createApp } from '../http/app.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { withAppliedCommandEffect } from '../http/problem.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { accessCheck } from './access-port.ts';
@@ -206,25 +203,6 @@ export type Dependencies = ContentCommandDependencies &
   }>;
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
 const positionCursor = t.String({ minLength: 1, maxLength: 4096 });
-const positionItem = t.Object(
-  {
-    threadId: ContentIdSchema,
-    title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-    position: t.Union([
-      t.Object({ state: t.Literal('saved'), postId: ContentIdSchema }, { additionalProperties: false }),
-      t.Object({ state: t.Literal('restart') }, { additionalProperties: false }),
-    ]),
-  },
-  { additionalProperties: false },
-);
-const positionPage = t.Object(
-  {
-    items: t.Array(positionItem, { maxItems: THREAD_POSITION_PAGE_SIZE }),
-    next: t.Union([positionCursor, t.Null()]),
-  },
-  { additionalProperties: false },
-);
 const replyLockVersion = t.Union([t.String({ format: 'uuid' }), t.Null()]);
 const replyLockReason = t.Union([t.Literal('off_topic'), t.Literal('safety'), t.Literal('concluded'), t.Null()]);
 const answerSelectionId = t.Union([t.String({ format: 'uuid' }), t.Null()]);
@@ -254,20 +232,17 @@ function writeFailures() {
   return memoizedValue(writeFailures, () => ({
     ...readFailures(),
     403: problemSchema('forbidden'),
-    429: problemSchema('rate_limited', 'board_slow_mode', {
-      retryAt: t.Optional(t.String({ format: 'date-time' })),
-      intervalSeconds: t.Optional(t.Integer({ minimum: 1, maximum: 86400 })),
-    }),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'dependency_unavailable',
-      'rate_limit_unavailable',
-    ),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
+  }));
+}
+function postingFailures() {
+  return memoizedValue(postingFailures, () => ({
+    ...writeFailures(),
+    429: problemSchema('board_slow_mode', {
+      retryAt: t.String({ format: 'date-time' }),
+      intervalSeconds: t.Integer({ minimum: 1, maximum: 86400 }),
+    }),
   }));
 }
 const SITEMAP_DESCRIPTION = (kind: 'boards' | 'threads') =>
@@ -294,7 +269,6 @@ const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
 }
-const subjectReactionKinds: ReadonlySet<string> = new Set(REACTION_KINDS);
 function reactionInput() {
   return memoizedValue(reactionInput, () => strictContentSchema(ReactionInputSchema()));
 }
@@ -541,7 +515,26 @@ function sessionComponent(anchor: AnchoredPosition) {
   return { partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position };
 }
 
-export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const positionItem = t.Object(
+    {
+      threadId: ContentIdSchema,
+      title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+      kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+      position: t.Union([
+        t.Object({ state: t.Literal('saved'), postId: ContentIdSchema }, { additionalProperties: false }),
+        t.Object({ state: t.Literal('restart') }, { additionalProperties: false }),
+      ]),
+    },
+    { additionalProperties: false },
+  );
+  const positionPage = t.Object(
+    {
+      items: t.Array(positionItem, { maxItems: THREAD_POSITION_PAGE_SIZE }),
+      next: t.Union([positionCursor, t.Null()]),
+    },
+    { additionalProperties: false },
+  );
   const placeControls = publicationPlaceControlRoutes(app, dependencies);
   const oversized = new WeakSet<Request>();
   const parseBody = (context: { request: Request; contentType: string }) => parseContentBody(context, oversized);
@@ -695,14 +688,16 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         body: threadInput(),
         response: {
           201: withHeaders(threadResponse(), { ...sessionHeader(), location: t.String() }),
-          ...writeFailures(),
-          409: problemSchema('conflict', 'media_unavailable', {
-            existingThreadId: t.Optional(t.String({ format: 'uuid' })),
-          }),
+          ...postingFailures(),
+          409: t.Union([
+            problemSchema('conflict', { existingThreadId: t.Optional(t.String({ format: 'uuid' })) }),
+            problemSchema('media_unavailable'),
+          ]),
         },
         detail: {
           operationId: 'thread.create',
-          description: 'Create a published, draft, or protected thread and opening post.',
+          description:
+            'Create a thread and opening post. Publishing as another account requires a grant and a public discussion.',
           'x-authority-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
@@ -801,7 +796,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             ),
             { ...sessionHeader(), location: t.String() },
           ),
-          ...writeFailures(),
+          ...postingFailures(),
           412: problemSchema('precondition_failed'),
         },
         detail: {
@@ -918,12 +913,12 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         body: postInput().wire,
         response: {
           201: withHeaders(postResponse().wire, sessionHeader()),
-          ...writeFailures(),
+          ...postingFailures(),
           409: problemSchema('media_unavailable', 'thread_locked'),
         },
         detail: {
           operationId: 'post.create',
-          description: 'Create a published, draft, or protected post within an existing thread.',
+          description: 'Reply to a thread. Publishing as another account requires a grant and a public discussion.',
           'x-authority-resource-types': ['content.thread'],
           'x-exposure': 'public',
           'x-action': 'post:create',
@@ -1256,7 +1251,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         body: revisionInput(),
         response: {
           200: withHeaders(postResponse().wire, sessionHeader()),
-          ...writeFailures(),
+          ...postingFailures(),
           409: problemSchema('media_unavailable', 'thread_locked'),
           412: problemSchema('precondition_failed'),
         },
@@ -1312,7 +1307,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         body: blockRevisionInput(),
         response: {
           200: withHeaders(postResponse().wire, sessionHeader()),
-          ...writeFailures(),
+          ...postingFailures(),
           409: problemSchema('media_unavailable'),
           412: problemSchema('precondition_failed'),
         },
@@ -1710,6 +1705,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         },
         detail: {
           operationId: 'author_contributions.actions',
+          'x-read-only': true,
           'x-exposure': 'public',
           'x-action': 'thread:read',
           security: readSecurity,
@@ -2548,6 +2544,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
 }
 
 export function subjectReactionRoutes(routes: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const subjectReactionKinds: ReadonlySet<string> = new Set(REACTION_KINDS);
   return routes
     .put(
       '/v1/subjects/:id/reaction',

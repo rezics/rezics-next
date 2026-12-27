@@ -1,6 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
-import type { BrowserObservationSnapshot } from '../../session/observation';
+import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
 
 export type RecoveryOwner = { visit: string | undefined; reader: BrowserObservationSnapshot };
 

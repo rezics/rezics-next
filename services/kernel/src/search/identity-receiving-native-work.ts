@@ -2,7 +2,7 @@ import nativeApplied from './identity-receiving-native-applied.sql';
 import nativeOperation from './identity-receiving-native-operation.sql';
 import nativePlan from './identity-receiving-native-plan.sql';
 import { CommandUnavailableError } from '../access/contract/errors.ts';
-import type { NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type { NativeStepWork } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { SearchIdentityReceivingContext } from './identity-receiving-native-contract.ts';
 
 const axes = ['rows', 'points', 'statements', 'bytes', 'engineRequests'] as const;

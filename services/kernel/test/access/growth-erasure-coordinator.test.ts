@@ -260,13 +260,21 @@ for (const [index, phase] of (['record', 'resolve'] as const).entries()) {
             [route, accountId, locator],
           );
         if (phase === 'record')
-          await runCommand(database.pool, { partition: partitionOf(route), basis: lateBasis }, async (tx) => {
-            await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
-            return {
-              value: null,
-              events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
-            };
-          });
+          await runCommand(
+            database.pool,
+            {
+              partition: partitionOf(route),
+              principal: { kind: 'account', id: lateBasis.actorAccountId },
+              basis: { clientId: lateBasis.clientId, requestedBy: lateBasis.requestedBy },
+            },
+            async (tx) => {
+              await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
+              return {
+                value: null,
+                events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+              };
+            },
+          );
         else await resolveLateErasureItem({ pool: database.pool }, { accountId, participant: 'content', locator });
       },
     });

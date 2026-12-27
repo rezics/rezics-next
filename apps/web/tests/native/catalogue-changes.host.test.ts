@@ -5,7 +5,6 @@ import type { Page } from 'playwright';
 import { expect as pageExpect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
 import { languageName } from '../../src/subject/language.ts';
-import { valueExplanationHref } from '../../src/features/catalogue/value-explanation.ts';
 import { startCatalogueChangesFixture, type CatalogueChangesFixture } from './catalogue-changes-fixture.ts';
 
 let fixture: CatalogueChangesFixture;
@@ -33,7 +32,7 @@ async function replaceTermsName(page: Page, name: string): Promise<void> {
 }
 
 test('the served Changes route explains native terms and recorded adoption independently of the current reading', async () => {
-  const { stack, auth, id, label, path, selected } = fixture;
+  const { stack, auth, id, path, selected } = fixture;
   const signedIn = await auth.signIn('alice');
   expect(signedIn.url).toStartWith(stack.web);
   expect((await signedIn.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
@@ -48,9 +47,16 @@ test('the served Changes route explains native terms and recorded adoption indep
   ).toHaveCount(0);
 
   await changes.getByRole('button', { name: m.changes_more() }).click();
-  await pageExpect(
-    changes.getByRole('button', { name: new RegExp(`Revision ${fixture.termsRevision}(?!\\d)`) }),
-  ).toBeVisible();
+  const termRow = changes.getByRole('button', { name: new RegExp(`Revision ${fixture.termsRevision}(?!\\d)`) });
+  await pageExpect(termRow).toContainText(`${m.changes_name()} · ${languageName('fr', 'en')}`);
+  await pageExpect(termRow).toContainText(`${m.changes_description()} · ${languageName('ja', 'en')}`);
+  await pageExpect(termRow).not.toContainText(`${m.changes_description()} · ${languageName('fr', 'en')}`);
+  await stack.syncKernelRequests();
+  expect(
+    stack
+      .kernelRequests()
+      .filter((request) => !request.fixtureRequest && request.url.startsWith(`/v1/subjects/${id}/revisions/`)),
+  ).toHaveLength(0);
 
   await fixture.setProposalAuthority(false);
   await explain(page, fixture.termsRevision);
@@ -87,7 +93,7 @@ test('the served Changes route explains native terms and recorded adoption indep
   expect(beforeCorrectionResponse.status).toBe(200);
   const beforeCorrection = (await beforeCorrectionResponse.json()) as { subject: { revision: number } };
   await correctionLink.click();
-  await pageExpect(page.getByRole('heading', { name: 'Edit names and descriptions', exact: true })).toBeVisible();
+  await pageExpect(page.getByRole('heading', { name: 'Edit names and summaries', exact: true })).toBeVisible();
   await pageExpect(page.getByRole('link', { name: m.changes_return_to_changes() })).toBeVisible();
   const revisedName = `Current correction ${crypto.randomUUID().slice(0, 8)}`;
   await replaceTermsName(page, revisedName);
@@ -132,11 +138,18 @@ test('the served Changes route explains native terms and recorded adoption indep
     changes.getByText(`${m.facts_selected_value({ number: '1' })} · ${m.candidate_rank_normal()}`),
   ).toBeVisible();
   await pageExpect(changes.getByText(m.candidate_current())).toBeVisible();
-  await pageExpect(changes.getByText(m.context_selected())).toHaveCount(0);
+  await pageExpect(changes.getByText(m.changes_proposal_selected())).toHaveCount(0);
 
   await explain(page, fixture.firstProposal);
-  await pageExpect(changes.getByText(m.changes_proposal_detail())).toBeVisible();
-  await pageExpect(changes.getByText(m.value_not_selected())).toBeVisible();
+  await pageExpect(changes.getByText(m.changes_proposal_other())).toBeVisible();
+  await pageExpect(changes.getByRole('link', { name: m.value_why() })).toHaveAttribute(
+    'href',
+    new RegExp(`statement=${fixture.secondCandidate}&`),
+  );
+  await pageExpect(changes.getByRole('link', { name: m.changes_view_proposal() })).toHaveAttribute(
+    'href',
+    new RegExp(`candidate=${fixture.firstCandidate}&`),
+  );
 
   await explain(page, fixture.secondAdoption);
   await pageExpect(
@@ -166,7 +179,7 @@ test('the served Changes route explains native terms and recorded adoption indep
     }),
   });
   await explain(page, fixture.termsRevision);
-  await pageExpect(changes.getByText(m.changes_unavailable())).toBeVisible();
+  await pageExpect(changes.getByText(m.changes_detail_unavailable())).toBeVisible();
   await pageExpect(changes.getByRole('button', { name: m.changes_retry_detail() })).toBeVisible();
   await pageExpect(
     changes.getByRole('button', { name: new RegExp(`Revision ${fixture.termsRevision}(?!\\d)`) }),
@@ -177,7 +190,7 @@ test('the served Changes route explains native terms and recorded adoption indep
 
   await stack.injectKernelFailureOnce({
     method: 'GET',
-    path: `/v1/subjects/${id}/revisions/${fixture.createRevision}`,
+    path: detailPath,
     status: 404,
     body: JSON.stringify({
       type: 'https://rezics.com/problems/not_found',
@@ -187,12 +200,12 @@ test('the served Changes route explains native terms and recorded adoption indep
       detail: 'CONCEALED DETAIL',
     }),
   });
-  await explain(page, fixture.createRevision);
+  await explain(page, fixture.termsRevision);
   await pageExpect(changes.getByText(m.changes_missing())).toBeVisible();
   expect(await changes.textContent()).not.toContain('CONCEALED DETAIL');
-  await pageExpect(
-    changes.getByRole('button', { name: new RegExp(`Revision ${fixture.createRevision}(?!\\d)`) }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await pageExpect(termRow).toHaveAttribute('aria-pressed', 'true');
+  await pageExpect(termRow).toContainText(m.changes_terms_kind());
+  await pageExpect(termRow).not.toContainText(languageName('fr', 'en')!);
 
   await stack.syncKernelRequests();
   const served = stack
@@ -203,16 +216,22 @@ test('the served Changes route explains native terms and recorded adoption indep
     );
   expect(served.some((request) => request.url.startsWith(detailPath))).toBe(true);
 
-  await page.goto(
-    `${stack.web}${valueExplanationHref({ id, title: label, property: 'schema:url', statement: selected.id }, 'en')}`,
-    { waitUntil: 'domcontentloaded' },
-  );
-  await hydrate(page);
-  const why = page.locator('[data-slot="value-explanation"]');
+  await explain(page, fixture.secondProposal);
+  const evidence = changes.getByRole('link', { name: m.value_why() });
+  await evidence.focus();
+  const [reading] = await Promise.all([page.context().waitForEvent('page'), evidence.press('Enter')]);
+  await hydrate(reading);
+  const why = reading.locator('[data-slot="value-explanation"]');
+  await pageExpect(why.getByRole('link', { name: 'https://example.test/evidence' })).toBeVisible();
+  expect(new URL(reading.url()).searchParams.get('statement')).toBe(fixture.secondCandidate);
   await pageExpect(why.getByRole('heading', { name: m.value_why(), exact: true })).toBeVisible();
   await pageExpect(why.getByText(selected.content)).toBeVisible();
-  await pageExpect(why.getByText(m.changes_proposal_detail())).toBeVisible();
-  await pageExpect(why.getByText(m.context_selected())).toBeVisible();
+  await pageExpect(
+    why.getByText(m.changes_proposal_accepted({ revision: String(fixture.secondDecision) })),
+  ).toBeVisible();
+  await pageExpect(why.getByText(m.changes_proposal_selected())).toBeVisible();
   await pageExpect(why.getByText(m.changes_terms())).toHaveCount(0);
   await pageExpect(why.getByRole('link', { name: m.changes_title(), exact: true })).toBeVisible();
+  await reading.close();
+  await pageExpect(changes.getByText(m.changes_proposal_live())).toBeVisible();
 }, 900_000);

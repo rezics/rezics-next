@@ -145,7 +145,7 @@ export type ExpectedProgressIdentity = {
   component?: { partition: number; epoch: number; position: string };
 };
 type ExpectedProgressBinding = ExpectedProgressIdentity & {
-  profilePin: Extract<LibraryProfilePin, { provenance: 'profile' }>;
+  profilePin: LibraryProfilePin;
 };
 type ArchiveSessionStart = {
   sourceTimes: { startedAt: string; lastChangedAt: string };
@@ -468,12 +468,11 @@ export function createSessionCommands(config: Dependencies) {
               store.readSessionFact(client, route, sessionId),
             );
             if (!fact || fact.session.accountId !== owner.accountId) throw new LibraryNotFoundError();
-            if (fact.pin === null) throw new ProblemError('unsupported_library_profile');
             const release = await consumeSessionWork(
               'original-release',
               sessionReleaseWork(fact.pin.releaseDigest),
               () =>
-                requireLibraryDomain().identityDisclosure.readRelease(pool, fact.pin!.releaseDigest, {
+                requireLibraryDomain().identityDisclosure.readRelease(pool, fact.pin.releaseDigest, {
                   composed: false,
                 }) as Promise<Release | null>,
             );
@@ -515,7 +514,6 @@ export function createSessionCommands(config: Dependencies) {
             (measureId !== current.unit && !current.measures?.some((measure) => measure.unit === measureId)))
         )
           throw new ProgressInvalidError('measureId');
-        // A concurrent NULL-pin migration cannot let prepared legacy meaning admit a pinned value.
         if (action === 'record' && !clearing && !sameLibraryProfilePin(fact.pin, prepared.pin))
           throw new ProgressConflictError();
         if (current.revision !== revision) throw new ProgressConflictError();

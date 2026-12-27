@@ -1,8 +1,7 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
-import type { createApp } from '../http/app.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem.ts';
 import type { Access } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
@@ -18,7 +17,6 @@ import {
 
 const closed = { additionalProperties: false } as const;
 const uuid = t.String({ format: 'uuid' });
-const cursor = t.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength });
 const hit = t.Object(
   {
     id: uuid,
@@ -37,6 +35,7 @@ export function profileContributionSearchRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; tokens: KeyRing; clock: KernelClock; contentAccess: () => Access },
 ) {
+  const cursor = t.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength });
   return app.post(
     customMethod('/v1/accounts/:accountId', 'searchContributions'),
     {
@@ -66,6 +65,7 @@ export function profileContributionSearchRoutes(
       },
       detail: {
         operationId: PROFILE_ACTIVITY_OPERATION,
+        'x-read-only': true,
         'x-exposure': 'gate:profile_search',
         'x-private-response': true,
         'x-action': 'subject:read',

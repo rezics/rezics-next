@@ -1,7 +1,6 @@
 // Reylo prepares `.sql` modules against DATABASE_URL. The root typecheck and the Auth check share this
 // preparation so those modules see the kernel schema and the Auth schema.
-// Kernel and Auth helpers load at runtime through a typed dynamic import so the control-plane typecheck does not follow
-// `.sql` modules.
+// Load Kernel and Auth helpers dynamically to defer SQL imports until the database is ready.
 import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { createConnection } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';

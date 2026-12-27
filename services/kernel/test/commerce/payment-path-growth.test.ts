@@ -1,3 +1,4 @@
+import { refreshCheckout } from './support/checkout-refresh.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { expect, test } from 'bun:test';
 import Stripe from 'stripe';
@@ -270,7 +271,7 @@ test('signed webhook, reconciliation, settlement and offer revision stay bounded
 
     let settlementSequence = 0;
     const settle: Operation = async () =>
-      fixture.commands.applyCheckoutSnapshot(snapshot, `payment-path-settlement-${settlementSequence++}`);
+      refreshCheckout(fixture.commands, anchor, fixture.stripe, `payment-path-settlement-${settlementSequence++}`);
     for (const axis of axes)
       await checkAxis(fixture, provider, anchor, axis, 'payment settlement', buyerId, settle, workflows);
 

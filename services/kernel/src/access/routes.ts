@@ -9,8 +9,9 @@ import { t } from 'elysia';
 import { editorCommandIds, type EditorPreferences, type EditorPreferencePatch } from '@rezics/editor/preferences';
 import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
-import { Compile } from 'typebox/compile';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import { strict } from './route-validation.ts';
+import { publishingRoutes } from './publishing-routes.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import {
@@ -18,6 +19,7 @@ import {
   readAccountPreferences,
   withPreferencePage,
   withReadingPreferencePage,
+  SHELF_BOOK_ACTIONS,
   SHELF_GRID_SIZES,
   SHELF_LAYOUTS,
   SHELF_MAX_LAYOUTS,
@@ -31,9 +33,7 @@ import {
 import { sidebarSettingsSchema, type SidebarSettings } from './sidebar-settings.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { NOTIFICATION_KINDS, type Notifications, type NotificationsPatch } from './notification-kinds.ts';
-import { customMethod } from '../http/custom-method.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, SESSION_HEADER } from '../http/request.ts';
 import { accessCheck, AuthenticationError, type Access, type AccessRealmRoleReader } from './check.ts';
 import { HANDLE_LOOKUP_PATTERN } from './handle-policy.ts';
@@ -265,6 +265,7 @@ function shelf() {
           ),
         ),
         gridSize: t.Optional(literals(SHELF_GRID_SIZES)),
+        bookAction: t.Optional(literals(SHELF_BOOK_ACTIONS)),
         tableColumns: t.Optional(shelfColumns()),
       },
       closed,
@@ -423,6 +424,7 @@ function shelfPatch() {
           ),
         ),
         gridSize: t.Optional(nullable(literals(SHELF_GRID_SIZES))),
+        bookAction: t.Optional(nullable(literals(SHELF_BOOK_ACTIONS))),
         tableColumns: t.Optional(nullable(shelfColumns())),
       },
       closed,
@@ -501,7 +503,9 @@ function editorPreferenceSchema(patch = false) {
   );
 }
 
-const sidebarSettings = nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema));
+function sidebarSettings() {
+  return memoizedValue(sidebarSettings, () => nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema)));
+}
 
 function preferences() {
   return memoizedValue(preferences, () =>
@@ -510,7 +514,7 @@ function preferences() {
         ...preferenceValues,
         shelf: shelf(),
         editor: editorPreferenceSchema(),
-        sidebar: sidebarSettings,
+        sidebar: sidebarSettings(),
         notifications: notifications(),
         version: t.Integer({ minimum: 0 }),
         page: preferencePage,
@@ -555,6 +559,11 @@ function preferences() {
                   maxItems: SHELF_GRID_SIZES.length,
                   uniqueItems: true,
                 }),
+                bookActions: t.Array(literals(SHELF_BOOK_ACTIONS), {
+                  minItems: 1,
+                  maxItems: SHELF_BOOK_ACTIONS.length,
+                  uniqueItems: true,
+                }),
                 tableColumns: t.Array(literals(SHELF_TABLE_COLUMNS), {
                   minItems: 1,
                   maxItems: SHELF_TABLE_COLUMNS.length,
@@ -592,15 +601,8 @@ const actions = t.Array(t.String({ pattern: '^(?:[a-z][a-z_]*:[a-z][a-z_]*|gate:
   maxItems: 1000,
 });
 const valid = t.String();
-const direct = { resource, actions, valid };
-const canonical = { subject };
-const legacy = { subjectId: id, subjectRole: t.Union([t.Literal(''), t.Literal('owner'), t.Literal('member')]) };
-const previous = t.Object({ actions, valid }, closed);
-const grant = t.Union([t.Object({ ...direct, ...canonical }, closed), t.Object({ ...direct, ...legacy }, closed)]);
-const grantChange = t.Union([
-  t.Object({ ...direct, ...canonical, previous }, closed),
-  t.Object({ ...direct, ...legacy, previous }, closed),
-]);
+const grant = t.Object({ resource, subject, actions, valid }, closed);
+const grantChange = t.Object({ ...grant.properties, previous: t.Object({ actions, valid }, closed) }, closed);
 const role = t.String();
 const roleGrant = t.Object({ resource, subject, role, valid }, closed);
 const roleChange = t.Object({ resource, subject, role, valid, previous: t.Object({ role, valid }, closed) }, closed);
@@ -645,9 +647,7 @@ const grantReadPage = t.Unsafe<GrantReadPage>(
 function publicGrant(value: Static<typeof grant>): Static<typeof grant> {
   return {
     resource: { route: value.resource.route, id: value.resource.id },
-    ...('subject' in value
-      ? { subject: value.subject }
-      : { subjectId: value.subjectId, subjectRole: value.subjectRole }),
+    subject: value.subject,
     actions: value.actions,
     valid: value.valid,
   };
@@ -661,23 +661,6 @@ function publicRoleGrant(value: Static<typeof roleGrant>): Static<typeof roleGra
   };
 }
 
-/** Standard-schema validation preserves closed unions instead of sanitizing unknown fields. */
-function strict<S extends TSchema>(schema: S, valid: (value: Static<S>) => boolean = () => true) {
-  const validator = Compile(schema);
-  return {
-    '~standard': {
-      version: 1 as const,
-      vendor: 'typebox',
-      types: undefined as { input: Static<S>; output: Static<S> } | undefined,
-      validate(value: unknown) {
-        return validator.Check(value) && valid(value as Static<S>)
-          ? { value: value as Static<S> }
-          : { issues: [{ message: 'Value does not match the request schema' }] };
-      },
-      jsonSchema: { input: (): TSchema => schema, output: (): TSchema => schema },
-    },
-  };
-}
 function headers() {
   return memoizedValue(headers, () => t.Object({ [IDEMPOTENCY_HEADER]: t.String() }));
 }
@@ -687,14 +670,7 @@ function failures() {
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'rate_limit_unavailable',
-    ),
+    503: problemSchema('overloaded', 'deadline_exceeded', 'partition_unavailable', 'transaction_retry_exhausted'),
   }));
 }
 function publicReadFailures() {
@@ -752,7 +728,7 @@ function verificationDenied(error: unknown): never {
 }
 
 export function accessRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: {
     pool: Pool;
     access: () => Access;
@@ -812,7 +788,7 @@ export function accessRoutes(
       access: dependencies.access(),
       clock: dependencies.clock,
     }));
-  return app
+  return publishingRoutes(app, dependencies)
     .get(
       '/v1/grants',
       {
@@ -1277,7 +1253,7 @@ export function accessRoutes(
               suitability: t.Optional(preferenceValues.suitability),
               shelf: t.Optional(nullable(shelfPatch())),
               editor: t.Optional(nullable(editorPreferenceSchema(true))),
-              sidebar: t.Optional(sidebarSettings),
+              sidebar: t.Optional(sidebarSettings()),
               notifications: t.Optional(nullable(notificationsPatch())),
             },
             closed,
@@ -1635,6 +1611,7 @@ export function accessRoutes(
         },
         detail: {
           operationId: 'account.lifecycle_review',
+          'x-read-only': true,
           'x-exposure': 'public',
           'x-action': 'account:read',
           security: [{ bearerAuth: [] }],

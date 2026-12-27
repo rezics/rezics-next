@@ -67,6 +67,8 @@ export type RelationProposal = {
   id: string;
   slot: RelationSlot;
   statement: RelationDraft;
+  /** Exact selected statement reviewed in a batch. Null requires a previously empty slot. */
+  basis?: string | null;
   key: string;
   /** Sent only when replaying a command whose first native response was uncertain. */
   retry?: true;
@@ -306,6 +308,16 @@ export async function proposeRelation(
     );
     if (!current.ok) return current;
     if (!current.descriptor) return candidateFailure(503);
+    if (input.basis !== undefined) {
+      if (!current.page || current.authority?.disclosure !== 'available') return candidateFailure(503);
+      // Rank belongs to this slot. The public subject preview may stop before a late chapter.
+      const selected = current.page.candidates.filter((row) => row.rank === 'normal' || row.rank === 'preferred');
+      const matches =
+        input.basis === null
+          ? !selected.length && !current.page.next
+          : selected.length === 1 && selected[0]?.id === input.basis;
+      if (!matches) return candidateFailure(409);
+    }
     const field = current.fields.find((field) => field.id === input.slot.property);
     const statement = statementInput(input.statement);
     if (

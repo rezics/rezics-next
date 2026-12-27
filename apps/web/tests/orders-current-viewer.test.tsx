@@ -617,7 +617,7 @@ test('mounted paired buyer windows survive exact receipt/Edition return and comm
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider } =
     await import('@tanstack/react-router');
   const { BuyerHistoryVisit } = await import('../src/checkout/buyer-history-visit');
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { OrdersCurrent } = await import('../src/checkout/orders-current');
   const { EntitlementsCurrent, EntitlementCurrent } = await import('../src/checkout/entitlements-current');
   const entitlementReads = await import('../src/checkout/entitlements');

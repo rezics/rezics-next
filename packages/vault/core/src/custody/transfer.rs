@@ -19,6 +19,7 @@ impl Session {
                 public_key: public_key(&key),
             },
             key,
+            authority: None,
         }
     }
 
@@ -32,6 +33,9 @@ impl Session {
         id: &str,
         password: &str,
     ) -> Result<(String, String, String)> {
+        if self.authority.is_some() {
+            return Err(REFUSED);
+        }
         let seed = random_key();
         let signer = SigningKey::from_bytes(&seed);
         let mut salt = [0u8; 16];
@@ -89,7 +93,7 @@ impl Session {
         if public_key(&key) != owner.public_key {
             return Err(REFUSED);
         }
-        Ok(Self { owner, key })
+        Self::checked(owner, key, None)
     }
 
     pub fn approve(
@@ -101,7 +105,7 @@ impl Session {
         context: &str,
         recipient: Recipient,
     ) -> Result<(String, String)> {
-        if !context.starts_with("[\"rezics-vault-device-v1\",") {
+        if self.authority.is_some() || !context.starts_with("[\"rezics-vault-device-v1\",") {
             return Err(REFUSED);
         }
         let keys = Self::approval_keys(&self.owner, device, id, password, protected)?;
@@ -113,7 +117,7 @@ impl Session {
     }
 
     pub fn delegate(&self, context: &str, recipient: Recipient) -> Result<(String, String)> {
-        if !context.starts_with("[\"rezics-vault-takeover-v1\",") {
+        if self.authority.is_some() || !context.starts_with("[\"rezics-vault-takeover-v1\",") {
             return Err(REFUSED);
         }
         let sealed = recipient.envelope(context, &self.key)?.sealed;
@@ -127,11 +131,11 @@ impl Session {
         if public_key(&key) != owner.public_key {
             return Err(REFUSED);
         }
-        Ok(Self { owner, key })
+        Self::checked(owner, key, None)
     }
 
     pub fn accept(&self, context: &str, sealed: &str, owner: Recipient) -> Result<Self> {
-        if !context.starts_with("[\"rezics-vault-device-v1\",") {
+        if self.authority.is_some() || !context.starts_with("[\"rezics-vault-device-v1\",") {
             return Err(REFUSED);
         }
         self.received(context, sealed, owner)
@@ -145,7 +149,7 @@ impl Session {
         protection_id: &str,
         password: &str,
     ) -> Result<(String, String)> {
-        if !context.starts_with("[\"rezics-vault-takeover-v1\",") {
+        if self.authority.is_some() || !context.starts_with("[\"rezics-vault-takeover-v1\",") {
             return Err(REFUSED);
         }
         let delegated = self.received(context, sealed, profile.owner)?;

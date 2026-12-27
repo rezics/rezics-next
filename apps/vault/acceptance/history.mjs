@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './fixture.mjs';
-import { account, button, click, createProfile, dialog, field, onboard, pair, save, shown, unlock } from './actors.mjs';
+import {
+  shareWith,
+  account,
+  button,
+  click,
+  createProfile,
+  dialog,
+  onboard,
+  pair,
+  save,
+  shown,
+  unlock,
+} from './actors.mjs';
 
 async function interrupt(page) {
   const requests = [];
@@ -35,20 +47,19 @@ async function checkHistory(page, count) {
   await page.getByRole('button', { name: /Entry 66/ }).waitFor();
   await shown(page, 'Synced');
   await click(page, 'History');
-  const commits = page.locator('select').filter({ has: page.locator('option', { hasText: '#66 ·' }) });
-  await commits.waitFor();
-  assert.equal(await commits.locator('option').count(), Math.min(50, count));
-  const labels = await commits.locator('option').allTextContents();
+  const commits = page.getByRole('navigation', { name: 'Saved changes' }).getByRole('button');
+  await commits.filter({ hasText: '#66 ·' }).waitFor();
+  assert.equal(await commits.count(), Math.min(50, count));
+  const labels = await commits.allInnerTexts();
   if (count === 66) {
     await click(page, 'Next page');
-    const earlier = page.locator('select').filter({ has: page.locator('option', { hasText: '#1 ·' }) });
-    await earlier.waitFor();
-    labels.push(...(await earlier.locator('option').allTextContents()));
+    await commits.filter({ hasText: '#1 ·' }).waitFor();
+    labels.push(...(await commits.allInnerTexts()));
     await click(page, 'Previous page');
-    await commits.waitFor();
+    await commits.filter({ hasText: '#66 ·' }).waitFor();
   }
   assert.deepEqual(
-    labels.map((s) => Number(s.match(/^#(\d+)/)[1])),
+    labels.map((s) => Number(s.match(/#(\d+) ·/)[1])),
     count === 66 ? Array.from({ length: 66 }, (_, i) => 66 - i) : [66, 1],
   );
 }
@@ -126,11 +137,7 @@ await fixture(async (ctx) => {
   await click(c, 'Settings');
   await click(a, 'Access and activity');
   async function share(history) {
-    await field(a, 'Recipient profile ID').fill(id);
-    await a
-      .locator('select')
-      .filter({ has: a.locator('option', { hasText: 'Entire vault' }) })
-      .selectOption('vault');
+    await shareWith(a, id, 'Entire vault');
     if (history) await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();
     await click(a, 'Review access');
     await dialog(a).getByRole('checkbox').click();

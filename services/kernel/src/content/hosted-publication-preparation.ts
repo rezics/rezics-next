@@ -20,6 +20,7 @@ import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedCommandContext, HostedDependencies } from './hosted-chapters-model.ts';
 import {
   advanceHostedPublicationStaging,
+  advanceHostedGamebookStep,
   advanceHostedPublicationLanguageTargets,
   appendHostedPublicationSelectionBatch,
   beginHostedPublicationStaging,
@@ -49,7 +50,6 @@ import {
   sealHostedVersionReleaseCandidate,
 } from './hosted-version-release-candidate.ts';
 import type { HostedVersionReleaseCandidateCheckpoint } from './hosted-version-release-candidate-model.ts';
-import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 
 export type HostedPublicationPreparationDependencies = HostedDependencies & ContentCommandDependencies;
 
@@ -242,6 +242,7 @@ export function startHostedPublicationPreparation(
     expectedRevisionId: string;
     expectedPublicationId: string | null;
     mode: 'whole' | 'selection';
+    gamebookEntryId?: string;
   }>,
   context: HostedCommandContext,
 ) {
@@ -255,13 +256,6 @@ export function startHostedPublicationPreparation(
     input,
     context,
     async (tx, time) => {
-      const source = await resolveHostedVersionRevision(tx as AccessClient, catalogueId, input.expectedRevisionId);
-      if (
-        source.kind !== 'ordered' ||
-        source.revisionKind !== 'structure' ||
-        source.snapshot.generationKind !== 'draft'
-      )
-        throw new HostedPublicationStagingConflictError('Publication preparation requires the canonical ordered draft');
       const expiresAt = new Date(Date.parse(authoritativeTimeValue(time)) + PREPARATION_LIFETIME_MS);
       const begun = await beginHostedPublicationStaging(tx as AccessClient, actor, {
         catalogueId,
@@ -269,6 +263,7 @@ export function startHostedPublicationPreparation(
         expectedHeadRevisionId: input.expectedRevisionId,
         expectedPublicationId: input.expectedPublicationId,
         mode: input.mode,
+        ...(input.gamebookEntryId === undefined ? {} : { gamebookEntryId: input.gamebookEntryId }),
         expiresAt,
       });
       return preparationResult(progress(catalogueId, begun.progress), !begun.replayed);
@@ -425,6 +420,14 @@ export function advanceHostedPublicationPreparation(
         result =
           acknowledged ??
           preparationResult(progress(catalogueId, advanced.progress), stageRead.expired || !advanced.replayed);
+      } else if (stage.state === 'ready' && preparation.gamebookStep) {
+        const step = preparation.gamebookStep;
+        await advanceHostedGamebookStep(tx as AccessClient, actor, stageLocator, step);
+        phase = 'gamebook';
+        processed = step.processed;
+        fromFrontier = step.after;
+        toFrontier = step.next ?? step.after;
+        result = preparationResult(progress(catalogueId, stage), true);
       } else if (stage.state === 'ready') {
         const languages = await advanceHostedPublicationLanguageTargets(
           tx as AccessClient,

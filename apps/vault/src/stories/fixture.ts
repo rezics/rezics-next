@@ -1,11 +1,29 @@
 import type { Client, Content, Edit, Entry, Member, Moment, State as Snapshot, View as Preview } from '@rezics/vault';
-import { at, heads, restorePlan, safeContent, summary } from '@rezics/vault/view';
+import { assertPasskey, passkeyHead } from '@rezics/vault/passkey';
+import {
+  at,
+  heads,
+  organization,
+  organizationEdits,
+  prepareRestore,
+  previewSource,
+  restoreWrites,
+  credentialVersion,
+  indexVersion,
+  passwordPage,
+  safeContent,
+  splitLogin,
+  summary,
+} from '@rezics/vault/view';
 
 type View = Preview & { history: Moment[] };
 type State = Omit<Snapshot, 'vaults'> & { vaults: View[] };
 
 export type Scenario =
   | 'codes'
+  | 'folderCycle'
+  | 'repeatedLabels'
+  | 'largeLibrary'
   | 'codeConflict'
   | 'manyCodes'
   | 'codeReader'
@@ -16,6 +34,8 @@ export type Scenario =
   | 'assisted'
   | 'takeover'
   | 'emergency'
+  | 'laterReader'
+  | 'undoImport'
   | 'studio'
   | 'similar'
   | 'siteAccounts'
@@ -23,8 +43,11 @@ export type Scenario =
   | 'identicalAccounts'
   | 'siteTrash'
   | 'rejectedLogin'
+  | 'restoreFields'
   | 'localProfile'
   | 'pausedProfile'
+  | 'missingPairing'
+  | 'offlineProfile'
   | 'loginLibrary'
   | 'loginDestinations'
   | 'damagedSites'
@@ -38,6 +61,10 @@ export type Scenario =
   | 'reader'
   | 'locked'
   | 'approved'
+  | 'managed'
+  | 'welcome'
+  | 'managedDevice'
+  | 'pickerLocked'
   | 'staged'
   | 'empty'
   | 'new';
@@ -55,6 +82,7 @@ const owner: Member = { ...identity(profile), item: null, write: true, history: 
 const folder = id(10),
   tag = id(11),
   mail = id(12),
+  mailPassword = id(25),
   otp = id(13),
   old = id(14);
 const stamp = (hour: number) => new Date(Date.UTC(2026, 10, 12, hour)).toISOString();
@@ -63,27 +91,43 @@ function revision(n: number, item: string, value: Content, previous?: number): E
   return { item, id: id(100 + n), value, parents: previous ? [id(100 + previous)] : [], deleted: false };
 }
 
+// Deterministic IDs keep chooser labels and selections stable across preview rerenders.
+function exampleMethods(entry: Entry, methodOnly = false) {
+  if (entry.value.kind !== 'login' || !entry.value.secret) return [entry];
+  const base = Number.parseInt(entry.item.slice(0, 8), 16);
+  const [root, ...methods] = splitLogin({ item: entry.item, parents: [], value: entry.value });
+  return [
+    ...(methodOnly ? [] : [{ ...entry, value: root!.value }]),
+    ...methods.map((edit, i) => revision(100000 + base * 10 + i, id(200000 + base * 10 + i), edit.value)),
+  ];
+}
+
 function studio(scenario: Scenario): View {
   const mailbox: Content = {
     kind: 'login',
     title: 'Studio mail',
     username: 'mina@example.invalid',
     url: 'https://mail.example.invalid',
-    secret: 'fictional-mailbox',
-    folder,
-    tags: [tag],
     notes: 'Use the studio address for client deliveries.',
+  };
+  const password: Content = {
+    kind: 'password',
+    account: mail,
+    username: mailbox.username,
+    url: mailbox.url,
+    title: mailbox.title,
+    secret: 'fictional-mailbox',
   };
   const retired = { kind: 'note', title: 'Old printer setup', notes: 'Retired when the studio moved.' } as const;
   const edits = [
-    revision(1, folder, { kind: 'folder', title: 'North Quay Studio' }),
-    revision(2, tag, { kind: 'tag', title: 'Work' }),
-    revision(3, mail, mailbox),
+    revision(1, id(88), { kind: 'organization', title: 'Department', organization: { type: 'folder', vault } }),
+    revision(2, id(89), { kind: 'organization', title: 'Production', organization: { type: 'tag', vault } }),
+    revision(3, mailPassword, password),
     revision(4, otp, {
       kind: 'totp',
       title: 'Studio verification',
       secret: 'DEMO',
-      links: [mail],
+      account: mail,
       otp: { algorithm: 'SHA1', digits: 6, period: 30 },
     }),
     revision(5, old, retired),
@@ -93,23 +137,21 @@ function studio(scenario: Scenario): View {
       username: 'Mina Chen',
       url: 'https://archive.example.invalid',
       secret: 'synthetic-archive',
-      folder,
     }),
     revision(7, id(16), {
       kind: 'recovery',
       title: 'Mail recovery codes',
       secret: 'sample-one\nsample-two\nsample-three',
       spent: ['sample-one'],
-      links: [mail],
+      account: mail,
     }),
     revision(8, id(17), {
       kind: 'api',
       title: 'Staging deployment',
       fields: [{ name: 'Environment', value: 'Studio preview' }],
       secret: 'sample-build-token',
-      tags: [tag],
     }),
-    revision(9, mail, { ...mailbox, secret: 'fictional-new-password', links: [otp] }, 3),
+    revision(9, mailPassword, { ...password, secret: 'fictional-new-password' }, 3),
     { ...revision(10, old, retired, 5), deleted: true },
   ];
   if (scenario === 'similar' || scenario === 'changingShare') {
@@ -136,19 +178,21 @@ function studio(scenario: Scenario): View {
     edits.splice(
       2,
       1,
-      revision(21, mail, mailbox),
-      revision(22, mail, { ...mailbox, username: 'old@example.invalid' }, 21),
-      revision(3, mail, mailbox, 22),
+      revision(21, mailPassword, password),
+      revision(22, mailPassword, { ...password, username: 'old@example.invalid' }, 21),
+      revision(3, mailPassword, password, 22),
     );
     edits.push(
-      revision(
-        23,
-        mail,
-        { ...mailbox, secret: 'fictional-new-password', links: [otp], notes: 'Keep the new note.' },
-        9,
-      ),
-      revision(24, id(19), { ...mailbox, username: 'other@example.invalid' }),
+      revision(23, mail, { ...mailbox, notes: 'Keep the new note.' }, 101),
+      revision(24, id(19), { ...mailbox, username: 'other@example.invalid', secret: 'other-mail' }),
     );
+  }
+  if (scenario === 'rejectedLogin') {
+    let previous = 23;
+    for (let i = 0; i < 55; i++) {
+      edits.push(revision(2000 + i, mail, { ...mailbox, notes: 'Delivery instructions ' + (i + 1) }, previous));
+      previous = 2000 + i;
+    }
   }
   if (scenario === 'changingShare') {
     edits.push(
@@ -156,8 +200,15 @@ function studio(scenario: Scenario): View {
       revision(16, id(22), { kind: 'api', title: 'Deployment token', secret: 'second-sample' }),
     );
   }
+  if (scenario === 'restoreFields') {
+    edits.push(
+      revision(27, mail, { ...mailbox, title: 'Studio receipts', notes: 'Updated billing instructions.' }, 101),
+    );
+  }
   if (scenario === 'conflict')
-    edits.push(revision(11, mail, { ...mailbox, title: 'Studio mail on phone', secret: 'fictional-mobile-edit' }, 3));
+    edits.push(
+      revision(11, mailPassword, { ...password, title: 'Studio mail on phone', secret: 'fictional-mobile-edit' }, 3),
+    );
   const restricted = scenario === 'reader';
   // Commit 9 on the laptop and commit 11 on the phone both descend from commit 3.
   const phoneCommits = new Set([3, 4, 7, 11]);
@@ -173,19 +224,62 @@ function studio(scenario: Scenario): View {
         created: stamp(i + 8),
         actor: profile,
         device: pending ? '' : phoneCommits.has(i + 1) ? phone : desktop,
-        entries: [entry],
+        entries: [
+          ...(entry.id === id(scenario === 'rejectedLogin' ? 121 : 103) ? [revision(101, mail, mailbox)] : []),
+          ...exampleMethods(entry, restricted),
+        ],
       },
     ];
   });
   return {
     name: restricted ? 'Shared vault' : 'Studio',
+    personal: restricted
+      ? []
+      : [
+          revision(91, folder, {
+            kind: 'organization',
+            title: 'North Quay Studio',
+            organization: { type: 'folder', vault },
+          }),
+          revision(92, tag, { kind: 'organization', title: 'Work', organization: { type: 'tag', vault } }),
+          revision(93, id(93), {
+            kind: 'organization',
+            title: 'Folder location',
+            organization: { type: 'location', vault, target: mail, folder },
+          }),
+          revision(94, id(94), {
+            kind: 'organization',
+            title: 'Folder location',
+            organization: { type: 'location', vault, target: id(15), folder },
+          }),
+          revision(95, id(95), {
+            kind: 'organization',
+            title: 'Tag membership',
+            organization: { type: 'membership', vault, target: mail, tag, active: true },
+          }),
+          revision(96, id(96), {
+            kind: 'organization',
+            title: 'Tag membership',
+            organization: { type: 'membership', vault, target: id(17), tag, active: true },
+          }),
+          revision(97, id(97), {
+            kind: 'organization',
+            title: 'Favorite',
+            organization: { type: 'favorite', vault, target: mail, active: true },
+          }),
+          revision(98, id(98), {
+            kind: 'organization',
+            title: 'Work logins without passkeys',
+            organization: { type: 'filter', vault, filter: { category: 'logins', withoutPasskey: true, tag } },
+          }),
+        ],
     directory: {
       id: vault,
       owner: profile,
       epoch: 2,
       head: scenario === 'offline' ? 8 : edits.length,
       destroyKey: 'preview-only',
-      members: [owner, { ...identity(reader), item: id(15), write: false, history: false }],
+      members: [owner, { ...identity(reader), item: id(200150), write: false, history: false }],
     },
     history,
     heads: heads(history.flatMap((m) => m.entries)),
@@ -202,7 +296,8 @@ const seed = 'ONXW2ZLTMVRXEZLU';
 const standard = { algorithm: 'SHA1', digits: 6, period: 30 } as const;
 const longer = { algorithm: 'SHA256', digits: 8, period: 60 } as const;
 
-function codeVault(n: number, name: string, drafts: Content[], readOnly: boolean, conflict: boolean): View {
+type Example = (Content | { kind: 'folder'; title: string }) & { folder?: string };
+function codeVault(n: number, name: string, drafts: Example[], readOnly: boolean, conflict: boolean): View {
   const key = id(500 + n);
   const directory = {
     id: key,
@@ -217,9 +312,30 @@ function codeVault(n: number, name: string, drafts: Content[], readOnly: boolean
         ]
       : [owner],
   };
-  const entries = drafts.map((value, i) => revision(1000 * n + i, id(510 + (n - 1) * 100 + i), value));
+  const entries: Entry[] = [],
+    privateRows: Entry[] = [];
+  for (const [i, { folder, ...value }] of drafts.entries()) {
+    const item = id(510 + (n - 1) * 100 + i);
+    if (value.kind === 'folder')
+      privateRows.push(
+        revision(1000 * n + i, item, {
+          kind: 'organization',
+          title: value.title,
+          organization: { vault: key, type: 'folder' },
+        }),
+      );
+    else entries.push(revision(1000 * n + i, item, value));
+    if (folder)
+      privateRows.push(
+        revision(10000 * n + i, id(11000 * n + i), {
+          kind: 'organization',
+          title: 'Folder location',
+          organization: { vault: key, type: 'location', target: item, folder },
+        }),
+      );
+  }
   if (conflict) {
-    const first = entries.find((entry) => entry.value.kind === 'login')!;
+    const first = entries.find((entry) => entry.value.kind === 'login' && entry.value.otp)!;
     entries.push(
       revision(1000 * n + entries.length, first.item, { ...first.value, username: 'editor@example.invalid' }),
     );
@@ -231,9 +347,21 @@ function codeVault(n: number, name: string, drafts: Content[], readOnly: boolean
     created: stamp(i),
     actor: directory.owner,
     device: i % 3 ? desktop : phone,
-    entries: [entry],
+    entries: exampleMethods(entry),
   }));
-  return { name, directory: { ...directory, head: history.length }, heads: entries, history };
+  const seen = new Set<string>();
+  for (const m of history)
+    for (const row of m.entries) {
+      if (seen.has(row.id)) row.id = crypto.randomUUID();
+      seen.add(row.id);
+    }
+  return {
+    name,
+    directory: { ...directory, head: history.length },
+    heads: history.flatMap((m) => m.entries),
+    history,
+    personal: privateRows,
+  };
 }
 
 function siteAccounts() {
@@ -336,7 +464,7 @@ function codeVaults(scenario: Scenario) {
     { ...identity(reader), item: null, write: true, history: true },
     { ...identity(reader), item: id(513), write: false, history: false },
   );
-  const personal: Content[] = [
+  const personal: Example[] = [
     { kind: 'folder', title: 'Personal' },
     {
       kind: 'totp',
@@ -389,6 +517,33 @@ function codeVaults(scenario: Scenario) {
   return [work, codeVault(2, 'Home', personal, false, false), club];
 }
 
+function indexed(view: View): View {
+  const versions = new Map<string, Entry>();
+  const history = view.history.map((m) => ({
+    ...m,
+    entries: m.entries.map((row) => {
+      const previous = row.parents.length === 1 ? versions.get(row.parents[0]!) : undefined;
+      const entry = indexVersion(
+        {
+          ...row,
+          moment: { id: m.id, actor: m.actor, recorded: m.recorded },
+          credentialVersion: credentialVersion(row.id, row.value, row.restoredFrom ? undefined : previous),
+        },
+        previous,
+      );
+      versions.set(row.id, entry);
+      return entry;
+    }),
+  }));
+  return {
+    ...view,
+    history,
+    published: true,
+    queued: history.filter((m) => m.seq === null).length,
+    heads: view.heads.map((row) => versions.get(row.id) ?? row),
+  };
+}
+
 // Keep full synthetic revisions private to the fixture, just like a real session.
 function snapshot(state: State): Snapshot {
   return {
@@ -397,7 +552,7 @@ function snapshot(state: State): Snapshot {
     pairedAccount: state.locked ? undefined : state.pairedAccount,
     vaults: state.locked
       ? []
-      : state.vaults.map(({ history, heads, ...view }) => ({
+      : state.vaults.map(indexed).map(({ history, heads, ...view }) => ({
           ...view,
           total: history.length,
           latest: history.at(-1)?.id,
@@ -407,6 +562,49 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'laterReader' || scenario === 'undoImport') {
+    const state = initial('studio');
+    const current = state.vaults[0]!;
+    if (scenario === 'laterReader') {
+      current.directory.members.push({ ...identity(id(18)), item: mailPassword, write: false, history: false });
+      current.directory.standby = [
+        { ...identity(id(19)), item: null, emergency: id(20), write: false, history: false },
+      ];
+    } else {
+      const rows = Array.from({ length: 300 }, (_, i) =>
+        revision(3000 + i, id(4000 + i), {
+          kind: 'note',
+          title: 'Supplier record ' + (i + 1),
+          notes: 'Imported from a team export.',
+        }),
+      );
+      const later = rows
+        .slice(0, 2)
+        .map((row, i) =>
+          revision(5000 + i, row.item, { ...row.value, title: row.value.title + ' · corrected' }, 3000 + i),
+        );
+      for (const entries of [rows, later]) {
+        const seq = ++current.directory.head;
+        current.history.push({
+          id: id(6000 + seq),
+          created: stamp(seq + 8),
+          recorded: stamp(seq + 9),
+          seq,
+          actor: profile,
+          device: desktop,
+          entries,
+        });
+      }
+      current.heads = heads([...current.heads, ...rows, ...later]);
+    }
+    return state;
+  }
+  if (scenario === 'missingPairing') {
+    return { ...initial('pausedProfile'), pairedAccount: undefined };
+  }
+  if (scenario === 'offlineProfile') {
+    return { ...initial('pausedProfile'), status: 'offline' };
+  }
   if (scenario === 'localProfile' || scenario === 'pausedProfile') {
     const paused = scenario === 'pausedProfile';
     const local = initial('empty');
@@ -483,7 +681,11 @@ function initial(scenario: Scenario): State {
     const vaults = siteAccounts();
     for (const view of vaults) {
       for (const [i, entry] of view.heads.entries()) {
-        if (entry.value.kind !== 'login' || (view === vaults[0] && entry.value.folder === web)) continue;
+        if (
+          entry.value.kind !== 'password' ||
+          (view === vaults[0] && organization(view).places.get(entry.value.account!)?.folder === web)
+        )
+          continue;
         const moment = { actor: view.directory.owner, recorded: stamp(32 + i) };
         entry.deleted = true;
         entry.moment = moment;
@@ -493,8 +695,87 @@ function initial(scenario: Scenario): State {
   }
   if (scenario === 'siteAccounts') return { ...initial('studio'), vaults: siteAccounts() };
   if (scenario === 'damagedSites') return { ...initial('similar'), siteExceptions: null };
+  if (scenario === 'largeLibrary') {
+    const library = codeVault(
+      1,
+      'North Quay Studio',
+      [
+        {
+          kind: 'login',
+          title: 'Accounts payable',
+          username: 'production-and-operations@international.studio.example.invalid',
+        },
+        {
+          kind: 'password',
+          title: 'Accounts payable',
+          account: id(510),
+          username: 'production-and-operations@international.studio.example.invalid',
+          secret: 'sample-password',
+        },
+        { kind: 'login', title: 'Accounts payable', username: 'mina@studio.example.invalid' },
+        ...Array.from({ length: 53 }, (_, i) => ({
+          kind: 'note' as const,
+          title: 'Quarterly filing ' + String(i + 1).padStart(2, '0'),
+        })),
+      ],
+      true,
+      false,
+    );
+    return { ...initial('studio'), vaults: [library] };
+  }
+  if (scenario === 'repeatedLabels') {
+    const state = initial('studio');
+    const personal = state.vaults[0]!.personal!;
+    for (const [index, row] of personal.slice(0, 2).entries()) {
+      personal.push(revision(22000 + index, row.item.replace('-15ce-', '-15cf-'), row.value));
+    }
+    return state;
+  }
+  if (scenario === 'folderCycle') {
+    const state = initial('codes');
+    const work = state.vaults[0]!;
+    work.personal!.push(
+      revision(22222, id(22222), {
+        kind: 'organization',
+        title: 'Folder location',
+        organization: {
+          vault: work.directory.id,
+          type: 'location',
+          target: studioFolder,
+          folder: web,
+        },
+      }),
+    );
+    return state;
+  }
+  if (scenario === 'welcome') return { ...initial('new'), managed: true, selection: 'managed' };
+  if (scenario === 'pickerLocked') return { ...initial('managedDevice'), locked: true, archivePassword: true };
+  if (scenario === 'managedDevice')
+    return { ...initial('managed'), deviceLock: true, sessionLock: true, supportsDeviceLock: true };
+  if (scenario === 'managed') {
+    const item = codeVaults('codes')[1]!;
+    const id = profile.replace('-4000-', '-8000-');
+    item.name = 'Personal';
+    item.directory.owner = id;
+    item.directory.members = [{ ...owner, id }];
+    return {
+      ...initial('studio'),
+      profileId: id,
+      managed: true,
+      selection: 'managed',
+      personal: item.directory.id,
+      pairedAccount: 'mina@example.invalid',
+      passwordProtected: false,
+      vaults: [item],
+    };
+  }
   if (scenario === 'staged')
-    return { ...initial('new'), setupAccount: 'mina@example.invalid', supportsDeviceLock: true };
+    return {
+      ...initial('new'),
+      selection: 'independent',
+      setupAccount: 'mina@example.invalid',
+      supportsDeviceLock: true,
+    };
   if (scenario === 'approved')
     return {
       ...initial('locked'),
@@ -698,6 +979,20 @@ export function previewClient(scenario: Scenario): Client {
         listeners.delete(listener);
       };
     },
+    async switchProfile(target) {
+      const next = initial(target === 'managed' ? 'managed' : target === 'independent' ? 'staged' : 'new');
+      publish({
+        ...next,
+        selection: target,
+        managed: target === 'managed',
+        setupAccount: next.setupAccount,
+        profileId: next.profileId,
+      });
+    },
+    personalDestruction: unavailable,
+    async setArchivePassword() {
+      publish({ archivePassword: true });
+    },
     async create(password) {
       publish({
         ...initial('empty'),
@@ -730,7 +1025,8 @@ export function previewClient(scenario: Scenario): Client {
       publish({ locked: false });
     },
     async useDeviceLock() {
-      return unavailable();
+      if (!state.managed || !state.supportsDeviceLock) return unavailable();
+      publish({ deviceLock: true, sessionLock: false });
     },
     async unlock() {
       publish({ locked: false });
@@ -755,11 +1051,25 @@ export function previewClient(scenario: Scenario): Client {
       const siteBlock = blocked ? { id: crypto.randomUUID(), previous: state.siteBlock?.id } : state.siteBlock;
       publish({ siteExceptions: [...sites].sort(), siteBlock });
     },
+    async organize(current, scope, changes) {
+      const key = current.directory.id;
+      const source = view(key);
+      const edits = organizationEdits(source, scope, changes);
+      if (scope === 'shared') append(key, edits);
+      else
+        replace({
+          ...source,
+          personal: heads([
+            ...(source.personal ?? []),
+            ...edits.map((e) => ({ ...e, id: crypto.randomUUID(), deleted: false })),
+          ]),
+        });
+    },
     async save(key, edits) {
       if (edits.some((edit) => edit.attachment && !examples.has(edit.attachment))) return unavailable();
       append(
         key,
-        edits.map(({ attachment, ...edit }) => {
+        edits.flatMap(splitLogin).map(({ attachment, ...edit }) => {
           if (!attachment) return edit;
           const { name, type, size } = attachment;
           const file = {
@@ -770,29 +1080,46 @@ export function previewClient(scenario: Scenario): Client {
             item: edit.item,
             id: crypto.randomUUID(),
             revision: crypto.randomUUID(),
+            version: crypto.randomUUID(),
             key: exampleFileKey,
           };
           return { ...edit, value: { ...edit.value, file } };
         }),
       );
+      for (const { item, initialFolder } of edits)
+        if (initialFolder)
+          await this.organize(view(key), initialFolder.scope, [
+            { type: 'location', target: item, folder: initialFolder.id },
+          ]);
+    },
+    async signPasskey(key, revision, request) {
+      const projected = published.vaults.find((v) => v.directory.id === key);
+      if (!projected || !passkeyHead(projected, state.profileId!, revision, request)) return unavailable();
+      const credential = view(key).heads.find((row) => row.id === revision)?.value.passkey;
+      if (!credential) return unavailable();
+      return assertPasskey(request, credential, false);
     },
     async entries(key, ids) {
       const history = view(key).history;
       const revisions = history.flatMap((m) => m.entries);
-      return history.flatMap(({ actor, recorded, entries }) =>
+      return history.flatMap(({ id, actor, recorded, entries }) =>
         entries
           .filter((e) => ids.includes(e.id))
-          .map((e) => ({
-            ...e,
-            moment: { actor, recorded },
-            value:
-              e.value.kind === 'recovery'
-                ? safeContent(
-                    e.value,
-                    revisions.filter((r) => r.item === e.item),
-                  )
-                : e.value,
-          })),
+          .map((e) =>
+            e.value.passkey
+              ? summary(e)
+              : {
+                  ...e,
+                  moment: { id, actor, recorded },
+                  value:
+                    e.value.kind === 'recovery'
+                      ? safeContent(
+                          e.value,
+                          revisions.filter((r) => r.item === e.item),
+                        )
+                      : e.value,
+                },
+          ),
       );
     },
     async choices(key) {
@@ -808,6 +1135,9 @@ export function previewClient(scenario: Scenario): Client {
         .filter(
           (m, index) =>
             (!query.before || index + 1 < query.before) &&
+            (query.stream !== 'accepted' || m.seq !== null) &&
+            (query.stream !== 'pending' || m.seq === null) &&
+            (query.cutoff === undefined || m.seq !== null) &&
             (!query.device || query.device === m.device) &&
             (!query.actor || query.actor === m.actor) &&
             (query.cutoff === undefined || Date.parse(m.recorded) <= query.cutoff) &&
@@ -823,8 +1153,18 @@ export function previewClient(scenario: Scenario): Client {
       };
     },
     at: async (key, moment) => at(view(key), moment).map(summary),
-    async restore(key, moment, expected, items) {
-      append(key, restorePlan(view(key), state.profileId!, moment, expected, items));
+    async passwords(key, current, cursor) {
+      const v = indexed(view(key));
+      return passwordPage(v, current, previewSource(v).describe, cursor);
+    },
+    async previewRestore(key, request) {
+      const v = indexed(view(key));
+      return (await prepareRestore(previewSource(v), v, state.profileId!, request)).preview;
+    },
+    async restore(key, preview, publishToReaders) {
+      const v = indexed(view(key));
+      const { plan } = await restoreWrites(previewSource(v), v, state.profileId!, preview, publishToReaders);
+      append(key, plan);
     },
     async sync() {
       const vaults = state.vaults.length ? state.vaults : [studio('studio')];
@@ -850,6 +1190,8 @@ export function previewClient(scenario: Scenario): Client {
     async disconnect() {
       publish({
         locked: true,
+        sessionLock: false,
+        deviceLock: state.deviceLock && !state.sessionLock,
         lastSync: undefined,
         devices: [],
         server: undefined,
@@ -961,6 +1303,7 @@ export function previewClient(scenario: Scenario): Client {
     unlockSynced: unavailable,
     setPassword: unavailable,
     recoverUnsent: unavailable,
+    organizationDestruction: unavailable,
     destroy: unavailable,
     backup() {
       throw Error('Export needs a real Vault installation. Use only sample data in Storybook.');

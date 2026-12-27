@@ -4,7 +4,7 @@ import { statementBytes } from '../database/statement-bytes.ts';
 import { declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import { receiptKeyCandidates, receiptKeysFor } from '../command/receipt-key.ts';
-import type { LegacyCommandOptions, PrincipalCommandOptions } from '../command/command.ts';
+import type { CommandOptions } from '../command/command.ts';
 import commandTime from '../command/time.sql';
 import commandFence from '../command/fence.sql';
 import commandNoEffect from '../command/no-effect-fence.sql';
@@ -193,17 +193,9 @@ export function shelfMaintenanceEnqueuePlan(input: unknown): ShelfMaintenanceOpe
 /** Core's complete one-attempt scaffold, disjoint from Access (which uses its own native sink) and
  * the phase SQL above. Reserve before checkout; the held terminal terms settle only after dispatch
  * has drained/released, including a failed COMMIT followed by expired ROLLBACK. */
-export function shelfMaintenanceCommandPlan(
-  pool: Pool,
-  options: LegacyCommandOptions | PrincipalCommandOptions,
-): ShelfMaintenanceOperation {
+export function shelfMaintenanceCommandPlan(pool: Pool, options: CommandOptions): ShelfMaintenanceOperation {
   const receipt = options.receipt;
-  const principal =
-    'principal' in options
-      ? options.principal
-      : receipt && 'actorAccountId' in receipt
-        ? { kind: 'account' as const, id: receipt.actorAccountId }
-        : null;
+  const principal = options.principal ?? null;
   const ring = receipt && principal ? receiptKeysFor(pool) : null;
   const candidates = receipt && principal ? receiptKeyCandidates(ring!, receipt.kind, principal, receipt.key) : [];
   const storageKey = candidates.find((key) => key.startsWith(`rk1.${ring?.current}.`));
@@ -230,7 +222,7 @@ export function shelfMaintenanceCommandPlan(
   const events = receipt
     ? [{ id: U(), type: 'com.rezics.library.shelf-maintenance.advanced.v1', subject: U(), data: { accountId: U() } }]
     : [];
-  const basis = 'basis' in options ? options.basis : null;
+  const basis = options.basis;
   const prepared = !!options.authorization?.prepare;
   const controls = [
     ...(prepared

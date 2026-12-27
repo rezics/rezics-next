@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { reviewAdoption, type GeoReviewCandidate } from './review-model';
+import { proposalTarget, reviewAdoption, type GeoReviewCandidate } from './review-model';
 
 const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
 const claim = (n: number) => 'Q1867$' + id(n);
@@ -57,4 +57,17 @@ test('an uninspected boundary, foreign point, self reference or duplicate parent
     form.set(key, value);
     expect(reviewAdoption(candidate, form)).toBeUndefined();
   }
+});
+
+test('a review receipt cannot substitute a different place or boundary', () => {
+  const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  const candidate = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+  const origin = 'https://rezics.com';
+  const link = '/ja/geography/review?subject=' + subject + '&candidate=' + candidate;
+  const boundary = JSON.stringify({ subjectId: subject, boundaryCandidateId: candidate });
+  expect(proposalTarget(link, origin)).toEqual({ subject, candidate });
+  expect(proposalTarget(link, origin, candidate)).toBeUndefined();
+  expect(proposalTarget(link, origin, subject, true)).toBeUndefined();
+  expect(proposalTarget(boundary, origin, subject, true)).toEqual({ subject, candidate });
+  expect(proposalTarget(boundary, origin, subject)).toBeUndefined();
 });

@@ -281,8 +281,11 @@ async function receivingBinding(
   if (owner.currentIdentitySourceConsumerMaintenance(pool, context.deadline)) {
     return identityHistoryCommand(pool, context, read);
   }
-  return (await runCommand(pool, { partition: 0, deadline: context.deadline }, async (tx) => noEffect(await read(tx))))
-    .value;
+  return (
+    await runCommand(pool, { maintenance: true, partition: 0, deadline: context.deadline }, async (tx) =>
+      noEffect(await read(tx)),
+    )
+  ).value;
 }
 
 /** Independently reread a previously bound receipt through the real SDK. This observation is
@@ -347,7 +350,7 @@ export async function retireAgentIdentitySDKWork(
     : (
         await runCommand(
           pool,
-          { partition: stage.reference.source.partition, deadline: context.deadline },
+          { maintenance: true, partition: stage.reference.source.partition, deadline: context.deadline },
           async (tx) => noEffect(await verify(tx)),
         )
       ).value;

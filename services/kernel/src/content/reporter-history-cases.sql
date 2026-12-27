@@ -1,6 +1,7 @@
 -- Every supplied key is a separate exact native case probe. Ownership remains a
 -- source predicate, including on a stale or malicious reporter-home locator.
 SELECT r.route, r.report_id, r.target_kind, r.target_id, r.revision_id,
+       r.rule_post_id, r.rule_revision_id, r.rule_block_id,
        r.reason, r.evidence, r.reporter_account_id, r.recorded_transaction_id,
        r.outcome,
        to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,

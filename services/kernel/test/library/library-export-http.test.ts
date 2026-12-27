@@ -59,11 +59,11 @@ const sparse = newId(route);
 const subjectIds: string[] = [];
 const sourceMemberIds = [newId(route), newId(route)].sort();
 let recoveryUploadId: string | undefined;
-const legacyPin = {
-  provenance: 'legacy',
+const acceptedPin = {
+  provenance: 'profile',
   releaseDigest: bundledDigest,
-  acceptingType: null,
-  profileId: 'legacy-fixed-v1',
+  acceptingType: 'schema:Book',
+  profileId: 'book.reading',
 };
 let now = Date.now();
 const key = randomUUID();
@@ -145,7 +145,7 @@ beforeAll(async () => {
       throw new Error(`Native Subject creation failed: ${response.status} ${await response.text()}`);
     const subject = ((await response.json()) as { subject: { id: string } }).subject.id;
     subjectIds.push(subject);
-    await sql`INSERT INTO library.entry(route,account_id,subject_id,state,library_profile_pin,revision,created_at,updated_at,transaction_id) VALUES(${route},${owner},${subject},${i === 0 ? 'old-unknown-state' : 'planned'},${legacyPin},1,now(),now(),${owner})`;
+    await sql`INSERT INTO library.entry(route,account_id,subject_id,state,library_profile_pin,revision,created_at,updated_at,transaction_id) VALUES(${route},${owner},${subject},${i === 0 ? 'old-unknown-state' : 'planned'},${acceptedPin},1,now(),now(),${owner})`;
   }
   await installIdentityEpochBootstrap(db.pool);
   for (const partition of new Set(subjectIds.map((id) => partitionOf(routeOf(id)!)))) {
@@ -160,16 +160,16 @@ beforeAll(async () => {
   }
   await sql`INSERT INTO library.personal_label(route,account_id,label_id,normalized_name,revision,created_at,updated_at,transaction_id) VALUES(${route},${owner},${label},'weekend',1,now(),now(),${owner})`;
   await sql`INSERT INTO library.label_assignment(route,account_id,subject_id,label_id,revision,created_at,updated_at,transaction_id) VALUES(${route},${owner},${subjectIds[1]},${label},1,now(),now(),${owner})`;
-  await sql`INSERT INTO library.copy(route,account_id,copy_id,subject_id,kind,status,library_profile_pin,note,source,acquired_on,revision,created_at,updated_at,transaction_id) VALUES(${route},${owner},${copy},${subjectIds[2]},'physical','owned',${legacyPin},'signed copy','gift','2020-02-29',1,now(),now(),${owner})`;
-  await sql`INSERT INTO library.progress_session(route,account_id,session_id,subject_id,version_subject_id,mode,unit,total,amount, completed_unit_count,state,library_profile_pin,revision,started_at,transaction_id) VALUES(${route},${owner},${session},${subjectIds[3]},${version},'scalar_amount','page',300,12.50,0,'active',${legacyPin},1, '2020-01-02 03:04:05.123456+00',${owner})`;
+  await sql`INSERT INTO library.copy(route,account_id,copy_id,subject_id,kind,status,library_profile_pin,kind_profile_pin,status_profile_pin,note,source,acquired_on,revision,created_at,updated_at,transaction_id) VALUES(${route},${owner},${copy},${subjectIds[2]},'physical','owned',${acceptedPin},${acceptedPin},${acceptedPin},'signed copy','gift','2020-02-29',1,now(),now(),${owner})`;
+  await sql`INSERT INTO library.progress_session(route,account_id,session_id,subject_id,version_subject_id,mode,unit,total,amount, completed_unit_count,state,library_profile_pin,revision,started_at,transaction_id) VALUES(${route},${owner},${session},${subjectIds[3]},${version},'scalar_amount','page',300,12.50,0,'active',${acceptedPin},1, '2020-01-02 03:04:05.123456+00',${owner})`;
   await sql`INSERT INTO library.progress_change(route,session_id,change_no,intent,recorded_at,transaction_id) VALUES(${route},${session},1,'{"kind":"amount","amount":"12.50"}','2020-01-02 03:04:05.123456+00',${owner})`;
-  await sql`INSERT INTO library.progress_session(route,account_id,session_id,subject_id,mode,unit, completed_unit_count,state,library_profile_pin,revision,started_at,transaction_id) VALUES(${route},${owner},${sparse},${subjectIds[5]},'completed_units','chapter',2,'active',${legacyPin},1,now(),${owner})`;
+  await sql`INSERT INTO library.progress_session(route,account_id,session_id,subject_id,mode,unit, completed_unit_count,state,library_profile_pin,revision,started_at,transaction_id) VALUES(${route},${owner},${sparse},${subjectIds[5]},'completed_units','chapter',2,'active',${acceptedPin},1,now(),${owner})`;
   await sql`INSERT INTO library.progress_unit(route,session_id,unit_id,added_at) SELECT ${route},${sparse},u,now() FROM unnest(ARRAY['chapter-1','chapter-9']) u`;
   await sql`INSERT INTO library.collection(route,collection_id,curator_account_id,title,description,visibility,state,revision,created_at,updated_at,transaction_id) VALUES(${route},${collection},${owner},'Weekend','Private notes','public','active',1,now(),now(),${owner})`;
   await sql`INSERT INTO library.collection_member(route,collection_id,member_id,target_family,target_id,note,ordinal_key,added_at,transaction_id) VALUES
     (${route},${collection},${sourceMemberIds[0]},'subject',${subjectIds[4]},'first occurrence','a1',now(),${owner}),
     (${route},${collection},${sourceMemberIds[1]},'subject',${subjectIds[4]},'second occurrence','a0',now(),${owner})`;
-  await sql`INSERT INTO library.entry(route,account_id,subject_id,state,library_profile_pin,revision,created_at,updated_at,transaction_id) VALUES(${route},${other},${subjectIds[0]},'secret-other-state',${legacyPin},1,now(),now(),${other})`;
+  await sql`INSERT INTO library.entry(route,account_id,subject_id,state,library_profile_pin,revision,created_at,updated_at,transaction_id) VALUES(${route},${other},${subjectIds[0]},'secret-other-state',${acceptedPin},1,now(),now(),${other})`;
   await sql`INSERT INTO library.bangumi_upload(route,account_id,upload_id) VALUES(${route},${owner},${copy}),(${route},${other},${copy})`;
   await sql`INSERT INTO library.bangumi_upload_row(route,account_id,upload_id,ordinal,evidence,review) VALUES(${route},${owner},${copy},0,${parseBangumiUpload('{"format":"rezics.bangumi-collection.v1","collections":[{"subject_id":42,"subject_type":2,"type":99,"rate":8,"ep_status":4,"tags":["private tag"],"comment":"source note","private":true,"custom_field":"future"}]}')[0]},'{"token":"never-export-review"}')`;
   await sql`INSERT INTO library.list_import_mal(route,account_id,id,document,expires_at) VALUES(${route},${owner},${copy},${{ rows: parseMal('<myanimelist><anime><series_animedb_id>17</series_animedb_id><series_title>Original title</series_title><my_start_date>2020-00-00</my_start_date><my_password>never-export-secret</my_password></anime></myanimelist>'), canceled: false, xml: 'never-export-raw-xml' }},now()+interval '1 day')`;
@@ -325,7 +325,7 @@ test('native owner export streams independent persisted facts, preserves dates, 
     expect(final.manifest.sectionTotals[section].rows).toBe(providerRows.filter((r) => r.section === section).length);
 
   expect(records.find((r) => r.state === 'old-unknown-state')).toMatchObject({
-    library_profile_pin: legacyPin,
+    library_profile_pin: acceptedPin,
     subject_id_reference: { id: subjectIds[0], href: `https://rezics.com/subjects/${subjectIds[0]}` },
   });
   expect(sections.holdings?.[0]).toMatchObject({ copy_id: copy, note: 'signed copy', acquired_on: '2020-02-29' });
@@ -997,7 +997,7 @@ test('canonical export streams annotations, accepted provenance and addressed li
     note: 'Keep this private note.',
     priority: 42,
     entryIncarnationId: entry.rows[0]!.id,
-    libraryProfilePin: legacyPin,
+    libraryProfilePin: acceptedPin,
   });
   expect(records.some((record) => record.section === 'provenance' && record.subjectId === annotationSubject)).toBe(
     false,
@@ -1023,7 +1023,7 @@ test('canonical export streams annotations, accepted provenance and addressed li
   expect(journal).toMatchObject({
     accountId: owner,
     progressRevision: 1,
-    libraryProfilePin: legacyPin,
+    libraryProfilePin: acceptedPin,
     journal: {
       sessionId: session,
       revision: 1,

@@ -26,6 +26,7 @@ import { sameHostedTarget } from '../../src/content/hosted-target.ts';
 import { advanceHostedPublicationStagingCleanup } from '../../src/content/hosted-publication-staging-cleanup.ts';
 import { routeOf } from '../../src/route/route.ts';
 import readChain from '../../src/content/read-chain.sql';
+import readOccurrence from '../../src/content/hosted-version-read-occurrence.sql';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { hostedRootAppendBase } from './support/hosted-root-append-setup.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -174,18 +175,18 @@ test('prepared whole and selection pages reject changed state before storing can
 });
 
 test('selection streams past 512, replays a rolled-back step, and seals source-ordered exact candidates', async () => {
-  const { target, placements } = await hostedRootAppendBase(f);
-  const created = await f.retained.structure(placements);
-  const published = await f.retained.publication(created.revisionId, [placements[511]!.occurrenceId]);
+  const { target, placements, created, published, path } = await hostedRootAppendBase(f);
   const appendedId = f.newOccurrenceId();
-  const appended = (
-    await f.retained.append({
+  const appended = await f.native.command(
+    `${path}:appendRootChapter`,
+    {
       expectedRevisionId: created.revisionId,
       occurrenceId: appendedId,
       title: 'After the whole base',
       target,
-    })
-  ).value;
+    },
+    200,
+  );
   const locator = await begin(appended.revisionId, published.revisionId, 'selection');
   const selected = [...placements.map((placement) => placement.occurrenceId), appendedId].reverse();
   const observer = observeSql(f.native.pool);
@@ -245,11 +246,10 @@ test('selection streams past 512, replays a rolled-back step, and seals source-o
     const bodyReads = processed.filter((record) => record.statement === readChain.sql);
     expect(bodyReads.length).toBeGreaterThan(0);
     for (const read of bodyReads) expect(read.parameters[readChain.params.indexOf('include_body')]).toBe(false);
-    const sourceReads = processed.filter((record) =>
-      /FROM content\.hosted_(placement|append)\b/.test(record.statement),
-    );
-    expect(sourceReads.length).toBeGreaterThan(0);
-    for (const read of sourceReads) expect(read.statement).toMatch(/occurrence_id=ANY\(/);
+    const sourceReads = processed.filter((record) => record.statement === readOccurrence.sql);
+    expect(new Set(sourceReads.map((read) => read.parameters[3]))).toEqual(new Set(selected));
+    expect(new Set(sourceReads.map((read) => read.parameters[2])).size).toBe(1);
+    expect(new Set(sourceReads.map((read) => read.parameters[4])).size).toBe(1);
 
     const output = [];
     let cursor: string | null = null;
@@ -273,7 +273,6 @@ test('selection streams past 512, replays a rolled-back step, and seals source-o
     expect(output.at(-1)).toMatchObject({
       occurrenceId: appendedId,
       sourceOrder: '512',
-      sourceSegment: 'append',
       title: 'After the whole base',
       target,
     });
@@ -562,7 +561,6 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
     ]);
     expect(selectionOutput.items.find((item) => item.occurrenceId === nestedChapterId)).toMatchObject({
       parentId: partIds.at(-1),
-      sourceSegment: 'ordered',
       title: 'Nested ordered chapter',
       target: book.target,
     });
@@ -577,7 +575,6 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
       {
         sourceOrder: '417',
         occurrenceId: book.placements[400]!.occurrenceId,
-        sourceSegment: 'ordered',
         title: book.placements[400]!.title,
       },
     ]);

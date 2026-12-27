@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
@@ -16,16 +17,16 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
     [route, id(1), id(2)],
   );
   await pool.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$4,'planned',1,$6,$6,$2),($1,$2,$5,'completed',2,$6,$6,$2),($1,$3,$4,'planned',1,$6,$6,$3)`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$4,'planned',1,$6,$6,$2),(${storedProfilePinSql},$1,$2,$5,'completed',2,$6,$6,$2),(${storedProfilePinSql},$1,$3,$4,'planned',1,$6,$6,$3)`,
     [route, id(1), id(2), id(10), id(11), time],
   );
   await pool.query(
     `INSERT INTO library.entry_state_change
       (route,account_id,subject_id,incarnation_id,prior_revision,revision,before_state,after_state,
-       command_id,command_kind,changed_at,coverage_complete)
-     VALUES($1,$2,$4,$6,1,2,'planned','completed',$8,'library.entry.put',$9,false),
-           ($1,$2,$5,$7,1,2,'planned','completed',$10,'library.entry.put',$9,false),
-           ($1,$3,$4,$6,1,2,'planned','completed',$11,'library.entry.put',$9,false)`,
+       before_profile_pin,after_profile_pin,command_id,command_kind,changed_at,coverage_complete)
+     VALUES($1,$2,$4,$6,1,2,'planned','completed',${storedProfilePinSql},${storedProfilePinSql},$8,'library.entry.put',$9,false),
+           ($1,$2,$5,$7,1,2,'planned','completed',${storedProfilePinSql},${storedProfilePinSql},$10,'library.entry.put',$9,false),
+           ($1,$3,$4,$6,1,2,'planned','completed',${storedProfilePinSql},${storedProfilePinSql},$11,'library.entry.put',$9,false)`,
     [route, id(1), id(2), id(10), id(11), id(50), id(51), randomUUID(), time, randomUUID(), randomUUID()],
   );
   await pool.query(
@@ -43,7 +44,7 @@ test('terminal account fact pages erase bounded native rows exactly once preserv
     [route, id(1), id(10), time],
   );
   await pool.query(
-    `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,note,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$4,$6,'owned','Private erased note',1,$7,$7,$4),($1,$3,$5,$6,'owned','Keep note',1,$7,$7,$5)`,
+    `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,note,revision,created_at,updated_at,transaction_id) VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$4,$6,'owned','Private erased note',1,$7,$7,$4),('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$3,$5,$6,'owned','Keep note',1,$7,$7,$5)`,
     [route, id(20), id(21), id(1), id(2), id(10), time],
   );
   await pool.query(

@@ -114,7 +114,7 @@ function Controls() {
             containerId={post.threadId}
             credentialMode="session"
             onPendingChange={setPending}
-            onCancel={() => select(null)}
+            onReplyToThread={() => select(null)}
             onSubmit={write}
             onSuccess={() => select(null)}
           />

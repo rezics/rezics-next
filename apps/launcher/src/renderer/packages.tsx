@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type {
   CatalogPackage,
   CatalogRelease,
@@ -314,17 +316,22 @@ function PackageList(props: PackagesProps) {
             done={installedMod}
           />
         )}
-        {installed.data && !inventory.total && !folder.pending && !folder.error && (
-          <EmptyState
-            density="compact"
-            headingLevel={3}
-            title={
-              instanceId
-                ? 'No mods yet. Find a compatible release or import a JAR.'
-                : 'No Overlay panels installed yet.'
-            }
-          />
-        )}
+        {installed.data &&
+          !installed.error &&
+          !inventory.total &&
+          !folder.data?.files.length &&
+          !folder.pending &&
+          !folder.error && (
+            <EmptyState
+              density="compact"
+              headingLevel={3}
+              title={
+                instanceId
+                  ? 'No mods yet. Find a compatible release or import a JAR.'
+                  : 'No Overlay panels installed yet.'
+              }
+            />
+          )}
         <ul className="rows">
           {(instanceId ? inventory.managed : loaded).map((item, index) => (
             <InstalledRow
@@ -382,11 +389,12 @@ function PackageList(props: PackagesProps) {
         <MinecraftModFolderPanel
           target={target ?? props.instanceName}
           visibleFiles={inventory.files}
+          hasManaged={!installed.error && !installed.pending && loaded.length > 0}
           folder={folder.data}
           error={folder.error}
           pending={folder.pending}
           running={props.running ?? false}
-          rescan={folder.reload}
+          rescan={refreshInstalled}
           open={() => api.openMinecraftModFolder(instanceId)}
           setEnabled={(...args) => api.setMinecraftManualModEnabled(instanceId, ...args)}
         />
@@ -875,6 +883,11 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
   const returnFocus = useRef<HTMLButtonElement>(null);
   const page = releases.error ? undefined : releases.data;
   const items = page?.items ?? [];
+  const peers = identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.version, requirements(item), installedReleaseIds.has(item.id)],
+  );
   const next = page?.nextCursor;
   function closeReview() {
     setSelected(undefined);
@@ -900,7 +913,9 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                   <div className="row-text">
                     <strong>{release.version}</strong>
                     <span className="muted">{requirements(release)}</span>
-                    {release.id !== release.version && <span className="muted">{release.id}</span>}
+                    {peers.has(release.id) && (
+                      <Identifier value={release.id} label="Release" peers={peers.get(release.id)} />
+                    )}
                     {browser.kind === 'minecraft-mod' && release.requires.length > 0 && (
                       <span className="muted">Required releases · {release.requires.length}</span>
                     )}
@@ -910,7 +925,9 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                     ref={selected === release.id ? returnFocus : undefined}
                     aria-label={
                       browser.kind === 'minecraft-mod' && !installed && !incompatible
-                        ? 'Review release ' + release.id
+                        ? 'Review release ' +
+                          release.version +
+                          (peers.has(release.id) ? ' ' + shortenIdentifier(release.id, peers.get(release.id)) : '')
                         : undefined
                     }
                     aria-expanded={selected === release.id}
@@ -1083,6 +1100,11 @@ function ModrinthVersions({
   const [stableOnly, setStableOnly] = useState(false);
   const matches = versions.data?.filter((release) => release.projectId === projectId);
   const releases = matches?.filter((release) => !stableOnly || release.channel === 'release');
+  const peers = identityPeers(
+    releases ?? [],
+    (item) => item.id,
+    (item) => [item.title, item.version, item.channel, item.id === installedReleaseId],
+  );
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
   function closeReview() {
@@ -1118,9 +1140,9 @@ function ModrinthVersions({
               <div className="row-text">
                 <strong>{release.title}</strong>
                 {release.title !== release.version && <span className="muted">{release.version}</span>}
-                <span className="muted">
-                  Release ID · <code>{release.id}</code>
-                </span>
+                {peers.has(release.id) && (
+                  <Identifier value={release.id} label="Release" peers={peers.get(release.id)} />
+                )}
                 {release.channel && (
                   <Badge variant={release.channel === 'release' ? 'outline' : 'secondary'}>
                     {release.channel === 'release' ? 'Stable' : release.channel === 'beta' ? 'Beta' : 'Alpha'}
@@ -1131,7 +1153,11 @@ function ModrinthVersions({
               <Button
                 variant="outline"
                 ref={selected === release.id ? returnFocus : undefined}
-                aria-label={'Review release ' + release.id}
+                aria-label={
+                  'Review release ' +
+                  release.version +
+                  (peers.has(release.id) ? ' ' + shortenIdentifier(release.id, peers.get(release.id)) : '')
+                }
                 aria-expanded={selected === release.id}
                 aria-disabled={selected === release.id || undefined}
                 disabled={locked || (selected !== undefined && selected !== release.id)}

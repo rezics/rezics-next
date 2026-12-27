@@ -245,6 +245,8 @@ test('a Global reviewer reverses the right decision without publishing the priva
 
 test('report admission, late report outcomes and reversal bind the exact released revision after a private save', async () => {
   const { opening, chapter, address, report } = await release();
+  const description = `/v1/hostedCatalogues/${opening.catalogueId}?kind=publication&includeTitle=1&includeEstimates=1`;
+  const estimates = async () => (await call('anonymous', description, 200)).estimates;
   const saved = await call<HostedDocumentTarget>('author', api(chapter), 200, source('Later draft'), {
     method: 'PUT',
     head: chapter.revisionId,
@@ -274,13 +276,16 @@ test('report admission, late report outcomes and reversal bind the exact release
   const withheld = await call('anonymous', address, 200);
   expect(withheld).toMatchObject({ occurrence: { availability: 'unavailable' }, document: null });
   expect(withheld.occurrence).not.toHaveProperty('title');
+  expect(await estimates()).toBeUndefined();
 
   // Out-of-order delivery must find the exact decision even after another restriction.
   const outcome = createReportOutcomeEffect(pool());
   await outcome.run(await latestEvent('com.rezics.content.manuscript.restricted.v1', chapter.documentId));
   await appeal(chapter, restricted.securityRevision);
   expect(await call('anonymous', address, 200)).toMatchObject({ document: { sha256: chapter.sha256 } });
+  expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 16, wordCount: 3 });
   await call('moderator', restrict, 200, { reason, revisionId: saved.revisionId, mode: 'public' });
+  expect(await estimates()).toBeUndefined();
   await createReportEffect(pool()).run(await latestEvent('com.rezics.content.report.created.v1', receipt.reportId));
   await outcome.run(await latestEvent('com.rezics.content.report-target.projected.v1', chapter.documentId));
   const queue = await call('moderator', '/v1/catalogue/reports?targetKind=manuscript', 200);
@@ -299,12 +304,21 @@ test('report admission, late report outcomes and reversal bind the exact release
 
 test('only public opening evidence is reportable and a public restriction retains private access', async () => {
   const { opening, address } = await release();
+  const pending = await call<HostedDocumentTarget>('author', api(opening), 200, source('Private correction'), {
+    method: 'PUT',
+    head: opening.revisionId,
+  });
   const report = {
     target: { kind: 'manuscript', id: opening.documentId },
     revisionId: opening.revisionId,
     reason: 'spam',
     manuscript: { catalogueId: opening.catalogueId, sha256: opening.sha256 },
   };
+  await call('other', '/v1/reports', 404, {
+    ...report,
+    revisionId: pending.revisionId,
+    manuscript: { ...report.manuscript, sha256: pending.sha256 },
+  });
   await call('other', '/v1/reports', 404, { ...report, manuscript: { ...report.manuscript, language: 'fr' } });
   await call('other', '/v1/reports', 404, { ...report, manuscript: { ...report.manuscript, sha256: '0'.repeat(64) } });
   const key = crypto.randomUUID();
@@ -321,7 +335,10 @@ test('only public opening evidence is reportable and a public restriction retain
   );
   await call('anonymous', address, 404);
   await call('other', '/v1/reports', 404, report, { key });
-  await call('author', api(opening), 200);
+  expect(await call('author', api(opening), 200)).toMatchObject({
+    revisionId: pending.revisionId,
+    openingChanged: true,
+  });
   await appeal(opening, hold.securityRevision);
   expect(await call('other', '/v1/reports', 201, report, { key })).toEqual(receipt);
   await call('anonymous', address, 200);

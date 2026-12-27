@@ -2,9 +2,8 @@ import type { ZoneDirectoryPage as DirectoryPage } from '@rezics/client';
 import { UI_LOCALES, type ZoneLanguage } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { ClientOnly, Link, useRouter } from '@tanstack/react-router';
+import { GetChoiceField } from '../../search/get-choice-field';
+import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -38,14 +37,19 @@ function DirectoryLanguage({
   const messages = { locale };
   const names = new Intl.DisplayNames([locale], { type: 'language' });
   const items = [
-    { value: null, label: m.zone_directory_all_languages({}, messages) },
+    { value: '', label: m.zone_directory_all_languages({}, messages) },
     ...UI_LOCALES.map((value) => ({ value, label: names.of(value) ?? value })),
   ];
   return (
     <Field className="w-full min-w-0 gap-1.5 @min-[34rem]:w-56 @min-[34rem]:shrink-0">
       <FieldLabel htmlFor={id}>{m.rw_zones_language({}, messages)}</FieldLabel>
-      <ClientOnly
-        fallback={
+      <GetChoiceField
+        id={id}
+        name="primaryLanguage"
+        items={items}
+        defaultValue={primaryLanguage ?? ''}
+        onValueChange={(value) => onLanguageChange(validDirectoryLanguage(value) ? value : undefined)}
+        fallbackForm={(field) => (
           <form
             action={zoneId ? zoneRouteHref(locale, zoneId) : `/${locale}/zones`}
             method="get"
@@ -53,43 +57,13 @@ function DirectoryLanguage({
           >
             <input type="hidden" name="view" value="all" />
             {compositionCursor && <input type="hidden" name="cursor" value={compositionCursor} />}
-            <NativeSelect
-              id={id}
-              className="min-w-0 max-w-full flex-1"
-              name="primaryLanguage"
-              defaultValue={primaryLanguage ?? ''}
-            >
-              {items.map(({ value, label }) => (
-                <NativeSelectOption key={value ?? ''} value={value ?? ''}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            <div className="min-w-0 flex-1">{field}</div>
             <Button type="submit" variant="outline" className="ui-control">
               {m.editor_apply({}, messages)}
             </Button>
           </form>
-        }
-      >
-        <Select
-          items={items}
-          value={primaryLanguage ?? null}
-          onValueChange={(value) => onLanguageChange(validDirectoryLanguage(value) ? value : undefined)}
-        >
-          <SelectTrigger id={id} className="w-full min-w-0">
-            <SelectValue className="min-w-0 truncate" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {items.map(({ value, label }) => (
-                <SelectItem key={value ?? ''} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </ClientOnly>
+        )}
+      />
     </Field>
   );
 }

@@ -184,9 +184,9 @@ test('finite body work refuses excess statements atomically; ordinary empty even
   expect(() => publisherCommandWork({ ...bodyWork, statements: Infinity })).toThrow();
   expect(publisherCommandWork(bodyWork).statements).toBe(13);
   expect(PUBLISHER_COMMAND_COST().association.bytes).toBeGreaterThan(131072);
-  await expect(runCommand(db.pool, { partition: 0 }, async () => ({ value: null, events: [] }))).rejects.toThrow(
-    'must emit at least one event',
-  );
+  await expect(
+    runCommand(db.pool, { maintenance: true, partition: 0 }, async () => ({ value: null, events: [] })),
+  ).rejects.toThrow('must emit at least one event');
 });
 
 test('indexed result minimization preserves a conflict binding and uncertainty without permitting a second effect', async () => {

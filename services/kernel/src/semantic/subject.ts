@@ -1,3 +1,4 @@
+import { requireChapterKindClaims } from './chapter-kind-claims.ts';
 import {
   birthFields,
   simpleBookFacts,
@@ -42,7 +43,7 @@ import {
   principalCommandIdentity,
   type CommandAuthorization,
   type CommandTransaction,
-  type LegacyCommandOptions,
+  type CommandOptions,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
@@ -129,12 +130,13 @@ export async function createSubject(
     idempotencyKey: string;
     digest: Uint8Array;
     item: unknown;
+    routeKey?: Uint8Array;
     release: DefinitionReleaseSelection;
     authorize?: AccessCheck;
     authorization?: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
-    waitForContentionRetry?: LegacyCommandOptions['waitForContentionRetry'];
+    waitForContentionRetry?: CommandOptions['waitForContentionRetry'];
   },
 ): Promise<CreateSubjectResult> {
   const release = { ...options.release };
@@ -153,21 +155,16 @@ export async function createSubject(
   const { route, id: subjectId } = target;
   if (routeOf(subjectId) !== route) throw new RangeError('Subject target id must carry its route');
   const partition = partitionOf(route);
-  const commandOptions: LegacyCommandOptions = {
+  const commandOptions: CommandOptions = {
     partition,
     ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
     ...(options.waitForContentionRetry === undefined ? {} : { waitForContentionRetry: options.waitForContentionRetry }),
     receipt: {
-      actorAccountId: options.actor.accountId,
       kind: CREATE_SUBJECT,
       key: options.idempotencyKey,
       digest: options.digest,
     },
-    basis: {
-      actorAccountId: options.actor.accountId,
-      clientId: options.actor.clientId,
-      requestedBy: options.actor.requestedBy,
-    },
+    ...principalCommandIdentity(options.actor),
     authorization: authoredAuthorization(
       options.authorization ?? {
         action: 'subject:create',
@@ -186,7 +183,12 @@ export async function createSubject(
   // Let Core resolve its receipt under current authorization before returning that error.
   const validated = hasVerifiedReleaseDigest(release.release, release.digest) ? checked : undefined;
   const body = async (tx: CommandTransaction, { transactionId }: { transactionId: string }) => {
-    const result = await writeSubjectNative(tx, transactionId, { target, item, release }, { validated });
+    const result = await writeSubjectNative(
+      tx,
+      transactionId,
+      { target, item, release },
+      { validated, routeKey: options.routeKey },
+    );
     // Access supplies the admitted identity; bind every actual event, including publication events.
     await declareCommandHistory(tx, CREATE_SUBJECT, {
       response: { artifactType: 'command-receipt/v1', accounts: [] },
@@ -235,7 +237,7 @@ async function writeSubjectNative(
   tx: CommandTransaction,
   transactionId: string,
   options: SubjectWriteOptions,
-  ordinaryCreate?: { validated: ReturnType<typeof checkSubjectInput> | undefined },
+  ordinaryCreate?: { routeKey?: Uint8Array | undefined; validated: ReturnType<typeof checkSubjectInput> | undefined },
 ) {
   const opening = ordinaryCreate && openedSubject(tx);
   if (!opening) await admitIdentityTerminalCapture(tx, [options.target.id]);
@@ -305,6 +307,8 @@ async function writeSubjectNative(
       : [{ pointer: item.pointer, code: 'out_of_range' as const }];
   });
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
+  if (input.statements && Object.hasOwn(input.statements, 'rezics:chapter'))
+    await requireChapterKindClaims(tx, ordinaryCreate?.routeKey ?? options.routeKey, facts);
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
   const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
   const nativeLabel =

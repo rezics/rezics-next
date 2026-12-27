@@ -11,7 +11,8 @@ These rules cover original manuscript documents. Explicit Post reuse continues t
 a required top-level `revisionId`, and a `manuscript` selector. Both forms require `catalogueId` and the exact
 lowercase hex `sha256` in that selector.
 
-- For the opening, supply only those two fields. The selected revision must be the published head.
+- For the opening, supply only those two fields. The selected revision must be the published opening,
+  even while the author has a newer private draft.
 - For a chapter, also supply `publicationId` and `occurrenceId`, plus `language` for a language alternative.
   The exact released occurrence must bind the document, revision and digest. A different working head does
   not invalidate an otherwise readable release.
@@ -38,8 +39,10 @@ only `securityRevision`. The command locks the exact live document and opening b
   historical chapter reads.
 - `POST /v1/manuscript-documents/{id}:restrictRevision` requires `revisionId` and `mode`. A public restriction
   blocks disclosure to readers. A hard restriction also blocks author access to the protected source.
-  A live hold on the head gates reads through it. A hold on a different historical revision follows only
-  that revision. A wrong-document revision fails with 404.
+  A hold on the published opening gates public reads across releases even after a private correction.
+  A hold on an unrelated historical revision follows that revision. Copying the published version back
+  into the draft or withdrawing it preserves the [publication checks](manuscript-store.md#editing-and-visibility).
+  A wrong-document revision fails with 404.
 
 The author's decision notice links to `GET /v1/moderation-decisions/{id}`. It can explain the restriction
 without granting source text or exposing the reviewer. The author can appeal once within 183 days through
@@ -75,9 +78,9 @@ The response contains only `securityRevision`. A still-authorized identical repl
 The erasure worker verifies the exact committed request and rechecks the terminal root and author in each
 transaction. A chapter request covers that document alone. An opening request includes every same-author
 document in the Book, including unplaced drafts. Each transaction takes at most 25 available revisions from
-one document and releases at most 100 conversion input references on an opening. Revision tombstones lose
-title, body, digest, licence, subjects and media references. Repeated delivery can revisit documents safely.
-Terminal opening disposal redacts private placement, language and construction titles in bounded pages.
+one document. Revision tombstones lose title, body, digest, licence, subjects and media references.
+Repeated delivery can revisit documents safely. Terminal opening disposal redacts private occurrence, index
+and language titles in [bounded pages](hosted-title-lifecycle.md#private-title-pages).
 Previously public placement labels retained by the structure owner remain subject to current disclosure.
 
 Account deletion runs the manuscript phase after authored items and before Knowledge. A new page requires
@@ -86,6 +89,35 @@ It also marks documents erased earlier by their author with the account loss fla
 continuation across a lost reply and title disposal must finish before advancing past the opening. The
 participant checks for documents still awaiting account disposition before acknowledgement. Partial indexes exclude
 completed documents and revision payloads.
+
+### Order editors
+
+Swapping adjacent chapters changes only structural coordinates on the author's Book. Existing
+placement labels, source identities, versions and languages stay with their occurrences. The editor
+supplies no private text or attachment. As in [structural cleanup](hosted-title-lifecycle.md#private-title-pages),
+the order survives removal of an account. The actor association belongs to the grant and
+[shared command history](../history/adapters/manuscript-editor-consumers.ts). Account erasure
+removes the deleted subject's grants and minimizes the copied associations. Terminal Book cleanup
+removes both assignments. Removing an editor alone leaves the saved order intact.
+
+### Title contributors
+
+Before editing, a contributor reserves one Book locator on the contributor's home. The Book records just
+the visited partition for inverse cleanup. Repeated reservations converge on the same keys. Each edit
+rechecks Access after reservation. A reservation alone conveys no access and can cover an abandoned edit.
+A new copy holds the contributor through commit. A terminal contributor immediately loses the private
+title from disclosure, including history, before cleanup reaches the Book.
+
+After the author's own documents, the manuscript step visits each located Book and clears at most 25
+copies per transaction. It keeps the title of the currently published, unrestricted opening without the
+contributor ID. Private copies become empty titles. The author's text, licence and references survive.
+An old save cannot restore the missing title. Withdrawal can still clear the public selection. The final
+Content proof requires an empty contributor locator set. A terminal Book removes the editor role and
+disposes its locators after payload cleanup. Missing placement evidence leaves the work pending.
+
+[Membership and assignment regression](../../test/content/manuscript-title.test.ts) and
+[contributor erasure regression](../../test/content/manuscript-title-erasure.test.ts) cover independent
+revocation and copied private titles.
 
 [Focused regression cases](../../test/content/manuscript-protection.test.ts) cover foreign and stale requests,
 exact report membership, delayed projection, private restoration, withdrawal, forged work, bounded recovery

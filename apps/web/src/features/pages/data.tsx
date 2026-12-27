@@ -8,6 +8,7 @@ import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { detailFieldLabel, SubjectEncyclopedia } from './subject-encyclopedia';
 import { SubjectDetailLead } from './subject-detail-lead';
+import { DescriptionPassage } from './subject-passage';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { BookPublication, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
@@ -78,11 +79,6 @@ import { creditAssertion } from '../catalogue/credit-inspection/model';
 import { editionTranslatorReturn } from '../catalogue/credit-inspection/destinations';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
-  disclosedClassificationAssociations,
-  type DisclosedClassificationAssociation,
-} from './subject-classification-assessment';
-import { classificationChangesHref, classificationInspectHref } from './subject-classification-assessment-view';
-import {
   bestRank,
   fieldLabel,
   isRecord,
@@ -99,6 +95,7 @@ import {
 import { DocumentValue } from './document-value';
 import { LanguageTag, SPOILER_PROPERTY, SpoilerBlur, type ValueLabels } from './values';
 import type { PublicationOverlayReading } from './subject-metadata';
+import { RecordedBookLength } from './recorded-book-length';
 
 type CoreMessages = {
   unknown: string;
@@ -157,6 +154,7 @@ type Options = {
     | {
         family: string;
         eventPlaces?: ReactNode;
+        inspection?: ReactNode;
         typeLabel: string | undefined;
         summary: ReactNode;
         tags: ReactNode;
@@ -204,7 +202,6 @@ type PreparedRead = {
   /** The subject's tags, as chips; a tag above the reader's spoiler level waits behind a reveal. */
   tags?: ReactNode;
   sources?: Sources;
-  classifications?: DisclosedClassificationAssociation[];
 };
 
 /** A Zone's `cover` appearance token chooses the frame shared by its rows. */
@@ -499,6 +496,7 @@ export function SubjectCoverCorrection({ read, title, locale }: { read: SubjectR
           (statement) =>
             statement.value.type === 'value' &&
             statement.value.content === summary.cover?.media &&
+            (!summary.cover?.statement || statement.id === summary.cover.statement) &&
             statement.qualifiers.every(
               (part) =>
                 part.property.id !== 'rezics:imageRole' ||
@@ -534,6 +532,20 @@ function subjectHeader(
     ? { text: selected.text, lang: selected.lang === options.locale ? undefined : (selected.lang ?? undefined) }
     : pageText(subject.labels, options.locale, original);
   const title = label.text || options.messages.unlabelled;
+  const description = pickText(subject.descriptions, options.contentLanguage ?? options.locale, original);
+  const introduction = description.text && (
+    <div
+      data-slot="subject-introduction"
+      className="max-w-prose text-pretty text-sm sm:text-base [&_p]:leading-relaxed"
+    >
+      <DescriptionPassage
+        book
+        text={description.text}
+        language={description.lang ?? undefined}
+        locale={options.locale}
+      />
+    </div>
+  );
   const first = originalTitle(subject);
   const quiet = first && label.text && foldName(first.text) !== foldName(label.text) ? first : undefined;
   // The title and the original title are shown already, so an alternate name equal to either is left out.
@@ -652,9 +664,11 @@ function subjectHeader(
                 {quiet.text}
               </p>
             )}
+            {introduction}
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
+            <RecordedBookLength subject={subject} reader={options.reader} locale={options.locale} />
             {options.bookLead.edition && publication}
             {options.bookLead.parentWork}
             <WorkRatingHeadline
@@ -762,6 +776,7 @@ function subjectHeader(
     return (
       <SubjectDetailLead
         family={detail.family}
+        inspection={detail.inspection}
         menu={detail.menu}
         identity={
           <>
@@ -773,6 +788,7 @@ function subjectHeader(
             ) : (
               heading
             )}
+            {introduction}
             {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
             {!detail.workPublication && (facts.length > 0 || detail.eventPlaces) && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -1007,7 +1023,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
   const editionFacts: string[] = [];
-  let words: string | undefined;
 
   const presentable = (statement: Stmt): ReactNode => {
     const { value, property } = statement;
@@ -1140,17 +1155,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           }
         }
         if (options.bookLead && statement.rank !== 'deprecated') {
-          if (
-            property === 'schema:wordCount' &&
-            chosen.length === 1 &&
-            isRecord(content) &&
-            content.unit === '1' &&
-            typeof content.amount === 'string' &&
-            /^\+?\d+$/.test(content.amount) &&
-            !('lowerBound' in content || 'upperBound' in content)
-          ) {
-            words = new Intl.NumberFormat(options.locale).format(BigInt(content.amount));
-          }
           if (options.bookLead.edition && typeof content === 'string') {
             const datatype = statement.property.data_type;
             if (property === 'schema:inLanguage' && datatype === 'string') {
@@ -1353,7 +1357,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       options,
       options.bookLead && (
         <BookPublication
-          words={words}
           forms={options.bookLead.edition ? editionFacts : bookForms}
           published={dates['schema:datePublished']}
           edition={options.bookLead.edition}
@@ -1386,26 +1389,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           ),
         }
       : { more: [...groups].filter(([property]) => !shown.has(property)).map(([, group]) => group) }),
-    classifications: disclosedClassificationAssociations({
-      subjectId: read.subject.id,
-      contextId: read.subject.context,
-      statements: read.subject.statements,
-      related: read.related,
-      propertyLabel: (propertyId) => fieldLabel(relatedLabel(propertyId), options.locale).text,
-      targetLabel: (targetId) =>
-        pageText(Object.hasOwn(read.related, targetId) ? read.related[targetId]?.labels : {}, options.locale).text,
-      inspectHref: (identity) =>
-        classificationInspectHref(
-          identity,
-          pageText(read.subject.labels, options.locale, original).text,
-          options.locale,
-        ),
-      changesHref: classificationChangesHref(
-        read.subject.id,
-        pageText(read.subject.labels, options.locale, original).text,
-        options.locale,
-      ),
-    }),
     sources: {
       credit: coverSource(read.summary?.cover),
       records,
@@ -1806,7 +1789,6 @@ export function PageData({
     ...(context ? { context } : {}),
     ...(realm ? { realm } : {}),
     ...(about ? { about } : {}),
-    ...(aboutRead?.classifications?.length ? { classifications: aboutRead.classifications } : {}),
     relations,
     ...(directions !== undefined ? { relationDirections: directions } : {}),
     // The first rendered group owns the section. A selected stream can remove the original first group.

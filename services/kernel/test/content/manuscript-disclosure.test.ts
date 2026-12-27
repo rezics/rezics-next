@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import type { HostedDocumentTarget, HostedResolutionView } from '../../src/content/hosted-chapters-model.ts';
 import {
@@ -82,6 +83,8 @@ const revise = (chapter: HostedDocumentTarget) =>
     chapter.revisionId,
   );
 
+const selectsBody = /SELECT body\b[^;]*?\bFROM content\.manuscript_revision\b/i;
+
 async function book() {
   const opening = await request<HostedDocumentTarget>(
     'manuscripts',
@@ -120,6 +123,15 @@ test('an original opens without a forum and an old exact release survives a priv
   const release = await publish(draft.revisionId, null);
   await request(path + '/outline?kind=publication', 'other', 404);
   await request(path + '?revisionId=' + draft.revisionId, 'anonymous', 404);
+  // A long review can refresh the author's permission but cannot switch to a newer opening.
+  const owner = { actor: system.actors.author.actor, deadline: Date.now() + 60_000 };
+  const reviewing = await prepareManuscriptOpening(deps(), opening.catalogueId, owner, true);
+  await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 50);
+  expect((await reviewing.current()).value.revisionId).toBe(visible.revisionId);
+  const retained = await prepareManuscriptOpening(deps(), opening.catalogueId, reader());
+  const pending = await revise(visible);
+  await expect(reviewing.current()).rejects.toBeInstanceOf(ContentNotFoundError);
+  expect((await retained.current()).value.revisionId).toBe(visible.revisionId);
   const saved = await revise(target);
   const repin = await command(path + ':revise', {
     expectedRevisionId: draft.revisionId,
@@ -150,8 +162,7 @@ test('an original opens without a forum and an old exact release survives a priv
     expect(meta.occurrence).toMatchObject({ title: 'Chapter one', target });
     expect(page.items).toEqual([meta.occurrence]);
     expect(JSON.stringify(meta)).not.toContain(source.title);
-    const bodies = () =>
-      observer.records.filter(({ statement }) => /SELECT body FROM content\.manuscript_revision/i.test(statement));
+    const bodies = () => observer.records.filter(({ statement }) => selectsBody.test(statement));
     expect(bodies()).toHaveLength(0);
     const opened = await request<HostedResolutionView>(occurrence + '?' + exact, 'anonymous', 200);
     expect(opened.document).toEqual({
@@ -160,14 +171,14 @@ test('an original opens without a forum and an old exact release survives a priv
       sha256: target.sha256,
       authorId: system.actors.author.actor.accountId,
       licence: 'MIT',
+      subjectIds: source.subjectIds,
     });
     expect(bodies()).toHaveLength(1);
     expect(observer.records.some(({ statement }) => /\bcontent\.(post|thread|board)\b/i.test(statement))).toBe(false);
   } finally {
     await observer.close();
   }
-  const retained = await prepareManuscriptOpening(deps(), opening.catalogueId, reader());
-  await visibility(visible, 'draft');
+  await visibility(pending, 'draft');
   await expect(retained.current()).rejects.toBeInstanceOf(ContentNotFoundError);
   await request(occurrence + '?' + exact, 'anonymous', 404);
 });
@@ -220,9 +231,7 @@ test('a public observation never grants a guessed chapter, draft, occurrence or 
       expect(await readHostedBookTarget(deps(), source, address, reader(), language)).toBeNull();
       expect(await prepareHostedBookTargetMetadata(deps(), source, address, reader(), language)).toBeNull();
     }
-    expect(
-      observer.records.some(({ statement }) => /SELECT body FROM content\.manuscript_revision/i.test(statement)),
-    ).toBe(false);
+    expect(observer.records.some(({ statement }) => selectsBody.test(statement))).toBe(false);
   } finally {
     await observer.close();
   }
@@ -263,9 +272,7 @@ test('a source change after the bytes were selected withholds the whole slot unt
   const observer = observeSql(system.database.pool);
   try {
     await request(occurrence, 'anonymous', 200);
-    const query = observer.records.find(({ statement }) =>
-      /SELECT body FROM content\.manuscript_revision/i.test(statement),
-    );
+    const query = observer.records.find(({ statement }) => selectsBody.test(statement));
     expect(query).toBeDefined();
     const barrier = observer.hold({ statement: query!.statement }, 'after');
     const pending = request<HostedResolutionView>(occurrence, 'anonymous', 200);

@@ -60,7 +60,8 @@ test('restored chunk uses the initiator identity and class at step T, sharing in
     {
       partition: partitionOf(f.target.route),
       deadline: restoreContext.deadline,
-      basis: { actorAccountId: f.id, clientId: f.clientId, requestedBy: null },
+      principal: { kind: 'account', id: f.id },
+      basis: { clientId: f.clientId, requestedBy: null },
       clock: () => new Date(Date.now() + 8 * 86400000),
       authorization: {
         action: 'subject:write',

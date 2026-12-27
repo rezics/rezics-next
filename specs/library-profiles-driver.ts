@@ -9,10 +9,8 @@
  * returns the raw Response. The driver provisions definitions with the real
  * @rezics/definitions compiler and the existing Global definitions publish /
  * activate routes; it provisions subjects and facts through production
- * commands. It never models policy, normalizes product outcomes, writes source
- * truth with SQL, or manufactures migration counts. Inspection reads actual
- * rows/receipts/events. Faults and pauses target named production persistence
- * and worker boundaries. SQL measurements count actual result rows and bytes;
+ * commands. Inspection reads actual rows, receipts and events.
+ * SQL measurements count actual result rows and bytes. Fixture
  * seeding, inspection, compiler setup, and async worker work are reported apart
  * from the measured request.
  */
@@ -29,14 +27,12 @@ export type LibraryProfileVertical =
   | 'inheritance-child';
 
 /** Consumer pin shape used by inspection; this is not a definitions profile schema. */
-export type StoredLibraryProfilePin =
-  | { provenance: 'profile'; releaseDigest: string; acceptingType: string; profileId: string }
-  | {
-      provenance: 'legacy';
-      releaseDigest: string;
-      acceptingType: string | null;
-      profileId: 'legacy-fixed-v1';
-    };
+export type StoredLibraryProfilePin = {
+  provenance: 'profile';
+  releaseDigest: string;
+  acceptingType: string;
+  profileId: string;
+};
 
 /** Captured from the actual entry response; pre-cutover legacy entries may have no incarnation yet. */
 export interface ProfileEntryGuard {
@@ -55,7 +51,7 @@ export interface ProfileEntryRow {
   activityAt: string | null;
   finishedAt: string | null;
   transactionId: string;
-  pin: StoredLibraryProfilePin | null;
+  pin: StoredLibraryProfilePin;
 }
 
 export interface ProfileSessionRow {
@@ -76,15 +72,14 @@ export interface ProfileSessionRow {
   completedAt: string | null;
   lastChangedAt: string | null;
   transactionId: string;
-  pin: StoredLibraryProfilePin | null;
+  pin: StoredLibraryProfilePin;
 }
 
 export interface ProfileCopyRow {
   accountId: string;
   id: string;
   subjectId: string;
-  /** Absent in the pre-profile row shape; migrated rows use legacy-unspecified. */
-  kind?: string;
+  kind: string;
   status: string;
   location: string | null;
   source: string | null;
@@ -95,7 +90,7 @@ export interface ProfileCopyRow {
   createdAt: string;
   updatedAt: string;
   transactionId: string;
-  pin: StoredLibraryProfilePin | null;
+  pin: StoredLibraryProfilePin;
 }
 
 export interface ProfileReceiptRow {
@@ -104,26 +99,6 @@ export interface ProfileReceiptRow {
   digest: string;
   status: number;
   response: unknown;
-}
-
-export interface ProfileMigrationPage {
-  transactionId: string;
-  /** Aggregate across entry/session/copy rows in this page transaction. */
-  ownerRowsRead: number;
-  /** Actual native source scan keys including filtered pinned rows and loops, not changed/result row counts. */
-  sourceRowsExamined: number;
-  sourcePlans: { relation: string; indexName: string; rowsExamined: number; rowsRemovedByFilter: number }[];
-  ownerRowsChanged: number;
-  bytesRead: number;
-  bytesWritten: number;
-  statements: number;
-  /** Actual SQL tuples returned/changed by relation; omitted relations have zero. */
-  relationRowsRead: Record<string, number>;
-  relationRowsWritten: Record<string, number>;
-  checkpointBefore: unknown;
-  checkpointAfter: unknown;
-  committed: boolean;
-  ownerFenceChecked: boolean;
 }
 
 export interface LibraryProfilesInspection {
@@ -135,11 +110,6 @@ export interface LibraryProfilesInspection {
   changes: { sessionId: string; changeNo: number; intent: unknown; recordedAt: string; transactionId: string }[];
   copies: ProfileCopyRow[];
   receipts: ProfileReceiptRow[];
-  migration: {
-    jobs: unknown[];
-    checkpoints: unknown[];
-    pages: ProfileMigrationPage[];
-  };
   events: { type: string; subject: string; data: unknown }[];
   importRuns: unknown[];
 }
@@ -167,12 +137,6 @@ export type ProfileReleaseScenario =
 export type ProfileCompilation =
   | { valid: true; digest: string; release: Record<string, unknown> }
   | { valid: false; errors: { pointer: string; code: string }[] };
-
-export type ProfileMigrationBoundary =
-  | 'after-page-read-before-cas'
-  | 'before-page-commit'
-  | 'after-page-commit-before-ack'
-  | 'before-owner-ready';
 
 export interface LibraryProfilesFixture {
   accounts: Record<Exclude<LibraryProfilePersona, 'anonymous'>, { accountId: string; signedToken: string }>;
@@ -210,33 +174,12 @@ export interface LibraryProfilesDriver {
     body?: unknown,
     headers?: Record<string, string>,
   ): Promise<Response>;
-  /**
-   * Fixture creation through real old-version/current production commands, never raw fact INSERTs. Without an
-   * explicit count, seed the five legacy entry states, all 18 mode/unit pairs, all four copy statuses, sparse IDs
-   * {1,3,7}, the 12-integer/6-fraction scalar boundary, and existing receipt rows. Explicit counts request exact
-   * relation sizes for migration-scale cases.
-   */
-  seedLegacyFacts(
-    fixture: LibraryProfilesFixture,
-    rows?: { entries: number; sessions: number; copies: number },
-  ): Promise<void>;
   /** Ensures exactly this many unrelated owner facts through production APIs; it never seeds the measured subject. */
   ensureUnrelatedFacts(fixture: LibraryProfilesFixture, totalCount: number): Promise<void>;
-  /** Runs the production owner migration command/worker for the captured immutable target digest. */
-  migrateOwner(fixture: LibraryProfilesFixture, releaseDigest: string): Promise<void>;
-  pauseNextMigration(
-    fixture: LibraryProfilesFixture,
-    boundary: ProfileMigrationBoundary,
-  ): Promise<{ reached: Promise<void>; resume(): Promise<void> }>;
-  crashNextMigration(fixture: LibraryProfilesFixture, boundary: ProfileMigrationBoundary): Promise<void>;
-  /** Restarts only this fixture's real durable executor and replays persisted work/receipts. */
-  recoverMigration(fixture: LibraryProfilesFixture): Promise<void>;
   /** Current grant revocation through the real Access grant-admin command. */
   revoke(fixture: LibraryProfilesFixture, persona: 'owner', action: string, resourceId: string): Promise<void>;
   /** Removes only the owner's current subject-read membership through real Access administration. */
   revokeSubjectRead(fixture: LibraryProfilesFixture, subjectId: string): Promise<void>;
-  /** Account deletion through the real account lifecycle API and its authoritative tombstone. */
-  deleteOwner(fixture: LibraryProfilesFixture): Promise<void>;
   /** Reads actual immutable release bytes and counts from the published definition row. */
   inspectRelease(
     fixture: LibraryProfilesFixture,

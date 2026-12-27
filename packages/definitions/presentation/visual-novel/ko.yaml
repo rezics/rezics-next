@@ -12,9 +12,9 @@ inverseProperties:
 libraryProfiles:
   visual-novel.reading:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '읽고 싶음'
+      in_progress: '읽는 중'
+      completed: '읽음'
       paused: '일시 중지'
       dropped: '중단'
     units:

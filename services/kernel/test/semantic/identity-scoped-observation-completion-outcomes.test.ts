@@ -8,12 +8,12 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { routeOf, partitionOf } from '../../src/route/route.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
-import { identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import { identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import type { IdentityPrearmTicketLocator } from '../../src/semantic/identity-epoch-prearm-contract.ts';
 import { cancelIdentityScopePrearm, receiveIdentityScopePrearm } from '../../src/semantic/identity-scoped-prearm.ts';
 import { createIdentityScopedObservations } from '../../src/semantic/identity-scoped-observations.ts';
@@ -102,7 +102,8 @@ async function prepare(original: string, terminal: string) {
   return identityEpochStore().prepareAdmission(
     f.pool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
     },
     {

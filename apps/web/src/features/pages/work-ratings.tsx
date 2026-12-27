@@ -1,3 +1,6 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { releaseRatingType } from '../../ratings/work-sources-config';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
@@ -6,7 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs
 import { cn } from '@rezics/ui/utils';
 import { websiteSignInHref } from '../../session/return-target';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { WorkRatingSummary } from './work-rating-summary';
+import { WorkQuestionAnswer } from './work-question-answer';
+import { workQuestionTarget } from './work-question-vote';
 import { formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
@@ -75,8 +81,10 @@ export function WorkRatings({
   linkedReviewPlace,
   reviewCount,
   underReviewHeading,
+  overallOnCover,
 }: WorkRatingVisit & {
   anchor?: string;
+  overallOnCover?: boolean;
   underReviewHeading?: boolean;
   reviewsHref?: string | undefined;
   /** The adjacent feed heading already opens this place. */
@@ -98,18 +106,40 @@ export function WorkRatings({
   const data = preview === undefined ? native : preview;
   const sources = data && ('figures' in data ? suppliedRatingSources(data) : data);
   const options = { locale: locale as never };
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const counts = ratingCounts(locale);
   const question = sources?.question.kind === 'ready' ? sources.question.value : undefined;
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   const publicAggregate = sources?.global.kind === 'ready' ? sources.global.value : undefined;
-  const personal = !realmPage && control?.subjectId === subjectId ? control : null;
+  const currentControl = control?.subjectId === subjectId && control.locale === locale ? control : null;
+  const release = releaseRatingType(page?.subjectType);
+  const personal = !release && !overallOnCover && !realmPage ? currentControl : null;
   const { retryHref } = useRatingNavigation(subjectId);
-  const owned = featured?.subjectId === subjectId ? featured : undefined;
+  const owned = featured?.subjectId === subjectId ? (release ? { ...featured, questions: [] } : featured) : undefined;
   const press = owned?.press;
   const members = [...(owned?.realms ?? []), ...(press ? [press] : [])];
   const questions = owned?.questions ?? [];
   const places = owned?.places?.filter((place) => place.id !== linkedReviewPlace) ?? [];
   const globalLabel = m.prq_global({}, options);
+  const realmPeers = identityPeers(
+    [...members, ...places, ...questions],
+    (source) => source.id,
+    (source) => [source.name],
+  );
+  const realmName = (source: Pick<WorkRatingSource, 'name' | 'id'>) =>
+    realmPeers.has(source.id)
+      ? source.name + ' · ' + shortenIdentifier(source.id, realmPeers.get(source.id))
+      : source.name;
+  const questionPeers = identityPeers(
+    questions,
+    (source) => source.question.id,
+    (source) => [
+      source.question.label,
+      source.question.meaning || source.question.label,
+      realmName(source),
+      source.question.scale.min,
+      source.question.scale.max,
+    ],
+  );
   const audience: SourceChoice = {
     key: 'audience',
     label: globalLabel,
@@ -120,7 +150,7 @@ export function WorkRatings({
     audience,
     ...members.map((group) => ({
       key: group.id,
-      label: m.work_rating_members({ name: group.name }, options),
+      label: m.work_rating_members({ name: realmName(group) }, options),
       data: group,
       count: group.figure.count,
       mean: aggregateMean(group.question, group.figure),
@@ -131,7 +161,7 @@ export function WorkRatings({
   const additionalPlaces = reviewsHref && places.length > 0 && (
     <div className="flex flex-wrap items-center gap-x-4">
       {places.map((place) => (
-        <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />
+        <WorkReviewLink key={place.id} href={reviewsHref} id={place.id} name={realmName(place)} locale={locale} />
       ))}
     </div>
   );
@@ -244,11 +274,7 @@ export function WorkRatings({
                 <span className="text-xl font-semibold tabular-nums">
                   {choiceMean === undefined ? '—' : formatBookRating(choiceMean, locale) + '/10'}
                 </span>
-                {votes !== undefined && (
-                  <span className="text-xs font-normal tabular-nums">
-                    {m.work_rating_count({ count: number.format(votes) }, options)}
-                  </span>
-                )}
+                {votes !== undefined && <span className="text-xs font-normal tabular-nums">{counts.total(votes)}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -308,9 +334,7 @@ export function WorkRatings({
               </p>
             ) : mean === undefined && (chosen || headline) && (count ?? 0) > 0 ? (
               <p className="text-sm text-muted-foreground">
-                {figure?.remaining
-                  ? m.subject_ratings_remaining({ count: number.format(figure.remaining) }, options)
-                  : m.rating_public_insufficient({}, options)}
+                {figure?.remaining ? counts.remaining(figure.remaining) : m.rating_public_insufficient({}, options)}
               </p>
             ) : null}
             {activeQuestion && members.length > 0 && (
@@ -348,59 +372,51 @@ export function WorkRatings({
               <WorkReviewLink
                 href={reviewsHref}
                 id={chosen?.id ?? GLOBAL}
-                name={chosen?.name ?? globalLabel}
+                name={chosen ? realmName(chosen) : globalLabel}
                 locale={locale}
               />
             )}
         </TabsContent>
       </Tabs>
       {questions.map((source) => {
-        const value = aggregateMean(source.question, source.figure);
-        const { min, max } = source.question.scale;
         return (
           <div
             key={source.question.id}
             data-slot="work-rating-question"
             className="space-y-1 border-t pt-3 wrap-anywhere"
           >
-            <h3 className="font-semibold">{source.question.label}</h3>
+            <h3 className="font-semibold">
+              {source.question.label}
+              {questionPeers.has(source.question.id) && (
+                <>
+                  {' '}
+                  <ResourceIdentifier
+                    label={m.rating_population_source_question({}, options)}
+                    value={source.question.id}
+                    peers={questionPeers.get(source.question.id)}
+                    locale={locale}
+                  />
+                </>
+              )}
+            </h3>
             {source.question.meaning && source.question.meaning !== source.question.label && (
               <p className="text-sm text-muted-foreground">{source.question.meaning}</p>
             )}
-            <p className="text-sm">
-              {m.work_rating_members({ name: source.name }, options)} · {number.format(min)}–{number.format(max)}
-            </p>
-            {value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
-              <details>
-                <DisclosureSummary className="w-fit cursor-pointer py-1 text-sm tabular-nums">
-                  <strong className="text-xl">
-                    {number.format(value)} / {number.format(max)}
-                  </strong>
-                  {' · '}
-                  {m.work_rating_count({ count: number.format(source.figure.count) }, options)}
-                </DisclosureSummary>
-                <WorkRatingDistribution
-                  figure={source.figure}
-                  question={source.question}
-                  population={source.id}
-                  locale={locale}
+            <RealmQuestionFigure source={source} population={realmName(source)} locale={locale} />
+            {currentControl &&
+              source.answerTarget === subjectId &&
+              page?.subject === subjectId &&
+              page.subjectLabel &&
+              workQuestionTarget(page.subjectType) && (
+                <WorkQuestionAnswer
+                  source={source}
+                  title={m.home_question_work({}, options) + ' · ' + page.subjectLabel}
+                  population={realmName(source)}
+                  control={currentControl}
                 />
-              </details>
-            ) : (
-              <p className="text-sm tabular-nums">
-                {m.work_rating_count({ count: number.format(source.figure.count) }, options)}
-                {' · '}
-                {source.figure.freshness?.updating
-                  ? m.rating_public_updating({}, options)
-                  : source.figure.remaining
-                    ? m.subject_ratings_remaining({ count: number.format(source.figure.remaining) }, options)
-                    : value === undefined
-                      ? m.rating_public_insufficient({}, options)
-                      : m.subject_ratings_figure_unavailable({}, options)}
-              </p>
-            )}
+              )}
             {reviewsHref && source.id !== linkedReviewPlace && !members.some(({ id }) => id === source.id) && (
-              <WorkReviewLink href={reviewsHref} id={source.id} name={source.name} locale={locale} />
+              <WorkReviewLink href={reviewsHref} id={source.id} name={realmName(source)} locale={locale} />
             )}
           </div>
         );
@@ -454,5 +470,61 @@ export function WorkRatings({
         ))}
       {details || additionalPlaces}
     </OverviewSection>
+  );
+}
+
+export function RealmQuestionFigure({
+  source,
+  population,
+  locale,
+}: {
+  source: WorkRatingSource;
+  population: string;
+  locale: string;
+}) {
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const options = { locale: locale as never };
+  const value = aggregateMean(source.question, source.figure);
+  const { min, max } = source.question.scale;
+  const empty = source.figure.count === 0 && !source.figure.freshness?.updating;
+  const counts = ratingCounts(locale, number);
+  const count = counts.total(source.figure.count);
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        {source.question.grain === 'work' && m.home_question_work({}, options) + ' · '}
+        {m.work_rating_members({ name: population }, options)}
+        {empty && ' · ' + count} · {number.format(min)}–{number.format(max)}
+      </p>
+      {empty ? null : value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
+        <details>
+          <DisclosureSummary className="w-fit cursor-pointer py-1 text-sm tabular-nums">
+            <strong className="text-xl">
+              {number.format(value)} / {number.format(max)}
+            </strong>
+            {' · '}
+            {count}
+          </DisclosureSummary>
+          <WorkRatingDistribution
+            figure={source.figure}
+            question={source.question}
+            population={source.id}
+            locale={locale}
+          />
+        </details>
+      ) : (
+        <p className="text-sm tabular-nums">
+          {count}
+          {' · '}
+          {source.figure.freshness?.updating
+            ? m.rating_public_updating({}, options)
+            : source.figure.remaining
+              ? counts.remaining(source.figure.remaining)
+              : value === undefined
+                ? m.rating_public_insufficient({}, options)
+                : m.subject_ratings_figure_unavailable({}, options)}
+        </p>
+      )}
+    </>
   );
 }

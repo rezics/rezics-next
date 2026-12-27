@@ -1,6 +1,29 @@
 import type { MinecraftJavaPolicy, MinecraftSelection } from './index.ts';
 import type { MinecraftWorldVersionRisk } from './save-management.ts';
 
+export type MinecraftDownloadSource = 'official' | 'bmclapi';
+
+export function parseMinecraftDownloadSource(value: unknown): MinecraftDownloadSource {
+  if (value === 'official' || value === 'bmclapi') return value;
+  throw new Error('Choose official or bmclapi for Minecraft downloads.');
+}
+
+/** One attempt. Only files with a published checksum count, excluding provider metadata. */
+export function minecraftDownloadSummary(preferred: MinecraftDownloadSource) {
+  return {
+    preferred,
+    cached: 0,
+    official: 0,
+    bmclapi: 0,
+    mavenCentral: 0,
+    mirrorAttempts: 0,
+    mirrorFallbacks: 0,
+    mirrorMismatches: 0,
+  };
+}
+
+export type MinecraftDownloadSummary = ReturnType<typeof minecraftDownloadSummary>;
+
 export type MinecraftPreparationMode = 'install' | 'repair' | 'upgrade';
 export type MinecraftUpgradeMode = 'in-place' | 'copy';
 export type MinecraftInPlaceUpgradeBlocker = 'worlds' | 'newer-worlds' | 'mods' | 'modpack';
@@ -31,6 +54,7 @@ export interface MinecraftPreparation {
   mode: MinecraftPreparationMode;
   state: MinecraftPreparationState;
   phase: MinecraftPreparationPhase;
+  downloads: MinecraftDownloadSummary;
   progress?: MinecraftPreparationProgress;
   updatedAt: number;
   cancellable: boolean;

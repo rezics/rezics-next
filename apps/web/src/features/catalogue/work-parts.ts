@@ -1,5 +1,5 @@
 import { workLinkProperty } from './work-lists';
-import { episodeMembershipAdmission, seriesEpisodeEntry, seasonType } from './screen-episode-membership';
+import { episodeMembershipAdmission, seriesEpisodeEntry, seasonType } from './screen-episode-membership.ts';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
@@ -109,7 +109,10 @@ export function partStreams(release: Definitions, type: string, locale: string):
     .sort((a, b) => priority(a) - priority(b));
 }
 
-export function partSlot(stream: PartStream, statement: RelationDraft): RelationSlot | undefined {
+export function partSlot(
+  stream: Pick<PartStream, 'property' | 'slotKey'>,
+  statement: RelationDraft,
+): RelationSlot | undefined {
   const key = stream.slotKey && statement.qualifiers.find((part) => part.property.id === stream.slotKey);
   const external = statement.qualifiers.find((part) => part.property.id === 'schema:sameAs');
   const slot: RelationSlot = {

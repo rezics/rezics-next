@@ -6,33 +6,42 @@ import { storyAccountId } from './identities';
 type Bookmark = { audience: 'private' | 'public'; id: string };
 let entries: Map<string, Bookmark> | undefined;
 const notes = new WeakMap<Bookmark, string | null>();
+let statusReads: { singles: number; batches: number; writes: number; failures: number } | undefined;
+
+export function interruptFavoriteStatus() {
+  statusReads = { singles: 0, batches: 0, writes: 0, failures: 1 };
+  return statusReads;
+}
 
 let discussion: string | undefined;
+export const readingGroupTitle =
+  'Winter reading for the city book club and the riverside library’s annual exchange of translated fiction and poetry';
 const readingLists = [
   ...collections,
   ...Array.from({ length: 22 }, (_, index) => ({
     ...collections[index % 2]!,
     id: '01a17a3b-6ef3-71cc-80d0-' + String(index + 1).padStart(12, '0'),
-    title: ['Book club', 'Translation notes', 'Reading seminar'][index % 3] + ' · ' + (2026 - Math.floor(index / 3)),
+    title:
+      index === 1 || index === 20
+        ? readingGroupTitle
+        : ['Book club', 'Translation notes', 'Reading seminar'][index % 3] + ' · ' + (2026 - Math.floor(index / 3)),
   })),
 ];
 const book = { id: subject.id, family: 'subject' };
 let page = book;
 export function prepareFavoriteChoices(threadId?: string, existing = false, resource = book) {
   placements.clear();
+  statusReads = undefined;
   loseReceipt = false;
   page = resource;
   discussion = threadId;
   const current = new Map<string, Bookmark>();
-  if (existing) {
-    const entry: Bookmark = { id: crypto.randomUUID(), audience: 'public' };
-    current.set('', entry);
-    notes.set(entry, 'Compare the two translations.');
-  }
   entries = current;
+  if (existing) savePublicLinkElsewhere();
   return () => {
     if (entries === current) {
       entries = undefined;
+      statusReads = undefined;
       discussion = undefined;
     }
   };
@@ -41,6 +50,13 @@ export function prepareFavoriteChoices(threadId?: string, existing = false, reso
 export function savedDiscussionEntries(threadId: string) {
   if (discussion !== threadId || !entries) return;
   return [...entries].map(([key, copy]) => [key, { ...copy, note: notes.get(copy) ?? null }] as const);
+}
+
+export function savePublicLinkElsewhere() {
+  if (!entries || entries.has('')) throw new Error('Expected an unsaved page');
+  const entry: Bookmark = { id: crypto.randomUUID(), audience: 'public' };
+  entries.set('', entry);
+  notes.set(entry, 'Compare the two translations.');
 }
 
 export function savedAudience() {
@@ -60,10 +76,15 @@ export const routes: FakeRoute[] = [
     path: '/v1/collections',
     story: ({ request }) => {
       const query = new URL(request.url).searchParams;
+      const preview =
+        !discussion &&
+        page.family === 'subject' &&
+        query.get('ownerManagement') === 'true' &&
+        query.get('preview') === '3';
       if (
         !entries ||
         !request.headers.has('authorization') ||
-        query.has('ownerManagement') ||
+        (query.has('ownerManagement') && !preview) ||
         query.get('curatorAccountId') !== storyAccountId()
       )
         return;
@@ -71,9 +92,16 @@ export const routes: FakeRoute[] = [
       const start = query.get('cursor') === 'winter' ? 20 : 0;
       return {
         status: 200,
+        ...(preview ? { ownerManagement: 'owner', ownerAccountId: storyAccountId() } : {}),
         next: rows.length > start + 20 ? 'winter' : null,
         collections: rows.slice(start, start + 20).map((row) => ({
           ...row,
+          ...(preview
+            ? {
+                previewStatus: 'ready',
+                previewMembers: row.visibility === 'public' ? [{ target: book, subjectId: subject.id, subject }] : [],
+              }
+            : {}),
           membershipKind: 'curated',
           curatorAccountId: storyAccountId(),
           curator: { ...row.curator, id: storyAccountId() },
@@ -91,6 +119,14 @@ export const routes: FakeRoute[] = [
         id = query.get('id');
       if (!id || (discussion ? family !== 'post' && id !== discussion : id !== page.id || family !== page.family))
         return;
+      if (statusReads) {
+        if (query.has('postIds')) statusReads.batches++;
+        else statusReads.singles++;
+        if (statusReads.failures > 0) {
+          statusReads.failures--;
+          return { status: 503 };
+        }
+      }
       const rows = entries;
       return {
         status: 200,
@@ -117,6 +153,7 @@ export const routes: FakeRoute[] = [
       )
         return;
       const key = discussion && target.family === 'post' ? target.id : '';
+      if (statusReads) statusReads.writes++;
       const entry = active.get(key) ?? { id: crypto.randomUUID(), audience: 'private' as const };
       active.set(key, entry);
       return { status: 200, id: entry.id };

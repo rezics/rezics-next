@@ -40,6 +40,7 @@ import {
   BOOK_KEYWORD_PREFIX_LIMIT,
   MAX_RELATION_FACET_PROBES,
   MAX_RELATION_FACET_VALUES,
+  COLLECTION_CANDIDATE_BATCH,
   SUBJECT_CANDIDATE_BATCH,
   type BookKeywordAnchorClose,
   type BookCandidateContentClosing,
@@ -121,6 +122,8 @@ type SourceSubject = {
   selection_ready: boolean;
 };
 type RelationObservations = Map<string, SourceSubject | string | null>;
+const bookTopicProperties = ['schema:keywords', 'schema:genre'] as const;
+type BookTopicSamples = Partial<Record<(typeof bookTopicProperties)[number], number>>;
 type Prepared = {
   complete: boolean;
   deadline: number;
@@ -128,12 +131,14 @@ type Prepared = {
   rows: SelectedStatement[];
   releases: Map<string, Release | null>;
   subjects: { subject: SourceSubject; properties: string[] }[];
-  keywordSamples: ReadonlyMap<string, number>;
+  bookSamples: ReadonlyMap<string, BookTopicSamples>;
+  saturated?: true;
 };
 export type SearchSourceRelations = {
   statements: IndexedStatement[];
   overflow: string[];
   completeBookKeywords?: true;
+  completeBookGenres?: true;
 };
 type NativeRelationSnapshot = {
   tx: CommandTransaction;
@@ -160,9 +165,12 @@ type RelationCursorRow = Awaited<ReturnType<typeof readCursors.run>>[number];
 type RoutedRequests = { partition: number; requests: RelationRequest[] };
 type RoutedSelections = { partition: number; cursors: RelationCursor[] };
 type RoutedOpening = { requests: RelationRequest[]; cursorRows: RelationCursorRow[]; selections?: SelectedStatement[] };
+/** Shared with the scalar and rating projections, including the fresh keyword close. */
+export type CollectionCandidateCharge = (rows: number, payload: unknown) => boolean;
 type BookKeywordSnapshot = NativeRelationSnapshot & {
   // Every home checks its own selection. The requested tag identity is shared within this snapshot.
   keywordBases: Map<string, string | null>;
+  collection?: CollectionCandidateCharge;
   openingRows?: Map<number, RoutedOpening>;
   closingRows?: {
     cursors: Map<RelationRequest[], RelationCursorRow[]>;
@@ -180,6 +188,7 @@ function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
   return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
 }
 
+const BOOK_KEYWORD_PACKET_LIMIT = 4096;
 const selectionLimit = (count: number) => Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / count)));
 
 function rowsByHome<T extends { route: number | null }>(rows: T[]) {
@@ -195,7 +204,7 @@ function rowsByHome<T extends { route: number | null }>(rows: T[]) {
 }
 
 function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
-  const { route, subject_id, property, value, revision, book_keyword_at_end, after_slot, after_candidate } = row;
+  const { route, subject_id, property, value, revision, book_topic_at_end, after_slot, after_candidate } = row;
   if (route === null || subject_id === null || property === null || value === null || revision === null) return;
   return {
     route,
@@ -203,9 +212,9 @@ function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
     property,
     value,
     revision,
-    // Restored evidence can lie behind the retained cursor at exact Book keyword EOF.
-    after_slot: book_keyword_at_end ? ZERO : after_slot,
-    after_candidate: book_keyword_at_end ? ZERO : after_candidate,
+    // Restored evidence can lie behind the retained cursor at the end of an exact Book topic range.
+    after_slot: book_topic_at_end ? ZERO : after_slot,
+    after_candidate: book_topic_at_end ? ZERO : after_candidate,
     previous_slot: after_slot,
     previous_candidate: after_candidate,
   };
@@ -373,7 +382,8 @@ async function readBookKeywordOpeningPacket(
   const route = routeOf(keyword);
   if (
     route === null ||
-    pages.reduce((sum, { requests }) => sum + requests.length * selectionLimit(requests.length), 0) > 4096
+    pages.reduce((sum, { requests }) => sum + requests.length * selectionLimit(requests.length), 0) >
+      BOOK_KEYWORD_PACKET_LIMIT
   )
     return;
   const tag = [{ id: keyword, route }];
@@ -382,6 +392,7 @@ async function readBookKeywordOpeningPacket(
   const tagHeaders = append(relationHeadersOnSnapshot(tagOperands.length + 1), [...tagOperands, [partitionOf(route)]]);
   const identity = prepareDirectIdentitySubjectScope(keyword);
   const tagIdentity = append(identity.text, identity.values);
+  const selectionBound = phase.collection ? append('LIMIT $1::integer', [requests.length + 1]) : '';
   const {
     rows: [packet],
   } = await phase.tx.query<{
@@ -390,28 +401,31 @@ async function readBookKeywordOpeningPacket(
     tag: RelationHeaderRows;
     identity: Parameters<typeof identity.decode>[0] | null;
   }>({
-    name: 'semantic_search_book_keyword_opening_packet_v1',
+    name: phase.collection
+      ? 'semantic_search_collection_keyword_opening_v1'
+      : 'semantic_search_book_keyword_opening_packet_v1',
     text: `/* semantic:book-keyword:opening-packet */
       WITH cursors AS MATERIALIZED (${readCursors.sql.trim().replace(/;$/, '')}), homes AS MATERIALIZED (
         SELECT route / 16 AS partition_no,
           least(${MAX_RELATION_FACET_VALUES}, greatest(1, 1000 / count(*)::integer)) AS property_limit,
           jsonb_agg(jsonb_build_object('route',route,'subject_id',subject_id,'property',property,'value',value,
-            'after_slot',CASE WHEN book_keyword_at_end THEN '${ZERO}' ELSE after_slot END,
-            'after_candidate',CASE WHEN book_keyword_at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
-        FROM cursors GROUP BY route / 16 HAVING NOT bool_and(book_keyword_absent)
+            'after_slot',CASE WHEN book_topic_at_end THEN '${ZERO}' ELSE after_slot END,
+            'after_candidate',CASE WHEN book_topic_at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
+        FROM cursors GROUP BY route / 16 HAVING NOT bool_and(book_topic_absent)
       ), selected AS (
-        SELECT witness.* FROM homes prefetch CROSS JOIN LATERAL (${probeRowsForHome()}) witness
+        SELECT witness.* FROM homes prefetch CROSS JOIN LATERAL (${probeRowsForHome()}) witness ${selectionBound}
       )
       SELECT (SELECT jsonb_agg(to_jsonb(c)) FROM cursors c) AS cursors,
         coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
         (SELECT to_jsonb(tag) FROM (${tagHeaders}) tag) AS tag,
         -- Preserve the identity scope field order used by its opening and closing fingerprints.
-        CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent)
+        CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_topic_absent)
           THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
     values,
   });
   if (!packet || packet.cursors?.length !== requests.length || !packet.tag)
     throw new Error('Incomplete native Book keyword opening packet');
+  if (phase.collection && !phase.collection(packet.cursors.length + packet.selections.length + 3, packet)) return;
   if (!phase.subjects.has(keyword)) cacheRelationHeaders(phase, tag, packet.tag);
   if (packet.identity) {
     const scope = identity.decode(packet.identity);
@@ -490,6 +504,7 @@ async function readBookKeywordOpeningRows(
     );
     return;
   }
+  if (phase.collection) return;
   const cursorRowsByHome = await readRoutedRelationCursors(phase.tx, pages);
   const selectionPages: RoutedSelections[] = [];
   const opening = new Map<number, RoutedOpening>();
@@ -500,7 +515,7 @@ async function readBookKeywordOpeningRows(
     if (cursors.length !== requests.length) continue;
     // The cursor query already sought the exact active value. A home with only
     // absence rows cannot contribute to the selected seek on this snapshot.
-    const absent = cursorRows.every((row) => row.book_keyword_absent);
+    const absent = cursorRows.every((row) => row.book_topic_absent);
     opening.set(partition, { requests, cursorRows, ...(absent && { selections: [] }) });
     if (!absent) selectionPages.push({ partition, cursors });
   }
@@ -858,6 +873,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         )
           return null;
         try {
+          const qualifiers = conceptStatementQualifiers(request);
           createFilterConstruction(runtime.release).admitFilter({
             and: [
               { type: { in: [subject.type] } },
@@ -871,7 +887,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
                       ? {}
                       : { includeChildren: request.selection.includeChildren }),
                   },
-                  qualifiers: conceptStatementQualifiers(request),
+                  ...(qualifiers.length ? { qualifiers } : {}),
                 },
               },
             ],
@@ -996,9 +1012,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       JSON.stringify([nativeKey(p), p.qualifiers ?? [], p.spoilerThreshold, p.proveAbsence]);
     const wantsAbsence = (p: RelationFacetProbe) =>
       p.proveAbsence === true &&
-      p.property === 'schema:keywords' &&
+      (p.property === 'schema:keywords' || p.property === 'schema:genre') &&
       p.qualifiers === undefined &&
-      p.spoilerThreshold === undefined &&
       routeOf(p.value) !== null;
     async function selectedRows(client: CommandTransaction, cursors: RelationCursor[]): Promise<SelectedStatement[]> {
       if (!cursors.length) return [];
@@ -1127,7 +1142,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             (row) => {
               const cursor = relationCursor(row);
               if (!cursor) return [];
-              if (row.book_keyword_absent) {
+              if (row.book_topic_absent) {
                 const candidate = admitted.get(
                   nativeKey({ subject: cursor.subject_id, property: cursor.property, value: cursor.value }),
                 );
@@ -1225,7 +1240,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           const current =
             phase?.closingRows?.cursors.get(absences) ??
             (await readCursors.run(client, { partition_no: partition, requests: absences }));
-          if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
+          if (current.length !== absences.length || current.some(({ book_topic_absent }) => !book_topic_absent))
             return null;
           for (const [value, basis] of keywordBases)
             if (basis !== null && (await singletonKeywordBasis(client, value, phase)) !== basis) return null;
@@ -1256,6 +1271,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         bookKeywordCut: {
           partition,
           runtime,
+          collection: opening?.phase.collection,
           identities: [...observations.keys()].flatMap((key) =>
             key.startsWith('identity:') ? [key.slice('identity:'.length)] : [],
           ),
@@ -1371,7 +1387,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       subjects.length > BOOK_KEYWORD_HEADER_PREFETCH ||
       new Set(group.map(({ partition }) => partition)).size !== group.length ||
       requests.some(({ value }) => value !== keyword) ||
-      selections.reduce((sum, { requests, property_limit }) => sum + requests.length * property_limit, 0) > 4096
+      selections.reduce((sum, { requests, property_limit }) => sum + requests.length * property_limit, 0) >
+        BOOK_KEYWORD_PACKET_LIMIT
     )
       return;
     const { values, append } = bookKeywordParameters(requests);
@@ -1395,6 +1412,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           book_fingerprint: true,
         }),
       );
+    const collection = group[0]?.collection;
+    const selectionBound = collection ? append('LIMIT $1::integer', [subjects.length + 1]) : '';
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const tagIdentity = append(identity.text, identity.values);
     const confirmIdentity =
@@ -1419,9 +1438,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       identity: Parameters<typeof identity.decode>[0] | null;
       content_fingerprint: string | null;
     }>({
-      name: candidateContent
-        ? 'semantic_search_book_keyword_closing_packet_with_content_v1'
-        : 'semantic_search_book_keyword_closing_packet_v3',
+      name: collection
+        ? 'semantic_search_collection_keyword_closing_v1'
+        : candidateContent
+          ? 'semantic_search_book_keyword_closing_packet_with_content_v1'
+          : 'semantic_search_book_keyword_closing_packet_v3',
       text: `/* semantic:book-keyword:closing-packet */
         WITH headers AS MATERIALIZED (${headers}), owners AS MATERIALIZED (
           SELECT owner.* FROM headers CROSS JOIN LATERAL jsonb_to_recordset(headers.owners)
@@ -1441,7 +1462,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             CASE WHEN (SELECT current FROM gate) THEN ${selectionInputs} ELSE '[]'::jsonb END
           )
             AS prefetch(partition_no integer,requests jsonb,property_limit integer)
-          CROSS JOIN LATERAL (${probeRowsForHome()}) witness
+          CROSS JOIN LATERAL (${probeRowsForHome()}) witness ${selectionBound}
         )
         SELECT (SELECT to_jsonb(h) FROM headers h) AS headers,
           (SELECT current FROM gate) AS current_owners,
@@ -1453,12 +1474,24 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
               : 'NULL::text'
           } AS content_fingerprint,
           CASE WHEN (SELECT current FROM gate) AND ${readIdentity} IS NOT NULL AND
-              (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent))
+              (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_topic_absent))
             THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
       values,
     });
     if (!packet?.headers || packet.cursors.length !== (packet.current_owners ? requests.length : 0))
       throw new Error('Incomplete native Book keyword closing packet');
+    if (
+      collection &&
+      !collection(
+        packet.cursors.length +
+          packet.selections.length +
+          packet.headers.owners.length +
+          packet.headers.subjects.length +
+          1,
+        packet,
+      )
+    )
+      return { currentOwners: false };
     cacheRelationHeaders(phase, subjects, packet.headers);
     if (!packet.current_owners) return { currentOwners: false };
     content?.confirm(phase.tx, packet.content_fingerprint);
@@ -1574,10 +1607,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     runtime: NonNullable<Prepared['runtime']>,
     deadline: number,
     observedOwners: ReadonlyMap<number, RelationOwner>,
+    collection?: CollectionCandidateCharge,
   ): Promise<RetainedBookKeywordPage | undefined> {
     if (!headers.length || headers.length > MAX_RELATION_FACET_PROBES) return;
     const partitions = new Map<number, RelationFacetProbe[]>();
     const opening = { phase: bookKeywordPhase(client), runtime, needsRepair: false };
+    if (collection) opening.phase.collection = collection;
     for (const [partition, owner] of observedOwners) opening.phase.owners.set(partition, owner);
     for (const header of headers) {
       opening.phase.subjects.set(header.id, header);
@@ -1599,6 +1634,23 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       relationFacetProperty(runtime.release, property)
     )
       await readBookKeywordOpeningRows(opening.phase, headers, property, value);
+    if (collection) {
+      // Keep non-local provenance, foreign qualifiers and historical meanings on the full
+      // reader. They can require additional independent disclosure beyond this window.
+      const rows = opening.phase.openingRows;
+      if (!rows || rows.size !== partitions.size) return;
+      const selected = [...rows.values()].flatMap((page) => page.selections ?? []);
+      if (
+        selected.length > headers.length ||
+        selected.some(
+          (row) =>
+            row.release !== runtime.digest ||
+            (object(row.source) && Object.hasOwn(row.source, 'source')) ||
+            (object(row.body) && Array.isArray(row.body.qualifiers) && row.body.qualifiers.length > 0),
+        )
+      )
+        return;
+    }
     const cuts: RelationCut[] = [];
     const matches = new Map<string, boolean>();
     for (const [partition, probes] of partitions) {
@@ -1619,6 +1671,53 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       revalidateOnSnapshot: (client, anchors, activation, identityClose) =>
         withRequestDeadline(deadline, () =>
           revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors, activation, identityClose),
+        ),
+    };
+  }
+
+  /** A home owns its probe allowance. Cut the routed request between homes only,
+   * retaining every group until a single fresh closing transaction has verified them all. */
+  async function prepareCollectionKeyword(
+    client: PoolClient,
+    headers: readonly SourceSubject[],
+    value: string,
+    runtime: NonNullable<Prepared['runtime']>,
+    deadline: number,
+    owners: ReadonlyMap<number, RelationOwner>,
+    charge: CollectionCandidateCharge,
+  ): Promise<RetainedBookKeywordPage | undefined> {
+    if (!headers.length || headers.length > COLLECTION_CANDIDATE_BATCH) return;
+    const groups: SourceSubject[][] = [];
+    let reserved = 0;
+    for (const home of Map.groupBy(headers, ({ route }) => partitionOf(route)).values()) {
+      const cost = home.length * selectionLimit(home.length);
+      if (!groups.length || reserved + cost > BOOK_KEYWORD_PACKET_LIMIT) {
+        groups.push([]);
+        reserved = 0;
+      }
+      groups.at(-1)!.push(...home);
+      reserved += cost;
+    }
+    const matches = new Map<string, RelationFacetMatch>();
+    const closes: NonNullable<RetainedBookKeywordPage['revalidateOnSnapshot']>[] = [];
+    for (const group of groups) {
+      const page = await prepareBookKeywordOnIdentitySnapshot(client, group, value, runtime, deadline, owners, charge);
+      if (!page?.revalidateOnSnapshot) return;
+      for (const [index, row] of group.entries()) matches.set(row.id, page.matches[index]!);
+      closes.push(page.revalidateOnSnapshot);
+    }
+    return {
+      matches: headers.map(({ id }) => matches.get(id)!),
+      revalidate: () =>
+        withReadTransaction(
+          pool,
+          async (tx) => {
+            const active = await activeRelease(tx);
+            if (!active || active.digest !== runtime.digest || active.head !== runtime.head) return false;
+            for (const close of closes) if (!(await close(tx, undefined, active))) return false;
+            return true;
+          },
+          deadline,
         ),
     };
   }
@@ -1763,10 +1862,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       partition: number | null,
       noActiveStatements: boolean,
       original?: { runtime: NonNullable<Prepared['runtime']>; selected: SelectedStatement[] },
+      indexing = false,
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = original?.runtime ?? (await activeRelease(client));
-      const keywordSamples = new Map<string, number>();
+      const bookSamples = new Map<string, BookTopicSamples>();
       const prepared: Prepared = {
         complete: true,
         deadline,
@@ -1774,7 +1874,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         rows: [],
         releases: new Map(releases),
         subjects: [],
-        keywordSamples,
+        bookSamples,
       };
       const requests: { route: number; subject_id: string; properties: string[] }[] = [];
       let remaining = 1000;
@@ -1785,21 +1885,22 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           : [];
         prepared.subjects.push({ subject, properties });
         if (!routeKey || !subject.selection_ready || subject.visibility !== 'visible' || subject.redirect) continue;
-        const bookKeywords =
-          subject.type === 'schema:Book' &&
-          subject.current_revision !== null &&
-          release?.properties['schema:keywords']?.datatype === 'wikibase-item';
-        if (noActiveStatements) {
-          if (bookKeywords && properties.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
-          continue;
+        // A cohort has one original per home. Only admitted properties can
+        // witness completeness. A proved empty active set covers every facet.
+        const admitted = noActiveStatements ? properties : properties.slice(0, partition === null ? 1000 : remaining);
+        if (subject.type === 'schema:Book' && subject.current_revision !== null) {
+          const sample: BookTopicSamples = {};
+          for (const property of bookTopicProperties)
+            if (admitted.includes(property) && release?.properties[property]?.datatype === 'wikibase-item')
+              sample[property] = 0;
+          if (Object.keys(sample).length) bookSamples.set(subject.id, sample);
         }
-        // A cohort has one original per home. Admit the actual selected keys
-        // under each home's limits even when the release names many facets.
-        const admitted = properties.slice(0, partition === null ? 1000 : remaining);
+        if (noActiveStatements) continue;
+        if (indexing && subjects.length > 1 && admitted.length < properties.length)
+          return { ...prepared, saturated: true };
         if (!admitted.length) continue;
         if (partition !== null) remaining -= admitted.length;
         requests.push({ route: subject.route, subject_id: subject.id, properties: admitted });
-        if (bookKeywords && admitted.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
       }
       if (requests.length) {
         const inputLimit = partition === null ? subjects.length * 1000 : 1000;
@@ -1837,17 +1938,21 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           for (const row of prepared.rows) {
             const count = (counts.get(row.subject_id) ?? 0) + 1;
             counts.set(row.subject_id, count);
-            if (count >= 1000) keywordSamples.delete(row.subject_id);
+            if (count >= 1000) bookSamples.delete(row.subject_id);
           }
-        } else if (prepared.rows.length >= inputLimit) keywordSamples.clear();
+        } else if (prepared.rows.length >= inputLimit) {
+          if (indexing && subjects.length > 1) return { ...prepared, saturated: true };
+          bookSamples.clear();
+        }
         for (const row of prepared.rows) {
           if (!prepared.releases.has(row.release))
             prepared.releases.set(row.release, await readRelease(client, row.release));
-          if (row.property !== 'schema:keywords') continue;
-          const count = keywordSamples.get(row.subject_id);
-          if (count === undefined) continue;
-          if (count + 1 < MAX_RELATION_FACET_VALUES) keywordSamples.set(row.subject_id, count + 1);
-          else keywordSamples.delete(row.subject_id);
+          if (row.property !== 'schema:keywords' && row.property !== 'schema:genre') continue;
+          const sample = bookSamples.get(row.subject_id);
+          const count = sample?.[row.property];
+          if (!sample || count === undefined) continue;
+          if (count + 1 < MAX_RELATION_FACET_VALUES) sample[row.property] = count + 1;
+          else delete sample[row.property];
         }
       }
       return prepared;
@@ -1871,20 +1976,25 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             isUncertainSettledQueryError: () => true,
           },
         );
-      if (!prepared.complete || (!prepared.rows.length && !prepared.keywordSamples.size)) return results;
+      if (!prepared.complete || (!prepared.rows.length && !prepared.bookSamples.size)) return results;
       const expected = new Map(prepared.subjects.map(({ subject }) => [subject.id, subject]));
       const disclosedStatements = prepared.rows.length
         ? await disclosed(prepared.rows, prepared.releases, expected, prepared.runtime)
         : [];
       if (!(await runtimeIsCurrent(prepared.runtime))) return results;
       for (const { subject, statement } of disclosedStatements) results.get(subject)!.statements.push(statement);
-      for (const [subject, rawCount] of prepared.keywordSamples) {
+      for (const [subject, sample] of prepared.bookSamples) {
         const result = results.get(subject);
         if (!result) continue;
-        const disclosed = result.statements.filter(
-          ({ property, value }) => property === 'schema:keywords' && routeOf(value) !== null,
-        );
-        if (disclosed.length === rawCount) result.completeBookKeywords = true;
+        // A hidden, omitted or malformed target withholds only its own marker.
+        for (const property of bookTopicProperties) {
+          const rawCount = sample[property];
+          if (rawCount === undefined) continue;
+          const values = result.statements.filter((row) => row.property === property && routeOf(row.value) !== null);
+          if (values.length !== rawCount) continue;
+          if (property === 'schema:keywords') result.completeBookKeywords = true;
+          else result.completeBookGenres = true;
+        }
       }
       return results;
     },
@@ -2263,6 +2373,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           };
         const byPartition = new Map<number, typeof page.rows>();
         for (const row of page.rows) {
+          if (row.eligibility === 'irrelevant') continue;
+          if (row.eligibility === 'preparing') return { status: 'preparing' as const };
+          if (row.eligibility !== 'candidate') return { status: 'unavailable' as const };
           const childRoute = routeOf(row.child);
           if (childRoute === null) return { status: 'rejected' as const };
           const partition = partitionOf(childRoute);
@@ -2305,5 +2418,5 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   }
 
   if (routeKey) nativeBookKeywordReaders.set(source.prepareBookKeywords, { pool, routeKey });
-  return { ...source, conceptBrowse, prepareBookKeywordOnIdentitySnapshot };
+  return { ...source, conceptBrowse, prepareBookKeywordOnIdentitySnapshot, prepareCollectionKeyword };
 }

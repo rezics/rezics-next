@@ -6,9 +6,9 @@ import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import { identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { home, release } from './support/identity-epoch.ts';
 import { createIdentityMappingFixture } from './support/identity-epoch-mapping.ts';

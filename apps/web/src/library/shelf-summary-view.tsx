@@ -54,8 +54,10 @@ export function ShelfSummaryCount({
   const { shown, total } = page.summary.tabs[bucket];
   const number = new Intl.NumberFormat(locale);
   return (
-    <span className="ml-2 text-base font-normal text-muted-foreground">
-      {m.library_summary_count({ shown: number.format(shown), total: number.format(total) })}
+    <span className="ms-2 text-sm font-normal text-muted-foreground max-[23rem]:ms-1 max-[23rem]:text-xs">
+      {shown === total
+        ? number.format(total)
+        : m.library_summary_count({ shown: number.format(shown), total: number.format(total) })}
     </span>
   );
 }
@@ -65,20 +67,22 @@ export function ShelfStateFilter({
   locale,
   view,
   stateLabel,
+  filterLabels,
   interactive = false,
 }: {
   summary?: ShelfSummaryPresentation | undefined;
   locale: string;
   view: ShelfPresentationIntent;
   stateLabel?: string | undefined;
+  filterLabels?: Record<string, string> | undefined;
   interactive?: boolean;
 }) {
   const labels = {
-    in_progress: m.library_state_in_progress(),
-    planned: m.library_state_planned(),
-    completed: m.library_state_completed(),
-    paused: m.library_state_paused(),
-    dropped: m.library_state_dropped(),
+    in_progress: filterLabels?.in_progress ?? m.library_state_in_progress(),
+    planned: filterLabels?.planned ?? m.library_state_planned(),
+    completed: filterLabels?.completed ?? m.library_state_completed(),
+    paused: filterLabels?.paused ?? m.library_state_paused(),
+    dropped: filterLabels?.dropped ?? m.library_state_dropped(),
   };
   const states = Object.keys(labels) as (keyof typeof labels)[];
   const selected = states.find((state) => state === view.state);
@@ -107,7 +111,9 @@ export function ShelfStateFilter({
             <span className="min-w-0 flex-1 wrap-anywhere">{state ? labels[state] : m.library_state_all()}</span>
             {counts ? (
               <span className="text-xs text-muted-foreground tabular-nums">
-                {m.library_summary_count({ shown: number.format(counts.shown), total: number.format(counts.total) })}
+                {counts.shown === counts.total
+                  ? number.format(counts.total)
+                  : m.library_summary_count({ shown: number.format(counts.shown), total: number.format(counts.total) })}
               </span>
             ) : null}
             {active ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
@@ -118,8 +124,8 @@ export function ShelfStateFilter({
   );
   const label = (
     <>
-      <span className="text-muted-foreground">{m.library_shelf_address_state()}</span>
-      <span className="min-w-0 wrap-anywhere">{current}</span>
+      <span className={view.state ? 'sr-only' : undefined}>{m.library_shelf_address_state()}</span>
+      <span className={view.state ? 'min-w-0 wrap-anywhere' : 'max-md:sr-only'}>{current}</span>
     </>
   );
   if (!interactive) {
@@ -136,7 +142,13 @@ export function ShelfStateFilter({
       closeOnNavigation
       content={options}
       trigger={
-        <Button type="button" data-shelf-state-filter variant="outline" className="ui-control">
+        <Button
+          type="button"
+          data-shelf-state-filter
+          variant="ghost"
+          size="sm"
+          className="ui-control-sm min-w-0 max-w-full gap-1 px-1.5 whitespace-normal max-[23rem]:gap-px max-[23rem]:px-1 max-[23rem]:text-[13px]"
+        >
           {label}
           <ChevronDownIcon aria-hidden="true" />
         </Button>
@@ -188,7 +200,19 @@ export function ShelfSummaryFirstUseLinks({ locale, showGuidance = true }: { loc
   const messageLocale = locales.find((supported) => supported === locale) ?? getLocale();
   return (
     <div className="max-w-md space-y-4">
-      {showGuidance ? <p>{m.library_summary_first_use_guidance({}, { locale: messageLocale })}</p> : null}
+      {showGuidance ? (
+        <>
+          <p className="group-has-[[data-shelf-resume]>section]/library:hidden">
+            {m.library_summary_first_use_guidance({}, { locale: messageLocale })}
+          </p>
+          <p
+            role="status"
+            className="hidden text-start text-sm text-muted-foreground group-has-[[data-shelf-resume]>section]/library:block"
+          >
+            {m.library_shelf_no_entries({}, { locale: messageLocale })}
+          </p>
+        </>
+      ) : null}
       <div className="flex flex-wrap justify-center gap-2">
         <a className={buttonVariants({ className: 'ui-control' })} href={`/${locale}/catalogue`}>
           {m.library_browse({}, { locale: messageLocale })}

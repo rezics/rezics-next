@@ -44,22 +44,35 @@ export function beginPostArrival(view: Window, post: string, history?: AnyRouter
       document.getElementById(fragment) === target &&
       !target.closest('[inert], [hidden], [aria-hidden="true"]');
     const active = document.activeElement;
-    if (!current() || (active && active !== target && active !== document.body && active !== document.documentElement))
+    // A route retry can focus the shell's main landmark before this post is admitted.
+    if (
+      !current() ||
+      (active &&
+        active !== target &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        active !== target.closest('main#main-content'))
+    )
       return release();
     target.scrollIntoView({ block: 'start', behavior: 'instant' });
     target.focus({ preventScroll: true });
 
-    // Check once after painting and once after a later native restore. Never
-    // move focus a second time or chase a reader who has scrolled away.
+    // The subject header can finish laying out a frame after the post receives focus.
+    // Keep a partially displaced last reply above the composer. Do not take focus again.
+    const placedTop = target.getBoundingClientRect().top;
+    let painted = false;
     function verify() {
       if (signal.aborted || frame !== undefined) return;
       frame = view.requestAnimationFrame(() => {
         frame = undefined;
         if (!current() || document.activeElement !== target) return release();
         const rect = target.getBoundingClientRect();
-        if (rect.height && (rect.bottom <= 0 || rect.top >= view.innerHeight))
+        if (rect.height && (rect.bottom <= 0 || rect.top >= view.innerHeight || rect.top > placedTop + 1))
           target.scrollIntoView({ block: 'start', behavior: 'instant' });
-        if (document.readyState === 'complete') release();
+        if (!painted) {
+          painted = true;
+          verify();
+        } else if (document.readyState === 'complete') release();
       });
     }
     if (document.readyState !== 'complete') view.addEventListener('pageshow', verify, { once: true, signal });

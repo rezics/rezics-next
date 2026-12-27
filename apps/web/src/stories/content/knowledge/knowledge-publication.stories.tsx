@@ -1,3 +1,4 @@
+import { editionAnalysis } from './edition-analysis';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useMemo, useState } from 'react';
@@ -46,7 +47,14 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   revise: 'available',
   publication: 'available',
 };
-type Scenario = 'Review' | 'PublishedWithNewDraft' | 'Conflict' | 'Uncertain' | 'Withdrawn' | 'InterruptedWithdrawal';
+type Scenario =
+  | 'Credit'
+  | 'Review'
+  | 'PublishedWithNewDraft'
+  | 'Conflict'
+  | 'Uncertain'
+  | 'Withdrawn'
+  | 'InterruptedWithdrawal';
 
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
   let interrupted: Parameters<KnowledgePrivateOperations['selectPublication']>[0] | undefined;
@@ -68,6 +76,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       ].join('\n\n'),
     ),
   };
+  if (scenario === 'Credit') head = { ...head, ...editionAnalysis() };
   return {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential' }),
     read: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential', head }),
@@ -83,9 +92,9 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
           licence: head.licence,
           subjectIds: head.subjectIds,
           body: head.body,
-          references: [],
+          references: head.references ?? [],
           sourceSha256: 'a'.repeat(64),
-          subjectId: prince.subject.id,
+          subjectId: head.subjectIds[0]!,
         },
       },
     }),
@@ -188,6 +197,8 @@ async function review(canvasElement: HTMLElement) {
   return canvas;
 }
 
+export const ReviewEditionCredit: Story = { args: { scenario: 'Credit' } };
+
 export const Review: Story = {
   args: { scenario: 'Review' },
   play: async ({ canvasElement }) => {
@@ -199,7 +210,8 @@ export const Review: Story = {
     await userEvent.click(visit.getByRole('button', { name: m.knowledge_history_heading() }));
     const history = visit.getByRole('region', { name: m.knowledge_history_heading() });
     await expect(history).toHaveFocus();
-    await expect(within(history).getByRole('button', { name: m.knowledge_history_open() })).toBeDisabled();
+    await expect(within(history).getByText(m.knowledge_history_unavailable())).toBeVisible();
+    await expect(within(history).queryByRole('button', { name: m.knowledge_history_open() })).toBeNull();
     await expect(visit.getByRole('button', { name: m.knowledge_publication_review() })).not.toBeVisible();
     await userEvent.click(visit.getByRole('button', { name: m.rwkbactions_return() }));
     await expect(title).toHaveFocus();

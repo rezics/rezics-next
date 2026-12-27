@@ -6,14 +6,24 @@ import { m } from './paraglide/messages.js';
 import { ConnectedPermissions } from './connected-permissions';
 import { PermissionLimits } from './permission-view';
 
-export function ConsentPermissions({ heading, scopes, id }: { heading: string; scopes: string[]; id?: string }) {
+export function ConsentPermissions({
+  heading,
+  scopes,
+  id,
+  granted = false,
+}: {
+  heading: string;
+  scopes: string[];
+  id?: string;
+  granted?: boolean;
+}) {
   if (!scopes.length) return null;
   return (
     <section className="grid gap-2 border-t pt-3">
       <h3 id={id} tabIndex={id ? -1 : undefined} className="font-semibold">
         {heading}
       </h3>
-      <ConnectedPermissions scopes={scopes} label={heading} />
+      <ConnectedPermissions granted={granted} scopes={scopes} label={heading} />
     </section>
   );
 }
@@ -34,10 +44,12 @@ export function ConsentReviewGroups({ consent }: { consent: Consent }) {
       {!requested.size ? <p>{m.auth_consent_empty()}</p> : null}
       <ConsentPermissions id={newAccess} heading={m.auth_consent_new()} scopes={added} />
       <ConsentPermissions
+        granted
         heading={m.auth_consent_already_granted()}
         scopes={consent.requested.filter((id) => granted.has(id))}
       />
       <ConsentPermissions
+        granted
         heading={m.auth_consent_retained()}
         scopes={consent.granted.filter((id) => !requested.has(id))}
       />
@@ -51,14 +63,10 @@ export function ConsentReviewGroups({ consent }: { consent: Consent }) {
           <PermissionAccount
             account={{ email: consent.acting_account.email, accountId: consent.acting_account.account_id }}
           />
-          {consent.display_name?.trim() ? (
-            <p className="font-semibold">
-              <bdi>{consent.display_name}</bdi>
-            </p>
-          ) : null}
-          <p>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <bdi className="font-semibold">{consent.display_name?.trim() || m.auth_inventory_unnamed()}</bdi>
             <ClientIdentifier id={consent.client_id} />
-          </p>
+          </div>
           {added.length > 0 ? (
             <a
               className="w-fit py-2 font-semibold underline underline-offset-4"

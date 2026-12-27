@@ -1,6 +1,7 @@
 # Keep a project’s asset selection and review updates
 
-Use [the local project command](../../examples/assets/project.ts) or import `@rezics/distribution/project`.
+For one Catalogue package, [save and compare snapshots in Web](../../docs/products/creation/distribution.md#keep-a-project-record).
+For other selections, use [the local project command](../../examples/assets/project.ts) or import `@rezics/distribution/project`.
 A project records a Catalogue selection, selected test shop orders and optional local files. Keep it under the
 same access controls as the buyer’s history. No command signs in, downloads or installs anything.
 
@@ -68,6 +69,8 @@ same bytes. Alternatively, pass `--library "$INDEX"` to audit against the latest
 Refresh sources first. Paths come only from the supplied evidence. A missing encoding may be an unused alternative.
 The project tool never opens a path mentioned in a document.
 
+For one Catalogue package, [review credits in Web](../../docs/products/creation/distribution.md#review-credits-for-one-snapshot)
+and keep the downloaded JSON sheet with its exact snapshot. Web and the command use the same format.
 For a credit draft, review each title and license first. Enter the exact required credit in a
 separate JSON file. Use the audit’s `project` digest and `ref` values such as `order:<order-id>` or
 `subject:<subject-id>`. This example shows placeholders.
@@ -83,6 +86,17 @@ separate JSON file. Use the audit’s `project` digest and `ref` values such as 
 bun --no-env-file examples/assets/project.ts credits --project .temp/orders-v1.json \
   --notices .temp/credits.json --output .temp/CREDITS.txt
 ```
+
+Hosts can use `readProjectCreditSheet(project, input)` to read a subset of unique, known
+references and their exact lines. A line must be nonblank, single-line text of at most 2,048
+UTF-16 units. The project fingerprint binds the selection. Anyone with the sheet can edit its
+wording, so review each line again before including it. Catalogue drafts list all recorded
+Subjects, including those without a line. Review external requirements separately.
+
+Web supplies `projectCredits` with a title, warning and reminders for missing terms or
+credit lines in the interface language. Source labels, license names, links and reviewed
+lines retain their exact text. The command uses the default English prompts. The separate
+JSON sheet has the same format in every language.
 
 The draft omits refunded purchases and flags missing attribution or uncertain delivery. A supplied
 line satisfies only the missing-line check. Verify the wording before publishing. The same `--notices` file can

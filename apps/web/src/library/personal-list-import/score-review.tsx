@@ -43,6 +43,7 @@ function sourceText(row: VndbRow): string {
 }
 
 function noticeText(notice: VndbScoreNotice): string {
+  if (notice.reason === 'native-score-basis-changed') return m.library_vndb_score_review_notice_basis();
   if (notice.reason === 'native-current-vote-changed') return m.library_vndb_score_review_notice_changed();
   if (notice.reason === 'native-current-vote-unavailable') return m.library_vndb_score_review_notice_vote();
   return m.library_vndb_score_review_notice_question();
@@ -106,6 +107,14 @@ export function VndbScoreReview({
     setReplace(false);
   }, [row.ordinal, targetId, question?.id, question?.revision, native.currentVote]);
 
+  function selectChoice(next: 'vote' | 'clear') {
+    if (next === choice) return;
+    setChoice(next);
+    setUnits('');
+    setConsent(false);
+    setReplace(false);
+  }
+
   function review() {
     if (!canReview || !question || !targetId) return;
     const selection = choice === 'vote' ? { kind: 'vote' as const, units: Number(units) } : { kind: 'clear' as const };
@@ -158,8 +167,6 @@ export function VndbScoreReview({
           </p>
           <p className="h-auto break-words text-muted-foreground">
             {m.library_vndb_score_question_basis({
-              id: question.id,
-              revision: question.revision,
               grain: question.grain,
               min: question.scale.min,
               max: question.scale.max,
@@ -220,12 +227,7 @@ export function VndbScoreReview({
                 type="button"
                 variant={choice === 'vote' ? 'default' : 'outline'}
                 aria-pressed={choice === 'vote'}
-                onClick={() => {
-                  setChoice('vote');
-                  setUnits('');
-                  setConsent(false);
-                  setReplace(false);
-                }}
+                onClick={() => selectChoice('vote')}
               >
                 {m.library_vndb_score_use_candidate()}
               </ImportAction>
@@ -235,12 +237,7 @@ export function VndbScoreReview({
                 type="button"
                 variant={choice === 'clear' ? 'default' : 'outline'}
                 aria-pressed={choice === 'clear'}
-                onClick={() => {
-                  setChoice('clear');
-                  setUnits('');
-                  setConsent(false);
-                  setReplace(false);
-                }}
+                onClick={() => selectChoice('clear')}
               >
                 {m.library_vndb_score_clear()}
               </ImportAction>
@@ -255,6 +252,7 @@ export function VndbScoreReview({
                 items={scoreUnitsOptions}
                 value={units || null}
                 onValueChange={(value) => {
+                  if ((value ?? '') === units) return;
                   setUnits(value ?? '');
                   setConsent(false);
                 }}

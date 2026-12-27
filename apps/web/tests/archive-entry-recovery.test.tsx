@@ -30,7 +30,8 @@ test('Library offers a distinct signed-in archive recovery destination beside ex
     const operation = libraryNavigation.find((item) => item.href === `/library/${href}`)?.operation;
     expect(operation).toBeDefined();
     expect(operationIsAdmitted(operation!, ['personal_library'])).toBe(false);
-    expect(operationIsAdmitted(operation!, ['personal_library', 'library_portability'])).toBe(true);
+    expect(operationIsAdmitted(operation!, ['personal_library', 'library_portability'])).toBe(false);
+    expect(operationIsAdmitted(operation!, [operation!])).toBe(true);
   }
   expect(libraryNavigation.some((item) => item.href === '/library/recover-progress')).toBe(true);
 });

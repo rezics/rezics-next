@@ -59,10 +59,7 @@ const FULL_ARGV_COMMANDS = new Set<ImportCliSubcommand>(['backup', 'validate-sna
 
 export type ImportCliSourceKind = SourceId;
 
-export type ImportCliObserver = {
-  /** @deprecated Account-key reads are also reported here for older boundary observers. */
-  onTokenRead?(path: string, bytes: number): void;
-  onAccountKey?: CredentialsObserver['onAccountKey'];
+export type ImportCliObserver = CredentialsObserver & {
   onDatabaseOpen?(path: string): void;
   beforeRetentionPage?(input: { generation: string; phase: string }): void;
   onInputPass?(kind: 'dump' | 'vndb-entries'): void;
@@ -127,6 +124,8 @@ export type ImportCliConfig = {
   auth: string;
   sourceAlias?: string;
   acquisitionMode: 'complete' | 'selected';
+  refreshWordCount?: string;
+  maintenance?: 'start' | 'update' | 'stop';
   bangumiGameGenreBindings?: string;
   bangumiPersonCareerBindings?: string;
   disappearanceThreshold?: number;
@@ -171,6 +170,8 @@ export function importCliUsage(): string {
     'Usage: rezics-import --source <bangumi|vndb|openlibrary|wikidata> --dump <path|-> --state <sqlite-path>',
     '       --api <https-origin> --account-key <path> --account <uuid> --client <client-id> --auth <https-origin>',
     '       [--source-alias <name>] [--acquisition-mode <complete|selected>] [--disappearance-threshold <0..1>] [--progress <human|jsonl>]',
+    '       [--refresh-word-count <QID>]  One Wikidata item for a bound Book. Propose only its changed P6570.',
+    '       [--maintenance start|update|stop]  Explicit word-count maintenance. Omit --dump for stop.',
     '       [--bangumi-game-genre-bindings-file <finite-json-path>]',
     '       [--bangumi-person-career-bindings-file <finite-json-path>]',
     '       [--compression none|gzip|zstd] [--decode-budget <bytes>] [--zstd-executable <absolute-path>]',
@@ -269,6 +270,8 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
     '--auth',
     '--source-alias',
     '--acquisition-mode',
+    '--refresh-word-count',
+    '--maintenance',
     '--bangumi-game-genre-bindings-file',
     '--bangumi-person-career-bindings-file',
     '--disappearance-threshold',
@@ -315,11 +318,20 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
   const client = values.get('--client');
   const auth = values.get('--auth');
   const acquisitionMode = values.get('--acquisition-mode');
+  const maintenance = values.get('--maintenance');
+  if (
+    maintenance !== undefined &&
+    (!values.has('--refresh-word-count') ||
+      (maintenance !== 'start' && maintenance !== 'update' && maintenance !== 'stop'))
+  )
+    throw new ImportCliInputFailure();
   if (
     !source ||
     !VALID_SOURCE.test(source) ||
     (dump !== undefined && dumpSet !== undefined) ||
-    (dump === undefined && dumpSet === undefined) ||
+    (maintenance === 'stop'
+      ? dump !== undefined || dumpSet !== undefined || values.has('--compression')
+      : dump === undefined && dumpSet === undefined) ||
     !state ||
     !api ||
     !accountKey ||
@@ -351,6 +363,16 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
   const resumeAcquisition = flags.has('--resume-acquisition');
   const modeCount = [checkpointStaging, resumeStaging, checkpointAcquisition, resumeAcquisition].filter(Boolean).length;
   if (modeCount > 1) throw new ImportCliInputFailure();
+  const refreshWordCount = values.get('--refresh-word-count');
+  if (
+    refreshWordCount !== undefined &&
+    (source !== 'wikidata' ||
+      !/^Q[1-9][0-9]{0,15}(?![\s\S])/.test(refreshWordCount) ||
+      modeCount !== 0 ||
+      acquisitionMode === 'complete' ||
+      values.has('--disappearance-threshold'))
+  )
+    throw new ImportCliInputFailure();
   const generation = values.get('--generation');
   const acquisition = values.get('--acquisition');
   if (resumeStaging) {
@@ -373,7 +395,9 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
     account,
     client,
     auth,
-    acquisitionMode: (acquisitionMode as 'complete' | 'selected' | undefined) ?? 'complete',
+    acquisitionMode: refreshWordCount || acquisitionMode === 'selected' ? 'selected' : 'complete',
+    ...(refreshWordCount ? { refreshWordCount } : {}),
+    ...(maintenance ? { maintenance } : {}),
     compression: 'none',
     mode: resumeStaging
       ? 'resume-staging'

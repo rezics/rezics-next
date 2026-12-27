@@ -1,3 +1,5 @@
+import { factCitation } from '../../knowledge/fact-citation';
+import { useSubjectNoteAction } from '../../knowledge/note-action';
 import { useEffect, useMemo, useState } from 'react';
 import { csrfHeaders } from '../../threads/composer';
 import { validatePageRealm } from '../../features/pages/view-cursor';
@@ -8,6 +10,8 @@ import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/reac
 import { loadSubjectSources, readCurrentSubjectSources } from '../../features/catalogue/subject-sources-actions';
 import { SubjectSourcesPage } from '../../features/catalogue/subject-sources-page';
 import { useSourcesRetry } from '../../features/catalogue/subject-sources-retry';
+import { RealmReadingMissing } from '../../features/pages/realm-reading-unavailable';
+import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';
 import type { SourcesResult } from '../../features/catalogue/subject-sources';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -48,7 +52,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/sources')({
   },
   loaderDeps: ({ search }) => ({ realm: search.realm, via: search.via }),
   loader: async ({ params, location, deps }) => {
-    if (deps.via && new TextEncoder().encode(location.href).byteLength > SUMMARY_VISIT_ADDRESS_BYTE_CAP)
+    // A shelf window belongs to navigation only. Never treat its opaque cursor as an exact synopsis operand.
+    const shelf = subjectShelfReturn(deps.via, getLocale(), params.id, deps.realm);
+    if (isShelfRow(deps.via) && !shelf) throw notFound();
+    if (!shelf && deps.via && new TextEncoder().encode(location.href).byteLength > SUMMARY_VISIT_ADDRESS_BYTE_CAP)
       throw new Error('Invalid synopsis visit');
     const reader = await subjectRequestReader({ data: { realm: deps.realm } });
     const result = await loadSubjectSources({
@@ -56,7 +63,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/sources')({
         id: params.id,
         locale: getLocale(),
         ...(deps.realm ? { realm: deps.realm } : {}),
-        ...(deps.via ? { via: deps.via } : {}),
+        ...(deps.via && !shelf ? { via: deps.via } : {}),
         reader,
       },
     });
@@ -78,6 +85,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/sources')({
   }),
   pendingComponent: () => <SourcesPresentation result={{ kind: 'loading' }} />,
   errorComponent: SourcesError,
+  notFoundComponent: RealmReadingMissing,
   component: SourcesRoute,
 });
 
@@ -105,7 +113,9 @@ function SourcesRoute() {
                   id: result.page.id,
                   locale: original.locale,
                   expectedReader: session.subject,
-                  ...(original.via ? { via: original.via } : {}),
+                  ...(original.via && !subjectShelfReturn(original.via, original.locale, result.page.id)
+                    ? { via: original.via }
+                    : {}),
                 },
                 headers: csrfHeaders(),
               }).catch((): SourcesResult => ({ kind: 'unavailable' }))
@@ -127,11 +137,28 @@ function SourcesRoute() {
       live = false;
     };
   }, [result, scope, realm, ownsRequest, request, original]);
+  // A member's refreshed read may include facts absent from the anonymous reading.
+  const publicFacts = useMemo(
+    () =>
+      new Set(
+        result.kind === 'ready' && !realm
+          ? result.page.fields.flatMap((field) =>
+              field.facts.flatMap((fact) => (fact.selection ? [factCitation(fact.selection)] : [])),
+            )
+          : [],
+      ),
+    [result, realm],
+  );
+  const noteAction = useSubjectNoteAction(locale);
   const selected =
     current?.scope === scope && current.source === result ? current.result : { kind: 'loading' as const };
   return (
     <SourcesPresentation
       result={currentReader && ownsRequest ? selected : { kind: 'loading' }}
+      citeFact={(target) => {
+        const citation = factCitation(target);
+        return publicFacts.has(citation) ? noteAction(target.subjectId, citation) : null;
+      }}
       reader={reader}
       {...(via ? { returnTo: via } : {})}
     />
@@ -145,11 +172,13 @@ function SourcesError({ reset }: { reset: () => void }) {
 
 function SourcesPresentation({
   result,
+  citeFact,
   reader = null,
   reset,
   returnTo,
 }: {
   result: SourcesResult | { kind: 'loading' };
+  citeFact?: React.ComponentProps<typeof SubjectSourcesPage>['citeFact'];
   reader?: string | null;
   reset?: () => void;
   returnTo?: string;
@@ -203,6 +232,7 @@ function SourcesPresentation({
     <SubjectSourcesPage
       result={result}
       routeFragment={fragment}
+      {...(citeFact ? { citeFact } : {})}
       locale={locale}
       {...(returnTo ? { returnTo } : {})}
       {...(observation ? { observation } : {})}

@@ -509,13 +509,36 @@ test('route targets resolve route templates and malformed targets are field erro
 });
 
 test('the kernel contract documents the page read', () => {
-  const operation = openApiDocument(kernel).paths['/v1/pages:read']!.post!;
+  const { paths } = openApiDocument(kernel);
+  const operation = paths['/v1/pages:read']!.post!;
+  const schema = (name: string) => paths[name]!.post!.requestBody!.content!['application/json']!.schema;
+  expect(schema('/v1/pages:read')).toMatchObject({
+    additionalProperties: false,
+    required: ['target'],
+    properties: {
+      target: {
+        anyOf: ['subject', 'route', 'account'].map((key) => ({ required: [key], additionalProperties: false })),
+      },
+    },
+  });
+  expect(schema('/v1/pages:previewDraft')).toMatchObject({ required: ['target', 'profile'] });
   expect(operation).toMatchObject({
     operationId: 'pages.read',
     'x-action': 'presentation:read',
     security: [{ bearerAuth: [] }, {}],
   });
-  expect(Object.keys(operation.responses!).sort()).toEqual(['200', '202', '308', '400', '401', '403', '404', '503']);
+  expect(Object.keys(operation.responses!).sort()).toEqual([
+    '200',
+    '202',
+    '308',
+    '400',
+    '401',
+    '403',
+    '404',
+    '413',
+    '500',
+    '503',
+  ]);
 });
 
 test('native subject redirect, credentials and aggregate observations retain standalone authority', async () => {

@@ -1,3 +1,4 @@
+import { BookmarkPassage, usePassageDraft } from './passage-bookmark-draft';
 import { PassageBookmarkRow } from './passage-bookmark-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Bookmark } from 'lucide-react';
@@ -70,9 +71,9 @@ export function AccountPassageBookmarks({
   transport?: PassageBookmarkTransport;
 }) {
   const [observation, setObservation] = useState<Ready | null>(null);
-  const [passage, setPassage] = useState('');
-  const [savedName, setSavedName] = useState('');
-  const [name, setName] = useState('');
+  const draft = usePassageDraft(position);
+  const { name, setName, reset } = draft;
+  const [savedId, setSavedId] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryIntent, setRetryIntent] = useState<Intent | null>(null);
   const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | 'missing' | 'unconfirmed' | null>(
@@ -85,11 +86,10 @@ export function AccountPassageBookmarks({
   const controls = useRef<HTMLDetailsElement>(null);
 
   useLayoutEffect(() => {
-    setPassage('');
-    setSavedName('');
+    reset();
+    setSavedId('');
     active.current = true;
     setObservation(null);
-    setName('');
     setBusy(false);
     setRetryIntent(null);
     setFeedback(null);
@@ -99,22 +99,17 @@ export function AccountPassageBookmarks({
       running.current = null;
       resolving.current = null;
     };
-  }, [isCurrent, viewer, locale, transport]);
+  }, [isCurrent, viewer, locale, transport, reset]);
 
   async function request(intent?: Intent) {
     if (!active.current || !isCurrent() || running.current) return;
-    if (navigator.onLine === false) {
-      setObservation(null);
-      setRetryIntent(intent ?? null);
-      setFeedback('unavailable');
-      return;
-    }
+    // The browser can report offline while the signed-in Book is reachable. Let the request decide.
     const controller = new AbortController();
     running.current = controller;
     const ownsRequest = () => active.current && isCurrent() && running.current === controller;
     const data = { viewer, locale, chapter };
     const signal = controller.signal;
-    setSavedName('');
+    setSavedId('');
     setBusy(true);
     setFeedback(null);
     try {
@@ -139,12 +134,12 @@ export function AccountPassageBookmarks({
         else if (intent.command.kind === 'save') {
           // An idempotent replay or duplicate can succeed without retaining this name.
           const { name, position } = intent.command;
-          const saved = result.observation.rows.some(
+          const saved = result.observation.rows.find(
             (row) => row.name === name && row.address.documentPosition.blockId === position.blockId,
           );
           if (saved) {
             setName('');
-            setSavedName(name);
+            setSavedId(saved.id);
           } else setFeedback('unconfirmed');
         }
       } else {
@@ -179,7 +174,7 @@ export function AccountPassageBookmarks({
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!observation || !name.trim() || !isCurrent()) return;
-    const captured = position.bookmark();
+    const captured = draft.target;
     if (!captured || !position.hasAnchor(captured)) {
       setFeedback('position');
       return;
@@ -203,7 +198,7 @@ export function AccountPassageBookmarks({
     window.addEventListener('blur', cancel);
     document.addEventListener('pointerdown', cancel, true);
     document.addEventListener('focusin', cancel);
-    setSavedName('');
+    setSavedId('');
     setBusy(true);
     setFeedback(null);
     try {
@@ -266,6 +261,7 @@ export function AccountPassageBookmarks({
         {rows.map(({ id, name, address }) => (
           <PassageBookmarkRow
             key={id}
+            saved={savedId === id}
             name={name}
             locale={locale}
             busy={busy}
@@ -308,7 +304,7 @@ export function AccountPassageBookmarks({
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
 
-        setPassage(event.currentTarget.open ? position.passageText() : '');
+        draft.toggle(event.currentTarget.open);
         if (event.currentTarget.open && !retryIntent) void request();
         if (!event.currentTarget.open) resolving.current?.abort();
       }}
@@ -330,11 +326,7 @@ export function AccountPassageBookmarks({
           <>
             {!observation.rows.length ? elsewhere : null}
             <p className="text-sm text-muted-foreground">{m.rw_reader_account_scope({}, options)}</p>
-            {passage && (
-              <bdi data-slot="bookmark-passage" className="border-s-2 ps-2 font-serif leading-snug">
-                {passage}
-              </bdi>
-            )}
+            <BookmarkPassage draft={draft} locale={locale} busy={busy} />
             <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
               <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
                 {m.book_reader_bookmarks_name({}, options)}
@@ -343,20 +335,20 @@ export function AccountPassageBookmarks({
                   value={name}
                   onChange={(event) => {
                     setName(event.target.value);
-                    setSavedName('');
+                    setSavedId('');
                   }}
                   maxLength={passageBookmarkNameLimit}
                 />
               </label>
-              <Button type="submit" size="sm" className="ui-control-sm py-1" disabled={busy || !name.trim()}>
+              <Button
+                type="submit"
+                size="sm"
+                className="ui-control-sm py-1"
+                disabled={busy || !name.trim() || !draft.target}
+              >
                 {m.book_reader_bookmarks_save({}, options)}
               </Button>
             </form>
-            {savedName && (
-              <p role="status" className="text-sm font-medium">
-                {m.book_reader_bookmark_saved({ name: savedName }, options)}
-              </p>
-            )}
             {observation.rows.length ? list(observation.rows) : null}
             {observation.rows.length ? elsewhere : null}
             {!observation.rows.length && !observation.elsewhere.length ? (

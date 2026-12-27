@@ -8,7 +8,6 @@ import { publicFilterRegistrationIdentity } from './public-filter-custody.ts';
 import { encode } from './public-filter-codec.ts';
 import { discoveryIndexName } from './indices.ts';
 import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
-import { homeDiscoverySelection } from '../content/feed-discovery.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { SEARCH_GLOBAL_CONTEXT } from './global-context.ts';
@@ -23,15 +22,19 @@ export type BookCandidateCoverage =
       proof: NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
     };
 
-export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): DiscoveryConsumerCaptureInput | undefined {
-  const { kinds, filter } = homeDiscoverySelection(undefined);
-  if (!kinds.every((kind) => registry.entries.some((entry) => entry.kind === kind))) return;
+export function defaultHomeDiscoveryPlan(
+  registry: DiscoveryRegistry,
+  feedIntroductions: NonNullable<DiscoveryConsumerCaptureInput['feedIntroductions']> = 'subjects',
+): DiscoveryConsumerCaptureInput | undefined {
+  if (!registry.entries.some((entry) => entry.owner === 'semantic')) return;
   return {
     representation: 'discovery-v1',
     comparator: 'mixed-public-v1',
-    filterDocument: filter,
+    feedIntroductions,
+    filterDocument: undefined,
     text: undefined,
-    sort: 'name',
+    sort: 'id',
+    descendingId: true,
     size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
     pageSize: FEED_PAGE_LIMIT,
   };
@@ -52,7 +55,7 @@ export function bookFilterPopulationPlan(
   return {
     representation: 'discovery-v1',
     comparator: 'mixed-public-v1',
-    populationCoverage: 'intrinsic-v1',
+    populationCoverage: 'intrinsic-v2',
     filterDocument: {
       and: [
         { type: { in: ['schema:Book'] } },

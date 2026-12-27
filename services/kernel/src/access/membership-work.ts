@@ -1,6 +1,5 @@
 import { registerCurrentResourceRolesWork } from './current-resource-roles-work.ts';
 import { registerAccountDiscoveryWork } from './account-discovery-work.ts';
-import { registerRealmMembershipReconciliation } from './realm-membership-transition-legacy.ts';
 import { registerOrganizationCloseWork } from './organization-close-work.ts';
 import { registerOperatorFenceWork } from './operator-fence-work.ts';
 import { registerSessionRevocationWork, type CommittedSessionRevocationWorkflow } from './session-revocation-work.ts';
@@ -69,7 +68,6 @@ export type MembershipAuthorization = (reference: string, input: MembershipWorkI
 export type RealmMembershipCommands = {
   authority: RealmMembershipAuthority;
   cancel?(reservation: RealmMembershipTransition, key: string): Promise<unknown>;
-  certifyLegacy?(reservation: RealmMembershipTransition, key: string): Promise<'published' | 'cancelled'>;
   /** Enqueue check and later step resolution for a Realm principal. */
   authorize(reference: string, input: MembershipWorkInput): Promise<LifecycleRequest>;
   publish(
@@ -276,7 +274,6 @@ export function createAccountsWorkModule(options: Options = {}): WorkModule {
       registerAccountDiscoveryWork(context);
       registerCurrentResourceRolesWork(context);
       registerAccounts(context, membershipWorkPorts(context, options, config));
-      if (options.realm && config) registerRealmMembershipReconciliation(context, options.realm, config.referenceKeys);
       context.addEffects([createAccountAgentEffect(context.pool)]);
       if (config) registerOperatorFenceWork(context, config.referenceKeys);
       if (options.sessionRevocation) registerSessionRevocationWork(context, options.sessionRevocation);

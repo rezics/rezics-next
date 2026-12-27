@@ -11,7 +11,7 @@ import {
 } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useMemo, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { bookOrderLabels, bookSources, toComposition, type PageEditorData } from '../../pages/editor-config';
@@ -129,25 +129,16 @@ export function BookReleases({ language, select }: { language: string; select: (
         <div className="flex min-w-0 flex-wrap items-end gap-2">
           <div className="grid min-w-0 max-w-full gap-1.5 text-sm">
             <label htmlFor={id}>{m.bd_order_source({}, options)}</label>
-            <NativeSelect
+            <ChoiceField
               id={id}
-              className="w-full min-w-0 max-w-full"
               value={selected ? source : ''}
               disabled={!sources.length}
-              onChange={(event) => {
-                setSource(event.currentTarget.value);
+              onValueChange={(value) => {
+                setSource(value);
                 setNotice(null);
               }}
-            >
-              <NativeSelectOption value="" disabled>
-                {m.bd_order_choose_source({}, options)}
-              </NativeSelectOption>
-              {sources.map(({ value, label }) => (
-                <NativeSelectOption key={value} value={value}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              items={[{ value: '', label: m.bd_order_choose_source({}, options), disabled: true }, ...sources]}
+            />
           </div>
           <Button
             type="button"

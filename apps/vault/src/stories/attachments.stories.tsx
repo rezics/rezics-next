@@ -26,7 +26,8 @@ export const ReplaceFile: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: 'New item' }));
     const editor = within(await body.findByRole('dialog'));
-    await userEvent.selectOptions(editor.getByLabelText('Type'), 'attachment');
+    await userEvent.click(editor.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(await body.findByRole('option', { name: 'Attachment' }));
     await userEvent.type(editor.getByLabelText('Title'), 'Studio handover');
     const save = editor.getByRole('button', { name: 'Save' });
     await expect(save).toBeDisabled();

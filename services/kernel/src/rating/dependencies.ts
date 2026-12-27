@@ -53,12 +53,15 @@ export interface RatingDependencies {
   readonly readPublicViews: typeof Resources.readPublicViews;
   readonly readPublicIdentities: typeof Accounts.readPublicIdentities;
   readonly readRealm: typeof Realms.readRealm;
+  readonly readRealmIdentity: typeof Realms.readRealmIdentity;
+  readonly readRealmIdentityAt: typeof Realms.readRealmIdentityAt;
   readonly readRelease: typeof Definitions.readRelease;
   readonly readSubjectSummaryObservation: typeof Summaries.readSubjectSummaryObservation;
   readonly readableSubjects: typeof SubjectAnchors.readableSubjects;
   readonly requireRoute: typeof LibraryCommands.requireRoute;
   readonly resolveSubject: typeof SubjectAnchors.resolveSubject;
   readonly resourceAuthorization: typeof Resources.resourceAuthorization;
+  readonly snapshotReadActor: typeof RequestAccess.snapshotReadActor;
   readonly subjectReadEligibility: typeof Eligibility.subjectReadEligibility;
   readonly withPublicStatementReader: typeof Statements.withPublicStatementReader;
   readonly withReadTransaction: typeof Reading.withReadTransaction;
@@ -104,12 +107,15 @@ export let readAccountDiscoveryBindings: RatingDependencies['readAccountDiscover
 export let readPublicViews: RatingDependencies['readPublicViews'];
 export let readPublicIdentities: RatingDependencies['readPublicIdentities'];
 export let readRealm: RatingDependencies['readRealm'];
+export let readRealmIdentity: RatingDependencies['readRealmIdentity'];
+export let readRealmIdentityAt: RatingDependencies['readRealmIdentityAt'];
 export let readRelease: RatingDependencies['readRelease'];
 export let readSubjectSummaryObservation: RatingDependencies['readSubjectSummaryObservation'];
 export let readableSubjects: RatingDependencies['readableSubjects'];
 export let requireRoute: RatingDependencies['requireRoute'];
 export let resolveSubject: RatingDependencies['resolveSubject'];
 export let resourceAuthorization: RatingDependencies['resourceAuthorization'];
+export let snapshotReadActor: RatingDependencies['snapshotReadActor'];
 export let subjectReadEligibility: RatingDependencies['subjectReadEligibility'];
 export let withPublicStatementReader: RatingDependencies['withPublicStatementReader'];
 export let withReadTransaction: RatingDependencies['withReadTransaction'];
@@ -147,12 +153,15 @@ export function bindRatingDependencies(dependencies: RatingDependencies): void {
     readPublicViews,
     readPublicIdentities,
     readRealm,
+    readRealmIdentity,
+    readRealmIdentityAt,
     readRelease,
     readSubjectSummaryObservation,
     readableSubjects,
     requireRoute,
     resolveSubject,
     resourceAuthorization,
+    snapshotReadActor,
     subjectReadEligibility,
     withPublicStatementReader,
     withReadTransaction,

@@ -5,8 +5,17 @@ import { softwareOverviewReading } from '../src/features/catalogue/software-over
 import { SoftwareOverview, SoftwareProjectAction } from '../src/features/catalogue/software-overview/view';
 import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
 import {
+  fileStream,
+  fileWindow,
+  pairedRelease,
+  releaseFileScope,
+  technicalFacts,
+} from '../src/features/catalogue/software-releases/file-model';
+import {
+  projectSoftwareFacts,
   projectSoftwareReleaseHistory,
   readSoftwareCurrentRelease,
+  releaseOfSoftware,
 } from '../src/features/catalogue/software-releases/model';
 import { defaultReader } from '../src/subject/reader';
 import { subjectBody } from '../src/features/pages/subject-read';
@@ -15,10 +24,14 @@ import {
   fieldnotesCurrent,
   fieldnotesExcerpt,
   fieldnotesExternalLinks,
+  fieldnotesFile,
   fieldnotesIdentity,
   fieldnotesIllustration,
+  fieldnotesNotes,
+  fieldnotesPlatform,
   fieldnotesWebsite,
   paperClock,
+  prepareSoftwareShowcase,
   softwareShowcasePage,
 } from '../src/kernel/fake/software-showcase';
 import { spoilerLevel } from '../src/features/pages/shared';
@@ -92,6 +105,191 @@ test('the application projects three screenshots, the exact current edition and 
   expect(html).not.toContain('Fieldnotes desktop walkthrough');
   expect(html.indexOf('About')).toBeLessThan(html.indexOf('Links'));
   expect(html).not.toContain('Install');
+});
+
+test('release destinations require the admitted field, type and disclosed identity on this release', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const read = subjectBody(page)!;
+  const definitions = page.catalogue!.definitions!;
+  const links = () => projectSoftwareFacts(read, definitions, 'en')!.links;
+  expect(links().map((group) => group.targets.map((target) => target.id))).toEqual([
+    [fieldnotesNotes.id],
+    [fieldnotesPlatform.id],
+    [fieldnotesFile.id],
+  ]);
+  read.related[fieldnotesFile.id] = { ...read.related[fieldnotesFile.id]!, redirect: fieldnotesNotes.id };
+  delete read.related[fieldnotesNotes.id];
+  read.related[fieldnotesPlatform.id] = { ...read.related[fieldnotesPlatform.id]!, type: fieldnotesFile.type };
+  expect(links().every((group) => group.partial && !group.targets.length)).toBe(true);
+  const changed = { ...definitions, properties: { ...definitions.properties } };
+  delete changed.properties['rezics:hasFile'];
+  expect(projectSoftwareFacts(read, changed, 'en')!.links.map((group) => group.property)).toEqual([
+    'rezics:releaseNotes',
+    'rezics:distributedOn',
+  ]);
+});
+
+test('a store keeps its market slots and each release association keeps its own references', () => {
+  const restore = prepareSoftwareShowcase({ fileChoices: true });
+  try {
+    const page = softwareShowcasePage(fieldnotesCurrent);
+    const read = subjectBody(page)!;
+    const project = () => projectSoftwareFacts(read, page.catalogue!.definitions!, 'en')!.links;
+    const stores = () => project().find((group) => group.property === 'rezics:distributedOn')!.targets;
+    expect(stores().map((row) => row.listing?.map((part) => part.value.text))).toEqual([
+      ['Canada', 'English', 'FN-240'],
+      ['France', 'French', 'FN-240-preview'],
+    ]);
+    const files = project().find((group) => group.property === 'rezics:hasFile')!.targets;
+    expect(files.filter((row) => row.label === fieldnotesFile.label).map((row) => row.evidence[0]?.id)).toEqual(
+      read.subject.statements['rezics:hasFile']!.slice(0, 2).map((row) => row.id),
+    );
+    const listing = read.subject.statements['rezics:distributedOn']![0]!;
+    listing.qualifiers.push(listing.qualifiers[2]!);
+    expect(stores().map((row) => row.listing?.map((part) => part.value.text))).toEqual([
+      ['Canada', 'English'],
+      ['France', 'French', 'FN-240-preview'],
+    ]);
+  } finally {
+    restore();
+  }
+});
+
+test('a release in the comparison must still belong to the exact application through the chosen statement', () => {
+  const app = softwareShowcasePage(fieldnotes);
+  const application = releaseFileScope(app, subjectBody(app), defaultReader, 'application')!;
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const membership = subjectBody(page)!.subject.statements[releaseOfSoftware]![0]!.id;
+  const choice = { id: fieldnotesCurrent.id, membership };
+  const input = { application, choice, locale: 'en' };
+  expect(pairedRelease(page, input)?.scope.id).toBe(choice.id);
+  expect(pairedRelease(page, { ...input, choice: { ...choice, membership: fieldnotesFile.id } })).toBeUndefined();
+  expect(pairedRelease(page, { ...input, application: { ...application, id: paperClock.id } })).toBeUndefined();
+  expect(pairedRelease(page, { ...input, realm: fieldnotes.id })).toBeUndefined();
+  expect(
+    pairedRelease(page, { ...input, application: { ...application, requestedReader: fieldnotes.id } }),
+  ).toBeUndefined();
+});
+
+test('plain Global file comparison binds each native read without a top-level Context selection', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  delete page.context;
+  const reading = subjectBody(page)!;
+  const scope = releaseFileScope(page, reading, defaultReader)!;
+  const file = softwareShowcasePage(fieldnotesFile);
+  delete file.context;
+  const property = 'rezics:hasFile';
+  const stream = {
+    key: fileStream,
+    property,
+    direction: 'out',
+    group: 'relations',
+    label: 'Files',
+    forwardLabel: 'Files',
+    language: 'en',
+  } as const;
+  const row = {
+    statement: reading.subject.statements[property]![0]!,
+    target: fieldnotesFile.id,
+    summary: {
+      id: fieldnotesFile.id,
+      type: fieldnotesFile.type,
+      label: { value: fieldnotesFile.label, language: 'en' },
+      description: { language: 'und', value: 'Linux x64 · glibc 2.34+' },
+    },
+  };
+  const compare = (context: string, realm?: string) =>
+    fileWindow(
+      scope,
+      {
+        ok: true,
+        id: scope.id,
+        release: scope.release,
+        streams: [stream],
+        sections: {
+          relations: {
+            stream,
+            section: {
+              ok: true,
+              body: { relations: [row], next: null },
+              read: { kind: 'relations', property, id: scope.id, context, limit: 12 },
+            },
+          },
+        },
+      },
+      realm,
+    );
+  const global = reading.subject.context;
+  expect(compare(global)?.targets[0]?.description).toEqual({ lang: 'und', text: row.summary.description.value });
+  expect(technicalFacts(scope, fieldnotesFile.id, file, 'en')?.facts[1]?.values).toEqual(['12,582,912 bytes']);
+  expect(compare(paperClock.id)).toBeUndefined();
+  expect(compare(global, paperClock.id)).toBeUndefined();
+  expect(releaseFileScope({ ...page, requestedRealm: paperClock.id }, reading, defaultReader)).toBeUndefined();
+  subjectBody(file)!.subject.context = paperClock.id;
+  expect(technicalFacts(scope, fieldnotesFile.id, file, 'en')).toBeUndefined();
+  reading.subject.context = paperClock.id;
+  expect(releaseFileScope(page, reading, defaultReader)).toBeUndefined();
+});
+
+test('an unreadable first file window keeps the next page and never borrows a redirect survivor', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const reading = subjectBody(page)!;
+  const scope = releaseFileScope(page, reading, defaultReader)!;
+  const property = 'rezics:hasFile';
+  const row = {
+    statement: reading.subject.statements[property]![0]!,
+    target: fieldnotesFile.id,
+    summary: { id: paperClock.id, type: fieldnotesFile.type, label: { value: fieldnotesFile.label, language: 'en' } },
+    related: { [fieldnotesFile.id]: { id: paperClock.id, redirect: paperClock.id } },
+  };
+  const stream = {
+    key: fileStream,
+    property,
+    direction: 'out',
+    group: 'relations',
+    label: 'Files',
+    forwardLabel: 'Files',
+    language: 'en',
+  } as const;
+  const read = { kind: 'relations', property, id: scope.id, context: scope.context.id, limit: 12 } as const;
+  const body = { relations: [row], next: 'more-files' };
+  expect(
+    fileWindow(scope, {
+      ok: true,
+      id: scope.id,
+      context: scope.context,
+      release: scope.release,
+      streams: [stream],
+      sections: { relations: { stream, section: { ok: true, body, read } } },
+    }),
+  ).toEqual({ targets: [], partial: true, next: true });
+});
+
+test('URL-free file measurements need the exact reader, subject, released vocabulary and byte unit', () => {
+  const page = softwareShowcasePage(fieldnotesFile);
+  const { subject } = subjectBody(page)!;
+  const scope = {
+    id: fieldnotesCurrent.id,
+    revision: 1,
+    release: subject.release,
+    reader: defaultReader,
+    requestedReader: null,
+    board: undefined,
+    context: page.context!,
+  };
+  const facts = () => technicalFacts(scope, fieldnotesFile.id, page, 'en');
+  expect(facts()?.facts.map((row) => row.values)).toEqual([['application/zip'], ['12,582,912 bytes']]);
+  expect(technicalFacts(scope, fieldnotesNotes.id, page, 'en')).toBeUndefined();
+  expect(technicalFacts({ ...scope, requestedReader: fieldnotes.id }, fieldnotesFile.id, page, 'en')).toBeUndefined();
+  expect(
+    technicalFacts({ ...scope, context: { ...scope.context, id: paperClock.id } }, fieldnotesFile.id, page, 'en'),
+  ).toBeUndefined();
+  const size = subject.statements['wdt:P3575']![0]!;
+  size.value = { type: 'value', content: { amount: '+12582912', unit: 'wd:Q8799' } };
+  expect(facts()?.ambiguous).toBe(true);
+  expect(facts()?.facts.flatMap((row) => row.values)).toEqual(['application/zip']);
+  page.catalogue!.digest = 'sha256:' + 'a'.repeat(64);
+  expect(facts()).toBeUndefined();
 });
 
 test('a sparse subject stays eligible without creating empty sections or a website action', () => {

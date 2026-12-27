@@ -5,10 +5,9 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization } from '../../access/resource-authorization.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { SESSION_HEADER } from '../../http/request.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { accessCheck, AuthenticationError, type Access } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -26,7 +25,6 @@ import {
 } from '../provider-review-queue.ts';
 import { withReadTransaction } from '../read.ts';
 import { readStatementAs } from '../statement-disclosure.ts';
-import type { subjectRoutes } from './subjects.ts';
 
 function scope() {
   return memoizedValue(scope, () => ({
@@ -52,7 +50,7 @@ export function ProviderReviewPrepareSchema() {
 }
 
 /** Reuse the mounted native schemas themselves; no second statement/candidate/freshness vocabulary. */
-export function providerReviewSchemas(app: ReturnType<typeof subjectRoutes>) {
+export function providerReviewSchemas(app: ReturnType<typeof createApp>) {
   function response(path: string) {
     const route = app.routes.find((route) => route.method === 'GET' && route.path === path);
     const schema = (route?.hooks.response as Record<number, unknown> | undefined)?.[200] as
@@ -91,7 +89,7 @@ function errors() {
 }
 
 export function providerReviewQueueRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     tokens: KeyRing;

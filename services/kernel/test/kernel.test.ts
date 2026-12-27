@@ -210,6 +210,10 @@ const typed = [
   'GET /v1/accounts/:accountId/application-data/launcher/:kind/:id',
   'PUT /v1/accounts/:accountId/application-data/launcher/:kind/:id',
   'POST /v1/accounts/:accountId/application-data/launcher/clear',
+  'GET /v1/accounts/:accountId/gamebooks',
+  'GET /v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId',
+  'GET /v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId/hints',
+  'PUT /v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId',
   'GET /v1/accounts/:accountId/private-files',
   'POST /v1/accounts/:accountId/private-files',
   'PUT /v1/accounts/:accountId/private-files/:snapshotId/chunks/:chunkIndex',
@@ -243,6 +247,7 @@ const typed = [
   'GET /v1/subjects/:id/knowledgeDocuments',
   'POST /v1/hostedCatalogues',
   'POST /v1/hostedCatalogues/:id/$publish',
+  'POST /v1/hostedCatalogues/:id/$reviewGamebook',
   'POST /v1/hostedCatalogues/:id/$prepareRelease',
   'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$appendSelectionBatch',
   'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$freezeSelection',
@@ -295,6 +300,8 @@ const typed = [
   'POST /v1/subjects/$merge',
   'GET /v1/subjects/:id',
   'PATCH /v1/subjects/:id/terms',
+  'PATCH /v1/subjects/:id/counts',
+  'POST /v1/subjects/:id/counts/$maintain',
   'GET /v1/subject-pages',
   'POST /v1/subjects/:id/$hide',
   'POST /v1/subjects/:id/$takedown',
@@ -355,7 +362,6 @@ const typed = [
   'GET /v1/subjects/:id/counts',
   'GET /v1/subjects/:id/figure',
   'GET /v1/subjects/:id/relations',
-  'GET /v1/subjects/graph',
   'GET /v1/subjects/:id/graph',
   'POST /v1/definitions/releases',
   'POST /v1/definitions/imports',
@@ -476,6 +482,8 @@ const typed = [
   'DELETE /v1/libraryImports/bangumi/:uploadId',
   'GET /v1/libraryEntries',
   'GET /v1/libraryRecords',
+  'GET /v1/workAudience',
+  'GET /v1/followedLibraryRecords',
   'GET /v1/accounts/:accountId/libraryRecords',
   'POST /v1/libraryExports',
   'GET /v1/libraryExports/:id',
@@ -784,6 +792,7 @@ const typed = [
   'GET /v1/copy-loans/:loanId',
   'GET /v1/definitionTypes/:typeId/frame',
   'GET /v1/economy/market/items/:itemId',
+  'GET /v1/economy/market/payment-assets',
   'GET /v1/economy/transfer-recipient',
   'GET /v1/economy/wallets/:assetId/statement/:transactionId',
   'GET /v1/footprintProviderTotals',
@@ -801,6 +810,7 @@ const typed = [
   'GET /v1/knowledge/notebooks/:id/collaboration/documents/:documentId/compare',
   'GET /v1/knowledge/notebooks/:id/collaboration/outline',
   'GET /v1/libraryPassageBookmarks',
+  'GET /v1/libraryPassageBookmarks/directory',
   'GET /v1/libraryPassageNotebook',
   'GET /v1/manuscript-documents/:id/appeals',
   'GET /v1/manuscripts/:catalogueId/documents',
@@ -924,6 +934,28 @@ const typed = [
   'PUT /v1/threads/:id/read-frontier',
   'PUT /v1/threads/:id/reading-position',
   'PUT /v1/threads/:id/reply-lock',
+  'DELETE /v1/accounts/:accountId/publishing-grants/:grantId',
+  'GET /v1/accounts/:accountId/publishing-grants',
+  'GET /v1/accounts/:accountId/publishing-grants/:grantId',
+  'GET /v1/benchmarks',
+  'GET /v1/economy/inventory/balances',
+  'GET /v1/economy/inventory/items',
+  'GET /v1/me/moderation-tasks',
+  'GET /v1/paths/bindings',
+  'GET /v1/paths/namespace',
+  'GET /v1/paths/namespaces',
+  'GET /v1/paths/resolve',
+  'GET /v1/platform/staff/audit',
+  'GET /v1/publication-places/:placeId/review-summaries/:subjectId',
+  'GET /v1/subjects/chapter-kinds',
+  'POST /v1/accounts/:accountId/benchmarks',
+  'POST /v1/accounts/:accountId/publishing-grants',
+  'POST /v1/accounts/:accountId/publishing-grants/:grantId/claim',
+  'POST /v1/paths/commands',
+  'POST /v1/reports/:id/$triage',
+  'POST /v1/subjects/:id/chapters/$facets',
+  'POST /v1/subjects/:id/chapters/$search',
+  'PUT /v1/publication-places/:placeId/review-summaries/:subjectId',
 ] as const satisfies readonly Routes[];
 type Missing = Exclude<Routes, (typeof typed)[number]>;
 const complete: [Missing] extends [never] ? true : `Unlisted route: ${Missing}` = true;
@@ -955,6 +987,13 @@ test('the Eden contract covers all supported routes and the default kernel omits
     'x-action': 'post:revise',
     'x-exposure': 'public',
     'x-rate-limit': { family: 'write', units: 1 },
+    security: [{ bearerAuth: [] }],
+  });
+  expect(paths['/v1/hostedCatalogues/{id}:reviewGamebook']?.post).toMatchObject({
+    operationId: 'hosted_catalogue.review_gamebook',
+    'x-read-only': true,
+    'x-action': 'post:revise',
+    'x-alternate-resource-actions': { 'content.manuscript': 'manuscript:revise' },
     security: [{ bearerAuth: [] }],
   });
   expect(paths['/v1/hostedCatalogues/{id}:publishChapter']?.post).toMatchObject({
@@ -1019,11 +1058,15 @@ test('the Eden contract covers all supported routes and the default kernel omits
   const optionalRoutes = new Set<string>([
     ...testFundingRoutes,
     ...participantRoutes,
+    'GET /v1/economy/inventory/items',
     ...assetShopRoutes,
     ...assetWorkspaceRoutes,
     'POST /v1/economy/market/trades/:tradeId/$repair',
   ]);
-  expect(served.sort()).toEqual(typed.filter((route) => !optionalRoutes.has(route)).sort());
+  expect(paths['/v1/subjects/graph']).toBeUndefined();
+  expect(served.sort()).toEqual(
+    [...typed.filter((route) => !optionalRoutes.has(route)), 'GET /v1/subjects/graph'].sort(),
+  );
 });
 
 test('the ordinary kernel mounts activation commands with their retained operations', () => {

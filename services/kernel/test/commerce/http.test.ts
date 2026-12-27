@@ -1,3 +1,4 @@
+import { refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
@@ -96,10 +97,8 @@ async function paid(offerId: string): Promise<Entitlement> {
   const created = await order(offerId);
   const current = (await store.readOrder(db.pool, routeOf(created.id)!, created.id))!;
   fake.pay(current.checkoutSessionId!);
-  await createCommerceCommands({ clock: () => new Date(), pool: db.pool, access }).applyCheckoutSnapshot(
-    await stripe.readCheckout(current.checkoutSessionId!),
-    key(),
-  );
+  const commands = createCommerceCommands({ clock: () => new Date(), pool: db.pool, access });
+  await refreshCheckout(commands, current, stripe, key());
   return (await store.listEntitlements(db.pool, routeOf(buyer)!, buyer, { after: null, limit: 1 }))[0]!;
 }
 function stableProblem(body: Record<string, unknown>) {

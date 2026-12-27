@@ -87,106 +87,110 @@ export async function processImage(pool: Pool, storage: MediaStorage, mediaId: M
   // every new attempt checks. Reuse only writes of these exact encoded bytes.
   const published = new Map<string, string>();
   try {
-    const command = await runCommand(pool, { partition, deadline }, async (tx, { transactionId }) => {
-      // The API pool's five-second idle limit must not release a job's lock during
-      // Sharp or remote I/O. The trusted job deadline is checked between awaited
-      // operations; storage composition supplies bounded individual I/O operations.
-      await tx.query('SET LOCAL idle_in_transaction_session_timeout = 0');
-      const rows = await lockMedia.run(tx, { route, media_id: mediaId });
-      const media = rows[0];
-      if (
-        !media ||
-        media.erased ||
-        media.collection_pending ||
-        media.state === 'available' ||
-        media.state === 'rejected'
-      ) {
-        throw new UnchangedImage(
-          { mediaId, state: 'already_terminal', variants: storedVariants(rows) },
-          media?.state === 'rejected' && !media.erased,
-        );
-      }
-      if (media.state !== 'uploaded') throw new Error('Image has not been uploaded');
-      const crop = storedCrop(media.crop);
-      checkDeadline();
-      const bytes = await storage.get(media.key);
-      checkDeadline();
-      // Missing storage is retryable: a successful upload may not yet be readable.
-      if (bytes === null) throw new Error('Uploaded image is not present in storage');
-      let rejection: string | null = null;
-      let variants: MediaVariant[] = [];
-      let transformed: TransformedImage | undefined;
-      if (
-        bytes.byteLength > 20 * 1024 * 1024 ||
-        bytes.byteLength !== Number(media.actual_byte_count) ||
-        createHash('sha256').update(bytes).digest('hex') !== media.sha256
-      ) {
-        rejection = 'source-integrity';
-      } else {
-        try {
-          transformed = await transformImage(bytes, crop);
-        } catch (error) {
-          if (error instanceof ImageCropOutOfBoundsRejection) rejection = 'crop_out_of_bounds';
-          else if (error instanceof ImageDecodeRejection) rejection = 'unsafe-image';
-          else throw error;
+    const command = await runCommand(
+      pool,
+      { maintenance: true, partition, deadline },
+      async (tx, { transactionId }) => {
+        // The API pool's five-second idle limit must not release a job's lock during
+        // Sharp or remote I/O. The trusted job deadline is checked between awaited
+        // operations; storage composition supplies bounded individual I/O operations.
+        await tx.query('SET LOCAL idle_in_transaction_session_timeout = 0');
+        const rows = await lockMedia.run(tx, { route, media_id: mediaId });
+        const media = rows[0];
+        if (
+          !media ||
+          media.erased ||
+          media.collection_pending ||
+          media.state === 'available' ||
+          media.state === 'rejected'
+        ) {
+          throw new UnchangedImage(
+            { mediaId, state: 'already_terminal', variants: storedVariants(rows) },
+            media?.state === 'rejected' && !media.erased,
+          );
         }
-        if (transformed) {
-          for (const variant of transformed.variants) {
-            checkDeadline();
-            const key = `m/${mediaId}/${variant.format}-${variant.width}`;
-            // Sequential awaited writes leave no promises that can publish after
-            // rollback or a following collector's prefix deletion. Transient
-            // failures retain at most twelve deterministic, unpublished objects;
-            // retry overwrites them and collection removes the entire prefix.
-            if (published.get(key) !== variant.sha256) {
-              await storage.put(key, variant.bytes, { mediaType: variant.mediaType });
-              published.set(key, variant.sha256);
+        if (media.state !== 'uploaded') throw new Error('Image has not been uploaded');
+        const crop = storedCrop(media.crop);
+        checkDeadline();
+        const bytes = await storage.get(media.key);
+        checkDeadline();
+        // Missing storage is retryable: a successful upload may not yet be readable.
+        if (bytes === null) throw new Error('Uploaded image is not present in storage');
+        let rejection: string | null = null;
+        let variants: MediaVariant[] = [];
+        let transformed: TransformedImage | undefined;
+        if (
+          bytes.byteLength > 20 * 1024 * 1024 ||
+          bytes.byteLength !== Number(media.actual_byte_count) ||
+          createHash('sha256').update(bytes).digest('hex') !== media.sha256
+        ) {
+          rejection = 'source-integrity';
+        } else {
+          try {
+            transformed = await transformImage(bytes, crop);
+          } catch (error) {
+            if (error instanceof ImageCropOutOfBoundsRejection) rejection = 'crop_out_of_bounds';
+            else if (error instanceof ImageDecodeRejection) rejection = 'unsafe-image';
+            else throw error;
+          }
+          if (transformed) {
+            for (const variant of transformed.variants) {
+              checkDeadline();
+              const key = `m/${mediaId}/${variant.format}-${variant.width}`;
+              // Sequential awaited writes leave no promises that can publish after
+              // rollback or a following collector's prefix deletion. Transient
+              // failures retain at most twelve deterministic, unpublished objects;
+              // retry overwrites them and collection removes the entire prefix.
+              if (published.get(key) !== variant.sha256) {
+                await storage.put(key, variant.bytes, { mediaType: variant.mediaType });
+                published.set(key, variant.sha256);
+              }
+              variants.push({
+                format: variant.format,
+                width: variant.width,
+                height: variant.height,
+                mediaType: variant.mediaType,
+                byteCount: variant.byteCount,
+                sha256: variant.sha256,
+                key,
+              });
             }
-            variants.push({
-              format: variant.format,
-              width: variant.width,
-              height: variant.height,
-              mediaType: variant.mediaType,
-              byteCount: variant.byteCount,
-              sha256: variant.sha256,
-              key,
-            });
           }
         }
-      }
-      checkDeadline();
-      const state = rejection === null ? 'available' : 'rejected';
-      const changed = await finishImage.run(tx, {
-        route,
-        media_id: mediaId,
-        state,
-        decision: rejection === null ? null : `${rejection}:${transactionId}`,
-        transaction_id: transactionId,
-        width: transformed?.width ?? null,
-        height: transformed?.height ?? null,
-        thumbhash: transformed ? Buffer.from(transformed.thumbhash) : null,
-        average_color: transformed?.averageColor ?? null,
-        crop: crop === null ? null : [...crop],
-        focal_x: media.focal_x,
-        focal_y: media.focal_y,
-        variants,
-      });
-      if (!changed) throw new Error('Image transition lost its locked source');
-      const value: ImageJobOutcome = { mediaId, state, variants };
-      if (state === 'rejected') {
-        const data: MediaEventData<'com.rezics.content.media.rejected.v1'> = {
+        checkDeadline();
+        const state = rejection === null ? 'available' : 'rejected';
+        const changed = await finishImage.run(tx, {
+          route,
+          media_id: mediaId,
+          state,
+          decision: rejection === null ? null : `${rejection}:${transactionId}`,
+          transaction_id: transactionId,
+          width: transformed?.width ?? null,
+          height: transformed?.height ?? null,
+          thumbhash: transformed ? Buffer.from(transformed.thumbhash) : null,
+          average_color: transformed?.averageColor ?? null,
+          crop: crop === null ? null : [...crop],
+          focal_x: media.focal_x,
+          focal_y: media.focal_y,
+          variants,
+        });
+        if (!changed) throw new Error('Image transition lost its locked source');
+        const value: ImageJobOutcome = { mediaId, state, variants };
+        if (state === 'rejected') {
+          const data: MediaEventData<'com.rezics.content.media.rejected.v1'> = {
+            mediaId,
+            containerId: media.container_id,
+            decisionId: transactionId,
+          };
+          return { value, events: [{ type: 'com.rezics.content.media.rejected.v1', subject: mediaId, data }] };
+        }
+        const data: MediaEventData<'com.rezics.content.media.available.v1'> = {
           mediaId,
           containerId: media.container_id,
-          decisionId: transactionId,
         };
-        return { value, events: [{ type: 'com.rezics.content.media.rejected.v1', subject: mediaId, data }] };
-      }
-      const data: MediaEventData<'com.rezics.content.media.available.v1'> = {
-        mediaId,
-        containerId: media.container_id,
-      };
-      return { value, events: [{ type: 'com.rezics.content.media.available.v1', subject: mediaId, data }] };
-    });
+        return { value, events: [{ type: 'com.rezics.content.media.available.v1', subject: mediaId, data }] };
+      },
+    );
     result = command.value;
     purge = result.state === 'rejected';
   } catch (error) {

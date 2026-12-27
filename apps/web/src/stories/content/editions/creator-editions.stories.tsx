@@ -1,3 +1,6 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
+import { alternateRevisionId, alternateText, fixedText, postId } from './edition-publication-fixtures';
 import { closeEditionDetails } from './close-edition-details';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -55,10 +58,7 @@ export const Editions: Story = {
     await expect(info).toHaveFocus();
     const details = await openResourceDetails(published.closest('li')!, m.edition_identity_details({}, options));
     const revision = details.getByText(m.creator_editions_revision({}, options)).closest('div')!;
-    const toggle = within(revision).getByRole('button', { expanded: false });
-    await userEvent.click(toggle);
     await expect(within(revision).getByText(publishedEditionFixture.revisionId)).toBeVisible();
-    await userEvent.click(toggle);
     await closeEditionDetails(canvasElement, m.edition_identity_details({}, options));
     await waitFor(() => expect(info).toHaveFocus());
     await userEvent.tab();
@@ -72,6 +72,47 @@ export const Editions: Story = {
     );
   },
 };
+export const RevisionChoice: Story = {
+  name: 'Replace a revision and reopen the same draft',
+  tags: ['interaction'],
+  args: { state: 'empty' },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const subject = () => canvas.getByRole('combobox', { name: m.edition_publication_subject() });
+    const create = () => canvas.getByRole('button', { name: m.edition_publication_create() });
+    const draft = () => canvas.findByRole('region', { name: m.edition_publication_draft_heading() });
+    await userEvent.click(await canvas.findByRole('link', { name: m.creator_editions_create() }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^夜の航路/ }));
+    await canvas.findByText(fixedText);
+    await chooseSelectOptionByName(subject(), '夜の航路');
+    const chooser = canvas.getByText(m.rw_editions_change_revision(), { selector: 'summary' });
+    await userEvent.click(chooser);
+    await userEvent.click(canvas.getByText(m.edition_publication_source_link(), { selector: 'summary' }));
+    const input = canvas.getByRole('textbox', { name: m.edition_publication_source_link() });
+    const link = exactRevisionHref({ postId, revisionId: alternateRevisionId }, getLocale());
+    await userEvent.type(input, link);
+    await userEvent.click(chooser);
+    await expect(canvas.getByText(m.edition_publication_pending_link())).toBeVisible();
+    await expect(create()).toBeDisabled();
+    await userEvent.click(chooser);
+    await expect(input).toHaveValue(link);
+    await userEvent.click(chooser);
+    await userEvent.click(
+      canvas.getByRole('button', { name: (name) => name.startsWith(m.edition_publication_load()) }),
+    );
+    await canvas.findByText(alternateText);
+    await expect(create()).toBeDisabled();
+    await chooseSelectOptionByName(subject(), '夜の航路');
+    await userEvent.click(create());
+    await expect(within(await draft()).getByText(alternateRevisionId)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.creator_edition_origin_return() }));
+    await userEvent.click(await canvas.findByRole('link', { name: '夜の航路' }));
+    await expect(within(await draft()).getByText(alternateRevisionId)).toBeVisible();
+    await expect(canvas.queryByText(alternateText)).toBeNull();
+    await expect(canvas.getByRole('checkbox')).not.toBeChecked();
+  },
+};
+
 export const Sparse: Story = {
   tags: ['interaction'],
   args: { state: 'sparse' },

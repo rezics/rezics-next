@@ -1,9 +1,11 @@
+import { bookProjectionRepair, type BookProjectionRepair } from '../request/book-projection-repair.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
-import { retainPublicClose } from './public-preparation-store.ts';
+import type { AssetFacetProperty } from './asset-facet.ts';
+import { retainAssetFacetValues, retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -12,9 +14,9 @@ import {
   forwardPublicFilterCoveragePage,
   handHomeCustodyToPublisher,
   openPublicFilterCoveragePage,
+  type TitleWorkCandidates,
 } from './public-filter-coverage-page.ts';
 import { homeViewNeedsPublication, publishHomeView } from './home-ordered-view.ts';
-import { initialBookProgress, InitialDiscoveryPopulation } from './initial-discovery-population.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
 import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
@@ -60,8 +62,9 @@ import type {
 import { subjectGenerations, subjectIndexName, readSubjectIndexUuid } from './indices.ts';
 import { OpenSearchError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
-import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
+import type { BookFacetProperty, FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import { createFacetNativeOperations } from './facet-discovery-operations.ts';
+import { facetConsumerAdapter } from './facet-discovery-runtime.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { createScopedFacetApplication } from './scoped-facet-application.ts';
 import { createQueryPrivacyConsumer, type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
@@ -74,6 +77,7 @@ import {
   type BookCandidateCoverage,
   type DiscoveryCandidateRegistration,
 } from './discovery-candidate-coverage.ts';
+import { assetPopulationPlan } from './asset-population.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
@@ -101,7 +105,7 @@ export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
   capture: PublicFilterConsumerCapture;
 }>;
-type DiscoveryPopulation = 'home' | 'book-filters';
+export type DiscoveryPopulation = 'home' | 'mixed-home' | 'book-filters' | 'asset-numbers';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
 type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
 type BookViewPublication =
@@ -185,7 +189,12 @@ export type DefaultPublicFilterRuntime = Readonly<{
   repair(
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
-  ): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | { status: 'retired' }>;
+    valueFacet?: BookFacetProperty | AssetFacetProperty,
+  ): Promise<
+    | Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>>
+    | { status: 'retired' }
+    | { status: 'replaced'; job: PublicFilterConsumerJob }
+  >;
   readTerminalDiscovery?(
     plan: DiscoveryConsumerCaptureInput,
     registry: DiscoveryRegistry,
@@ -218,7 +227,10 @@ export type DefaultPublicFilterRuntime = Readonly<{
   /** Typed currentness and aggregate proofs over retained capture/query/repair. */
   privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
   /** Trusted native facet composition; omitted generation or meaning stays closed. */
-  facetProvider(context?: PublicFilterConsumerContext): Promise<FacetDiscoveryProvider | undefined>;
+  facetProvider(
+    context?: PublicFilterConsumerContext,
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+  ): Promise<FacetDiscoveryProvider | undefined>;
   close(context?: PublicFilterConsumerContext): Promise<void>;
 }>;
 
@@ -320,7 +332,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   const source = sourcePublication.publicFilterSource(config);
   const binding = sourcePublication.createPublicFilterSourceBinding(config.pool, config.routeKey, config.access);
   const sourceKeys = sourcePublication.createSubjectSourceKeyPages(config.pool, config.routeKey, config.access);
-  const custody = createPublicFilterCustody(config.pool);
+  // A fresh worker can resume at the writer fence before it constructs a query consumer.
+  // Settlement must already be able to reopen the original repair chain on this Pool.
+  const custody = createPublicFilterCustody(config.pool, binding);
   const nativeSource = createRatedSubjectSource(config.pool, config.routeKey, config.creditSearch).source;
   const listing = subjectListingSource(config.pool);
   type Factory = Pick<PublicFilterConsumerOperations, 'close'>;
@@ -385,6 +399,41 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       },
     );
   }
+  function facetOperations(
+    generation: number,
+    current: Pick<ActiveRelease, 'digest' | 'release'>,
+    prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+  ) {
+    const physicalTarget = subjectIndexName(config.prefix, generation);
+    const assetValues: Parameters<typeof createFacetNativeOperations>[0]['assetValues'] = prepare && {
+      generation,
+      reserve: (job, property, queried, context) =>
+        retainAssetFacetValues(config.pool, config.prefix, job, property, queried, context.deadline),
+    };
+    return createFacetNativeOperations({
+      ...facetConsumerAdapter(generation, (context) => subjectOperations(physicalTarget, current, context), prepare),
+      ...(assetValues && { assetValues }),
+      pool: config.pool,
+      routeKey: config.routeKey,
+      access: config.access,
+      search: config.search,
+      clock: config.clock,
+      source,
+      binding,
+      subjects: nativeSource,
+      scopedFacets,
+      async repair(job, context) {
+        const digest = job.consumer.meaningDigest;
+        const release = digest === null ? null : (await requestMeaning(context, digest))?.release;
+        if (!release || digest === null) notReady();
+        return (await subjectOperations(job.consumer.physicalTarget, { digest, release }, context)).repairStep(
+          job,
+          context,
+        );
+      },
+    });
+  }
+
   async function publicationFor(consumer: PublicFilterConsumer, context: PublicFilterConsumerContext) {
     checkDeadline(context);
     const digest = consumer.meaningDigest;
@@ -506,6 +555,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       captureDiscovery: operations.captureDiscovery.bind(operations),
       queryDiscovery: operations.queryDiscovery.bind(operations),
       query: operations.query.bind(operations),
+      ...(operations.executeFacetPopulation && {
+        executeFacetPopulation: operations.executeFacetPopulation.bind(operations),
+      }),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
       closeObservation: operations.closeObservation.bind(operations),
@@ -521,6 +573,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       captureDiscovery: operations.captureDiscovery.bind(operations),
       queryDiscovery: operations.queryDiscovery.bind(operations),
       query: operations.query.bind(operations),
+      ...(operations.executeFacetPopulation && {
+        executeFacetPopulation: operations.executeFacetPopulation.bind(operations),
+      }),
       repairStep: operations.repairStep.bind(operations),
       readStatus: operations.readStatus.bind(operations),
       closeObservation: operations.closeObservation.bind(operations),
@@ -637,21 +692,25 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       scope.incarnation !== target.incarnation
     )
       return null;
+    const home = population === 'home' ? 'subjects' : population === 'mixed-home' ? 'mixed' : undefined;
     if (
-      (scope.state === 'retiring' && population !== 'book-filters') ||
+      (scope.state === 'retiring' && home) ||
       (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
       (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state))
     )
       return;
     const active = scope.state === 'active';
+    const assets = population === 'asset-numbers';
+    if (assets && (!active || role !== 'enrollment')) return;
+    const serving = active && (home || assets) && role === 'enrollment';
     const owners = await resolveDiscoveryOwnerAdapters(
       producers,
       scope.metadataKinds,
-      active && population === 'home' && role === 'enrollment' ? undefined : 'population',
+      serving ? undefined : 'population',
     );
     // Pre-activation Home enrollment waits for the full configured owner set. Book uses every owner bound to its copy.
     if (
-      (population === 'home' &&
+      (home &&
         !active &&
         Object.keys(producers.metadataProducers).some((kind) => !Object.hasOwn(owners.metadataProducers, kind))) ||
       scope.metadataKinds.some((kind) => !owners.metadataProducers[kind]) ||
@@ -659,8 +718,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     )
       return;
     const release = await requestMeaning(context);
-    const matches =
-      active && population === 'home' && role === 'enrollment' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+    const matches = serving ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
     if (release === null || !(await matches(requestSearch(context), scope))) return;
     const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, producers.subjects, {
       release: release.release,
@@ -668,8 +726,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       accounts: producers.accounts,
       omittedKinds: owners.omittedKinds,
     });
-    const plan =
-      population === 'home' ? defaultHomeDiscoveryPlan(registry) : bookFilterPopulationPlan(registry, release.release);
+    const plan = home
+      ? defaultHomeDiscoveryPlan(registry, home)
+      : assets
+        ? assetPopulationPlan(registry, release.release)
+        : bookFilterPopulationPlan(registry, release.release);
     return plan && { scope, release, registry, plan };
   }
 
@@ -679,35 +740,14 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     { digest, release }: Pick<ActiveRelease, 'digest' | 'release'>,
     plan: DiscoveryConsumerCaptureInput,
     context: PublicFilterConsumerContext,
-    readOnly = true,
   ) {
     const capture = compileDiscoveryCapture(plan, registry, release);
-    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly }, context);
+    const resolved = await binding.resolve({ source, meaning: { digest, release }, capture, readOnly: true }, context);
     if (resolved.status !== 'resolved') return;
     return discoveryCandidateRegistration(target, resolved.definition);
   }
 
-  const initialPopulation = new InitialDiscoveryPopulation();
-  function waitForBookPopulation(
-    { scope, registry, release, plan }: NonNullable<Awaited<ReturnType<typeof discoveryPopulationTarget>>>,
-    context: PublicFilterConsumerContext,
-  ) {
-    return initialPopulation.deferHome(scope, release.digest, async (original) => {
-      const bookPlan = bookFilterPopulationPlan(registry, release.release);
-      if (!bookPlan) return;
-      const book = await resolveCandidateRegistration(scope, registry, release, bookPlan, context);
-      if (!book) return;
-      // Resolve the ordinary Home definition, without enrolling another
-      // physical population before the first one can publish its coverage.
-      const home = await resolveCandidateRegistration(scope, registry, release, plan, context, false);
-      if (!home) return;
-      return withBoundedReadOnlyTransaction(config.pool, context.deadline, (client) =>
-        initialBookProgress(client, scope, original, book, home),
-      );
-    });
-  }
-
-  return {
+  const runtime: DefaultPublicFilterRuntime = {
     openDiscovery(registry, scope, digest, context, queried, mode = 'shared', bookSelection) {
       return track(async () => {
         checkDeadline(context);
@@ -814,7 +854,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const candidate = await discoveryPopulationTarget(target, context, population);
         if (!candidate) return;
-        if (population === 'home' && (await waitForBookPopulation(candidate, context))) return;
         const { scope, release, registry, plan } = candidate;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
@@ -827,9 +866,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         try {
           // Enrollment produces only the durable repair locator for this population.
           const capture = await operations.captureDiscovery({ plan, snapshot: 'pit' }, context);
-          if (capture.status !== 'preparing') return;
-          if (population === 'book-filters') initialPopulation.remember(scope, release.digest, capture.repair);
-          return capture.repair;
+          return capture.status === 'preparing' ? capture.repair : undefined;
         } finally {
           await operations.close(context);
         }
@@ -839,7 +876,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const candidate = await discoveryPopulationTarget(target, context, 'home');
         if (!candidate || candidate.scope.state !== 'active') return;
-        if (await waitForBookPopulation(candidate, context)) return;
         const { scope, release, registry, plan } = candidate;
         const view = { target: scope, release };
         if (!(await homeViewNeedsPublication(config.pool, view, context.deadline))) return;
@@ -1239,11 +1275,30 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     privacy(operations) {
       return createQueryPrivacyConsumer(operations);
     },
-    repair(job, context) {
+    repair(job, context, valueFacet) {
       return track(async () => {
         checkDeadline(context);
         const digest = job.consumer.meaningDigest;
         if (digest === null) notReady();
+        const locator = /^0:bootstrap:0%3A([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(job.job);
+        if (valueFacet !== undefined) {
+          if (!locator) return { status: 'retired' as const };
+          const bootstrap = `0:${locator[1]}`;
+          const current = await openSubjectPublication(context);
+          if (current.target !== job.consumer.physicalTarget || current.release.digest !== digest)
+            return { status: 'retired' as const };
+          const recovered = await binding.recover({ bootstrap }, context);
+          if (recovered.status !== 'adopted')
+            return { status: 'unready' as const, reason: 'source_pending' as const, cost: recovered.cost };
+          return facetOperations(current.active, current.release).prepareFacetValues(
+            job,
+            valueFacet,
+            recovered,
+            current.active,
+            current.release,
+            context,
+          );
+        }
         // The job only locates producer state. Native repair resolves incarnation, definition and grant again.
         if (job.consumer.physicalTarget.startsWith(`${config.prefix}discovery-g`)) {
           const generation = Number(job.consumer.physicalTarget.slice(`${config.prefix}discovery-g`.length));
@@ -1284,11 +1339,29 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             scope,
             'repair',
           );
-          try {
-            return await operations.repairStep(job, context);
-          } finally {
-            await operations.close();
-          }
+          const step = async () => {
+            try {
+              return await operations.repairStep(job, context);
+            } finally {
+              await operations.close();
+            }
+          };
+          if (!locator || scope.state !== 'active') return step();
+          const repair: BookProjectionRepair = {
+            pool: config.pool,
+            consumer: job.consumer,
+            bootstrap: '0:' + locator[1],
+          };
+          return bookProjectionRepair.run(repair, async () => {
+            const result = await step();
+            if (!repair.displaced || !('reason' in result) || result.reason !== 'source_pending') return result;
+            // Recover through the regular population owner. It must independently
+            // bind the failed original before opening a fresh generation.
+            const next = await runtime.prepareDefaultHome(scope, context, 'book-filters');
+            if (repair.superseded) return { status: 'retired' as const };
+            if (!next || next.job === job.job || !isDeepStrictEqual(next.consumer, job.consumer)) return result;
+            return { status: 'replaced' as const, job: next };
+          });
         }
         const release = (await requestMeaning(context, digest))?.release;
         if (!release) notReady();
@@ -1298,7 +1371,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         );
       });
     },
-    facetProvider(context = { deadline: deadlineFor(30_000) }) {
+    facetProvider(context = { deadline: deadlineFor(30_000) }, prepare) {
       return track(async () => {
         // Bound acquisition only; retained operations below receive each later caller's context.
         const acquisition = {
@@ -1310,38 +1383,12 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(acquisition);
         const generation = state.active;
         if (!current || generation === null) return undefined;
-        const physicalTarget = subjectIndexName(config.prefix, generation);
         const meaning = { digest: current.digest, release: current.release };
         const provider = {
           source: config.prefix,
           meaning,
           generation,
-          operations: createFacetNativeOperations({
-            pool: config.pool,
-            routeKey: config.routeKey,
-            access: config.access,
-            search: config.search,
-            clock: config.clock,
-            source,
-            binding,
-            subjects: nativeSource,
-            scopedFacets,
-            query: async (queried, context) =>
-              (await subjectOperations(physicalTarget, current, context)).query(queried, context),
-            capture: async (plan, snapshot, context) => {
-              const handle = await subjectOperations(physicalTarget, current, context);
-              return handle.capture({ plan: { ...plan, generation }, snapshot }, context);
-            },
-            async repair(job, context) {
-              const digest = job.consumer.meaningDigest;
-              const release = digest === null ? null : (await requestMeaning(context, digest))?.release;
-              if (!release || digest === null) notReady();
-              return (await subjectOperations(job.consumer.physicalTarget, { digest, release }, context)).repairStep(
-                job,
-                context,
-              );
-            },
-          }),
+          operations: facetOperations(generation, meaning, prepare),
         };
         checkDeadline(acquisition);
         return provider;
@@ -1369,6 +1416,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return closing;
     },
   };
+  return runtime;
 }
 
 function readiness(): ProblemError {
@@ -1420,7 +1468,11 @@ export async function readPublicSearchPage<T>(options: {
   releaseExhausted?: DefaultPublicFilterRuntime['releaseExhausted'];
   /** A trusted planner choice. Prepared is the conservative default, not a claim of readiness. */
   snapshot?: 'pit' | 'prepared';
-  check: (hits: readonly SearchHit[]) => Promise<ReadonlyMap<SearchHit, T>>;
+  check: (
+    hits: readonly SearchHit[],
+    titleWorks?: TitleWorkCandidates,
+    firstPitWindow?: boolean,
+  ) => Promise<ReadonlyMap<SearchHit, T>>;
   canonicalId: (value: T) => string;
 }): Promise<PublicSearchRead<T>> {
   const { operations, context, plan } = options;
@@ -1518,6 +1570,7 @@ export async function readPublicSearchPage<T>(options: {
     }
   };
   try {
+    let firstPitWindow = queried.snapshot.kind === 'pit';
     const page = await collectRetainedUsefulPage({
       limit,
       prepared: queried.snapshot.kind === 'prepared',
@@ -1542,7 +1595,11 @@ export async function readPublicSearchPage<T>(options: {
         }
         return unavailable(result, options.continuation !== undefined);
       },
-      check: options.check,
+      check: (hits) => {
+        const first = firstPitWindow;
+        firstPitWindow = false;
+        return options.check(hits, coverage.titleWorkCandidates, first);
+      },
       canonicalId: options.canonicalId,
       consume: ({ execution, consumed }) => coverage.consume(execution, consumed),
     });

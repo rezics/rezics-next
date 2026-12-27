@@ -1413,6 +1413,10 @@ CREATE FUNCTION access.classify_non_context_role_provenance() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF NEW.resource_type = 'content.manuscript'
+     AND NEW.grant_role IN ('content.manuscript.title_editor', 'content.manuscript.order_editor') THEN
+    RETURN NULL;
+  END IF;
   NEW.delivery := 'not-applicable';
   RETURN NEW;
 END;
@@ -2064,6 +2068,31 @@ BEGIN
   RAISE EXCEPTION 'Native continuation child is permanently consumed' USING ERRCODE='23514';
  END IF;
  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_publishing_scope(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.guard_publishing_scope() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.claimed_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Cannot create a pre-claimed assignment' USING ERRCODE = '23514';
+    END IF;
+  ELSIF ROW(NEW.publishing_place_id, NEW.publishing_thread_id, NEW.publishing_actions, NEW.publishing_role,
+            NEW.principal_version, NEW.recipient_version, NEW.pairing_digest) IS DISTINCT FROM
+        ROW(OLD.publishing_place_id, OLD.publishing_thread_id, OLD.publishing_actions, OLD.publishing_role,
+            OLD.principal_version, OLD.recipient_version, OLD.pairing_digest)
+    OR (NEW.claimed_at IS DISTINCT FROM OLD.claimed_at AND
+        (OLD.claimed_at IS NOT NULL OR NEW.revoked_at IS NOT NULL OR NEW.pairing_digest IS NULL)) THEN
+    RAISE EXCEPTION 'A publishing assignment can only be claimed once or revoked' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
 END;
 $$;
 
@@ -4509,7 +4538,6 @@ CREATE TABLE access.membership_inverse (
     group_id uuid NOT NULL,
     reservation_id uuid NOT NULL,
     transaction_id uuid NOT NULL,
-    source_transaction_id uuid,
     CONSTRAINT membership_inverse_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT membership_inverse_kind_check CHECK ((kind = ANY (ARRAY['organization'::text, 'realm'::text]))),
     CONSTRAINT membership_inverse_route_check CHECK (((route >= 0) AND (route <= 65535)))
@@ -4667,10 +4695,23 @@ CREATE TABLE access.principal_assignment (
     creator_principal_id uuid,
     issued_valid tstzrange NOT NULL,
     revoked_at timestamp with time zone,
+    publishing_place_id uuid,
+    publishing_thread_id uuid,
+    publishing_actions text[],
+    publishing_role text,
+    principal_version bigint,
+    recipient_version bigint,
+    pairing_digest bytea,
+    claimed_at timestamp with time zone,
     CONSTRAINT principal_assignment_check CHECK ((route = ((get_byte(uuid_send(principal_id), 10) * 256) + get_byte(uuid_send(principal_id), 11)))),
     CONSTRAINT principal_assignment_check1 CHECK ((creator_principal_id = principal_id)),
     CONSTRAINT principal_assignment_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT principal_assignment_valid_check CHECK ((((revoked_at IS NOT NULL) AND isempty(valid)) OR ((NOT isempty(valid)) AND (lower_inf(valid) OR lower_inc(valid)) AND (NOT upper_inc(valid)))))
+    CONSTRAINT principal_assignment_valid_check CHECK ((((revoked_at IS NOT NULL) AND isempty(valid)) OR ((NOT isempty(valid)) AND (lower_inf(valid) OR lower_inc(valid)) AND (NOT upper_inc(valid))))),
+    CONSTRAINT publishing_scope CHECK (
+CASE
+    WHEN (publishing_place_id IS NULL) THEN ((publishing_thread_id IS NULL) AND (publishing_actions IS NULL) AND (publishing_role IS NULL) AND (principal_version IS NULL) AND (recipient_version IS NULL) AND (pairing_digest IS NULL) AND (claimed_at IS NULL))
+    ELSE ((creator_principal_id IS NOT NULL) AND (principal_id <> assigned_actor_id) AND (NOT lower_inf(issued_valid)) AND (NOT upper_inf(issued_valid)) AND (upper(issued_valid) <= (lower(issued_valid) + '366 days'::interval)) AND (publishing_actions IS NOT NULL) AND (((publishing_actions = ARRAY['post:create'::text]) OR (publishing_actions = ARRAY['thread:create'::text])) OR (publishing_actions = ARRAY['post:create'::text, 'thread:create'::text])) AND ((publishing_thread_id IS NULL) OR (publishing_actions = ARRAY['post:create'::text])) AND (principal_version IS NOT NULL) AND (recipient_version IS NOT NULL) AND ((publishing_role IS NULL) OR (publishing_role = ANY (ARRAY['member'::text, 'owner'::text]))) AND ((pairing_digest IS NULL) OR ((publishing_role IS NULL) AND (octet_length(pairing_digest) = 32))) AND ((claimed_at IS NULL) OR ((pairing_digest IS NOT NULL) AND (issued_valid @> claimed_at) AND (claimed_at < (lower(issued_valid) + '00:15:00'::interval)))))
+END)
 );
 
 
@@ -4796,35 +4837,6 @@ CREATE TABLE access.realm_erasure_succession (
 
 
 --
--- Name: realm_membership_reconciliation; Type: TABLE; Schema: access; Owner: -
---
-
-CREATE TABLE access.realm_membership_reconciliation (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    barrier_id text NOT NULL,
-    after_id uuid,
-    completed boolean DEFAULT false NOT NULL
-);
-
-
---
--- Name: realm_membership_reconciliation_item; Type: TABLE; Schema: access; Owner: -
---
-
-CREATE TABLE access.realm_membership_reconciliation_item (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    barrier_id text NOT NULL,
-    reservation_id uuid NOT NULL,
-    realm_id uuid NOT NULL,
-    hold_transaction_id uuid CONSTRAINT realm_membership_reconciliation_it_hold_transaction_id_not_null NOT NULL,
-    state text NOT NULL,
-    CONSTRAINT realm_membership_reconciliation_item_state_check CHECK ((state = ANY (ARRAY['published'::text, 'cancelled'::text, 'pending'::text, 'uncertain'::text])))
-);
-
-
---
 -- Name: realm_membership_transition; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -4836,7 +4848,6 @@ CREATE TABLE access.realm_membership_transition (
     generation_id uuid NOT NULL,
     operation_id text NOT NULL,
     hold_transaction_id uuid NOT NULL,
-    legacy boolean DEFAULT false NOT NULL,
     proof_transaction_id uuid,
     outcome text,
     consumed_transaction_id uuid,
@@ -5879,22 +5890,6 @@ ALTER TABLE ONLY access.realm_erasure_succession
 
 
 --
--- Name: realm_membership_reconciliation_item realm_membership_reconciliation_item_pkey; Type: CONSTRAINT; Schema: access; Owner: -
---
-
-ALTER TABLE ONLY access.realm_membership_reconciliation_item
-    ADD CONSTRAINT realm_membership_reconciliation_item_pkey PRIMARY KEY (route, account_id, barrier_id, reservation_id);
-
-
---
--- Name: realm_membership_reconciliation realm_membership_reconciliation_pkey; Type: CONSTRAINT; Schema: access; Owner: -
---
-
-ALTER TABLE ONLY access.realm_membership_reconciliation
-    ADD CONSTRAINT realm_membership_reconciliation_pkey PRIMARY KEY (route, account_id, barrier_id);
-
-
---
 -- Name: realm_membership_transition realm_membership_transition_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -6907,6 +6902,13 @@ CREATE INDEX principal_assignment_speakers ON access.principal_assignment USING 
 
 
 --
+-- Name: publishing_grants_by_principal; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX publishing_grants_by_principal ON access.principal_assignment USING btree (route, principal_id, request_id) WHERE (publishing_place_id IS NOT NULL);
+
+
+--
 -- Name: realm_claim_current_owner; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -6932,13 +6934,6 @@ CREATE INDEX realm_erasure_succession_candidate ON access.realm_erasure_successi
 --
 
 CREATE INDEX realm_erasure_succession_cursor ON access.realm_erasure_succession USING btree (cursor_subject_id, route, resource_id, account_id) WHERE (cursor_subject_id IS NOT NULL);
-
-
---
--- Name: realm_membership_reconciliation_pending; Type: INDEX; Schema: access; Owner: -
---
-
-CREATE INDEX realm_membership_reconciliation_pending ON access.realm_membership_reconciliation_item USING btree (route, account_id, barrier_id, reservation_id) WHERE (state = ANY (ARRAY['pending'::text, 'uncertain'::text]));
 
 
 --
@@ -7343,6 +7338,24 @@ ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER book_rank_erasure_cut;
 CREATE TRIGGER book_rank_erasure_late_cut AFTER INSERT ON access.erasure_late_item FOR EACH ROW EXECUTE FUNCTION search.advance_book_rank_erasure_revision();
 
 ALTER TABLE access.erasure_late_item ENABLE ALWAYS TRIGGER book_rank_erasure_late_cut;
+
+
+--
+-- Name: erasure collection_change_erasure; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER collection_change_erasure AFTER INSERT OR DELETE OR UPDATE OF route, account_id ON access.erasure FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('wide');
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER collection_change_erasure;
+
+
+--
+-- Name: erasure collection_change_erasure_truncate; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER collection_change_erasure_truncate AFTER TRUNCATE ON access.erasure FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER collection_change_erasure_truncate;
 
 
 --
@@ -7760,6 +7773,13 @@ CREATE TRIGGER public_filter_ack_population_loss AFTER DELETE ON access.account_
 --
 
 CREATE TRIGGER public_filter_repair_account_revision AFTER UPDATE OF revision, claim_revision ON access.account_discovery_population FOR EACH ROW WHEN (((old.revision IS DISTINCT FROM new.revision) OR (old.claim_revision IS DISTINCT FROM new.claim_revision))) EXECUTE FUNCTION search.mark_public_filter_repair_source_change('@accounts');
+
+
+--
+-- Name: principal_assignment publishing_scope; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER publishing_scope BEFORE INSERT OR UPDATE ON access.principal_assignment FOR EACH ROW EXECUTE FUNCTION access.guard_publishing_scope();
 
 
 --

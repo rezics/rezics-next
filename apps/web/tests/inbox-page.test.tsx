@@ -144,11 +144,16 @@ function returnNavigation() {
   return { router, go: (fromLocation: Location, toLocation: Location) => navigate({ fromLocation, toLocation }) };
 }
 
-test('only the original detail history entry restores its notification after opening the source', () => {
+test('a post retry preserves the original notification only across the same post and detail entries', () => {
   const inbox = { pathname: '/en/inbox', state: { key: 'list' } };
   const detail = { pathname: '/en/inbox/notice', state: { key: 'notice' } };
-  const source = { pathname: '/en/threads/item', state: { key: 'post' } };
-  for (const back of [detail, { ...detail, state: { key: 'other' } }]) {
+  const source = { pathname: '/en/threads/item', href: '/en/threads/item?post=a#post-a', state: { key: 'post' } };
+  for (const [retry, back] of [
+    [source, detail],
+    [{ ...source, state: { key: 'another-visit' } }, detail],
+    [{ ...source, href: '/en/threads/item?post=b#post-b' }, detail],
+    [source, { ...detail, state: { key: 'other' } }],
+  ] as const) {
     const { router, go } = returnNavigation();
     armInboxReturn(router, {
       historyKey: 'list', selection: 'unread', cursor: 'older', noticeId: 'reply', source: 'detail',
@@ -156,10 +161,11 @@ test('only the original detail history entry restores its notification after ope
     });
     go(inbox, detail);
     go(detail, source);
-    go(source, back);
+    go(source, retry);
+    go(retry, back);
     go(back, inbox);
     const receipt = inboxReturnFor(router, 'list');
-    expect(receipt?.noticeId).toBe(back === detail ? 'reply' : undefined);
+    expect(receipt?.noticeId).toBe(retry === source && back === detail ? 'reply' : undefined);
     if (receipt) completeInboxReturn(router, receipt.id);
   }
 });
@@ -1059,10 +1065,12 @@ for (const outcome of [
       if (outcome === 'next visible' || outcome === 'row retry') {
         expect(document.activeElement).toBe(action('next'));
         expect(view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]')?.open).toBe(false);
-      } else if (outcome === 'sparse' || outcome === 'group dissolves') {
+      } else if (outcome === 'group dissolves') {
+        expect(action('next')?.closest('details')).toBeNull();
+        expect(document.activeElement).toBe(action('next'));
+      } else if (outcome === 'sparse') {
         expect(document.activeElement).toBe(heading);
-        if (outcome === 'sparse') expect(view.host.textContent).toContain(m.inbox_selection_sparse());
-        else expect(action('next')?.closest('details')).toBeNull();
+        expect(view.host.textContent).toContain(m.inbox_selection_sparse());
       } else if (outcome === 'moved focus') {
         expect(document.activeElement).toBe(preferences);
       } else {
@@ -1361,6 +1369,12 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
   origin.target.threadTitle = 'Title before withdrawal';
   const href = '/en/threads/original-thread/title-before-withdrawal?post=original-post#post-original-post';
   const returned = Promise.withResolvers<void>();
+  let total = 5;
+  let countReads = 0;
+  countSpy.mockImplementation(async () => {
+    countReads++;
+    return nativeCount(total);
+  });
   const queries: InboxPageQuery[] = [];
   const acknowledge = mock(async () => {});
   const bulkWrites = seenCommands.length;
@@ -1387,6 +1401,8 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
     await view.settle(() => view.host.textContent?.includes('Thread destination') === true);
     expect(view.router.state.location.href).toBe(href);
 
+    expect(countReads).toBe(1);
+    total = 4;
     await act(async () => view.router.history.back());
     await view.settle(() => queries.length === 3 && view.host.textContent?.includes(m.inbox_loading()) === true);
     expect(queries).toEqual([first, later, later]);
@@ -1402,6 +1418,9 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
     expect(document.activeElement).toBe(getByRole(view.host, 'heading', { name: m.inbox_heading(), level: 1 }));
     expect(queries).toEqual([first, later, later]);
 
+    const summary = getByRole(view.host, 'status', { name: m.inbox_unread_summary() });
+    await view.settle(() => summary.textContent === m.inbox_unread_count({ count: '4' }));
+    expect(countReads).toBe(2);
     await view.click(m.inbox_start_first_page());
     await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
     expect(queries).toEqual([first, later, later, first]);

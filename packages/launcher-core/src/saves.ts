@@ -55,11 +55,9 @@ type SnapshotContext = Snapshot['minecraft'] | Snapshot['visualNovelSession'];
 
 export type SaveRoot = { id: string; path: string };
 type AutomaticBackupRecord = { message: string | null; snapshotId?: string; protectedDestination?: string };
-const noSaveFolderMessage = 'No save folder is available for this instance.';
-
 export class NoSaveFolderError extends Error {
   constructor() {
-    super(noSaveFolderMessage);
+    super('No save folder is available for this instance.');
   }
 }
 
@@ -263,8 +261,7 @@ export class Saves {
   }
 
   async failure(): Promise<string | null> {
-    const message = (await this.automaticRecord())?.message ?? null;
-    return message === noSaveFolderMessage ? null : message;
+    return (await this.automaticRecord())?.message ?? null;
   }
 
   async protectedDestination() {
@@ -572,6 +569,7 @@ export class Saves {
       journal.items.push({ rootId: target.id, target: target.path, before });
       copies.push(stage);
     }
+    let recoverySnapshotId: string | null = null;
     await writeJson(this.journal, journal);
     try {
       for (const [index, item] of journal.items.entries()) {
@@ -623,6 +621,7 @@ export class Saves {
           item.beforeSha256 = digest;
         }
         await confirmDestinations();
+        recoverySnapshotId = recovery.id;
       }
       // Bind the displaced trees to the independently stored Before restore snapshot.
       for (const [index, item] of journal.items.entries()) {
@@ -644,11 +643,12 @@ export class Saves {
         if (item.before) {
           await moveRestoreDirectory(item.target, join(stage, 'previous'), item.before, this.linuxRenameDirectory);
         }
-        await moveRestoreDirectory(next, item.target, item.incoming, this.linuxRenameDirectory);
+        await moveRestoreDirectory(next, item.target, item.incoming!, this.linuxRenameDirectory);
       }
       await writeJson(this.journal, { ...journal, phase: 'installed' });
     } finally {
       await recoverSaveRestore(this.journal, async () => roots, this.linuxRenameDirectory);
     }
+    return { recoverySnapshotId };
   }
 }

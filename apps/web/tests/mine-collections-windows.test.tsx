@@ -110,11 +110,11 @@ test('the private Collections route retains admitted cursor coordinates across l
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createRoute, createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const { anonymousReadMode } = await import('../src/kernel/credential');
+  const { anonymousReadMode } = await import('../src/reader/lifetime/contract');
   const { LibraryApplicationContext } = await import('../src/library/application');
   const { libraryApplication } = await import('../src/session/library-application');
   const { Route } = await import('../src/routes/library/collections');
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { m } = await import('../src/paraglide/messages.js');

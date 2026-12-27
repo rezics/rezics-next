@@ -41,7 +41,12 @@ export function LocalGameForm({
 }: {
   api: Pick<
     DesktopApi,
-    'pickPath' | 'updateLocalGameSettings' | 'previewProviderSave' | 'applyProviderSave' | 'searchInstallPlatforms'
+    | 'pickPath'
+    | 'updateLocalGameSettings'
+    | 'previewProviderSave'
+    | 'applyProviderSave'
+    | 'searchInstallGames'
+    | 'searchInstallPlatforms'
   >;
   instanceId: string;
   settings: LocalGameSettings;
@@ -172,6 +177,7 @@ export function LocalGameForm({
           disabled={locked}
         />
         <InstanceSubjectField
+          search={api.searchInstallGames}
           id={id + '-subject'}
           value={(patch.subjectId === undefined ? original.subjectId : patch.subjectId) ?? ''}
           change={(value) => update({ subjectId: value || null })}

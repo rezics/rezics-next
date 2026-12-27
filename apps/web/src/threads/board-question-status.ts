@@ -1,4 +1,5 @@
 import type { PublicationThreadsResponse } from '@rezics/client';
+import { isPublicationScopeId } from './publication-scope';
 
 export type BoardQuestion = NonNullable<PublicationThreadsResponse['questions']>[number];
 export type BoardQuestionStatus = BoardQuestion['status'];
@@ -12,7 +13,7 @@ export function boardQuestionStatus(value: unknown): BoardQuestionStatus | undef
   return boardQuestionStatuses.find((status) => status === value);
 }
 
-/** Receive only statuses for the currently disclosed Board rows. An empty projection still enables the filter. */
+/** An empty projection still enables the filter. Never promote a reply head or excerpt into an accepted version. */
 export function receiveBoardQuestions(value: unknown, rows: ReadonlySet<string>): BoardQuestion[] | undefined {
   if (!Array.isArray(value) || value.length > rows.size) return;
   const seen = new Set<string>();
@@ -23,7 +24,17 @@ export function receiveBoardQuestions(value: unknown, rows: ReadonlySet<string>)
     const status = 'status' in item ? boardQuestionStatus(item.status) : undefined;
     if (!status || !rows.has(threadId) || seen.has(threadId)) return;
     seen.add(threadId);
-    questions.push({ threadId, status });
+    const ref = status === 'answered' && 'answer' in item ? item.answer : null;
+    const answer =
+      ref &&
+      typeof ref === 'object' &&
+      'postId' in ref &&
+      isPublicationScopeId(ref.postId) &&
+      'revisionId' in ref &&
+      isPublicationScopeId(ref.revisionId)
+        ? { postId: ref.postId, revisionId: ref.revisionId }
+        : undefined;
+    questions.push({ threadId, status, ...(answer ? { answer } : {}) });
   }
   return questions;
 }

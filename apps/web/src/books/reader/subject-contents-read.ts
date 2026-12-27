@@ -1,3 +1,11 @@
+import {
+  chapterFacets,
+  searchChapters,
+  type ChapterQuery,
+  type ChapterFacetQuery,
+} from '@rezics/client/chapter-discovery';
+import { ChapterQuerySchema, ChapterFacetQuerySchema } from '@rezics/composition/chapter-discovery';
+import { Value } from 'typebox/value';
 import { chapterWindow, linkedChapterTitle } from './catalogue-chapters';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -31,7 +39,10 @@ type PreparedContentReader =
       signal: AbortSignal;
     };
 
-async function preparedContentReader(locale: string, viewer: string | null): Promise<PreparedContentReader> {
+async function preparedContentReader(
+  locale: string,
+  viewer: string | null | undefined,
+): Promise<PreparedContentReader> {
   const request = getRequest();
   setResponseHeader('cache-control', 'private, no-store');
   recordPageReadCacheControl(request, 'private, no-store');
@@ -39,7 +50,7 @@ async function preparedContentReader(locale: string, viewer: string | null): Pro
   const authorization = viewerCredential(request);
   const subject = sessionSubject(request) ?? null;
   if (carriesSession(request) && (!authorization || !subject)) return { state: 'unavailable' };
-  if (subject !== viewer || (authorization !== null && !subject)) return { state: 'denied' };
+  if ((viewer !== undefined && subject !== viewer) || (authorization !== null && !subject)) return { state: 'denied' };
   if (!hasKernelOrigin()) return { state: 'unavailable' };
   request.signal.throwIfAborted();
   return {
@@ -92,12 +103,28 @@ export const readHostedSubjectChildren = createServerFn({ method: 'GET', strict:
 /** Resolve a single action from metadata. Never load a chapter body or walk a tree on Overview. */
 export const readSubjectBookAction = createServerFn({ method: 'GET' })
   .validator((value: unknown) =>
-    v.parse(v.strictObject({ locale: shared.locale, viewer: shared.viewer, subjectId: hostedId }), value),
+    // A native navigation may arrive before the first browser session observation.
+    v.parse(
+      v.strictObject({
+        locale: shared.locale,
+        viewer: v.optional(shared.viewer),
+        subjectId: hostedId,
+        includeEstimates: v.optional(v.literal(true)),
+      }),
+      value,
+    ),
   )
-  .handler(async ({ data: { subjectId, locale, viewer } }) => {
+  .handler(async ({ data: { subjectId, locale, viewer, includeEstimates } }) => {
     const reader = await preparedContentReader(locale, viewer);
     if (reader.state !== 'prepared') return null;
-    return resolveSubjectBookAction(reader.client, reader.authorization, subjectId, locale, reader.signal);
+    return resolveSubjectBookAction(
+      reader.client,
+      reader.authorization,
+      subjectId,
+      locale,
+      reader.signal,
+      includeEstimates,
+    );
   });
 
 export const readCatalogueChapterWindow = createServerFn({ method: 'GET' })
@@ -140,4 +167,38 @@ export const readLinkedChapter = createServerFn({ method: 'GET' })
     const reader = await preparedContentReader(data.locale, data.viewer);
     if (reader.state !== 'prepared') return null;
     return linkedChapterTitle(createHostedCatalogueApi(reader.client, reader.authorization, reader.signal), data.href);
+  });
+
+const discoveryReader = { locale: shared.locale, viewer: shared.viewer, id: v.pipe(v.string(), v.uuid()) };
+
+export const readChapterMatches = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...discoveryReader,
+        query: v.custom<ChapterQuery>((input) => Value.Check(ChapterQuerySchema, input)),
+      }),
+      value,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    return searchChapters(reader.client, data.id, data.query, reader.signal);
+  });
+
+export const readChapterFacets = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...discoveryReader,
+        query: v.custom<ChapterFacetQuery>((input) => Value.Check(ChapterFacetQuerySchema, input)),
+      }),
+      value,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    return chapterFacets(reader.client, data.id, data.query, reader.signal);
   });

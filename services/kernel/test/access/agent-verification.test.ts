@@ -770,9 +770,10 @@ test('original in-flight verification requires its retained pending receipt and 
   const original = await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: account.id },
       partition: accountRoute >>> 4,
       receipt: {
-        actorAccountId: account.id,
         kind: 'access.agent-verification.pending',
         key: `${requestId}:pending`,
         digest: createHash('sha256')
@@ -835,7 +836,7 @@ test('original in-flight verification requires its retained pending receipt and 
 });
 
 test('Original native accepted Source input recovery consumes actual read and same-home verifier while independently validating original Account decision pending or reversal receipt and preserving distinct original versus recovery native provenance', async () => {
-  const { identityEpochStore: storeGetter } = await import('../../src/semantic/identity-epoch-store.ts');
+  const { identityEpochStore: storeGetter } = await import('../../src/semantic/identity-adapters/index.ts');
   const store = storeGetter();
   const { stepIdentityEpochAdmission } = await import('../../src/semantic/identity-epoch-admission.ts');
   const { readOriginalAccountAgentIdentity, verifyOriginalAccountAgentIdentity } =
@@ -851,7 +852,7 @@ test('Original native accepted Source input recovery consumes actual read and sa
   const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: workflow.receiptId };
   await recordPendingAgentVerification(pool, workflow, clock);
   const before = await loadAccountIdentitySource(pool, receipt);
-  const job = await store.prepareAdmission(pool, {}, before.input);
+  const job = await store.prepareAdmission(pool, { maintenance: true }, before.input);
   for (let page = 0; page < 512; page++) {
     const progress = await stepIdentityEpochAdmission(pool, job);
     if (progress.state === 'pending') break;
@@ -863,12 +864,12 @@ test('Original native accepted Source input recovery consumes actual read and sa
   expect(original.input).toEqual(before.input);
   expect(original.job).toEqual(job);
   expect(original.native.transactionId).not.toBe(before.transactionId);
-  await runCommand(pool, { partition: accountRoute >>> 4 }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: accountRoute >>> 4 }, async (tx) => {
     expect(await verifyOriginalAccountAgentIdentity(tx, selection, { ...original })).toBe(false);
     expect(await verifyOriginalAccountAgentIdentity(tx, selection, original)).toBe(true);
     return noEffect(null);
   });
-  await runCommand(pool, { partition: (accountRoute >>> 4) + 1 }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: (accountRoute >>> 4) + 1 }, async (tx) => {
     expect(await verifyOriginalAccountAgentIdentity(tx, selection, original)).toBe(false);
     return noEffect(null);
   });
@@ -969,7 +970,7 @@ test('Original native accepted Source input recovery consumes actual read and sa
 });
 
 test('accepted original Source cannot recover verification without the independent original Global decision write basis', async () => {
-  const { identityEpochStore: storeGetter } = await import('../../src/semantic/identity-epoch-store.ts');
+  const { identityEpochStore: storeGetter } = await import('../../src/semantic/identity-adapters/index.ts');
   const store = storeGetter();
   const { stepIdentityEpochAdmission } = await import('../../src/semantic/identity-epoch-admission.ts');
   const { readOriginalAccountAgentIdentity } = await import('../../src/semantic/account-agent-identity-recovery.ts');
@@ -980,7 +981,7 @@ test('accepted original Source cannot recover verification without the independe
   const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: workflow.receiptId };
   await recordPendingAgentVerification(pool, workflow, clock);
   const source = await loadAccountIdentitySource(pool, receipt);
-  const job = await store.prepareAdmission(pool, {}, source.input);
+  const job = await store.prepareAdmission(pool, { maintenance: true }, source.input);
   for (let page = 0; page < 512; page++) {
     const progress = await stepIdentityEpochAdmission(pool, job);
     if (progress.state === 'pending') break;

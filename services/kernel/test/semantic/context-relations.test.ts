@@ -440,13 +440,21 @@ test("a Context relation page examines rows bounded by the page and the Context'
     ['inbound_link', people[1]!],
   ] as const) {
     const route = routeOf(subject)!;
-    await runCommand(pool, { partition: partitionOf(route), basis }, async (tx) => {
-      await tx.query(
-        `DELETE FROM semantic.${table} WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property='ex:elsewhere'`,
-        [route, subject, context],
-      );
-      return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [subject] } }] };
-    });
+    await runCommand(
+      pool,
+      {
+        partition: partitionOf(route),
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+      },
+      async (tx) => {
+        await tx.query(
+          `DELETE FROM semantic.${table} WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property='ex:elsewhere'`,
+          [route, subject, context],
+        );
+        return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [subject] } }] };
+      },
+    );
   }
 }, 60_000);
 

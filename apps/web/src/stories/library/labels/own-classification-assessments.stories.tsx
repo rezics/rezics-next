@@ -13,7 +13,6 @@ import type {
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const subjectId = '00000000-0000-8000-8000-000000000010';
 const associationId = '00000000-0000-8000-8000-000000000011';
@@ -89,6 +88,7 @@ function occurrence(index: number): OwnClassification {
 }
 function sample(mode: Mode): OwnClassificationsPage {
   let row = structuredClone(available);
+  if (mode === 'ready') row.own.pending = 'current';
   if (mode === 'long' && row.state === 'available') {
     row.subject.label = 'A long disclosed title with several parts and a changing current destination · '.repeat(20);
     row.target.label = 'A carefully qualified classification concept · '.repeat(20);
@@ -226,7 +226,13 @@ function Story({ mode }: { mode: Mode }) {
   const router = useMemo(
     () =>
       createRouter({
-        routeTree: createRootRoute({ component: () => <StoryScreen key={locale} mode={mode} /> }),
+        routeTree: createRootRoute({
+          component: () => (
+            <main>
+              <StoryScreen key={locale} mode={mode} />
+            </main>
+          ),
+        }),
         history: createMemoryHistory({ initialEntries: ['/'] }),
       }),
     [mode, locale],
@@ -267,11 +273,13 @@ export const Ready: StoryType = {
     await expect(region).toHaveAccessibleName(title);
     await expect(region).toHaveAttribute('aria-labelledby', heading.id);
     const details = within(region).getByText(m.own_classifications_technical()).closest('summary')!;
-    details.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(details).toHaveFocus();
-    await expect(within(region).getByText(m.own_classifications_original())).toBeVisible();
-    await expect(details.closest('details')).toHaveTextContent(subjectId);
+    await userEvent.click(details);
+    await expect(details.closest('details')).toHaveProperty('open', true);
+    await expect(within(region).getByText(m.own_classifications_snapshot_current())).toBeVisible();
+    for (const value of [subjectId, associationId, targetId, 'ab'.repeat(32)]) {
+      await expect(within(region).getAllByText(value)[0]!.closest('button')).toBeVisible();
+    }
+    await expect(within(region).queryByText('bindingHash')).toBeNull();
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
   },
 };
@@ -303,13 +311,39 @@ export const QuestionChanged: StoryType = { args: { mode: 'question-changed' } }
 export const Unavailable: StoryType = { args: { mode: 'unavailable' } };
 export const LongLocalized: StoryType = { args: { mode: 'long' } };
 
+export const InterruptedChange: StoryType = {
+  args: { mode: 'uncertain' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment_inspect() }));
+    await userEvent.click(canvas.getByRole('radio', { name: m.subject_classification_assessment_oppose() }));
+    await userEvent.click(canvas.getByRole('checkbox'));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_uncertain())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="loaded"]')).toHaveTextContent(
+      m.subject_classification_assessment_support(),
+    );
+    const request = canvasElement.querySelector('[data-assessment="request"]');
+    await expect(request).toHaveTextContent(m.subject_classification_assessment_oppose());
+    await expect(request).toHaveTextContent(m.subject_classification_assessment_no_flag());
+    await userEvent.click(canvas.getByRole('button', { name: m.own_classifications_readback() }));
+    await expect(await canvas.findByText(m.own_classifications_readback_separate())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="latest"]')).toHaveTextContent(
+      m.subject_classification_assessment_absent(),
+    );
+    await expect(canvas.getByText(m.own_classifications_snapshot_pending())).toBeVisible();
+    await expect(canvas.queryByText(m.subject_classification_assessment_pending())).toBeNull();
+    await expect(canvas.queryByRole('radiogroup')).toBeNull();
+  },
+};
+
 export const UncertainWithdrawal: StoryType = {
   args: { mode: 'uncertain' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_inspect() }));
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_confirm() }));
     await expect(canvas.getByText(m.subject_classification_assessment_uncertain())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.own_classifications_readback() }));
     await expect(canvas.getByText(m.own_classifications_readback_separate())).toBeVisible();
@@ -323,6 +357,7 @@ export const WithheldClearRequiresPreparation: StoryType = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_inspect() }));
     await expect(canvas.getByRole('heading', { name: m.own_classifications_withheld() })).toBeVisible();
+    await expect(canvas.getByText(m.own_classifications_snapshot_unknown())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
   },
 };
@@ -348,11 +383,15 @@ export const KeyboardAssessmentChange: StoryType = {
     const inspect = canvas.getByRole('button', { name: m.subject_classification_assessment_inspect() });
     inspect.focus();
     await userEvent.keyboard('{Enter}');
-    const assessment = canvas.getByRole('combobox', { name: m.subject_classification_assessment_select() });
-    await selectSharedOption(assessment, m.subject_classification_assessment_oppose());
+    canvas.getByRole('radio', { name: m.subject_classification_assessment_support() }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(canvas.getByRole('radio', { name: m.subject_classification_assessment_oppose() })).toBeChecked();
+    await expect(canvasElement.querySelector('[data-assessment="draft"]')).toHaveTextContent(
+      m.subject_classification_assessment_own_lie(),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
     await expect(canvas.getByText(m.own_classifications_acknowledged())).toBeVisible();
-    await expect(canvas.queryByRole('combobox')).toBeNull();
+    await expect(canvas.queryByRole('radiogroup')).toBeNull();
   },
 };
 export const SelectedOffPage: StoryType = { args: { mode: 'selected' } };
@@ -364,8 +403,9 @@ export const FirstOfTwenty: StoryType = {
     inspect.focus();
     await userEvent.keyboard('{Enter}');
     await expect(inspect).toHaveFocus();
+    await expect(inspect).toHaveAccessibleName(m.own_classifications_close());
     await userEvent.tab();
-    await expect(canvas.getByRole('button', { name: m.own_classifications_close() })).toHaveFocus();
+    await expect(canvas.getByRole('radio', { checked: true })).toHaveFocus();
     await expect(canvas.getByRole('region').parentElement).toBe(canvas.getAllByRole('listitem')[0]);
   },
 };

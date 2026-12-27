@@ -4,8 +4,8 @@ import type { BrowserContext, Page } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { startNativeAuthIssuerProxy } from './native-auth-security-fixture.ts';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { bundledWebFixtureTimeoutMs, type NativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('native Book sign-in handoff');
 const sessionCookie = '__Host-rezics_session';
@@ -16,16 +16,11 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   await prepareNativeAuthMessages();
-  const issuer = await startNativeAuthIssuerProxy();
-  lifecycle.register({ label: 'Auth issuer proxy', close: () => issuer.stop(), force: () => issuer.stop() });
-  stack = await startNativeWebStack({
+  stack = await startNativeBookStack({
     bundledClient: true,
     localShowcaseBoardCreation: true,
-    issuerOrigin: issuer.origin,
-    webTls: issuer.webTls,
     nativeBookSignIn: true,
   });
-  issuer.setUpstream(stack.authIssuer);
   auth = await startAuthStack(stack, { preparedMessages: true });
 });
 nativeAfterAll(lifecycle, 180_000);

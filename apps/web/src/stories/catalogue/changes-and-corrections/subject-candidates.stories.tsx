@@ -7,7 +7,7 @@ import definitions from '../../../kernel/recorded/definitions-release.json';
 import { AppShell } from '../../../shell/shell';
 import { pagePaths, PatternStory } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Review on Subject Page',
@@ -32,7 +32,7 @@ export const ReviewImportedSuggestion: Story = {
     const canvas = within(canvasElement);
     const region = within(await canvas.findByRole('region', { name: m.candidate_title() }));
     await userEvent.click(region.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await region.findByRole('combobox', { name: m.candidate_field() }),
       pickText(definitions.release.properties['schema:datePublished'].labels, getLocale()).text,
     );

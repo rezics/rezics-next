@@ -109,7 +109,7 @@ export function ordinaryLinkPageClaim<T>(delivery: OrdinaryLinkPages, page: stri
 export async function completeOrdinaryLinkDelivery(pool: Pool, delivery: OrdinaryLinkPages) {
   const { sparse, origin, expected } = delivery;
   if (!sparse || !expected.every((page) => delivery.pages.has(page))) return;
-  await runCommand(pool, { partition: origin.partition }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: origin.partition }, async (tx, { transactionId }) => {
     if (!(await lockOrdered.run(tx, { partition: origin.partition, epoch: origin.epoch, position: origin.position })))
       return noEffect(undefined);
     if (!(await completeDelivery.run(tx, { ...origin, transaction_id: transactionId, pages: expected })))

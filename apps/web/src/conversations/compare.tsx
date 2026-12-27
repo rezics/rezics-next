@@ -1,7 +1,7 @@
 import type { ConversationMessage } from '@rezics/document/conversation';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowUpRight } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -54,21 +54,16 @@ export function CompareAnswers({
           return (
             <section key={side} className="grid min-w-0 content-start gap-2 py-4 sm:py-0 sm:first:pe-6 sm:last:ps-6">
               {answers.length > 2 ? (
-                <NativeSelect
-                  className="w-full"
+                <ChoiceField
                   aria-label={m.conversation_branch() + ' ' + (side + 1)}
-                  value={index}
-                  onChange={(event) => {
-                    const next = Number(event.currentTarget.value);
-                    setPair(pair.map((current, i) => (i === side ? next : current)));
-                  }}
-                >
-                  {answers.map((item, i) => (
-                    <NativeSelectOption key={item.message.id} value={i} disabled={i === pair[1 - side]}>
-                      {label(item)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  value={String(index)}
+                  onValueChange={(value) => setPair(pair.map((current, i) => (i === side ? Number(value) : current)))}
+                  items={answers.map((item, i) => ({
+                    value: String(i),
+                    label: label(item),
+                    disabled: i === pair[1 - side],
+                  }))}
+                />
               ) : (
                 <h3 className="text-base font-semibold">{label(answer)}</h3>
               )}

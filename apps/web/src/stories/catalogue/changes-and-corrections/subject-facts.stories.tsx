@@ -5,6 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import { SubjectFacts } from '../../../features/catalogue/subject-facts-view';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import {
+  archiveEdition,
+  prepareSerialCheck,
+  changeSerialCheck,
+  serialEditionTitle,
+} from '../../../kernel/fake/book-count-comparison';
 import { subjectFactsFixture } from '../../../kernel/fake/subject-facts';
 import type { StatementScenario } from '../../../kernel/fake/catalogue-statements';
 import { getLocale } from '../../../paraglide/runtime';
@@ -12,6 +19,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { book, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
+import { languageName } from '../../../subject/language';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory, pagePaths, PatternStory } from '../../page';
 import definitions from '../../../kernel/recorded/definitions-release.json';
@@ -92,10 +100,7 @@ async function editFields(canvasElement: HTMLElement) {
   await userEvent.clear(year);
   await userEvent.type(year, '1946');
   const language = within(canvas.getByRole('region', { name: name('schema:inLanguage') }));
-  await chooseSelectOptionByName(
-    language.getByRole('combobox', { name: m.facts_choose_value() }),
-    m.facts_selected_value({ number: 1 }),
-  );
+  await chooseSelectOptionByName(language.getByRole('combobox', { name: m.facts_choose_value() }), /\(en\)/);
   await userEvent.click(language.getByRole('button', { name: m.facts_edit_field() }));
   // Value language is authored data; changing the UI locale never changes this field.
   const value = language.getAllByRole('textbox', { name: m.correction_value() })[0]!;
@@ -168,7 +173,8 @@ export const ExactCurrentValue: Story = {
     const select = field.getByRole('combobox', { name: m.facts_choose_value() });
     await expect(select).toHaveAccessibleName(m.facts_choose_value());
     await expect(field.getByRole('button', { name: m.facts_edit_field() })).toBeDisabled();
-    await chooseSelectOptionByName(select, m.facts_selected_value({ number: 2 }));
+    await chooseSelectOptionByName(select, /\(fr\)/);
+    await expect(select).toHaveTextContent('(fr)');
     await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
     await expect(field.getAllByRole('textbox', { name: m.correction_value() })[0]!).toHaveValue('fr');
   },
@@ -257,7 +263,7 @@ export const Conflict: Story = {
     await userEvent.clear(year);
     await userEvent.type(year, '1947');
     const next = dateField.getByRole('button', {
-      name: m.rwfactboard_next({ field: `${language} · ${m.facts_selected_value({ number: 1 })}` }),
+      name: m.rwfactboard_next({ field: `${language} · ${languageName('en', getLocale())} (en)` }),
     });
     next.focus();
     await userEvent.keyboard('{Enter}');
@@ -318,10 +324,10 @@ async function independentKeyboard(canvasElement: HTMLElement) {
   const firstSelect = first.getByRole('combobox', { name: m.facts_choose_value() });
   const secondSelect = second.getByRole('combobox', { name: m.facts_choose_value() });
   await expect(firstSelect.id).not.toBe(secondSelect.id);
-  await chooseSelectOptionByName(secondSelect, m.facts_selected_value({ number: 2 }));
+  await chooseSelectOptionByName(secondSelect, /\(fr\)/);
   await expect(first.getByRole('button', { name: m.facts_edit_field() })).toBeDisabled();
   await expectSelectValue(firstSelect, '');
-  await chooseSelectOptionByName(firstSelect, m.facts_selected_value({ number: 1 }));
+  await chooseSelectOptionByName(firstSelect, /\(en\)/);
   const firstEdit = first.getByRole('button', { name: m.facts_edit_field() });
   firstEdit.focus();
   await expect(firstEdit).toHaveFocus();
@@ -360,6 +366,7 @@ async function independentKeyboard(canvasElement: HTMLElement) {
   await expect(secondWorkspace.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
   secondInclude.focus();
   await userEvent.keyboard('[Space]');
+  await userEvent.click(secondWorkspace.getByRole('button', { name: m.facts_review() }));
   await expect(secondWorkspace.getByRole('button', { name: m.facts_submit() })).toBeEnabled();
   await expect(firstWorkspace.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
   return [firstRegion, secondRegion];
@@ -474,8 +481,6 @@ export const LongSelectedEvidence: Story = {
     const current = field.getByRole('heading', { name: m.candidate_current() }).closest('section')!;
     const evidence = [...current.querySelectorAll(':scope > ol > li')];
     await expect(evidence).toHaveLength(2);
-    await expect(evidence[0]!).toHaveTextContent(m.facts_selected_value({ number: 1 }));
-    await expect(evidence[1]!).toHaveTextContent(m.facts_selected_value({ number: 2 }));
     await expect(evidence[1]!).toHaveTextContent(longSelectedValue);
     await expect(evidence[1]!.querySelector('[lang="fr"]')).toHaveTextContent('Édition originale intégrale');
     await expect(evidence[1]!.querySelector('[lang="ja"]')).toHaveTextContent('原本の書誌');
@@ -484,21 +489,126 @@ export const LongSelectedEvidence: Story = {
     ).toEqual([longSelectedValue, longCitation]);
     await expect(evidence[0]!.querySelector('a')).toHaveAttribute('href', identifiersCitation);
     await phoneTargets([region]);
+    await userEvent.click(evidence[1]!.querySelector('summary')!);
     const citation = within(evidence[1] as HTMLElement).getByRole('link', { name: longCitation });
     await userEvent.keyboard('{Tab}');
     citation.focus();
     await expect(citation).toHaveFocus();
     await waitFor(() => expect(getComputedStyle(citation).outlineStyle).not.toBe('none'));
     const source = field.getByRole('combobox', { name: m.facts_choose_value() });
-    await chooseSelectOptionByName(source, m.facts_selected_value({ number: 2 }));
+    await chooseSelectOptionByName(source, /record=A%2Fb&language=ja#original/);
     await expectSelectValue(source, chosenStatement);
     await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
-    const value = field.getAllByRole('textbox', { name: m.correction_value() })[0]!;
+    const value = field.getAllByRole('textbox', { name: m.correction_url() })[0]!;
     await expect(value).toHaveValue(longSelectedValue);
     await userEvent.clear(value);
     await userEvent.type(value, 'https://catalogue.example/explicit-private-draft');
     await expect(current).toHaveTextContent(longSelectedValue);
     await expect(current).not.toHaveTextContent('https://catalogue.example/explicit-private-draft');
     await phoneTargets([region]);
+  },
+};
+
+export const CheckSerialChapters: Story = {
+  name: 'Check an edition against a public serial',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The edition says 40. You typed 41. Look beyond the empty first page and explicitly check a linked original with 39 publicly readable chapters. Try using the number, restoring your draft or reviewing the change before saving. Only this simulated visit changes.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={catalogueContributor}
+      credentialMode="session"
+      prepareSessionOnEntry
+      path={`${subjectHref({ id: archiveEdition, label: serialEditionTitle }, getLocale()).href}/edit?property=rezics%3AchapterCount`}
+      prepareFixture={prepareSerialCheck}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: m.facts_edit_field() }, { timeout: 15_000 }));
+    const amount = canvas.getByRole('textbox', { name: m.correction_amount() });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '41');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_check() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_catalogues_more() }));
+    const inspect = await canvas.findByRole('button', { name: m.book_count_serial_inspect() });
+    await expect(canvas.queryByRole('button', { name: m.book_count_serial_use({ count: '39' }) })).toBeNull();
+    await userEvent.click(inspect);
+    await expect(await canvas.findByRole('button', { name: m.book_count_serial_use({ count: '39' }) })).toBeVisible();
+    await expect(amount).toHaveValue('41');
+  },
+};
+
+export const RestrictedDuringSerialReview: Story = {
+  ...CheckSerialChapters,
+  name: 'A chapter disappears from the same publication during review',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'One chapter becomes unavailable after review. The release and opening do not change. Try checking again for 38 readable chapters or restoring your draft of 41.',
+      },
+    },
+  },
+  play: async (context) => {
+    await CheckSerialChapters.play!(context);
+    const { canvas, userEvent } = context;
+    const citation = 'https://example.org/harbour';
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_cite_url() }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), citation);
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_use({ count: '39' }) }));
+    const save = canvas.getByRole('button', { name: m.book_count_save() });
+    await expect(save).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
+    const attempts = changeSerialCheck('restricted');
+    await userEvent.click(save);
+    await expect(await canvas.findByText(m.book_count_serial_stale())).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
+    await expect(save).toBeDisabled();
+    await expect(attempts()).toBe(0);
+  },
+};
+
+export const SerialCheckRecovery: Story = {
+  ...CheckSerialChapters,
+  name: 'Keep an edition draft when the page expires and editing closes',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A fresh check loses its page. After choosing the book again, the editor loses permission to save. The original draft and independently entered citation stay in the form.',
+      },
+    },
+  },
+  play: async (context) => {
+    await CheckSerialChapters.play!(context);
+    const { canvas, userEvent } = context;
+    const url = 'https://example.org/edition';
+    const use = { name: m.book_count_serial_use({ count: '39' }) };
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_cite_url() }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), url);
+    await userEvent.click(canvas.getByRole('button', use));
+    const attempts = changeSerialCheck('expired-page');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_refresh() }));
+    await expect(await canvas.findByText(m.book_count_serial_missing())).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('41');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_catalogues_first() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_catalogues_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.book_count_serial_inspect() }));
+    await userEvent.click(await canvas.findByRole('button', use));
+    changeSerialCheck('read-only');
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
+    await waitFor(() => expect(canvas.queryByRole('button', { name: m.book_count_serial_refresh() })).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_restore() + ' · 41' }));
+    await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('41');
+    await expect(canvas.getByRole('heading', { name: m.book_count_draft() })).toHaveFocus();
+    await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(url);
+    await expect(canvas.getByRole('button', { name: m.book_count_save() })).toBeDisabled();
+    await expect(attempts()).toBe(0);
   },
 };

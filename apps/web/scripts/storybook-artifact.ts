@@ -139,6 +139,7 @@ async function collectTree(root: string, path: string, files: Map<string, Uint8A
           '.temp',
           'dist',
           'storybook-static',
+          '.cloudflare',
           '.wrangler',
           'coverage',
           'test',

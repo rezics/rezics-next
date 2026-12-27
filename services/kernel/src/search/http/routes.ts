@@ -1,23 +1,22 @@
 import canonicalize from 'canonicalize';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { FILTER_LIMITS } from '@rezics/filter';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
-import { executeCatalogueSearch } from './catalogue-search.ts';
-import { hasPublicBookSearchShape } from '../request.ts';
+import { createRouteCatalogue } from './catalogue-search.ts';
+import { hasPublicBookSearchShape, isBookTopicSample } from '../request.ts';
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 export { FactSchema } from './catalogue.ts';
-import { createCatalogueResponseAdapter, searchResponse, type SearchHttpResponse } from './catalogue.ts';
+import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
 import {
   facetPreviewProblem,
-  facetPreviewRequestSchema,
   facetPreviewResponseSchema,
   facetRequestSchema,
   facetResponse,
-  searchTextSchema,
   selectFacetPreview,
   type FacetPreviewResponse,
 } from './facets.ts';
@@ -45,11 +44,10 @@ import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { requireLiveJob } from '../../http/admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, issueBookDetailAdmission } from '../../http/book-detail-admission.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, type createApp } from '../../http/route-metadata.ts';
 import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { problemSchema } from '../../http/problem.ts';
-import type { createApp } from '../../http/app.ts';
 import {
   actionCatalogue,
   requiresNativeAdmission,
@@ -64,13 +62,13 @@ import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../
 import { admitAnonymousGroups, admitGroup, PlatformClosedError } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
-import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
+import type { OpenAPIV3 } from 'openapi-types';
+import { searchRequest, type SearchRequestFields } from './search-request.ts';
 import type { FacetRequest } from '../facets.ts';
-import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
 import { systemClock, type KernelClock } from '../../clock.ts';
 import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
-import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
+import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
 import {
   bookSessionAvailable,
@@ -84,12 +82,7 @@ import { createPublicBookIssuers, type BookHandoff, type BookIssue } from './pub
 import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
-import {
-  geoClusterPageSchema,
-  geoQueryBody,
-  geoScopedClusterRequestSchema,
-  validateGeoScopedClusterRequest,
-} from '../../geo/http-schema.ts';
+import { geoClusterPageSchema, validateGeoScopedClusterRequest } from '../../geo/http-schema.ts';
 
 type SearchServiceImplementation = ReturnType<typeof createSearchService>;
 export type SearchRouteTransport = ReturnType<typeof createApp>;
@@ -98,24 +91,6 @@ export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> &
 };
 
 const object = { additionalProperties: false } as const;
-const searchGeoBody = t.Object(
-  {
-    window: t.Union([
-      ...geoQueryBody.properties.window.anyOf,
-      t.Object({ kind: t.Literal('administrativeArea'), subjectId: t.String({ format: 'uuid' }) }, object),
-    ]),
-  },
-  object,
-);
-const geoClusterSearchFields = new Set([
-  'geo',
-  'geoClusters',
-  'filter',
-  'text',
-  'sort',
-  'languages',
-  'spoilerThreshold',
-]);
 const bookSearchOpeningGroups = ['search', 'search_advanced'] as const;
 function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
@@ -159,6 +134,15 @@ function hasFacetScope(filter: unknown, scope: NonNullable<FacetRequest['scope']
   );
 }
 
+/** Privacy classification only. The shared request grammar admits the complete tree. */
+function hasCollectionScope(filter: unknown, depth = 0): boolean {
+  if (!filter || typeof filter !== 'object' || depth > FILTER_LIMITS.depth) return false;
+  return (
+    'collection' in filter ||
+    ('and' in filter && Array.isArray(filter.and) && filter.and.some((item) => hasCollectionScope(item, depth + 1)))
+  );
+}
+
 export function searchRoutes<App>(
   app: App,
   {
@@ -169,6 +153,7 @@ export function searchRoutes<App>(
     discoveryKinds,
     access,
     gateAccess,
+    collectionWorkClient,
     clock = systemClock,
     tokens,
   }: {
@@ -179,10 +164,12 @@ export function searchRoutes<App>(
     discoveryKinds?: DiscoveryKindDirectoryRead;
     access?: Access | AccessFactory;
     gateAccess?: () => Access;
+    collectionWorkClient?: () => Promise<import('../../work/client.ts').WorkClient>;
     clock?: KernelClock;
     tokens?: KeyRing;
   },
 ) {
+  const { searchRequestBody, searchRequestSchema, checkSearchFields } = searchRequest();
   // A direct Access override without prepare owns its full decision and cannot evaluate domain floors.
   const includeEligibility = !access || typeof access === 'function' || typeof access.prepare === 'function';
   let actionCatalogueApp: Parameters<typeof actionCatalogue>[0] | undefined;
@@ -242,7 +229,7 @@ export function searchRoutes<App>(
       );
     });
   }
-  const catalogueResponses = createCatalogueResponseAdapter({ pool, routeKey });
+  const { catalogue: catalogueResponses, execute: executeCatalogueSearch } = createRouteCatalogue({ pool, routeKey });
   const { fill } = catalogueResponses;
   type BookGroupOpening = true | Awaited<ReturnType<typeof observeAnonymousBookSearchOpening>>;
   const bookRankOpenings = createStockBookRankOpenings<
@@ -345,87 +332,7 @@ export function searchRoutes<App>(
     .post(
       customMethod('/v1/subjects', 'search'),
       {
-        body: t.Object(
-          {
-            prepareShare: t.Optional(t.Boolean()),
-            facetPreview: t.Optional(facetPreviewRequestSchema),
-            representation: t.Optional(t.Union([t.Literal('discovery-v1'), t.Literal('release-groups-v1')])),
-            kindPage: t.Optional(
-              t.Object(
-                {
-                  limit: t.Integer({ minimum: 1, maximum: 8 }),
-                  metadataOnly: t.Optional(t.Literal(true)),
-                  cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-                },
-                object,
-              ),
-            ),
-            kindCountLeaf: t.Optional(t.Integer({ minimum: 0 })),
-            collectionDirectory: t.Optional(
-              t.Object(
-                {
-                  presentationKind: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
-                  curator: t.Optional(
-                    t.String({
-                      format: 'uuid',
-                      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-                    }),
-                  ),
-                  subject: t.Optional(
-                    t.String({
-                      format: 'uuid',
-                      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-                    }),
-                  ),
-                  order: t.Union([t.Literal('recent'), t.Literal('popular')]),
-                },
-                object,
-              ),
-            ),
-            text: t.Optional(searchTextSchema),
-            textField: t.Optional(t.Literal('credited_creator')),
-            creditQualifiers: t.Optional(
-              t.Array(
-                t.Object(
-                  {
-                    property: t.String({ minLength: 1, maxLength: 256 }),
-                    value: t.String({ minLength: 1, maxLength: 256 }),
-                  },
-                  object,
-                ),
-                { minItems: 1, maxItems: 4 },
-              ),
-            ),
-            filter: t.Optional(t.Any()),
-            geo: t.Optional(searchGeoBody),
-            geoClusters: t.Optional(geoScopedClusterRequestSchema),
-            population: t.Optional(t.Object({ realm: t.String({ format: 'uuid' }) }, object)),
-            spoilerThreshold: t.Optional(t.Integer({ minimum: 0, maximum: 2 })),
-            sort: t.Optional(
-              t.Union([
-                t.Literal('relevance'),
-                t.Literal('name'),
-                t.Literal('id'),
-                t.Literal('collections'),
-                t.Literal('rating'),
-                t.Literal('distance'),
-              ]),
-            ),
-            limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
-            cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-            work: t.Optional(t.String({ format: 'uuid' })),
-            childCursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-            kindCursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-            descriptions: t.Optional(t.Boolean()),
-            languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
-            properties: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 4 })),
-            emptyRecovery: t.Optional(
-              t.Literal(false, { description: 'Omit supplemental recovery for an empty result.' }),
-            ),
-            emptyRecoveryActions: EmptyRecoveryActionsSchema,
-          },
-          object,
-        ),
+        body: searchRequestBody,
         response: {
           200: subjectSearchResponse(),
           400: problemSchema('invalid_request'),
@@ -441,6 +348,11 @@ export function searchRoutes<App>(
         },
         detail: {
           operationId: 'subject.search',
+          'x-read-only': true,
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: searchRequestSchema as unknown as OpenAPIV3.SchemaObject } },
+          },
           [requiresNativeAdmission]: true,
           'x-exposure': 'public',
           'x-action': 'subject:read',
@@ -449,14 +361,11 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({
-        body: { emptyRecovery: recoveryPreference, facetPreview, ...body },
-        authorize,
-        admission,
-        job,
-        actor,
-        set,
-      }) => {
+      async ({ body: input, authorize, admission, job, actor, set }) => {
+        const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
+        const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
+        const collection = hasCollectionScope(body.filter);
+        if (collection) set.headers['cache-control'] = 'private, no-store';
         async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
           if (!facetPreview || body.geo !== undefined) return page;
           const discoveryPage = 'hits' in page;
@@ -514,11 +423,7 @@ export function searchRoutes<App>(
             if (geoClusters !== undefined) {
               if (body.geo === undefined)
                 throw new ProblemError('invalid_request', { errors: [{ pointer: '/geo', code: 'required' }] });
-              const unsupported = Object.keys(body).find((key) => !geoClusterSearchFields.has(key));
-              if (unsupported !== undefined)
-                throw new ProblemError('unsupported_query', {
-                  errors: [{ pointer: `/${unsupported}`, code: 'unsupported' }],
-                });
+              checkSearchFields(input);
               validateGeoScopedClusterRequest(geoClusters);
             } else if (
               body.representation !== undefined ||
@@ -553,32 +458,19 @@ export function searchRoutes<App>(
           if (bookOpening) {
             if (!groupsOpened) await openBook();
           } else if (!publicBook) await admitSearchGroup(actor, job, 'search');
-          if (
-            body.kindPage?.metadataOnly &&
-            (body.representation !== 'discovery-v1' ||
-              Object.keys(body).some((key) => !['representation', 'kindPage', 'languages'].includes(key)))
-          )
-            throw new ProblemError('invalid_request', {
-              errors: [{ pointer: '/kindPage/metadataOnly', code: 'invalid_format' }],
-            });
-          // Guard: without discovery-v1 the legacy grammar would ignore credited fields and answer catalogue text.
-          if (
-            body.representation !== 'discovery-v1' &&
-            (body.textField !== undefined || body.creditQualifiers !== undefined)
-          )
-            throw new ProblemError('unsupported_query', {
-              errors: [
-                { pointer: body.textField === undefined ? '/creditQualifiers' : '/textField', code: 'unsupported' },
-              ],
-            });
+          if (geoClusters === undefined) checkSearchFields(input);
+          if (collection) {
+            for (const key of ['representation', 'prepareShare', 'facetPreview', 'emptyRecoveryActions'] as const) {
+              if (input[key] !== undefined)
+                throw new ProblemError('unsupported_query', { errors: [{ pointer: `/${key}`, code: 'unsupported' }] });
+            }
+          }
           if (
             body.population !== undefined ||
             body.representation === 'discovery-v1' ||
             (actor.kind === 'account' && hasPublicBookSearchShape(nativeBody))
           )
             set.headers['cache-control'] = 'private, no-store';
-          if (body.representation === 'discovery-v1' && body.population !== undefined)
-            throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
           const needsAdvanced =
             bookOpening ||
             (!publicBook &&
@@ -600,19 +492,19 @@ export function searchRoutes<App>(
             permit,
           );
         }
+        async function admitCatalogue(permit: AdmissionYield) {
+          const check = await prepare(permit);
+          if (
+            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
+              deadlineError: () => new ProblemError('deadline_exceeded'),
+            }))
+          )
+            throw new ProblemError('forbidden');
+        }
         if (geoClusters !== undefined) {
           return admission.run('normal', job, async (permit) => {
             const { needsAdvanced } = await admitOpening();
-            const admitCatalogue = async () => {
-              const check = await prepare(permit);
-              if (
-                !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-                  deadlineError: () => new ProblemError('deadline_exceeded'),
-                }))
-              )
-                throw new ProblemError('forbidden');
-            };
-            await admitCatalogue();
+            await admitCatalogue(permit);
             const scopeAccess = routeAccess();
             if (!search || !scopeAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             if (actor.kind !== 'account') throw new ProblemError('platform_closed');
@@ -642,7 +534,7 @@ export function searchRoutes<App>(
                 async complete() {
                   await admitSearchGroup(actor, job, 'search');
                   if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
-                  await admitCatalogue();
+                  await admitCatalogue(permit);
                 },
               }),
             );
@@ -1101,19 +993,9 @@ export function searchRoutes<App>(
           return individual(false);
         }
         async function catalogue(): Promise<SearchHttpResponse> {
-          return runBookCatalogueRead(admission, job, async (permit) => {
-            const { publicBook } = await admitOpening();
-            const check = await prepare(permit);
-            if (
-              !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-                deadlineError: () => new ProblemError('deadline_exceeded'),
-              }))
-            )
-              throw new ProblemError('forbidden');
-            if (body.kindPage !== undefined || body.kindCountLeaf !== undefined)
-              throw new ProblemError('invalid_request', {
-                errors: [{ pointer: '/representation', code: 'invalid_format' }],
-              });
+          return runBookCatalogueRead(admission, job, async (permit, composed) => {
+            const { publicBook, needsAdvanced } = await admitOpening();
+            await admitCatalogue(permit);
             if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const realmAccess = body.population ? routeAccess() : undefined;
             if (body.population && !realmAccess)
@@ -1123,6 +1005,14 @@ export function searchRoutes<App>(
             const scopeOptions = scopeAccess
               ? { access: scopeAccess, actor, deadline: job.deadline, routeKey }
               : undefined;
+            let checkReaderLifetime: (() => void) | undefined;
+            async function authorizeCollection(requireLive?: () => void) {
+              if (requireLive) checkReaderLifetime = requireLive;
+              await admitSearchGroup(actor, job, 'search');
+              if (needsAdvanced) await admitSearchGroup(actor, job, 'search_advanced');
+              await admitCatalogue(permit);
+              checkReaderLifetime?.();
+            }
             const completed = await executeCatalogueSearch({
               search,
               body: nativeBody,
@@ -1130,9 +1020,25 @@ export function searchRoutes<App>(
               actor,
               active,
               authorize: (resource) => authorize(resource, permit),
-              catalogue: catalogueResponses,
+              ...(publicBook && bookTopicPreview && !composed
+                ? {
+                    topicSample: () =>
+                      !job.signal?.aborted &&
+                      admission.waiting === 0 &&
+                      admission.running.normal < admission.normalConcurrency,
+                  }
+                : {}),
               context: {
-                emptyRecovery: body.geo === undefined,
+                emptyRecovery: !collection && body.geo === undefined,
+                ...(collection && actor.kind === 'account' && collectionWorkClient
+                  ? {
+                      collectionPreparation: {
+                        workClient: collectionWorkClient,
+                        authorize: authorizeCollection,
+                        ...(!body.prepareShare && body.cursor === undefined && { wakeSource: true as const }),
+                      },
+                    }
+                  : {}),
                 deadline: job.deadline,
                 ...(scopeOptions ? { scope: scopeOptions } : {}),
                 ...(publicBook && scopeAccess?.prepareReadDecisions
@@ -1143,6 +1049,10 @@ export function searchRoutes<App>(
                 ...(realmAccess ? { realmAuthority: { access: realmAccess, actor } } : {}),
               },
             });
+            if (collection) {
+              await authorizeCollection();
+              return completed;
+            }
             const emptyRecovery =
               body.geo === undefined
                 ? await recoveryForPage(
@@ -1174,24 +1084,12 @@ export function searchRoutes<App>(
               throw new ProblemError('forbidden');
             const releaseGroups = search?.releaseGroups;
             if (!releaseGroups) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            if (
-              body.population !== undefined ||
-              body.kindPage !== undefined ||
-              body.kindCountLeaf !== undefined ||
-              body.kindCursor !== undefined
-            )
-              throw new ProblemError('unsupported_query', {
-                errors: [{ pointer: '/representation', code: 'unsupported' }],
-              });
             const active = await activeRelease(pool);
             const page = await searchHttpExecute(nativeBody, () =>
-              releaseGroups(
-                searchHttpPrincipal(actor),
-                nativeBody as GroupedReleaseSearchRequest,
-                clock().getTime(),
-                active,
-                { deadline: job.deadline, complete: async () => {} },
-              ),
+              releaseGroups(searchHttpPrincipal(actor), nativeBody, clock().getTime(), active, {
+                deadline: job.deadline,
+                complete: async () => {},
+              }),
             );
             await trending.submitted(actor, body);
             return releaseResponse(
@@ -1258,6 +1156,7 @@ export function searchRoutes<App>(
         },
         detail: {
           operationId: 'subject.facets',
+          'x-read-only': true,
           description:
             'Optional languages selects one label per facet value in preference order. Omit it to return all labels.',
           'x-exposure': 'gate:search_advanced',

@@ -63,7 +63,7 @@ const uploaded = (partition: number) => ({
 });
 
 async function append(partition: number, events: CommandEvent[], db = pool): Promise<Envelope> {
-  const result = await runCommand(db, { partition }, async () => ({ value: null, events }));
+  const result = await runCommand(db, { maintenance: true, partition }, async () => ({ value: null, events }));
   const consumer = `capture_${crypto.randomUUID().replaceAll('-', '')}`;
   await db.query('INSERT INTO core.consumer_checkpoint (partition_no,consumer,epoch,position) VALUES ($1,$2,$3,$4)', [
     partition,
@@ -478,24 +478,28 @@ test(
       });
       const target = { kind: 'thread' as const, id: threadId };
       const reportId = newId(0x5678);
-      const report = await runCommand(db, { partition: partitionOf(0x5678) }, async (tx, context) => {
-        await tx.query(
-          `INSERT INTO content.report
+      const report = await runCommand(
+        db,
+        { maintenance: true, partition: partitionOf(0x5678) },
+        async (tx, context) => {
+          await tx.query(
+            `INSERT INTO content.report
           (route,report_id,target_kind,target_id,reason,evidence,reporter_account_id,created_at,recorded_transaction_id)
           VALUES ($1,$2,'thread',$3,'spam','Private evidence',$4,now(),$5)`,
-          [0x5678, reportId, threadId, actorId, context.transactionId],
-        );
-        return {
-          value: { reportId },
-          events: [
-            {
-              type: 'com.rezics.content.report.created.v1',
-              subject: reportId,
-              data: { reportId, targetKind: target.kind, targetId: target.id },
-            },
-          ],
-        };
-      });
+            [0x5678, reportId, threadId, actorId, context.transactionId],
+          );
+          return {
+            value: { reportId },
+            events: [
+              {
+                type: 'com.rezics.content.report.created.v1',
+                subject: reportId,
+                data: { reportId, targetKind: target.kind, targetId: target.id },
+              },
+            ],
+          };
+        },
+      );
       const candidates = () => readBoardCandidates(db, place.policyId, null, 100);
       const reports = async () => ({
         entries: (

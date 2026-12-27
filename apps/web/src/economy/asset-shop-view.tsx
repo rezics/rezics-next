@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { verifiedShopFile } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
@@ -8,11 +9,13 @@ import {
   pendingShopCommand,
   type ShopAdmission,
   type ShopCommand,
+  type ShopAttempt,
   type ShopFile,
   type ShopQuote,
   type ShopRequest,
   type ShopResult,
 } from './asset-shop';
+import { assetAmount } from './amount';
 import { ShopOffers } from './asset-shop-offers';
 import { ShopReceipt } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
@@ -31,37 +34,79 @@ type View = keyof typeof views;
 function seller(view: View) {
   return view === 'sales' || view === 'listings';
 }
-function commandSummary(command: ShopCommand) {
+function reviewFacts(command: ShopCommand, result: ShopResult | undefined, quote: ShopQuote | null) {
+  if (result?.kind === 'subscriptions') {
+    const { assetId, scale, plans, subscriptions } = result.page;
+    const selected =
+      command.kind === 'subscribe'
+        ? plans.find((row) => row.plan.id === command.planId)
+        : 'subscriptionId' in command
+          ? subscriptions.find((row) => row.subscriptionId === command.subscriptionId)
+          : null;
+    if (!selected) return;
+    return {
+      assetId,
+      scale,
+      title: selected.plan.title,
+      ...(command.kind === 'subscribe' || command.kind === 'renew' ? { total: selected.plan.price } : {}),
+    };
+  }
+  if (result?.kind !== 'page') return;
+  const { assetId, scale, offers, orders } = result.page;
+  if (command.kind === 'checkout' && quote?.assetId === assetId && quote.quote === command.quote) {
+    return {
+      assetId,
+      scale,
+      title: command.ids.map((id) => offers.find((row) => row.id === id)?.title ?? id).join(', '),
+      total: quote.total,
+    };
+  }
+  const title =
+    command.kind === 'listing'
+      ? offers.find((row) => row.id === command.id)?.title
+      : 'orderId' in command
+        ? orders.find((row) => row.orderId === command.orderId)?.offer.title
+        : null;
+  return title ? { title, assetId, scale } : undefined;
+}
+
+function commandSummary(command: ShopAttempt, locale: string) {
+  const display = command.display;
+  const title = display?.title;
+  const amount = (units: string) =>
+    display ? assetAmount(locale, display, units) : m.economy_shop_retry_units({ amount: units });
+  const total = display?.total ? [amount(display.total)] : [];
+  const reference = (id: string) => <ResourceIdentifier value={id} locale={locale} />;
   switch (command.kind) {
     case 'subscribe':
       return [
         m.economy_membership_start(),
-        command.planId,
-        command.review,
+        title ?? command.planId,
+        ...total,
         command.allowRenewal ? m.economy_membership_recurring() : m.economy_membership_once(),
       ];
     case 'renew':
-      return [m.economy_membership_renew(), command.subscriptionId];
+      return [m.economy_membership_renew(), title ?? reference(command.subscriptionId), ...total];
     case 'cancel':
-      return [m.economy_membership_cancel(), command.subscriptionId];
+      return [m.economy_membership_cancel(), title ?? reference(command.subscriptionId)];
     case 'claim':
-      return [m.economy_membership_keep(), command.subscriptionId, command.offerId];
+      return [m.economy_membership_keep(), title ?? reference(command.subscriptionId), command.offerId];
     case 'checkout':
       return [
         m.economy_confirm_purchase(),
-        command.ids.join(', '),
+        title ?? command.ids.join(', '),
+        ...total,
         ...(command.code ? [command.code] : []),
-        command.quote,
       ];
     case 'refund':
-      return [m.economy_shop_review_refund(), command.orderId];
+      return [m.economy_shop_review_refund(), title ?? reference(command.orderId)];
     case 'settle':
-      return [m.economy_shop_settle(), command.orderId];
+      return [m.economy_shop_settle(), title ?? reference(command.orderId)];
     case 'listing':
       return [
         command.active ? m.economy_list_item() : m.economy_cancel_listing(),
-        command.id,
-        command.price,
+        title ?? command.id,
+        amount(command.price),
         ...(command.sale
           ? [`−${command.sale.bps / 100}%`, command.sale.startsAt, command.sale.endsAt]
           : command.sale === null
@@ -69,7 +114,7 @@ function commandSummary(command: ShopCommand) {
             : []),
       ];
     case 'credit':
-      return [m.economy_shop_issue(), command.orderId, command.units];
+      return [m.economy_shop_issue(), title ?? reference(command.orderId), amount(command.units)];
   }
 }
 function canRetry(admission: ShopAdmission, command: ShopCommand) {
@@ -199,14 +244,17 @@ export function AssetShop({
     });
   }
 
-  function submit(command: ShopCommand) {
+  function submit(input: ShopAttempt) {
+    const { display, ...command } = input;
     if ((retained && retained.key !== command.key) || !canRetry(admission, command)) return;
     void run(async (signal) => {
-      if (!storage.retain(command)) {
+      const facts = display ?? reviewFacts(command, data, quote);
+      const attempt = facts ? { ...command, display: facts } : command;
+      if (!storage.retain(attempt)) {
         setNotice(m.economy_command_storage());
         return;
       }
-      setRetained(command);
+      setRetained(attempt);
       const result = await request(command, signal);
       if (result.kind === 'uncertain' || result.kind === 'denied') return;
       storage.accept(command);
@@ -266,6 +314,7 @@ export function AssetShop({
 
   const page = !isError && data?.kind === 'page' ? data.page : null;
   const history = view === 'sales' || view === 'purchases';
+  const receiptIds = page?.orders.map((order) => order.orderId) ?? [];
   return (
     <EconomySection id="wallet-shop" title={m.economy_shop_title()}>
       <div className="flex flex-wrap gap-2">
@@ -315,15 +364,21 @@ export function AssetShop({
       </div>
       <div ref={status} tabIndex={-1} role="status" className="space-y-2 text-sm">
         {busy ? (progress ?? m.economy_sending()) : notice}
-        {orders.map((id) => (
-          <p key={id}>
-            <code>{id}</code>
-          </p>
-        ))}
+        {orders.length > 0 && (
+          <div className="flex flex-wrap gap-x-3">
+            {orders.map((id) => (
+              <ResourceIdentifier key={id} value={id} peers={orders} locale={locale} />
+            ))}
+          </div>
+        )}
         {!busy && retained && (
           <>
             <p>{m.economy_command_uncertain()}</p>
-            <p>{commandSummary(retained).join(' · ')}</p>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              {commandSummary(retained, locale).map((entry, index) => (
+                <span key={index}>{entry}</span>
+              ))}
+            </div>
             {canRetry(admission, retained) && (
               <Button className="ui-control-sm" size="sm" onClick={() => submit(retained)}>
                 {m.economy_retry()}
@@ -333,7 +388,7 @@ export function AssetShop({
         )}
       </div>
       {view === 'submissions' ? (
-        <ShopSubmissions request={request} subject={subject} locale={locale} admission={admission} />
+        <ShopSubmissions key={subject} request={request} subject={subject} locale={locale} admission={admission} />
       ) : (
         view &&
         (isPending ? (
@@ -363,8 +418,10 @@ export function AssetShop({
                         <ShopReceipt
                           key={order.orderId + ':' + order.revision + ':' + order.downloadable}
                           order={order}
+                          peers={receiptIds}
                           locale={locale}
                           asset={page.assetId}
+                          scale={page.scale}
                           seller={selling}
                           admission={retained ? { ...admission, credit: false, decide: false } : admission}
                           submit={submit}

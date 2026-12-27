@@ -59,7 +59,7 @@ uses placeholders and omits installers for other platforms.
   "release": {
     "version": "0.1.1",
     "source": "<40 lowercase hex characters>",
-    "chromium": "159.0.8154.112",
+    "chromium": "159.0.8154.113",
     "summary": "A short, public description of the improvements in this version.",
     "assets": [
       {
@@ -122,17 +122,35 @@ workflow flags expiring long-lived channels. Renew signs the same release at a n
 ## Signing and service ownership
 
 Use one Ed25519 key per application. The operator reads owner-only PKCS#8 PEM files named
-`<product>.pem` from `REZICS_SIGNING_HOME`, defaulting to the primary checkout's
-`.temp/.vault/application-signing/` when running there. Keep an encrypted offline backup and transfer
-production signing to a trusted operator host. Never put the private keys in Git, GitHub Actions, the
+`<product>.pem` from `REZICS_SIGNING_HOME`, defaulting to `application-signing/` in the
+[production operator directory](README.md#production-operator). Sign only from a trusted operator
+checkout. Channel changes share the production release lock. Never put the private keys in Git, GitHub Actions, the
 Worker or the app. The pinned public SPKI keys live in [the shared package](../../packages/updater/src/keys.json).
 Signatures cover the exact UTF-8 payload string. The immutable manifest uses schema `rezics.release.v1`.
 Indexes use numeric schema 1 and also bind product, channel, revision, timestamps, version floor and assets.
 
 [The update Worker](../../services/updates/src/index.ts) stores one signed document per product and channel
-in a Durable Object. Deploy changes to the Worker separately with `cf deploy --dry-run` then
-`cf deploy --prebuilt` from `services/updates`. Routine delivery requires neither a Cloudflare API token
-nor a signing key in CI. For another product add its public key, version and platform adapter, source
+in a Durable Object. Routine index delivery uses signed documents. Keep the signing keys and
+Cloudflare deployment credentials outside the delivery workflow.
+
+For another product add its public key, version and platform adapter, source
 checks and build command, then use `issue(product, channel, null, null)` from
 [app-sign.ts](app-sign.ts) to initialize the three signed empty files in the same distribution change.
 Validate all three live indexes before shipping the client.
+
+## Update Worker
+
+Build the reviewed source using locked dependencies and `node node_modules/vite/bin/vite.js build`
+from `services/updates` on the builder. Verify the source and transfer the unchanged
+`.cloudflare/output/v1` directory to the operator. Set OUTPUT to that directory and run from the
+repository root. Set DIGEST to the complete sha256 value from the approved plan.
+
+```sh
+bun run release plan updates "$OUTPUT" --env production
+bun run release deploy updates "$OUTPUT" "$DIGEST" --env production
+```
+
+The CLI stages only the three expected build files, matches Worker settings to the reviewed config,
+checks the digest and dry-runs the prebuilt deployment. To restore a compatible version, use
+`bun run release rollback updates "$VERSION_ID" --env production` with the exact known-good
+Worker version. Deployment and rollback verify all live signed channels and preserve their state.

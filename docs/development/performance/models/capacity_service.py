@@ -6,7 +6,6 @@ attempts and fixed work remain in its numerator. This is an observed price,
 not an estimate of marginal cost or a qualification result.
 """
 import csv
-import json
 import sys
 from pathlib import Path
 
@@ -14,19 +13,6 @@ from window_service import read, score
 
 COMPONENTS = ('total', 'application', 'postgres')
 LANES = {'book-detail': 'subject', 'book-ranking': 'search', 'create-only': 'create'}
-
-
-def samples(directory, arm):
-    # First instrument-free run used an independent collector on the same
-    # isolated check slice. Never fill a hole in one clock from the other.
-    if any('cpuUs' in s for s in arm):
-        return arm, 'inline'
-    with (directory.parent / 'usage.ndjson').open('rb') as src:
-        rows = [json.loads(line) for line in src if line.endswith(b'\n')]
-    return [
-        dict(time=r['at'], cpuUs=dict(total=r['root'][0], application=r['app'][0], postgres=r['pg'][0]))
-        for r in rows
-    ], 'external'
 
 
 def interval(rows, start, end):
@@ -54,31 +40,6 @@ def service(rows, start, end):
     if delta['remaining'] < 0:
         raise ValueError('Children exceed the charge to their parent')
     return errors, b['time'] - a['time'], delta
-
-
-def best_rate(rows, seconds):
-    """Highest observed CPU rate over the first full span from each sample.
-
-    The overlapping spans describe the same offer, including other work.
-
-    >>> best_rate([dict(time=t, cpuUs=dict(total=x)) for t,x in
-    ...            [(0,0), (600,1500000), (1000,2000000), (1800,2400000)]], 1)
-    2.0
-    """
-    rates = []
-    j = 0
-    for i, a in enumerate(rows):
-        while j < len(rows) and rows[j]['time'] - a['time'] < seconds * 1000:
-            j += 1
-        if j == len(rows):
-            break
-        b = rows[j]
-        if j <= i or a['cpuUs']['total'] > b['cpuUs']['total']:
-            raise ValueError('Invalid service observation')
-        rates.append((b['cpuUs']['total'] - a['cpuUs']['total']) / (b['time'] - a['time']) / 1000)
-    if not rates:
-        raise ValueError('No complete span')
-    return max(rates)
 
 
 def pressure(rows, start, end):
@@ -176,8 +137,7 @@ def difference(samples, counter):
 
 def reduce_arm(name, path, resource_report=False, role_report=False):
     start, arm = score(name, path)
-    trace = read(path / 'samples.json')
-    usage, collector = samples(path.parent, trace)
+    usage = read(path / 'samples.json')
     close = start + arm['seconds'] * 1000
     operations = read(path / 'report.json')['operations']
     lane = LANES.get(arm['profile'])
@@ -192,8 +152,8 @@ def reduce_arm(name, path, resource_report=False, role_report=False):
                                 'relation_sessions', 'writers', 'buffers', 'statements',
                                 'rate', 'seconds', 'on_time', 'missed', 'failed', 'late',
                                 'births', 'both_15', 'drained', 'stable')}
-    row.update(collector=collector, units=units or '')
-    for period, stop in (('offer', close), ('through', trace[-1]['time'])):
+    row['units'] = units or ''
+    for period, stop in (('offer', close), ('through', usage[-1]['time'])):
         errors, elapsed, delta = service(usage, start, stop)
         row['start_error_ms'] = errors[0]
         row[period + '_error_ms'] = errors[1]
@@ -227,52 +187,8 @@ def reduce_arm(name, path, resource_report=False, role_report=False):
     return start, row
 
 
-def write_screen(first, second):
-    """Two-point sensitivity, including issuance, retries and the complete drain.
-
-    Fitting service against *offered* rates prices requests the service never
-    completed. Counting only timely responses misses committed, late originals.
-    """
-    for key in ('series', 'listeners', 'sessions', 'pool_policy', 'worker_sessions', 'relation_sessions', 'writers',
-                'buffers', 'statements', 'seconds', 'collector'):
-        if first[key] != second[key]:
-            raise ValueError('Unmatched write controls')
-    for r in (first, second):
-        if (r['profile'] != 'create-only' or int(r['drained']) != 1 or int(r['stable']) != 1
-                or int(r['births']) <= 0 or int(r['units']) != int(r['births']) or int(r['through_ms']) <= 0):
-            raise ValueError('Missing or incomplete write control')
-    x, y = [1000 * int(r['births']) / int(r['through_ms']) for r in (first, second)]
-    if x >= y or int(first['rate']) >= int(second['rate']):
-        raise ValueError('No positive response to a larger offer')
-    for component in (*COMPONENTS, 'remaining'):
-        a, b = [float(r[component + '_cpu_ms']) / int(r['through_ms']) for r in (first, second)]
-        price = (b - a) / (y - x)
-        constant = a - price * x
-        yield dict(series=first['series'], component=component,
-                   low_per_s=round(x, 4), high_per_s=round(y, 4),
-                   cpu_ms_per_birth=round(price * 1000, 4), constant_cores=round(constant, 4),
-                   cores_at_100=round(constant + 100 * price, 4))
-
-
-def screens(names):
-    with Path(__file__).with_suffix('.csv').open() as stream:
-        rows = list(csv.DictReader(stream))
-    for name in names:
-        pair = [r for r in rows if r['profile'] == 'create-only' and r['series'] == name]
-        if len(pair) != 2:
-            raise ValueError('Expected two write controls for ' + name)
-        yield from write_screen(*sorted(pair, key=lambda r: int(r['rate'])))
-
-
 def main(inputs):
     writer = None
-    if inputs[:1] == ['--writes']:
-        for row in screens(inputs[1:]):
-            if writer is None:
-                writer = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
-                writer.writeheader()
-            writer.writerow(row)
-        return
     resources = inputs[:1] == ['--pressure']
     placement = inputs[:1] == ['--placement']
     for arg in inputs[int(resources or placement):]:
@@ -280,7 +196,8 @@ def main(inputs):
         arms = sorted(reduce_arm(name, p.parent, resources, placement) for p in Path(directory).glob('book-*/proof.json'))
         if not arms:
             raise ValueError('No finished arms in ' + name)
-        for _, row in arms:
+        for number, (_, costs) in enumerate(arms):
+            row = dict(arm=number, **costs)
             if writer is None:
                 writer = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
                 writer.writeheader()

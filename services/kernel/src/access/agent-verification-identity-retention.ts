@@ -32,7 +32,7 @@ import type {
   IdentityIntent,
   IdentityNativeReceipt,
   IdentityReceipt,
-} from '../semantic/identity-epoch-contract.ts';
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerReference } from '../semantic/identity-source-consumer-custody.ts';
 import {
   readAccountIdentitySource,
@@ -663,7 +663,7 @@ async function consumerReference(
   try {
     await reserveIdentityHistoryWork(pool, nativeWork(70, 68, 25, 73984));
     const source = (
-      await runCommand(pool, { partition: partitionOf(key.route), deadline }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: partitionOf(key.route), deadline }, async (tx) =>
         noEffect(await readAccountIdentitySource(tx, receipt, undefined, true)),
       )
     ).value;
@@ -761,7 +761,7 @@ export function minimizeAgentIdentityRetention(
         return withSingleCommandAttempt(
           async () =>
             (
-              await runCommand(pool, { partition, deadline }, async (tx) =>
+              await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) =>
                 noEffect(await prepareNativeRetention(tx, fixed)),
               )
             ).value,

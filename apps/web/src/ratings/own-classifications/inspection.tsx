@@ -1,8 +1,10 @@
+import { ClassificationAnswer, classificationCountStatus } from '../classification-ballot';
+import { IdentifierDetail } from '../../resource-identifier';
+import { AssociationDetails } from '../association-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { ClassificationEditor, type ClassificationCommands } from './editor';
+import { ClassificationEditor, type ClassificationCommands, type ClassificationReceipts } from './editor';
 import type { OwnClassification } from './types';
 
 export const classificationControl = 'ui-control';
@@ -17,6 +19,7 @@ export function ClassificationInspection({
   isCurrent,
   refresh,
   onProtection,
+  receipts,
   onClose,
 }: {
   id: string;
@@ -27,6 +30,7 @@ export function ClassificationInspection({
   isCurrent: () => boolean;
   refresh: () => Promise<unknown>;
   onProtection: (value: boolean) => void;
+  receipts: ClassificationReceipts;
   onClose: () => void;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -44,9 +48,6 @@ export function ClassificationInspection({
         }
       }}
     >
-      <Button className={classificationControl} variant="ghost" onClick={() => isCurrent() && onClose()}>
-        {m.own_classifications_close({}, options)}
-      </Button>
       {commands ? (
         <ClassificationEditor
           row={row}
@@ -55,6 +56,7 @@ export function ClassificationInspection({
           isCurrent={isCurrent}
           refresh={refresh}
           onProtection={onProtection}
+          receipts={receipts}
         />
       ) : (
         <p role="status">{m.own_classifications_commands_unavailable({}, options)}</p>
@@ -67,26 +69,48 @@ export function ClassificationInspection({
               {m.own_classifications_technical({}, options)}
             </NativeDisclosureSummary>
             <div className="min-w-0 space-y-3 pt-3">
-              {row.own.pending === 'current' ? <p>{m.own_classifications_current({}, options)}</p> : null}
-              <dl className="space-y-2 break-all text-sm">
+              {row.own.pending === 'current' ? <p>{m.own_classifications_snapshot_current({}, options)}</p> : null}
+              <dl className="grid min-w-0 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <IdentifierDetail
+                  label={m.own_classifications_subject({}, options)}
+                  value={row.subjectId}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_concept({}, options)}
+                  value={row.association.targetId}
+                  locale={locale}
+                />
                 <div>
-                  <dt>{m.own_classifications_original({}, options)}</dt>
-                  <dd>
-                    {row.subjectId} · {row.associationId}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.own_classifications_revision({}, options)}</dt>
+                  <dt className="text-muted-foreground">{m.own_classifications_revision({}, options)}</dt>
                   <dd>{row.own.revision}</dd>
                 </div>
-                {Object.entries(row.association)
-                  .filter(([key]) => key !== 'subjectId' && key !== 'associationId')
-                  .map(([name, value]) => (
-                    <div key={name}>
-                      <dt>{name}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
+                <IdentifierDetail
+                  label={m.own_classifications_context({}, options)}
+                  value={row.association.contextId}
+                  locale={locale}
+                />
+                <AssociationDetails association={row.association} locale={locale} />
+                <IdentifierDetail
+                  label={m.own_classifications_statement_slot({}, options)}
+                  value={row.association.slotId}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_binding_hash({}, options)}
+                  value={row.association.bindingHash}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_statement_digest({}, options)}
+                  value={row.association.statementDigest}
+                  locale={locale}
+                />
+                <IdentifierDetail
+                  label={m.own_classifications_qualifiers_digest({}, options)}
+                  value={row.association.qualifiersDigest}
+                  locale={locale}
+                />
               </dl>
               {row.aggregate?.state === 'published' ? (
                 <p>{m.library_publication_published_generation({ generation: row.aggregate.generation }, options)}</p>
@@ -108,24 +132,13 @@ export function ClassificationAvailability({ row, locale }: { row: OwnClassifica
   return null;
 }
 
-export function OwnState({ row, locale }: { row: OwnClassification; locale: string }) {
+export function OwnState({ row, locale, snapshot }: { row: OwnClassification; locale: string; snapshot: boolean }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   return (
-    <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
-      <p className="font-medium text-foreground">
-        {row.own.assessment === 'support'
-          ? m.subject_classification_assessment_own_support({}, options)
-          : m.subject_classification_assessment_own_oppose({}, options)}
-      </p>
-      {row.own.falsePositive ? <p>{m.subject_classification_assessment_own_lie({}, options)}</p> : null}
+    <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-relaxed">
+      <ClassificationAnswer kind={snapshot ? 'loaded' : 'saved'} value={row.own} locale={options.locale} />
       {row.own.pending !== 'current' || row.state !== 'available' ? (
-        <p>
-          {row.own.pending === 'current'
-            ? m.own_classifications_current({}, options)
-            : row.own.pending === 'pending'
-              ? m.subject_classification_assessment_pending({}, options)
-              : m.own_classifications_unknown({}, options)}
-        </p>
+        <p className="text-muted-foreground">{classificationCountStatus(row.own.pending, snapshot, options.locale)}</p>
       ) : null}
     </div>
   );

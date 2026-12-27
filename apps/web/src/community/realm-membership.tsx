@@ -47,6 +47,59 @@ import {
 
 export type { RealmMembershipCompletion } from './realm-community/completion';
 
+export type RealmMembershipCheck = { status: 'loading' | 'unavailable'; retry: () => Promise<unknown> };
+
+/** Keep keyboard intent above the public and personal homes, which have separate lifetimes. */
+export function useRealmMembershipCheck({
+  check,
+  scope,
+  currentReader,
+  pageRoot,
+}: {
+  check: RealmMembershipCheck | null | undefined;
+  scope: string;
+  currentReader: boolean;
+  pageRoot: React.RefObject<HTMLElement | null>;
+}) {
+  const capture = useRealmCompletionFocus();
+  const pending = useRef<{ scope: string; focus: RealmCompletionFocus } | null>(null);
+  useEffect(() => {
+    const intent = pending.current;
+    if (!intent || !currentReader || check?.status === 'loading') return;
+    pending.current = null;
+    if (intent.scope !== scope) return intent.focus.cancel();
+    const membership = pageRoot.current?.querySelector<HTMLElement>('[data-slot="realm-membership"]');
+    intent.focus.restore(membership ?? null);
+  }, [scope, currentReader, check?.status, pageRoot]);
+
+  if (!check) return null;
+  return (
+    <section
+      data-slot="realm-membership"
+      tabIndex={-1}
+      aria-label={m.realm_membership_label()}
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm @3xl/realm:justify-end"
+    >
+      <p role="status">
+        {check.status === 'loading' ? m.realm_membership_loading() : m.realm_membership_unavailable()}
+      </p>
+      {check.status === 'unavailable' ? (
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          onClick={(event) => {
+            pending.current = { scope, focus: capture(event) };
+            void check.retry();
+          }}
+        >
+          {m.realm_membership_retry()}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
 type MembershipOperation = {
   caller: RealmMembershipCaller;
   kind: 'command' | 'check';
@@ -253,30 +306,27 @@ function NativeMembership({
   const busyNow =
     !!busy && busy.attempt === attempt && busy.observation === source && busy.caller.isCurrent() && current();
 
+  const pending = !!attempt && caller.store.nativeCommandAcknowledged(attempt);
+
   useEffect(() => {
-    if (!subject || !attempt || attempt.observation === observationVersion) return;
+    if (!subject || !attempt || !pending || attempt.observation === observationVersion) return;
     const accepted = acknowledged.current?.command === attempt ? acknowledged.current : null;
-    if (!accepted && !caller.store.nativeCommandAcknowledged(attempt)) return;
     // A same-source remount can paint before the replacement lifetime connects; wait rather than retire.
     if (!current() || !caller.isCurrent()) return;
     const owner = accepted?.caller ?? caller;
-    if (attempt.source && attempt.source !== sourceIdentity) {
-      acknowledged.current = null;
-      accepted?.focus?.cancel();
-      caller.store.retireNativeCommandAcknowledgement(attempt);
-      return;
-    }
+    const sameSource = attempt.source && attempt.source === sourceIdentity;
     const standing = source.viewer.state === 'member' ? source.viewer : null;
     const membership = standing?.membership;
     const membershipMatches =
       membership !== undefined &&
       (attempt.body.action === 'join' ? membership === 'member' || membership === 'pending' : membership === 'none') &&
       owner.isCurrent();
-    if (!standing || !membershipMatches) {
-      if (attempt.source) return;
+    if ((attempt.source && !sameSource) || !standing || !membershipMatches) {
+      if (sameSource && owner.isCurrent()) return;
       acknowledged.current = null;
       accepted?.focus?.cancel();
       caller.store.retireNativeCommandAcknowledgement(attempt);
+      setAttemptRevision((revision) => revision + 1);
       return;
     }
     acknowledged.current = null;
@@ -301,7 +351,18 @@ function NativeMembership({
       },
       focus,
     });
-  }, [attempt, caller, lifetime, lifetimeCurrent, observationVersion, realmId, source, sourceIdentity, subject]);
+  }, [
+    attempt,
+    caller,
+    lifetime,
+    lifetimeCurrent,
+    observationVersion,
+    pending,
+    realmId,
+    source,
+    sourceIdentity,
+    subject,
+  ]);
 
   useEffect(() => {
     if (!completed || attempt || !completed.receipt.current() || delivered.current.has(completed.receipt)) return;
@@ -346,34 +407,40 @@ function NativeMembership({
     observation: NativeRealmHomeObservation;
     recovery: RealmLeaveRecoveryState;
   } | null>(null);
-  const [leaveRead, setLeaveRead] = useState<{
+  const [standingRead, setStandingRead] = useState<{
     caller: RealmMembershipCaller;
     source: NativeRealmHomeObservation;
     state: RealmLeaveCheck;
   } | null>(null);
-  const check = leaveRead?.caller === caller && leaveRead.source === source ? leaveRead.state : null;
+  const check = standingRead?.caller === caller && standingRead.source === source ? standingRead.state : null;
   const refused =
     refusal?.owner === caller && refusal.observation === source && caller.isCurrent() && current()
       ? refusal.recovery
       : null;
-  const pendingLeave = attempt?.body.action === 'leave' && caller.store.nativeCommandAcknowledged(attempt);
-  const operationMessage = pendingLeave
-    ? m.realm_membership_still_pending()
-    : attempt
-      ? m.realm_membership_command_uncertain()
-      : null;
+  const operationMessage = (() => {
+    if (!attempt) return null;
+    if (busyNow) return m.realm_state_pending();
+    if (!pending) return m.realm_membership_command_uncertain();
+    if (check === 'checking') return m.realm_membership_checking();
+    if (check === 'unavailable') return m.realm_membership_pending_unavailable();
+    return attempt.body.action === 'join' ? m.realm_membership_join_accepted() : m.realm_membership_still_pending();
+  })();
 
-  async function checkStanding() {
+  async function checkStanding(event?: MouseEvent<HTMLButtonElement>) {
     if (check === 'checking' || !current() || !caller.isCurrent()) return;
-    setLeaveRead({ caller, source, state: 'checking' });
+    if (event && pending) {
+      if (caller.store.nativeCommand(realmId, attempt.actor) !== attempt) return;
+      acknowledged.current = { command: attempt, caller, focus: captureFocus(event) };
+    }
+    setStandingRead({ caller, source, state: 'checking' });
     try {
       if (onCheckMembership) await onCheckMembership();
       else await router.invalidate();
       if (!current() || !caller.isCurrent()) return;
       setRefusal(null);
-      setLeaveRead(null);
+      setStandingRead(null);
     } catch {
-      if (current() && caller.isCurrent()) setLeaveRead({ caller, source, state: 'unavailable' });
+      if (current() && caller.isCurrent()) setStandingRead({ caller, source, state: 'unavailable' });
     }
   }
 
@@ -383,7 +450,7 @@ function NativeMembership({
     retry?: RealmMembershipCommandAttempt,
   ) {
     if (busyNow || !current() || !caller.isCurrent() || session !== 'signed-in' || !subject || !csrfToken) return;
-    if (refused || pendingLeave) return;
+    if (refused || pending) return;
     if (!retry && (!action || (action === 'join' ? !canJoin : source.actions.leave !== 'admitted'))) return;
     const command =
       retry ??
@@ -411,12 +478,12 @@ function NativeMembership({
         caller.store.acknowledgeNativeCommand(command, result.workflowId);
         acknowledged.current = { command, caller, focus };
         void client.invalidateQueries({ queryKey: ['my-realms'] });
-        void router.invalidate();
+        void checkStanding();
       } else if (command.body.action === 'leave' && result.effect === 'not-applied') {
         caller.store.discardNativeCommand(realmId, subject, command);
         setAttemptRevision((revision) => revision + 1);
         setBusy(null);
-        setLeaveRead(null);
+        setStandingRead(null);
         setRefusal({ owner: caller, observation: source, recovery: classifyRealmLeaveFailure(result) });
       }
     } catch {
@@ -493,7 +560,7 @@ function NativeMembership({
       data-member-state={source.viewer.state === 'member' ? source.viewer.membership : source.viewer.state}
       data-membership-feedback={refused || attempt ? true : undefined}
       data-native-advice={
-        pendingLeave
+        busyNow || pending
           ? 'pending'
           : refused
             ? 'refused'
@@ -543,30 +610,25 @@ function NativeMembership({
             ready={false}
             onCheck={() => void checkStanding()}
           />
-        ) : pendingLeave ? (
-          <>
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={busyNow || check === 'checking'}
-              onClick={() => void checkStanding()}
-            >
-              {m.realm_membership_retry()}
-            </Button>
-            {check === 'unavailable' ? <p role="status">{m.realm_membership_pending_unavailable()}</p> : null}
-          </>
-        ) : attempt ? (
+        ) : pending ? (
+          <Button
+            className="ui-control"
+            variant="outline"
+            disabled={check === 'checking' || !caller.isCurrent() || !current()}
+            onClick={(event) => void checkStanding(event)}
+          >
+            {m.realm_membership_retry()}
+          </Button>
+        ) : busyNow ? null : attempt ? (
           <>
             <Button
               className="ui-control text-start"
-              disabled={
-                busyNow || !current() || !caller.isCurrent() || session !== 'signed-in' || !subject || !csrfToken
-              }
+              disabled={!current() || !caller.isCurrent() || session !== 'signed-in' || !subject || !csrfToken}
               onClick={(event) => void submit(null, event, attempt)}
             >
               {m.realm_membership_command_retry()}
             </Button>
-            <Button variant="outline" className="ui-control text-start" disabled={busyNow} onClick={discardAttempt}>
+            <Button variant="outline" className="ui-control text-start" onClick={discardAttempt}>
               {m.realm_membership_command_discard()}
             </Button>
           </>

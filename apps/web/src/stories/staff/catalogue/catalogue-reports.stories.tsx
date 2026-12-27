@@ -1,11 +1,6 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import {
-  type ReviewScenario,
-  prepareCatalogueReview,
-  reports,
-  subjectId,
-  otherSubjectId,
-} from '../../../kernel/fake/catalogue-review';
+import { type ReviewScenario, prepareCatalogueReview, reports } from '../../../kernel/fake/catalogue-review';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PageStory } from '../../page';
@@ -53,7 +48,7 @@ export const Loaded: Story = {
     );
     const toggle = list.queryByRole('button', { name: m.moderation_reports_tab(), expanded: false });
     if (toggle) await userEvent.click(toggle);
-    const selection = list.getByRole('button', { name: new RegExp(otherSubjectId), pressed: false });
+    const selection = list.getByRole('button', { name: new RegExp(shortenIdentifier(reports[1]!.id)), pressed: false });
     selection.focus();
     await userEvent.keyboard('{Enter}');
     const submission = within(view.getByRole('article', { name: m.moderation_queue_submission() }));
@@ -64,7 +59,9 @@ export const Loaded: Story = {
     await expect(submission.queryByRole('textbox')).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.rw_casework_back_to_list() }));
     await expect(selection).toHaveFocus();
-    await userEvent.click(list.getByRole('button', { name: new RegExp(subjectId), pressed: false }));
+    await userEvent.click(
+      list.getByRole('button', { name: new RegExp(shortenIdentifier(reports[0]!.id)), pressed: false }),
+    );
     await expect(submission.getByText(reports[0]!.evidence!)).toBeVisible();
     await expect(submission.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
     await expect(await submission.findByRole('link', { name: 'Night Train — illustrated edition' })).toBeVisible();
@@ -101,10 +98,10 @@ export const UncertainVisibility: Story = {
     if (toggle) await userEvent.click(toggle);
     await expect(canvas.getByRole('button', { name: m.threads_next_page() })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: m.catalogue_reports_account_reports() })).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: new RegExp(otherSubjectId) }));
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(shortenIdentifier(reports[1]!.id)) }));
     await expect(await canvas.findByText('The bridges of the north coast')).toBeVisible();
     const command = within(canvas.getByRole('region', { name: m.catalogue_reports_hide_subject() }));
-    await expect(command.getByText(reports[0]!.id, { exact: true })).toBeVisible();
+    await expect(command.getByText(shortenIdentifier(reports[0]!.id), { exact: true })).toBeVisible();
     await expect(command.getByText(reason)).toBeVisible();
     await userEvent.click(retry);
     await expect(

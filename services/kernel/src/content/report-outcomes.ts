@@ -280,28 +280,32 @@ export async function withdrawReport(deps: ReportDependencies, actor: Actor, id:
 
 async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen: Decision) {
   const route = routeOf(id)!;
-  await runCommand(pool, { partition: partitionOf(route), deadline: Date.now() + 30_000 }, async (tx) => {
-    const row = await read.run(tx, { route, report_id: id });
-    if (
-      !row ||
-      row.target_kind !== target.kind ||
-      row.target_id !== target.id ||
-      (chosen.revision_id != null && chosen.revision_id !== row.revision_id) ||
-      row.outcome ||
-      row.created_at! > chosen.decided_at!
-    )
-      return noEffect(null);
-    const changed = await resolve.run(tx, {
-      route,
-      report_id: id,
-      outcome: 'actioned',
-      resolved_at: chosen.decided_at!,
-      resolved_by: chosen.decider_account_id,
-      decision_id: chosen.decision_id,
-    });
-    if (!changed) return noEffect(null);
-    return { value: null, events: [{ type: resolved, subject: id, data: { reportId: id } }] };
-  });
+  await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const row = await read.run(tx, { route, report_id: id });
+      if (
+        !row ||
+        row.target_kind !== target.kind ||
+        row.target_id !== target.id ||
+        (chosen.revision_id != null && chosen.revision_id !== row.revision_id) ||
+        row.outcome ||
+        row.created_at! > chosen.decided_at!
+      )
+        return noEffect(null);
+      const changed = await resolve.run(tx, {
+        route,
+        report_id: id,
+        outcome: 'actioned',
+        resolved_at: chosen.decided_at!,
+        resolved_by: chosen.decider_account_id,
+        decision_id: chosen.decision_id,
+      });
+      if (!changed) return noEffect(null);
+      return { value: null, events: [{ type: resolved, subject: id, data: { reportId: id } }] };
+    },
+  );
   await notify(pool, id);
 }
 

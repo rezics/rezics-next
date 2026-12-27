@@ -151,11 +151,15 @@ test('actual Zone command custody reaches the registered owners and waits for th
     ].sort(),
   );
 
-  const readiness = await runCommand(f.db.pool, { partition, deadline: Date.now() + 30_000 }, async (tx) => {
-    const observations = [];
-    for (const { owner, artifact } of artifacts) observations.push(await owner.readiness(tx, artifact, barrier));
-    return noEffect(observations);
-  });
+  const readiness = await runCommand(
+    f.db.pool,
+    { maintenance: true, partition, deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const observations = [];
+      for (const { owner, artifact } of artifacts) observations.push(await owner.readiness(tx, artifact, barrier));
+      return noEffect(observations);
+    },
+  );
   expect(readiness.value).toEqual(
     Array.from({ length: 14 }, () => ({ ready: false, gap: 'zone-history-terminal-account-branch-required' })),
   );

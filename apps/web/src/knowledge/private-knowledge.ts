@@ -8,6 +8,10 @@ const digestPattern = /^[0-9a-f]{64}$/;
 const base64Pattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 export type KnowledgePrivateAddress = Readonly<{ notebookId: string; documentId: string }>;
+export function privateDocumentHref(locale: string, notebookId: string, documentId: string): string {
+  return `/${encodeURIComponent(locale)}/knowledge/notebooks/${encodeURIComponent(notebookId)}/documents/${encodeURIComponent(documentId)}`;
+}
+
 export type KnowledgeChildNoteAddress = Readonly<{
   notebookId: string;
   parentDocumentId: string;

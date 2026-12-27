@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ConditionEditor } from '../../../search/condition-editor';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -72,6 +74,94 @@ async function editAndSubmit(context: { canvasElement: HTMLElement }) {
   await expect(JSON.parse(String(submitted?.get('condition')))).toEqual(expected);
   await expect(submitted?.getAll('language')).toEqual(['ja']);
 }
+
+const album = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+const albumCopy = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
+const civic = { realmId: '0192f3a0-6c1e-7b2a-9d4e-000000000001', title: 'Civic Books', address: 'civic' };
+const collectionChoices = [
+  { id: album, title: 'Summer reading', detail: null },
+  { id: albumCopy, title: 'Summer reading', detail: null },
+  { id: '0192f3a0-6c1e-7b2a-9d4e-000000000005', title: 'Poetry', detail: '@north' },
+];
+
+function ResourceConditions({ seeded = false }: { seeded?: boolean }) {
+  const [value, change] = useState<FilterDocument | undefined>({
+    and: [{ realm: { id: seeded ? civic.realmId : '' } }, { not: { collection: { id: seeded ? album : '' } } }],
+  } as FilterDocument);
+  return (
+    <PatternStory path={discoverySearchHref(getLocale(), state)}>
+      <form className="mx-auto max-w-2xl p-4" onSubmit={(event) => event.preventDefault()}>
+        <ConditionEditor
+          value={value}
+          onChange={change}
+          metadata={conditionMetadata(releaseRecording.release)}
+          requestResources={{
+            labels: [
+              { kind: 'realm', id: civic.realmId, labels: { en: civic.title } },
+              { kind: 'collection', id: album, labels: { en: 'Summer reading' } },
+            ],
+            realms: {
+              async page() {
+                return { realms: [civic], next: null };
+              },
+              async find(_, query) {
+                return query.realmId === civic.realmId || query.address === civic.address ? civic : null;
+              },
+            },
+            collections: {
+              async page() {
+                return { collections: collectionChoices, next: null };
+              },
+              async find(_, id) {
+                return collectionChoices.find((entry) => entry.id === id) ?? null;
+              },
+            },
+          }}
+          locale={getLocale()}
+          showApply={seeded}
+        />
+      </form>
+    </PatternStory>
+  );
+}
+
+export const NamedResources: Story = {
+  render: () => <ResourceConditions />,
+};
+
+export const ChangingResources: Story = {
+  render: () => <ResourceConditions seeded />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const apply = await canvas.findByRole('button', { name: m.search_apply() });
+    const condition = () => new FormData(apply.closest('form')!).get('condition');
+    const saved = condition();
+    const collections = within(canvas.getByText('Summer reading').closest<HTMLElement>('[role=group]')!);
+    const realms = within(canvas.getByText(civic.title).closest<HTMLElement>('[role=group]')!);
+    await expect(saved).toContain(album);
+    await userEvent.click(collections.getByRole('button', { name: m.catalogue_terms_action() }));
+    const collection = await canvas.findByRole('textbox', { name: m.board_preview_collection() });
+    await userEvent.type(collection, '/en/collections/' + collectionChoices[2]!.id + '{Enter}');
+    await expect(await canvas.findByRole('button', { name: m.collection_picker_use() })).toBeEnabled();
+    await expect(apply).toBeDisabled();
+    await expect(condition()).toBeNull();
+    await userEvent.click(realms.getByRole('button', { name: m.realm_publication_change() }));
+    await userEvent.click(canvas.getByRole('textbox', { name: m.realm_picker_input() }));
+    await userEvent.keyboard('{Escape}');
+    await expect(apply).toBeDisabled();
+    await userEvent.click(collection);
+    await userEvent.keyboard('{Escape}');
+    await expect(apply).toBeEnabled();
+    await expect(condition()).toBe(saved);
+    await userEvent.click(collections.getByRole('button', { name: m.catalogue_terms_action() }));
+    const list = await canvas.findByRole('combobox', { name: m.collection_discovery_heading() });
+    await chooseSelectValue(list, collectionChoices[2]!.id);
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_picker_use() }));
+    await expect(apply).toBeEnabled();
+    await expect(condition()).toContain(collectionChoices[2]!.id);
+    await expect(condition()).not.toContain(album);
+  },
+};
 
 export const Nested: Story = {
   render: () => <NestedPage />,

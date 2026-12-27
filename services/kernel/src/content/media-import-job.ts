@@ -156,7 +156,7 @@ export async function processImportedMedia(
   try {
     const command = await runCommand<ImportedMediaOutcome>(
       deps.pool,
-      { partition, deadline, clock: deps.clock },
+      { maintenance: true, partition, deadline, clock: deps.clock },
       async (tx, { transactionId }) => {
         await tx.query('SET LOCAL idle_in_transaction_session_timeout = 0');
         if (!(await readPartition(tx, partition))) throw new Error('Missing media partition');

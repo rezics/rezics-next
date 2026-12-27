@@ -483,7 +483,7 @@ test('Search frontiers enforce the inclusive native UTF-8 boundary and reject JS
       validSearchIdentityReceivingFrontier({
         after: [invalid],
         segment: 0,
-      } as unknown as import('../../src/semantic/identity-epoch-contract.ts').IdentityFrontier),
+      } as unknown as import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityFrontier),
     ).toBe(false);
   expect(validSearchIdentityReceivingFrontier({ after: new Array(1), segment: 0 })).toBe(false);
   expect(validSearchIdentityReceivingFrontier({ after: Array(9).fill(null), segment: 0 })).toBe(false);
@@ -493,7 +493,7 @@ test('Search frontiers enforce the inclusive native UTF-8 boundary and reject JS
 
 import { epochFixture, release, digest } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
-import { createIdentityEpochStore, identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { createIdentityEpochStore, identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import type { NativeIdentityCapabilities } from '../../src/semantic/identity-adapter-port.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { identityChangeTransformSQL } from '../../src/semantic/identity-epoch-store-change-transform.ts';
@@ -549,7 +549,8 @@ test('Search receiving uses exact native plan and held original provenance throu
     const job = await identityEpochStore().prepareAdmission(
       f.pool,
       {
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       {
@@ -831,7 +832,7 @@ test.each(['event', 'no-effect'] as const)(
       const result = await withSearchReceivingWork(pool, context, declaration, commonSearchReceivingStatements(), () =>
         runCommand(
           pool,
-          { partition: 4095, deadline: context.deadline, clock: () => new Date(timestamp) },
+          { maintenance: true, partition: 4095, deadline: context.deadline, clock: () => new Date(timestamp) },
           async (_tx, { time }) => {
             const value = authoritativeTimeValue(time);
             return kind === 'no-effect'

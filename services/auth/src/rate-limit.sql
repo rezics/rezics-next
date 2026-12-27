@@ -1,5 +1,5 @@
--- Better Auth 1.7.12 consume: accepted attempts advance last_request;
--- rejected attempts neither increment the count nor extend the rolling window.
+-- Better Auth consume advances last_request for accepted attempts.
+-- Rejected attempts neither increment the count nor extend the rolling window.
 WITH input AS (SELECT $1::text AS key, $2::double precision AS window_seconds, $3::integer AS max_attempts)
 INSERT INTO auth_attempt_counter AS counter (key, count, last_request, accepted)
 SELECT key, 1, statement_timestamp(), true FROM input WHERE true

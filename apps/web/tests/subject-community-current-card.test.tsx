@@ -51,13 +51,15 @@ function row(index = 0, kind: 'review' | 'discussion' = 'review') {
   thread.id = `01a1a000-0000-7000-8000-${String(index + 100).padStart(12, '0')}`;
   post.threadId = thread.id;
   post.voteCitation = { questionId: original, units: 0, revision: 7 };
-  post.mediaIds = [mediaId];
+  const ornament = '01a1a000-0000-7000-8000-000000000097';
+  post.mediaIds = [mediaId, ornament];
   post.body = {
     ...post.body,
     doc: {
       ...post.body.doc,
       content: [
         ...post.body.doc.content!,
+        { type: 'image', attrs: { src: ornament, alt: '', id: 'ornament' } },
         { type: 'image', attrs: { src: mediaId, alt: 'Native illustration', id: 'native-image' } },
       ],
     },
@@ -97,6 +99,7 @@ function row(index = 0, kind: 'review' | 'discussion' = 'review') {
       },
     ],
   };
+  card.media.push({ image: { ...card.media[0]!.image, id: ornament }, alt: 'Excluded decoration' });
   return { ...thread, card, reviewContext: { citation: { units: 18, question: { scale: { min: 1, max: 5 } } } } };
 }
 const project = (rows: unknown[], place = GLOBAL, kind: 'review' | 'discussion' = 'review') =>
@@ -152,6 +155,43 @@ test('one native window projects 1/5/20 cards; oversized, unbound or current-onl
   const source = row();
   expect(project([{ ...source, card: undefined }])).toMatchObject({ state: 'ready', threads: [{ card: undefined }] });
   expect(project([{ ...source, title: 'x'.repeat(4097) }]).state).toBe('unavailable');
+});
+
+test('a filtered review only borrows the historical scale of the exact cited answer', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { SubjectReviewRow } = await import('../src/features/pages/subject-review-row');
+  const source = row();
+  const first = source.firstPost.voteCitation!;
+  const second = { questionId: realm, units: 1, revision: 4 };
+  const score = (ratingQuestionId: string, voteCitations: (typeof first)[]) => {
+    const reviewQuery = { ratingQuestionId };
+    const thread = { ...source, firstPost: { ...source.firstPost, voteCitations } };
+    const body = { ...communityThreadPage('review', communitySubject, [thread], null), reviewQuery };
+    const region = composedCommunityRegion(
+      { status: 200, body },
+      { kind: 'subjectThreads', id: communitySubject.id, place: GLOBAL, threadKind: 'review', limit: 20, reviewQuery },
+      true,
+    );
+    if (region.state !== 'ready') throw new Error('Expected the filtered review');
+    const host = window.document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <SubjectReviewRow
+        thread={region.threads[0]!}
+        peers={{}}
+        href="/review"
+        locale="en"
+        now="2026-11-02T00:00:00Z"
+        actions={null}
+        headingLevel={3}
+      />,
+    );
+    return host.querySelector('[data-slot="subject-review-metadata"]')!.textContent;
+  };
+  expect(score(original, [first, second])).toContain('0 / 20');
+  expect(score(realm, [first, second])).toContain(m.review_rating_recorded_unit({ units: '1' }));
+  for (const votes of [[first], [first, second, second], [second, first], [first, { ...second, revision: 0 }]]) {
+    expect(score(realm, votes)).toContain(m.subject_community_citation_unavailable());
+  }
 });
 
 test('mounted Global/Realm review and discussion cards preserve zero, historical scale and original target, then retire media and citations together', async () => {
@@ -212,7 +252,10 @@ test('mounted Global/Realm review and discussion cards preserve zero, historical
               m.subject_community_recorded_scale({ min: '0', max: '20', step: '2' }),
             );
             expect(citation.textContent).toContain(m.discussion_provenance_details_rating_units({ units: '0' }));
-            expect(citation.textContent).toContain(original);
+            expect(citation.textContent).toContain('Original subject');
+            const comparison = citation.querySelector('[data-slot="community-original-target"]')!;
+            expect(comparison.textContent).toContain('01a1…000099');
+            expect(comparison.querySelectorAll('button')).toHaveLength(2);
             const summary = citation.querySelector('summary')!;
             summary.click();
             expect(citation.querySelector('details')?.open).toBe(true);

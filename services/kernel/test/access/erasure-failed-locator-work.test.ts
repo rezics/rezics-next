@@ -129,7 +129,12 @@ async function source(
   if (!options.held) control.gate.release();
   const result = await runCommand(
     db.pool,
-    { partition: options.partition ?? nextPartition++, basis, clock: options.clock },
+    {
+      partition: options.partition ?? nextPartition++,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+      clock: options.clock,
+    },
     async () => ({
       value: id,
       events: [{ type: options.other ? CONTEXT : CREATED, data: { id } }],
@@ -156,20 +161,28 @@ async function relayAll() {
 async function tombstone() {
   const accountId = newId(0x7351);
   const route = routeOf(accountId)!;
-  await runCommand(db.pool, { partition: partitionOf(route), basis }, async (tx, { time }) => {
-    await tx.query(
-      `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
+  await runCommand(
+    db.pool,
+    {
+      partition: partitionOf(route),
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx, { time }) => {
+      await tx.query(
+        `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
       VALUES($1,$2,'actor','deleted',$2)`,
-      [route, accountId],
-    );
-    // SQL preserves full authoritative precision, as the lifecycle command does.
-    await tx.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,$3)', [
-      route,
-      accountId,
-      authoritativeTimeValue(time),
-    ]);
-    return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
-  });
+        [route, accountId],
+      );
+      // SQL preserves full authoritative precision, as the lifecycle command does.
+      await tx.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,$3)', [
+        route,
+        accountId,
+        authoritativeTimeValue(time),
+      ]);
+      return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
+    },
+  );
   for (const participant of ERASURE_PARTICIPANTS[1])
     await acknowledgeErasure({ pool: db.pool }, { accountId, participant, outcome: 'none' });
   await relayAll();
@@ -177,10 +190,18 @@ async function tombstone() {
   return accountId;
 }
 async function resolve(workflowId: string, accountId: string) {
-  return runCommand(db.pool, { partition: partitionOf(routeOf(accountId)!), basis }, async (tx) => {
-    await resolveLocatorWork(tx, workflowId);
-    return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
-  });
+  return runCommand(
+    db.pool,
+    {
+      partition: partitionOf(routeOf(accountId)!),
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx) => {
+      await resolveLocatorWork(tx, workflowId);
+      return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
+    },
+  );
 }
 async function expectHeld(accountId: string) {
   expect((await advance(accountId)).value).toBe(false);

@@ -24,10 +24,10 @@ function urlStatement(url: string) {
 }
 
 test('two approved posts and an adopted correction qualify the actual contributor exactly once', async () => {
-  const effects = registerEffects([createAchievementCatalogueEffect()]);
   const fixture = await postPublicationFixture();
   try {
     const { author, pool, system } = fixture;
+    const effects = registerEffects([createAchievementCatalogueEffect()], pool);
     const contributor = author.actor.accountId;
     const editor = system.actors.other.actor.accountId;
     expect(editor).not.toBe(contributor);

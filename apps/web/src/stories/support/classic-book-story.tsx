@@ -1,6 +1,6 @@
 import { pickText, type View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
-import { classicBook, classicSummary } from '../../kernel/fixtures/classic-books';
+import { classicBook, classicSummary, redChamberChapterId } from '../../kernel/fixtures/classic-books';
 import { prepareClassicBookFixture } from '../../kernel/fake/classic-books';
 import accounts from '../../kernel/recorded/accounts.json';
 import { m } from '../../paraglide/messages.js';
@@ -12,18 +12,22 @@ import { atView } from './book-showcase-story';
 export const frontPageClassic = 'dream-of-the-red-chamber';
 
 export function ClassicBookStory({
+  chapter,
   member = true,
   accountId = accounts.accounts[0]!.id,
   view = 'overview',
   query = '',
+  fragment = '',
 }: {
+  chapter?: number;
   member?: boolean;
   accountId?: string;
   view?: View;
   query?: string;
+  fragment?: string;
 }) {
   const locale = getLocale();
-  const id = classicBook(frontPageClassic).id;
+  const id = chapter === undefined ? classicBook(frontPageClassic).id : redChamberChapterId(chapter);
   const summary = classicSummary(id, locale);
   return (
     <PageStory
@@ -32,7 +36,7 @@ export function ClassicBookStory({
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accountId : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
-      path={subjectViewHref({ id, label: summary.label.value }, locale, view, query)}
+      path={subjectViewHref({ id, label: summary.label.value }, locale, view, query) + (fragment ? `#${fragment}` : '')}
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
     />
@@ -48,6 +52,9 @@ export function classicBookReady(member = true) {
     const summary = classicSummary(work.id, locale);
     const author = classicSummary(work.author.id, locale).label.value;
     await expect(await canvas.findByRole('heading', { level: 1, name: summary.label.value })).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-slot="subject-introduction"]')).toHaveTextContent(
+      pickText(work.descriptions, locale, work.language).text,
+    );
     await expect(context.canvasElement.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
       pickText(work.synopsis, locale, work.language).text,
     );

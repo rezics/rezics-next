@@ -196,6 +196,11 @@
       ]
     },
     {
+      "path": "packages/narrata/src",
+      "extensions": [".ts"],
+      "exclude": ["**/*.test.*"]
+    },
+    {
       "path": "packages/progress/src",
       "extensions": [".ts"],
       "exclude": ["**/*.test.*"]
@@ -245,6 +250,9 @@
         "services/kernel/src/access/account-standing.ts",
         "services/kernel/src/access/adapters/bind.ts",
         "services/kernel/src/access/adapters/copy-account.ts",
+        "services/kernel/src/access/adapters/collection-reader.ts",
+        "services/kernel/src/access/collection-reader-cut.ts",
+        "services/kernel/src/access/collection-reader-roles.ts",
         "services/kernel/src/access/adapters/collection-rule-authority.ts",
         "services/kernel/src/access/adapters/library-presentation.ts",
         "services/kernel/src/access/adapters/native.ts",
@@ -458,11 +466,37 @@
       "postgresPaths": ["services/kernel/src/commerce/**"]
     },
     {
+      "id": "kernel-benchmark-reports",
+      "kind": "core",
+      "owner": "content",
+      "paths": [
+        "services/kernel/src/content/benchmark-reports/ingestion.ts",
+        "services/kernel/src/content/benchmark-reports/disclosure.ts"
+      ],
+      "publicEntries": [
+        "services/kernel/src/content/benchmark-reports/ingestion.ts",
+        "services/kernel/src/content/benchmark-reports/disclosure.ts"
+      ],
+      "allowedDependencies": ["benchmark-reports", "definitions"],
+      "capabilities": ["benchmark-report-ingestion", "benchmark-report-disclosure"]
+    },
+    {
+      "id": "kernel-benchmark-provider",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["services/kernel/src/benchmarks/**"],
+      "publicEntries": ["services/kernel/src/benchmarks/availability.ts", "services/kernel/src/benchmarks/provider.ts"],
+      "allowedDependencies": ["kernel-route-contract", "kernel-strict-json"],
+      "capabilities": []
+    },
+    {
       "id": "kernel-content",
       "kind": "adapter",
       "owner": "content",
-      "paths": ["services/kernel/src/benchmarks/**", "services/kernel/src/content/**", "services/kernel/db/content/**"],
+      "paths": ["services/kernel/src/content/**", "services/kernel/db/content/**"],
       "excludes": [
+        "services/kernel/src/content/benchmark-reports/ingestion.ts",
+        "services/kernel/src/content/benchmark-reports/disclosure.ts",
         "services/kernel/src/content/community-projection/**",
         "services/kernel/src/content/contract/**",
         "services/kernel/src/content/core/**",
@@ -481,7 +515,6 @@
         "services/kernel/src/content/realm-media.ts",
         "services/kernel/src/content/schemas.ts",
         "services/kernel/src/content/document-public.ts",
-        "services/kernel/src/content/realm-board-home.ts",
         "services/kernel/src/content/index.ts",
         "services/kernel/src/content/access-port.ts",
         "services/kernel/src/content/events.ts",
@@ -511,6 +544,8 @@
         "services/kernel/src/content/read-source-fences.sql"
       ],
       "allowedDependencies": [
+        "benchmark-reports",
+        "benchmark-tasks",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
@@ -518,6 +553,8 @@
         "filter",
         "kernel-access",
         "kernel-access-contract",
+        "kernel-benchmark-reports",
+        "kernel-benchmark-provider",
         "kernel-commerce",
         "kernel-community",
         "kernel-content-application",
@@ -533,6 +570,7 @@
         "kernel-rating",
         "kernel-search",
         "kernel-semantic",
+        "narrata",
         "operations",
         "operations-resource",
         "kernel-search-contract",
@@ -601,6 +639,10 @@
         "services/kernel/src/community/membership.ts",
         "services/kernel/src/community/work.ts",
         "services/kernel/src/community/adapters/index.ts",
+        "services/kernel/src/community/membership-access-work.ts",
+        "services/kernel/src/community/membership-role.sql",
+        "services/kernel/src/community/membership-role-batch.sql",
+        "services/kernel/src/community/native-realm-role-reader.ts",
         "services/kernel/src/community/realm.ts",
         "services/kernel/src/community/subject-community-realms.ts"
       ],
@@ -668,6 +710,9 @@
         "services/kernel/src/rating/identity-work-frame-limits.ts",
         "services/kernel/src/rating/vote-observation.ts",
         "services/kernel/src/rating/dependencies.ts",
+        "services/kernel/src/rating/collection-changes.ts",
+        "services/kernel/src/rating/realm-rank.ts",
+        "services/kernel/src/rating/realm-rank-standard-question.sql",
         "services/kernel/src/rating/standard-question.ts"
       ],
       "allowedDependencies": [
@@ -800,6 +845,7 @@
         "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
+        "kernel-strict-json",
         "operations",
         "operations-resource",
         "progress",
@@ -901,6 +947,7 @@
         "services/kernel/src/semantic/eligibility.ts",
         "services/kernel/src/semantic/merges.ts",
         "services/kernel/src/semantic/references.ts",
+        "services/kernel/src/semantic/fact-reference.ts",
         "services/kernel/src/semantic/subject.ts",
         "services/kernel/src/semantic/subject-community-quotations.ts",
         "services/kernel/src/semantic/summaries.ts",
@@ -927,7 +974,6 @@
         "services/kernel/src/semantic/credit-search.ts",
         "services/kernel/src/semantic/deletion/index.ts",
         "services/kernel/src/semantic/account-agent-identity-recovery.ts",
-        "services/kernel/src/semantic/identity-epoch-contract.ts",
         "services/kernel/src/semantic/identity-source-consumer-custody.ts",
         "services/kernel/src/semantic/identity-source-consumer-maintenance.ts",
         "services/kernel/src/semantic/identity-source-consumer-ports.ts",
@@ -973,6 +1019,9 @@
         "services/kernel/src/semantic/identity-adapters/identity-epoch-read.ts",
         "services/kernel/src/semantic/erasure-producer.ts",
         "services/kernel/src/semantic/public-filter-source-binding.ts",
+        "services/kernel/src/semantic/collection-changes.ts",
+        "services/kernel/src/semantic/private-subject-disclosure.ts",
+        "services/kernel/src/semantic/public-filter-identity-points.sql",
         "services/kernel/src/semantic/public-filter-source.ts",
         "services/kernel/src/semantic/identity-scoped-observations.ts",
         "services/kernel/src/semantic/search-relations.ts",
@@ -1124,6 +1173,7 @@
         "services/kernel/db/schema.sql"
       ],
       "excludes": [
+        "services/kernel/src/http/strict-json.ts",
         "services/kernel/src/work/contract/**",
         "services/kernel/src/work/core/**",
         "services/kernel/src/work/application/**",
@@ -1230,10 +1280,12 @@
         "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
+        "kernel-strict-json",
         "kernel-work-application",
         "kernel-work-contract",
         "kernel-work-core",
         "kernel-zones",
+        "narrata",
         "operations",
         "operations-resource"
       ],
@@ -1473,6 +1525,8 @@
       "publicEntries": [
         "apps/web/src/library/adapters/community-follow.tsx",
         "apps/web/src/library/application.tsx",
+        "apps/web/src/library/collection-add-review.tsx",
+        "apps/web/src/library/collection-choice.ts",
         "apps/web/src/library/collection-draft-navigation.tsx",
         "apps/web/src/library/hosted-checkpoint-books.tsx",
         "apps/web/src/library/private-lifetime.tsx",
@@ -1506,6 +1560,7 @@
         "apps/web/src/library/reading-insights/page.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "operations-resource",
         "client",
         "composition",
@@ -1642,7 +1697,6 @@
         "apps/web/src/features/pages/subject.tsx",
         "apps/web/src/features/pages/context-navigation.tsx",
         "apps/web/src/features/pages/subject-queries.ts",
-        "apps/web/src/features/pages/type-inheritance.ts",
         "apps/web/src/features/pages/subject-read.ts",
         "apps/web/src/features/pages/subject-page-load.ts",
         "apps/web/src/features/pages/document-value.tsx",
@@ -1658,6 +1712,8 @@
         "apps/web/src/features/pages/home-route-view.tsx"
       ],
       "allowedDependencies": [
+        "index-analytics",
+        "browser-reader-lifetime",
         "operations-resource",
         "client",
         "composition",
@@ -1691,6 +1747,7 @@
       "owner": "accounts",
       "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**"],
       "publicEntries": [
+        "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
         "apps/web/src/accounts/resource-access/data.ts",
         "apps/web/src/accounts/resource-access/visits.ts",
@@ -1703,6 +1760,7 @@
         "apps/web/src/accounts/management/window-route.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "client",
         "composition",
         "ui",
@@ -1815,6 +1873,7 @@
         "apps/web/src/checkout/creator-offer-editor.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "client",
         "money",
         "ui",
@@ -1851,7 +1910,6 @@
         "apps/web/src/media/summary.ts",
         "apps/web/src/media/content-failure.ts",
         "apps/web/src/threads/byline-time.ts",
-        "apps/web/src/threads/community-entry.ts",
         "apps/web/src/threads/post-command-lifetime.ts",
         "apps/web/src/threads/thread-reading-context.ts",
         "apps/web/src/threads/contract/contribution-actions.ts",
@@ -1859,7 +1917,6 @@
         "apps/web/src/threads/profile-avatar-upload.ts",
         "apps/web/src/threads/upload-vocabulary.ts",
         "apps/web/src/threads/write-prompts.tsx",
-        "apps/web/src/threads/board-navigation.ts",
         "apps/web/src/ratings/own-classifications/types.ts",
         "apps/web/src/ratings/own-classifications/window-navigation.ts",
         "apps/web/src/moderation/catalogue-reports-address.ts",
@@ -1995,6 +2052,8 @@
         "apps/web/src/features/catalogue/character-public-reading/view.tsx"
       ],
       "allowedDependencies": [
+        "index-analytics",
+        "browser-reader-lifetime",
         "client",
         "composition",
         "definitions",
@@ -2019,6 +2078,7 @@
       "paths": ["apps/web/src/routes/**"],
       "publicEntries": [],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "composition",
         "ui",
         "web-accounts",
@@ -2140,7 +2200,6 @@
         "apps/web/src/subject/page-visit-binding.tsx",
         "apps/web/src/kernel/viewer-exposure.ts",
         "apps/web/src/session/browser-state.ts",
-        "apps/web/src/session/observation.ts",
         "apps/web/src/subject/candidate-contract.ts",
         "apps/web/src/subject/read-contract.ts",
         "apps/web/src/identity/read-contract.ts",
@@ -2160,6 +2219,8 @@
         "apps/web/src/editor/preference-version.ts"
       ],
       "allowedDependencies": [
+        "benchmark-reports",
+        "benchmark-tasks",
         "operations-resource",
         "browser-reader-lifetime",
         "client",
@@ -2172,6 +2233,7 @@
         "editor",
         "editor-preferences",
         "filter",
+        "narrata",
         "ui",
         "web-commerce",
         "web-content",
@@ -2268,10 +2330,20 @@
       "capabilities": ["source-conversion"]
     },
     {
+      "id": "index-analytics",
+      "kind": "core",
+      "owner": "search",
+      "paths": ["packages/composition/src/analysis.ts"],
+      "publicEntries": ["@rezics/composition/analysis"],
+      "allowedDependencies": [],
+      "capabilities": ["index-analytics"]
+    },
+    {
       "id": "composition",
       "kind": "core",
       "owner": "search",
       "paths": ["packages/composition/src/**", "packages/composition/profiles/**", "packages/composition/schema/**"],
+      "excludes": ["packages/composition/src/analysis.ts"],
       "publicEntries": [
         "@rezics/composition",
         "@rezics/composition/display",
@@ -2409,12 +2481,51 @@
       "capabilities": ["definitions-compiler-host"]
     },
     {
+      "id": "document-schema",
+      "kind": "contract",
+      "owner": "web",
+      "paths": ["packages/document/src/schema-builders.ts", "packages/document/src/benchmark-fields.ts"],
+      "publicEntries": ["packages/document/src/schema-builders.ts", "packages/document/src/benchmark-fields.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "benchmark-reports",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/document/src/benchmark-reports.ts"],
+      "publicEntries": ["@rezics/document/benchmark-reports"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": ["benchmark-report-comparison"]
+    },
+    {
+      "id": "benchmark-tasks",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/document/src/benchmark-tasks.ts"],
+      "publicEntries": ["@rezics/document/benchmark-tasks"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": ["benchmark-task-scoring"]
+    },
+    {
       "id": "document",
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/document/src/**", "packages/document/schema/**"],
-      "publicEntries": ["@rezics/document", "@rezics/document/atlas", "@rezics/document/schema/*.json"],
-      "allowedDependencies": [],
+      "excludes": [
+        "packages/document/src/schema-builders.ts",
+        "packages/document/src/benchmark-fields.ts",
+        "packages/document/src/benchmark-reports.ts",
+        "packages/document/src/benchmark-tasks.ts"
+      ],
+      "publicEntries": [
+        "@rezics/document",
+        "@rezics/document/atlas",
+        "@rezics/document/benchmarks",
+        "@rezics/document/realm-rules",
+        "@rezics/document/schema/*.json"
+      ],
+      "allowedDependencies": ["benchmark-reports", "benchmark-tasks", "document-schema"],
       "capabilities": ["document-rendering"]
     },
     {
@@ -2486,6 +2597,8 @@
       "paths": ["packages/client/src/**"],
       "publicEntries": ["@rezics/client", "@rezics/client/question-management-schemas"],
       "allowedDependencies": [
+        "benchmark-reports",
+        "benchmark-tasks",
         "access-policy",
         "auth-contract",
         "bounds",
@@ -2577,6 +2690,15 @@
         "definitions"
       ],
       "capabilities": ["semantic-identity-participants", "semantic-domain"]
+    },
+    {
+      "id": "narrata",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["packages/narrata/src/**"],
+      "publicEntries": ["@rezics/narrata", "@rezics/narrata/storm-ledger"],
+      "allowedDependencies": ["document"],
+      "capabilities": ["gamebook-execution"]
     },
     {
       "id": "progress-contract",
@@ -2688,6 +2810,15 @@
       "owner": "platform",
       "paths": ["services/kernel/src/memoized.ts"],
       "publicEntries": ["services/kernel/src/memoized.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "kernel-strict-json",
+      "kind": "contract",
+      "owner": "platform",
+      "paths": ["services/kernel/src/http/strict-json.ts"],
+      "publicEntries": ["services/kernel/src/http/strict-json.ts"],
       "allowedDependencies": [],
       "capabilities": []
     },

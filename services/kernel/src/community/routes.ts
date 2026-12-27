@@ -52,16 +52,14 @@ import { GrantDeniedError } from '../access/resource-access-errors.ts';
 import { RealmLastOwnerError } from '../access/resource-access-errors.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
-import { customMethod } from '../http/custom-method.ts';
-import { PROBLEMS, ProblemError, type ProblemCode } from '../http/problem-error.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccessClient } from '../request/access.ts';
 import { SitemapRealmPageSchema } from './schemas.ts';
 import { InvalidCommunitySitemapCursorError, listSitemapRealms } from './sitemap.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { claimRealmAddress, resolveRealmAddress, RealmAddressConflictError } from './realm-address.ts';
 import { createRealm, RealmConflictError, updateRealm, type RealmDependencies } from './realm.ts';
 import { readRealm } from './realm-read.ts';
@@ -84,7 +82,7 @@ import {
 } from './join.ts';
 import { banAccount, unbanAccount, listBans, RealmBanRoleError, RealmBanEpisodeConflictError } from './ban.ts';
 import { RealmBanInputError } from './contract/index.ts';
-import { readRealmMembershipInterval } from './membership.ts';
+import { readRealmMembershipInterval, realmJoinAllowedByVisibility } from './membership.ts';
 import {
   assertRealmMemberPageBytes,
   confirmRealmMemberSelection,
@@ -438,20 +436,27 @@ function strict<S extends TSchema>(schema: S) {
 }
 
 const banParams = t.Object({ realmId: t.String(), accountId: id }, closed);
-const banRecord = t.Object(
-  {
-    accountId: id,
-    reason: t.String({ maxLength: 1024 }),
-    actor: t.Union([id, t.Null()]),
-    at: t.String(),
-    expiresAt: t.Union([t.String({ pattern: realmBanExpiryPattern }), t.Null()]),
-  },
-  closed,
-);
-const banResponse = t.Object(
-  { ban: t.Object({ ...banRecord.properties, realmId: id, workflowId: t.Union([t.String(), t.Null()]) }, closed) },
-  closed,
-);
+function banResponse() {
+  return memoizedValue(banResponse, () =>
+    t.Object(
+      {
+        ban: t.Object(
+          {
+            accountId: id,
+            reason: t.String({ maxLength: 1024 }),
+            actor: t.Union([id, t.Null()]),
+            at: t.String(),
+            expiresAt: t.Union([t.String({ pattern: realmBanExpiryPattern }), t.Null()]),
+            realmId: id,
+            workflowId: t.Union([t.String(), t.Null()]),
+          },
+          closed,
+        ),
+      },
+      closed,
+    ),
+  );
+}
 function banPage() {
   return memoizedValue(banPage, () => banReviewPageSchema);
 }
@@ -633,69 +638,58 @@ function memberPageResponse() {
 }
 function memberPageNotFound() {
   return memoizedValue(memberPageNotFound, () =>
-    t.Object(
-      { ...problemSchema('not_found').properties },
-      {
-        additionalProperties: false,
-        examples: [
-          {
-            type: 'https://rezics.com/problems/not_found',
-            title: 'Not Found',
-            status: 404,
-            code: 'not_found',
-            retryable: false,
-            effect_status: 'not_applicable',
-            request_id: '00000000-0000-0000-0000-000000000001',
-          },
-          {
-            type: 'https://rezics.com/problems/not_found',
-            title: 'Not Found',
-            status: 404,
-            code: 'not_found',
-            retryable: false,
-            effect_status: 'not_applicable',
-            request_id: '00000000-0000-0000-0000-000000000002',
-          },
-        ],
-      },
-    ),
+    Object.assign(problemSchema('not_found'), {
+      examples: [
+        {
+          type: 'https://rezics.com/problems/not_found',
+          title: 'Not Found',
+          status: 404,
+          code: 'not_found',
+          retryable: false,
+          effect_status: 'not_applicable',
+          request_id: '00000000-0000-0000-0000-000000000001',
+        },
+        {
+          type: 'https://rezics.com/problems/not_found',
+          title: 'Not Found',
+          status: 404,
+          code: 'not_found',
+          retryable: false,
+          effect_status: 'not_applicable',
+          request_id: '00000000-0000-0000-0000-000000000002',
+        },
+      ],
+    }),
   );
 }
 function memberPageForbidden() {
   return memoizedValue(memberPageForbidden, () =>
-    t.Object(
-      { ...problemSchema('forbidden').properties },
-      {
-        additionalProperties: false,
-        examples: [
-          {
-            type: 'https://rezics.com/problems/forbidden',
-            title: 'Forbidden',
-            status: 403,
-            code: 'forbidden',
-            retryable: false,
-            effect_status: 'not_applicable',
-            request_id: '00000000-0000-0000-0000-000000000003',
-          },
-        ],
-      },
-    ),
+    Object.assign(problemSchema('forbidden'), {
+      examples: [
+        {
+          type: 'https://rezics.com/problems/forbidden',
+          title: 'Forbidden',
+          status: 403,
+          code: 'forbidden',
+          retryable: false,
+          effect_status: 'not_applicable',
+          request_id: '00000000-0000-0000-0000-000000000003',
+        },
+      ],
+    }),
   );
 }
 function memberPageUnavailable() {
   return memoizedValue(memberPageUnavailable, () =>
-    t.Object(
+    Object.assign(
+      problemSchema(
+        'overloaded',
+        'deadline_exceeded',
+        'partition_unavailable',
+        'transaction_retry_exhausted',
+        'dependency_unavailable',
+      ),
       {
-        ...problemSchema(
-          'overloaded',
-          'deadline_exceeded',
-          'partition_unavailable',
-          'transaction_retry_exhausted',
-          'dependency_unavailable',
-        ).properties,
-      },
-      {
-        additionalProperties: false,
         examples: [
           {
             type: 'https://rezics.com/problems/dependency_unavailable',
@@ -744,26 +738,17 @@ function writeFailures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     503: problemSchema(
       'overloaded',
       'deadline_exceeded',
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
-// Bind only the original problem catalogue. Until Access delivers its discriminator,
-// its native refusal stays generic; Community never manufactures the specific error.
 function realmLeaveConflict() {
-  return memoizedValue(realmLeaveConflict, () =>
-    problemSchema(
-      'conflict',
-      ...Object.keys(PROBLEMS).filter((code): code is ProblemCode => code === 'realm_last_owner'),
-    ),
-  );
+  return memoizedValue(realmLeaveConflict, () => problemSchema('conflict', 'realm_last_owner'));
 }
 function sessionHeader() {
   return memoizedValue(sessionHeader, () => ({ [SESSION_HEADER]: t.String() }));
@@ -809,6 +794,7 @@ function subjectCommunityRealmList() {
           {
             id,
             title: t.String(),
+            address: t.Optional(t.String()),
             official: t.Boolean(),
             includeInFeed: t.Boolean(),
           },
@@ -938,6 +924,7 @@ function sameIdentityAnchor(
 
 function memberActionAdvice(input: {
   realmId: string;
+  visibility: string;
   accountId: string;
   membership: 'member' | 'none';
   viewerId: string;
@@ -948,28 +935,22 @@ function memberActionAdvice(input: {
 }) {
   const activeIdentity = input.identity !== null && input.identity.state === 'active';
   const missingIdentity = input.identity === null;
-  const addMember =
-    input.membership === 'member'
-      ? prohibitedMemberAction('already_member')
-      : missingIdentity
-        ? uncertainMemberAction('identity_unavailable')
-        : input.identity?.state === 'deleted'
-          ? prohibitedMemberAction('deleted_account')
-          : input.banPermission === null
-            ? uncertainMemberAction()
-            : input.banPermission && input.ban?.banned
-              ? prohibitedMemberAction('already_banned')
-              : input.banPermission && !input.ban
-                ? uncertainMemberAction()
-                : !input.banPermission
-                  ? uncertainMemberAction()
-                  : availableMemberAction(
-                      'POST',
-                      `/v1/realms/${input.realmId}/members`,
-                      { accountId: input.accountId },
-                      202,
-                      'Accepted; a membership workflow may still be pending.',
-                    );
+  const addMember = (() => {
+    if (input.membership === 'member') return prohibitedMemberAction('already_member');
+    if (missingIdentity) return uncertainMemberAction('identity_unavailable');
+    if (input.identity?.state === 'deleted') return prohibitedMemberAction('deleted_account');
+    if (!input.banPermission || !input.ban) return uncertainMemberAction();
+    if (input.ban.banned) return prohibitedMemberAction('already_banned');
+    if (!realmJoinAllowedByVisibility(input.visibility, input.viewerId, input.accountId))
+      return prohibitedMemberAction('not_authorized');
+    return availableMemberAction(
+      'POST',
+      `/v1/realms/${input.realmId}/members`,
+      { accountId: input.accountId },
+      202,
+      'Accepted; a membership workflow may still be pending.',
+    );
+  })();
   const authorityAction = (allowMissingIdentity = false) => {
     if (input.banPermission === null) return uncertainMemberAction();
     if (!input.banPermission) return prohibitedMemberAction('not_authorized');
@@ -1031,7 +1012,7 @@ function memberActionAdvice(input: {
   };
 }
 
-export function communityRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: CommunityRouteDependencies) {
+export function communityRoutes(app: ReturnType<typeof createApp>, dependencies: CommunityRouteDependencies) {
   const realmDependencies = (): RealmDependencies & CommunityAmbient & { clock: () => Date } => ({
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -1556,14 +1537,12 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           204: t.Void(),
           ...readFailures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           503: problemSchema(
             'overloaded',
             'deadline_exceeded',
             'partition_unavailable',
             'transaction_retry_exhausted',
             'dependency_unavailable',
-            'rate_limit_unavailable',
           ),
         },
         detail: {
@@ -1571,7 +1550,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           'x-exposure': 'public',
           'x-action': 'realm:participate',
           'x-resource-types': ['community.realm'],
-          'x-rate-limit': writeRate(),
           security: writeSecurity,
         },
       },
@@ -2064,7 +2042,8 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         for (const name of new URL(request.url).searchParams.keys())
-          if (!Object.hasOwn(RealmHomePublicationQuerySchema.properties, name)) throw new ProblemError('invalid_request');
+          if (!Object.hasOwn(RealmHomePublicationQuerySchema.properties, name))
+            throw new ProblemError('invalid_request');
         try {
           const page = await admission.run('normal', job, () =>
             createRealmHomePublicationReader(realmDependencies())(realmId, { actor, deadline: job.deadline }, query),
@@ -2649,6 +2628,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
                 banState: banState(member.accountId),
                 actions: memberActionAdvice({
                   realmId,
+                  visibility: finalRealm.visibility,
                   accountId: member.accountId,
                   viewerId: actor.accountId,
                   episode: memberEpisode,
@@ -2674,6 +2654,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
                       banState: banState(selected.accountId),
                       actions: memberActionAdvice({
                         realmId,
+                        visibility: finalRealm.visibility,
                         accountId: selected.accountId,
                         viewerId: actor.accountId,
                         episode: memberEpisode,
@@ -2723,7 +2704,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           ),
         ),
         response: {
-          200: withHeaders(strict(banResponse), sessionHeader()),
+          200: withHeaders(strict(banResponse()), sessionHeader()),
           ...writeFailures(),
           409: problemSchema('conflict'),
         },
@@ -2803,7 +2784,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           200: strict(banPage()),
           ...readFailures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           503: writeFailures()[503],
         },
         detail: {
@@ -2811,7 +2791,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           'x-exposure': 'public',
           'x-action': 'realm:ban',
           'x-resource-types': ['community.realm'],
-          'x-rate-limit': writeRate(),
           security: writeSecurity,
         },
       },

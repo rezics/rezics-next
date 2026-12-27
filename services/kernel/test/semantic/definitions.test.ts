@@ -319,7 +319,19 @@ test('the kernel contract documents the definition operations', () => {
   expect(paths['/v1/definitions/active']!.get).toMatchObject({ operationId: 'definitions.read_active' });
   const activation = paths['/v1/definitions/releases/{digest}:activate']!.post!;
   expect(activation).toMatchObject({ operationId: 'definitions.activate', 'x-action': 'definitions:activate' });
-  expect(Object.keys(activation.responses!).sort()).toEqual(['200', '400', '401', '403', '404', '409', '422', '503']);
+  expect(Object.keys(activation.responses!).sort()).toEqual([
+    '200',
+    '400',
+    '401',
+    '403',
+    '404',
+    '409',
+    '413',
+    '422',
+    '429',
+    '500',
+    '503',
+  ]);
 });
 
 test('dedicated page-data reconciliation retains the historical release and does not reactivate a current pointer', async () => {
@@ -437,7 +449,7 @@ test('rolled back composite registration cannot authorize a later write', async 
   const pending = Promise.withResolvers<string>();
   const abort = Promise.withResolvers<void>();
   const failure = new Error('roll back registration');
-  const first = runCommand(pool, { partition: 0 }, async (tx) => {
+  const first = runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
     try {
       const held = (await activeGlobalRelease(tx, true))!;
       expect(held.global.digest).not.toBe(held.active.digest);

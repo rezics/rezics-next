@@ -37,6 +37,7 @@ function fixture(...dependencies: ResolvedDependency[]) {
   };
   const api = {
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: () => () => {},
@@ -46,6 +47,7 @@ function fixture(...dependencies: ResolvedDependency[]) {
     installWorkbenchExtension: mock(async (_revision: string) => {
       state.extensions = [
         installed(provider, { ...empty, requiredBy: [loader.id], affected: [loader.id, 'gift.tools'] }),
+        installed({ ...provider, id: 'studio.starlight', version: '2.0.0' }),
         installed(loader, { ...empty, dependencies: [{ ...missing, status: 'ready', installedVersion: '1.0.0' }] }),
       ];
       return example;
@@ -79,8 +81,13 @@ test('a blocked loader offers an exact offline example and disabling its provide
     expect(api.installWorkbenchExtension).toHaveBeenCalledWith('example-review');
     expect(button('Blocked extension filter')).toBeUndefined();
     expect(text()).not.toContain('Activation blocked');
-    await click('Disable');
+    await click('Disable Starlight example.starlight');
     const dialog = window.document.querySelector('[role="alertdialog"]');
+    const heading = dialog?.querySelector('h2')?.textContent;
+    expect(heading).toContain('Disable Starlight?');
+    expect(heading).toContain(provider.id);
+    expect(dialog?.textContent).toContain('All compatible game installations in this Launcher profile');
+    expect(dialog?.textContent).toContain('will stop working until the requirements are met');
     expect(dialog?.textContent).toContain('example.starlight-loader, gift.tools');
     expect(api.editWorkbenchExtension).not.toHaveBeenCalled();
     await click('Cancel');

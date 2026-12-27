@@ -1,3 +1,4 @@
+import { chapterKinds } from './chapter-kinds';
 import { pickText } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
@@ -15,6 +16,7 @@ export type ClassicBook = {
   id: string;
   title: Labels;
   author: { id: string; label: Labels };
+  descriptions: Labels;
   synopsis: Labels;
   source: string;
   year: number;
@@ -46,7 +48,13 @@ export function classicFixtureId(id: string, suffix: number): string {
 const nodes = new Map<string, Subject>();
 const books = new Map(classicBooks.map((book) => [book.id, book]));
 
-function statement(id: string, property: string, content: unknown, source: string, spoiler = false): Statement {
+function statement(
+  id: string,
+  property: string,
+  content: unknown,
+  source: string,
+  spoiler: boolean | 2 = false,
+): Statement {
   return {
     id,
     property: { id: property, data_type: release.properties[property]!.datatype },
@@ -56,7 +64,7 @@ function statement(id: string, property: string, content: unknown, source: strin
       ? [
           {
             property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
-            value: { type: 'value', content: { amount: '+1', unit: '1' } },
+            value: { type: 'value', content: { amount: spoiler === 2 ? '+2' : '+1', unit: '1' } },
           },
         ]
       : [],
@@ -128,7 +136,7 @@ for (const concept of Object.values(classics.concepts)) {
 }
 
 for (const book of classicBooks) {
-  const owner = node(book.id, 'schema:Book', book.title, book.synopsis, book.source);
+  const owner = node(book.id, 'schema:Book', book.title, book.descriptions, book.source);
   node(book.author.id, 'schema:Person', book.author.label);
   for (const character of book.characters) node(character.id, 'wd:Q95074', character.label);
 
@@ -162,11 +170,15 @@ for (const book of classicBooks) {
 }
 
 const redChamber = classicBook('dream-of-the-red-chamber');
+export function redChamberChapterId(position: number) {
+  return classicFixtureId(redChamber.id, 600 + position - 1);
+}
+
 const indexRevision = `https://zh.wikisource.org/w/index.php?oldid=${redChamberContents.revision}`;
 for (const [index, [chapterLabel, page]] of redChamberContents.chapters.entries()) {
   const position = index + 1;
   const source = new URL(encodeURIComponent(page!), redChamberContents.source).href;
-  const id = classicFixtureId(redChamber.id, 600 + index);
+  const id = redChamberChapterId(position);
   node(
     id,
     'schema:Chapter',
@@ -200,12 +212,14 @@ export function classicSummary(id: string, locale = 'en'): Summary & { label: No
   const item = nodes.get(id)!;
   const book = books.get(id);
   const label = pickText(item.labels, locale, book?.language);
+  const description = pickText(item.descriptions, locale, book?.language);
   const cover = book?.cover;
   return {
     id,
     type: item.type,
     types: [item.type, ...(release.types[item.type]?.bases ?? [])],
     label: { value: label.text, language: label.lang ?? locale },
+    ...(description.text && { description: { value: description.text, language: description.lang ?? locale } }),
     creativeWork: item.type === 'schema:Book' || item.type === 'schema:CreativeWork',
     cover: cover
       ? {
@@ -247,6 +261,12 @@ export function classicSubjectRead(id: string, locale: string, context = globalC
 export const longSerial = {
   id: '0193d120-0000-7000-8000-000000000001',
   edition: '0193d120-0000-7000-8000-000000000002',
+  series: '0193d120-0000-7000-8000-000000000004',
+  companion: '0193d120-0000-7000-8000-000000000005',
+  revised: '0193d120-0000-7000-8000-000000000008',
+  pocket: '0193d120-0000-7000-8000-000000000009',
+  keeper: '0193d120-0000-7000-8000-000000000006',
+  pilot: '0193d120-0000-7000-8000-000000000007',
   chapter: (number: number) => `0193d120-0000-7000-8000-${String(10000 + number).padStart(12, '0')}`,
   membership: (number: number) => `0193d120-0000-7000-8000-${String(20000 + number).padStart(12, '0')}`,
 };
@@ -264,18 +284,67 @@ export function prepareLongSerial() {
     'zh-Hans': '灯船记选集',
   });
   const preview = node('0193d120-0000-7000-8000-000000000003', 'skos:Concept', { en: 'Flash-forward' });
-  function place(owner: Subject, chapter: number, number: number, position: number) {
+  const source = 'https://example.org/lantern-ships';
+  const revised = node(longSerial.revised, 'bf:Instance', {
+    en: 'The Lantern Ships · Expanded edition',
+    'zh-Hant': '燈船記增訂版',
+    'zh-Hans': '灯船记增订版',
+  });
+  const pocket = node(longSerial.pocket, 'bf:Instance', {
+    en: 'The Lantern Ships · Pocket edition',
+    'zh-Hant': '燈船記袖珍版',
+    'zh-Hans': '灯船记袖珍版',
+  });
+  for (const [i, holder] of [edition, revised, pocket].entries()) {
+    add(holder, statement(longSerial.membership(3030 + i), 'schema:exampleOfWork', book.id, source));
+    add(holder, statement(longSerial.membership(3040 + i), 'schema:inLanguage', 'en', source));
+  }
+  const series = node(longSerial.series, 'schema:BookSeries', { en: 'The Lantern Fleet', 'zh-Hant': '燈船系列' });
+  const companion = node(longSerial.companion, 'schema:Book', { en: 'The Winter Crossing', 'zh-Hant': '冬渡' });
+  const keeper = node(longSerial.keeper, 'wd:Q95074', { en: 'Mira Vale', 'zh-Hant': '米拉', 'zh-Hans': '米拉' });
+  const pilot = node(longSerial.pilot, 'wd:Q95074', { en: 'Sol Reed', 'zh-Hant': '索爾', 'zh-Hans': '索尔' });
+  const hidden = node(longSerial.chapter(3002), 'wd:Q95074', { en: 'The returning captain' });
+  const voyage = node(longSerial.chapter(3003), 'skos:Concept', {
+    en: 'Voyages',
+    'zh-Hant': '航海',
+    'zh-Hans': '航海',
+  });
+  const memory = node(longSerial.chapter(3004), 'skos:Concept', { en: 'Memory', 'zh-Hant': '記憶', 'zh-Hans': '记忆' });
+  for (const kind of chapterKinds) node(kind.id, 'skos:Concept', kind.labels);
+  for (const [index, volume] of [book, companion].entries()) {
+    const row = statement(longSerial.membership(3010 + index), 'wdt:P179', series.id, source);
+    row.qualifiers.push({
+      property: { id: 'schema:position', data_type: 'string' },
+      value: { type: 'value', content: String(index + 1) },
+    });
+    add(volume, row);
+  }
+  add(book, statement(longSerial.membership(3020), 'schema:character', keeper.id, source));
+  function place(
+    owner: Subject,
+    chapter: number,
+    number: number,
+    position?: number | string,
+    spoiler: false | 2 = false,
+  ) {
     const membership = statement(
       longSerial.membership(number),
       'rezics:chapter',
       longSerial.chapter(chapter),
-      'https://example.org/lantern-ships',
+      source,
+      spoiler,
     );
+    if (position !== undefined)
+      membership.qualifiers.push({
+        property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
+        value: { type: 'value', content: String(position) },
+      });
+    const member = [1600, 1602, 2005, 2010, 2020].includes(number) ? 'extra' : number === 2000 ? 'epilogue' : 'main';
     membership.qualifiers.push({
-      property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
-      value: { type: 'value', content: String(position) },
+      property: { id: 'rezics:chapterKind', data_type: 'wikibase-item' },
+      value: { type: 'value', content: chapterKinds.find((kind) => kind.member === member)!.id },
     });
-    if (number === 16)
+    if (number === 16 || number === 2010 || number === 2020)
       membership.qualifiers.push({
         property: { id: 'wdt:P642', data_type: 'wikibase-item' },
         value: { type: 'value', content: preview.id },
@@ -301,6 +370,54 @@ export function prepareLongSerial() {
   place(edition, 1590, 2001, 1);
   place(edition, 1600, 2002, 2);
   place(edition, 1610, 2003, 3);
+  node(longSerial.chapter(2001), 'schema:Chapter', { en: 'First ice', 'zh-Hant': '初冰' });
+  node(longSerial.chapter(2002), 'schema:Chapter', { en: 'The ice pilot', 'zh-Hant': '引水人' });
+  place(companion, 2001, 2004, 1);
+  place(companion, 2002, 2005, 2);
+  // The same essay is reprinted twice. Two different afterwords share a title.
+  node(longSerial.chapter(2003), 'schema:Chapter', {
+    en: 'Harbour lanterns',
+    fr: 'Les lanternes du port',
+    'zh-Hant': '港燈',
+    'zh-Hans': '港灯',
+  });
+  node(longSerial.chapter(2004), 'schema:Chapter', { en: 'Afterword', 'zh-Hant': '後記', 'zh-Hans': '后记' });
+  node(longSerial.chapter(2005), 'schema:Chapter', { en: 'Afterword', 'zh-Hant': '後記', 'zh-Hans': '后记' });
+  place(edition, 2003, 2006, 4);
+  place(edition, 2004, 2007, 5);
+  place(revised, 2003, 2010, 1);
+  place(revised, 1610, 2011, 2);
+  place(revised, 1600, 2012, 3);
+  place(revised, 1602, 2013, 3);
+  place(revised, 2001, 2014, 4);
+  place(revised, 2002, 2015, 5);
+  place(revised, 2003, 2016, 6);
+  place(revised, 2005, 2017, 7);
+  // A match that only becomes visible after the first eight placements.
+  place(revised, 1590, 2018, 8);
+  // Two distinct placements share an unnumbered caption. A third has a printed, nonnumeric label.
+  place(pocket, 2001, 2020);
+  place(pocket, 2001, 2021);
+  place(pocket, 2002, 2022, 'B');
+  node(longSerial.chapter(2006), 'schema:Chapter', { en: 'The captain’s secret' });
+  place(pocket, 2006, 2023, undefined, 2);
+  let witness = 3100;
+  for (const [chapter, cast, tags] of [
+    [1600, [keeper, pilot], [memory, voyage]],
+    [1602, [keeper], [memory]],
+    [1610, [pilot], [voyage]],
+    [2002, [pilot], [memory]],
+  ] as const) {
+    const subject = nodes.get(longSerial.chapter(chapter))!;
+    for (const person of cast)
+      add(subject, statement(longSerial.membership(witness++), 'schema:character', person.id, source));
+    for (const tag of tags)
+      add(subject, statement(longSerial.membership(witness++), 'schema:keywords', tag.id, source));
+  }
+  add(
+    nodes.get(longSerial.chapter(1602))!,
+    statement(longSerial.membership(witness++), 'schema:character', hidden.id, source, 2),
+  );
 }
 
 export function classicRelationPage(
@@ -361,4 +478,19 @@ export function classicRelationPage(
     count: { value: rows.length, exact: true },
     next: next > 0 && next < rows.length ? `${prefix}${next}` : null,
   };
+}
+
+/** In-memory fixture index shared with normal chapter links and reverse appearance reads. */
+export function classicChapterRows(id: string, volumes: boolean) {
+  const rows = (holder: string, volume?: Relation) =>
+    (relations.get(relationKey(holder, 'rezics:chapter', false)) ?? []).map(({ row, position, target }) => ({
+      holder,
+      row,
+      position,
+      volume,
+      chapter: nodes.get(target)!,
+    }));
+  return volumes
+    ? (relations.get(relationKey(id, 'wdt:P179', true)) ?? []).flatMap((volume) => rows(volume.target, volume))
+    : rows(id);
 }

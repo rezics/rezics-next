@@ -78,15 +78,15 @@ reload starts without prior coordinates. Refusal or closure clears this managerâ
 
 The signed-in route has a private, non-indexed head and no private loader or query payload. Each server read
 uses one prepared credential, one ten-second deadline and at most three native requests. Read the exact
-[Realm settings](../../../../../services/kernel/src/community/README.md#operation-readrealmsettingspage)
+[Realm settings](../../../../../services/kernel/src/community/docs/settings.md#operation-readrealmsettingspage)
 before and after the discussion read. Both require current readership and management of the active, owned,
 writable Realm. A changed head, identity or refusal withholds the observation. These are independent reads.
 
-One exact [publication place](../../../../../services/kernel/src/content/README.md#publication-pins)
+One exact [publication place](../../../../../services/kernel/src/content/boards-contract.md#publication-pins)
 page seeks by route, discussion policy, descending creation time and thread ID. It uses the existing
 200-candidate bound, up to 20 ordinary discussions and at most five initial pins. This page requests
 `includePublicReplies=1` on that discussion read. The optional projection receives only the visible
-window. One [public activity batch](../../../../../services/kernel/src/content/README.md#installed-conversation-activity-batch)
+window. One [public activity batch](../../../../../services/kernel/src/content/feed-reading-contract.md#installed-conversation-activity-batch)
 selects and confirms its eligible openings. The producer can retain the opening publication time at zero.
 The [consumer](../../../../../services/kernel/src/content/board-public-replies.ts) checks up to two recent
 candidates per thread in a single batch. A positive observation needs an anonymously readable reply and

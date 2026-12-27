@@ -52,7 +52,7 @@ import entryPage from './entry-store-entry-page.sql';
 import { createFollowCommands } from './follows.ts';
 import { followAccountKind } from './follow-contribution.ts';
 import { resolveSubject } from './subject-anchor.ts';
-import { assertPreProfileLibraryRead, readLibraryProfileSourceObservation } from './profile-source.ts';
+import { readLibraryProfileSourceObservation } from './profile-source.ts';
 import { hasEntryState } from './profile.ts';
 import { allocateOwnerWriteSeq } from './owner-write-sequence.ts';
 import { retainEntryClear } from './entry-clear-store.ts';
@@ -94,7 +94,13 @@ export type ReviewedEntrySource = {
   binding?: { subject: string; route: number; source: string; externalId: string };
 };
 
-type PutEntryInput = { audience?: 'public' | 'private'; state: EntryState; revision?: number; incarnationId?: string };
+type PutEntryInput = {
+  audience?: 'public' | 'private';
+  state: EntryState;
+  revision?: number;
+  incarnationId?: string;
+  exactSubject?: true;
+};
 type ListEntryOptions = { state?: EntryState; cursor?: string; limit?: number };
 type EntryStateHistoryOptions = { cursor?: string; limit?: number };
 type QueryClient = Pick<PoolClient, 'query'>;
@@ -145,11 +151,20 @@ function putInput(input: unknown): PutEntryInput {
   const value = input as Record<string, unknown>;
   if (
     Object.keys(value).some(
-      (key) => key !== 'state' && key !== 'audience' && key !== 'revision' && key !== 'incarnationId',
+      (key) =>
+        key !== 'state' &&
+        key !== 'audience' &&
+        key !== 'revision' &&
+        key !== 'incarnationId' &&
+        key !== 'exactSubject',
     )
   )
     throw new TypeError('Library entry input contains an unknown field');
   const parsed: PutEntryInput = { state: state(value.state) };
+  if (value.exactSubject !== undefined) {
+    if (value.exactSubject !== true) throw new LibraryEntryInvalidError();
+    parsed.exactSubject = true;
+  }
   if (value.audience !== undefined) {
     if (value.audience !== 'public' && value.audience !== 'private') throw new LibraryEntryInvalidError();
     parsed.audience = value.audience;
@@ -254,12 +269,11 @@ function stateChangeView(
   >,
 ) {
   const afterProfilePin = decodeLibraryProfilePin(change.afterProfilePin);
-  if (afterProfilePin === null) throw new Error('Recorded entry state change is missing its after profile pin');
   return {
     revision: change.revision,
     priorRevision: change.priorRevision,
     beforeState: change.beforeState,
-    beforeProfilePin: decodeLibraryProfilePin(change.beforeProfilePin),
+    beforeProfilePin: change.beforeProfilePin === null ? null : decodeLibraryProfilePin(change.beforeProfilePin),
     afterState: change.afterState,
     afterProfilePin,
     commandId: change.commandId,
@@ -442,9 +456,9 @@ export function createEntryCommands(config: Dependencies) {
     );
     // Preserve the existing normalized receipt input. A missing current source must
     // reach owner authorization and receipt lookup before fresh admission fails.
-    // Reviewed imports bind a canonical operand; receipt retries must never follow a new alias.
+    // A reviewed destination binds the original ID for admission and receipt replay, even after a merge.
     const resolved =
-      reviewedSource || review || vndbReview
+      parsed.exactSubject || reviewedSource || review || vndbReview
         ? { subjectId, requestedSubjectId: null }
         : existing
           ? { subjectId, requestedSubjectId: existing.requestedSubjectId }
@@ -456,6 +470,7 @@ export function createEntryCommands(config: Dependencies) {
     // Absence retains the exact pre-incarnation receipt input.
     const requestInput = {
       ...(reviewedSource ? { reviewedSource } : {}),
+      ...(parsed.exactSubject ? { exactSubject: true } : {}),
       subjectId: resolved.subjectId,
       requestedSubjectId: resolved.requestedSubjectId,
       state: parsed.state,
@@ -483,6 +498,7 @@ export function createEntryCommands(config: Dependencies) {
                 subjectId,
               );
               const source = observation?.source;
+              if (parsed.exactSubject && source?.subjectId !== subjectId) throw new LibraryNotFoundError();
               if (reviewedSource) {
                 if (
                   !observation ||
@@ -1252,12 +1268,6 @@ export function createEntryCommands(config: Dependencies) {
           has_cursor: after !== null,
           limit: limit + 1,
         });
-        if (rows.some((row) => row.libraryProfilePin === null)) {
-          await assertPreProfileLibraryRead(client, accountOwner.accountId);
-          const legacyStates = ['planned', 'in_progress', 'completed', 'paused', 'dropped'];
-          if (rows.some((row) => row.libraryProfilePin === null && !legacyStates.includes(row.state)))
-            throw new Error('Invalid pre-profile entry state');
-        }
         const pageRows = rows.slice(0, limit).map(asEntry);
         const hasMore = rows.length > limit;
         const last = pageRows.at(-1);

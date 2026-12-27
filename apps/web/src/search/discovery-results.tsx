@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import type { FilterRange } from '@rezics/filter';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { revealFocusedShelf } from './search-window/result-return';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ResultEmptyState } from './result-empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -7,17 +9,21 @@ import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { displayRating } from '../ratings/question-contract';
 import { PersonalRating, readerStateText } from '../shell/reader-facts';
-import { MatchEvidenceView, ResultRow, localizedLabel, repeatedResultTitles } from './results';
+import { ResultAnalysis } from './result-analysis';
+import { MatchEvidenceView, ResultRow, localizedLabel, resultTitles, type ResultHit } from './results';
 import {
   discoveryKey,
   isAccountHit,
+  isCatalogueHit,
   isPublicDiscoveryHit,
   type DiscoveryCreditMatch,
+  type DiscoveryPage,
   type DiscoveryViewerFact,
   type DiscoveryViewerQuestion,
   type DiscoveryState,
   type DiscoveryHit,
 } from './discovery';
+import { useAssetInspection } from './asset-result';
 import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
 import { RealmEntryControls } from './realm-entry/controls';
@@ -58,15 +64,17 @@ function OmittedKindsNotice({
 }
 
 function ViewerFactsRow({
+  type,
   row,
   question,
   locale,
 }: {
+  type: string;
   row: DiscoveryViewerFact;
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
-  const state = row.entry.state === 'present' ? readerStateText(row.entry.entryState ?? '', locale) : null;
+  const state = row.entry.state === 'present' ? readerStateText(type, row.entry.entryState ?? '', locale) : null;
   const score = row.vote.state === 'present' && question ? displayRating(row.vote.units, question.scale) : null;
   if (!state && score === null) return null;
   return (
@@ -146,7 +154,29 @@ function CreditMatchRow({
   );
 }
 
+function subjectRow(hit: Extract<DiscoveryHit, { summary: { kind: 'subject' } }>): ResultHit {
+  const summary = hit.summary.value;
+  const label = summary.label;
+  return {
+    id: hit.key.id,
+    type: hit.key.kind,
+    ...hit,
+    labels: hit.labels ?? (label ? { [label.language]: label.value } : {}),
+    summary,
+  };
+}
+
+export function discoverySubjects(page: DiscoveryPage) {
+  return {
+    hits: page.hits.filter(isCatalogueHit).map(subjectRow),
+    hitTypes: Object.fromEntries(page.kinds.values.map((kind) => [kind.id, kind.labels])),
+  };
+}
+
 export function DiscoveryResults({
+  analysis,
+  assetRelease,
+  triangleRange,
   headingLevel = 3,
   state,
   locale,
@@ -156,11 +186,16 @@ export function DiscoveryResults({
   subjectHrefFor,
   renderPersonal,
   librarySignedIn,
+  scopeType,
   creditRoleLabels,
   emptyAction,
 }: {
+  analysis?: boolean;
+  assetRelease?: string | undefined;
+  triangleRange?: FilterRange | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
+  scopeType?: string | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
   locale: string;
@@ -172,6 +207,17 @@ export function DiscoveryResults({
   /** Localized role labels keyed by lowercase id. */
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  const inspect = useAssetInspection(
+    assetRelease,
+    state.status === 'ready' ? state.page : undefined,
+    locale,
+    triangleRange,
+  );
+  const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
+  useLayoutEffect(() => {
+    if (viewer && list.current) revealFocusedShelf(list.current);
+  }, [viewer]);
   if (state.status !== 'ready' || state.page.hits.length === 0) {
     const options = messageOptions(locale);
     return (
@@ -209,15 +255,8 @@ export function DiscoveryResults({
       </div>
     );
   }
-  const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
-  const repeatedTitles = repeatedResultTitles(
-    state.page.hits.flatMap((hit) =>
-      isAccountHit(hit) || isPublicDiscoveryHit(hit)
-        ? []
-        : [hit.labels ? localizedLabel(hit.labels, locale).text : (hit.summary.value.label?.value ?? '')],
-    ),
-  );
-  const viewer = state.page.viewerFacts;
+  const { hits: subjects, hitTypes: kinds } = discoverySubjects(state.page);
+  const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
   return (
@@ -228,12 +267,22 @@ export function DiscoveryResults({
           {m.discovery_viewer_unavailable({}, messageOptions(locale))}
         </p>
       ) : null}
-      <ul role="list" className="space-y-1" data-slot="discovery-results">
+      {analysis && (
+        <ResultAnalysis
+          hits={subjects}
+          hitTypes={kinds}
+          locale={locale}
+          yearProperties={yearProperties}
+          factDefinitions={factDefinitions}
+          subjectHrefFor={subjectHrefFor}
+        />
+      )}
+      <ul ref={list} role="list" className="space-y-1" data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
             return (
-              <li key={discoveryKey(hit)} className="min-w-0">
+              <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
                 <AccountResultRow
                   account={hit.summary.value}
                   kind={kind}
@@ -257,7 +306,7 @@ export function DiscoveryResults({
                 ? state.page.realmEntries.rows.find((row) => row.id === hit.key.id)
                 : undefined;
             return (
-              <li key={discoveryKey(hit)} className="min-w-0">
+              <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
@@ -288,7 +337,6 @@ export function DiscoveryResults({
             );
           }
           const summary = hit.summary.value;
-          const label = summary.label;
           const facts = viewerRows.get(discoveryKey(hit));
           const contextLists = hit.contexts
             ? [
@@ -301,19 +349,17 @@ export function DiscoveryResults({
               ].filter(({ value }) => value.items.length > 0)
             : [];
           return (
-            <li key={discoveryKey(hit)} className="min-w-0">
+            <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
               <ResultRow
                 as="div"
-                repeatedTitles={repeatedTitles}
+                titles={titles}
                 librarySignedIn={librarySignedIn}
+                scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
-                hit={{
-                  id: hit.key.id,
-                  type: hit.key.kind,
-                  ...hit,
-                  labels: hit.labels ?? (label ? { [label.language]: label.value } : {}),
-                  summary,
-                }}
+                hit={subjectRow(hit)}
+                inspectAsset={
+                  inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href, subjects))
+                }
                 locale={locale}
                 hitTypes={kinds}
                 yearProperties={yearProperties}
@@ -340,10 +386,12 @@ export function DiscoveryResults({
                   subjectHrefFor={subjectHrefFor}
                 />
               ) : null}
-              {facts ? <ViewerFactsRow row={facts} question={viewerQuestion} locale={locale} /> : null}
+              {facts ? (
+                <ViewerFactsRow type={hit.key.kind} row={facts} question={viewerQuestion} locale={locale} />
+              ) : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">
-                  {renderPersonal(hit, label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}
+                  {renderPersonal(hit, summary.label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}
                 </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (

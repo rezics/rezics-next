@@ -1,7 +1,7 @@
 import profile from '../recorded/agent-page-reader.json';
 import { exampleSearchLink } from './search-link';
 import { reviewBooks, reviewCover } from '../fixtures/collection-showcase';
-import { parseLegacySearchPage, type DiscoveryPage } from '../../search/discovery';
+import { discoveryKey, parseCatalogueSearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { chosenLabels, isRecord } from './languages';
@@ -122,7 +122,7 @@ export const discoveryExample: DiscoveryPage = {
 
 /** Only the two Book stories use this illustrative wire. Never promote an arbitrary Subject response. */
 export function bookSearchDiscoveryExample(recording: unknown, languages: readonly string[]): DiscoveryPage {
-  const recorded = parseLegacySearchPage(recording);
+  const recorded = parseCatalogueSearchPage(recording);
   if (!recorded) throw new Error('The Search recording is invalid.');
   return {
     hits: recorded.subjects.map(({ id, type, summary, labels, descriptions, facts, matchEvidence }) => {
@@ -321,6 +321,22 @@ export const routes: FakeRoute[] = [
           Array.isArray(clauses) && typeof body.kindCountLeaf === 'number' ? clauses[body.kindCountLeaf] : undefined;
         const kinds = isRecord(leaf) && isRecord(leaf.kind) ? leaf.kind.in : undefined;
         if (Array.isArray(kinds)) page.hits = page.hits.filter((hit) => kinds.includes(hit.key.kind));
+        if (term === 'lighthouse' && request.headers.has('authorization')) {
+          page.viewerFacts = {
+            state: 'current',
+            question: null,
+            rows: page.hits.map((hit) => ({
+              rowKey: discoveryKey(hit),
+              subjectId: hit.key.id,
+              resolvedSubjectId: hit.key.id,
+              entry:
+                hit.key.kind === 'schema:Book'
+                  ? { state: 'present', incarnationId: null, entryState: null, audience: 'private', revision: 1 }
+                  : { state: 'unavailable', reason: 'scope' },
+              vote: { state: 'unavailable', reason: 'question' },
+            })),
+          };
+        }
         return { status: 200, ...page };
       }
       if (body.text === 'Mira empty') return { status: 200, ...structuredClone(discoveryExample), hits: [] };

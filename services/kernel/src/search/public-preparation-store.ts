@@ -1,16 +1,23 @@
 import type { Pool, PoolClient } from 'pg';
+import type { AssetFacetProperty } from './asset-facet.ts';
+import reserveAssetValues from './public-preparation-asset-facet.sql';
+import { bookFacetOperand, bookFacetProperty, type BookFacetProperty } from './facet-discovery-native.ts';
 import type { StockBookRankExpiry } from './stock-book-rank-window.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { deadlineFor } from '../request/deadline.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { jsonObjectParameter } from '../database/json.ts';
+import reserveFacet from './public-preparation-facet.sql';
 import { DBOS_SCHEMA, enqueueWorkIntent, WORK_APPLICATION, type WorkClient } from '../work/client.ts';
 import { TERMINAL_WORKFLOW_STATUSES } from '../work/contract/index.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
 import type {
   BookViewSettlement,
+  PublicCanonicalCaptureInput,
   PublicFilterQueriedObservation,
   PublicFilterConsumerJob,
 } from './public-filter-consumer-contract.ts';
@@ -37,6 +44,9 @@ export type PreparationLocator =
       kind: 'repair';
       key: string;
       job: PublicFilterConsumerJob;
+      /** Same native job after enrollment. No page, predicate or disclosure authority is stored. */
+      bookFacet?: BookFacetProperty;
+      assetFacet?: AssetFacetProperty;
       bookView?: { target: DiscoveryTarget; settlement?: BookViewSettlement; retryUntil: number };
     });
 
@@ -71,6 +81,72 @@ const lifetimeOptions = {
 // ':' cannot occur in a configured Search prefix. Released scanners and workflow
 // handlers both scope claims to that configured prefix.
 const closePrefix = (prefix: string) => `close:${prefix}`;
+const repairKey = (job: PublicFilterConsumerJob) => JSON.stringify([job.consumer.physicalTarget, job.job]);
+
+/** Schedule only the existing bootstrap under the reader's deadline.
+ * The due sweep owns delivery. This hint cannot issue or renew a grant.
+ */
+export async function retainAssetFacetValues(
+  pool: Pool,
+  prefix: string,
+  job: PublicFilterConsumerJob,
+  assetFacet: AssetFacetProperty,
+  queried: PublicFilterQueriedObservation,
+  deadline: number,
+) {
+  const { snapshot } = queried;
+  if (snapshot.kind !== 'prepared') return;
+  const locator: PreparationLocator = { kind: 'repair', key: repairKey(job), job, assetFacet };
+  await withBoundedReadConnection(
+    pool,
+    deadline,
+    (client) =>
+      reserveAssetValues.run(client, {
+        prefix,
+        id: randomUUID(),
+        locator: jsonObjectParameter(locator),
+        now_ms: String(Date.now()),
+        observation: snapshot.observation,
+        queried: encode(queried),
+        bootstrap: snapshot.build,
+        generation: snapshot.generation.toString(),
+        consumer: encode(job.consumer),
+      }),
+    lifetimeOptions,
+  );
+}
+
+/** Retain the exact bootstrap before the caller can lose its first enrollment reply.
+ * The normal producer wakes it immediately. A lost response leaves a due revision for the sweeper. */
+export async function retainFacetRepair(
+  client: PoolClient,
+  prefix: string,
+  registration: string,
+  bootstrap: string,
+  consumer: PublicFilterConsumerJob['consumer'],
+  work: string,
+) {
+  const job = { consumer, job: `0:bootstrap:${encodeURIComponent(bootstrap)}` };
+  const locator: PreparationLocator = { kind: 'repair', key: repairKey(job), job };
+  const now = Date.now();
+  const result = await client.query(
+    reserveFacet.sql,
+    nativeQueryValues(reserveFacet, {
+      registration,
+      bootstrap,
+      consumer: encode(consumer),
+      work,
+      target: consumer.physicalTarget,
+      incarnation: consumer.incarnation,
+      prefix,
+      id: randomUUID(),
+      locator: jsonObjectParameter(locator),
+      due_at: String(now),
+      expires_at: String(now + 24 * 60 * 60 * 1000),
+    }),
+  );
+  return result.rowCount === 1;
+}
 
 /** Enroll the exact private raw window on the same client that adopted it. */
 export async function retainBookRankWindowExpiry(
@@ -313,12 +389,19 @@ export async function retireScrubbedBookRankWindow(
   return result.rows[0]?.retired === true;
 }
 
-/** Resolve exact expired serving custody. A completed unadopted abort has no remaining copies to close. */
-export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterConsumerJob, deadline: number) {
+/** Resolve exact expiry or confirmed closure. An empty set retires only the wake-up. */
+export async function readExpiredPreparedRepair(
+  pool: Pool,
+  job: PublicFilterConsumerJob,
+  deadline: number,
+  valueFacet?: BookFacetProperty | AssetFacetProperty,
+) {
   const match = /^(0|[1-9][0-9]{0,3}):(bootstrap:)?(.+)$/.exec(job.job);
   if (!match) return;
   const bootstrap = match[2] ? decodeURIComponent(match[3]!) : undefined;
-  if (match[1] === '0' && bootstrap && /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(bootstrap)) {
+  const subjectBootstrap =
+    match[1] === '0' && !!bootstrap && /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(bootstrap);
+  if (subjectBootstrap) {
     const retired = await withBoundedReadConnection(
       pool,
       deadline,
@@ -346,17 +429,31 @@ export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterCon
           queried: string;
           consumer_work: string;
           bootstrap: string;
+          before_expiry: boolean;
+          observation: string;
+          registration: string;
+          generation: string;
+          closed_capture: string | null;
         }>(
-          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap FROM search.public_filter_observation o
+          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap,o.expires_at>$3 AS before_expiry,
+       o.observation,o.registration,o.prepared_generation::text AS generation,
+       CASE WHEN o.expires_at>$3 THEN (
+         SELECT d.capture FROM semantic.public_filter_read_definition d
+         WHERE (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition)
+           AND d.read_definition::text=($5::jsonb->>'readDefinition') AND d.release_digest=($5::jsonb->>'meaningDigest')
+       ) END AS closed_capture
+     FROM search.public_filter_observation o
      JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
        (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
      JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.queried)=(o.partition_no,o.observation)
        AND b.bootstrap=split_part(o.consumer_bootstrap,':',2)::uuid
      WHERE o.partition_no=$1 AND o.${bootstrap === undefined ? 'observation' : 'consumer_bootstrap'}=$2
-       AND o.expires_at<=$3 AND o.prepared_build=o.consumer_bootstrap AND o.consumer_work IS NOT NULL
+       AND (o.expires_at<=$3 OR ($4::boolean AND o.state='closed' AND p.segment_state='facet'
+         AND b.state IN ('aborting','aborted') AND semantic.public_filter_native_json(b.consumer::jsonb)=$5::jsonb))
+       AND o.prepared_build=o.consumer_bootstrap AND o.consumer_work IS NOT NULL
        AND p.population_job IS NULL AND b.publication_job IS NULL AND b.coverage_publication IS NULL
        AND b.snapshot_kind='prepared' AND b.state IN ('adopted','aborting','aborted')`,
-          [Number(match[1]), bootstrap ?? job.job, Date.now()],
+          [Number(match[1]), bootstrap ?? job.job, Date.now(), subjectBootstrap, job.consumer],
         ),
       lifetimeOptions,
     )
@@ -364,8 +461,10 @@ export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterCon
   if (!row) return;
   const queried = decode<PublicFilterQueriedObservation>(row.queried);
   const work = decode<{
-    bootstrap: { id: string };
+    registration: { id: string; partition: number };
+    bootstrap: { id: string; consumer: PublicFilterConsumerJob['consumer']; snapshot: string };
     adopted: boolean;
+    facetPopulation?: string;
     queried: PublicFilterQueriedObservation;
     materializing: PublicFilterQueriedObservation | null;
   }>(row.consumer_work);
@@ -379,6 +478,35 @@ export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterCon
   )
     return;
   const input = work.materializing;
+  // A pending reader can requeue the original after its value job finished.
+  // Recover the operand from the closed observation even without a stage marker.
+  if (row.before_expiry) {
+    if (
+      input !== null ||
+      !row.closed_capture ||
+      work.registration?.partition !== 0 ||
+      work.registration.id !== row.registration ||
+      row.observation !== queried.snapshot.observation ||
+      typeof queried.snapshot.generation !== 'bigint' ||
+      row.generation !== queried.snapshot.generation.toString() ||
+      work.bootstrap.snapshot !== 'prepared' ||
+      encode(work.bootstrap.consumer) !== encode(job.consumer)
+    )
+      return;
+    const capture = decode<PublicCanonicalCaptureInput>(row.closed_capture);
+    if (
+      valueFacet &&
+      !bookFacetProperty(valueFacet) &&
+      valueFacet === work.facetPopulation &&
+      'facetPopulation' in capture &&
+      capture.facetPopulation === valueFacet
+    )
+      return [];
+    const property = bookFacetOperand(capture);
+    if (property && property === work.facetPopulation && (valueFacet === undefined || valueFacet === property))
+      return [];
+    return;
+  }
   if (input && (input.snapshot.kind !== 'pit' || encode(input.consumer) !== encode(job.consumer))) return;
   return input ? [input, queried] : [queried];
 }
@@ -444,8 +572,13 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
       const kind = schedule(locator);
       // Consumer JSON key order changes on a database round trip. The native
       // bootstrap or observation locator is stable across the read and worker.
-      if (locator.kind === 'repair' && kind === 'discovery')
-        locator = { ...locator, key: JSON.stringify([locator.job.consumer.physicalTarget, locator.job.job]) };
+      if (
+        locator.kind === 'repair' &&
+        (kind === 'discovery' ||
+          (locator.job.consumer.physicalTarget.startsWith(`${prefix}subjects-g`) &&
+            locator.job.job.startsWith('0:bootstrap:')))
+      )
+        locator = { ...locator, key: repairKey(locator.job) };
       if (locator.kind === 'repair') {
         // Repeated pending pages can observe the same committed delivery. The write path owns
         // new, delayed, claimed and recovering revisions, including any missing SDK input.
@@ -459,7 +592,7 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
                JOIN ${DBOS_SCHEMA}.workflow_status w ON w.workflow_uuid=format($5,p.id,p.revision)
                JOIN ${DBOS_SCHEMA}.workflow_input i USING(workflow_uuid)
                WHERE (p.partition_no,p.prefix,p.kind,p.locator->>'key')=(0,$1,'repair',$2)
-                 AND (p.locator - 'retry')=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
+                 AND (p.locator - 'retry' - 'bookFacet' - 'assetFacet')=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
                  AND w.name=$6 AND w.application_name=$7 AND w.queue_name=$8 AND w.status IN ('ENQUEUED','PENDING')
                  AND i.inputs::jsonb #>> '{json,0,id}'=p.id::text
                  AND i.inputs::jsonb #>> '{json,0,prefix}'=p.prefix
@@ -515,6 +648,7 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
                     AND stored.locator ->> 'publication' IS NULL
                     AND (stored.locator ->> 'meaning') IS DISTINCT FROM (EXCLUDED.locator ->> 'meaning')
                   THEN EXCLUDED.due_at
+                  WHEN stored.kind='repair' AND (stored.locator ? 'bookFacet' OR stored.locator ? 'assetFacet') THEN stored.due_at
                   ELSE LEAST(stored.due_at, EXCLUDED.due_at)
                 END
           RETURNING id, revision::text, lease_until::text`,

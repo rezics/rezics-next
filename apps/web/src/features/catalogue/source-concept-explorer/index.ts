@@ -1,10 +1,11 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { facetProperties, type FilterRelease } from '@rezics/filter';
+import { facetProperties, readNativeSpoilerLevel, type FilterRelease } from '@rezics/filter';
 import { spoilerLevel } from '../../pages/shared';
 import { personEvidenceFits } from '../person-reader/model';
 import { candidateFailure, type CandidateFailure } from '../../../subject/candidates';
+import { conditionConceptSuggestionFilter } from '../../../search/condition-concept-model';
 import { conditionMetadata, type ConditionMetadata } from '../../../search/condition-editor-model';
 import {
   emptyMembership,
@@ -72,6 +73,7 @@ export type ConceptWorksAdmission =
       types: { id: string; labels: Record<string, string> }[];
       properties: { id: string; labels: Record<string, string>; types: string[] }[];
       metadata: ConditionMetadata;
+      conceptFilter?: string;
     }
   | { state: 'unsupported'; types: []; properties: []; metadata: null };
 export type ConceptRead =
@@ -143,7 +145,7 @@ type Definitions = Pick<Release, 'types' | 'properties'> & {
   filters?: NonNullable<FilterRelease['filters']>;
 };
 
-export function conceptWorksAdmission(release: Definitions, current: boolean): ConceptWorksAdmission {
+export function conceptWorksAdmission(release: Definitions, current: boolean, locale = 'en'): ConceptWorksAdmission {
   if (!current) return { state: 'unsupported', types: [], properties: [], metadata: null };
   const types = Object.entries(release.types).filter(([id]) => typeExtends(release, id, 'schema:CreativeWork'));
   const propertyTypes = new Map<string, string[]>();
@@ -169,20 +171,35 @@ export function conceptWorksAdmission(release: Definitions, current: boolean): C
       return definition ? [[property, definition]] : [];
     }),
   );
+  // Suggestions use the same release, but Concept types are never work kinds.
+  const conceptFilter = release.digest && conditionConceptSuggestionFilter(release);
   const metadata = conditionMetadata({
+    ...(release.digest && conceptFilter ? { digest: release.digest } : {}),
     types: typeDefinitions,
     properties: propertyDefinitions,
     ...(release.filters ? { filters: release.filters } : {}),
   });
+  // The visit is locale-bound. Keep the actual fallback language and only the value schemas
+  // used by Filter. Item IDs, time and quantity checks use their datatype and units.
+  for (const entry of [
+    ...Object.values(metadata.types),
+    ...Object.values(metadata.properties),
+    ...Object.values(metadata.filters ?? {}),
+  ]) {
+    const { text, lang } = pickText(entry.labels ?? {}, locale);
+    entry.labels = lang ? { [lang]: text } : {};
+  }
+  for (const field of Object.values(metadata.properties)) if (field.datatype !== 'string') delete field.value;
   const admission: ConceptWorksAdmission = {
     state: 'available',
-    types: types.map(([id, definition]) => ({ id, labels: definition.labels ?? {} })),
+    types: types.map(([id]) => ({ id, labels: metadata.types[id]?.labels ?? {} })),
     properties: [...propertyTypes].map(([id, typeIds]) => ({
       id,
-      labels: release.properties[id]?.labels ?? {},
+      labels: metadata.properties[id]?.labels ?? {},
       types: typeIds,
     })),
     metadata,
+    ...(conceptFilter ? { conceptFilter } : {}),
   };
   if (new TextEncoder().encode(JSON.stringify(admission)).byteLength > 65_536)
     return { state: 'unsupported', types: [], properties: [], metadata: null };
@@ -239,6 +256,66 @@ function relationValue(statement: SubjectRead['subject']['statements'][string][n
   return statement.value.type === 'value' && typeof statement.value.content === 'string'
     ? statement.value.content
     : undefined;
+}
+
+export type ConceptMeaning = {
+  id: string;
+  definition: ReturnType<typeof pickText> | null;
+  schemes: Array<ReturnType<typeof pickText> & { id: string }>;
+};
+
+export type ConceptMeaningRequest = {
+  id: string;
+  locale: string;
+  expectedReader: string | null;
+  spoilerThreshold: number;
+};
+
+export type ConceptMeaningReader = (input: ConceptMeaningRequest) => Promise<ConceptMeaning | null>;
+
+/** Project only the exact original Concept. Filter each assertion before comparing scheme identities. */
+export function disclosedConceptMeaning(
+  read: SubjectRead,
+  { id, locale, spoilerThreshold }: ConceptMeaningRequest,
+): ConceptMeaning | null {
+  const { subject, related } = read;
+  if (
+    subject.id !== id ||
+    subject.context !== PAGE_GLOBAL_CONTEXT ||
+    subject.type !== conceptRequested.type ||
+    !conceptSourceFits(read)
+  )
+    return null;
+  const definition = pickText(subject.descriptions, locale);
+  const schemes: ConceptMeaning['schemes'] = [];
+  const seen = new Set<string>();
+  for (const statement of subject.statements[conceptRequested.inScheme] ?? []) {
+    if (
+      statement.rank === 'deprecated' ||
+      statement.property.id !== conceptRequested.inScheme ||
+      statement.property.data_type !== 'wikibase-item' ||
+      spoilerLevel(statement) > spoilerThreshold
+    )
+      continue;
+    // A malformed spoiler quantity cannot establish permission to include a name in this compact reading.
+    if (
+      statement.qualifiers.some(
+        (part) =>
+          part.property.id === 'rezics:spoilerLevel' &&
+          (part.value.type !== 'value' || readNativeSpoilerLevel(part.value.content) === null),
+      )
+    )
+      continue;
+    const target = relationValue(statement);
+    if (!target || seen.has(target) || !Object.hasOwn(related, target)) continue;
+    const summary = relatedSummary(related, target);
+    if (summary?.type !== conceptRequested.scheme || ('redirect' in summary && summary.redirect)) continue;
+    const label = relatedLabel(related, target, locale);
+    if (!label?.text.trim()) continue;
+    seen.add(target);
+    schemes.push({ id: target, ...label });
+  }
+  return { id, definition: definition.text.trim() ? definition : null, schemes };
 }
 
 export async function readSourceConcept(
@@ -453,7 +530,7 @@ export async function readSourceConcept(
       codes,
       broader: { rows: broaderRows, withheld: broaderWithheld },
       narrower,
-      works: conceptWorksAdmission(release, retired === false),
+      works: conceptWorksAdmission(release, retired === false, locale),
       membership: membershipRead.membership,
       viewerActions,
       spoiler,

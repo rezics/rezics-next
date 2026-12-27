@@ -1,6 +1,6 @@
 # Measured text assertions
 
-The [Definitions owner](../../../../packages/definitions/README.md) adopts next-version
+The [measurement contract](../../../../packages/definitions/docs/evidence.md#verify-the-next-measurement-release) adopts next-version
 multivalued word and distinct character measurements through the existing generic
 selected-candidate mechanism. Historical pinned releases retain their cardinality
 and bytes; old scalar facts remain valid. The current bundled wordCount remains
@@ -8,11 +8,10 @@ singular until a real future versioned data producer lands. No latest/max/sum or
 cross-candidate qualifier donation follows. The same-holder simultaneously selected
 en/v1/1000000 and ja/v2/1000001 crossed-association proof remains required.
 
-This document owns the proposed association and native cases, not a release or a
-measurement pipeline. The [complete matrix](../../../../docs/research/catalogue-filter-data-mappings.md)
-is evidence. Exact native freeze and producer/query/consumer bindings remain open.
+Check the exact association and native cases here. Installing a measurement release still requires
+producer, query and consumer bindings.
 
-## Adopted whole-holder boundary and proposed native binding
+## Whole holder and native binding requirements
 
 The Definitions owner has adopted generic machine-readable whole-holder coverage,
 actual holder identity, language and version. Text-supplied measurements additionally
@@ -36,15 +35,14 @@ unknown, withheld and unmeasured are not zero. Edition/translation counts never
 transfer through representativeEdition, series membership or parts. P518 remains
 restricted to its existing StoryArc contracts.
 
-## Closed source-input proposal
+## Source input schema
 
 [measured-text-contract.ts](measured-text-contract.ts) exports exactly the pair
 `CountProducerInput` / `CountProducerInputSchema`. It is a source-input type/schema,
 not a producer factory, HTTP envelope, endpoint, import option or permission/readiness
 certificate. A schema-valid object still needs reviewed producer authority, actual
-native identities, lossless binding and current disclosure. The exact serialization
-and vocabulary association require Semantic manager, Search and Imports review
-before native acceptance freeze or definition/producer implementation.
+native identities, lossless binding and current disclosure. Check the exact serialization and
+vocabulary association across Semantic, Search and Imports before accepting the native input.
 
 The closed discriminated input has one actual native holder ID, producer ID, language,
 version, coverage declaration and native bulk Statement. Its Statement retains all
@@ -68,7 +66,7 @@ Input schema tests supplement, never replace native property validation.
 Before native writes, `packages/definitions/src/validate.ts`:
 `checkSubjectStructure` bounds one Statement to 16 qualifiers, 16 references and
 1–16 parts per reference; `valueLimits` bounds quantity amount/bounds strings to
-127 characters. This proposal mirrors those structural bounds (at most 273 snaks:
+127 characters. The schema mirrors those structural bounds (at most 273 snaks:
 main + 16 + 16×16). Bulk `BatchStatementSchema` alone does not bound qualifier or
 reference-part arrays; inheriting its shape alone was insufficient. Native property
 validation still checks each value against the pinned release. Generic string values
@@ -254,16 +252,14 @@ builder's measurement prerequisite with these actual native receipts. Its curren
 that builder, release producer, converter or runtime is included here.
 
 The required six execution cells, as named in the
-[capability manifest](../../../../docs/goals/semantic.capabilities.md), are
+[capability manifest](../../../../docs/areas/semantic.capabilities.md), are
 catalogue, curated Collection, Everything **without state**, own state, mounted
 Zone and configured TypeList. Run all six for each of the three predicates:
 source-scoped harem light novel; words strictly greater than 1000000; and their
 conjunction. This includes the public Zone, public Collection, owner's library
-without state and owner's library with state outcomes. These cells remain
-TO-FREEZE after the shared Search/Commerce bindings; six input tests are not six
-consumer executions. Preserve the research A–N matrix, particularly edition I,
-crossed J, unknown K, invalid L and incomplete N. Exactly 1000000 fails the strict
-word threshold; character-only and absent remain unknown.
+without state and owner's library with state outcomes. Verify each consumer independently from the
+input tests. Include editions, crossed associations, unknown and invalid values and incomplete coverage.
+Exactly 1000000 fails the strict word threshold. Character-only or absent evidence remains unknown.
 
 Use the actual admitted page routes and native disclosure dependencies. Zone is
 `POST /v1/zones/{id}:readPage`, with 200 common page or genuine retained preparation
@@ -272,7 +268,6 @@ execution. Search owns executable same-statement observations, scope eligibility
 current complete evidence and withheld dependency repair; Commerce owns personal
 population/state support. The test's grammar assertion deliberately exposes the
 missing released qualifier admission without pretending that it executes that query.
-There is no second fixture/search engine or new endpoint in this proposal.
 
 Release/export gaps: bundled Book `schema:wordCount` already has the exact integer,
 minimum-zero, unit-1 value schema. It has no measurement qualifiers; edition admission,
@@ -284,18 +279,9 @@ and six-cell execution remain with their existing owners. Report each separately
 
 ## Verification and freeze boundary
 
-Format the new files before recording hashes. The manager may freeze the formatted
-native acceptance after resolving the owner decisions; these bytes are a runnable
-proposal, not an already approved freeze. Preserve every existing acceptance file.
-
-```sh
-bun scripts/worker-check.ts -- bun run --cwd services/kernel check test/semantic/measured-text-assertions.test.ts
-bun scripts/worker-check.ts -- bun scripts/typecheck.ts
-```
-
-The specification intentionally requires successful property/qualifier admission
-and public reads. It must expose the native failure and cannot substitute an
-expected 422/400, skip, optional driver or test-only release for success.
+Use [the native assertions](../../test/semantic/measured-text-assertions.test.ts) to check property and
+qualifier admission and public reads. A 400 or 422 cannot establish successful production of a valid
+measurement. Require the released definitions and real native holder and evidence.
 
 ## Cost
 

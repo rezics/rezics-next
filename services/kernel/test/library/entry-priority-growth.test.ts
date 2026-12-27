@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { expect, test } from 'bun:test';
 import { createEntryPriorityReaders } from '../../src/library/entry-priority-page.ts';
 import type { ShelfQuery } from '../../src/library/shelf-contract.ts';
@@ -46,9 +47,9 @@ for (const scale of [64, 512, 4096])
       const transactions = rows.map(() => newId(ownerRoute));
       await db.admin.query(
         `INSERT INTO library.entry
-          (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,
+          (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,activity_at,finished_at,
            type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-         SELECT $1,$2,x.subject_id,x.state,1,$3,$3,x.transaction_id,$3,NULL,x.type_id,x.subject_id,$4,1,0
+         SELECT ${storedProfilePinSql},$1,$2,x.subject_id,x.state,1,$3,$3,x.transaction_id,$3,NULL,x.type_id,x.subject_id,$4,1,0
          FROM unnest($5::uuid[],$6::text[],$7::uuid[],$8::uuid[]) AS x(subject_id,state,type_id,transaction_id)`,
         [
           ownerRoute,

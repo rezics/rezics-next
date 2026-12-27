@@ -1,3 +1,4 @@
+import { refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -394,10 +395,7 @@ describe('native genuine-order retention', () => {
     provider.fake.pay(firstNative.checkoutSessionId!);
     // Paid settlement uses this kernel's Content Access and Auth-database consent.
     // The worker child compiles a second Access; that is Accounts' Diagnostic7 seam.
-    await commands.applyCheckoutSnapshot(
-      await stripe.readCheckout(firstNative.checkoutSessionId!),
-      crypto.randomUUID(),
-    );
+    await refreshCheckout(commands, firstNative, stripe, crypto.randomUUID());
     const entitlement = (await entitlementRows(buyer.accountId))[0]?.entitlement_id as string | undefined;
     if (!entitlement) throw new Error('Native paid order did not grant an entitlement');
     await finish(await event('checkout.session.completed', firstNative.checkoutSessionId!));

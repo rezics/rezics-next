@@ -4,27 +4,155 @@ export type Choice = {
   name: string;
   use: string;
   example: string;
-  webSource?: string;
-  /** A UI behavior demonstrated by an actual Web consumer. */
-  webExample?: true;
   label?: string;
-};
+} & (
+  | { webSource: string; caller?: never; webExample?: never }
+  | { webSource?: never; caller: string; webExample?: true }
+  // A package example without a product caller must say so explicitly.
+  | { webSource?: never; caller: null; webExample?: never }
+);
 
-type Decision = { task: string; related: string; example: string; ui?: boolean; choices: [Choice, Choice] };
+export type Decision = {
+  task: string;
+  terms?: string[];
+  rule: `${string}.md#${string}`;
+  related: string;
+  example: string;
+  ui?: boolean;
+  choices: [Choice, Choice, ...Choice[]];
+};
 
 export const decisions: Decision[] = [
   {
+    task: 'Select a value or run a command',
+    terms: [
+      'select',
+      'native select',
+      'dropdown',
+      'fixed choice',
+      'form field',
+      'selector',
+      'select field',
+      'options',
+      'choose one',
+      'locale',
+      'language',
+      'listbox',
+      'selecter',
+      '<select>',
+      '@rezics/ui/shadcn/select',
+      '@rezics/ui/shadcn/native-select',
+    ],
+    rule: 'packages/ui/README.md#fixed-choices',
+    related: 'Inspect the Select parts',
+    ui: true,
+    example: 'forms-select--default',
+    choices: [
+      {
+        name: 'ChoiceField',
+        use: 'Keep one value from a fixed list. Supply a label and items. Use an empty string for a clearable choice.',
+        example: 'forms-choice-field--default',
+        caller: 'apps/web/src/feeds/editor.tsx',
+      },
+      {
+        name: 'Menu',
+        use: 'Offer commands or destinations, such as pinning a feed. Keep a single frequent command visible as a button.',
+        example: 'overlays-menu--plain-entries',
+        caller: 'apps/web/src/shell/sidebar-customizer.tsx',
+      },
+    ],
+  },
+  {
+    task: 'Find a choice by typing',
+    terms: [
+      'select',
+      'dropdown',
+      'picker',
+      'search field',
+      'searchable select',
+      'autocomplete',
+      'subject search',
+      'search options',
+      'long list',
+    ],
+    rule: 'packages/ui/README.md#entity-picker',
+    related: 'Compare same-name results',
+    ui: true,
+    example: 'forms-entity-picker--same-title',
+    choices: [
+      {
+        name: 'Combobox',
+        use: 'Filter suggestions or choose an edition by typing. Keep the displayed label separate from the submitted value.',
+        example: 'forms-combobox--default',
+        caller: 'apps/web/src/library/copy-edition-picker.tsx',
+      },
+      {
+        name: 'EntityPicker',
+        use: 'Look up a Subject by identity, distinguish same-name results and discard stale searches.',
+        example: 'forms-entity-picker--search-as-you-type',
+        caller: 'apps/web/src/threads/discussion-subjects.tsx',
+      },
+    ],
+  },
+  {
+    task: 'Toggle a form option',
+    terms: ['checkbox', 'check box', 'before hydration'],
+    rule: 'packages/ui/README.md#choice-controls',
+    related: 'Try long labels',
+    ui: true,
+    example: 'forms-checkbox--long-and-cjk-labels',
+    choices: [
+      {
+        name: 'Checkbox',
+        use: 'Let a person turn a setting on or off or include an item in a set.',
+        example: 'forms-checkbox--default',
+        caller: 'apps/web/src/feeds/editor.tsx',
+      },
+      {
+        name: 'NativeCheckbox',
+        use: 'Keep a server-rendered form operable while scripts load.',
+        example: 'forms-native-checkbox--comparison',
+        caller: 'apps/web/src/search/refinement/refinement.tsx',
+      },
+    ],
+  },
+  {
+    task: 'Edit in a dialog',
+    terms: ['modal', 'sheet', 'mobile form', 'phone dialog', 'overlay'],
+    rule: 'packages/ui/README.md#dialogs-and-sheets',
+    related: 'Try long translated content',
+    ui: true,
+    example: 'overlays-responsive-dialog--long-copy-form',
+    choices: [
+      {
+        name: 'ResponsiveDialog',
+        use: 'Keep one draft and focus as the desktop dialog becomes a phone sheet.',
+        example: 'overlays-responsive-dialog--draft',
+        caller: 'apps/web/src/library/collection-filters.tsx',
+      },
+      {
+        name: 'Dialog',
+        use: 'Keep a centered overlay at both widths when the content needs that placement.',
+        example: 'overlays-dialog--default',
+        caller: 'apps/web/src/threads/wide-document-inspector.tsx',
+      },
+    ],
+  },
+  {
     task: 'Choose a list layout',
+    rule: 'packages/ui/README.md#list-presentation',
     related: 'Try in Collections',
     example: 'pages-collections-showcase--books',
     choices: [
       {
         name: 'LayoutSelect',
+        caller: 'apps/web/src/library/collection-reading-toolbar.tsx',
         use: 'Let readers switch between the views a page supports.',
         example: 'data-display-shelves-layout-select--collection-layout',
       },
       {
         name: 'MemberReadingItem',
+        caller: 'apps/web/src/library/collection-reading.tsx',
         label: 'Inspect a grid member',
         use: 'Show a collection in a list or grid with Inspect on each entry.',
         example: 'data-display-list-presentation--collection-reading-grid',
@@ -33,6 +161,8 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Choose a pager',
+    terms: ['pagination', 'cursor', 'page jump', 'page navigation', 'next page', 'load more'],
+    rule: 'docs/development/design/lists.md#moving-through-a-list',
     related: 'Pagination markup',
     ui: true,
     example: 'navigation-pagination--default',
@@ -40,14 +170,14 @@ export const decisions: Decision[] = [
       {
         name: 'CataloguePageNavigation',
         label: 'Jump to a page in Games',
-        use: 'Use numbered pagination within the range a source can read directly.',
+        use: 'Compare results by page. Offer a direct jump only within the range a source can read independently.',
         example: 'zones-game--catalogue',
         webSource: 'search/catalogue-page-navigation.tsx',
       },
       {
         name: 'VisitedPageNavigation',
         label: 'Revisit Accounts with cursors',
-        use: 'Use cursor pagination to reach visited positions and the next page.',
+        use: 'Revisit known positions and reach the next page when the source only supplies a cursor.',
         example: 'pages-account-management-accounts--return-to-second-page',
         webSource: 'search/visited-page-navigation.tsx',
       },
@@ -55,16 +185,19 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Present results',
+    rule: 'packages/ui/README.md#content-items',
     related: 'Compare in Search',
     example: 'pages-discovery-search--same-title',
     choices: [
       {
         name: 'ContentItem',
+        caller: 'apps/web/src/features/feed/feed-results.tsx',
         use: 'Link a feed title and keep row actions independent.',
         example: 'data-display-content-item--composed',
       },
       {
         name: 'SearchResultRow',
+        caller: 'apps/web/src/search/results.tsx',
         use: 'Show why a search result matched, including credits.',
         example: 'data-display-search-result--with-match-and-credit',
       },
@@ -72,16 +205,19 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Show account identity',
+    rule: 'packages/ui/README.md#identity-and-disclosure',
     related: 'See in Inbox',
     example: 'pages-account-inbox--mixed',
     choices: [
       {
         name: 'AccountAvatar',
+        caller: 'apps/web/src/accounts/account-picker.tsx',
         use: 'Put a decorative monogram beside a visible name.',
         example: 'media-account-avatar--account-identities',
       },
       {
         name: 'ResourcePreview',
+        caller: 'apps/web/src/shell/path-link.tsx',
         use: 'Offer more context on an existing profile link.',
         example: 'overlays-resource-preview--account',
       },
@@ -89,11 +225,13 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Preview a public profile and follow',
+    rule: 'packages/ui/README.md#identity-and-disclosure',
     related: 'Read a review',
     example: 'community-reviews-review-section--reviewer',
     choices: [
       {
         name: 'ProfilePreview',
+        caller: 'apps/web/src/features/pages/author-preview.tsx',
         use: 'Attach an interactive preview to a profile link.',
         example: 'community-profiles-profile-card--on-hover-or-focus',
         webExample: true,
@@ -108,12 +246,14 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Adjust a value with a slider',
+    rule: 'packages/ui/README.md#bounded-values',
     related: 'Name both ends of a range',
     example: 'forms-slider--named-range',
     ui: true,
     choices: [
       {
         name: 'Slider',
+        caller: 'apps/web/src/settings/profile-avatar-crop.tsx',
         label: 'Zoom an avatar crop',
         use: 'Show the current value and update a preview as the slider moves.',
         example: 'forms-slider--default',
@@ -129,21 +269,25 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Display or change a rating',
+    rule: 'docs/catalogue/scores.md#scores-on-pages',
     related: 'Try on a Subject',
     example: 'patterns-subjects-subject-rating--ready',
     choices: [
       {
         name: 'RatingSummary',
+        caller: null,
         use: 'Show a group’s score, scale and vote count.',
         example: 'forms-rating--headline-shows-population-and-count',
       },
       {
         name: 'StarRating',
+        caller: 'apps/web/src/features/pages/rating-control.tsx',
         use: 'Edit a standard work rating on five stars before saving.',
         example: 'forms-rating--quarter-stars',
       },
       {
         name: 'RatingInput',
+        caller: null,
         use: 'Set or clear a vote immediately with a slider.',
         example: 'forms-rating--rate-with-one-control',
       },
@@ -151,6 +295,8 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Read or write reviews',
+    terms: ['review', 'reviews', 'review list'],
+    rule: 'docs/catalogue/community.md#browse-and-narrow-reviews',
     related: 'Inspect the rating distribution',
     example: 'forms-rating--at-threshold-shows-distribution',
     ui: true,
@@ -173,26 +319,43 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Offer actions',
+    terms: ['more', 'menu', 'more actions', 'ellipsis', 'overflow menu', 'copy link', 'secondary actions'],
+    rule: 'packages/ui/README.md#menu',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
     choices: [
-      { name: 'Button', use: 'Give a frequent command a visible label.', example: 'actions-button--variants' },
+      {
+        name: 'Button',
+        use: 'Give a frequent command a visible label.',
+        example: 'actions-button--variants',
+        caller: 'apps/web/src/threads/thread-activity/view.tsx',
+      },
+      {
+        name: 'ContentActionMenu',
+        use: 'Put custom commands and links behind a compact More button. Give repeated buttons a content title.',
+        example: 'actions-content-actions--custom-commands',
+        caller: 'apps/web/src/threads/thread-activity/view.tsx',
+      },
       {
         name: 'ContentActions',
-        use: 'Group secondary actions such as sharing and reporting.',
+        use: 'Use the standard copy, report or owner commands with their dialogs.',
         example: 'actions-content-actions--menu-open',
+        caller: 'apps/web/src/report/content-actions.tsx',
       },
     ],
   },
   {
     task: 'Read a feed',
+    terms: ['infinite scroll', 'continuous list', 'feed browsing', 'load more', 'next page', 'cursor'],
+    rule: 'docs/development/design/lists.md#moving-through-a-list',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
     choices: [
       {
         name: 'useContinuousList',
+        caller: 'apps/web/src/features/pages/home-feed.tsx',
         label: 'Keep reading while scrolling',
-        use: 'Use continuous scrolling (infinite scroll) with a stable reading position and a keyboard action at the end.',
+        use: 'Keep reading as the next items load automatically. Preserve the current position and a keyboard action to continue.',
         example: 'pages-discovery-home--continuous',
         webExample: true,
       },
@@ -206,6 +369,35 @@ export const decisions: Decision[] = [
     ],
   },
 ];
+
+function searchKey(text: string) {
+  return text.toLowerCase().replace(/[\s-]/g, '');
+}
+
+export function matches(text: string, words: string[]) {
+  const key = searchKey(text);
+  return words.every((word) => key.includes(searchKey(word)));
+}
+
+/** An exact task, synonym or component name beats mentions in unrelated examples. */
+export function findDecisions(words: string[], entries?: (decision: Decision) => string[]) {
+  if (!words.length) return decisions;
+  const query = searchKey(words.join(' '));
+  const exact: Decision[] = [];
+  const named: Decision[] = [];
+  const other: Decision[] = [];
+  for (const decision of decisions) {
+    const { task, terms = [], choices, related } = decision;
+    const names = [task, ...terms, ...choices.map(({ name }) => name), ...(entries?.(decision) ?? [])];
+    if (names.some((name) => searchKey(name) === query)) exact.push(decision);
+    else if (matches(names.join(' '), words)) named.push(decision);
+    else {
+      const description = choices.flatMap(({ label, use, webSource }) => [label, use, webSource]);
+      if (matches([...names, related, ...description].join(' '), words)) other.push(decision);
+    }
+  }
+  return exact.length ? exact : [...named, ...other];
+}
 
 // The primary component owns the story. Point secondary exports to the particular
 // example that exercises them, without adding stories or new sidebar tags.

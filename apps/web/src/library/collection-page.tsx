@@ -1,4 +1,4 @@
-import { CollectionPageTrail, useCollectionPages } from './collection-page-trail';
+import { CollectionPageTrail, memberPageLabel, useCollectionPages } from './collection-page-trail';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
@@ -484,7 +484,7 @@ function CollectionPageLifetime({
           sourceTitle: transfer.sourceTitle,
           destinationTitle: transfer.destination.title,
           memberIds: transfer.memberIds,
-          after: transfer.after,
+          anchor: transfer.anchor,
         }
       : null,
   });
@@ -534,6 +534,14 @@ function CollectionPageLifetime({
     return mounted.current && current(operation);
   }
 
+  const occurrenceAdmission = {
+    context: () => admission.retained() && admission.observed() && current(),
+    read: () =>
+      isCurrent() && admission.current('library_operation.get') && admission.current('library_operation.outcomes'),
+    preview: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview'),
+    confirm: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.confirm'),
+  };
+
   useEffect(
     () => () => {
       bulkOccurrenceRemoveRef.current?.retire();
@@ -559,6 +567,7 @@ function CollectionPageLifetime({
     if (
       !journey ||
       journey !== bulkOccurrenceRemove ||
+      !occurrenceAdmission.read() ||
       !capture ||
       result?.state !== 'ready' ||
       result.operation.action !== 'remove_from_collection' ||
@@ -1416,8 +1425,7 @@ function CollectionPageLifetime({
   function previewFilteredOccurrenceRemoval() {
     if (
       !owner ||
-      !isCurrent('collection_member.batch_remove') ||
-      !admission.current('library_operation.preview') ||
+      !occurrenceAdmission.preview() ||
       pending ||
       draftFrozen ||
       conflict ||
@@ -1449,15 +1457,7 @@ function CollectionPageLifetime({
       );
       const journey = new FilteredOccurrenceRemoval(
         manifest,
-        {
-          context: () => admission.retained() && admission.observed() && current(),
-          read: () =>
-            isCurrent() &&
-            admission.current('library_operation.get') &&
-            admission.current('library_operation.outcomes'),
-          preview: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview'),
-          confirm: () => isCurrent('collection_member.batch_remove') && admission.current('library_operation.confirm'),
-        },
+        occurrenceAdmission,
         (address) => readBulkOperation({ data: address }),
         () => refreshFilteredRemoval((value) => value + 1),
       );
@@ -1473,7 +1473,7 @@ function CollectionPageLifetime({
 
   function previewSelectedOccurrenceRemoval() {
     if (
-      !isCurrent('collection_member.batch_remove') ||
+      !occurrenceAdmission.preview() ||
       pending ||
       draftFrozen ||
       conflict ||
@@ -1498,11 +1498,7 @@ function CollectionPageLifetime({
       captured,
       manifest,
       viewer,
-      {
-        context: () => admission.retained() && admission.observed() && current(),
-        read: () => isCurrent(),
-        write: () => isCurrent('collection_member.batch_remove'),
-      },
+      occurrenceAdmission,
       async (address) => receiveUndoEvidence(await readBulkOperation({ data: address })),
       () => setBulkOccurrenceRemoveRevision((revision) => revision + 1),
     );
@@ -1734,7 +1730,7 @@ function CollectionPageLifetime({
   );
   const filteredOccurrenceActions = (
     <>
-      {ownerCurrent && isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview') ? (
+      {ownerCurrent && occurrenceAdmission.preview() ? (
         <Button
           type="button"
           variant="outline"
@@ -1759,8 +1755,9 @@ function CollectionPageLifetime({
       {filteredRemoval && isCurrent() ? (
         <FilteredOccurrenceRemovalReview
           journey={filteredRemoval}
-          canPreview={isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview')}
-          canConfirm={isCurrent('collection_member.batch_remove') && admission.current('library_operation.confirm')}
+          canPreview={occurrenceAdmission.preview()}
+          canConfirm={occurrenceAdmission.confirm()}
+          canRead={occurrenceAdmission.read()}
         />
       ) : null}
     </>
@@ -2213,6 +2210,7 @@ function CollectionPageLifetime({
 
         {!editing ? (
           <CollectionReadingToolbar
+            searchId={readPageReady ? page.id : undefined}
             value={layout}
             toolbarRef={toolbar}
             href={(next) => readingAddress(next, readingCursor)}
@@ -2263,14 +2261,13 @@ function CollectionPageLifetime({
                 type="button"
                 variant="ghost"
                 className="ui-control sr-only focus:not-sr-only focus:px-3"
-                title={m.rwshelfspot_page_links()}
                 aria-controls={pageLinksId}
                 onClick={() => {
                   pageLinks.current?.focus({ preventScroll: true });
                   pageLinks.current?.scrollIntoView?.({ block: 'center' });
                 }}
               >
-                {m.rwshelfspot_page_links()}
+                {memberPageLabel(m.rwshelfspot_page_links())}
                 <ArrowDownIcon aria-hidden="true" />
               </Button>
             ) : null}
@@ -2442,25 +2439,26 @@ function CollectionPageLifetime({
                       >
                         {m.library_collection_remove_selected()}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="ui-control text-start"
-                        disabled={
-                          pending ||
-                          draftFrozen ||
-                          conflict ||
-                          bulkUnavailable ||
-                          memberDraftChanged ||
-                          transfer !== null ||
-                          selectedIds.size === 0 ||
-                          !isCurrent('collection_member.batch_remove') ||
-                          !!bulkOccurrenceRemove
-                        }
-                        onClick={previewSelectedOccurrenceRemoval}
-                      >
-                        {m.library_bulk_occurrence_remove_preview()}
-                      </Button>
+                      {occurrenceAdmission.preview() ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="ui-control text-start"
+                          disabled={
+                            pending ||
+                            draftFrozen ||
+                            conflict ||
+                            bulkUnavailable ||
+                            memberDraftChanged ||
+                            transfer !== null ||
+                            selectedIds.size === 0 ||
+                            !!bulkOccurrenceRemove
+                          }
+                          onClick={previewSelectedOccurrenceRemoval}
+                        >
+                          {m.library_bulk_occurrence_remove_preview()}
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                   {canTransferSelected || transfer ? (
@@ -2518,8 +2516,11 @@ function CollectionPageLifetime({
                               setFailure(m.library_collection_move_read_failed());
                               return;
                             }
+                            const positions = new Map(source.members.map((member, index) => [member.id, index + 1]));
                             const occurrences = selected.map((member) => ({
                               id: member.id,
+                              note: member.note,
+                              position: positions.get(member.id)!,
                               title:
                                 member.subject || member.resource
                                   ? memberTitle(member)
@@ -2580,10 +2581,12 @@ function CollectionPageLifetime({
                   ) : null}
                   {bulkOccurrenceCapture && bulkOccurrenceRemove && isCurrent() ? (
                     <div className="basis-full space-y-3">
-                      <BulkOccurrenceRemoveReview capture={bulkOccurrenceCapture} />
+                      <BulkOccurrenceRemoveReview capture={bulkOccurrenceCapture} members={members} />
                       <BulkOccurrenceRemoveJourneyControls
                         state={bulkOccurrenceRemove.state}
-                        canWrite={isCurrent('collection_member.batch_remove')}
+                        canPreview={occurrenceAdmission.preview()}
+                        canConfirm={occurrenceAdmission.confirm()}
+                        canRead={occurrenceAdmission.read()}
                         onPreview={() => void bulkOccurrenceRemove.preview()}
                         onRetryPreview={() => void bulkOccurrenceRemove.preview(true)}
                         onConfirm={() =>
@@ -2977,7 +2980,7 @@ function CollectionPageLifetime({
             ref={pageLinks}
             id={pageLinksId}
             tabIndex={showPageJump ? -1 : undefined}
-            aria-label={m.rwshelfspot_page_links()}
+            aria-label={memberPageLabel(m.rwshelfspot_page_links())}
             aria-description={
               readMembers.length > 1
                 ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`
@@ -2986,24 +2989,41 @@ function CollectionPageLifetime({
             className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {laterMembersPage ? (
-              <a onClick={openPage} href={readingAddress(layout, undefined)} className={buttonClass}>
+              <a
+                onClick={openPage}
+                href={readingAddress(layout, undefined)}
+                className={buttonClass}
+                aria-label={memberPageLabel(m.library_dynamic_page_reader_first_page())}
+              >
                 <ChevronsLeftIcon aria-hidden="true" />
                 <span className="max-sm:sr-only">{m.library_dynamic_page_reader_first_page()}</span>
               </a>
             ) : null}
             {trail.previous != null ? (
-              <a onClick={openPage} href={readingAddress(layout, trail.previous)} className={buttonClass}>
+              <a
+                onClick={openPage}
+                href={readingAddress(layout, trail.previous)}
+                className={buttonClass}
+                aria-label={memberPageLabel(m.library_collections_previous())}
+              >
                 <ArrowLeftIcon aria-hidden="true" />
                 {m.library_collections_previous()}
               </a>
             ) : null}
-            {trail.start !== null && (laterMembersPage || trail.next) ? (
+            {laterMembersPage || trail.next ? (
               <span className="text-sm text-muted-foreground">
-                {m.subject_connections_page_status({ page: trail.start + trail.index })}
+                {trail.start === null
+                  ? m.collection_member_pages()
+                  : memberPageLabel(m.subject_connections_page_status({ page: trail.start + trail.index }))}
               </span>
             ) : null}
             {trail.next ? (
-              <a onClick={openPage} href={readingAddress(layout, trail.next)} className={buttonClass}>
+              <a
+                onClick={openPage}
+                href={readingAddress(layout, trail.next)}
+                className={buttonClass}
+                aria-label={memberPageLabel(m.library_next_page())}
+              >
                 {m.library_next_page()}
                 <ArrowRightIcon aria-hidden="true" />
               </a>

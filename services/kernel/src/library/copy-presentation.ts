@@ -46,9 +46,7 @@ function conditionPresentation(
   } else if (source.kind !== 'supported') {
     conditionEditing = { state: 'unavailable', currentness: 'retired', reason: 'retired' };
   } else {
-    const currentKind = fact.copy.kind
-      ? source.profile.copies?.kinds.find((candidate) => candidate.id === fact.copy.kind)
-      : undefined;
+    const currentKind = source.profile.copies?.kinds.find((candidate) => candidate.id === fact.copy.kind);
     if (!currentKind) {
       conditionEditing = { state: 'unavailable', currentness: 'retired', reason: 'retired' };
     } else {
@@ -84,18 +82,12 @@ export function presentCopy(
     return { meaning: 'unavailable', statusEditing: unavailable, ...conditions };
   if (!kindProfile || !statusProfile) return { meaning: 'unknown', statusEditing: unavailable, ...conditions };
   const { kind, status } = fact.copy;
-  // Raw historical IDs, including migrated unspecified holdings, are never inferred from a Type.
-  const original =
-    kind && kind !== 'legacy-unspecified'
-      ? kindProfile.copies?.kinds.find((candidate) => candidate.id === kind)
-      : undefined;
+  const original = kindProfile.copies?.kinds.find((candidate) => candidate.id === kind);
   const acceptedStatus = statusProfile.copies?.kinds
     .find((candidate) => candidate.id === kind)
     ?.statuses.find((candidate) => candidate.id === status);
   const current =
-    source?.kind === 'supported' && kind
-      ? source.profile.copies?.kinds.find((candidate) => candidate.id === kind)
-      : undefined;
+    source?.kind === 'supported' ? source.profile.copies?.kinds.find((candidate) => candidate.id === kind) : undefined;
   // The native writer requires the current source to retain this exact subject identity.
   const sameSource = source !== null && source.subjectId === fact.copy.subjectId;
   let statusEditing: CopyPresentation['statusEditing'] = sameSource ? { state: 'unsupported' } : unavailable;

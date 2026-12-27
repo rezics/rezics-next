@@ -9,7 +9,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import {
   InvalidHostedStructureError,
@@ -25,7 +25,7 @@ import { orderHostedPlacements } from './hosted-chapters-tree.ts';
 import { commitHostedVersionDraftUpdate } from './hosted-version-draft-update.ts';
 import { writeHostedLanguageBinding } from './hosted-chapter-language-store.ts';
 import { snapshot } from './reads.ts';
-import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from './hosted-version-draft-write.ts';
 
 export type HostedChapterLanguageInput = Readonly<{
   expectedRevisionId: string;
@@ -102,7 +102,7 @@ export async function bindHostedChapterLanguage(
   if (
     !(
       await snapshot(deps, catalogueId, context, (tx) =>
-        readHostedDraftPointSnapshot(tx, catalogueId, input.expectedRevisionId),
+        readHostedRevisionSnapshot(tx, catalogueId, input.expectedRevisionId),
       )
     ).value
   )

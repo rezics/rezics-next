@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../utils';
-import { NativeSelect, NativeSelectOption } from '../shadcn/native-select';
+import { ChoiceField } from '../patterns/choice-field';
 import { Dialog, DialogTrigger } from '../shadcn/dialog';
 import { MediaButton, MediaStage, MediaViewerDialog, type MediaPosition } from './media-viewer';
 import { GalleryArrow, GalleryFilmstrip } from './gallery-filmstrip';
@@ -247,19 +247,13 @@ export function Gallery({
                 </span>
               )}
             </label>
-            <NativeSelect
+            <ChoiceField
               ref={browse ? undefined : activeRef}
               id={selectId}
-              className="w-full"
               value={entry.id}
-              onChange={(event) => setSelected(event.currentTarget.value)}
-            >
-              {entries.map((item) => (
-                <NativeSelectOption key={item.id} value={item.id} lang={item.lang}>
-                  {item.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              items={entries.map((item) => ({ value: item.id, label: item.title, lang: item.lang }))}
+              onValueChange={setSelected}
+            />
           </div>
         )}
         {!browse && (

@@ -1,3 +1,4 @@
+import { storedProfilePin, storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg, { type Pool, type PoolClient } from 'pg';
 import type { ProgressSessionDraft, ProgressSessionUpdate, ProgressState } from '../../src/library/progress-model.ts';
@@ -93,8 +94,8 @@ async function insertRaw(
   },
 ): Promise<void> {
   await client.query(
-    `INSERT INTO library.progress_session (${sessionColumns})
-     VALUES ($1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $14, $15)`,
+    `INSERT INTO library.progress_session (library_profile_pin,${sessionColumns})
+     VALUES (${storedProfilePinSql},$1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $14, $15)`,
     [
       route,
       row.sessionId ?? id(700),
@@ -126,6 +127,7 @@ test('each mode round-trips only its own columns in the owner partition', async 
       route,
       draft(id(10), accountId, subjectId, 'scalar_amount', 'minute', '120', versionSubjectId),
       context(10),
+      storedProfilePin,
     );
     expect(scalar).toEqual({
       id: id(10),
@@ -180,6 +182,7 @@ test('each mode round-trips only its own columns in the owner partition', async 
       route,
       draft(id(20), accountId, subjectId, 'cursor_position', 'page', null, versionSubjectId),
       context(20),
+      storedProfilePin,
     );
     expect(cursor).toMatchObject({
       id: id(20),
@@ -225,6 +228,7 @@ test('each mode round-trips only its own columns in the owner partition', async 
       route,
       draft(id(30), accountId, subjectId, 'completed_units', 'chapter'),
       context(30),
+      storedProfilePin,
     );
     expect(await store.addUnits(client, route, units.id, ['7', '1', '3'], context(31))).toBe(3);
     expect(await store.addUnits(client, route, units.id, ['1', '3'], context(32))).toBe(0);
@@ -255,6 +259,7 @@ test('each mode round-trips only its own columns in the owner partition', async 
       route,
       draft(id(40), accountId, subjectId, 'scalar_amount', 'percent', '100'),
       context(40),
+      storedProfilePin,
     );
     const full = await store.updateSession(
       client,
@@ -277,7 +282,7 @@ test('each mode round-trips only its own columns in the owner partition', async 
   });
 });
 
-test('the mode check rejects columns from another mode and a percent of 101', async () => {
+test('the mode check rejects columns from another mode', async () => {
   await inTransaction(pool, async (client) => {
     await expectSqlState(client, '23514', () => insertRaw(client, { locator: 'page' }));
     await expectSqlState(client, '23514', () => insertRaw(client, { position: '1' }));
@@ -300,12 +305,16 @@ test('the mode check rejects columns from another mode and a percent of 101', as
         completedUnitCount: 1,
       }),
     );
-    await expectSqlState(client, '23514', () => insertRaw(client, { unit: 'percent', total: '100', amount: '101' }));
-    await expectSqlState(client, '23514', () => insertRaw(client, { unit: 'percent', total: '101' }));
     await expectSqlState(client, '23514', () => insertRaw(client, { state: 'completed' }));
     await expectSqlState(client, '23514', () => insertRaw(client, { state: 'active', completedAt: time }));
     await expectSqlState(client, '23514', () =>
-      store.insertSession(client, route + 1, draft(id(710), id(711), id(712), 'scalar_amount', 'minute'), context(710)),
+      store.insertSession(
+        client,
+        route + 1,
+        draft(id(710), id(711), id(712), 'scalar_amount', 'minute'),
+        context(710),
+        storedProfilePin,
+      ),
     );
 
     await insertRaw(client, { sessionId: id(720), unit: 'minute', amount: '101' });
@@ -325,12 +334,14 @@ test('a sparse unit set keeps the given ids and an absent removal changes nothin
       route,
       draft(id(52), accountId, subjectId, 'completed_units', 'episode'),
       context(52),
+      storedProfilePin,
     );
     const other = await store.insertSession(
       client,
       route,
       draft(id(53), accountId, subjectId, 'completed_units', 'episode'),
       context(53),
+      storedProfilePin,
     );
     expect(await store.addUnits(client, route, session.id, ['7', '1', '3', '10', '2'], context(54))).toBe(5);
     expect(await store.addUnits(client, route, other.id, ['9'], context(55))).toBe(1);
@@ -380,6 +391,7 @@ test('a reread is a separate session and leaves the earlier completion untouched
       route,
       draft(id(64), accountId, subjectId, 'scalar_amount', 'minute', '40'),
       context(64),
+      storedProfilePin,
     );
     const completed = await store.updateSession(
       client,
@@ -403,6 +415,7 @@ test('a reread is a separate session and leaves the earlier completion untouched
       route,
       draft(id(66), accountId, subjectId, 'scalar_amount', 'minute', '40'),
       context(66, newest),
+      storedProfilePin,
     );
     expect(reread.id).not.toBe(first.id);
     expect(reread).toMatchObject({
@@ -420,12 +433,14 @@ test('a reread is a separate session and leaves the earlier completion untouched
       route,
       draft(id(67), otherAccountId, subjectId, 'scalar_amount', 'minute'),
       context(67, newest),
+      storedProfilePin,
     );
     await store.insertSession(
       client,
       route,
       draft(id(68), accountId, otherSubjectId, 'cursor_position', 'page'),
       context(68, time),
+      storedProfilePin,
     );
 
     const owned = await store.pageSessions(client, route, accountId, subjectId, { after: null, limit: 10 });
@@ -459,12 +474,14 @@ test('a reread is a separate session and leaves the earlier completion untouched
         route,
         draft(id(70), accountId, subjectId, 'scalar_amount', 'page'),
         context(70, time),
+        storedProfilePin,
       ),
       await store.insertSession(
         client,
         route,
         draft(id(69), accountId, subjectId, 'scalar_amount', 'page'),
         context(69, time),
+        storedProfilePin,
       ),
     ];
     expect(sameTime.map((session) => session.startedAt)).toEqual([time, time]);
@@ -485,12 +502,14 @@ test('change history is numbered per session and stores the exact intent', async
       route,
       draft(id(82), accountId, subjectId, 'completed_units', 'volume'),
       context(82),
+      storedProfilePin,
     );
     const other = await store.insertSession(
       client,
       route,
       draft(id(83), accountId, subjectId, 'completed_units', 'volume'),
       context(83),
+      storedProfilePin,
     );
     const firstIntent = { add: ['7', '1', '3'] };
     const secondIntent = { remove: ['3'] };
@@ -545,6 +564,7 @@ const population: Population = {
     return {
       'library.progress_session': [
         {
+          library_profile_pin: storedProfilePin,
           route: place.route,
           session_id: sessionId,
           account_id: accountId,
@@ -620,8 +640,8 @@ test('unit add, unit page and change page touch the same rows and statements at 
   const sessionId = id(900_002);
   try {
     await database.admin.query(
-      `INSERT INTO library.progress_session (${sessionColumns})
-       VALUES ($1, $2, $3, $4, NULL, 'completed_units', 'chapter', NULL, NULL, NULL, NULL, 2, 'active', 1, $5, NULL, $6)`,
+      `INSERT INTO library.progress_session (library_profile_pin,${sessionColumns})
+       VALUES (${storedProfilePinSql},$1, $2, $3, $4, NULL, 'completed_units', 'chapter', NULL, NULL, NULL, NULL, 2, 'active', 1, $5, NULL, $6)`,
       [route, sessionId, owner, subjectId, time, id(900_010)],
     );
     await database.admin.query(

@@ -41,8 +41,30 @@ export const PublicEntry: Story = {
     ).toHaveAttribute('href', `/${getLocale()}/library`);
     await expect(form).toHaveAttribute('action', `/${getLocale()}/search`);
     await expect(new FormData(form).get('type')).toBe('schema:Book');
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-sample"] a')).toHaveLength(3),
+    );
   },
 };
+export const OneBook: Story = {
+  render: () => <BookListVisit key={getLocale()} scenario="sparse" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-sample"] a')).toHaveLength(1),
+    );
+  },
+};
+
+export const SampleUnavailable: Story = {
+  render: () => <BookListVisit key={getLocale()} scenario="unavailable" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-types"] a')).toHaveLength(3);
+      expect(canvasElement.querySelector('[data-slot="book-catalogue-sample"]')).toBeNull();
+    });
+  },
+};
+
 export const MemberShelfHandoff: Story = {
   render: () => <BookListVisit key={getLocale()} member />,
 };
@@ -64,7 +86,7 @@ export const CompareEditions: Story = {
   name: 'Choose a printing for my library',
   render: () => (
     <PageStory
-      path="/books"
+      path="/books?view=catalogue"
       visitor="Signed In"
       credentialMode="session"
       prepareFixture={prepareComparison}
@@ -78,6 +100,7 @@ export const CompareEditions: Story = {
     await userEvent.keyboard('{Enter}');
     const rows = await canvas.findAllByRole('button', { name: (name) => name.startsWith(m.changes_current()) });
     await expect(rows).toHaveLength(2);
+    await expect(canvasElement.querySelector('[data-slot="book-catalogue-sample"]')).toBeNull();
     for (const row of rows) await userEvent.click(row);
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-isbn-edition] dl')).toHaveLength(2));
     for (const edition of [bookEditions[2]!, bookEditions[3]!]) {

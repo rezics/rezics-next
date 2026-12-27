@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useState } from 'react';
@@ -179,6 +180,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
       thread: {
         id: threadId,
         boardId: id(1),
+        placeId: PAGE_GLOBAL_CONTEXT,
         authorId: account,
         title,
         availability: 'available',
@@ -227,6 +229,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
         {current.visible ? (
           <ThreadReadingPost
             post={current.post}
+            placeId={PAGE_GLOBAL_CONTEXT}
             pageIndex={current.target.kind === 'thread' ? 0 : 1}
             threadTitle={current.title}
             readAuthority={current.readAuthority}

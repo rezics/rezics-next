@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { MapMarker } from '@rezics/document';
+import { useRef, useState } from 'react';
+import type { MapMarker, SubjectMap } from '@rezics/document';
 import type { AtlasBinding, AtlasSheet } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -15,84 +15,190 @@ import { MapCanvas } from '../threads/subject-boards/map-canvas';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { useAtlasSource } from './sources';
 import { SheetEvents, type ActiveSheet } from './studio-events';
-import { ChoiceField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
+import { AtlasKeyField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
 import {
-  availableTargets,
+  shareMarkers,
   changeOptional,
   moveSheet,
   parentChoices,
   removeSheet,
   replaceSource,
-  targetPattern,
   updateBinding,
 } from './studio-model';
 import { PickSheets } from './studio-sources';
 
+function useMarkerChoices(sheet: AtlasSheet, map: SubjectMap | undefined, revealed: boolean) {
+  const layers = new Map(map?.layers.map((layer) => [layer.key, layer]));
+  const markers = map?.markers.filter((marker) => revealed || !layers.get(marker.layer)?.spoiler) ?? [];
+  const records = usePreviews(
+    markers.flatMap((marker) => (marker.subjectId && !marker.label?.trim() ? [marker.subjectId] : [])),
+  );
+  const label = (marker: MapMarker) =>
+    marker.label?.trim() ||
+    records.get(marker.subjectId)?.title ||
+    (marker.subjectId && records.get(marker.subjectId) === undefined
+      ? m.candidate_loading()
+      : m.footprint_unknown_subject());
+  const bound = new Set(sheet.bindings.map((binding) => binding.marker));
+  const choices = markers.map((marker, i) => ({
+    value: marker.key,
+    label:
+      String(i + 1) +
+      '. ' +
+      label(marker) +
+      ' · ' +
+      layers.get(marker.layer)?.label +
+      (bound.has(marker.key) ? ' ✓' : ''),
+  }));
+  return { markers, choices, records, label };
+}
+
+function OtherMarker({
+  sheet,
+  exclude,
+  target,
+  link,
+}: {
+  target: string | undefined;
+  sheet: AtlasSheet;
+  exclude: string | undefined;
+  link: (marker: string) => void;
+}) {
+  const result = useAtlasSource(sheet.source);
+  const map = result.status === 'ready' ? result.data?.map : undefined;
+  const [revealed, reveal] = useState(false);
+  const [selected, choose] = useState<string>();
+  const { choices, records, markers } = useMarkerChoices(sheet, map, revealed);
+  const linked = new Set(sheet.bindings.filter((item) => target && item.target === target).map((item) => item.marker));
+  const options = choices
+    .filter((item) => item.value !== exclude)
+    .map((item) =>
+      linked.has(item.value) ? { ...item, label: item.label + ' · ' + m.atlas_studio_already_linked() } : item,
+    );
+  const active = options.find((item) => item.value === selected);
+  if (result.status === 'error' || result.status === 'unavailable')
+    return (
+      <div className="space-y-2">
+        <p role="alert">{m.atlas_studio_missing_map()}</p>
+        <Button type="button" className="ui-control" variant="outline" onClick={result.retry}>
+          {m.board_directory_retry()}
+        </Button>
+      </div>
+    );
+  if (!map) return <p role="status">{m.candidate_loading()}</p>;
+  return (
+    <>
+      {map.layers.some((layer) => layer.spoiler) && (
+        <label className="flex min-h-10 items-center gap-2 text-sm">
+          <Checkbox checked={revealed} onCheckedChange={reveal} />
+          {m.atlas_studio_show_spoilers()}
+        </label>
+      )}
+      {options.length ? (
+        <AtlasKeyField
+          label={m.atlas_studio_other_marker()}
+          value={active?.value}
+          options={options}
+          empty={m.atlas_studio_select_marker()}
+          change={choose}
+        />
+      ) : (
+        <p role="status">{m.atlas_studio_no_other_marker()}</p>
+      )}
+      {markers.some((marker) => marker.subjectId && records.error(marker.subjectId)) && (
+        <Button type="button" className="ui-control" variant="outline" onClick={records.retry}>
+          {m.board_directory_retry()}
+        </Button>
+      )}
+      {active && !linked.has(active.value) && (
+        <Button type="button" className="ui-control justify-self-start" onClick={() => link(active.value)}>
+          {m.atlas_studio_link_markers()}
+        </Button>
+      )}
+    </>
+  );
+}
+
 function TargetPicker({
   binding,
-  sheets,
+  sheet,
+  definition,
+  update,
   edit,
-}: {
+}: Pick<ActiveSheet, 'sheet' | 'definition' | 'update'> & {
   binding: AtlasBinding;
-  sheets: AtlasSheet[];
   edit: (binding: AtlasBinding) => void;
 }) {
-  const [query, search] = useState('');
-  const targets = availableTargets(sheets, binding);
-  const matches = targets.filter((value) => value.toLowerCase().includes(query.trim().toLowerCase()));
-  const target = binding.target ?? '';
-  const valid = !target.trim() || targetPattern.test(target.trim());
+  const sheets = definition.sheets;
+  const summary = useRef<HTMLParagraphElement>(null);
+  const [otherKey, setOther] = useState<string>();
+  const [open, toggle] = useState(false);
+  const other = sheets.find((item) => item.key === otherKey);
+  const group = binding.target
+    ? sheets.flatMap((item) =>
+        item.bindings.filter((mark) => mark.target === binding.target && mark !== binding).map(() => item.key),
+      )
+    : [];
+  const options = sheetOptions(sheets);
+  const names = options.filter((item) => group.includes(item.value)).map((item) => item.label);
   return (
-    <div className="grid min-w-0 gap-1">
-      <label className={fieldStyle}>
-        {m.atlas_studio_target()}
-        <Input
-          dir="ltr"
-          maxLength={64}
-          autoCapitalize="off"
-          spellCheck={false}
-          value={target}
-          aria-invalid={!valid}
-          onChange={(e) => edit(changeOptional(binding, 'target', e.currentTarget.value))}
-        />
-        <small className="text-muted-foreground">{m.atlas_studio_share()}</small>
-        {!valid ? <small className="text-destructive">{m.atlas_studio_bad_target()}</small> : null}
-      </label>
-      {targets.length ? (
-        <NativeDisclosure label={m.atlas_studio_reuse()}>
-          <div className="grid min-w-0 gap-2">
-            {targets.length > 12 ? (
-              <Input
-                dir="ltr"
-                type="search"
-                maxLength={64}
-                aria-label={m.search_label()}
-                placeholder={m.search_label()}
-                value={query}
-                onChange={(e) => search(e.currentTarget.value)}
+    <div className="grid min-w-0 gap-1 text-sm">
+      <p className="font-medium">{m.atlas_studio_target()}</p>
+      <p ref={summary} tabIndex={-1} role="status" className="wrap-anywhere text-muted-foreground">
+        {names.length ? m.atlas_studio_shared({ sheets: names.join(' · ') }) : m.atlas_studio_separate()}
+      </p>
+      {binding.target && (
+        <Button
+          variant="link"
+          type="button"
+          className="ui-control-sm justify-self-start p-0"
+          onClick={() => {
+            edit(changeOptional(binding, 'target', undefined));
+            summary.current?.focus();
+          }}
+        >
+          {m.atlas_studio_unlink()}
+        </Button>
+      )}
+      <NativeDisclosure
+        open={open}
+        onToggle={(event) => toggle(event.currentTarget.open)}
+        label={m.atlas_studio_reuse()}
+      >
+        {open && (
+          <div className="grid min-w-0 gap-2 py-1">
+            <p className="text-muted-foreground">{m.atlas_studio_share()}</p>
+            <AtlasKeyField
+              label={m.atlas_studio_sheet()}
+              value={other?.key}
+              options={options}
+              empty={m.book_reader_display_none()}
+              change={setOther}
+            />
+            {other && (
+              <OtherMarker
+                key={other.key}
+                target={binding.target}
+                sheet={other}
+                exclude={other === sheet ? binding.marker : undefined}
+                link={(marker) => {
+                  update({
+                    ...definition,
+                    sheets: shareMarkers(
+                      sheets,
+                      { sheet: sheet.key, marker: binding.marker },
+                      { sheet: other.key, marker },
+                    ),
+                  });
+                  toggle(false);
+                  summary.current?.focus();
+                  setOther(undefined);
+                }}
               />
-            ) : null}
-            <div className="flex min-w-0 flex-wrap gap-1">
-              {matches.slice(0, 12).map((value) => (
-                <Button
-                  key={value}
-                  type="button"
-                  className="ui-control-sm"
-                  size="sm"
-                  variant="secondary"
-                  aria-pressed={value === target}
-                  onClick={() => edit({ ...binding, target: value })}
-                >
-                  {value}
-                </Button>
-              ))}
-              <small className="self-center tabular-nums">
-                {Math.min(matches.length, 12)}/{matches.length}
-              </small>
-            </div>
+            )}
           </div>
-        </NativeDisclosure>
-      ) : null}
+        )}
+      </NativeDisclosure>
     </div>
   );
 }
@@ -110,7 +216,7 @@ function MarkerRules({ definition, sheet, update, marker }: ActiveSheet & { mark
   return (
     <div className="grid min-w-0 gap-3">
       {destinations.length ? (
-        <ChoiceField
+        <AtlasKeyField
           label={m.atlas_studio_portal()}
           value={binding.to}
           empty={m.book_reader_display_none()}
@@ -120,7 +226,7 @@ function MarkerRules({ definition, sheet, update, marker }: ActiveSheet & { mark
       ) : (
         <p className="text-sm text-muted-foreground">{m.atlas_studio_portal_help()}</p>
       )}
-      <TargetPicker binding={binding} sheets={definition.sheets} edit={edit} />
+      <TargetPicker binding={binding} sheet={sheet} definition={definition} update={update} edit={edit} />
       <WindowFields definition={definition} item={binding} change={edit} />
       {current ? (
         <Button
@@ -156,26 +262,7 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
   const [revealed, reveal] = useState(false);
   const data = result.status === 'unavailable' ? null : result.data;
   const map = data?.map;
-  const layers = new Map(map?.layers.map((layer) => [layer.key, layer]));
-  const markers = map?.markers.filter((marker) => revealed || !layers.get(marker.layer)?.spoiler) ?? [];
-  const records = usePreviews(
-    markers.flatMap((marker) => (marker.subjectId && !marker.label?.trim() ? [marker.subjectId] : [])),
-  );
-  const label = (marker: MapMarker) =>
-    marker.label?.trim() ||
-    records.get(marker.subjectId)?.title ||
-    (records.get(marker.subjectId) === undefined ? m.candidate_loading() : m.footprint_unknown_subject());
-  const bound = new Set(sheet.bindings.map((binding) => binding.marker));
-  const choices = markers.map((marker, i) => ({
-    value: marker.key,
-    label:
-      String(i + 1) +
-      '. ' +
-      label(marker) +
-      ' · ' +
-      layers.get(marker.layer)?.label +
-      (bound.has(marker.key) ? ' ✓' : ''),
-  }));
+  const { markers, choices, records, label } = useMarkerChoices(sheet, map, revealed);
   const selected = markers.find((marker) => marker.key === active.marker);
   const choose = (marker: string | undefined) => select({ ...active, marker });
   return (
@@ -205,7 +292,7 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
             </PreviewImages.Provider>
             <div className="grid min-w-0 gap-3">
               {choices.length ? (
-                <ChoiceField
+                <AtlasKeyField
                   label={m.atlas_studio_marker()}
                   value={selected?.key}
                   options={choices}
@@ -313,7 +400,7 @@ function SheetSettings({ missing, ...props }: ActiveSheet & { missing: boolean }
             />
           </label>
           {index ? (
-            <ChoiceField
+            <AtlasKeyField
               label={m.atlas_studio_parent()}
               options={options.filter((option) => parents.has(option.value))}
               value={sheet.parent}

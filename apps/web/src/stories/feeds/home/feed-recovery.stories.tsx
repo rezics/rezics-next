@@ -1,3 +1,5 @@
+import { chooseSelectValue } from '../../support/select-option';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -90,23 +92,17 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
     <QueryClientProvider client={client}>
       <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-8">
         <aside aria-label="Prepared recovery scenarios" className="space-y-3">
-          <label className="grid gap-1 text-sm">
-            Prepared state
-            <select
-              className="max-w-full"
-              value={scenario}
-              onChange={(event) => {
-                setScenario(event.currentTarget.value as Scenario);
-                setPending(false);
-                setKind(true);
-                setRealm(true);
-              }}
-            >
-              {scenarios.map((state) => (
-                <option key={state}>{state}</option>
-              ))}
-            </select>
-          </label>
+          <ChoiceField<Scenario>
+            label="Prepared state"
+            value={scenario}
+            onValueChange={(value) => {
+              setScenario(value);
+              setPending(false);
+              setKind(true);
+              setRealm(true);
+            }}
+            items={scenarios.map((value) => ({ value, label: value }))}
+          />
           <Button type="button" variant="outline" size="sm" onClick={() => setPending(!pending)}>
             Prepared background refresh
           </Button>
@@ -188,7 +184,7 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
   const canvas = within(canvasElement);
   const selector = canvas.getByRole('combobox', { name: 'Prepared state' });
   const select = async (state: Scenario) => {
-    await userEvent.selectOptions(selector, state);
+    await chooseSelectValue(selector, state);
   };
   const frame = () => canvasElement.querySelector('[data-slot=empty-state]') as HTMLElement;
   const live = () => frame().querySelector('[role=status], [role=alert]')!;
@@ -224,7 +220,7 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
     'href',
     `/${getLocale()}/search`,
   );
-  await userEvent.click(within(frame()).getByRole('button', { name: m.library_follow_retry() }));
+  await userEvent.click(within(frame()).getByRole('button', { name: m.home_feed_retry_page() }));
   await select('partial-rows');
   await expect(canvas.getAllByRole('listitem').length).toBeGreaterThan(0);
   await expect(canvasElement.querySelector('[data-slot=empty-state]')).toBeNull();

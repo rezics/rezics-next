@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
-import type { PageContinuation, SelectedContext } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, type PageContinuation, type SelectedContext } from '@rezics/composition';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import { usePanelAnchor } from '../../pages/overview-context';
 import { browserObservation } from '../../../session';
@@ -344,12 +344,14 @@ export function LiteraryReaderEntry({
     }
     const target = currentFocus ? document.getElementById(literaryFocusId(currentFocus)) : null;
     if (target && document.activeElement === document.body) {
-      (target as HTMLElement).focus();
+      target.focus();
+      // A title at the bottom edge can leave the edition choice behind the phone navigation.
+      if (view === 'editions') target.closest('li[data-statement-id]')?.scrollIntoView?.({ block: 'nearest' });
       setFocusMissing(false);
     } else {
       setFocusMissing(!target);
     }
-  }, [requestedFocus, currentFocus, readingRetired, source, supplied]);
+  }, [requestedFocus, currentFocus, readingRetired, source, supplied, view]);
   return (
     <LiteraryReader
       key={captured.current.generation}
@@ -485,34 +487,45 @@ export function LiteraryReaderEntry({
                         previous: nextHistory,
                       })
                     : undefined;
-                  const comparison =
+                  const editionDigest =
                     current &&
                     grain === 'work' &&
                     view === 'editions' &&
                     native.property === 'schema:exampleOfWork' &&
                     native.direction === 'inverse' &&
-                    state === 'ready' &&
-                    digest
-                      ? (rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => (
-                          <EditionChoice
-                            work={work.id}
-                            notes={notes}
-                            rows={rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
-                            locale={locale}
-                            context={context}
-                            realm={realm}
-                            viewer={viewer}
-                            digest={digest}
-                            reader={reader}
-                            returnToFor={rowReturnTo}
-                            node={native.node}
-                          />
-                        )
+                    state === 'ready'
+                      ? digest
                       : undefined;
+                  const comparison = editionDigest
+                    ? (rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => (
+                        <EditionChoice
+                          work={work.id}
+                          notes={notes}
+                          rows={rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
+                          locale={locale}
+                          context={context}
+                          realm={realm}
+                          viewer={viewer}
+                          digest={editionDigest}
+                          reader={reader}
+                          returnToFor={rowReturnTo}
+                          node={native.node}
+                        />
+                      )
+                    : undefined;
                   return (
                     <LiteraryNativeWindow
                       key={`${native.node}:${native.property}:${native.direction}`}
                       comparison={comparison}
+                      searchEditions={
+                        !!editionDigest &&
+                        !visit.invalid &&
+                        realm === undefined &&
+                        value?.realm === undefined &&
+                        work.context === PAGE_GLOBAL_CONTEXT &&
+                        (!context || (context.population.kind === 'global' && context.id === PAGE_GLOBAL_CONTEXT)) &&
+                        definitions.types['bf:Instance']?.facets?.includes(native.property) === true
+                      }
                       window={projected}
                       rootId={work.id}
                       reader={reader}

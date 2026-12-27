@@ -126,7 +126,6 @@ test.each(['moderation', 'Home'])(
     expect(html).toContain(`id="post-${target.id}"`);
     expect(html).toContain('Linked post beyond the first page.');
     expect(html).not.toContain('signed-next');
-    expect(html).not.toContain(m.thread_replies_more());
     expect(html).not.toContain(`?post=${target.id}`);
     expect(paths.filter((path) => path.includes('/location'))).toHaveLength(1);
     expect(paths.filter((path) => path.includes('/reading-page?'))).toHaveLength(1);
@@ -212,6 +211,8 @@ test('Back repairs only the current focused reply after native scroll restoratio
     const { client } = native('available');
     const page = await loadThreadPage(client, request, {}, input, verification, 'anonymous');
     const host = window.document.createElement('main');
+    host.id = 'main-content';
+    host.tabIndex = -1;
     host.innerHTML = await render(page);
     window.document.body.append(host);
     const boundary = host.querySelector<HTMLElement>(`#post-${target.id}`)!;
@@ -227,6 +228,7 @@ test('Back repairs only the current focused reply after native scroll restoratio
     window.document.body.append(other);
     for (const reason of [
       'restored',
+      'displaced',
       'visible',
       'hidden',
       'withdrawn',
@@ -242,25 +244,35 @@ test('Back repairs only the current focused reply after native scroll restoratio
     ]) {
       view.history.replaceState({ __TSR_key: 'opening' }, '', address);
       boundary.hidden = false;
-      boundary.focus();
+      // Route recovery hands focus to main before the post arrives.
+      if (reason === 'visible') host.focus();
+      else boundary.focus();
       let current = true;
       let scrolls = 0;
       boundary.scrollIntoView = () => scrolls++;
-      boundary.getBoundingClientRect = () => new view.DOMRect(0, reason === 'visible' ? 120 : -4685, 120, 80);
+      let top = reason === 'visible' || reason === 'displaced' ? 120 : -4685;
+      boundary.getBoundingClientRect = () => new view.DOMRect(0, top, 120, 80);
       const arrival = beginPostArrival(view, target.id);
       focusThreadPostLocation(view.location.hash, thread.id, page.posts.posts, list, true, () => current, arrival);
+      expect(view.document.activeElement).toBe(boundary);
       expect(scrolls).toBe(1);
       expect(frames).toHaveLength(1);
-      if (reason === 'hidden') boundary.hidden = true;
+      if (reason === 'displaced') {
+        frames.shift()!(1);
+        expect(scrolls).toBe(1);
+        top += 121;
+      } else if (reason === 'hidden') boundary.hidden = true;
       else if (reason === 'withdrawn') current = false;
       else if (reason === 'replaced') view.history.replaceState({ __TSR_key: 'replacement' }, '', address);
       else if (reason === 'other-focus') other.focus();
       else if (reason === 'unmounted') arrival.release();
       else if (reason !== 'visible' && reason !== 'restored') view.dispatchEvent(new view.Event(reason));
-      frames.shift()!(1);
-      expect(scrolls, reason).toBe(reason === 'restored' ? 2 : 1);
+      frames.shift()!(2);
+      expect(scrolls, reason).toBe(reason === 'restored' || reason === 'displaced' ? 2 : 1);
       if (reason === 'other-focus') expect(window.document.activeElement).toBe(other);
       arrival.release();
+      frames.shift()?.(3);
+      expect(scrolls, reason).toBe(reason === 'restored' || reason === 'displaced' ? 2 : 1);
     }
     for (const reason of ['reader-input', 'duplicate-locator']) {
       const url = new URL(address);

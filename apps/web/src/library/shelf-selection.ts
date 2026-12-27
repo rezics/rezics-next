@@ -1,19 +1,18 @@
 import { libraryEntryStateWrite, type LibraryChangeInput, type PersonalLibraryEntry } from './entries-read';
 import type { LibraryStateChoice } from './profiles';
+import type { ShelfWorkContext } from './shelf-work-context/context';
 import type { SubjectLabelMutationInput } from './subject-labels.ts';
 
 export const shelfSelectionLimit = 100;
 export type ShelfStateIntent = LibraryChangeInput & { revision: number };
 export type ShelfSelectionCandidate = Pick<PersonalLibraryEntry, 'subjectId' | 'stateOptions'> & {
-  subject: { id: string } | null;
+  subject: { id: string; type?: string } | null;
 };
 export type ShelfRemovalIdentity = Pick<PersonalLibraryEntry, 'subjectId' | 'revision' | 'incarnationId' | 'removeKey'>;
 
 /** A label command retains its original input and the entry identity, independently of entry-state keys. */
 export type ShelfLabelIntent = {
-  input: Extract<SubjectLabelMutationInput, { intent: 'assign' | 'unassign' | 'restore' }> & {
-    intent: 'assign' | 'unassign';
-  };
+  input: Extract<SubjectLabelMutationInput, { intent: 'assign' | 'unassign' | 'restore' }>;
   operationId: string;
   labelName: string;
   entry: Pick<PersonalLibraryEntry, 'subjectId' | 'revision' | 'incarnationId' | 'changeKey' | 'removeKey'>;
@@ -21,8 +20,28 @@ export type ShelfLabelIntent = {
 export type ShelfLabelOutcome = {
   subjectId: string;
   title: string;
-  status: 'assigned' | 'removed' | 'unchanged' | 'invalid' | 'conflicted' | 'failed' | 'unknown' | 'not-attempted';
-  reason?: 'capacity' | 'closed' | 'signed-out' | 'unavailable';
+  context?: ShelfWorkContext | null | undefined;
+  undo?: ShelfLabelIntent;
+  status:
+    | 'restored'
+    | 'present'
+    | 'assigned'
+    | 'removed'
+    | 'unchanged'
+    | 'invalid'
+    | 'conflicted'
+    | 'failed'
+    | 'unknown'
+    | 'not-attempted';
+  reason?:
+    | 'capacity'
+    | 'closed'
+    | 'signed-out'
+    | 'unavailable'
+    | 'restore-stale'
+    | 'restore-occupied'
+    | 'restore-expired'
+    | 'restore-capacity';
 };
 
 export function matchesShelfLabelIntent(
@@ -55,21 +74,28 @@ export function selectableEntry(entry: ShelfSelectionCandidate): boolean {
   return entry.subject !== null && !!entry.stateOptions?.some((option) => libraryEntryStateWrite(option.id));
 }
 
-/** Exact IDs and visible meanings must agree across every selected current profile. */
+// Different media may use different verbs for the same declared ID and role.
 export function commonShelfStates(entries: readonly ShelfSelectionCandidate[]): LibraryStateChoice[] {
   if (!entries.length || entries.some((entry) => !selectableEntry(entry))) return [];
-  return (entries[0]!.stateOptions ?? []).filter(
-    (choice, index, choices) =>
-      !!libraryEntryStateWrite(choice.id) &&
-      choices.findIndex((option) => option.id === choice.id) === index &&
-      entries.every((entry) => {
-        const matches = entry.stateOptions?.filter((option) => option.id === choice.id) ?? [];
-        return (
-          matches.length > 0 &&
-          matches.every((option) => option.label.text === choice.label.text && option.label.lang === choice.label.lang)
-        );
-      }),
-  );
+  const mixed = entries.some((entry) => entry.subject?.type !== entries[0]!.subject?.type);
+  return (entries[0]!.stateOptions ?? []).flatMap((choice, index, choices) => {
+    if (!libraryEntryStateWrite(choice.id) || choices.findIndex((option) => option.id === choice.id) !== index)
+      return [];
+    const shared = choice.sharedLabel;
+    let exact = true;
+    let compatible = mixed && !!shared;
+    for (const entry of entries) {
+      const matches = entry.stateOptions?.filter((option) => option.id === choice.id);
+      if (!matches?.length) return [];
+      for (const { label, sharedLabel } of matches) {
+        if (label.text !== choice.label.text || label.lang !== choice.label.lang) exact = false;
+        if (!shared || !sharedLabel || sharedLabel.text !== shared.text || sharedLabel.lang !== shared.lang)
+          compatible = false;
+      }
+    }
+    if (exact) return [choice];
+    return compatible && shared ? [{ id: choice.id, label: shared }] : [];
+  });
 }
 
 export function shelfStateIntent(entry: PersonalLibraryEntry, state: string): ShelfStateIntent | undefined {

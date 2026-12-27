@@ -5,7 +5,7 @@ import {
   sealSemanticRecordSourceSet,
 } from './record-source-set.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
-import { currentCommand, runCommand } from '../command/command.ts';
+import { principalCommandIdentity, currentCommand, runCommand, type CommandTransaction } from '../command/command.ts';
 import type { Pool } from 'pg';
 import type { CandidateAdoptionOptions } from './candidate-contract.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -53,16 +53,11 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: 'subject.adopt',
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       clock: options.clock,
     },
@@ -166,20 +161,6 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       await expandSlot(tx, options.subject, options.property, transactionId, slot, relation);
       const revision = subject.revision + 1;
       const selection = options.selection as Adoption['selection'];
-      if (options.context === GLOBAL_CONTEXT && !relation) {
-        const oldGlobalCount = state.expanded
-          ? state.adoption?.mode === 'replace'
-            ? state.adoption.selection.length
-            : 0
-          : state.compact.length;
-        const newGlobalCount = options.mode === 'replace' ? selection.length : 0;
-        const updated = await changeCurrentFacts.run(tx, {
-          route,
-          subject_id: options.subject,
-          delta: newGlobalCount - oldGlobalCount,
-        });
-        if (!updated) throw new EditorialConflictError();
-      }
       try {
         await appendEditorialRevision(tx, {
           subject: options.subject,
@@ -200,37 +181,15 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           revision,
           slot,
         );
-        if (options.context === GLOBAL_CONTEXT) {
-          const previous = state.expanded
-            ? state.adoption?.mode === 'replace'
-              ? state.adoption.selection
-              : []
-            : state.compact.map((candidate) => ({ candidate: candidate.candidate_id, rank: candidate.rank }));
-          const nextRanks = new Map(options.selection.map(({ candidate, rank }) => [candidate, rank]));
-          const removed = previous.filter((entry) => nextRanks.get(entry.candidate) !== entry.rank);
-          if (removed.length)
-            await recordPrivacyReduction(tx, {
-              partition: partitionOf(route),
-              transactionId,
-              time: currentCommand(tx).time,
-              cause: 'selection',
-              affected: removed.map((entry) => ({
-                kind: 'selection' as const,
-                route,
-                subject: options.subject,
-                slot,
-                candidate: entry.candidate,
-              })),
-              impacts: [
-                {
-                  kind: 'keys',
-                  route,
-                  subject: options.subject,
-                  keys: [{ kind: 'property', property: options.property }],
-                },
-              ],
-            });
-        }
+        if (options.context === GLOBAL_CONTEXT)
+          await recordGlobalSelection(tx, {
+            subject: options.subject,
+            property: options.property,
+            slot,
+            relation,
+            previous: state.adoption?.selection ?? [],
+            selection,
+          });
         for (const entry of selection) {
           const local = await currentAcceptance(tx, options.subject, entry.candidate, options.context);
           const effective =
@@ -352,4 +311,40 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
     ...command.value,
     component: { partition: command.partition, epoch: command.epoch, position: command.position },
   };
+}
+
+/** A compact Global slot already exposes its virtual replacement through resolveSlot. */
+export async function recordGlobalSelection(
+  tx: CommandTransaction,
+  input: {
+    subject: string;
+    property: string;
+    slot: string;
+    relation: boolean;
+    previous: Adoption['selection'];
+    selection: Adoption['selection'];
+  },
+) {
+  const { subject, property, slot, relation, previous, selection } = input;
+  const route = routeOf(subject)!;
+  if (!relation) {
+    const updated = await changeCurrentFacts.run(tx, {
+      route,
+      subject_id: subject,
+      delta: selection.length - previous.length,
+    });
+    if (!updated) throw new EditorialConflictError();
+  }
+  const nextRanks = new Map(selection.map(({ candidate, rank }) => [candidate, rank]));
+  const removed = previous.filter((entry) => nextRanks.get(entry.candidate) !== entry.rank);
+  if (!removed.length) return;
+  const { transactionId, time } = currentCommand(tx);
+  await recordPrivacyReduction(tx, {
+    partition: partitionOf(route),
+    transactionId,
+    time,
+    cause: 'selection',
+    affected: removed.map(({ candidate }) => ({ kind: 'selection' as const, route, subject, slot, candidate })),
+    impacts: [{ kind: 'keys', route, subject, keys: [{ kind: 'property', property }] }],
+  });
 }

@@ -1,19 +1,28 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
-import { fromPlainText } from '@rezics/document';
+import { revisedDesk } from './narrata-author-fixture';
+import { signalDesk, trialChapters } from './narrata-trial-fixture';
+import { manuscriptPreparations } from './studio-manuscript-preparation';
+import { fromPlainText, serializeDocument } from '@rezics/document';
+import { choiceBlock, compileChapter, decision, InvalidStoryBlock, start, storyMismatch } from '@rezics/narrata';
+import type { GamebookProblem } from '../../../studio/gamebook-release';
 import * as v from 'valibot';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
 import {
+  hostedBindLanguage,
   hostedDraftPointUpdate,
   hostedPublish,
+  hostedPublicationPointRequest,
   hostedRootAppend,
   sameHostedTarget,
   type HostedOutlineWindowPage,
   type HostedOwnerBook,
   type HostedOwnerBinding,
 } from '../../../studio/hosted-contract';
+import { sealedStageLocator } from '../../../studio/hosted-release-preparation-locator';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import {
   manuscriptInput,
@@ -25,6 +34,13 @@ import { createManuscriptNative } from '../../../studio/manuscript-native';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 export const author = { accountId: ownDraftStoryIds.accountId, authnEpoch: 7 };
+export const manuscriptPreview = {
+  visitor: 'Signed In',
+  accountId: author.accountId,
+  credentialMode: 'session',
+  // Source links need access to the exact versions held by this visit's fixture.
+  previewNewTabs: true,
+} as const;
 const binding: HostedOwnerBinding = {
   viewer: author,
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
@@ -62,20 +78,42 @@ type Scenario =
   | 'conflict'
   | 'first-save-changed'
   | 'many'
+  | 'trial'
+  | 'trial-opening'
+  | 'trial-review'
+  | 'trial-problems'
+  | 'translation'
+  | 'branching'
   | 'empty'
   | 'placed'
   | 'saved'
   | 'endings'
+  | 'serial'
   | 'release'
   | 'replaced'
+  | 'gamebook'
+  | 'repeated-entry'
   | 'correction'
   | 'published'
+  | 'opening-update'
+  | 'first-references'
+  | 'share-withdrawn'
   | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
-  const correction = scenario === 'correction' || scenario === 'replaced';
+  const review = scenario === 'trial-review';
+  const problems = scenario === 'trial-problems';
+  let interruptedQuay = problems;
+  const configuredOpening = scenario === 'trial-opening';
+  let openingRead: 'editor' | 'trial' | 'retry' = 'editor';
+  const bilingual = problems || configuredOpening || scenario === 'trial' || scenario === 'translation' || review;
+  const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn' || scenario === 'first-references';
+  let shared = false;
+  const released = scenario === 'release' || scenario === 'serial' || renamed;
+  const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
+  const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
   let advanceFirstSave = scenario === 'first-save-changed';
@@ -84,19 +122,37 @@ async function manuscriptResponses(scenario: Scenario) {
   const items: HostedOutlineWindowPage['items'] = [];
   const versions = new Map<string, ManuscriptView[]>();
 
-  async function save(documentId: string, input: ManuscriptInput, visibility: ManuscriptView['visibility'] = 'draft') {
+  async function save(documentId: string, input: ManuscriptInput, decision?: ManuscriptView['visibility']) {
     const revisionId = id(++sequence);
+    const history = versions.get(documentId) ?? [];
+    const visibility = decision ?? history[0]?.visibility ?? 'draft';
+    const { title, body, licence, subjectIds } = input;
+    const sha256 = await editionDocumentDigest(body);
+    const previous = decision ? undefined : history.find((view) => view.revisionId === history[0]?.publishedRevisionId);
     const view: ManuscriptView = {
-      ...input,
+      title,
+      body,
+      licence,
+      subjectIds,
       catalogueId,
       documentId,
       revisionId,
       headRevisionId: revisionId,
       authorId: author.accountId,
-      sha256: await editionDocumentDigest(input.body),
+      sha256,
       visibility,
+      ...(visibility === 'published'
+        ? {
+            publishedRevisionId: previous?.revisionId ?? revisionId,
+            openingChanged:
+              !!previous &&
+              (previous.title !== title ||
+                previous.sha256 !== sha256 ||
+                previous.licence !== licence ||
+                previous.subjectIds.join() !== subjectIds.join()),
+          }
+        : {}),
     };
-    const history = versions.get(documentId) ?? [];
     if (history.length >= 20) return missing();
     versions.set(documentId, [view, ...history]);
     return Response.json(target(view), { status: history.length ? 200 : 201 });
@@ -115,14 +171,15 @@ async function manuscriptResponses(scenario: Scenario) {
       await save(
         documentId,
         { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
-        (scenario === 'published' || scenario === 'release' || correction || scenario === 'endings') && documentId === catalogueId
+        (scenario === 'published' || released || configuredOpening || review || correction || scenario === 'endings') &&
+          documentId === catalogueId
           ? 'published'
           : 'draft',
       );
     }
   }
 
-  if (scenario === 'placed' || scenario === 'release' || correction || scenario === 'endings') {
+  if (scenario === 'placed' || released || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -132,6 +189,131 @@ async function manuscriptResponses(scenario: Scenario) {
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
     });
+  }
+
+  if (bilingual) {
+    function releaseRules(input: ManuscriptInput, value: number) {
+      compileChapter(input.body).choices[1]!.options[1]!.enabledIf = [
+        { key: 'whistles', op: 'ge', value: 0 },
+        { key: 'lamp', op: 'eq', value },
+      ];
+    }
+    for (const { document, occurrence, input: original } of trialChapters(id, problems)) {
+      const french = scenario === 'translation' && document === 73;
+      const input = french ? signalDesk(id, true) : original;
+      if (review && document === 73) releaseRules(input, 1);
+      await save(id(document), input);
+      items.push({
+        kind: 'chapter',
+        availability: 'available',
+        occurrenceId: id(occurrence),
+        parentId: null,
+        position: items.length,
+        title: input.title,
+        target: target(versions.get(id(document))![0]!),
+        selectedLanguage: french ? 'fr' : 'en',
+      });
+    }
+    const alternate = scenario === 'translation' ? revisedDesk(id) : signalDesk(id, true);
+    if (review) releaseRules(alternate, 2);
+    await save(id(80), alternate);
+  }
+
+  if (scenario === 'branching') {
+    const body = fromPlainText(chapter.text + '\nThe conductor held out a gloved hand. “Which bank?”', 'blocks');
+    const block = choiceBlock(
+      'crossing',
+      {
+        choicePointId: 'choice-point:' + '1'.repeat(32),
+        options: [
+          {
+            id: 'option:' + '2'.repeat(32),
+            label: 'Ask about the return ticket',
+            outcome: { kind: 'call', occurrenceId: id(903) },
+            effects: [{ key: 'tickets', op: 'add', value: 1 }],
+          },
+          {
+            id: 'option:' + '3'.repeat(32),
+            label: 'Board the ferry alone',
+            outcome: { kind: 'goto', occurrenceId: id(904) },
+            enabledIf: [{ key: 'tickets', op: 'ge', value: 1 }],
+            disabledReason: 'The conductor needs to see your ticket.',
+          },
+          { id: 'option:' + '4'.repeat(32), label: 'Stay on the pier', outcome: { kind: 'continue' } },
+        ],
+      },
+      'Ask about the return ticket / Board the ferry alone / Stay on the pier',
+    );
+    const ending = fromPlainText('The river took the shape of a road.', 'blocks');
+    await save(id(73), {
+      title: chapter.title,
+      body: { ...body, doc: { type: 'doc', content: [...body.doc.content!, block, ...ending.doc.content!] } },
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+    items.push({
+      kind: 'chapter',
+      availability: 'available',
+      occurrenceId: id(74),
+      parentId: null,
+      position: 0,
+      title: chapter.title,
+      target: target(versions.get(id(73))![0]!),
+    });
+    for (const [position, title] of ['East bank', 'West bank'].entries()) {
+      const part = id(800 + position);
+      items.push({
+        kind: 'part',
+        availability: 'available',
+        occurrenceId: part,
+        parentId: null,
+        position: position + 1,
+        title,
+        target: null,
+      });
+      const section = id(810 + position);
+      items.push({
+        kind: 'part',
+        availability: 'available',
+        occurrenceId: section,
+        parentId: part,
+        position: 0,
+        title: 'The winter service',
+        target: null,
+      });
+      for (let offset = 0; offset < 10; offset++) {
+        const number = position * 10 + offset;
+        const documentId = id(500 + offset);
+        const title = [
+          'First light',
+          'The empty booth',
+          'An hour on the water',
+          'At the landing',
+          'Second crossing',
+          'A lantern at dusk',
+          'An unsigned letter',
+          'The winter timetable',
+          'Returning',
+          'The last bell',
+        ][offset]!;
+        if (!versions.has(documentId))
+          await save(documentId, {
+            title,
+            body: fromPlainText(title + '. The river had gone quiet.', 'blocks'),
+            licence: 'LicenseRef-rezics-terms',
+            subjectIds: [],
+          });
+        items.push({
+          kind: 'chapter',
+          availability: 'available',
+          occurrenceId: id(900 + number),
+          parentId: section,
+          position: offset,
+          title,
+          target: target(versions.get(documentId)![0]!),
+        });
+      }
+    }
   }
 
   if (scenario === 'endings') {
@@ -193,29 +375,148 @@ async function manuscriptResponses(scenario: Scenario) {
     }
   }
 
+  let translation = bilingual ? versions.get(id(80))?.[0] : undefined;
+  const structures = new Map<string, { items: typeof items; translation: ManuscriptView | undefined }>();
+  const rememberStructure = () => structures.set(headRevisionId, { items: [...items], translation });
+  rememberStructure();
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
-  function release(selected: string[]) {
+  const entries = new Map<string, string>();
+  const alternate = scenario === 'translation' ? 'en' : 'fr';
+  const translationFor = (occurrenceId: string, revisionId = headRevisionId) =>
+    occurrenceId === id(74) ? structures.get(revisionId)?.translation : undefined;
+
+  // A writer can start with an empty Book and create new placements in the preview.
+  // Read the reviewed versions, including when a newer draft has the same title.
+  function inspectRelease(selected: string[], entry: string): Response | undefined {
+    const included = new Set(
+      items
+        .filter((row) => row.kind === 'chapter' && selected.includes(row.occurrenceId))
+        .map((row) => row.occurrenceId),
+    );
+    const reject = (gamebook: GamebookProblem) => Response.json({ gamebook }, { status: 400 });
+    if (!included.has(entry)) return reject({ reason: 'missing_entry', occurrenceId: entry });
+    for (const item of items) {
+      const { occurrenceId } = item;
+      if (item.kind !== 'chapter' || !included.has(occurrenceId)) continue;
+      if (item.availability !== 'available' || !('documentId' in item.target)) return missing();
+      const saved = versions.get(item.target.documentId)?.find((view) => sameHostedTarget(view, item.target));
+      if (!saved) return missing();
+      try {
+        const program = compileChapter(saved.body);
+        if (occurrenceId === entry) {
+          const opening = decision(program, start(entry));
+          if (opening.status !== 'choose')
+            return reject({
+              reason: 'empty_entry',
+              occurrenceId,
+              ...(opening.choice && { choicePointId: opening.choice.choicePointId }),
+            });
+        }
+        for (const choice of program.choices)
+          for (const option of choice.options) {
+            if ('occurrenceId' in option.outcome && !included.has(option.outcome.occurrenceId))
+              return reject({
+                reason: 'missing_destination',
+                occurrenceId,
+                destinationId: option.outcome.occurrenceId,
+                choicePointId: choice.choicePointId,
+                optionId: option.id,
+              });
+          }
+        const translated = translationFor(occurrenceId);
+        const mismatch = translated && storyMismatch(program, compileChapter(translated.body));
+        if (mismatch) return reject({ reason: 'translation_mismatch', occurrenceId, language: alternate, ...mismatch });
+      } catch (error) {
+        if (!(error instanceof InvalidStoryBlock)) throw error;
+        return reject({ reason: 'invalid_choice', occurrenceId, ...error.location });
+      }
+    }
+  }
+
+  function release(selected: string[], gamebookEntryId?: string) {
+    return freeze(
+      items.filter((item) => selected.includes(item.occurrenceId)),
+      gamebookEntryId,
+    );
+  }
+  function freeze(outline: HostedOutlineWindowPage['items'], gamebookEntryId?: string) {
     publicationId = id(++sequence);
+    if (gamebookEntryId) entries.set(publicationId, gamebookEntryId);
     releases.set(publicationId, {
       catalogueId,
       revisionId: publicationId,
       kind: 'publication',
       sourceRevisionId: headRevisionId,
-      items: items.filter((item) => selected.includes(item.occurrenceId)),
+      items: outline,
       nextCursor: null,
     });
     return Response.json({ catalogueId, revisionId: publicationId });
   }
-  if (scenario === 'release') release([id(74)]);
-  if (correction) {
-    const write = (document: number, title: string, text: string) =>
-      save(id(document), {
+  if (scenario === 'serial') {
+    const write = async (number: number, title: string, text: string) => {
+      const documentId = id(1000 + number);
+      await save(documentId, {
         title,
         body: fromPlainText(text, 'blocks'),
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
       });
+      items[number - 1] = {
+        kind: 'chapter',
+        availability: 'available',
+        occurrenceId: id(2000 + number),
+        parentId: null,
+        position: number - 1,
+        title,
+        target: target(versions.get(documentId)![0]!),
+      };
+    };
+    for (let day = 2; day <= 200; day++) {
+      await write(day, 'Crossing ' + day, 'Day ' + day + '. The lighthouse keeper waved from the east bank.');
+    }
+    freeze([...items]);
+    await write(42, 'Crossing 42', 'Day 42. The lighthouse keeper waved from the west bank.');
+    await write(201, 'The last crossing', 'On the two hundred and first day, Mara left the key under the bell.');
+    headRevisionId = id(++sequence);
+  } else if (released) release([id(74)]);
+  if (renamed) {
+    await save(catalogueId, {
+      title: 'The Last Ferry Home',
+      body: fromPlainText(
+        'The ferry stopped running in October. Every evening since, someone has lit the landing lamps.',
+        'blocks',
+      ),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: scenario === 'first-references' ? [id(31), id(32), id(33)] : [id(32)],
+    });
+  }
+  if (configuredOpening) release([id(74), id(77), id(79)], id(79));
+  if (correction) {
+    const write = (document: number, title: string, text: string, interactive = false) => {
+      const body = fromPlainText(text, 'blocks');
+      const choice = choiceBlock(
+        'tickets',
+        {
+          choicePointId: 'choice-point:' + '1'.repeat(32),
+          options: [
+            {
+              id: 'option:' + '2'.repeat(32),
+              label: 'Take the midnight boat',
+              outcome: { kind: 'goto', occurrenceId: id(77) },
+            },
+            { id: 'option:' + '3'.repeat(32), label: 'Leave the tickets for someone else', outcome: { kind: 'end' } },
+          ],
+        },
+        'Take the midnight boat or leave the tickets?',
+      );
+      return save(id(document), {
+        title,
+        body: interactive ? { ...body, doc: { ...body.doc, content: [...body.doc.content!, choice] } } : body,
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+    };
     const title = 'The other bank';
     await write(76, title, 'From the far bank, the lamps looked like a string of tiny moons.');
     items.push({
@@ -228,7 +529,7 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(76))![0]!),
     });
     release([id(74), id(77)]);
-    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.');
+    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.', gamebook);
     items[0] = {
       kind: 'chapter',
       availability: 'available',
@@ -239,9 +540,17 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(73))![0]!),
     };
     headRevisionId = id(++sequence);
+    if (scenario === 'repeated-entry') {
+      items.push({ ...items[0]!, occurrenceId: id(78), position: 2 });
+      release([id(74), id(77), id(78)], id(78));
+    }
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
+  rememberStructure();
+  let lostOpening: { key: string; receipt: ManuscriptReceipt } | undefined;
   let lostReceipt: { key: string; revisionId: string } | undefined;
+  const prepare = manuscriptPreparations(items, inspectRelease, () => id(++sequence));
+  let firstOwnerRead = true;
 
   function page(views: ManuscriptView[], nextCursor: string | null = null) {
     return Response.json({
@@ -260,6 +569,9 @@ async function manuscriptResponses(scenario: Scenario) {
       title: first.title,
       documentRevisionId: first.revisionId,
       visibility: first.visibility,
+      ...(first.publishedRevisionId
+        ? { publishedRevisionId: first.publishedRevisionId, openingChanged: first.openingChanged! }
+        : {}),
       headRevisionId,
       publicationId,
       createdAt: date,
@@ -273,33 +585,174 @@ async function manuscriptResponses(scenario: Scenario) {
       if (cursor === 'remaining') return page(rows.slice(20));
       return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
     }
+    if (
+      scenario === 'branching' &&
+      method === 'GET' &&
+      pathname === `${catalogue}/outline` &&
+      searchParams.get('kind') === 'structure' &&
+      searchParams.get('revisionId') === headRevisionId
+    ) {
+      const cursor = searchParams.get('cursor');
+      if (cursor && cursor !== 'west-bank') return missing();
+      return Response.json({
+        catalogueId,
+        revisionId: headRevisionId,
+        kind: 'structure',
+        sourceRevisionId: null,
+        items: cursor ? items.slice(20) : items.slice(0, 20),
+        nextCursor: cursor ? null : 'west-bank',
+      });
+    }
+    const resource = pathname.slice(catalogue.length + '/occurrences/'.length).split('/');
+    if (
+      method === 'GET' &&
+      pathname.startsWith(catalogue + '/occurrences/') &&
+      searchParams.get('kind') === 'structure'
+    ) {
+      const [occurrenceId, endpoint] = resource;
+      const revisionId = searchParams.get('revisionId') ?? headRevisionId;
+      const row = structures.get(revisionId)?.items.find((item) => item.occurrenceId === occurrenceId);
+      if (row?.availability !== 'available' || row.kind !== 'chapter' || !('documentId' in row.target))
+        return missing();
+      const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
+      const translations = translationFor(row.occurrenceId, revisionId);
+      const language = searchParams.get('language');
+      const occurrence =
+        translations && language === alternate
+          ? { ...row, target: target(translations), title: translations.title, selectedLanguage: alternate }
+          : row;
+      if (interruptedQuay && endpoint === 'body' && occurrenceId === id(77)) {
+        interruptedQuay = false;
+        return Response.json({}, { status: 503 });
+      }
+      if (endpoint === 'metadata') {
+        if (configuredOpening && openingRead === 'editor') openingRead = 'trial';
+        return Response.json({ ...revision, occurrence });
+      }
+      if (endpoint === 'languages')
+        return Response.json({
+          ...revision,
+          occurrenceId,
+          nextCursor: null,
+          items: [
+            ...(row.selectedLanguage
+              ? [{ language: row.selectedLanguage, title: row.title, target: row.target, isDefault: true }]
+              : []),
+            ...(translations
+              ? [{ language: alternate, title: translations.title, target: target(translations), isDefault: false }]
+              : []),
+          ],
+        });
+      const pin = occurrence.target;
+      if (
+        endpoint !== 'body' ||
+        !('documentId' in pin) ||
+        searchParams.get('targetDocumentId') !== pin.documentId ||
+        searchParams.get('targetRevisionId') !== pin.revisionId ||
+        searchParams.get('targetSha256') !== pin.sha256 ||
+        (language && occurrence.selectedLanguage !== language)
+      )
+        return missing();
+      const saved = versions.get(pin.documentId)?.find((view) => sameHostedTarget(view, pin));
+      if (!saved) return missing();
+      const bytes = new TextEncoder().encode(serializeDocument(saved.body));
+      return Response.json({
+        ...revision,
+        occurrence,
+        selectedLanguage: occurrence.selectedLanguage ?? null,
+        document: {
+          encoding: 'base64',
+          canonicalBytes: btoa(Array.from(bytes, (n) => String.fromCharCode(n)).join('')),
+          sha256: pin.sha256,
+          authorId: saved.authorId,
+          licence: saved.licence,
+        },
+      });
+    }
+    if (scenario === 'serial' && method === 'GET' && (pathname === documents || pathname === catalogue + '/outline')) {
+      const start = Number(searchParams.get('cursor'));
+      if (!Number.isSafeInteger(start) || start < 0 || start % 20) return missing();
+      const end = start + 20;
+      if (pathname === documents) {
+        const rows = [...versions.values()]
+          .map(([view]) => view!)
+          .filter((row) => row.documentId !== catalogueId)
+          .reverse();
+        return page(rows.slice(start, end), end < rows.length ? String(end) : null);
+      }
+      const revisionId = searchParams.get('revisionId');
+      const snapshot =
+        searchParams.get('kind') === 'structure' && revisionId === headRevisionId
+          ? { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null, items }
+          : releases.get(revisionId ?? '');
+      if (!snapshot || snapshot.kind !== searchParams.get('kind')) return missing();
+      return Response.json({
+        ...snapshot,
+        items: snapshot.items.slice(start, end),
+        nextCursor: end < snapshot.items.length ? String(end) : null,
+      });
+    }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)
       return Response.json({ ...binding, items: book ? [book] : [], nextCursor: null });
     if (method === 'POST' && pathname === manuscripts && !first)
       return save(catalogueId, v.parse(manuscriptInput, await request.json()));
     if (!book || !first) return missing();
-    if (method === 'GET' && pathname === `${inventory}/${catalogueId}`)
-      return Response.json({ ...binding, item: book });
+    if (method === 'GET' && pathname === `${inventory}/${catalogueId}`) {
+      const owner = { ...binding, item: book };
+      if (firstOwnerRead) {
+        // A fresh fixture has no stages from a previous visit to this synthetic Book.
+        firstOwnerRead = false;
+        const locator = sealedStageLocator(owner);
+        const previous = locator.read();
+        if (previous) locator.forget(previous);
+      }
+      return Response.json(owner);
+    }
+    const published = versions.get(catalogueId)?.find((row) => row.revisionId === first.publishedRevisionId);
+    if (method === 'GET' && pathname === `${catalogue}/opening`) {
+      if (!published) return missing();
+      const { title, body, licence, subjectIds } = published;
+      return Response.json({ ...target(published), title, body, licence, subjectIds });
+    }
     if (method === 'GET' && (pathname === catalogue || pathname === `${catalogue}/outline`)) {
       const selected = searchParams.get('revisionId');
       if (searchParams.get('kind') === 'publication') {
         const frozen = releases.get(selected ?? publicationId ?? '');
         if (!frozen) return missing();
+        if (openingRead === 'trial' && selected && pathname === catalogue) {
+          openingRead = 'retry';
+          return Response.json({}, { status: 503 });
+        }
         const { catalogueId, revisionId, kind, sourceRevisionId } = frozen;
-        return Response.json(pathname === catalogue ? { catalogueId, revisionId, kind, sourceRevisionId } : frozen);
+        if (pathname === catalogue && searchParams.get('includeTitle') === '1') {
+          if (!published || (scenario === 'share-withdrawn' && shared)) return missing();
+          shared = true;
+          return Response.json(
+            { catalogueId, revisionId, kind, sourceRevisionId, title: published.title },
+            { headers: { 'rezics-manuscript-opening': published.revisionId } },
+          );
+        }
+        return Response.json(
+          pathname === catalogue
+            ? { catalogueId, revisionId, kind, sourceRevisionId, gamebookEntryId: entries.get(revisionId) }
+            : frozen,
+        );
       }
       if (searchParams.get('kind') !== 'structure' || (selected && selected !== headRevisionId)) return missing();
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
     }
     if (
-      (scenario === 'release' || correction || scenario === 'endings') &&
       method === 'POST' &&
-      pathname === `${catalogue}:publish`
-    ) {
+      (pathname === `${catalogue}:prepareRelease` || pathname.startsWith(`${catalogue}/publicationPreparations/`))
+    )
+      return prepare(request, pathname.slice(catalogue.length), book);
+    const preflight = pathname === `${catalogue}:reviewGamebook`;
+    if (method === 'POST' && (preflight || pathname === `${catalogue}:publish`)) {
       const body = v.parse(hostedPublish, await request.json());
-      const key = headers.get('idempotency-key');
+      if (preflight && !body.gamebookEntryId) return Response.json({}, { status: 400 });
+      const key = preflight ? null : headers.get('idempotency-key');
       if (lostReceipt && key === lostReceipt.key)
         return Response.json({ catalogueId, revisionId: lostReceipt.revisionId });
       if (
@@ -309,8 +762,13 @@ async function manuscriptResponses(scenario: Scenario) {
         body.occurrenceIds.some((key) => !items.some((item) => item.occurrenceId === key))
       )
         return stale();
-      const result = release(body.occurrenceIds);
-      if (correction && key && !lostReceipt && publicationId) {
+      if (body.gamebookEntryId) {
+        const error = inspectRelease(body.occurrenceIds, body.gamebookEntryId);
+        if (error) return error;
+      }
+      if (preflight) return Response.json({ catalogueId, revisionId: headRevisionId });
+      const result = release(body.occurrenceIds, body.gamebookEntryId);
+      if (correction && scenario !== 'repeated-entry' && key && !lostReceipt && publicationId) {
         lostReceipt = { key, revisionId: publicationId };
         // Another device releases its selection before the first device recovers the receipt.
         if (scenario === 'replaced') release([id(74)]);
@@ -318,19 +776,67 @@ async function manuscriptResponses(scenario: Scenario) {
       }
       return result;
     }
+    if (method === 'POST' && bilingual && pathname === `${catalogue}/occurrences/${id(74)}:bindLanguage`) {
+      const body = v.parse(hostedBindLanguage, await request.json());
+      if (body.expectedRevisionId !== headRevisionId || body.language !== alternate || body.makeDefault) return stale();
+      const pinned = body.target;
+      if (pinned) {
+        if (!('documentId' in pinned)) return missing();
+        const saved = versions.get(pinned.documentId)?.find((view) => sameHostedTarget(view, pinned));
+        if (!saved) return missing();
+        translation = { ...saved, title: body.title };
+      } else translation = undefined;
+      headRevisionId = id(++sequence);
+      rememberStructure();
+      return Response.json({ catalogueId, revisionId: headRevisionId });
+    }
+    if (scenario === 'serial' && method === 'POST' && pathname === `${catalogue}:publishChapter`) {
+      const input = v.parse(hostedPublicationPointRequest, {
+        kind: 'publish',
+        catalogueId,
+        expectedViewer: author,
+        idempotencyKey: JSON.parse(headers.get('idempotency-key') ?? 'null'),
+        body: await request.json(),
+      });
+      const current = releases.get(publicationId ?? '');
+      const next = items[200];
+      if (
+        !current ||
+        !next ||
+        next.availability !== 'available' ||
+        next.kind !== 'chapter' ||
+        input.kind !== 'publish' ||
+        input.body.expectedPublicationId !== publicationId ||
+        input.body.expectedRevisionId !== headRevisionId ||
+        input.body.occurrenceId !== next.occurrenceId ||
+        !sameHostedTarget(input.body.target, next.target) ||
+        input.body.parentId ||
+        input.body.beforeOccurrenceId ||
+        input.body.selectedAncestors.length ||
+        current.items.some((item) => item.occurrenceId === next.occurrenceId)
+      )
+        return stale();
+      return freeze([...current.items, next]);
+    }
     if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
       const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());
       const index = items.findIndex((item) => item.occurrenceId === occurrenceId);
       const item = items[index];
       if (
         expectedRevisionId !== headRevisionId ||
-        !item || item.kind !== 'chapter' || item.availability !== 'available' ||
-        !target || !('documentId' in target) || !('documentId' in item.target) ||
+        !item ||
+        item.kind !== 'chapter' ||
+        item.availability !== 'available' ||
+        !target ||
+        !('documentId' in target) ||
+        !('documentId' in item.target) ||
         item.target.documentId !== target.documentId ||
         !versions.get(target.documentId)?.some((view) => sameHostedTarget(view, target))
-      ) return stale();
+      )
+        return stale();
       items[index] = { ...item, target, title };
       headRevisionId = id(++sequence);
+      rememberStructure();
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
@@ -357,6 +863,7 @@ async function manuscriptResponses(scenario: Scenario) {
         target: pinned,
       });
       headRevisionId = id(++sequence);
+      rememberStructure();
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (pathname === documents) {
@@ -374,12 +881,19 @@ async function manuscriptResponses(scenario: Scenario) {
       }
     }
     if (method === 'PUT' && pathname === `${manuscripts}/${catalogueId}/visibility`) {
+      const key = headers.get('idempotency-key');
+      if (lostOpening && lostOpening.key === key) return Response.json(lostOpening.receipt);
       if (headers.get('if-match') !== JSON.stringify(first.revisionId)) return stale();
       const { visibility } = v.parse(
         v.strictObject({ visibility: v.picklist(['draft', 'published']) }),
         await request.json(),
       );
-      return save(catalogueId, first, visibility);
+      const response = await save(catalogueId, first, visibility);
+      if (scenario === 'opening-update' && visibility === 'published' && response.ok && key && !lostOpening) {
+        lostOpening = { key, receipt: target(versions.get(catalogueId)![0]!) };
+        return Response.json({}, { status: 503 });
+      }
+      return response;
     }
     if (pathname.startsWith(documents + '/')) {
       const documentId = pathname.slice(documents.length + 1).split('/')[0]!;
@@ -397,7 +911,13 @@ async function manuscriptResponses(scenario: Scenario) {
         const view = history.find((version) => version.revisionId === selected);
         if (!view) return missing();
         return Response.json(
-          { ...view, headRevisionId: head.revisionId },
+          {
+            ...view,
+            headRevisionId: head.revisionId,
+            visibility: head.visibility,
+            publishedRevisionId: head.publishedRevisionId,
+            openingChanged: head.openingChanged,
+          },
           { headers: { etag: JSON.stringify(head.revisionId) } },
         );
       }
@@ -412,8 +932,7 @@ async function manuscriptResponses(scenario: Scenario) {
           });
           return stale();
         }
-        if (headers.get('if-match') !== JSON.stringify(head.revisionId) || head.visibility === 'published')
-          return stale();
+        if (headers.get('if-match') !== JSON.stringify(head.revisionId)) return stale();
         return save(documentId, v.parse(manuscriptInput, await request.json()));
       }
     }
@@ -424,10 +943,24 @@ async function manuscriptResponses(scenario: Scenario) {
 export function prepareManuscript(scenario: Scenario) {
   return () => {
     const respond = manuscriptResponses(scenario);
+    let unavailable = true;
     const previous = globalThis.fetch;
     const recorded = new Proxy(previous, {
       async apply(fetch, _receiver, [input, init]: [RequestInfo | URL, RequestInit?]) {
         const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+        if (url.origin === storyKernelOrigin && (scenario === 'first-references' || scenario === 'opening-update')) {
+          const subjectId = [id(31), id(32), id(33)].find((value) => url.pathname === '/v1/subjects/' + value);
+          if (subjectId) {
+            if (subjectId === id(33) && unavailable) {
+              unavailable = false;
+              return Response.json({}, { status: 503 });
+            }
+            const labels = { en: subjectId === id(33) ? 'The Landing Lamps' : opening.title };
+            return Response.json({
+              subject: { id: subjectId, type: 'schema:Book', labels, context: PAGE_GLOBAL_CONTEXT },
+            });
+          }
+        }
         if (
           url.origin === storyKernelOrigin &&
           [inventory, catalogue, manuscripts].some((prefix) => url.pathname.startsWith(prefix))

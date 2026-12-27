@@ -27,8 +27,8 @@ On return, read the current viewer and edge before accepting a new action. Keep 
 private lists, owner controls and withheld identities behind their existing checks.
 
 One click on Follow, including in More, submits the displayed starting audience. Keep the button
-whole. At named destinations show the audience in words inside that action. Always name Public
-before a public write. A visitor has no known preference and sees only Follow.
+whole. At named destinations use Follow privately or Follow publicly so the choice clearly describes
+the reader's follow. Always name the audience before a public write. A visitor has no known preference and sees only Follow.
 A missing or unresolved preference starts private.
 Focus or pointer down holds that choice so a late preference cannot change the action under the reader.
 
@@ -41,9 +41,9 @@ names the chosen one on the confirmation button. Selection alone makes no change
 discards the draft and returns to the opener. An uncertain retry shows the captured audience and
 resends the original command. Menu actions expose that retry beside the trigger.
 
-At a named destination Following opens management with an explicit Unfollow action even if
+At a named destination Following opens Manage follow with an explicit Unfollow action even if
 the audience read fails. Retain direct removal for unavailable identities and sealed retries. The same shortcuts and Follow visibility in a resource or
-row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/README.md#following-visibility)
+row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
 on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
 transaction ID and verifies the audience against the same episode, including after a lost response.
 Closing discards unsaved edits. A new-record preference never supplies a current audience.
@@ -51,14 +51,27 @@ An existing follow’s visibility panel outside Following links to its kind when
 and the editor has no unsaved change. An account attribution leads to People or Organizations.
 The link carries only the kind. Following reads its own current window on arrival.
 
+A saved Public choice allows [profile publication](../../../../../docs/library/visibility.md#profiles-and-publication).
+On opening that choice, check the follower's own Collections switch under Public activity independently
+of the follow read. Resolve the current handle by ID, then require the same active account and handle on
+the public profile. With Collections off, explain why this public choice stays hidden. With it on, offer
+View as a visitor for the follower's public Following records while there is no draft change. The visitor
+read still decides which targets appear. An unavailable switch leaves the conditional explanation in place
+without blocking an edit. No profile reads are needed for a new follow or a saved Private choice.
+
 Opening a review or post byline's Follow dialog resolves the active account's Subject and reads the
 signed-in viewer's edge. Check the current session, author ID and handle together. A concealed, deleted
 or self byline offers no action. Put the audience choices directly in this dialog. The shortcuts focus
 the selected choice. After creation show the same editor used by Following. An interrupted write retains
 its target and audience across dismissal. Retry sends only the original command.
 
-Use Manage visibility in Following to review or filter existing records. A hidden target can still be
-made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)
+Use Manage visibility in Following to review or filter existing records. When the owner record explicitly
+returns a null target, show the current audience and reference. Offer **Make private** only for a public
+follow with a current transaction, credential and permission. Confirm the one-way change here without
+looking up the target. Explain a private or read-only record in place. If the change leaves the Public
+filter, keep the same reference on the verified receipt beside the link to Private.
+
+A visitor gets the [public projection](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
 with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
 
 ## Finding and saving a follow
@@ -66,7 +79,7 @@ with the visitor's current access. Private lists, counts, feed selection and Rea
 On phones show the selected kind as one button beside the page order. Its popover contains the
 same destination links as the desktop row. A new kind always starts at its first page.
 
-The name finder uses the [header list preset](../../search/README.md#page-presets) when mounted and
+The name finder uses the [header list preset](../../search/header.md#page-presets) when mounted and
 a local field otherwise. Keep its query in this visit. Switching to global search starts with an empty
 field. Search and Sort this page use the displayed names on the current page. A Realm category includes
 its category name. The initial order comes from the native page. Name ordering uses the current locale
@@ -202,7 +215,7 @@ Only the target ID and current admission key survive the row replacement. Moving
 the reader, locale, kind or cursor, or losing admission cancels that handoff. A missing target or a reset
 cursor never transfers focus to another row. The inspection stays closed.
 
-The installed [`personalLibraryRoutes` declaration](../../../../../packages/client/src/kernel/library/personal-routes.d.ts)
+The [`personalLibraryRoutes` contract](../../../../../services/kernel/src/library/personal-routes.ts)
 carries optional `destination` and `actions` operands on FULL Realm rows. The browser preserves those exact generated
 values and does not reconstruct them from the follow reason or Realm UUID. Following exposes only supplied Realm
 membership actions whose exact Realm ID and supported `realm.join` or `realm.leave` operation remain current after the
@@ -227,7 +240,7 @@ growth and promoted-revision acceptance remain separate from illustrative source
 
 ## Admission and command custody
 
-The shared [Library visit contract](../../../../../docs/library-and-collections.md#destinations-and-actions) applies.
+The shared [Library visit contract](../../../../../docs/library/visits.md#destinations-and-actions) applies.
 A native signed-in `403` keeps the requested kind, cursor and locale as a private permission page; it replaces rows
 and inspection without supplying read or Follow authority. It remains distinct from empty, not-found, preparing,
 unsupported and dependency-unavailable results. Only an explicit current-owner refresh may replace that state.
@@ -266,7 +279,7 @@ target, direction, audience and key. Session preparation must still match that r
 
 A successful Unfollow leaves an in-place receipt for that visit. The removed row no longer counts,
 opens, offers Inspect or contributes to cross-Realm reading. If its destination was available, use
-Follow · Private to follow it again. This starts a fresh explicit follow with its own key. It does
+Follow privately to follow it again. This starts a fresh explicit follow with its own key. It does
 not recover membership, resume an implied source or inherit a public default. The server checks
 current target access again. A lost response keeps the same private command for retry.
 

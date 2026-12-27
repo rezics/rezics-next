@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ShareOpening } from './manuscript-opening-share';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ShellPathLink } from '../shell/path-link';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
@@ -7,9 +8,12 @@ import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
 import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
 import type { BookStructure } from './contract';
-import { hostedOpeningVisibility, sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
+import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
-import { ManuscriptEditor, ManuscriptEnded } from './manuscript-editor';
+import { readSourceHash } from './narrata-source-address';
+import { readHostedDraftLanguages } from './hosted-actions';
+import { useManuscriptSubjectReturn } from './manuscript-subject-return';
+import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
@@ -24,7 +28,13 @@ export function ManuscriptCreateBook(props: ManuscriptBinding) {
   return <ManuscriptWorkspace {...props} />;
 }
 
-type BookEntry = { initial?: 'drafts' | 'new' | undefined; bookHref?: string | undefined };
+type BookEntry = {
+  initial?: 'drafts' | 'new' | undefined;
+  bookHref?: string | undefined;
+  observation?: OpeningObservation | undefined;
+  onPlaced?: (owner: HostedOwnedBook) => void;
+  onOpening?: (observation: OpeningObservation) => void;
+};
 
 export function ManuscriptBookTools({ owner, ...props }: BookProps & BookEntry) {
   if (owner.item.threadId !== null) return null;
@@ -49,7 +59,9 @@ export function ManuscriptOutlineEditor({
 }) {
   const router = useRouter({ warn: false });
   const { catalogueId } = owner.item;
-  const selection = useMemo<ManuscriptSelection | null>(() => {
+  // Read the initial focus hint once. A fragment change must never replace an in-progress editor.
+  const [sourceJump] = useState(() => readSourceHash(router?.state.location.hash ?? '', occurrenceId));
+  const canonical = useMemo<ManuscriptSelection | null>(() => {
     if (
       owner.item.threadId !== null ||
       owner.item.headRevisionId !== revision ||
@@ -68,14 +80,66 @@ export function ManuscriptOutlineEditor({
       documentId: target.documentId,
       placement: {
         occurrenceId,
+        sourceJump,
         title: row.title,
+        language: row.defaultLanguage,
         target,
         revisionId: revision,
         chapterNumber: chapterNumbers(bookTocRows(structure)).get(occurrenceId),
       },
     };
-  }, [catalogueId, owner.item, structure, occurrenceId, revision]);
+  }, [catalogueId, owner.item, sourceJump, structure, occurrenceId, revision]);
+  const base = canonical?.kind === 'chapter' ? canonical.placement : undefined;
+  const language = base?.sourceJump?.language;
+  const translated = !!language && language !== base?.language;
+  const [resolved, setResolved] = useState<{
+    revision: string;
+    occurrenceId: string;
+    selection: ManuscriptSelection | null;
+  }>();
+  const locale = binding.locale;
+  useEffect(() => {
+    if (!translated || !language || !base || !current()) return;
+    const request = new AbortController();
+    const { signal } = request;
+    const data = {
+      catalogueId,
+      revisionId: revision,
+      occurrenceId,
+      expectedViewer: owner.viewer,
+      query: { language },
+      locale,
+    };
+    void readHostedDraftLanguages({ data, signal })
+      .catch(() => null)
+      .then((result) => {
+        if (signal.aborted || !current()) return;
+        const row = result?.ok && 'occurrence' in result.value ? result.value.occurrence : null;
+        const target = row?.target;
+        const selection: ManuscriptSelection | null =
+          row &&
+          row.selectedLanguage === language &&
+          target &&
+          'documentId' in target &&
+          target.catalogueId === catalogueId
+            ? {
+                kind: 'chapter',
+                catalogueId,
+                documentId: target.documentId,
+                placement: { ...base, language, title: row.title, target, translation: true },
+              }
+            : null;
+        setResolved({ revision, occurrenceId, selection });
+      });
+    return () => request.abort();
+  }, [base, catalogueId, current, language, locale, occurrenceId, owner.viewer, revision, translated]);
+  const selection = !translated
+    ? canonical
+    : resolved?.revision === revision && resolved.occurrenceId === occurrenceId
+      ? resolved.selection
+      : undefined;
   if (!current()) return <ManuscriptEnded locale={binding.locale} />;
+  if (selection === undefined) return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
   if (!selection)
     return (
       <div className="studio-stack" role="alert">
@@ -93,6 +157,7 @@ export function ManuscriptOutlineEditor({
       bookHref={bookHref}
       point={{
         selection,
+        structure,
         current,
         back: () => {
           if (!router) window.location.assign(bookHref);
@@ -136,6 +201,7 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
             placement: {
               occurrenceId: chapter.item.occurrenceId,
               title: chapter.item.title,
+              language: chapter.item.selectedLanguage,
               revisionId: chapter.revisionId,
               target,
             },
@@ -173,10 +239,16 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
   );
 }
 
-type WorkspaceProps = ManuscriptBinding & BookEntry & {
-  owner?: HostedOwnedBook;
-  point?: { selection: ManuscriptSelection; current: () => boolean; back: (refresh: boolean) => void };
-};
+type WorkspaceProps = ManuscriptBinding &
+  BookEntry & {
+    owner?: HostedOwnedBook;
+    point?: {
+      selection: ManuscriptSelection;
+      structure?: BookStructure | null;
+      current: () => boolean;
+      back: (refresh: boolean) => void;
+    };
+  };
 
 function ManuscriptWorkspace(props: WorkspaceProps) {
   const { owner, viewer, source, locale, point } = props;
@@ -196,11 +268,21 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
 }
 
 /** Only open a private chapter list or a document when the author chooses that task. */
-function ManuscriptTools({ owner, point, initial, bookHref, ...props }: WorkspaceProps) {
+function ManuscriptTools({
+  owner,
+  point,
+  initial,
+  bookHref,
+  observation,
+  onOpening,
+  onPlaced,
+  ...props
+}: WorkspaceProps) {
   const [binding] = useState<ManuscriptBinding>(props);
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
   const [current] = useState(() => manuscriptReaderCurrent(binding));
+  const creation = useManuscriptSubjectReturn(binding.viewer.accountId, current);
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
   const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
@@ -209,6 +291,13 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
   );
   const start = useRef<HTMLButtonElement>(null);
   const opening = useRef<HTMLButtonElement>(null);
+  // Closing an opening editor leaves independent chapter selections mounted.
+  const summary =
+    observation && observation.owner === owner
+      ? observation.summary
+      : owner?.item.threadId === null
+        ? owner.item
+        : null;
   const returning = useRef<ManuscriptSelection['kind'] | null>(null);
   const alive = useSyncExternalStore(source.subscribe, current, current);
   useLayoutEffect(() => {
@@ -229,9 +318,19 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
           binding={binding}
           owner={owner}
           selection={active}
+          structure={point?.structure}
+          creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}
           current={point?.current ?? current}
+          onOpening={onOpening}
+          onPlaced={onPlaced}
+          offerChapterReview={
+            owner?.item.threadId === null &&
+            owner.item.publicationId !== null &&
+            summary?.visibility === 'published' &&
+            summary.publishedRevisionId === owner.item.publishedRevisionId
+          }
           onBack={
             point?.back ??
             ((refresh: boolean, revisionId?: string, documentId?: string) => {
@@ -250,15 +349,18 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
       ) : owner ? (
         <>
           <div className="studio-section-heading">
-            <h1>{owner.item.title?.trim() || m.own_drafts_no_title({}, options)}</h1>
+            <h1>{summary?.title.trim() || copy.opening}</h1>
             {initial ? (
               <WorkspaceSectionButton label={m.studio_title()} current={copy.chapters} compact />
+            ) : !summary ? (
+              <span>{m.studio_document_stale({}, options)}</span>
             ) : (
               <span>
                 {copy.opening} ·{' '}
-                {hostedOpeningVisibility(owner.item) === 'published'
+                {summary.visibility === 'published'
                   ? m.studio_books_published({}, options)
                   : m.studio_books_draft({}, options)}
+                {summary.openingChanged ? ' · ' + copy.pendingOpening : null}
               </span>
             )}
           </div>
@@ -298,6 +400,15 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
                 >
                   {copy.opening}
                 </Button>
+                {summary?.visibility === 'published' && summary.publishedRevisionId ? (
+                  <ShareOpening
+                    catalogueId={owner.item.catalogueId}
+                    openingRevisionId={summary.publishedRevisionId}
+                    hasRelease={owner.item.publicationId !== null}
+                    current={current}
+                    locale={locale}
+                  />
+                ) : null}
               </>
             ) : null}
           </div>

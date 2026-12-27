@@ -38,7 +38,8 @@ test('a cross-home merge commits its original, revision and outbox together once
         partition: homeOf(source),
         deadline: deadline(),
         authorization: await f.authorization('subject:merge'),
-        basis: { actorAccountId: f.editor.accountId, clientId: f.editor.clientId, requestedBy: f.editor.requestedBy },
+        principal: { kind: 'account', id: f.editor.accountId },
+        basis: { clientId: f.editor.clientId, requestedBy: f.editor.requestedBy },
       },
       async (tx, { transactionId }) => {
         const merged = await mergeSubjectsInCommand(tx, transactionId, { survivor: root, redirected: source, release });

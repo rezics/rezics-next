@@ -66,7 +66,6 @@ export function atlasRoutes(app: ReturnType<typeof createApp>, config: Config) {
           410: problemSchema('command_result_erased'),
           413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),
-          429: problemSchema('rate_limited'),
         },
         detail: {
           ...detail,
@@ -74,6 +73,7 @@ export function atlasRoutes(app: ReturnType<typeof createApp>, config: Config) {
           'x-body-limit': 320 * 1024,
           'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
           'x-action': 'atlas:write',
+          'x-required-actions': ['atlas:write', 'atlas:read'],
           'x-authority-anchor': 'own-account',
           'x-authority-resource-types': ['access.account'],
           security: [{ bearerAuth: [] }],

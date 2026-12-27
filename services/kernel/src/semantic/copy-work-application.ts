@@ -17,7 +17,7 @@ import type {
   CopyWorkListPresentationOptions,
   CopyWorkListPresentationDependencies,
 } from './copy-work-reader-port.ts';
-import type { IdentityMapping } from './identity-epoch-contract.ts';
+import type { IdentityMapping } from './identity-adapters/identity-epoch-contract.ts';
 
 type SourcePlan = { original: string; terminal: string; home: number };
 const withheld: CopyWorkDisclosureState = { state: 'withheld' };

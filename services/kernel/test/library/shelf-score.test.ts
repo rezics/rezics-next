@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Value } from 'typebox/value';
 import { createShelfPageReader } from '../../src/library/shelf-reader-page.ts';
@@ -29,9 +30,9 @@ const install = async (accountId = owner) =>
   ).rows[0]!;
 async function entry(accountId: string, id: string, index: number) {
   await db.admin.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,
     activity_at,transaction_id,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-    VALUES($1,$2,$3,$4,1,now(),now(),now(),$2,$5,$3,$6,1,0)`,
+    VALUES(${storedProfilePinSql},$1,$2,$3,$4,1,now(),now(),now(),$2,$5,$3,$6,1,0)`,
     [route, accountId, id, index % 2 ? 'completed' : 'planned', types[index % 2], partitionOf(0x7b20)],
   );
 }

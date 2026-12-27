@@ -1,4 +1,6 @@
-import { openLibraryMenu, phoneLibrary } from '../navigation';
+import { currentList } from '../current-list';
+import { chooseSelectValue } from '../../support/select-option';
+import { chooseShelfView, openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { userEvent, within, waitFor } from 'storybook/test';
@@ -17,7 +19,7 @@ import {
 import { pickText } from '@rezics/composition';
 import { displayTypeLabel, type Release } from '../../../subject/definitions';
 import definitions from '../../../kernel/recorded/definitions-release.json';
-import { libraryStateLabel } from '../../../library/profiles';
+import { libraryAnyStateLabel, libraryStateLabel } from '../../../library/profiles';
 import {
   chapterReaderId,
   prepareLibraryChapter,
@@ -41,7 +43,6 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const stateFilterEntry = entries.libraryEntries.find((entry) => entry.state === 'planned')!;
 
 function filteredEntriesPath(title: string): string {
   const row = entries.libraryEntries.find(
@@ -175,12 +176,7 @@ export const StateFilterCleared: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const canvas = within(context.canvasElement);
-    const status = libraryStateLabel(
-      definitions.release as unknown as Release,
-      stateFilterEntry.subject.type,
-      stateFilterEntry.state,
-      getLocale(),
-    )!.text;
+    const status = libraryAnyStateLabel(definitions.release as unknown as Release, 'planned', getLocale())!.text;
     await canvas.findByRole('heading', { name: m.library_tracked_entries_state({ status }) });
     const clear = await canvas.findByRole('link', { name: m.library_clear_state() });
     await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
@@ -189,8 +185,10 @@ export const StateFilterCleared: Story = {
     await waitFor(() => expect(mountedShelfRows(context.canvasElement)).toHaveLength(3));
     await expect(await canvas.findByRole('heading', { name: m.library_tracked_entries() })).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.library_clear_state() })).toBeNull();
-    const layout = within(await canvas.findByRole('group', { name: m.library_layout() }));
-    await expect(layout.getByRole('button', { name: m.library_layout_list() })).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
+      'data-shelf-view',
+      'list',
+    );
   },
 };
 
@@ -283,6 +281,47 @@ export const SelectedLoadedPage: Story = {
   },
 };
 
+const shelf = currentList('personal-library-current');
+
+export const SelectionRefused: Story = {
+  ...SelectedLoadedPage,
+  tags: ['!dev', 'interaction'],
+  name: 'Interaction · deny a new read while the loaded page is selected',
+  beforeEach: () => {
+    memberShelf('populated');
+    return () => setLibraryEntriesStoryMode('recorded');
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-entries']}
+      prepareFixture={prepareLibraryChapter}
+      accountId={chapterReaderId}
+      onReady={shelf.onReady}
+    />
+  ),
+  play: async (context) => {
+    await SelectedLoadedPage.play!(context);
+    const { canvas, canvasElement } = context;
+    const selection = canvas.getByRole('region', { name: m.library_selection_heading() });
+    const list = canvasElement.querySelector('[data-personal-library-shelf-focus]')!;
+    await expect(list).toHaveTextContent(
+      displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text,
+    );
+    setLibraryMemberStoryState('denied');
+    await shelf.reread();
+    await expect(await canvas.findByText(m.library_sort_denied())).toBeVisible();
+    await expect(selection).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('region', { name: m.library_selection_heading() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_selection_clear() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_selection_start() })).toBeNull();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(0);
+    const chapters = canvas.getByRole('region', { name: m.library_hosted_title() });
+    await expect(await within(chapters).findByRole('link')).toHaveAttribute('hreflang', 'fr');
+  },
+};
+
 export const ChosenColumns: Story = {
   name: 'Owner, chosen table columns',
   render: () => (
@@ -293,7 +332,10 @@ export const ChosenColumns: Story = {
     const canvas = within(context.canvasElement);
     const title = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
     await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
+      'data-shelf-view',
+      'table',
+    );
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.library_entry_actions({ title }) })).toBeEnabled();
@@ -320,7 +362,7 @@ export const SelectedLabelChoice: Story = {
     await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
     const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
     await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
-    await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
+    await userEvent.click(await dialog.findByRole('radio', { name: 'Reading list' }));
     await userEvent.click(dialog.getByRole('button', { name: m.library_selection_review() }));
     await expect(await dialog.findByRole('button', { name: m.library_selected_labels_apply() })).toBeEnabled();
   },
@@ -537,6 +579,9 @@ export const StateSelector: Story = {
     await expect(menu.querySelectorAll('a')).toHaveLength(6);
     await expect(menu.querySelector('[aria-current="page"]')).toHaveTextContent(m.library_state_all());
     const planned = menu.querySelector<HTMLAnchorElement>('a[href*="state=planned"]')!;
+    await expect(planned).toHaveTextContent(
+      libraryStateLabel(definitions.release as unknown as Release, 'schema:Movie', 'planned', getLocale())!.text,
+    );
     await expect(planned).toHaveAttribute(
       'href',
       `/${getLocale()}/library?type=schema%3AMovie&state=planned&orderBy=createdAt&direction=asc&layout=list&size=l`,
@@ -621,7 +666,7 @@ export const MemberLargePaging: Story = {
     const canvas = within(canvasElement);
     const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
     await waitFor(() => expect(jump).toBeEnabled());
-    await userEvent.selectOptions(jump, '20');
+    await chooseSelectValue(jump, '20');
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(373) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
@@ -679,17 +724,40 @@ export const MemberExtended: Story = {
 };
 
 export const MemberTitlePages: Story = {
-  name: 'Owner, browsing by title',
+  name: 'Owner, title fragment across pages',
   beforeEach: () => memberShelf('large'),
   render: () => (
     <PageStory
       visitor="Signed In"
       accountId={chapterReaderId}
       credentialMode="session"
-      path="/library?layout=grid&orderBy=title&direction=asc&titlePrefix=Atlas"
+      path="/library?layout=grid&orderBy=title&direction=asc&titleContains=Water"
     />
   ),
 };
+export const MemberTitleMatching: Story = {
+  ...MemberTitlePages,
+  name: 'Owner, change how a shelf title matches',
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const searchName = (mode: string) => m.library_title_scope() + ' · ' + mode;
+    const field = await canvas.findByRole('searchbox', { name: searchName(m.library_title_contains()) });
+    await userEvent.click(field);
+    const mode = await canvas.findByRole('combobox', { name: m.library_title_mode() });
+    // The mode popup lives outside the header form. Choosing a row must keep the draft open.
+    await chooseSelectValue(mode, 'titlePrefix');
+    await expect(field).toHaveValue('Water');
+    await expect(field).toHaveAccessibleName(searchName(m.library_title_prefix()));
+    await userEvent.click(mode);
+    await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.library_title_prefix() });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(mode).toHaveFocus());
+    await userEvent.click(canvas.getByRole('heading', { name: m.library_tracked_entries() }));
+    await waitFor(() => expect(canvas.queryByRole('combobox', { name: m.library_title_mode() })).toBeNull());
+  },
+};
+
 export const MemberFiltered: Story = {
   name: 'Owner, status and type selected',
   beforeEach: () => memberShelf('populated'),
@@ -706,7 +774,17 @@ export const MemberFiltered: Story = {
 export const MemberSelected: Story = {
   name: 'Owner, selected page across layouts',
   parameters: {
-    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'library_operation.preview',
+      'library_operation.confirm',
+      'library_entry.put',
+      'library_entry_annotation_correction.create',
+      'library_entry_annotation_correction.confirm_item',
+      'library_entry_annotation_correction.read',
+      'library_entry_annotation_correction.cancel',
+    ],
   },
   beforeEach: () => memberShelf('populated'),
   render: () => (
@@ -720,17 +798,15 @@ export const MemberSelected: Story = {
     launcher.focus();
     await userEvent.keyboard('{Enter}');
     await expect(launcher).toHaveFocus();
+    await expect(launcher).toHaveAccessibleName(m.library_selection_page_selected());
+    await expect(launcher).toHaveAttribute('aria-disabled', 'true');
     const selection = () => canvas.getByRole('region', { name: m.library_selection_heading() });
     await expect(
       within(await canvas.findByRole('region', { name: m.library_selection_heading() })).getByText(
         m.library_selection_count({ count: 8 }),
       ),
     ).toBeVisible();
-    const grid = within(canvas.getByRole('group', { name: m.library_layout() })).getByRole('button', {
-      name: m.library_layout_grid(),
-    });
-    await userEvent.click(grid);
-    await waitFor(() => expect(grid).toHaveAttribute('aria-pressed', 'true'));
+    await chooseShelfView(canvasElement, m.library_layout_grid());
     await expect(within(selection()).getByText(m.library_selection_count({ count: 8 }))).toBeVisible();
     await expect(await canvas.findByRole('checkbox', { name: 'Kokoro' })).toBeChecked();
     const review = within(selection()).getByRole('button', { name: m.library_selection_review() });
@@ -739,6 +815,32 @@ export const MemberSelected: Story = {
     await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(review).toHaveFocus());
+  },
+};
+
+export const SelectedOnTwoShelfPages: Story = {
+  name: 'Owner, review status on the current shelf page',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('large'),
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=list" />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: shelfVolumeTitle(1) }));
+    const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
+    await waitFor(() => expect(jump).toBeEnabled());
+    await chooseSelectValue(jump, '20');
+    await userEvent.click(await canvas.findByRole('checkbox', { name: shelfVolumeTitle(373) }));
+    const tray = await canvas.findByRole('region', { name: m.library_selection_heading() });
+    await expect(tray).toHaveTextContent(m.library_selection_page_count({ total: 2, here: 1 }));
+    await userEvent.click(within(tray).getByRole('button', { name: m.library_selection_review_page() }));
+    const dialog = await within(document.body).findByRole('dialog', { name: m.library_selection_review() });
+    await expect(dialog.querySelectorAll('[data-selection-review-entry]')).toHaveLength(1);
+    await expect(dialog).toHaveTextContent(shelfVolumeTitle(373));
+    await expect(dialog).toHaveTextContent(m.library_selection_page_count({ total: 2, here: 1 }));
+    await expect(within(dialog).getByRole('combobox', { name: m.library_selection_state_single() })).toBeEnabled();
   },
 };
 
@@ -762,7 +864,7 @@ export const RestartTitleLookup: Story = {
   render: () => (
     <PageStory
       visitor="Signed In"
-      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titlePrefix=the&cursor=expired&layout=list"
+      path="/library?state=completed&type=schema%3ABook&orderBy=title&direction=desc&titleContains=Prince&cursor=expired&layout=list"
     />
   ),
 };
@@ -794,4 +896,8 @@ export const ReadingShelf: Story = {
       prepareFixture={prepareReadingShelf}
     />
   ),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('link', { name: /After the Last Tram/ });
+    await canvas.findByRole('link', { name: 'Kokoro' });
+  },
 };

@@ -56,7 +56,7 @@ export async function chargeTransportAttempt(
 }
 
 /** Better Auth owns enablement (production), path resolution, policy selection
- * and admission. Its locked 1.7.12 API calls consume once before plugin hooks.
+ * and admission. Its storage API calls consume once before plugin hooks.
  * Keep native rolling-window semantics; do not use get/set or a request sweep.
  */
 export function nativeAttemptOptions(database: Pool, issuer: string, secret: string) {

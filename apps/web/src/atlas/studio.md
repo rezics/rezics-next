@@ -16,24 +16,32 @@ the map or remove the sheet.
 2. Use **Sheet settings** to move a sheet up or down. The first sheet must be at the top level. A parent
    gives a reader a way back, and a floor label distinguishes levels. Add a second sheet and
    select a marker on the map or in the list to create a link. A return link is a separate choice.
-3. Use the same location ID on two markers to combine visits and private notes for that location
-   in a reader’s playthrough. Without an ID, each marker has independent progress. Reordering
-   sheets or editing titles preserves the identities.
+3. To share visits and private notes, choose a second sheet and visible marker and link them.
+   If the second marker already shares progress, the selected marker joins its group. Otherwise the
+   second marker joins the selected group or the pair starts a new one. Disconnecting a marker restores
+   its independent progress. Other links, dates and spoiler rules stay intact. Reordering sheets or
+   editing titles preserves these associations.
 4. Choose a sheet or a marker and add an event. Use a whole date or clear the field for an unknown
    date. A display period can narrow an undated event to the known era. Link a Subject or write a note.
    Moving an event to another sheet clears the old marker. Date ranges include both
    endpoints. A blank range spans the calendar. A child sheet also inherits the dates and branch
    of its ancestors. Select a story branch for a specific route.
    Renaming a branch updates every reference. Clear its uses before deleting it.
-5. Set spoiler preferences separately for a sheet, marker or event. A chapter number and a
-   Narrata choice key can guide reveals when the story supplies that context. Readers can reveal
-   items themselves. The spoiler checkbox always requires an explicit reveal. A source map’s
-   own spoiler layers remain separate. Keep sensitive details out of independently authored text.
+5. Set spoiler preferences separately for a sheet, marker or event. Under **Story choice**,
+   choose a Book, a numbered chapter and a [reader option](../studio/book-structure.md#remember-a-decision).
+   For example, link the quay marker to “Lend him the lamp”. Only that placement counts by
+   default. Select **Any placement of this option** to count the same decision wherever the
+   chapter appears. **Remove link** clears the condition. The picker reads the wording while you
+   have access to the draft. The atlas stores the reference, so translating the option keeps the link.
+
+A chapter number can also guide reveals. Readers can reveal items themselves. The spoiler checkbox
+always requires an explicit reveal. A source map’s own spoiler layers stay separate. Keep sensitive
+details out of independently authored text.
 
 ## Sources, saving and return
 
 A sheet references one exact Post revision and map occurrence. The picker loads one selected
-Post at a time. The editor loads the active sheet and edits one event at a time. Only admitted
+Post at a time. The editor loads the active sheet and edits one event at a time. Sharing progress also reads the chosen destination drawing while the selector is open. Only admitted
 drawings and visible markers supply source labels, images and Subject lookups. Losing access
 hides the map. Retry, replace the map or remove the sheet without changing the source Post.
 

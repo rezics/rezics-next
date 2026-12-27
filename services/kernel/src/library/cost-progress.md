@@ -1,0 +1,245 @@
+# Reading, progress and diary costs
+
+[Library](README.md) · [Cost index](README.md#cost)
+
+Price the private session independently of its hosted reader, current presentation and optional public log.
+
+## Private hosted reading and checkpoint pagination
+
+- Operation and touches: `hosted_reading.get`, `.metadata` and `.list` admit the owner and current home in
+  two transactions, around the independent Content read. Each visit takes a shared row lock on the account
+  and returns only kind, state, fence and minimum authentication epoch. Each reads the active partition.
+  The first transaction selects the exact address or page. The second verifies the original home epoch and
+  the revisions of the displayed addresses in one statement, including a point miss. No home lock spans
+  Content. A fenced account, moved home or newer checkpoint cannot authorize the earlier result.
+- Bound: for a page of `k <= 20`, use the account prefix of `hosted_reading_activity_idx` and at most
+  `k + 1` candidates per range. The initial page starts at the newest mutation. A continuation seeks
+  equal sequence with greater Subject ID and strictly older sequences independently. Merge by **numeric**
+  activity sequence descending and Subject ID ascending before encoding sequence as text. The home portion
+  has constant statements, `O(k + 1)` rows and `O((k + 1) L(N))` shared blocks including the final point
+  probes. A single checkpoint uses constant rows and `O(L(N))` blocks. Charge up to `k` separate Content
+  metadata reads (at most four concurrently) or one exact resume separately, with their own current disclosure.
+- Growth check: [owner admission and page selectors](../../test/library/growth-hosted-reading.test.ts)
+  grow unrelated accounts and checkpoints independently. They cover empty, first, deep, tied and exhausted
+  positions. [Mounted list](../../test/library/hosted-reading-list.test.ts) and
+  [point currentness](../../test/library/hosted-reading-point-currentness.test.ts) cover cursor binding,
+  concurrent changes, and withheld Content. The selector bounds exclude Content hydration.
+
+## Session start
+
+- Touches: Per-attempt trusted preparation calls `readLibraryProfileSource` for the original and optional version
+  subject at native T, releasing each source/Global connection before owner checkout. It charges account admission,
+  subject resolution, native Access, anchored source/partition reads, primary type and active immutable release
+  lookup. Owner authorization and exact receipt lookup precede fresh capability validation. The body ensures the
+  exact owner/subject `progress_head`, inserts one pinned session, touches that head and raises an existing entry's
+  activity. Entry absence does not create an entry. The event subject is the account id.
+- Bound: Body `S` 4, `R` `O(1)`, `B` `O(L(N))`, plus preparation, authorization and the envelope. Session insertion
+  and a changed entry each pay their own `fact_source_head` trigger upsert (one fixed owner point per changed row).
+  All helper and nested trigger statements are charged; there is no owner/history walk or free metadata work.
+- Growth check: `test/library/session-shelf-activity.test.ts` measures the actual prepared start/record/complete/
+  start/abandon journey with `checkGrowth`, explicit `rule: series`, at 64/512/4096 unrelated same-owner sessions,
+  heads and history rows. The capture includes Core, Access, source/profile, helpers and nested trigger SQL.
+
+## Session record
+
+The exclusive `{revision, clear: true}` record intent clears amount, locator, position and sparse units in the
+existing owner-authorized, locked CAS transaction, appending `{clear:true}` to history. It retains the session,
+pin, captured total, lifecycle dates/state and other personal facts; it needs no current profile or source.
+Clearing a finished session preserves its lifecycle. Sparse clearing deletes only this exact session's keys,
+bounded by the native 20000-key cap, with no history scan; this adds one indexed DELETE to the record body.
+
+- Touches: Trusted preparation reads one owned session/pin in an owner snapshot, releases it, resolves the original
+  immutable release and observes current subject/profile admission at the attempt's T. The body point-reads the
+  immutable subject, ensures its head before the typed `(route, session_id)` `FOR UPDATE`, then rereads/CASes the
+  session. It validates only incoming values against both original meaning and current admission. Stored total,
+  start, units and history are never reinterpreted or repinned. Optional unit remove/add statements each name at most 100 exact keys combined. Every accepted intent,
+  including equal scalar/sparse no-net values, increments revision and appends one exact change row. Head/entry
+  activity follows the successful write/history in the same transaction. Errors roll it all back; replay skips it.
+- Bound: Scalar/cursor body `S` 8, `R` `O(1)`, `B` `O(L(N))`, plus preparation, authorization, envelope and one
+  `fact_source_head` upsert per changed session/entry. Unit writes add at most two statements, `R` `O(u)` and
+  `B` `O(u L(N))` for `u <= 100`. Neither sparse cardinality nor history is scanned. The 20000-key cap remains.
+- Growth check: the native journey above measures all actual statements at 64/512/4096 background rows, with
+  constant rows/statements and logarithmic indexed blocks.
+
+## Independent scalar measures
+
+`POST /v1/progressSessions` retains its existing `mode`, `unit` and optional `total` primary fields and accepts up to
+seven `additionalMeasures` only for `scalar_amount`. Each extra unit is admitted by the same subject's current
+released profile, pinned with the session's accepting release/type, and checked for native structure `none` and
+identity `none`. No unit conversion or alternate profile store is involved.
+
+`GET /v1/progressSessions/:sessionId` projects the primary value and, for multi-measure sessions, a `measures` array
+with separate `unit`, nullable decimal-string `amount` and `total` fields. The row's bounded `additional_measures`
+JSON array is limited to seven entries; the primary continues to use the existing scalar columns. `presentation=FULL`
+uses the accepted release for each label and current profile for each recording hint. It retains unknown/unavailable
+meaning when required release evidence cannot be read.
+
+The existing `:record` operation accepts `{revision,measureId,amount}` for an addressed unit. The same parent row CAS
+serializes all measure edits; every accepted write appends one change intent and replays through the original command
+receipt. `{revision,measureId,clear:true}` clears only that amount and retains its total and sibling values. The
+existing `{revision,clear:true}` clears every recorded value and retains all totals and lifecycle facts. Unknown
+measure IDs are invalid input; unsupported active profile meanings return `unsupported_library_profile`; stale parent
+revisions return `conflict`.
+
+Because every measure remains on its existing private session row, owner authorization, keyset pages, source-fence
+triggers and terminal deletion remain on the current session path. The eight-value cap
+bounds each returned projection. `test/library/progress-http.test.ts` covers create/read, independent correction,
+clear, private isolation, stale revision and replay. No separate measure-store growth result is claimed.
+
+## Independent scalar measure composition
+
+Independent scalar measures retain their existing producer in `sessions.ts`, with exact historical presentation in
+`progress-presentation.ts`. [Measure correction and recovery](../../../../docs/library/progress-measures.md)
+owns the composed journey and inclusive source cost. `list-import-progress-adoption.ts` sequences selected measures
+on the returned shared revision; last-write `transactionId` is not immutable occurrence identity. New effects pass
+the reviewed profile binding to the native writer. Pending acknowledgements dispatch the original key/operands to
+that writer before current readback and retain each admitted receipt independently. Current owner authority still
+precedes receipt disclosure. Retired sessions retain values/pins internally and remain concealed on ordinary reads.
+Use `test/library/progress-measures.test.ts` for the focused cases and check inclusive growth independently.
+
+## Session complete
+
+- Touches: One subject point read, head ensure, typed session lock, reread and CAS, then head touch and existing
+  entry raise. Completion alone sets `completed_at` and completion evidence. No new profile value is supplied,
+  so current profile absence does not prevent this lifecycle operation. No unit or history write occurs.
+- Bound: Body `S` 7, `R` `O(1)`, `B` `O(L(N))`, plus authorization, envelope and the changed session/entry's
+  fixed owner-head trigger upserts. Stored profile pin and user entry identity/revision/timestamps remain unchanged.
+- Growth check: the same actual native three-scale journey includes completion, with every trigger charged.
+
+## Canonical episode completion
+
+[Canonical episode progress](../../../../docs/library/episode-progress.md) owns the exact native checklist contract,
+limits, lifecycle and Web integration. canonical episode completions are a separate per-session fact set,
+independent of scalar/manual progress; exact canonical IDs and direct `schema:isPartOf` membership admit additions,
+while correction and clear survive catalogue removal. `episode-progress.ts` and `episode-source.ts` mount through
+`progress-routes.ts`. They use persisted Semantic Subjects, current selected/disclosed relationships and released
+profiles; the Semantic producer interface is requested and the current adapter uses `readSubject`.
+
+`progress_episode` retains only owner-session/episode identity and completion time; `episode_completed_count` is
+an internal bounded counter, never generic progress or catalogue size. Both stay in the owner's native session
+transaction. Existing scalar, cursor, manual sparse units, generic history and published snapshots retain their
+meaning. Canonical IDs are exposed only by the bounded owner reader under current source disclosure. The existing
+100-child session erasure page now shares its budget between manual and canonical children, and session deletion
+checks both. The focused mounted journey is `test/library/episode-progress.test.ts`.
+
+Canonical episode owner admission follows generic session scope, current-account and terminal fences; catalogue disclosure independently uses native Subject Access, without installing an account ACL.
+
+Canonical facts follow native occurrence lifecycle: reopening preserves them; retirement conceals both owner read modes and refuses fresh mutations, while admitted exact receipts remain replayable.
+
+The installed checklist composition pages the actual inverse `schema:isPartOf` work-parts stream, then inspects its
+exact `links[].subject` IDs through the generated `episodes.get` method. Missing/currently concealed Subjects remain
+redacted with `completed:null`; temporary Semantic failure remains `503 semantic_not_ready`. The existing session
+response presents `state:"retired"` separately from original meaning and current `presentation.recording.state`,
+while retired Episode reads and fresh writes remain 404. No new client declaration, catalogue, or background worker
+is introduced.
+
+## Session abandon
+
+- Touches: The same ordered point/head/lock/reread/CAS and activity work as completion, without adding completion
+  evidence. It preserves immutable session meaning and needs no current profile. No unit or history write occurs.
+- Bound: Body `S` 7, `R` `O(1)`, `B` `O(L(N))`, plus authorization, envelope and changed-row owner-head triggers.
+- Growth check: the same actual native three-scale journey includes abandonment, with every trigger charged.
+
+## Session read
+
+- Touches: A repeatable-read snapshot, one account admit, and one session primary key. A missing or foreign session is not found.
+- Bound: `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus the admit and begin and commit.
+- Growth check: `test/library/growth-personal-reads.test.ts`: `Session read has constant rows and statements as sessions grow`. Whole-read rows and statements stay constant and blocks stay logarithmic at scales 1, 4 and 16 as the reading account's sessions, other accounts' sessions in its partition and another partition, Access accounts, receipts, outbox and write-basis rows grow by 500 rows per population times scale.
+
+The private per-session journal is stored on that same owner row. Its exact read uses the session primary key; an
+effective edit locks that row and compare-and-swaps `journal_revision`, without touching progress revision, activity,
+units or progress-change history. Receipt replay retains only the session ID, resulting journal revision and changed
+flag; private fields are read through the owner-only journal GET. See
+[Private progress-session journal](../../../../docs/library/occurrence-reflections.md) for the source-derived fixed-cost
+terms. Measure inclusive growth separately.
+
+The owner detail additionally accepts `presentation=FULL`, independently of summary `view=FULL`. The
+[profile consumer contract](../../../../docs/library/profile-consumers.md#owner-session-display-and-current-recording)
+owns the exact display/advisory DTO and preservation rules. `progress-presentation.ts` uses the stored pin's exact
+immutable release, resolved by digest through Library's composed identity-disclosure capability, for historic
+labels and count forms. Session discovery, owner detail, ordered shelves and FULL Continue all use
+`Accept-Language` with the same historical fallback. FULL Continue presents the single value on its
+session from the existing eligibility observation. Only detail consults the current source/profile and native
+validators for recording hints. It
+never relabels from the active head, exposes pins, or changes old values.
+Missing original release means unavailable; unknown old pair means raw unknown; only actual readable current
+profile/pair absence or incompatible meaning proves unsupported. Source uncertainty remains unavailable.
+
+Opt-in cost: two owner snapshots with exact session/pin, partition epoch and native owner Access; one exact release
+lookup, one current source/profile lookup, and fixed original/terminal identity/type/component checks before/final.
+An explicit version adds independent fixed source disclosure checks. FULL summary work retains its independent
+existing authorization and bounded projection. All homes are released between reads under one fixed deadline.
+There is no history walk, unit scan, structure resolution or GET write. Statements/rows are fixed and indexed block
+work is logarithmic, plus bounded immutable release bytes and existing Access/summary costs. For FULL, check
+privacy and inclusive growth separately. See `test/library/progress-presentation.test.ts` and
+`test/library/profile-session-command.test.ts`.
+
+## Cross-subject private diary
+
+The [diary contract](../../../../docs/library/consumption-diary.md) owns exact HTTP/client methods and recovery.
+`diary-reads.ts` mounts through `diary-routes.ts` and reads native occurrences using
+`progress_session_diary_seek (route,account_id,started_at DESC,session_id DESC)`, preserving exact microseconds.
+Two bounded page observations fence revision/retirement races around one batched current Semantic summary read.
+Each fetch returns at most 26 compact rows. There are no per-occurrence session/profile reads or subject scans.
+Native summary authorization controls labels; private stored subject IDs do not disclose catalogue fields.
+Audit dates are explicit. Installed historical dates and private assessment retain their independent journal revision
+and meaning. Each observation probes nine optional column keys; incomplete date installation yields unavailable dates,
+and unsupported assessment installation/meaning omits the field instead of fabricating a clear. Native progress and
+accepted historical profile presentation remain readable independently. Reflection stays on addressed journal detail.
+
+Reported-year summary and filtered diary share the existing all-time source generation. Even reflection/assessment
+correction invalidates a filtered continuation while leaving year membership unchanged; original command receipt replay
+changes neither. Missing schema/coverage is unavailable. Request abort checks fence both observations, slot creation
+and final serialization. [Inclusive composed cost](../../../../docs/library/consumption-statistics.md#composed-occurrence-continuity-cost)
+charges all native pools, repeated authority, indexed counters, receipts/retries, nine-key catalog probes, serialization,
+locks and lifecycle/cleanup work separately from population-dependent index blocks and background campaigns.
+
+`diary_navigation` retains at most eight keys per owner, with absolute 15-minute expiry, native caller and partition
+binding, indexed cancellation and reuse of expired slots. Keys retain no facts or permission result. The account
+lock serializes allocation with terminal fencing. The existing erasure graph appends an indexed navigation phase
+without shifting durable phase numbers; its native probe includes the new store. Expired metadata remains bounded
+and is reclaimed in place or by cancellation/terminal cleanup. Shared erasure closure remains with its owners.
+See `test/library/diary.test.ts` and `test/library/diary-continuity.test.ts` for focused scenarios.
+Verify native three-scale behavior and the mounted journey independently.
+
+## Session page
+
+- Touches: A snapshot, an admit, a partition-epoch read, and one live keyset on `progress_session_live_page` `(route, account_id, subject_id, started_at, session_id)`. Mutually exclusive first/timestamp/tie `LIMIT` branches fetch at most twice `min(100, s + 1)` candidate rows before the bounded merge. When `s` is 100 and the page is non-empty, a second limit-1 probe runs, because the first fetch is capped at 100. The cursor binds the operation, the account and the subject.
+- Bound: `R` `O(s+1)`, or `O(s+2)` when the extra probe runs. `B` `O(L(N)+s)`. `S` is 1 or 2, plus the admit and the partition read.
+- Growth check: `test/library/growth-personal-reads.test.ts`: `Session page at a fixed limit has constant rows and statements as sessions grow`. Whole-read rows and statements stay constant and blocks stay logarithmic at scales 1, 4 and 16 as the reading account's sessions, other accounts' sessions in its partition and another partition, Access accounts, receipts, outbox and write-basis rows grow by 500 rows per population times scale. The first session page keeps its limit of 20 and its first 21 neighbours fixed.
+
+## Unit page
+
+- Touches: The same snapshot, admit and session primary key, a partition read, and one `progress_unit` keyset on `(route, session_id, unit_id)`. The first fetch is `min(100, s + 1)`. A non-empty page at `s` = 100 issues a second limit-1 probe.
+- Bound: The page is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1 or 2, plus the session read, the admit and the partition read.
+- Growth check: `test/library/progress-store.test.ts`: `unit add, unit page and change page touch the same rows and statements at three scales` pages units at limit 1 at scales 1, 4 and 16 with 500 x scale seeded rows per relation (500, 2,000 and 8,000), with no planner setting: one statement, constant rows, logarithmic blocks and no sequential scan. `test/library/sessions.test.ts`: `statement counts stay equal at three scales of unrelated sessions and units` lists units at limit 1 and compares statements at 1, 8 and 64. `test/library/page-growth.test.ts` measures the production unit page with native owner authorization at a fixed limit while same-owner and other-owner histories grow independently.
+
+## Change page
+
+- Touches: The same session load and snapshot as the unit page, then one `progress_change` keyset on `(route, session_id, change_no)`. The first fetch is `min(100, s + 1)`, with the same extra probe when `s` is 100 and the page is non-empty. A cursor seeks to `change_no`. It does not walk from change 1.
+- Bound: The page is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1 or 2, plus the session read, the admit and the partition read.
+- Growth check: `test/library/progress-store.test.ts`: `unit add, unit page and change page touch the same rows and statements at three scales` pages changes at limit 1 at scales 1, 4 and 16 with 500 x scale seeded rows per relation (500, 2,000 and 8,000), with no planner setting: one statement, constant rows, logarithmic blocks and no sequential scan. `test/library/sessions.test.ts`: `statement counts stay equal at three scales of unrelated sessions and units` lists changes at limit 1 and compares statements.
+
+## Publish
+
+- Touches: Own-account `published_log:create`. The body reads the owner's session primary key and inserts one immutable `published_log` in the owner partition. The event subject is the account id. Nothing is written on the subject partition.
+- Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 2, plus authorization and the envelope.
+- Growth check: `test/library/growth-published-logs.test.ts`: `Publish has constant rows and statements as published logs grow`. Whole-operation rows and statements stay constant and blocks stay logarithmic at scales 64, 512 and 4096 as the account's own and other accounts' published logs, progress sessions, receipts, outbox, write-basis and Access account rows grow by scale rows per population in the owner and other partitions.
+
+## Retract
+
+- Touches: Own-account `published_log:delete` and one primary-key delete matched to the owner account. The event subject is the account id. The session is left in place.
+- Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus authorization and the envelope.
+- Growth check: `test/library/growth-published-logs.test.ts`: `Retract has constant rows and statements as published logs grow`. Whole-operation rows and statements stay constant and blocks stay logarithmic at scales 64, 512 and 4096 as the account's own and other accounts' published logs, progress sessions, receipts, outbox, write-basis and Access account rows grow by scale rows per population in the owner and other partitions. Each run, including warm-up, retracts a fresh snapshot.
+
+## Published log read
+
+- Touches: A repeatable-read transaction and one `published_log` primary key. The read is public, including anonymous. There is no account admit. A missing row is not found. A live FULL presentation then runs original and terminal Source gates, Follow subject-summary observation and the public-account read inside the original request deadline.
+- Bound: `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus begin and commit. No authorization read. Nested Source/Semantic units are declared on `published-log-bounds.ts` point and page operations.
+- Growth check: `test/library/growth-published-logs.test.ts`: `Published log read has constant rows and statements as published logs grow`. Whole-operation rows and statements stay constant and blocks stay logarithmic at scales 64, 512 and 4096 as the account's own and other accounts' published logs, progress sessions, receipts, outbox, write-basis and Access account rows grow by scale rows per population in the owner and other partitions.
+
+## Published log page
+
+- Touches: A repeatable-read transaction, one partition-epoch read, and one keyset on `published_log_account_page` `(route, account_id, published_at, log_id)`. Two `LIMIT` branches fetch `s + 1` rows, `s` at most 100. There is no second probe. The cursor is bound to the account. The page is public.
+- Bound: `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1 for the page, plus the partition read and begin and commit.
+- Growth check: `test/library/growth-published-logs.test.ts`: `Published log page at a fixed limit has constant rows and statements as published logs grow`. Whole-operation rows and statements stay constant and blocks stay logarithmic at scales 64, 512 and 4096 as the account's own and other accounts' published logs, progress sessions, receipts, outbox, write-basis and Access account rows grow by scale rows per population in the owner and other partitions. The first page has a fixed limit of 20.

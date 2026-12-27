@@ -7,6 +7,7 @@ import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import read from './read-report.sql';
 import { reportBoardPlacement } from './board-report-candidates.ts';
 import boardUpsert from './board-report-upsert.sql';
@@ -61,16 +62,18 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
           (epoch === anchor.epoch && BigInt(event.sequence) > anchor.position)
         )
           throw new Error('Report source partition unavailable');
-        const parameters = { route: reportRoute, report_id: data.reportId, include_private: false };
+        const parameters = {
+          route: reportRoute,
+          report_id: data.reportId,
+          include_private: false,
+          owner_account_id: null,
+        };
         const { rows } = await client.query<{
           target_kind: string;
           target_id: string;
           revision_id: string | null;
           created_at: string;
-        }>(
-          read.sql,
-          read.params.map((name) => parameters[name as keyof typeof parameters]),
-        );
+        }>(read.sql, nativeQueryValues(read, parameters));
         const row = rows[0];
         if (
           !row ||
@@ -95,7 +98,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
   );
   // The source connection is released before checking out the target partition.
   try {
-    await runCommand(pool, { partition: partitionOf(targetRoute), deadline }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(targetRoute), deadline }, async (tx) => {
       const parameters = {
         route: targetRoute,
         target_kind: report.targetKind,
@@ -126,7 +129,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
   }
   // Also runs after exact-target replay: a crash between the two partition writes is repairable.
   if (['subject', 'realm', 'account', 'manuscript'].includes(report.targetKind)) {
-    await runCommand(pool, { partition: partitionOf(0), deadline }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(0), deadline }, async (tx) => {
       const added = await catalogueUpsert.run(tx, {
         report_route: reportRoute,
         report_id: data.reportId,
@@ -189,7 +192,7 @@ async function projectBoardCandidate(
   );
   if (!boardId) return;
   const route = routeOf(boardId)!;
-  await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route), deadline }, async (tx) => {
     const added = await boardUpsert.run(tx, {
       route,
       board_id: boardId,

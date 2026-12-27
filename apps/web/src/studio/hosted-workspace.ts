@@ -27,6 +27,7 @@ import type {
 } from './hosted-contract';
 import { HostedBookAdapter } from './hosted-adapter';
 import { hostedFailure } from './hosted-native';
+import { withdrawalOpening } from './hosted-withdrawal-opening';
 import { bookTocIndex } from './book-toc';
 import { hostedBookStructure } from './hosted-structure';
 import { HostedReleaseReaderLinkProjection, type HostedReleaseReaderAdmission } from './hosted-release-reader-link';
@@ -71,6 +72,7 @@ function publicationRecord(id: string, book: HostedBook): PublicationRecord {
   );
   return {
     publicationId: id,
+    ...(book.revision.gamebookEntryId ? { gamebookEntryId: book.revision.gamebookEntryId } : {}),
     revision: book.revision.revisionId,
     publishedAt: null,
     state: book.placements.length === 0 ? 'withdrawn' : 'published',
@@ -107,6 +109,7 @@ function reviewFor(
     included.add(chapter.occurrenceId);
     row.ancestors.forEach((id) => included.add(id));
   }
+  if (target.gamebookEntryId && !selected.has(target.gamebookEntryId)) return null;
   const placements = rows.filter((row) => included.has(row.placement.occurrenceId)).map((row) => row.placement);
   const entries = rows.flatMap((row) =>
     selected.has(row.placement.occurrenceId) && row.placement.target.kind === 'chapter'
@@ -220,7 +223,8 @@ export async function openHostedStudio(
     return hostedFailure('stale', 'The book changed while it was opening. Reload the workspace.');
   let publicationId = selected.publicationId;
   let currentPublication: PublicationRecord | null = null;
-  if (publicationId) {
+  // A withdrawn manuscript keeps the release pointer, but its public manifest is no longer readable.
+  if (publicationId && (selected.threadId !== null || selected.visibility === 'published')) {
     const publication = await book.readPublication(options.catalogueId, signal, publicationId);
     if (!current() || signal.aborted) return ended();
     if (!publication.ok) return publication;
@@ -315,9 +319,25 @@ export async function openHostedStudio(
       await releaseReader.confirm(freshOwner.value.item, currentPublication, requestSignal);
       if (!current() || requestSignal.aborted) return ended();
       const review = reviewFor(structure, request.target, publicationId);
-      return review
-        ? { ok: true, value: { ...review, currentRelease: currentPublication } }
-        : hostedFailure('invalid', 'Select saved chapter versions from the current book structure.');
+      if (!review) return hostedFailure('invalid', 'Select saved chapter versions from the current book structure.');
+      if (review.target.kind === 'book' && review.target.gamebookEntryId) {
+        if (!native.reviewGamebook || !review.bookOutline)
+          return hostedFailure('unavailable', 'Reopen this Book to check the story.');
+        const checked = await native.reviewGamebook(
+          options.catalogueId,
+          {
+            expectedRevisionId: review.target.structureRevision,
+            expectedPublicationId: publicationId,
+            gamebookEntryId: review.target.gamebookEntryId,
+            occurrenceIds: review.bookOutline.placements.map(({ occurrenceId }) => occurrenceId),
+          },
+          requestSignal,
+          viewer,
+        );
+        if (!current() || requestSignal.aborted) return ended();
+        if (!checked.ok) return checked;
+      }
+      return { ok: true, value: { ...review, currentRelease: currentPublication } };
     },
     async reviewWithdrawal(request, requestSignal) {
       if (!current() || requestSignal.aborted || request.projectId !== input.projectId) return ended();
@@ -344,8 +364,22 @@ export async function openHostedStudio(
         currentPublication.revision !== item.publicationId
       )
         return hostedFailure('stale', 'Reopen the book to review the current release.');
+      const opening = await withdrawalOpening(item, requestSignal);
+      if (!current() || requestSignal.aborted) return ended();
+      if (opening === 'stale') return hostedFailure('stale', 'The published opening or release changed.');
       publicationId = item.publicationId;
-      await releaseReader.confirm(item, currentPublication, requestSignal);
+      // The anonymous title read already verified this exact release. A missing title grants no reader link.
+      await releaseReader.confirm(
+        item,
+        currentPublication,
+        requestSignal,
+        opening && !options.admitPublicRelease
+          ? async (address) =>
+              opening.publishedTitle !== null &&
+              address.catalogueId === item.catalogueId &&
+              address.releaseRevisionId === item.publicationId
+          : undefined,
+      );
       if (!current() || requestSignal.aborted) return ended();
       return {
         ok: true,
@@ -358,7 +392,7 @@ export async function openHostedStudio(
             structureRevision: structure.revision,
             chapters: [],
           },
-          withdrawal: { publicationId, revision: publicationId },
+          withdrawal: { publicationId, revision: publicationId, ...(opening ? { opening } : {}) },
           expectedPublicationRevision: publicationId,
           expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
           bookOutline: { ...structure, placements: [] },
@@ -402,6 +436,15 @@ export async function openHostedStudio(
       );
       if (!result.ok) {
         if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') pendingPublication = null;
+        if (result.error.gamebook && currentPublication && current() && !requestSignal.aborted) {
+          // A rejected edit leaves the previous release intact, but another device
+          // may have changed it. Recheck the pointer before restoring its links.
+          const known = await readOwner(requestSignal, viewer);
+          if (!current() || requestSignal.aborted) return ended();
+          if (known.ok && known.value.item.publicationId === currentPublication.revision)
+            await releaseReader.confirm(known.value.item, currentPublication, requestSignal);
+          if (!current() || requestSignal.aborted) return ended();
+        }
         return result;
       }
       const freshOwner = await readOwner(requestSignal, viewer);

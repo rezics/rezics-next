@@ -1,0 +1,130 @@
+# Review progress, download data and control access
+
+[Settings](README.md)
+
+An admitted page can link to another owner without requesting that owner’s data.
+Keep private downloads and account recovery on their own surfaces. The
+[Library archive](../library/private-export/README.md) has separate admission
+and custody rules.
+
+## Contribution progress and daily activity
+
+**Settings → Account → Contribution progress** shows the current recipient’s private first-post track.
+The Check-in shortcut to `/settings#contribution-progress` opens Account and waits for the admitted
+summary. Keep the link’s focus separate from ordinary Settings visits and from a returning reader’s
+choice. A zero balance alone says nothing about earlier posts. The summary can report a correction,
+a pending reward or a confirmed result independently. A source link needs current Content authority.
+
+Use **Check-in** for today’s Global or Realm attendance and its own eligible claim. The
+[check-in rules](../../../../services/kernel/src/incentive/README.md#global-and-realm-check-in)
+define both the UTC day and claim eligibility. Re-read the current scope at UTC rollover and after
+an interrupted claim. The signed balance and completion state come from that read. A recent-activity
+window can be empty or contain a correction without its original award. Never sum it into a balance.
+
+**All achievements** opens the member’s separate inventory. A selected Inbox notice opens the
+[original award proof](../../../../services/kernel/src/achievement/README.md), including its UTC day.
+Expand an individual contribution for the exact time and private reference. Keep repeated references
+in order and unlinked. Back to inbox can return to the original filter and notice on the same visit.
+A direct proof link has no such origin and opens the full Inbox on return.
+
+## Download my data
+
+Open **Settings → Account → Download my data** on your personal account. Choose any combination of
+profile, saved preferences and watches, then choose **Download selected data**. Keep every JSON file private.
+Managed accounts do not offer this action.
+
+Without watches, the file is `rezics-account.json`. A download with watches starts at
+`rezics-account-part-1.json`. If more watches remain, choose **Download watches, part 2** and continue
+one file at a time until the page identifies the last part. Keep the files in the same set together.
+Closing the download section, changing categories, leaving Account or replacing the session clears the
+position. **Start over** returns to the first part. A failed continuation offers the same part again.
+If the position is invalid or has expired, restart with a new set of files.
+
+Every account file identifies the account, export time, format `rezics-account`, version 1, private
+audience and `fullExport: false`. The `categories` field lists only the data in that file.
+
+- `profile` includes the handle, display name, biography, links, avatar reference and public activity choices.
+- `preferences` includes reading, notifications, Library views, editor and sidebar settings confirmed by
+  the current account read. Browser-only preferences and unsaved drafts stay on the device.
+- Each watch file has a numeric `part`. Under `data.watches`, each included kind has `items` and
+  `truncated`. A true flag means more pages remain for that kind. The first part reads both `thread`
+  and `publication`. Later parts contain only the unfinished kinds. A concealed target remains null.
+  These pages reflect the current inventory at each read. Changes during the download can affect later parts.
+
+One deliberate download sends one private, uncached POST. The server checks the origin, CSRF token and
+expected account against the session. It uses one native read for each selected profile or preferences
+category and up to five pages of 20 watches per unfinished kind, including empty continuation pages.
+All reads share one ten-second deadline. The server checks the current session again before returning
+any bytes. A failed read produces no file and advances neither kind. The browser also checks the original
+owner before dispatch and delivery. It keeps at most two opaque positions in memory, each at most 4,096
+UTF-16 units. Only the private request and response carry these positions between the browser and server.
+The native [watch listing](../../../../services/kernel/src/content/watch-management.ts) checks each one
+against its viewer, kind, page size, client, authorization context and generation. Files, browser storage
+and browser URLs contain no continuation state.
+
+**Sign-in and app data** opens `/data` on the validated Auth issuer origin without a referrer,
+account selector or return target. Auth checks its own signed-in account. Posts, messages and purchases
+remain outside these downloads. Use the [privacy contact](../features/feed/community-feed-layout.tsx)
+to request other records, including after account deletion.
+
+**Export Library and Collections as a separate file** opens the existing
+[private Library export](../library/private-export/README.md) in place. This separate action preserves
+the original manifest, native limits and recovery format. It requires current Library export, Library,
+Collection and reading progress access. Opening Settings starts neither export.
+
+## Browser game save privacy
+
+Under **Settings → Account**, open **Browser game cloud saves** and choose a registered game by name
+and HTTPS origin. This loads up to 64 registrations including retired games. An entry says nothing
+about whether the player has played that game. Selecting one loads only its slot names and byte counts
+(up to 16 slots). No save contents, account IDs or personal game lists enter the finder, URLs or
+browser storage. The [connection window](../../../../docs/launcher/player-services.md#games-that-request-saves)
+is independent. Closing or disconnecting one window ends its permission and leaves other windows alone.
+
+The active personal Account panel needs the current session, CSRF token and `game_save.read`.
+Entering Settings makes no game data requests. Each deliberate action sends one same-origin, uncached
+POST to `/api/game-saves` with redirects disabled. The game origin is a value to verify, never a
+destination. Denial or a missing registration removes both the registry and slot details. Leaving the
+panel, losing read access or retiring the session discards this review and ignores late replies.
+
+With `game_save.write` and current writable advice, confirm deletion for the displayed game and origin.
+The command carries the reviewed generation and revision and a fresh UUID. It removes only that game's
+cloud saves. Other games, local copies and connection permissions remain unchanged. A connected writer
+can save again after reading the new version. Stale writes cannot restore deleted slots.
+
+Only a matching receipt acknowledges deletion. A conflict, unexpected receipt or ten-second timeout
+requires an explicit reload and a new review before another deletion. Reload reads current state and
+never resends a command. [Transport scenarios](../../tests/settings-game-saves.test.ts) and the
+[Account interactions](../stories/account/security/game-saves.stories.tsx) cover these controls.
+
+## Publishing access
+
+The signed-in account opens `#publishing` to issue and revoke grants and inspect private
+invitations. See [Publish for another account](../../../../docs/products/community/posts.md#publish-for-another-account).
+Grant management always targets the current session. An exact private reference can open
+an invitation for that viewer. Store only the explicitly saved reference and display
+name in that account’s browser storage. Recheck the native grant when choosing an author.
+General Settings visits and authors with no saved invitation need no recipient lookup.
+
+The owner's list includes past grants. Show each status beside the recipient and label the
+original permissions and expiry on ended grants. Revoking one grant leaves every other grant
+independent, including grants to the same recipient. Keep the acknowledged grant and its scope
+visible through list refresh or failure. Within the signed-in visit, an older list cannot restore
+that grant's actions. A lost response leaves revocation unconfirmed until the original command
+is resolved. Keep its retry separate from refreshing the list. Never include the private
+invitation or retry key in the receipt.
+
+For a direct grant, accept a handle or profile link. Parse the link locally and send only the handle or an
+explicit account reference to the authenticated review. A discussion or Realm link must identify a route
+on this site. A fragment pointing at one reply still scopes the grant to its discussion. Review the resolved
+account, destination and permitted actions before issuing access. Keep the exact automated account and
+operator available for verification when pairing a bot.
+
+A Telegram connection starts at `/{locale}/settings#publishing?bot={actorId}&pairing={challenge}`.
+Keep both values in the fragment, remove it on entry and carry only `#publishing` through sign-in.
+An anonymous document may keep the fragment in this tab for one return within 15 minutes.
+When the automated account has a public SoftwareApplication Subject, link to its entry
+from the review. Only the public verified flag can label that link as a verified identity.
+Verify the exact automated Actor and operator in a separate review. Bind creation to that
+operator and the original pairing challenge. The connection stays pending until the bot
+claims the submitted reference. Direct grants start immediately.

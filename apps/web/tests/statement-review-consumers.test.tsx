@@ -94,16 +94,23 @@ test('specialist and publication reviews retain reference meaning, group order a
   async function clickAll() {
     for (const button of host.querySelectorAll<HTMLButtonElement>('button')) {
       expect(button.type).toBe('button');
-      await act(async () => button.click());
+      if (!button.closest('details:not([open])') && button.getAttribute('aria-haspopup') !== 'dialog')
+        await act(async () => button.click());
     }
   }
   function evidence(sanitized = false) {
     const summaries = [...host.querySelectorAll('dl')];
     expect(summaries.length).toBeGreaterThanOrEqual(2);
+    let checked = 0;
     for (const dl of summaries) {
-      const labelled = dl.closest('[id^="album-review-"], [id^="screen-review-"]');
-      if (!labelled && dl.querySelector('code')?.textContent !== 'schema:url') continue;
-      const label = labelled ? labelled.previousElementSibling : dl.querySelector('dt');
+      const wrapper = dl.closest('[id^="album-review-"], [id^="screen-review-"]');
+      const heading = (wrapper ?? dl.parentElement)?.previousElementSibling;
+      const labelled =
+        heading?.textContent === 'Evidence URL' && dl.querySelector('dt')?.textContent !== 'Evidence URL';
+      const label = labelled ? heading : dl.querySelector('dt');
+      if (label?.textContent !== 'Evidence URL') continue;
+      checked++;
+      expect(dl.querySelector('code')?.textContent).not.toBe('schema:url');
       expect(label?.textContent).toBe('Evidence URL');
       expect(label?.getAttribute('lang')).toBe('en');
       expect(dl.querySelectorAll('dt')).toHaveLength(labelled ? 2 : 3);
@@ -142,6 +149,7 @@ test('specialist and publication reviews retain reference meaning, group order a
       expect(last.textContent).toContain(m.subject_value_none({}, o));
       expect(summary.lastElementChild?.textContent).toBe(m.candidate_rank_preferred({}, o));
     }
+    expect(checked).toBe(2);
     expect(JSON.stringify(command)).toBe(before);
   }
   try {
@@ -319,6 +327,16 @@ test('specialist and publication reviews retain reference meaning, group order a
     expect(JSON.stringify({ current, drafts })).toBe(captured);
     expect(statementInput(current.public.subject.statements['schema:url']![1]!).rank).toBe('normal');
     expect(JSON.stringify(command)).toBe(before);
+
+    const { stageCountEstimate } = await import('../src/features/catalogue/book-counts');
+    const { projectChangedSet } = await import('../src/features/catalogue/subject-facts');
+    const book = { ...current, public: publicRead };
+    const changes = freeze(projectChangedSet([stageCountEstimate(book, 'schema:wordCount', 0)!]));
+    await render(<FactsChangedReview items={changes} read={book} locale="ja" stale={false} onJump={jump} />);
+    const total = (label: string) => host.querySelector(`section[aria-label="${label}"] bdi`)?.textContent;
+    expect(total(m.facts_review_current({}, o))).toBe('12000');
+    expect(total(m.book_count_after({}, o))).toBe('0');
+    expect(changes[0]!.statement.value).toMatchObject({ content: { amount: '+0', unit: '1' } });
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();

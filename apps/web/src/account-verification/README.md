@@ -1,6 +1,6 @@
 # Account verification review
 
-The [Accounts directory](../../../../docs/accounts.md#accounts-directory) and verification status link to review
+The [Accounts directory](../../../../docs/accounts/management.md#accounts-directory) and verification status link to review
 only after the same reviewer check. Discovery of `account.revoke_verification` allows one native pending-list
 read with limit one. Only a successful read, including an empty page, admits the link. Discard the evidence on
 the server without resolving labels. A failed, cancelled or denied read supplies no entry. The directory checks
@@ -56,7 +56,9 @@ Approval names the requested catalogue subject. Only a fresh public profile for 
 can confirm publication, and a different public subject leaves this request unconfirmed. Resolve
 the requested name with at most one subject read alongside the public and reviewer reads, only
 after an exact-account private application is available. A failed or mismatched subject lookup
-leaves the generic destination intact. Only the account owner gets the path back to their settings.
+keeps the requested destination. If the same verified subject cannot supply a name either,
+show the short ID from the admitted application alongside its link. Only the account owner
+gets the path back to their settings.
 
 Check the public handle without viewer authority or cached data. Require the same active account
 and current handle before offering the public profile. A failed check calls for a retry. A profile

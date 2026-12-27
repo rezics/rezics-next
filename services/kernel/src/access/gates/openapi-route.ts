@@ -1,11 +1,10 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { Access } from '../../request/access.ts';
-import { customMethodPath } from '../../http/custom-method.ts';
+import { customMethodPath, type createApp } from '../../http/route-metadata.ts';
 import { formatDocument, openApiDocument } from '../../http/openapi.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
 import { visibleOperations, type VisibleOperation } from './visibility.ts';
 
 type ContractDocument = ReturnType<typeof openApiDocument>;
@@ -14,9 +13,22 @@ type ContractDocument = ReturnType<typeof openApiDocument>;
 const documentSchema = t.Object({
   openapi: t.String(),
   info: t.Object({ title: t.String(), version: t.String() }),
-  paths: t.Record(t.String(), t.Record(t.String(), t.Object({ operationId: t.Optional(t.String()) }))),
+  paths: t.Record(
+    t.String(),
+    t.Record(
+      t.String(),
+      t.Object({
+        operationId: t.String(),
+        'x-action': t.String(),
+        'x-exposure': t.String(),
+        'x-required-actions': t.Optional(t.Array(t.String())),
+        'x-required-exposures': t.Optional(t.Array(t.String())),
+      }),
+    ),
+  ),
   components: t.Object({
     schemas: t.Record(t.String(), t.Unknown()),
+    responses: t.Optional(t.Record(t.String(), t.Unknown())),
     securitySchemes: t.Record(t.String(), t.Unknown()),
   }),
 });
@@ -53,6 +65,8 @@ function project(
               operationId: operation.operationId,
               'x-action': operation['x-action'],
               'x-exposure': operation['x-exposure'],
+              'x-required-actions': operation['x-required-actions'],
+              'x-required-exposures': operation['x-required-exposures'],
             }
           : operation;
     }
@@ -67,7 +81,7 @@ function project(
  * `openapi:read` is a read-family action, so the write-rate stage does not charge it.
  */
 export function openApiRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; clock: () => Date; access: () => Access },
 ) {
   let catalogue: Catalogue | undefined;

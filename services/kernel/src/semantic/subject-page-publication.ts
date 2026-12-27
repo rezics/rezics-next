@@ -63,7 +63,7 @@ export function createSubjectPagePublication({
   return {
     async requestRebuild(subject) {
       if (routeOf(subject.id) !== subject.route) throw new TypeError('Subject route mismatch');
-      await runCommand(pool, { partition: partitionOf(subject.route), clock }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: partitionOf(subject.route), clock }, async (tx) => {
         await enqueueSubjectPageRepair(tx, { subject, cause: 'explicit' });
         return {
           value: null,
@@ -79,7 +79,7 @@ export function createSubjectPagePublication({
       const orderedHomes = start < 0 ? homes : [...homes.slice(start), ...homes.slice(0, start)];
       for (const partition of orderedHomes) {
         afterPartition = partition;
-        const result = await runCommand(pool, { partition, clock }, async (tx) => {
+        const result = await runCommand(pool, { maintenance: true, partition, clock }, async (tx) => {
           const work = await claimSubjectPagePublicationWork(tx, {
             partition,
             worker,

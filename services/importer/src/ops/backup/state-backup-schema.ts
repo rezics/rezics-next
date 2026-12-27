@@ -80,6 +80,19 @@ const REQUIRED_INDEXES = [
 /** Additive destination binding. Missing on legacy snapshots; present rows are preserved byte-for-byte. */
 const OPTIONAL_TABLES: Record<string, readonly string[]> = {
   source_destinations: ['source', 'origin', 'provenance', 'schema_version'],
+  wikidata_word_refresh: ['source', 'record_key', 'subject', 'revision', 'digest', 'converter', 'amount', 'pending_key'],
+  wikidata_word_maintenance: [
+    'source',
+    'record_key',
+    'subject',
+    'converter',
+    'revision',
+    'digest',
+    'actor',
+    'selection_json',
+    'pending_bytes',
+    'pending_key',
+  ],
   run_aggregate_operations: [
     'source',
     'run_id',

@@ -3,15 +3,25 @@ import { websiteSignInHref } from '../../session/return-target';
 import { focusEvidence, returnToFieldIndex, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
 import { ValueExplanationEntry } from './value-explanation-entry';
 import { useEvidenceReturn } from './value-evidence';
-import { useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEventHandler, type Ref } from 'react';
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEventHandler,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { flushSync } from 'react-dom';
-import { ContextNavigation, contextHref } from '../pages/context-navigation';
+import { ContextNavigation, contextHref, selectionLabel } from '../pages/context-navigation';
+import { SUMMARY_PROPERTY } from '../pages/subject-summary-reading/contract';
+import { isShelfRow, realmReadingSelection, subjectShelfReturn } from '../../community/realm-reading-return';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { catalogueWebUrl } from '@rezics/definitions/contract';
-import { CitationAddress, SourceValue } from './source-value';
+import { CitationPart, FactCitations, SourceFactValue } from './source-value';
 import { SourcesSection, type OverviewValue } from '../pages/overview';
 import { isRecord, PlainLink, type PageLink } from '../pages/shared';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -19,7 +29,7 @@ import { viewTabLabels } from '../pages/route-support';
 import { defaultReader } from '../../subject/reader';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
-import type { SourceField, SourcePart, SourcesPageData, SourcesResult } from './subject-sources';
+import type { SourceField, SourcesResult } from './subject-sources';
 import { SourceObservationReader } from './source-observation/reader';
 import {
   sourceObservationHref,
@@ -27,9 +37,10 @@ import {
   type SourceObservationProvider,
 } from './source-observation/contract';
 import { NamesReturnAnchor } from './work-names/navigation';
-import { summaryReadingReturn } from '../pages/subject-visit-navigation';
+import { summaryReadingReturn, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 import { SourceUpdateReports, type SourceUpdateReportsPort } from './source-update-reports';
 import { bibliographyIndex, SubjectBibliography } from './subject-bibliography';
+import { SubjectSourcesCoverage } from './subject-sources-coverage';
 import { SubjectNotes } from './subject-notes';
 import { SubjectResourceLinks } from './subject-resource-links';
 
@@ -42,7 +53,8 @@ function watchFragment(update: () => void) {
   };
 }
 
-type ReferenceReturn = { factId: string; number: number; triggerId: string };
+type SourceOrigin = { mode: 'sources'; number: number; triggerId: string } | { mode: 'coverage'; triggerId: string };
+type SourceMode = 'facts' | SourceOrigin['mode'];
 
 type SourceObservationMount = {
   source: SourceObservationProvider;
@@ -59,49 +71,14 @@ type Props = {
   headingRef?: Ref<HTMLHeadingElement>;
   readerHeadingId?: string;
   routeFragment?: string;
+  citeFact?: (target: import('@rezics/composition').SelectedFact) => ReactNode;
   observation?: SourceObservationMount;
   reports?: SourceUpdateReportsPort;
   returnTo?: string;
 };
+const modeItemClass = `${choiceItemClass} @max-sm/reader:px-1.5!`;
 const linkClassName =
   'inline-flex ui-touch-target min-h-9 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-
-function CitationPart({
-  part,
-  page,
-  locale,
-  link,
-}: {
-  part: SourcePart;
-  page: SourcesPageData;
-  locale: string;
-  link: PageLink;
-}) {
-  const { property, value } = part.snak;
-  const url =
-    property.id === 'schema:url' && property.data_type === 'url' && value.type === 'value'
-      ? catalogueWebUrl(value.content)
-      : undefined;
-  return (
-    <div dir="auto" className="min-w-0 text-sm leading-relaxed wrap-anywhere">
-      {part.label.text && (
-        <bdi
-          lang={part.label.lang}
-          className={url && part.label.text.toUpperCase() === 'URL' ? 'sr-only' : 'text-muted-foreground'}
-        >
-          {part.label.text}
-        </bdi>
-      )}{' '}
-      {url ? (
-        <CitationAddress url={url} />
-      ) : (
-        <bdi>
-          <SourceValue snak={part.snak} related={page.related} locale={locale} link={link} />
-        </bdi>
-      )}
-    </div>
-  );
-}
 
 /** The detailed public reader shares the subject frame, value renderer and original Sources presentation. */
 export function SubjectSourcesPage({
@@ -112,6 +89,7 @@ export function SubjectSourcesPage({
   headingRef,
   readerHeadingId = 'subject-sources-heading',
   routeFragment,
+  citeFact,
   observation,
   reports,
   returnTo,
@@ -131,14 +109,33 @@ export function SubjectSourcesPage({
   );
   const fragment = routeFragment === undefined ? windowFragment : '#' + routeFragment;
   const visit = useMemo(() => ({}), [indexVisit, fragment]);
-  const [selection, setSelection] = useState<{ visit: object; sources: boolean; from?: ReferenceReturn }>();
+  const [selection, setSelection] = useState<{
+    visit: object;
+    mode: SourceMode;
+    from?: SourceOrigin & { factId: string };
+  }>();
   const o = { locale: isLocale(locale) ? locale : getLocale() };
+  const shelf =
+    result.kind === 'ready'
+      ? subjectShelfReturn(
+          returnTo,
+          locale,
+          result.page.id,
+          result.page.realm,
+          result.page.context?.population.kind === 'realm' ? result.page.context.population.address : undefined,
+        )
+      : undefined;
   const evidence = useEvidenceReturn(
-    result.kind === 'ready' && !returnTo && !observation && !result.page.selectedSynopsis ? result.page : undefined,
+    result.kind === 'ready' && (!returnTo || shelf) && !observation && !result.page.selectedSynopsis
+      ? result.page
+      : undefined,
     locale,
+    shelf || (result.kind === 'ready' && result.page.realm) ? fragment : undefined,
   );
   const evidenceId = `${headingId}-value-evidence`;
-  useEvidenceFocus(evidence && !busy ? evidenceId : undefined);
+  const sourceShelf = realmReadingSelection(returnTo);
+  // Keep the title and community in view when the whole cited passage already fits.
+  useEvidenceFocus(evidence && !busy ? evidenceId : undefined, shelf ? 'nearest' : 'start');
   if (result.kind !== 'ready')
     return (
       <article className="space-y-4" aria-busy={busy || result.kind === 'loading'}>
@@ -164,16 +161,23 @@ export function SubjectSourcesPage({
                       ? m.sources_conflict({}, o)
                       : m.sources_unavailable({}, o)}
         </p>
-        {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
-          <Button variant="outline" className="ui-control" disabled={busy} onClick={onRetry}>
-            {m.sources_retry({}, o)}
-          </Button>
-        )}
-        {returnTo && (
-          <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
-            {m.subject_synopsis_return({}, o)}
-          </NamesReturnAnchor>
-        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
+          {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={onRetry}>
+              {m.sources_retry({}, o)}
+            </Button>
+          )}
+          {returnTo && (
+            <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
+              {sourceShelf.node === 'works' ? m.rwreading_works({}, o) : m.subject_synopsis_return({}, o)}
+            </NamesReturnAnchor>
+          )}
+          {sourceShelf.compare && (
+            <a className={linkClassName} href={sourceShelf.compare}>
+              {m.rwreading_previous({}, o)}
+            </a>
+          )}
+        </div>
       </article>
     );
   const { page } = result;
@@ -187,6 +191,23 @@ export function SubjectSourcesPage({
         ? { context: page.context.id }
         : undefined;
   const sourcesReturnHref = `${contextHref(page.sourcesHref, page.realm)}#subject-sources-heading`;
+  const readingReturn =
+    returnTo &&
+    !isShelfRow(returnTo) &&
+    (page.selectedSynopsis || !summaryReadingReturn(new URL(returnTo, 'https://rezics.invalid').hash))
+      ? returnTo
+      : undefined;
+  // Only a matched visit can restore one exact document. Ordinary Sources opens the
+  // current reading section in this context, leaving selection and disclosure to the reader.
+  const synopsisHref = page.selectedSynopsis
+    ? page.selectedSynopsis === 'matched'
+      ? readingReturn
+      : undefined
+    : withSubjectVisitReturn(
+        `${contextHref(page.href, page.realm)}#subject-summary-reading`,
+        shelf ?? readingReturn ?? '',
+        locale,
+      );
   const signInReturn = new URL(page.sourcesHref, 'https://rezics.invalid');
   if (returnTo) signInReturn.searchParams.set('via', returnTo);
   const readingHref = signInReturn.pathname + signInReturn.search;
@@ -229,13 +250,20 @@ export function SubjectSourcesPage({
   const records = page.sources.records;
   const canGroup = bibliography.rows.length > 0;
   const current = selection?.visit === visit ? selection : undefined;
-  const grouped = canGroup && (current?.sources ?? fragment === '#references');
+  const canCompare = !page.selectedSynopsis && page.fields.length > 0;
+  const mode =
+    current?.mode ??
+    (canGroup && fragment === '#references'
+      ? 'sources'
+      : canCompare && fragment === '#coverage'
+        ? 'coverage'
+        : 'facts');
   const factId = (field: number, fact: number) => `${headingId}-fact-${field}-${fact}`;
-  const showFact = (field: number, fact: number, source?: Omit<ReferenceReturn, 'factId'>) => {
+  const showFact = (field: number, fact: number, source?: SourceOrigin) => {
     const id = factId(field, fact);
     const target = document.getElementById(id);
     if (!target) return;
-    flushSync(() => setSelection({ visit, sources: false, ...(source && { from: { factId: id, ...source } }) }));
+    flushSync(() => setSelection({ visit, mode: 'facts', ...(source && { from: { factId: id, ...source } }) }));
     focusEvidence(target);
   };
   return (
@@ -258,6 +286,9 @@ export function SubjectSourcesPage({
       )}
       <SubjectFrame
         frame={{ id: page.id, type: '', title: page.title, summary: null }}
+        returnTo={shelf}
+        navigationOwnsReturn={Boolean(shelf)}
+        context={page.context?.id}
         locale={locale}
         realm={page.realm}
         unlabelled={unlabelled}
@@ -267,13 +298,18 @@ export function SubjectSourcesPage({
         view="details"
         navigation={
           <nav aria-label={m.subject_sources({}, o)} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {returnTo &&
-              (page.selectedSynopsis || !summaryReadingReturn(new URL(returnTo, 'https://rezics.invalid').hash)) && (
-                <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
-                  {m.subject_synopsis_return({}, o)}
-                </NamesReturnAnchor>
+            {readingReturn && (
+              <NamesReturnAnchor className={linkClassName} href={readingReturn} locale={locale}>
+                {m.subject_synopsis_return({}, o)}
+              </NamesReturnAnchor>
+            )}
+            <a
+              className={linkClassName}
+              href={contextHref(
+                withSubjectVisitReturn(`${page.href.split('?', 1)[0]}/details`, shelf ?? '', locale),
+                page.realm,
               )}
-            <a className={linkClassName} href={contextHref(`${page.href.split('?', 1)[0]}/details`, page.realm)}>
+            >
               {m.subject_details({}, o)}
             </a>
             {!!records.length && (
@@ -321,7 +357,8 @@ export function SubjectSourcesPage({
       <ContextNavigation
         context={page.context}
         realm={page.realm}
-        href={page.sourcesHref.split('?', 1)[0]!}
+        shelf={shelf}
+        href={(shelf && page.context?.population.kind === 'realm' ? page.href : page.sourcesHref).split('?', 1)[0]!}
         locale={locale}
       />
       {observation && (
@@ -342,28 +379,54 @@ export function SubjectSourcesPage({
         link={ContextLink}
         onChoose={showFact}
       />
-      {canGroup && (
+      {(canGroup || canCompare) && (
         <ToggleGroup
           id={readerHeadingId === 'subject-sources-heading' ? 'references' : `${headingId}-mode`}
           aria-label={m.subject_sources({}, o)}
-          value={[grouped ? 'sources' : 'facts']}
+          value={[mode]}
           onValueChange={([next]) => {
-            if (next === 'sources' || next === 'facts') setSelection({ visit, sources: next === 'sources' });
+            if (next === 'sources' || next === 'facts' || next === 'coverage') setSelection({ visit, mode: next });
           }}
           variant="outline"
           spacing={0}
           className={`${choiceGroupClass} scroll-mt-32`}
         >
-          <ToggleGroupItem className={choiceItemClass} value="facts">
+          <ToggleGroupItem className={modeItemClass} value="facts">
             {m.sources_by_fact({}, o)}
           </ToggleGroupItem>
-          <ToggleGroupItem className={choiceItemClass} value="sources">
-            {m.sources_by_source({}, o)}
-          </ToggleGroupItem>
+          {canGroup && (
+            <ToggleGroupItem className={modeItemClass} value="sources">
+              {m.sources_by_source({}, o)}
+            </ToggleGroupItem>
+          )}
+          {canCompare && (
+            <ToggleGroupItem className={modeItemClass} value="coverage">
+              {m.sources_coverage_mode({}, o)}
+            </ToggleGroupItem>
+          )}
         </ToggleGroup>
       )}
-      {(grouped || current?.from) && (
-        <section hidden={!grouped} aria-labelledby={`${headingId}-references`} className="min-w-0 space-y-3">
+      {(mode === 'coverage' || current?.from?.mode === 'coverage') && (
+        <section
+          id={readerHeadingId === 'subject-sources-heading' ? 'coverage' : `${headingId}-coverage`}
+          hidden={mode !== 'coverage'}
+          aria-label={m.sources_coverage_mode({}, o)}
+          className="min-w-0 scroll-mt-32 space-y-3 text-sm leading-relaxed"
+        >
+          <SubjectSourcesCoverage
+            visit={visit}
+            page={page}
+            locale={o.locale}
+            link={ContextLink}
+            index={bibliography}
+            onInspect={({ fieldIndex, factIndex }, triggerId) =>
+              showFact(fieldIndex, factIndex, { mode: 'coverage', triggerId })
+            }
+          />
+        </section>
+      )}
+      {(mode === 'sources' || current?.from?.mode === 'sources') && (
+        <section hidden={mode !== 'sources'} aria-labelledby={`${headingId}-references`} className="min-w-0 space-y-3">
           <h2 id={`${headingId}-references`} className="text-xl font-semibold">
             {m.sources_references({}, o)}
           </h2>
@@ -374,12 +437,16 @@ export function SubjectSourcesPage({
             locale={locale}
             link={ContextLink}
             onInspect={({ fieldIndex, factIndex }, number, triggerId) =>
-              showFact(fieldIndex, factIndex, { number, triggerId })
+              showFact(fieldIndex, factIndex, { mode: 'sources', number, triggerId })
             }
           />
         </section>
       )}
-      <section hidden={grouped} aria-labelledby={`${headingId}-selected-facts-title`} className="min-w-0 space-y-3">
+      <section
+        hidden={mode !== 'facts'}
+        aria-labelledby={`${headingId}-selected-facts-title`}
+        className="min-w-0 space-y-3"
+      >
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4">
           <h2 id={`${headingId}-selected-facts-title`} className="text-xl font-semibold">
             {m.sources_selected({}, o)}
@@ -409,7 +476,9 @@ export function SubjectSourcesPage({
                   tabIndex={-1}
                   className="min-w-0 max-w-full scroll-mt-32 font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {field.label.text || unlabelled}
+                  {shelf && field.property === SUMMARY_PROPERTY
+                    ? m.subject_about({}, o)
+                    : field.label.text || unlabelled}
                 </ContentItemHeading>
                 {!!records.length && picked?.visit === indexVisit && picked.index === index && (
                   <Button
@@ -444,14 +513,20 @@ export function SubjectSourcesPage({
               </div>
               <ul className="min-w-0 divide-y divide-border">
                 {field.facts.map((fact, factIndex) => (
-                  <li key={factIndex} className="min-w-0 first:[&>div]:pt-0">
+                  <li
+                    key={factIndex}
+                    {...(shelf && evidence?.match?.fact === fact
+                      ? { id: evidenceId, tabIndex: -1, 'aria-labelledby': factId(index, factIndex) }
+                      : {})}
+                    className="min-w-0 scroll-mt-40 scroll-mb-28 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring first:[&>div]:pt-0"
+                  >
                     <ContentItemFrame
                       as="div"
                       data-slot="source-statement"
                       className="min-w-0 py-2 @3xl/reader:grid @3xl/reader:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] @3xl/reader:items-start @3xl/reader:gap-x-6 [overflow-wrap:anywhere] [&>a]:ms-0 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
                     >
                       <div className="min-w-0">
-                        {evidence?.match?.fact === fact && (
+                        {evidence?.match?.fact === fact && !shelf && (
                           <a
                             id={evidenceId}
                             className={`${linkClassName} scroll-mt-32 flex-wrap gap-x-2 text-sm font-medium text-primary`}
@@ -463,6 +538,11 @@ export function SubjectSourcesPage({
                             </bdi>
                           </a>
                         )}
+                        {fact.communityChoice && (
+                          <p className="mb-1 text-sm font-medium text-muted-foreground">
+                            {selectionLabel(fact.communityChoice, locale)}
+                          </p>
+                        )}
                         <ContentItemHeading
                           level={4}
                           id={factId(index, factIndex)}
@@ -471,12 +551,18 @@ export function SubjectSourcesPage({
                           aria-describedby={`${headingId}-source-field-${index}`}
                           className="min-w-0 scroll-mt-32 text-[17px] font-semibold leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring sm:text-lg md:text-xl"
                         >
-                          {fact.display === 'document' ? (
-                            m.sources_authored({}, o)
-                          ) : fact.display === 'media' ? (
-                            m.sources_media({}, o)
+                          {fact.synopsis ? (
+                            <bdi lang={fact.synopsis.language}>{fact.synopsis.text}</bdi>
+                          ) : synopsisHref &&
+                            field.property === SUMMARY_PROPERTY &&
+                            fact.snak.property.id === SUMMARY_PROPERTY &&
+                            fact.snak.value.type !== 'novalue' &&
+                            fact.display === 'document' ? (
+                            <NamesReturnAnchor className={linkClassName} href={synopsisHref} locale={locale}>
+                              {m.sources_read_synopsis({}, o)}
+                            </NamesReturnAnchor>
                           ) : (
-                            <SourceValue snak={fact.snak} related={page.related} locale={locale} link={ContextLink} />
+                            <SourceFactValue fact={fact} related={page.related} locale={locale} link={ContextLink} />
                           )}
                         </ContentItemHeading>
                         {current?.from?.factId === factId(index, factIndex) && (
@@ -487,17 +573,25 @@ export function SubjectSourcesPage({
                             onClick={(event) => {
                               const trigger = event.currentTarget.ownerDocument.getElementById(current.from!.triggerId);
                               if (!trigger) return;
-                              flushSync(() => setSelection({ visit, sources: true }));
+                              flushSync(() => setSelection({ visit, mode: current.from!.mode }));
                               focusEvidence(trigger);
                             }}
                           >
-                            {m.sources_return_reference({ number: String(current.from.number) }, o)}
+                            {current.from.mode === 'coverage'
+                              ? m.sources_coverage_return({}, o)
+                              : m.sources_return_reference({ number: String(current.from.number) }, o)}
                           </Button>
                         )}
                         {!!fact.qualifiers.length && (
                           <div data-content-item-slot="metadata" className="min-w-0 space-y-1 text-sm">
                             {fact.qualifiers.map((part, i) => (
-                              <CitationPart key={i} part={part} page={page} locale={locale} link={ContextLink} />
+                              <CitationPart
+                                key={i}
+                                part={part}
+                                related={page.related}
+                                locale={locale}
+                                link={ContextLink}
+                              />
                             ))}
                           </div>
                         )}
@@ -506,42 +600,39 @@ export function SubjectSourcesPage({
                         data-content-item-slot="preview"
                         className="min-w-0 text-sm leading-relaxed @3xl/reader:col-start-2 @3xl/reader:row-start-1 @3xl/reader:row-end-4"
                       >
-                        {fact.citations.length ? (
-                          <ol
-                            aria-label={m.sources_citations({}, o)}
-                            className="min-w-0 list-decimal space-y-2 ps-5 marker:text-muted-foreground"
-                          >
-                            {fact.citations.map((citation, i) => (
-                              <li key={i} value={bibliography.numbers.get(citation)} className="min-w-0">
-                                {citation.map((part, j) => (
-                                  <CitationPart key={j} part={part} page={page} locale={locale} link={ContextLink} />
-                                ))}
-                              </li>
-                            ))}
-                          </ol>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
+                        <FactCitations
+                          fact={fact}
+                          related={page.related}
+                          locale={locale}
+                          link={ContextLink}
+                          numbers={bibliography.numbers}
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm empty:hidden [&>a]:ms-0 [&>a]:min-h-11">
+                        {factContext &&
+                          evidence?.match?.fact !== fact &&
+                          fact.statement &&
+                          fact.snak.property.id === field.property && (
+                            <ValueExplanationEntry
+                              id={page.id}
+                              title={page.title.text}
+                              property={field.property}
+                              statement={fact.statement}
+                              locale={locale}
+                              returnTo={sourcesReturnHref}
+                              {...factContext}
+                            />
+                          )}
+                        {fact.selection &&
+                          factContext?.context === PAGE_GLOBAL_CONTEXT &&
+                          !page.realm &&
+                          citeFact?.(fact.selection)}
+                        {fact.correctionHref && mayProposeCorrection && (
+                          <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
+                            {m.correction_title({}, o)}
+                          </a>
                         )}
                       </div>
-                      {factContext &&
-                        evidence?.match?.fact !== fact &&
-                        fact.statement &&
-                        fact.snak.property.id === field.property && (
-                          <ValueExplanationEntry
-                            id={page.id}
-                            title={page.title.text}
-                            property={field.property}
-                            statement={fact.statement}
-                            locale={locale}
-                            returnTo={sourcesReturnHref}
-                            {...factContext}
-                          />
-                        )}
-                      {fact.correctionHref && mayProposeCorrection && (
-                        <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
-                          {m.correction_title({}, o)}
-                        </a>
-                      )}
                     </ContentItemFrame>
                   </li>
                 ))}
@@ -550,7 +641,7 @@ export function SubjectSourcesPage({
           </section>
         ))}
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm empty:hidden">
-          {(page.realm || page.viewer?.state === 'signed-in') && (
+          {((page.realm && !shelf) || page.viewer?.state === 'signed-in') && (
             <p role="status" className="text-sm text-muted-foreground">
               {page.realm
                 ? m.sources_scope_unavailable({}, o)
@@ -589,7 +680,7 @@ export function SubjectSourcesPage({
         aria-describedby={`${headingId}-rights`}
         className="min-w-0 scroll-mt-32 space-y-3 border-t border-border pt-5 focus-visible:outline-2 focus-visible:outline-ring [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
       >
-        {origin && records.length > 0 && (origin === 'header' || (originIndex >= 0 && !grouped)) && (
+        {origin && records.length > 0 && (origin === 'header' || (originIndex >= 0 && mode === 'facts')) && (
           <Button
             type="button"
             variant="outline"
@@ -597,7 +688,7 @@ export function SubjectSourcesPage({
             onClick={(event) => {
               const id = `${headingId}-source-field-${originIndex}`;
               const target =
-                !grouped && originIndex >= 0
+                mode === 'facts' && originIndex >= 0
                   ? event.currentTarget.ownerDocument.getElementById(id)
                   : providerLink.current;
               if (target) focusEvidence(target);

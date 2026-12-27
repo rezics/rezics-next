@@ -1,15 +1,39 @@
+import {
+  ArtworkProposal,
+  ArtworkStatementPreview,
+  ArtworkCredit,
+  artworkStatementLabel,
+} from '../../subject/artwork-editor';
+import {
+  canSaveCounts,
+  countConflict,
+  countIsCurrent,
+  editCountStatement,
+  isBookCount,
+  maintainedCount,
+  sendCountDrafts,
+  type CountReceipt,
+} from './book-counts';
+import { EditionChapterCheck, SerialBasis, verifyEditionSerial } from './edition-chapter-check';
+import { isLocale } from '../../paraglide/runtime.js';
+import { editorRequest } from './editor-request';
+import { csrfHeaders } from '../../threads/composer';
 import { EditionCorrectionIdentity } from './edition-correction-identity';
-import { useCorrectionFieldReturn } from './correction-field-return';
+import { useCorrectionFieldReturn, useCorrectionFieldTarget } from './correction-field-return';
 import { CorrectionEntry } from './correction-entry';
 import { correctionFieldId } from './correction-field-address';
 import { LANGUAGE_PROPERTY } from '../../subject/language';
 import { useCatalogueOutcomeFocus } from './catalogue-return-focus';
+import { chapterProposalReturn } from './chapter-proposal-visit';
 import { creditLabel, roleFirst } from './credit-fields';
 import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Link } from '@tanstack/react-router';
+import { QueryClientContext } from '@tanstack/react-query';
 import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
+import { factChoices, FactDistinction } from './fact-choices';
+import { StatementSummary } from './statement-summary';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   catalogueEditor,
@@ -18,7 +42,7 @@ import {
   useCurrentReadingVisible,
   useCurrentReadingActive,
 } from './editor-lifetime';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { MouseEvent, ReactNode, RefObject, Ref } from 'react';
 import {
@@ -160,29 +184,73 @@ function SelectedFacts({
   read,
   locale,
   comparing,
+  editImage,
+  choices = factChoices(read, property, locale),
 }: {
   property: string;
   read: FactsCurrent;
   locale: string;
+  choices?: ReturnType<typeof factChoices>;
   comparing?: boolean;
+  editImage?: (statement: string, index: number) => ReactNode;
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
+  if (property === 'schema:image' && selected.length) {
+    return (
+      <section className="col-span-full min-w-0 space-y-2">
+        {comparing && (
+          <ContentItemHeading level={4} className="text-sm font-semibold text-muted-foreground">
+            {m.candidate_current({}, o)}
+          </ContentItemHeading>
+        )}
+        <ol className="grid min-w-0 grid-cols-3 gap-3">
+          {selected.map((statement, index) => (
+            <li key={statement.id} className="min-w-0 space-y-1">
+              <ArtworkStatementPreview statement={statement} locale={locale} variant="tile" />
+              {editImage && <div className="flex justify-center">{editImage(statement.id, index)}</div>}
+            </li>
+          ))}
+        </ol>
+        <details className="text-sm">
+          <NativeDisclosureSummary className="min-h-10">{m.subject_sources({}, o)}</NativeDisclosureSummary>
+          <ol className="grid gap-5 sm:grid-cols-3">
+            {selected.map((statement, index) => (
+              <li key={statement.id} className="min-w-0">
+                <StatementSummary
+                  statement={statement}
+                  read={read}
+                  locale={locale}
+                  primary={
+                    <div className="space-y-2">
+                      <p className="font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+                      <ArtworkCredit statement={statement.id} locale={locale} />
+                    </div>
+                  }
+                />
+              </li>
+            ))}
+          </ol>
+        </details>
+      </section>
+    );
+  }
   return (
     <section className="min-w-0 space-y-3 [overflow-wrap:anywhere] [&_a]:min-h-11 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
       <ContentItemHeading level={4} className={comparing ? 'text-sm font-semibold text-muted-foreground' : 'sr-only'}>
         {m.candidate_current({}, o)}
       </ContentItemHeading>
       {!selected.length && <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>}
-      <ol className="min-w-0 space-y-3">
-        {selected.map((statement, index) => (
-          <li key={statement.id} className="min-w-0">
+      <ol className="min-w-0 space-y-3 divide-y divide-border">
+        {selected.map((statement) => (
+          <li key={statement.id} className="min-w-0 not-first:pt-3">
             <ContentItemFrame as="div" className="min-w-0 space-y-1">
-              {selected.length > 1 && (
-                <p className="text-sm font-semibold">{m.facts_selected_value({ number: index + 1 }, o)}</p>
-              )}
               <div className="min-w-0 text-base leading-relaxed md:pt-1">
-                <PartValue part={statement} read={read} locale={locale} />
+                <PartValue part={statement} read={read} locale={locale} />{' '}
+                <FactDistinction choice={choices.get(statement.id)} locale={locale} />
+                {!comparing && maintainedCount(read, property, statement.id) && (
+                  <p className="text-sm text-muted-foreground">{m.book_count_automatic({}, o)}</p>
+                )}
               </div>
               {!!statement.qualifiers.length && (
                 <FactRows>
@@ -393,6 +461,7 @@ function FactDiscard({
 }
 
 function FactField({
+  serialOutcome,
   readReports,
   guestTarget,
   fieldId,
@@ -415,6 +484,7 @@ function FactField({
   focusReference,
   inspectionAvailability,
 }: {
+  serialOutcome: RefObject<HTMLDivElement | null> | undefined;
   readReports?: FactsTransport['readReports'];
   guestTarget?: ((property: string, source: string | null) => string) | undefined;
   fieldId?: string | undefined;
@@ -454,7 +524,7 @@ function FactField({
   if (choice.selection !== selection) {
     const next = reconcileFactSource(choice.source, selected);
     setChoice({
-      source: next,
+      source: choice.automatic && selected.length > 1 ? '' : next,
       automatic: false,
       unavailable: choice.unavailable || (!!choice.source && !next),
       selection,
@@ -467,8 +537,15 @@ function FactField({
   // A withdrawn correction must never fall through to staging an additional assertion.
   const sourceSelected = selected.some((statement) => statement.id === source);
   const canEdit = canStage && !busy && (sourceSelected || (!selected.length && !sourceUnavailable));
+  const choices = factChoices(read, property, locale);
   const sourceIndex = draft?.source ? selected.findIndex((item) => item.id === draft.source) : -1;
   const locked = !!draft && factLocked(draft);
+  const conflict = draft && !locked && countConflict(read, draft);
+  const canCheckSerial = !!serialOutcome && !conflict && canSaveCounts(read);
+  const offerKeep =
+    draft?.countChange &&
+    maintainedCount(read, property, draft.source) &&
+    (draft.countChange === 'keep' || !factChanged(draft));
   const invalidResult = draft?.result?.ok === false && draft.result.reason === 'invalid' ? draft.result : undefined;
   // Result and statement travel in the same draft; editing any part clears this positional feedback.
   const feedback: StatementFeedback | undefined =
@@ -536,8 +613,10 @@ function FactField({
     }
   }
   if (!visible) return null;
+  const artwork = property === 'schema:image' && !!selected.length;
   const inlineEdit =
     !draft && !sourceUnavailable && (!selected.length || (choice.automatic && !definition.multivalued));
+  const newField = !!fieldId && !!draft && !draft.source && !sourceUnavailable && !selected.length;
   const editButton =
     guestTarget && canEdit ? (
       <CorrectionEntry
@@ -569,9 +648,11 @@ function FactField({
       <ContentItemFrame
         as="div"
         className={
-          fieldId
-            ? 'grid min-w-0 gap-y-2 border-b border-border py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] md:items-start md:gap-x-5'
-            : 'min-w-0 space-y-2 border-b py-3'
+          artwork
+            ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border py-3'
+            : fieldId
+              ? 'grid min-w-0 gap-y-2 border-b border-border py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] md:items-start md:gap-x-5'
+              : 'min-w-0 space-y-2 border-b py-3'
         }
       >
         <div
@@ -588,7 +669,7 @@ function FactField({
             level={3}
             className="scroll-mt-24 py-1 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {label}
+            {artwork ? m.thread_inspection_images_unit({}, o) : label}
           </ContentItemHeading>
           {inlineEdit &&
             (fieldId ? (
@@ -597,13 +678,49 @@ function FactField({
               editButton
             ))}
         </div>
-        <SelectedFacts property={property} read={read} locale={locale} comparing={!!draft} />
+        {!newField && (
+          <SelectedFacts
+            property={property}
+            read={read}
+            locale={locale}
+            comparing={!!draft}
+            choices={choices}
+            {...(artwork &&
+              !draft && {
+                editImage: (statement: string, index: number) =>
+                  guestTarget ? (
+                    <CorrectionEntry
+                      returnTo={guestTarget(property, statement)}
+                      label={m.facts_edit_field({}, o)}
+                      className={factActionClassName}
+                    />
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={factActionClassName}
+                      disabled={!canStage || busy}
+                      aria-label={[
+                        m.facts_edit_field({}, o),
+                        artworkStatementLabel(selected[index]!, locale),
+                        m.facts_selected_value({ number: index + 1 }, o),
+                      ].join(' · ')}
+                      onClick={(event) => stage(event, statement)}
+                    >
+                      {m.library_collection_edit({}, o)}
+                    </Button>
+                  ),
+              })}
+          />
+        )}
         {inlineEdit ? null : !draft ? (
           <div
             className={
-              fieldId
-                ? 'flex min-w-0 flex-wrap gap-2 md:col-start-3 md:row-start-1 md:justify-end'
-                : 'flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2'
+              artwork
+                ? 'col-start-2 row-start-1 flex max-w-56 flex-wrap gap-2 justify-end'
+                : fieldId
+                  ? 'flex min-w-0 flex-wrap gap-2 md:col-start-3 md:row-start-1 md:justify-end'
+                  : 'flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2'
             }
           >
             {sourceUnavailable && (
@@ -611,7 +728,7 @@ function FactField({
                 {m.facts_source_unavailable({}, o)}
               </p>
             )}
-            {!!selected.length && !choice.automatic && (
+            {!artwork && !!selected.length && !choice.automatic && (
               <Field className="w-full min-w-0 sm:min-w-48 sm:flex-1">
                 <FieldLabel className="min-w-0 flex-wrap [overflow-wrap:anywhere]" htmlFor={sourceId}>
                   {m.facts_choose_value({}, o)}
@@ -632,19 +749,19 @@ function FactField({
                 >
                   <SelectTrigger
                     id={sourceId}
-                    className="w-full min-w-0"
+                    className="min-h-11 w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                     aria-label={m.facts_choose_value({}, o)}
                     aria-describedby={sourceUnavailable ? recoveryId : undefined}
                     aria-invalid={sourceUnavailable}
                   >
-                    <SelectValue />
+                    <SelectValue>{choices.get(source)?.label ?? m.correction_choose({}, o)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
-                      {selected.map((statement, index) => (
+                      {selected.map((statement) => (
                         <SelectItem key={statement.id} value={statement.id}>
-                          {m.facts_selected_value({ number: index + 1 }, o)}
+                          {choices.get(statement.id)?.label}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -659,7 +776,7 @@ function FactField({
                   : 'flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row'
               }
             >
-              {editButton}
+              {!artwork && editButton}
               {(!!selected.length || sourceUnavailable) &&
                 definition.multivalued &&
                 (guestTarget ? (
@@ -688,40 +805,153 @@ function FactField({
               data-fact-holder={factHolder(draft)}
               tabIndex={-1}
               level={4}
-              className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              className="scroll-mt-24 text-base font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {draft.result?.ok ? label : m.facts_private({}, o)}
-              {draft.source && (sourceIndex < 0 || selected.length > 1) && (
+              {draft.result?.ok ? label : draft.countChange ? m.book_count_draft({}, o) : m.facts_private({}, o)}
+              {!draft.countChange && draft.source && (sourceIndex < 0 || selected.length > 1) && (
                 <>
                   {' '}
                   ·{' '}
-                  {sourceIndex >= 0
-                    ? m.facts_selected_value({ number: sourceIndex + 1 }, o)
-                    : m.correction_stale({}, o)}
+                  {sourceIndex < 0
+                    ? m.correction_stale({}, o)
+                    : artwork
+                      ? [m.facts_review_current({}, o), artworkStatementLabel(selected[sourceIndex]!, locale)].join(
+                          ' · ',
+                        )
+                      : [m.facts_review_current({}, o), choices.get(draft.source)?.label].join(' · ')}
                 </>
               )}
             </ContentItemHeading>
             {fieldId && !draft.result?.ok && <FactReviewIdentity read={read} locale={locale} />}
             {!draft.result?.ok && (
               <fieldset disabled={busy || locked} className="space-y-5">
-                <StatementFields
-                  heading="h4"
-                  draft={draft.statement}
-                  readReports={readReports}
-                  current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
-                  locale={locale}
-                  feedback={feedback}
-                  change={(statement) =>
-                    onChange({ ...draft, statement, command: undefined, result: undefined }, draft)
-                  }
-                  guideReturn={`${href}/edit`}
-                  {...(editorHref ? { guideReturn: editorHref } : {})}
-                  reuse={onReuse && factWritable(draft) ? { disabled: busy || locked, onReuse } : undefined}
-                  focusReference={focusReference}
-                />
+                {offerKeep && (
+                  <Field orientation="horizontal" className="min-w-0">
+                    <Checkbox
+                      id={includeId}
+                      checked={draft.countChange === 'keep'}
+                      disabled={busy || locked}
+                      onCheckedChange={(keep) =>
+                        onChange(
+                          {
+                            ...draft,
+                            countChange: keep === true ? 'keep' : 'set',
+                            included: true,
+                            command: undefined,
+                            result: undefined,
+                          },
+                          draft,
+                        )
+                      }
+                    />
+                    <FieldLabel className="min-h-11 items-center whitespace-normal" htmlFor={includeId}>
+                      {m.book_count_keep({}, o)}
+                    </FieldLabel>
+                  </Field>
+                )}
+                {draft.countChange === 'clear' ? (
+                  <p>{m.book_count_removal({}, o)}</p>
+                ) : (
+                  <StatementFields
+                    countCheck={
+                      serialOutcome &&
+                      draft.countChange === 'set' &&
+                      !locked &&
+                      isLocale(locale) &&
+                      (draft.serial || canCheckSerial) && (
+                        <EditionChapterCheck
+                          key={factHolder(draft)}
+                          outcome={serialOutcome}
+                          edition={read.public.subject.id}
+                          allowed={canCheckSerial}
+                          locale={locale}
+                          draft={draft}
+                          change={(next) => {
+                            onChange(next, draft);
+                            // After access loss, restoring the typed value removes the comparison controls.
+                            if (!canCheckSerial) document.getElementById(privateHeadingId)?.focus();
+                          }}
+                        />
+                      )
+                    }
+                    directCount={!!draft.countChange}
+                    localDraft={!!draft.countChange}
+                    heading={newField ? 'parent' : 'h4'}
+                    draft={draft.statement}
+                    readReports={readReports}
+                    current={{ ...read, source: selected.find((item) => item.id === draft.source) ?? null }}
+                    locale={locale}
+                    feedback={feedback}
+                    change={(statement) =>
+                      onChange(
+                        draft.countChange
+                          ? editCountStatement(draft, statement)
+                          : { ...draft, statement, command: undefined, result: undefined },
+                        draft,
+                      )
+                    }
+                    guideReturn={`${href}/edit`}
+                    {...(editorHref ? { guideReturn: editorHref } : {})}
+                    reuse={onReuse && factWritable(draft) ? { disabled: busy || locked, onReuse } : undefined}
+                    focusReference={focusReference}
+                  />
+                )}
+                {draft.countChange && draft.source && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={factActionClassName}
+                    onClick={() =>
+                      onChange(
+                        {
+                          ...draft,
+                          countChange: draft.countChange === 'clear' ? 'set' : 'clear',
+                          command: undefined,
+                          result: undefined,
+                        },
+                        draft,
+                      )
+                    }
+                  >
+                    {draft.countChange === 'clear' ? m.editor_undo({}, o) : m.book_count_clear({}, o)}
+                  </Button>
+                )}
+                {conflict && (
+                  <div role="alert" className="space-y-2">
+                    <p>{m.book_count_conflict({}, o)}</p>
+                    {selected.length <= 1 && (draft.countChange !== 'clear' || selected.length > 0) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={factActionClassName}
+                        onClick={() => {
+                          const latest = stageFact(read, property, selected[0]?.id ?? null);
+                          if (latest)
+                            onChange(
+                              {
+                                ...draft,
+                                source: latest.source,
+                                baseline: latest.baseline,
+                                ...(draft.countChange === 'keep' && {
+                                  statement: latest.statement,
+                                  countChange: 'set' as const,
+                                }),
+                                countSources: undefined,
+                                command: undefined,
+                                result: undefined,
+                              },
+                              draft,
+                            );
+                        }}
+                      >
+                        {m.book_count_recompare({}, o)}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </fieldset>
             )}
-            {!draft.result?.ok && (
+            {!draft.result?.ok && !offerKeep && (
               <Field orientation="horizontal" className="min-w-0">
                 <Checkbox
                   id={includeId}
@@ -738,7 +968,9 @@ function FactField({
                 </FieldLabel>
               </Field>
             )}
-            {!factChanged(draft) && <p className="text-sm text-muted-foreground">{m.facts_unchanged({}, o)}</p>}
+            {!draft.countChange && !factChanged(draft) && (
+              <p className="text-sm text-muted-foreground">{m.facts_unchanged({}, o)}</p>
+            )}
             {onDiscard && !draft.result?.ok && (
               <FactDiscard
                 read={read}
@@ -758,7 +990,7 @@ function FactField({
                 {m.facts_review_title({}, o)}
               </a>
             )}
-            {draft.result && (
+            {draft.result && !conflict && (
               <ContentItemFrame as="div" className="min-w-0 space-y-3 border-s-2 border-border ps-4" role="status">
                 {draft.result.ok ? (
                   <>
@@ -797,12 +1029,25 @@ function FactField({
                           : m.candidate_actions_unavailable({}, o)}
                       </p>
                     )}
+                    {property === 'schema:image' && (
+                      <div className="flex flex-wrap items-baseline gap-2 text-sm">
+                        <a
+                          className="ui-control inline-flex items-center font-medium underline underline-offset-4"
+                          href={href + '/edit?' + new URLSearchParams({ property })}
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          {m.facts_add_value({}, o)}
+                        </a>
+                        <span className="text-muted-foreground">{m.guide_new_tab({}, o)}</span>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
                     {draft.result.reason === 'uncertain' ? (
                       <p>{m.facts_uncertain({}, o)}</p>
-                    ) : (
+                    ) : conflict || (draft.countChange && invalidResult && feedback?.errors.length) ? null : (
                       <EditorFailure reason={draft.result.reason} locale={locale} />
                     )}
                     {draft.result.reason === 'invalid' && (
@@ -917,7 +1162,15 @@ function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
   );
 }
 
+export type CountSuggestion = {
+  draft: FactDraft;
+  verify: (current: FactsCurrent) => Promise<boolean>;
+  note: ReactNode;
+  stale: ReactNode;
+};
+
 function SubjectFactsLive({
+  countSuggestion,
   guestTarget,
   initial,
   locale,
@@ -939,6 +1192,7 @@ function SubjectFactsLive({
   transport: FactsTransport;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   initialReview?: ReviewAddress | undefined;
+  countSuggestion?: CountSuggestion | undefined;
   /** A Changes handoff names a property, never a historical assertion to copy. */
   onlyProperty?: string | undefined;
   readRepairAuthority?: CandidateLifecycle['read'];
@@ -965,7 +1219,12 @@ function SubjectFactsLive({
     setPreviousInitial(initial);
     setRead(initial);
   }
-  const [drafts, setDrafts] = useState<FactDraft[]>([]);
+  const [suggestion] = useState(countSuggestion);
+  const [drafts, setDrafts] = useState<FactDraft[]>(() => (suggestion ? [suggestion.draft] : []));
+  const [sourceChanged, setSourceChanged] = useState(false);
+  const comparison =
+    suggestion && drafts.some((draft) => draft.holder === suggestion.draft.holder) ? suggestion : undefined;
+  const [receipts, setReceipts] = useState<CountReceipt[]>([]);
   const [busy, setBusy] = useState(false);
   const feedback = useCatalogueOutcomeFocus(busy);
   const [repairFailure, setRepairFailure] = useState<CandidateFailure['reason']>();
@@ -996,6 +1255,11 @@ function SubjectFactsLive({
   }
   const current = read.ok ? read : null;
   const subject = current?.public.subject;
+  const client = useContext(QueryClientContext);
+  const chapterReturn =
+    subject?.type === 'schema:Chapter' && reviewing && !reviewing.returnHref && !reviewing.returnUnavailable
+      ? chapterProposalReturn(client, subject.id, locale, reviewing)
+      : undefined;
   const label = pageText(subject?.labels, locale).text || m.subject_value_unlabelled({}, o);
   const href = profile?.publicHref ?? (subject ? subjectHref({ id: subject.id, label }, locale).href : '');
   const admittedGroups = current ? factGroups(current) : { text: [], time: [], quantity: [] };
@@ -1027,6 +1291,24 @@ function SubjectFactsLive({
     quantity: separate ? [] : admittedGroups.quantity,
   };
   const admitted = new Set(fields);
+  const targetField = useCorrectionFieldTarget();
+  // Preserve a chosen field through draft removal and a formerly stated field through refresh.
+  // Read failures, excluded drafts and direct review links have their own presentation.
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+  const hasPicker =
+    indexed && !onlyProperty && profile?.path !== 'identifiers' && profile?.path !== 'release' && fields.length >= 3;
+  const pinned = hasPicker
+    ? fields.filter(
+        (property) =>
+          subject?.statements[property]?.length ||
+          reviewing?.property === property ||
+          correctionFieldId(property) === targetField ||
+          drafts.some((draft) => draft.property === property),
+      )
+    : [];
+  const shown = new Set([...revealed, ...pinned]);
+  if (shown.size > revealed.size) setRevealed(shown);
+  const optional = new Set(hasPicker ? fields.filter((property) => !shown.has(property)) : []);
   const excluded = drafts.filter((draft) => !admitted.has(draft.property));
   const staleDraft = !!excluded.length;
   const draftLabels = useRef(new Map<string, ReturnType<typeof pageText>>());
@@ -1042,10 +1324,50 @@ function SubjectFactsLive({
     if (!editable()) return;
     setDrafts((previous) => previous.filter((item) => item !== original || !!item.command || factLocked(item)));
   }
+  const direct = !guestTarget && !!current && canSaveCounts(current);
+  // All three entry points share this editor and its original reader, including the generic Subject route.
+  const saveCounts: NonNullable<FactsTransport['saveCounts']> =
+    transport.saveCounts ??
+    (async (command) => {
+      const { submitBookCounts } = await import('./subject-facts-actions');
+      if (!lifetime.active() || !lifetime.live() || command.id !== current?.public.subject.id)
+        return { results: command.changes.map(() => ({ ok: false, reason: 'denied' }) as const) };
+      return submitBookCounts({ data: editorRequest(command, lifetime), headers: csrfHeaders() });
+    });
+  const directField = (property: string) => direct && !!current && isBookCount(current, property);
+  function stage(property: string, source: string | null) {
+    if (!current || !editable() || !admitted.has(property) || staleDraft) return;
+    const draft = stageFact(current, property, source);
+    if (!draft) return;
+    if (directField(property)) {
+      draft.countChange = 'set';
+      if (countConflict(current, draft)) return;
+      setReceipts((previous) => previous.filter((receipt) => receipt.property !== property));
+    }
+    draftLabels.current.set(property, pageText(current.release.properties[property]!.labels, locale));
+    setDrafts((previous) =>
+      previous.length < factLimit && !previous.some((item) => item.property === property)
+        ? [...previous, draft]
+        : previous,
+    );
+  }
   const changed = includedChanges(drafts);
+  const serialDraft = changed.find((draft) => draft.serial && draft.countChange === 'set');
+  const serial = serialDraft?.serial;
+  const staleSerial = serial?.stale && !serialDraft?.command;
   const fingerprint = changedSetFingerprint(drafts);
   const proposalAvailability = correctionProposalAvailability(current?.actions);
   const inspectionAvailability = correctionInspectionAvailability(current?.actions);
+  const countBlocked =
+    (!!comparison && sourceChanged) ||
+    staleSerial ||
+    changed.some(
+      (draft) =>
+        draft.countChange &&
+        (!directField(draft.property) || (!draft.command && current && countConflict(current, draft))),
+    );
+  const canSubmit =
+    !countBlocked && (proposalAvailability === 'allowed' || changed.every((draft) => draft.countChange));
   // Live edits update the open comparison. A new reading replaces the selection it was based on.
   // Repaired Edition dates have their own exact comparison immediately before sealing.
   const [comparisonRead, setComparisonRead] = useState(read);
@@ -1053,7 +1375,11 @@ function SubjectFactsLive({
   if (changedReading) setComparisonRead(read);
   const needsReview =
     changedReading && changed.some((draft) => !draft.command && factHolder(draft) !== repaired.current?.holder);
-  const nextReview = advanceChangedSetReview(changedReview, fingerprint, needsReview);
+  // Keep a prefilled estimate with its source until the reader opens the comparison.
+  const nextReview =
+    (comparison || serial) && changedReview.status === 'closed' && !needsReview
+      ? changedReview
+      : advanceChangedSetReview(changedReview, fingerprint, needsReview);
   if (
     nextReview.status !== changedReview.status ||
     (nextReview.status !== 'closed' &&
@@ -1096,6 +1422,17 @@ function SubjectFactsLive({
   );
   function change(next: FactDraft, original: FactDraft) {
     if (!editable()) return;
+    // Using or dropping a serial changes the basis of the edit. Require a new review.
+    if (next.serial !== original.serial || (next.serial && next.included !== original.included))
+      setChangedReview({ status: 'closed' });
+    else if (
+      next.countChange &&
+      (next.source !== original.source ||
+        (next.countChange !== original.countChange && changedReview.status !== 'closed'))
+    )
+      setChangedReview({ status: 'stale', fingerprint });
+    if (next.countChange === 'set' && next.statement.value.type !== 'value' && next.statement !== original.statement)
+      next = { ...next, statement: { ...next.statement, value: { type: 'value', content: '' } } };
     setDrafts((previous) =>
       editable() && discardState.current.admitted.has(original.property)
         ? previous.map((item) => (item === original && !factLocked(item) ? next : item))
@@ -1120,6 +1457,18 @@ function SubjectFactsLive({
     if (factLocked(draft)) openHolder(factHolder(draft));
     else jumpTo(factHolder(draft));
   }
+  function reviewIncluded() {
+    if (!editable() || !changed.length) return;
+    if (comparison && sourceChanged) {
+      feedback.outcome.current?.focus();
+      return;
+    }
+    flushSync(() => setChangedReview({ status: 'current', fingerprint }));
+    if (!lifetime.active()) return;
+    const review = form.current?.querySelector<HTMLElement>('[data-fact-review]');
+    review?.focus();
+    if (comparison || serial) review?.scrollIntoView({ block: 'start' });
+  }
   function returnToReview(draft: FactDraft) {
     if (!editable() || !form.current || discardState.current.drafts !== drafts) return;
     const holder = factHolder(draft);
@@ -1134,6 +1483,7 @@ function SubjectFactsLive({
   }
   function reviewPath(draft: FactDraft) {
     if (!current || (!changed.length && !factChanged(draft) && !draft.result)) return null;
+    if ((comparison || serial) && changedReview.status !== 'current') return null;
     return (
       <FactReviewPath
         draft={draft}
@@ -1142,8 +1492,10 @@ function SubjectFactsLive({
         locale={locale}
         busy={busy}
         onJump={openResult}
-        comparing={!draft.result && changedReview.status === 'current' && changed.includes(draft)}
-        onReturn={returnToReview}
+        comparing={
+          !draft.result && (comparison ? !sourceChanged : changedReview.status === 'current') && changed.includes(draft)
+        }
+        onReturn={comparison && changed.includes(draft) ? reviewIncluded : returnToReview}
       />
     );
   }
@@ -1260,24 +1612,59 @@ function SubjectFactsLive({
   async function submit() {
     if (!lifetime.active()) return;
     if (!current || !editable() || discardState.current.drafts !== drafts || !changed.length) return;
-    if (staleDraft) return;
-    if (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') return;
-    if (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length) return;
+    if (staleDraft || countBlocked) return;
+    if (unsealed && canSubmit && changedReview.status !== 'current') return;
+    if (unsealed && !canSubmit && !preparedRetries.length) return;
     running.current = true;
     feedback.expectResult(lifetime.active);
     setBusy(true);
     try {
+      if (comparison) {
+        const valid = await comparison.verify(current).catch(() => false);
+        if (
+          !lifetime.active() ||
+          !lifetime.live() ||
+          !running.current ||
+          discardState.current.current !== current ||
+          discardState.current.drafts !== drafts
+        )
+          return;
+        if (!valid) {
+          setSourceChanged(true);
+          return;
+        }
+      }
       const repairedDraft =
         proposalAvailability === 'allowed'
           ? changed.find((item) => !item.command && factHolder(item) === repaired.current?.holder)
           : undefined;
       const basis = repairedDraft ? await refreshRepairBeforeSubmit(current, repairedDraft) : current;
       if (!basis || !lifetime.active()) return;
+      if (serial && serialDraft && (canSubmit || serialDraft.command)) {
+        const valid =
+          basis.public.subject.type === 'bf:Instance' &&
+          basis.public.subject.id === serial.source.edition &&
+          (await verifyEditionSerial(serial.source, lifetime.reader, locale).catch(() => false));
+        if (
+          !lifetime.active() ||
+          !lifetime.live() ||
+          !running.current ||
+          discardState.current.current !== current ||
+          discardState.current.drafts !== drafts
+        )
+          return;
+        if (!valid) {
+          if (!serialDraft.command) setChangedReview({ status: 'closed' });
+          setDrafts((previous) =>
+            previous.map((draft) => (draft === serialDraft ? { ...draft, serial: { ...serial, stale: true } } : draft)),
+          );
+          return;
+        }
+      }
       const sealed =
-        unsealed && proposalAvailability !== 'allowed'
-          ? preparedRetries
-          : sealFacts(basis.public.subject.id, basis.release, drafts);
-      if (proposalAvailability === 'allowed') setDrafts(sealed);
+        unsealed && !canSubmit ? preparedRetries : sealFacts(basis.public.subject.id, basis.release, drafts);
+      if (canSubmit) setDrafts(sealed);
+      const counts = sendCountDrafts(basis, sealed, saveCounts);
       await sendFacts(
         sealed,
         (command) => {
@@ -1290,7 +1677,14 @@ function SubjectFactsLive({
             previous.map((draft) => (draft.property === property ? { ...draft, result } : draft)),
           ),
       );
-      if (!lifetime.active()) return;
+      const outcome = await counts;
+      if (!lifetime.active() || !outcome) return;
+      setDrafts(outcome.apply);
+      setReceipts((previous) => [...previous, ...outcome.receipts]);
+      if (outcome.read && discardState.current.current === current) {
+        setRead(outcome.read);
+        transport.observeCounts?.(outcome.read);
+      }
     } finally {
       if (!lifetime.active()) return;
       running.current = false;
@@ -1323,7 +1717,31 @@ function SubjectFactsLive({
     time: m.facts_dates({}, o),
     quantity: m.facts_quantities({}, o),
   };
-  const sections = (Object.keys(groups) as (keyof typeof groups)[]).filter((group) => groups[group].length > 0);
+  const groupKeys = Object.keys(groups) as (keyof typeof groups)[];
+  const sections = groupKeys
+    .map((group) => ({
+      group,
+      members: groups[group]
+        .map((property, index) => ({ property, index }))
+        .filter(({ property }) => !optional.has(property)),
+    }))
+    .filter(({ members }) => members.length > 0);
+  const indexFields =
+    current && indexed
+      ? groupKeys.flatMap((group) =>
+          groups[group].map((property, index) => {
+            const field = pageText(current.release.properties[property]?.labels, locale);
+            return {
+              id: `${sectionId}-${group}-${index}`,
+              property,
+              label: field.text || m.subject_value_unlabelled({}, o),
+              lang: field.lang,
+            };
+          }),
+        )
+      : [];
+  const canAdd =
+    !guestTarget && !busy && !staleDraft && drafts.length < factLimit && (direct || proposalAvailability === 'allowed');
   if (!visible || !workspace.active()) return null;
   const reviewFirst = !embedded && !profile && !!reviewing;
   const editorIntro = (
@@ -1335,7 +1753,9 @@ function SubjectFactsLive({
             <NativeDisclosureSummary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-medium underline underline-offset-4">
               {m.rw_works_scope({}, o)}
             </NativeDisclosureSummary>
-            <p className="max-w-prose text-muted-foreground">{profile?.intro ?? m.facts_intro({}, o)}</p>
+            <p className="max-w-prose text-muted-foreground">
+              {direct ? m.book_count_intro({}, o) : (profile?.intro ?? m.facts_intro({}, o))}
+            </p>
             <DefinitionGuideLink
               locale={locale}
               address={{
@@ -1349,20 +1769,27 @@ function SubjectFactsLive({
         )}
       </div>
       {profileIntro}
+      {comparison && !sourceChanged && (changedReview.status === 'closed' || !changed.length) && comparison.note}
       {!guestTarget && proposalAvailability === 'unavailable' && (
         <p role="status">{m.correction_actions_unavailable({}, o)}</p>
       )}
-      {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
+      {!direct && proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
     </>
   );
-  return (
+  const editor = (
     <article
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere]"
       aria-busy={busy}
     >
       {!embedded && (
         <SubjectEditHeading
-          title={reviewFirst ? m.candidate_review({}, o) : (profile?.title ?? m.facts_title({}, o))}
+          title={
+            reviewFirst
+              ? m.candidate_review({}, o)
+              : onlyProperty === 'schema:image'
+                ? m.editor_media_image_properties({}, o)
+                : (profile?.title ?? m.facts_title({}, o))
+          }
           headingRef={profileHeadingRef}
           identity={
             subject
@@ -1370,7 +1797,7 @@ function SubjectFactsLive({
                   id: subject.id,
                   typeId: subject.type,
                   summary: current?.public.summary,
-                  href,
+                  href: chapterReturn ?? href,
                   label,
                   lang: pageText(subject.labels, locale).lang,
                   type: pageText(current?.release.types[subject.type]?.labels, locale).text,
@@ -1385,6 +1812,7 @@ function SubjectFactsLive({
       {!read.ok && (
         <>
           <EditorFailure reason={read.reason} locale={locale} />
+          {!!receipts.length && <p role="status">{m.book_count_unconfirmed({}, o)}</p>}
           {reviewFirst &&
             reviewing?.returnHref?.startsWith('/') &&
             !reviewing.returnHref.startsWith('//') &&
@@ -1414,7 +1842,11 @@ function SubjectFactsLive({
                 key={JSON.stringify([reviewing.property, reviewing.candidate, reviewing.context])}
                 id={subject!.id}
                 locale={locale}
-                address={reviewing}
+                address={
+                  chapterReturn
+                    ? { ...reviewing, returnHref: chapterReturn, returnLabel: m.book_reader_back_to_chapter({}, o) }
+                    : reviewing
+                }
                 review={review}
                 onRepair={
                   !profile &&
@@ -1441,17 +1873,19 @@ function SubjectFactsLive({
               <SubjectFieldIndex
                 locale={locale}
                 label={m.candidate_choose_field({}, o)}
-                fields={sections.flatMap((group) =>
-                  groups[group].map((property, index) => {
-                    const field = pageText(current.release.properties[property]?.labels, locale);
-                    return {
-                      id: `${sectionId}-${group}-${index}`,
-                      property,
-                      label: field.text || m.subject_value_unlabelled({}, o),
-                      lang: field.lang,
-                    };
-                  }),
-                )}
+                fields={indexFields.filter(({ property }) => !optional.has(property))}
+              />
+            )}
+            {optional.size > 0 && (
+              <SubjectFieldIndex
+                locale={locale}
+                label={canAdd ? m.facts_add_field({}, o) : m.facts_other_fields({}, o)}
+                fields={indexFields.filter(({ property }) => optional.has(property))}
+                onChoose={(property) => {
+                  if (!lifetime.active() || !optional.has(property)) return;
+                  setRevealed((previous) => new Set([...previous, property]));
+                  if (canAdd && (directField(property) || proposalAvailability === 'allowed')) stage(property, null);
+                }}
               />
             )}
             <details className="min-w-0">
@@ -1492,7 +1926,7 @@ function SubjectFactsLive({
               </nav>
             </details>
           </div>
-          {embedded && profile?.path === 'release' && proposalAvailability !== 'allowed' && (
+          {embedded && !direct && profile?.path === 'release' && proposalAvailability !== 'allowed' && (
             <p role="status">
               {proposalAvailability === 'denied'
                 ? m.credit_correction_denied({}, o)
@@ -1516,7 +1950,7 @@ function SubjectFactsLive({
             <fieldset disabled={staleDraft} className="min-w-0 space-y-6">
               {!separate && sections.length > 1 && (
                 <nav aria-label={m.thread_inspect_sections({}, o)} className="flex flex-wrap gap-x-4 gap-y-1">
-                  {sections.map((group) => (
+                  {sections.map(({ group }) => (
                     <a
                       key={group}
                       href={`#${sectionId}-${group}`}
@@ -1527,25 +1961,37 @@ function SubjectFactsLive({
                   ))}
                 </nav>
               )}
-              {sections.map((group) => (
+              {sections.map(({ group, members }) => (
                 <section key={group} className={indexed ? 'min-w-0' : 'space-y-4'}>
                   <ContentItemHeading
                     id={`${sectionId}-${group}`}
                     tabIndex={-1}
                     level={2}
                     className={
-                      sections.length === 1 && profile?.path === 'identifiers'
+                      sections.length === 1 && (profile?.path === 'identifiers' || onlyProperty === 'schema:image')
                         ? 'sr-only'
                         : 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] border-b border-border pb-2 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring'
                     }
                   >
                     {groupLabels[group]}
                   </ContentItemHeading>
-                  {groups[group].map((property, index) => (
+                  {members.map(({ property, index }) => (
                     <FactField
+                      serialOutcome={
+                        !comparison &&
+                        !guestTarget &&
+                        subject?.type === 'bf:Instance' &&
+                        property === 'rezics:chapterCount'
+                          ? feedback.outcome
+                          : undefined
+                      }
                       readReports={transport.readReports}
                       guestTarget={guestTarget}
-                      key={property}
+                      key={
+                        directField(property)
+                          ? JSON.stringify([property, subject?.statements[property]?.[0]?.id])
+                          : property
+                      }
                       fieldId={indexed ? `${sectionId}-${group}-${index}` : undefined}
                       summaryId={indexed ? `${sectionId}-summary` : undefined}
                       reviewPath={indexed && !staleDraft ? reviewPath : undefined}
@@ -1557,7 +2003,10 @@ function SubjectFactsLive({
                       busy={busy}
                       inspectionAvailability={inspectionAvailability}
                       canStage={
-                        drafts.length < factLimit && (profile?.path !== 'release' || proposalAvailability === 'allowed')
+                        drafts.length < factLimit &&
+                        (directField(property)
+                          ? (subject?.statements[property]?.length ?? 0) <= 1
+                          : profile?.path !== 'release' || proposalAvailability === 'allowed')
                       }
                       draft={drafts.find((draft) => draft.property === property)}
                       onChange={change}
@@ -1602,16 +2051,7 @@ function SubjectFactsLive({
                             : undefined
                           : undefined
                       }
-                      onStage={(source) => {
-                        if (!editable()) return;
-                        const draft = stageFact(current, property, source);
-                        if (!draft) return;
-                        draftLabels.current.set(
-                          property,
-                          pageText(current.release.properties[property]!.labels, locale),
-                        );
-                        setDrafts((previous) => (previous.length < factLimit ? [...previous, draft] : previous));
-                      }}
+                      onStage={(source) => stage(property, source)}
                     />
                   ))}
                 </section>
@@ -1627,16 +2067,45 @@ function SubjectFactsLive({
                     items={projectChangedSet(drafts)}
                     read={current}
                     locale={locale}
-                    stale={changedReview.status === 'stale'}
+                    countSource={
+                      serial && !serial.stale && direct && isLocale(locale) ? (
+                        <SerialBasis source={serial.source} locale={locale} />
+                      ) : (
+                        comparison && !sourceChanged && comparison.note
+                      )
+                    }
+                    stale={changedReview.status === 'stale' && !(comparison && sourceChanged)}
                     onJump={jumpTo}
                     returnTargets={indexed}
                   />
                 )}
                 <div
-                  ref={feedback.outcome}
+                  ref={staleSerial ? undefined : feedback.outcome}
                   tabIndex={-1}
                   className="empty:hidden scroll-my-24 focus-visible:outline-2 focus-visible:outline-ring"
                 >
+                  {comparison && sourceChanged && comparison.stale}
+                  {serial?.stale && serialDraft?.command && <p role="alert">{m.book_count_serial_stale({}, o)}</p>}
+                  {receipts.map((receipt) => (
+                    <p key={receipt.property} role="status">
+                      {pageText(current.release.properties[receipt.property]?.labels, locale).text}
+                      {' · '}
+                      {countIsCurrent(current, receipt) ? (
+                        <>
+                          {receipt.candidate === null
+                            ? m.book_count_cleared({}, o)
+                            : receipt.endedMaintenance === 'keep'
+                              ? m.book_count_kept({}, o)
+                              : m.book_count_saved({}, o)}
+                          {receipt.endedMaintenance && <> {m.book_count_stopped({}, o)}</>}
+                        </>
+                      ) : current.public.subject.revision > receipt.revision ? (
+                        m.book_count_replaced({}, o)
+                      ) : (
+                        m.book_count_unconfirmed({}, o)
+                      )}
+                    </p>
+                  ))}
                   <FactsResultBoard
                     drafts={drafts}
                     read={current}
@@ -1647,12 +2116,12 @@ function SubjectFactsLive({
                 </div>
                 {(showSubmission || success > 0 || busy) && (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
-                    {showSubmission && (
+                    {showSubmission && !comparison && (
                       <ContentItemHeading level={2} className="text-lg font-semibold">
                         {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
                       </ContentItemHeading>
                     )}
-                    {changed.length > 0 && changedReview.status === 'closed' && (
+                    {!comparison && !serial && changed.length > 0 && changedReview.status === 'closed' && (
                       <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
                     )}
                     {!!success && (
@@ -1664,31 +2133,31 @@ function SubjectFactsLive({
                     {busy && <p role="status">{m.correction_saving({}, o)}</p>}
                     {showSubmission && (
                       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        <Button
-                          type="button"
-                          variant={changedReview.status === 'stale' ? 'default' : 'outline'}
-                          className={factActionClassName}
-                          disabled={busy || !changed.length}
-                          onClick={() => {
-                            if (!editable()) return;
-                            flushSync(() => setChangedReview({ status: 'current', fingerprint }));
-                            if (lifetime.active())
-                              form.current?.querySelector<HTMLElement>('[data-fact-review]')?.focus();
-                          }}
-                        >
-                          {m.facts_review({}, o)}
-                        </Button>
+                        {!staleSerial && ((!comparison && !serial) || changedReview.status !== 'current') && (
+                          <Button
+                            type="button"
+                            variant={comparison || serial || changedReview.status === 'stale' ? 'default' : 'outline'}
+                            className={factActionClassName}
+                            disabled={busy || !changed.length || (!!comparison && sourceChanged)}
+                            onClick={reviewIncluded}
+                          >
+                            {m.facts_review({}, o)}
+                          </Button>
+                        )}
                         <Button
                           type="submit"
                           className={factActionClassName}
                           disabled={
                             busy ||
                             !changed.length ||
-                            (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') ||
-                            (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length)
+                            countBlocked ||
+                            (unsealed && canSubmit && changedReview.status !== 'current') ||
+                            (unsealed && !canSubmit && !preparedRetries.length)
                           }
                         >
-                          {m.facts_submit({}, o)}
+                          {changed.length > 0 && changed.every((draft) => draft.countChange)
+                            ? m.book_count_save({}, o)
+                            : m.facts_submit({}, o)}
                         </Button>
                       </div>
                     )}
@@ -1752,5 +2221,17 @@ function SubjectFactsLive({
         {m.correction_reload({}, o)}
       </Button>
     </article>
+  );
+  const images = subject?.statements['schema:image'];
+  const hasArtwork =
+    admitted.has('schema:image') && (images?.length || drafts.some((draft) => draft.property === 'schema:image'));
+  return (
+    <ArtworkProposal
+      subject={hasArtwork ? subject?.id : undefined}
+      locale={locale}
+      selection={JSON.stringify(images?.map((item) => item.id))}
+    >
+      {editor}
+    </ArtworkProposal>
   );
 }

@@ -154,7 +154,7 @@ test('private decision cases keep full evidence, flat named sections, independen
   }
 });
 
-test('reporter cases keep full submitted evidence, UTC timeline and identifiers only in the reachable reference', async () => {
+test('reporter cases identify the target and report before opening the exact revision details', async () => {
   for (const targetAvailability of ['available', 'unavailable'] as const) {
     for (const outcome of [null, 'actioned', 'dismissed'] as const) {
       const report: ReporterStatus = {
@@ -226,13 +226,16 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
           m.reporter_status_target(),
           m.reporter_status_revision(),
         ]);
-        expect(values).toEqual([reportId, `post ${reportTargetId}`, revisionId]);
+        expect(values).toEqual([reportId, reportTargetId, revisionId]);
         expect(details?.querySelector('button')?.closest('a')).toBeNull();
 
         const visibleCase = host.cloneNode(true) as HTMLElement;
         visibleCase.querySelector('details')?.remove();
-        expect(visibleCase.textContent).not.toContain(reportId);
-        expect(visibleCase.textContent).not.toContain(reportTargetId);
+        expect(visibleCase.textContent).toContain(reportId);
+        expect(visibleCase.textContent).toContain(m.reporter_status_report_id());
+        const target = visibleCase.querySelector('header section');
+        expect(target?.textContent).toContain(reportTargetId);
+        expect(target?.textContent).not.toContain(reportId);
         expect(visibleCase.textContent).not.toContain(revisionId);
         expect(visibleCase.textContent).not.toContain(reporterId);
       } finally {

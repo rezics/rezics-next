@@ -1,24 +1,34 @@
+import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
+import { pickText } from '@rezics/composition';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useCallback } from 'react';
 import {
   fieldnotes,
   fieldnotesCurrent,
+  fieldnotesPreview,
+  previewLinux,
+  fieldnotesCursor,
+  fieldnotesFile,
+  fileActivity,
   fieldnotesExternalLinks,
   fieldnotesWebsite,
   fieldnotesLastParagraph,
   fieldnotesScreenshots,
   paperClock,
   prepareSoftwareShowcase,
+  withdrawFieldnotesCurrent,
 } from '../../../kernel/fake/software-showcase';
 import { SoftwareDemoContext } from '../../../features/catalogue/software-overview/demo-presentation';
+import { currentSoftwareRelease } from '../../../features/catalogue/software-releases/model';
 import { fieldnotesPresentation } from './software-presentation-fixture';
-import { anonymousReadMode } from '../../../kernel/credential';
+import { anonymousReadMode } from '../../../reader/lifetime/contract';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
-import { PageStory, pageReady } from '../../page';
+import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 function SoftwareShowcase({
   rich = true,
@@ -27,6 +37,13 @@ function SoftwareShowcase({
   current = 'available',
   view = 'overview',
   release = false,
+  fileChoices = false,
+  pagedFiles = false,
+  paperClockTerms,
+  onReady,
+  pagedHistory = false,
+  winterHistory = false,
+  pairMode = false,
   longAbout = false,
   presentation = false,
 }: {
@@ -34,8 +51,15 @@ function SoftwareShowcase({
   member?: boolean;
   artworkRetry?: boolean;
   current?: 'available' | 'withheld' | 'unavailable';
-  view?: 'overview' | 'gallery' | 'credits';
+  view?: 'overview' | 'gallery' | 'credits' | 'releases';
   release?: boolean;
+  fileChoices?: boolean;
+  pagedFiles?: boolean;
+  paperClockTerms?: 'allowed' | 'denied';
+  onReady?: (visit: PageStoryContext) => void;
+  pagedHistory?: boolean;
+  winterHistory?: boolean;
+  pairMode?: boolean;
   longAbout?: boolean;
   presentation?: boolean;
 }) {
@@ -43,14 +67,38 @@ function SoftwareShowcase({
   const item = release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
   const label = item === fieldnotes && locale === 'ja' ? '野帳ノート' : item.label;
   const prepare = useCallback(
-    () => prepareSoftwareShowcase({ artworkRetry, longAbout, current, ...(member ? { suitability: 'show' } : {}) }),
-    [artworkRetry, longAbout, current, member],
+    () =>
+      prepareSoftwareShowcase({
+        artworkRetry,
+        fileChoices,
+        pagedFiles,
+        paperClockTerms,
+        longAbout,
+        pagedHistory,
+        winterHistory,
+        pairMode,
+        current,
+        ...(member ? { suitability: 'show' } : {}),
+      }),
+    [
+      artworkRetry,
+      fileChoices,
+      pagedFiles,
+      paperClockTerms,
+      longAbout,
+      pagedHistory,
+      winterHistory,
+      pairMode,
+      current,
+      member,
+    ],
   );
   const target = { id: item.id, label };
   return (
     <SoftwareDemoContext.Provider value={presentation && locale === 'en' ? fieldnotesPresentation : null}>
       <PageStory
         previewNewTabs
+        {...(onReady && { onReady })}
         path={view === 'overview' ? subjectHref(target, locale).href : subjectViewHref(target, locale, view)}
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
@@ -133,6 +181,221 @@ export const Rich: Story = {
   },
 };
 
+export const CompareReleaseFiles: Story = {
+  args: { view: 'releases', pairMode: true, member: false, fileChoices: true },
+};
+
+export const BuildChoices: Story = {
+  args: { release: true, member: false, fileChoices: true },
+};
+
+export const FileDescriptions: Story = {
+  args: { release: true, member: true, fileChoices: true, pagedFiles: true },
+};
+
+let fileVisit: PageStoryContext;
+export const ReleasePairReturn: Story = {
+  args: { ...CompareReleaseFiles.args, pagedFiles: true },
+  tags: ['interaction'],
+  render: (args) => (
+    <SoftwareShowcase
+      {...args}
+      onReady={(visit) => {
+        fileVisit = visit;
+      }}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    const ready = () =>
+      waitFor(() => {
+        expect(fileVisit.router.state.status).toBe('idle');
+        expect(fileVisit.queryClient.isFetching()).toBe(0);
+      });
+    await ready();
+    await userEvent.click(await canvas.findByRole('button', { name: m.software_pair_start() }));
+    for (const version of [/2\.4\.1/, /2\.5\.0-preview/]) {
+      await userEvent.click(canvas.getByRole('checkbox', { name: version }));
+    }
+    expect(fileActivity.lists).toBe(0);
+    const compare = canvas.getByRole('button', { name: (name) => name.includes(m.software_files_compare()) });
+    compare.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: /Linux x64 .*2\.34/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_connections_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Linux x64 .*2\.36/ }));
+    expect(fileActivity.lists).toBe(3);
+    expect(fileActivity.reads).toEqual([]);
+    const files = () => within(slot(context, 'software-release-pair')).getAllByRole('link', { name: /setup.zip/ });
+    const inspect = async (withdraw: boolean) => {
+      const preview = files()[1]!;
+      expect(preview.getAttribute('href')).toContain(previewLinux.id);
+      preview.focus();
+      await userEvent.keyboard('{Enter}');
+      await canvas.findByRole('link', { name: m.recording_reader_return() });
+      await ready();
+      if (withdraw) fileActivity.withdrawn = true;
+      fileVisit.router.history.back();
+    };
+    await inspect(false);
+    await waitFor(() => expect(files()[1]).toHaveFocus());
+    expect(fileActivity.lists).toBe(5);
+    await inspect(true);
+    await canvas.findByText(m.software_file_missing());
+    await waitFor(() => expect(files()).toHaveLength(1));
+    expect(fileActivity.lists).toBe(7);
+    expect(canvas.queryByText(/Linux x64 .*2\.36/)).toBeNull();
+    expect(canvas.getByText(/Linux x64 .*2\.34/, { selector: 'bdi' })).toBeVisible();
+    expect(canvas.getByText(m.software_file_missing())).toHaveFocus();
+    expect(canvas.getByRole('button', { name: /Apple silicon .*14/ })).toBeVisible();
+    expect(canvas.getByText(m.subject_connections_page_status({ page: 2 }))).toBeVisible();
+    expect(canvas.getByRole('button', { name: m.subject_connections_previous() })).toBeVisible();
+  },
+};
+
+const FileEditVisit: Story = {
+  ...FileDescriptions,
+  render: (args) => (
+    <SoftwareShowcase
+      {...args}
+      onReady={(visit) => {
+        fileVisit = visit;
+      }}
+    />
+  ),
+};
+
+async function openFileDescriptions(context: { canvasElement: HTMLElement }) {
+  await pageReady(context);
+  const files = within(
+    await waitFor(() => {
+      expect(fileVisit.router.state.status).toBe('idle');
+      expect(fileVisit.queryClient.isFetching()).toBe(0);
+      const section = slot(context, 'software-release-files');
+      expect(section).toBeInTheDocument();
+      return section;
+    }),
+  );
+  const compare = await files.findByRole('button', { name: m.software_files_compare() });
+  compare.focus();
+  await userEvent.keyboard('{Enter}');
+  await userEvent.click(await files.findByRole('button', { name: m.subject_connections_next() }));
+
+  return files;
+}
+
+export const FileDescriptionLanguage: Story = {
+  ...FileEditVisit,
+  tags: ['interaction'],
+  play: async (context) => {
+    const files = await openFileDescriptions(context);
+    const canvas = scope(context);
+    const label = m.book_reader_language_unknown() + ' (und)';
+    const edit = await files.findByRole('link', { name: /Linux x64/ });
+    expect(edit).toHaveTextContent(label);
+    await userEvent.click(edit);
+    const language = await canvas.findByRole('combobox', { name: m.catalogue_create_language() });
+    await expectSelectValue(language, 'und');
+    expect(language).toHaveTextContent(label);
+    expect(language).toHaveAccessibleDescription(m.software_file_description_und({ language: label }));
+    expect(fileVisit.router.state.location.pathname).toContain(fieldnotesFile.id);
+    const change = () => canvas.getAllByRole('combobox', { name: m.catalogue_terms_action() })[0]!;
+    const summary = () => canvas.getByRole('textbox', { name: m.catalogue_create_description() });
+    await chooseSelectValue(change(), 'set');
+    expect(summary()).toHaveAttribute('lang', 'und');
+    expect(summary()).toHaveValue('Linux x64 · glibc 2.34+');
+    await userEvent.clear(summary());
+    await userEvent.type(summary(), 'Linux x64 · glibc 2.35+');
+    await chooseSelectValue(language, 'en');
+    await expectSelectValue(language, 'en');
+    await chooseSelectValue(change(), 'set');
+    expect(summary()).toHaveAttribute('lang', 'en');
+    expect(summary()).toHaveValue('');
+    await userEvent.type(summary(), '64-bit Linux · glibc 2.35 or newer');
+    const original = canvas.getByRole('button', {
+      name: (name) => name.includes(label) && name.includes(m.catalogue_create_description()),
+    });
+    original.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(summary()).toHaveFocus());
+    await expectSelectValue(language, 'und');
+    expect(summary()).toHaveValue('Linux x64 · glibc 2.35+');
+  },
+};
+
+export const FileRefresh: Story = {
+  ...FileEditVisit,
+  play: async (context) => {
+    const files = await openFileDescriptions(context);
+    const mac = await files.findByRole('link', { name: /Apple silicon/ });
+    const linux = files.getByRole('link', { name: /Linux x64/ });
+    const linuxHref = linux.getAttribute('href');
+    expect(linuxHref).toContain(fieldnotesFile.id);
+    expect(linuxHref).toMatch(/#language-und$/);
+    expect(mac).toHaveAttribute('target', '_blank');
+    expect(mac.getAttribute('href')).not.toContain(fieldnotesFile.id);
+    expect(mac.getAttribute('href')).toMatch(/#language-en$/);
+    expect(
+      files.getByRole('link', { name: new RegExp(m.software_file_description_add()) }).getAttribute('href'),
+    ).not.toContain('#');
+
+    // Keep the comparison tab open in the preview, as the browser does for a new-tab link.
+    mac.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await userEvent.click(mac);
+    await files.findByText(m.software_file_description_return());
+    expect(fileActivity.lists).toBe(2);
+    fileActivity.failNext = true;
+    await userEvent.click(files.getByRole('button', { name: m.software_files_refresh() }));
+    await files.findByText(m.subject_relation_unavailable());
+    expect(files.queryByRole('link', { name: /Apple silicon/ })).toBeNull();
+    await userEvent.click(files.getByRole('button', { name: m.release_fidelity_reload() }));
+    const opened = await files.findByText(m.software_file_opened());
+    expect(opened.closest('li')).toContainElement(files.getByRole('link', { name: /Apple silicon/ }));
+    expect(files.getByText(m.subject_connections_page_status({ page: 2 }))).toBeVisible();
+
+    fileActivity.withdrawn = true;
+    await userEvent.click(files.getByRole('button', { name: m.software_files_refresh() }));
+    await files.findByText(m.software_file_missing());
+    expect(files.queryByText(m.software_file_opened())).toBeNull();
+    expect(files.queryByRole('link', { name: /Apple silicon/ })).toBeNull();
+    expect(files.getByRole('link', { name: /Linux x64/ })).toHaveAttribute('href', linuxHref!);
+    expect(fileActivity.reads).toEqual([]);
+  },
+};
+
+export const WithdrawnBuild: Story = {
+  ...BuildChoices,
+  play: async (context) => {
+    await pageReady(context);
+    const files = within(
+      await waitFor(() => {
+        const section = slot(context, 'software-release-files');
+        expect(section).toBeInTheDocument();
+        return section;
+      }),
+    );
+    const compare = files.getByRole('button', { name: m.software_files_compare() });
+    expect(fileActivity.lists).toBe(0);
+    compare.focus();
+    await userEvent.keyboard('{Enter}');
+    const linux = await files.findByText('Linux x64 · glibc 2.34+');
+    expect(linux).toHaveAttribute('lang', 'und');
+    expect(fileActivity.lists).toBe(1);
+    expect(fileActivity.reads).toEqual([]);
+    fileActivity.withdrawn = true;
+    const buttons = files.getAllByRole('button', { name: new RegExp(m.catalogue_file_technical()) });
+    await userEvent.click(buttons[1]!);
+    await files.findByText(m.software_file_unavailable());
+    expect(files.queryByText(/Apple silicon/)).toBeNull();
+    expect(files.getAllByRole('link', { name: /Fieldnotes-2.4.0-desktop/ })).toHaveLength(1);
+    await userEvent.click(buttons[0]!);
+    await files.findByText('application/zip');
+    expect(fileActivity.reads).toHaveLength(2);
+    expect(fileActivity.reads[1]).toBe(fieldnotesFile.id);
+  },
+};
+
 export const CurrentRelease: Story = {
   args: { release: true },
   play: async (context) => {
@@ -148,6 +411,95 @@ export const CurrentRelease: Story = {
     );
     await expect(facts.getByText(fieldnotesCurrent.version)).toBeVisible();
   },
+};
+
+const pagedHistory = { view: 'releases', pagedHistory: true, member: false } as const;
+
+export const ExtendedHistory: Story = { args: pagedHistory };
+
+export const WinterNotesHistory: Story = {
+  args: { view: 'releases', member: false, winterHistory: true },
+  tags: ['interaction'],
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = scope(context);
+    const history = within(await canvas.findByRole('region', { name: m.subject_releases() }));
+    const rows = await history.findAllByRole('link', { name: (name) => name.includes(fieldnotesCurrent.label) });
+    await expect(rows).toHaveLength(2);
+    const current = pickText(bundledRelease.properties[currentSoftwareRelease]!.labels, getLocale());
+    await expect(history.queryByText(current.text)).toBeNull();
+    for (const [index, release] of [fieldnotesCurrent, fieldnotesPreview].entries()) {
+      const row = rows[index]!;
+      await expect(within(row).getByText(release.version)).toBeVisible();
+      await expect(row.querySelector(`time[datetime="${release.date}"]`)).toBeVisible();
+      const destination = new URL(row.getAttribute('href')!, document.baseURI);
+      await expect(destination.pathname).toBe(subjectHref(release, getLocale()).href);
+    }
+    const preview = () => canvas.getByRole('link', { name: (name) => name.includes(fieldnotesPreview.version) });
+    preview().focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await canvas.findByRole('link', { name: m.software_history_return() });
+    await expect(within(slot(context, 'software-release-facts')).getByText(fieldnotesPreview.version)).toBeVisible();
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(preview()).toHaveFocus());
+  },
+};
+
+async function openSecondPageRelease(context: { canvasElement: HTMLElement }) {
+  const canvas = scope(context);
+  await userEvent.click(await canvas.findByRole('link', { name: /Page 2/ }));
+  const current = await canvas.findByRole('link', { name: /Stable release with/ });
+  const destination = new URL(current.getAttribute('href')!, document.baseURI);
+  await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
+  const origin = new URL(destination.searchParams.get('via')!, document.baseURI);
+  await expect(origin.searchParams.get('cursor')).toBe(fieldnotesCursor);
+  current.focus();
+  await userEvent.keyboard('{Enter}');
+  await canvas.findByRole('link', { name: m.software_history_return() });
+  return canvas;
+}
+
+export const WithdrawnHistoryRow: Story = {
+  args: pagedHistory,
+  tags: ['interaction'],
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = await openSecondPageRelease(context);
+    withdrawFieldnotesCurrent();
+    canvas.getByRole('link', { name: m.software_history_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByText(m.software_history_changed());
+    await waitFor(() => expect(slot(context, 'software-release-history')).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: /2.5.0-preview.1/ })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: /Stable release with/ })).toBeNull();
+  },
+};
+
+export const ReleaseFileReturn: Story = {
+  args: pagedHistory,
+  tags: ['interaction'],
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = await openSecondPageRelease(context);
+    await userEvent.click(canvas.getByRole('link', { name: fieldnotesFile.label }));
+    await canvas.findByRole('heading', { level: 1, name: fieldnotesFile.label });
+    await expect(await canvas.findByText('application/zip')).toBeVisible();
+    canvas.getByRole('link', { name: m.recording_reader_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const heading = await canvas.findByRole('heading', { level: 1, name: fieldnotesCurrent.label });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await expect(within(slot(context, 'software-release-facts')).getByText(fieldnotesCurrent.version)).toBeVisible();
+    canvas.getByRole('link', { name: m.software_history_return() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('link', { name: /Stable release with/ })).toHaveFocus());
+  },
+};
+
+export const UnavailableCurrentRelease: Story = {
+  args: { current: 'unavailable', member: false },
 };
 
 export const Credits: Story = {
@@ -230,6 +582,18 @@ export const Sparse: Story = {
   },
 };
 
+export const FirstSummary: Story = {
+  args: { rich: false, member: true, paperClockTerms: 'allowed' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Add the first summary to Paper Clock and return to the same entry. Choose denied for paperClockTerms to inspect a read-only visit.',
+      },
+    },
+  },
+};
+
 export const EmptyGalleryReturn: Story = {
   name: 'Empty gallery and return',
   tags: ['interaction'],
@@ -294,13 +658,13 @@ export const ReleaseHistory: Story = {
     await expect(history).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'releases'));
     await userEvent.click(history);
     await waitFor(() => expect(directoryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
-    const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
+    const current = await canvas.findByRole('link', { name: /Fieldnotes Winter Notes/ });
     const destination = new URL(current.getAttribute('href')!, document.baseURI);
     await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
     await expect(destination.searchParams.get('via')).toBe(
       `${subjectViewHref(fieldnotes, getLocale(), 'releases')}?node=software-releases#software-releases`,
     );
-    await expect(canvas.getByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /Fieldnotes Ridge Walk/ })).toBeVisible();
     await userEvent.click(current);
     await expect(await canvas.findByRole('heading', { name: fieldnotesCurrent.label, level: 1 })).toBeVisible();
     const facts = within(slot(context, 'software-release-facts'));
@@ -327,11 +691,11 @@ export const WithheldCurrentRelease: Story = {
     await pageReady(context);
     const canvas = scope(context);
     await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 });
-    await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('link', { name: /Fieldnotes Winter Notes/ })).not.toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: m.software_project_website() })).toBeVisible();
     await userEvent.click((await subjectViews(context)).getByRole('link', { name: m.subject_releases() }));
-    await expect(await canvas.findByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
+    await expect(await canvas.findByRole('link', { name: /Fieldnotes Ridge Walk/ })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: /Fieldnotes Winter Notes/ })).not.toBeInTheDocument();
   },
 };
 
@@ -342,9 +706,9 @@ export const GalleryVideoSelection: Story = {
     await pageReady(context);
     const region = await scope(context).findByRole('region', { name: m.subject_gallery() });
     const gallery = within(region);
-    await userEvent.selectOptions(
+    await chooseSelectOptionByName(
       gallery.getByLabelText(m.subject_gallery_choose()),
-      gallery.getByRole('option', { name: 'Fieldnotes desktop walkthrough' }),
+      'Fieldnotes desktop walkthrough',
     );
     await expect(gallery.getByText('Fieldnotes story fixture')).toBeVisible();
     await expect(await gallery.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(

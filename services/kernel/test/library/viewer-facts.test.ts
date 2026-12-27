@@ -1,4 +1,7 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
+import { createOperationCatalogue } from '@rezics/operations';
+import { mountedOperations } from '../../src/http/operation-adapter.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { randomUUID } from 'node:crypto';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
@@ -13,7 +16,11 @@ import {
   prepareViewerFacts,
   viewerFactsCurrent,
 } from '../../src/library/viewer-facts.ts';
-import { readViewerPersonalActionsPage } from '../../src/library/viewer-personal-actions.ts';
+import {
+  compilePersonalActionBindings,
+  readViewerPersonalActionsPage,
+  type ViewerPersonalActionsDependencies,
+} from '../../src/library/viewer-personal-actions.ts';
 import { subjectViewerActionResources } from '../../src/semantic/viewer-actions.ts';
 import { createCollectionReads } from '../../src/library/collection-reads.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
@@ -28,6 +35,7 @@ import {
 
 let fixture: SourceStatisticLifecycleFixture;
 let owner: AccountActor;
+let personalBindings: ViewerActionBindings;
 const deadline = () => Date.now() + 120_000;
 const deps = () => ({ pool: fixture.database.pool, access: fixture.access });
 const votePath = (id: string) => `/v1/subjects/${id}/ratings/${STANDARD_QUESTION_ID}/vote`;
@@ -37,10 +45,11 @@ const page = (ids: string[], actor = owner, question = STANDARD_QUESTION_ID) =>
 const actionClock = () => new Date();
 function personalDependencies(
   resources: ViewerActionResources = subjectViewerActionResources(),
-  bindings: ViewerActionBindings = compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app)),
-) {
+  bindings: ViewerActionBindings = personalBindings,
+): ViewerPersonalActionsDependencies {
   return {
     pool: fixture.database.pool,
+    coLocatedHomes: true,
     viewerActionRuntime: () => ({ access: fixture.access, resources, bindings, clock: actionClock }),
   };
 }
@@ -50,11 +59,30 @@ const personalPage = (
   runtime = personalDependencies(),
 ) => readViewerPersonalActionsPage(runtime, actor, rows, STANDARD_QUESTION_ID, deadline());
 
+async function authenticated(scopes: readonly string[], accountId = fixture.actorId) {
+  const actor = await fixture.access.authenticate(await fixture.bearerForScopes(scopes, accountId), {
+    pool: fixture.database.pool,
+    deadline: deadline(),
+  });
+  if (actor.kind !== 'account') throw new Error('Expected an authenticated account');
+  return actor;
+}
+
 beforeAll(async () => {
   fixture = await createSourceStatisticLifecycleFixture({ nativeFigures: true });
   fixture.database.pool.options.max = 1;
+  const routes = fixture.app.routes;
+  personalBindings = compilePersonalActionBindings(
+    compileViewerActionBindings(routes, actionCatalogue(fixture.app)),
+    mountedOperations(fixture.app, routes, createOperationCatalogue([])),
+  );
   const context = await fixture.identityCommand('rating:vote');
-  owner = { ...context.actor, scopes: [...context.actor.scopes, 'library_entry:read', 'library_entry:list'] };
+  owner = await authenticated([
+    ...context.actor.scopes,
+    'library_entry:read',
+    'library_entry:list',
+    'definitions:read',
+  ]);
 }, 180_000);
 afterAll(async () => {
   await fixture?.close();
@@ -71,8 +99,8 @@ async function vote(id: string, units: number | null) {
 async function entry(id: string, state: string) {
   await fixture.database.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-    VALUES($1,$2,$3,$4,1,now(),now(),$5,$6)`,
+    (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
+    VALUES(${storedProfilePinSql},$1,$2,$3,$4,1,now(),now(),$5,$6)`,
     [routeOf(owner.accountId), owner.accountId, id, state, randomUUID(), randomUUID()],
   );
 }
@@ -125,7 +153,9 @@ bunTest.serial(
         { rowKey: '3', entry: { state: 'absent' }, vote: { state: 'absent' } },
       ],
     });
-    expect(await page([original], { ...owner, accountId: fixture.nativeFigures!.globalVoters[1]!.id })).toMatchObject({
+    expect(
+      await page([original], await authenticated(owner.scopes, fixture.nativeFigures!.globalVoters[1]!.id)),
+    ).toMatchObject({
       state: 'current',
       rows: [{ entry: { state: 'absent' }, vote: { state: 'absent' } }],
     });
@@ -210,13 +240,13 @@ bunTest.serial(
       await fixture.database.admin.query('UPDATE rating.question SET revision=1 WHERE id=$1', [STANDARD_QUESTION_ID]);
     }
     const account = await staged(id);
-    await fixture.database.admin.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE account_id=$1', [
+    await fixture.database.admin.query('UPDATE access.account SET authn_fenced=true WHERE account_id=$1', [
       owner.accountId,
     ]);
     try {
       expect(await viewerFactsCurrent(deps(), owner, account, deadline())).toBe(false);
     } finally {
-      await fixture.database.admin.query('UPDATE access.account SET minimum_authn_epoch=1 WHERE account_id=$1', [
+      await fixture.database.admin.query('UPDATE access.account SET authn_fenced=false WHERE account_id=$1', [
         owner.accountId,
       ]);
     }
@@ -270,10 +300,7 @@ bunTest.serial(
       { rowKey: 'home:first', subjectId: id, resourceType: 'schema:Book' },
       { rowKey: 'collection:second', subjectId: id, resourceType: 'schema:Book' },
     ];
-    const writer = {
-      ...owner,
-      scopes: [...owner.scopes, 'library_entry:update', 'library_entry:delete'],
-    };
+    const writer = await authenticated([...owner.scopes, 'library_entry:update', 'library_entry:delete']);
     expect(await personalPage(rows, writer)).toMatchObject({
       state: 'current',
       rows: [
@@ -285,7 +312,7 @@ bunTest.serial(
           actions: {
             state: 'current',
             allowed: expect.arrayContaining([
-              { action: 'library_entry:update', operations: expect.arrayContaining(['library_entry.put']) },
+              { action: 'library_entry:update', operations: ['library_entry.put'] },
               {
                 action: 'rating:vote',
                 operations: expect.arrayContaining(['rating.vote_put', 'rating.vote_delete']),
@@ -307,7 +334,7 @@ bunTest.serial(
         deadline(),
       ),
     ).rejects.toThrow();
-    const otherReader = { ...writer, accountId: fixture.nativeFigures!.globalVoters[1]!.id };
+    const otherReader = await authenticated(writer.scopes, fixture.nativeFigures!.globalVoters[1]!.id);
     expect(await personalPage(rows, otherReader)).toMatchObject({
       state: 'current',
       rows: [
@@ -316,7 +343,23 @@ bunTest.serial(
       ],
     });
 
-    const denied = await personalPage(rows, owner);
+    const firstRow = rows.slice(0, 1);
+    const withoutVotes = await personalPage(
+      firstRow,
+      await authenticated(writer.scopes.filter((scope) => scope !== 'rating:vote')),
+    );
+    expect(withoutVotes).toMatchObject({
+      state: 'current',
+      question: null,
+      rows: [{ entry: { state: 'present' }, vote: { state: 'unavailable', reason: 'scope' } }],
+    });
+    if (withoutVotes.state !== 'current' || withoutVotes.rows[0]!.actions.state !== 'current')
+      throw new Error('Expected the Library to remain usable');
+    expect(withoutVotes.rows[0]!.actions.allowed).not.toContainEqual(
+      expect.objectContaining({ action: 'rating:vote' }),
+    );
+
+    const denied = await personalPage(firstRow, owner);
     expect(denied).toMatchObject({ state: 'current', rows: [{ actions: { state: 'current' } }] });
     if (denied.state !== 'current') throw new Error('Expected current personal facts');
     expect(denied.rows[0]!.actions).toMatchObject({ state: 'current' });
@@ -324,16 +367,16 @@ bunTest.serial(
       expect.objectContaining({ action: 'library_entry:update' }),
     );
 
-    const noActions = { ...owner, scopes: ['subject:read', 'library_entry:read', 'library_entry:list'] };
-    expect(await personalPage(rows, noActions)).toMatchObject({
+    const noActions = await authenticated(['subject:read', 'library_entry:read', 'library_entry:list']);
+    expect(await personalPage(firstRow, noActions)).toMatchObject({
       state: 'current',
       rows: [{ actions: { state: 'current', allowed: [] } }],
     });
 
-    const bindings = new Map(compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app)));
+    const bindings = new Map(personalBindings);
     bindings.delete('schema:Book');
     const catalogueDenied = await personalPage(
-      rows,
+      firstRow,
       writer,
       personalDependencies(subjectViewerActionResources(), bindings),
     );
@@ -348,16 +391,19 @@ bunTest.serial(
       await personalPage([{ rowKey: 'unknown', subjectId: id, resourceType: 'schema:Unknown' }], writer),
     ).toMatchObject({
       state: 'current',
-      rows: [{ entry: { state: 'absent' }, actions: { state: 'unavailable', reason: 'admission' } }],
+      rows: [{ entry: { state: 'present' }, actions: { state: 'unavailable', reason: 'admission' } }],
     });
 
+    const fresh = await fixture.createSubject();
     const hundred = Array.from({ length: 100 }, (_, index) => ({
       rowKey: `duplicate:${index}`,
-      subjectId: id,
+      subjectId: fresh,
       resourceType: 'schema:Book',
     }));
     const bounded = await personalPage(hundred, writer);
-    expect(bounded).toMatchObject({ state: 'current', rows: expect.arrayContaining([{ rowKey: 'duplicate:99' }]) });
+    if (bounded.state !== 'current') throw new Error(`Expected a full personal page, got ${bounded.reason}`);
+    expect(bounded.rows).toHaveLength(100);
+    expect(bounded.rows[99]!.rowKey).toBe('duplicate:99');
     await expect(personalPage([...hundred, hundred[0]!], writer)).rejects.toThrow('at most 100 rows');
     await expect(
       personalPage([{ rowKey: 'x'.repeat(16_384), subjectId: id, resourceType: 'schema:Book' }], writer),
@@ -370,7 +416,7 @@ bunTest.serial(
   'personal action failures and changing mounted operations never publish stale permissions',
   async () => {
     const id = await fixture.createSubject();
-    const writer = { ...owner, scopes: [...owner.scopes, 'library_entry:update'] };
+    const writer = await authenticated([...owner.scopes, 'library_entry:update']);
     const rows = [{ rowKey: 'feed:1', subjectId: id, resourceType: 'schema:Book' }];
     const baseSubject = subjectViewerActionResources().get('semantic.subject')!;
     const failingResources = new Map(subjectViewerActionResources());
@@ -385,11 +431,10 @@ bunTest.serial(
       rows: [{ entry: { state: 'absent' }, actions: { state: 'unavailable', reason: 'dependency' } }],
     });
 
-    const originalBindings = compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app));
-    const changedBindings = new Map(originalBindings);
+    const changedBindings = new Map(personalBindings);
     changedBindings.set(
       'semantic.subject',
-      (originalBindings.get('semantic.subject') ?? []).filter((binding) => binding.action !== 'rating:vote'),
+      (personalBindings.get('semantic.subject') ?? []).filter((binding) => binding.action !== 'rating:vote'),
     );
     let runtimeReads = 0;
     const changingRuntime = {
@@ -399,7 +444,7 @@ bunTest.serial(
         return {
           access: fixture.access,
           resources: subjectViewerActionResources(),
-          bindings: runtimeReads >= 3 ? changedBindings : originalBindings,
+          bindings: runtimeReads >= 3 ? changedBindings : personalBindings,
           clock: actionClock,
         };
       },
@@ -417,7 +462,7 @@ bunTest.serial(
   async () => {
     const id = await fixture.createSubject();
     const survivor = await fixture.createSubject();
-    const writer = { ...owner, scopes: [...owner.scopes, 'library_entry:update'] };
+    const writer = await authenticated([...owner.scopes, 'library_entry:update']);
     const rows = [{ rowKey: 'feed:2', subjectId: id, resourceType: 'schema:Book' }];
     const book = subjectViewerActionResources().get('schema:Book')!;
     const withPreparation = (prepare: NonNullable<typeof book.prepare>) => {
@@ -451,7 +496,7 @@ bunTest.serial(
     const accountChange = withPreparation(async () => {
       if (!fencedAccount) {
         fencedAccount = true;
-        await fixture.database.admin.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE account_id=$1', [
+        await fixture.database.admin.query('UPDATE access.account SET authn_fenced=true WHERE account_id=$1', [
           owner.accountId,
         ]);
       }
@@ -463,7 +508,7 @@ bunTest.serial(
         reason: 'currentness',
       });
     } finally {
-      await fixture.database.admin.query('UPDATE access.account SET minimum_authn_epoch=1 WHERE account_id=$1', [
+      await fixture.database.admin.query('UPDATE access.account SET authn_fenced=false WHERE account_id=$1', [
         owner.accountId,
       ]);
     }
@@ -511,25 +556,41 @@ bunTest.serial(
   'personal action responses enforce the complete serialized response cap',
   async () => {
     const id = await fixture.createSubject();
-    const writer = { ...owner, scopes: [...owner.scopes, 'library_entry:update'] };
-    const originalBindings = compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app));
-    const bindings = new Map(originalBindings);
-    const existing = [...(bindings.get('schema:Book') ?? [])];
-    const update = existing.find((binding) => binding.action === 'library_entry:update')!;
-    while (existing.length < 256)
-      existing.push({
-        ...update,
-        operationId: `library_entry.test_${'x'.repeat(180)}_${existing.length}`,
-      });
-    bindings.set('schema:Book', existing);
+    const writer = await authenticated([
+      ...owner.scopes,
+      'library_entry:update',
+      'library_entry:delete',
+      'progress_session:create',
+      'progress_session:update',
+    ]);
+    await entry(id, 'planned');
+    await vote(id, 5);
+    await fixture.database.admin.query(
+      `INSERT INTO access.exposure_opening ("group", valid, transaction_id)
+       SELECT 'reading_progress', tstzrange('2020-01-01T00:00:00Z', NULL, '[)'), $1
+       WHERE NOT EXISTS (SELECT FROM access.exposure_opening WHERE "group"='reading_progress' AND valid @> now())`,
+      [randomUUID()],
+    );
     const rows = Array.from({ length: 100 }, (_, index) => ({
-      rowKey: `large:${index}`,
+      rowKey: `large:${index}:${'x'.repeat(46)}`,
       subjectId: id,
       resourceType: 'schema:Book',
     }));
-    expect(
-      await personalPage(rows, writer, personalDependencies(subjectViewerActionResources(), bindings)),
-    ).toMatchObject({
+    expect(await personalPage(rows.slice(0, 1), writer)).toMatchObject({
+      state: 'current',
+      rows: [
+        {
+          actions: {
+            state: 'current',
+            allowed: expect.arrayContaining([
+              { action: 'progress_session:create', operations: ['progress_session.create'] },
+              { action: 'progress_session:update', operations: ['progress_session.record'] },
+            ]),
+          },
+        },
+      ],
+    });
+    expect(await personalPage(rows, writer)).toMatchObject({
       state: 'unavailable',
       reason: 'response_limit',
       retryable: false,

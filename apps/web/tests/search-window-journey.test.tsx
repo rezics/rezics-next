@@ -667,13 +667,19 @@ test('the empty Book search page only delegates recovery when its encoded family
   expect(link).toBeDefined();
   expect(searchLoaderDeps(parseSearch(new URL(link!.href).search))).toEqual(family(exact));
   expect(host.textContent).not.toContain('Suggested title');
+  const spelling = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Check spelling');
+  await act(async () => spelling!.click());
+  expect(reads[1]!.params).toEqual(exact);
+  expect(reads[1]!.bookFamilyRecovery).toBeUndefined();
+  await finish();
+  expect(host.textContent).toContain('Suggested title');
 
   await act(async () => {
     await router.navigate({ href: over });
   });
-  expect(reads).toHaveLength(2);
-  expect(reads[1]!.params).toEqual(tooLong);
-  expect(reads[1]!.bookFamilyRecovery).toBeUndefined();
+  expect(reads).toHaveLength(3);
+  expect(reads[2]!.params).toEqual(tooLong);
+  expect(reads[2]!.bookFamilyRecovery).toBeUndefined();
   await finish();
   expect(host.textContent).toContain('Suggested title');
 });

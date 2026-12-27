@@ -5,8 +5,7 @@ import { t } from 'elysia';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { strict } from './collection-schema-validation.ts';
 import { MAX_GEO_SUBSCRIPTIONS } from './geo-subscription-store.ts';
 import type { GeoSubscription, createGeoSubscriptionCommands } from './geo-subscriptions.ts';
@@ -38,24 +37,6 @@ const receipt = t.Object(
 );
 const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
 const responseHeaders = { [SESSION_HEADER]: t.String() };
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_argument'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  422: problemSchema('idempotency_conflict', 'too_many_events'),
-  429: problemSchema('rate_limited'),
-  500: problemSchema('internal_error'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-    'deadline_exceeded',
-  ),
-};
-
 function detail(operation: 'list' | 'read' | 'create' | 'update' | 'delete', write = false) {
   return {
     operationId: `geo_subscription.${operation}`,
@@ -84,9 +65,25 @@ function wire(row: GeoSubscription) {
 }
 
 export function geoSubscriptionRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   subscriptions: () => ReturnType<typeof createGeoSubscriptionCommands>,
 ) {
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_argument'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    422: problemSchema('idempotency_conflict', 'too_many_events'),
+    500: problemSchema('internal_error'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+      'deadline_exceeded',
+    ),
+  };
   return app
     .get(
       '/v1/geo/subscriptions',

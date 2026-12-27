@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
+import { IdentifierDetail } from '../../resource-identifier';
+import { ResourceDetails } from '../../resource-details';
 import { languageName } from '../../subject/language';
+import { TermReplacement } from './catalogue-name-fields';
 import type { TermEdit, TermField, TermsPatch } from './subject-terms';
 import {
   formatTermPresence,
@@ -44,6 +45,7 @@ export function TermsConflictResolution({
   reviewed,
   locale,
   fieldLabel,
+  tagLabel,
   controlId,
   disabled,
   onChoose,
@@ -62,6 +64,7 @@ export function TermsConflictResolution({
   reviewed: boolean;
   locale: string;
   fieldLabel: (field: TermField) => string;
+  tagLabel: (tag: string) => string;
   controlId: (part: string) => string;
   disabled: boolean;
   onChoose: (language: string, field: TermField, kind: ResolutionKind | '') => void;
@@ -113,7 +116,8 @@ export function TermsConflictResolution({
         {unresolved.length > 0 && (
           <ul className="flex min-w-0 flex-wrap gap-2">
             {unresolved.map((change) => {
-              const name = languageName(change.language, locale);
+              const tag = tagLabel(change.language);
+              const name = tag === change.language ? languageName(change.language, locale) : undefined;
               const target = targetId(change);
               return (
                 <li key={resolutionKey(change.language, change.field)} className="min-w-0 max-w-full">
@@ -126,7 +130,7 @@ export function TermsConflictResolution({
                     onClick={(event) => event.currentTarget.ownerDocument.getElementById(target)?.focus()}
                   >
                     <span>
-                      {name ? `${name} (${change.language})` : change.language} · {fieldLabel(change.field)}
+                      {name ? `${name} (${change.language})` : tag} · {fieldLabel(change.field)}
                     </span>
                   </Button>
                 </li>
@@ -140,11 +144,10 @@ export function TermsConflictResolution({
           const edit = replacements[key] ?? { mode: 'set' as const, value: formatTermPresence(change.intended) };
           const invalid = kind === 'replacement' && !replacementPresence(change.field, edit);
           const errorId = invalid ? controlId(`resolve-${key}-error`) : undefined;
-          const aliasesHelpId = controlId(`resolve-${key}-aliases-help`);
           return (
             <FieldSet key={key} disabled={disabled} className="min-w-0 gap-0">
               <FieldLegend className="px-1">
-                {change.language}: {fieldLabel(change.field)}
+                {tagLabel(change.language)}: {fieldLabel(change.field)}
               </FieldLegend>
               <ContentItemFrame as="div" className={frameClassName}>
                 <dl
@@ -208,34 +211,16 @@ export function TermsConflictResolution({
                     <FieldLabel htmlFor={controlId(`resolve-${key}`)}>
                       {m.catalogue_terms_replacement({}, options)}
                     </FieldLabel>
-                    {change.field === 'aliases' ? (
-                      <Textarea
-                        className="min-w-0 scroll-mt-40 [overflow-wrap:anywhere]"
-                        id={controlId(`resolve-${key}`)}
-                        lang={change.language}
-                        value={edit.value}
-                        rows={3}
-                        aria-invalid={invalid}
-                        aria-describedby={[aliasesHelpId, errorId].filter(Boolean).join(' ')}
-                        onChange={(event) => onReplacement(change.language, change.field, event.target.value)}
-                      />
-                    ) : (
-                      <Input
-                        className="min-w-0 scroll-mt-40"
-                        id={controlId(`resolve-${key}`)}
-                        lang={change.language}
-                        value={edit.value}
-                        maxLength={250}
-                        aria-invalid={invalid}
-                        aria-describedby={errorId}
-                        onChange={(event) => onReplacement(change.language, change.field, event.target.value)}
-                      />
-                    )}
-                    {change.field === 'aliases' && (
-                      <FieldDescription id={aliasesHelpId}>
-                        {m.catalogue_terms_alias_limits({}, options)}
-                      </FieldDescription>
-                    )}
+                    <TermReplacement
+                      id={controlId(`resolve-${key}`)}
+                      field={change.field}
+                      language={change.language}
+                      locale={locale}
+                      value={edit.value}
+                      invalid={invalid}
+                      errorId={errorId}
+                      onChange={(value) => onReplacement(change.language, change.field, value)}
+                    />
                     {invalid && (
                       <FieldError
                         id={errorId}
@@ -261,7 +246,7 @@ export function TermsConflictResolution({
           <ul className="flex min-w-0 flex-col gap-2 text-sm">
             {classified.map((change) => (
               <li key={resolutionKey(change.language, change.field)}>
-                {change.language}: {fieldLabel(change.field)} — {classLabel(change)}
+                {tagLabel(change.language)}: {fieldLabel(change.field)} — {classLabel(change)}
               </li>
             ))}
           </ul>
@@ -307,15 +292,20 @@ export function TermsConflictResolution({
           {patchRows.length === 0 ? (
             <p role="status">{m.rwtermsresolve_unchanged({}, options)}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {m.catalogue_terms_review_help({ revision: String(revision), etag }, options)}
-            </p>
+            <div className="flex min-w-0 items-center gap-x-2 text-sm text-muted-foreground">
+              <p>{m.catalogue_terms_review_help({ revision: String(revision) }, options)}</p>
+              <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
+                <dl>
+                  <IdentifierDetail label="ETag" value={etag} locale={locale} />
+                </dl>
+              </ResourceDetails>
+            </div>
           )}
           <dl className="flex min-w-0 flex-col gap-2 text-sm">
             {patchRows.map((row) => (
               <div key={row.key}>
                 <dt className="font-medium">
-                  {row.language}: {row.field}
+                  {tagLabel(row.language)}: {row.field}
                 </dt>
                 <dd>{readout(row.presence, row.language, absent, empty)}</dd>
               </div>
@@ -323,12 +313,14 @@ export function TermsConflictResolution({
           </dl>
           <p className="text-sm">
             {m.catalogue_terms_review_omitted({}, options)}:{' '}
-            {omittedLanguages.length ? omittedLanguages.join(', ') : m.catalogue_terms_review_none({}, options)}
+            {omittedLanguages.length
+              ? omittedLanguages.map(tagLabel).join(', ')
+              : m.catalogue_terms_review_none({}, options)}
           </p>
           <p className="text-sm">
             {m.catalogue_terms_review_removals({}, options)}:{' '}
             {removals.length
-              ? removals.map((row) => `${row.language}: ${fieldLabel(row.field)}`).join(', ')
+              ? removals.map((row) => `${tagLabel(row.language)}: ${fieldLabel(row.field)}`).join(', ')
               : m.catalogue_terms_review_none({}, options)}
           </p>
         </section>
@@ -341,9 +333,7 @@ function termPatchRows(patch: TermsPatch, fieldLabel: (field: TermField) => stri
   return (['labels', 'descriptions', 'aliases'] as const).flatMap((field) =>
     Object.entries(patch[field] ?? {}).map(([language, value]) => {
       const presence: TermPresence =
-        value === null || (Array.isArray(value) && value.length === 0)
-          ? { present: false }
-          : { present: true, value };
+        value === null || (Array.isArray(value) && value.length === 0) ? { present: false } : { present: true, value };
       return { key: resolutionKey(language, field), language, field: fieldLabel(field), presence };
     }),
   );

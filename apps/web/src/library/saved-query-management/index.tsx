@@ -1,4 +1,5 @@
-import { ResourceDetails } from '../../resource-details';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { IdentifierDetail } from '../../resource-identifier';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +23,23 @@ import { SavedQueryManagementController, type ManagedSavedQuery } from './contro
 import { savedQueryReturnTo } from './return-to';
 
 type Operation = 'collection.update' | 'collection.delete';
+
+function SavedCollectionVersion({ id, revision }: Pick<ManagedSavedQuery, 'id' | 'revision'>) {
+  return (
+    <div className="min-w-0 text-sm">
+      {revision != null && (
+        <p>
+          {m.library_rule_collection_revision()} {revision}
+        </p>
+      )}
+      <NativeDisclosure label={m.catalogue_technical_details()}>
+        <dl>
+          <IdentifierDetail label={m.library_saved_query_management_collection_id()} value={id} />
+        </dl>
+      </NativeDisclosure>
+    </div>
+  );
+}
 
 function isOrdinaryOwner(page: ManagedSavedQuery, viewerId: string | null): viewerId is string {
   return Boolean(viewerId && !page.builtinKind && page.curatorAccountId === viewerId);
@@ -335,19 +353,14 @@ function SavedQueryManagementLifetime({
                   </>
                 )}
               </dl>
-              <ResourceDetails label={`${m.catalogue_technical_details()} · ${m.library_saved_query_management_collection_id()}`} className="text-sm">
-                <dl className="grid min-w-0 gap-2 pt-2">
-                  <dt className="font-medium">{m.library_saved_query_management_collection_id()}</dt>
-                  <dd className="select-text break-all font-mono">{state.intent.command.request.data.collectionId}</dd>
-                  <dt className="font-medium">
-                    {m.library_rule_collection_revision({ revision: state.intent.command.request.data.revision })}
-                  </dt>
-                  <dd>{state.intent.command.request.data.revision}</dd>
-                </dl>
-              </ResourceDetails>
+              <SavedCollectionVersion
+                id={state.intent.command.request.data.collectionId}
+                revision={state.intent.command.request.data.revision}
+              />
             </div>
           ) : canUpdate ? (
             <CollectionMetadataEditor
+              initiallyOpen
               title={state.title}
               description={state.description}
               disabled={state.busy || state.outcome === 'conflict' || !isCurrent('collection.update', state.snapshot)}
@@ -436,15 +449,12 @@ function SavedQueryManagementLifetime({
             <AlertDialogDescription>{m.library_saved_query_management_delete_description()}</AlertDialogDescription>
           </AlertDialogHeader>
           {state.snapshot ? (
-            <dl className="grid min-w-0 gap-2 text-sm">
-              <dt className="font-medium">{m.library_collection_title()}</dt>
-              <dd className="h-auto break-words">{state.snapshot.title}</dd>
-              <dt className="font-medium">{m.library_saved_query_management_collection_id()}</dt>
-              <dd className="break-all font-mono">{state.snapshot.id}</dd>
-              <dt className="font-medium">
-                {m.library_rule_collection_revision({ revision: state.snapshot.revision ?? 0 })}
-              </dt>
-            </dl>
+            <div className="min-w-0 space-y-1">
+              <p className="font-semibold wrap-anywhere">
+                <bdi>{state.snapshot.title}</bdi>
+              </p>
+              <SavedCollectionVersion id={state.snapshot.id} revision={state.snapshot.revision} />
+            </div>
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel className="ui-control" disabled={state.busy}>{m.library_collection_cancel()}</AlertDialogCancel>

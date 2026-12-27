@@ -1,9 +1,16 @@
+import { CollectionSaveReview } from '../../../library/collection-save-review/review';
+import { buildCollectionSaveReviewPlan } from '../../../library/collection-member-edit-plan';
+import { readingGroupMembers } from '../../../kernel/fixtures/collection-showcase';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, expect, userEvent, within } from 'storybook/test';
 import { useState } from 'react';
-import { PatternStory } from '../../page';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareRemovalReport, restoredReportEntries } from '../../../kernel/fake/library-entry-undo';
+import subject from '../../../kernel/recorded/subject.json';
+import { PageStory, PatternStory } from '../../page';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { BulkOccurrenceRemoveJourneyControls } from '../../../library/bulk-occurrence-remove-review';
 import { LibraryBulkOperationRecoveryView } from '../../../library/bulk-operation-recovery-view';
 import type { BulkOperation } from '../../../library/bulk-operation-recovery-native';
 import type { LibraryBulkOutcome, LibraryBulkRecoveryRead } from '../../../library/bulk-operation-recovery';
@@ -324,6 +331,76 @@ export const UncertainCancellation: Story = {
   render: () => <CancellationJourney />,
 };
 
+const removedOperationId = '01b5b3de-6ad2-7fc8-a604-e058df922011';
+const reportPath = `/library/operations/${removedOperationId}`;
+
+function prepareRemovedEntries() {
+  const requests = prepareStoryServerRequests();
+  const removedAt = Date.now() - 3_600_000;
+  const atHour = (hours: number) => new Date(removedAt + hours * 3_600_000).toISOString();
+  const release = prepareRemovalReport(
+    {
+      ...operation('completed_with_errors', mixedCounts),
+      id: removedOperationId,
+      action: 'remove_from_library',
+      state: null,
+      admittedAt: atHour(-1),
+      finishedAt: atHour(0),
+      expiresAt: atHour(23),
+      resultsExpireAt: atHour(47),
+    },
+    {
+      outcomes: [
+        {
+          ...outcome('applied', '0', subject.subject.id),
+          deletion: { deletionId: 'undo-ok', revision: 12, restoreUntil: atHour(720) },
+        },
+        outcome('conflict', '1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', 'revision_mismatch'),
+        outcome('failed', '2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc', 'dependency_unavailable'),
+      ],
+      next: null,
+    },
+  );
+  return () => {
+    release();
+    requests();
+  };
+}
+
+export const EligibleRemoval: Story = {
+  name: 'One restorable removal in a mixed report',
+  parameters: {
+    admitted: ['personal_library', 'library_operation.get', 'library_operation.outcomes', 'library_entry.restore'],
+  },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={reportPath} prepareFixture={prepareRemovedEntries} />
+  ),
+};
+
+export const RestoreFromReport: Story = {
+  ...EligibleRemoval,
+  name: 'Interaction · restore the eligible removal and return to its report',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas }) => {
+    const report = `/${getLocale()}${reportPath}`;
+    const review = { name: m.library_filtered_entry_remove_restore() };
+    const link = await canvas.findByRole('link', review);
+    await expect(link).toHaveAttribute('href', report + '/undo');
+    await userEvent.click(link);
+    const undo = await canvas.findByRole('button', { name: m.editor_undo() });
+    await expect(restoredReportEntries()).toEqual([]);
+    await userEvent.click(undo);
+    await expect(await canvas.findByText(m.library_bulk_undo_restored())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+    await expect(restoredReportEntries()).toEqual([subject.subject.id]);
+    const back = canvas.getByRole('link', { name: m.library_bulk_recovery_heading() });
+    await expect(back).toHaveAttribute('href', report);
+    await userEvent.click(back);
+    await expect(await canvas.findByRole('link', review)).toHaveAttribute('href', report + '/undo');
+    await expect(restoredReportEntries()).toEqual([subject.subject.id]);
+  },
+};
+
 export const RemovalReport: Story = {
   render: () => (
     <PatternStory path={`/library/operations/${operationId}`} visitor="Signed In">
@@ -365,7 +442,7 @@ export const RemovalReport: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByText(m.catalogue_technical_details()));
     await expect(await canvas.findByText(operationId)).toBeVisible();
-    const source = canvas.getByRole('link', { name: m.library_filtered_add_source({ id: sourceId }) });
+    const source = canvas.getByRole('link', { name: m.library_filtered_add_source() });
     await expect(source).toHaveAttribute('href', `/${getLocale()}/collections/${sourceId}`);
     await expect(await canvas.findByRole('link', { name: m.library_filtered_entry_remove_restore() })).toHaveAttribute(
       'href',
@@ -374,5 +451,96 @@ export const RemovalReport: Story = {
     await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_bulk_recovery_cancel() })).toBeNull();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
+  },
+};
+
+export const CollectionMemberResults: Story = {
+  render: () => {
+    const removal: BulkOperation = {
+      ...operation('completed', {
+        ...oneCompletedCount,
+        scannedCandidates: 0,
+        selectedSubjects: 0,
+        targets: 2,
+        scannedOccurrences: 2,
+        capturedOccurrences: 2,
+        applied: 2,
+      }),
+      action: 'remove_from_collection',
+      state: null,
+      collectionId: sourceId,
+      selectionKind: 'occurrences',
+    };
+    const outcomes = [0, 1].map((index) => ({
+      ...outcome('applied', String(index), '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa'),
+      memberId: '0192f3a0-6c1e-7b2a-9d4e-00000000bbb' + index,
+      memberDeletion: {
+        deletionId: '0192f3a0-6c1e-7b2a-9d4e-00000000ccc' + index,
+        revision: 3 + index,
+        purgeAfter: '2099-11-04T00:00:00.000Z',
+      },
+    }));
+    return (
+      <PatternStory path={'/library/operations/' + operationId} visitor="Signed In">
+        <div className="mx-auto max-w-3xl px-4 py-6">
+          <BulkOccurrenceRemoveJourneyControls
+            state={{
+              phase: 'confirmed',
+              operation: removal,
+              read: { state: 'ready', operation: removal, page: { outcomes, next: null } },
+            }}
+            canRead
+            canPreview={false}
+            canConfirm={false}
+            onPreview={fn()}
+            onRetryPreview={fn()}
+            onConfirm={fn()}
+            onRetryConfirm={fn()}
+            onRead={fn()}
+            onReadMore={fn()}
+          />
+        </div>
+      </PatternStory>
+    );
+  },
+};
+
+export const SavedCollectionRemovals: Story = {
+  render: () => {
+    const initial = readingGroupMembers(getLocale()).slice(0, 2);
+    const metadata = {
+      title: 'Weekend reading',
+      description: null,
+      visibility: null,
+      presentationKind: null,
+      coverMediaId: null,
+    };
+    const plan = buildCollectionSaveReviewPlan({
+      collectionId: sourceId,
+      revision: 5,
+      firstPage: true,
+      initial,
+      desired: [],
+      before: metadata,
+      after: metadata,
+      batchRemovalIds: new Set(initial.map((item) => item.id)),
+    });
+    const undo = initial.map((item, i) => ({
+      collectionId: sourceId,
+      memberId: item.id,
+      revision: 6,
+      deletionId: '0192f3a0-6c1e-7b2a-9d4e-00000000ccc' + i,
+    }));
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-6">
+        <CollectionSaveReview
+          plan={plan}
+          initial={initial}
+          desired={[]}
+          complete
+          outcomes={[{ stepId: 'remove-batch', status: 'confirmed', revision: 6, undo }]}
+        />
+      </div>
+    );
   },
 };

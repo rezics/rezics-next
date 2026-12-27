@@ -1,3 +1,4 @@
+import type { RelatedBook } from './hosted-checkpoint-books-read';
 import { hostedBookAddressHref } from '../books/reader/address';
 import { checkpointBody, type CheckpointView } from '../books/reader/checkpoint-api';
 import { readCurrentPlacement, type CurrentPlacement } from '../books/reader/current-placement';
@@ -14,7 +15,8 @@ export type CheckpointUpdate =
       state: 'ready';
       chapter: { state: 'current' } | { state: 'same' | 'revised'; href: string };
       next:
-        | { state: 'end' | 'unavailable' }
+        | { state: 'end'; books?: RelatedBook[] }
+        | { state: 'unavailable' }
         | { state: 'available'; title: string; href: string; change: 'appended' | 'different' | null };
     };
 

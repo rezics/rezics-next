@@ -1,0 +1,102 @@
+# exact-mirror recreates a closed $defs wrapper for each cyclic union member.
+# Retain Elysia's identity cache and reuse equal closed graphs within a single mirror only.
+# Remove when services/kernel/test/http/response-mirror-compilation.test.ts passes upstream.
+diff --git a/dist/type/validator/index.js b/dist/type/validator/index.js
+--- a/dist/type/validator/index.js
++++ b/dist/type/validator/index.js
+@@ -305,4 +305,14 @@
+ 	return require_type_typebox_value.SchemaCompile(schema);
+ }
++function mirrorMemberCompiler() {
++	const closed = new Map();
++	return (schema) => {
++		if (!schema?.$defs) return cachedMirrorCompile(schema);
++		const { special, key } = require_type_validator_validator_cache.computeSchemaMeta(schema, false);
++		if (special) return cachedMirrorCompile(schema);
++		if (!closed.has(key)) closed.set(key, cachedMirrorCompile(schema));
++		return closed.get(key);
++	};
++}
+ function clearMirrorCompileCache() {
+ 	mirrorCompileCache = void 0;
+@@ -505,5 +515,5 @@
+ 					if (!createMirror) this.Clean = typeboxClean;
+ 					else if (sanitize || capturing) this.Clean = createMirror(schema, {
+-						Compile: cachedMirrorCompile,
++						Compile: mirrorMemberCompiler(),
+ 						sanitize
+ 					});
+@@ -533,5 +543,5 @@
+ 				else try {
+ 					mirror = createMirror(this.schema, {
+-						Compile: cachedMirrorCompile,
++						Compile: mirrorMemberCompiler(),
+ 						sanitize,
+ 						[dir]: true
+@@ -550,5 +560,5 @@
+ 			if (!fn) try {
+ 				fn = createMirror(schema, {
+-					Compile: cachedMirrorCompile,
++					Compile: mirrorMemberCompiler(),
+ 					sanitize
+ 				});
+@@ -569,5 +579,5 @@
+ 				try {
+ 					fn = createMirror(schema, {
+-						Compile: cachedMirrorCompile,
++						Compile: mirrorMemberCompiler(),
+ 						sanitize,
+ 						[dir]: true
+diff --git a/dist/type/validator/index.mjs b/dist/type/validator/index.mjs
+--- a/dist/type/validator/index.mjs
++++ b/dist/type/validator/index.mjs
+@@ -16,5 +16,5 @@
+ import { buildFindCustomError } from "./custom-error.mjs";
+ import { exactMirrorRequired, getExactMirror } from "./exact-mirror.mjs";
+-import { TypeBoxValidatorCache, mayHaveFileType } from "./validator-cache.mjs";
++import { TypeBoxValidatorCache, computeSchemaMeta, mayHaveFileType } from "./validator-cache.mjs";
+ import { sanitizeValue } from "./sanitize.mjs";
+ import { mergeSchemas, narrowKeyword } from "./merge.mjs";
+@@ -305,4 +305,14 @@
+ 	return SchemaCompile(schema);
+ }
++function mirrorMemberCompiler() {
++	const closed = new Map();
++	return (schema) => {
++		if (!schema?.$defs) return cachedMirrorCompile(schema);
++		const { special, key } = computeSchemaMeta(schema, false);
++		if (special) return cachedMirrorCompile(schema);
++		if (!closed.has(key)) closed.set(key, cachedMirrorCompile(schema));
++		return closed.get(key);
++	};
++}
+ function clearMirrorCompileCache() {
+ 	mirrorCompileCache = void 0;
+@@ -505,5 +515,5 @@
+ 					if (!createMirror) this.Clean = typeboxClean;
+ 					else if (sanitize || capturing) this.Clean = createMirror(schema, {
+-						Compile: cachedMirrorCompile,
++						Compile: mirrorMemberCompiler(),
+ 						sanitize
+ 					});
+@@ -533,5 +543,5 @@
+ 				else try {
+ 					mirror = createMirror(this.schema, {
+-						Compile: cachedMirrorCompile,
++						Compile: mirrorMemberCompiler(),
+ 						sanitize,
+ 						[dir]: true
+@@ -550,5 +560,5 @@
+ 			if (!fn) try {
+ 				fn = createMirror(schema, {
+-					Compile: cachedMirrorCompile,
++					Compile: mirrorMemberCompiler(),
+ 					sanitize
+ 				});
+@@ -569,5 +579,5 @@
+ 				try {
+ 					fn = createMirror(schema, {
+-						Compile: cachedMirrorCompile,
++						Compile: mirrorMemberCompiler(),
+ 						sanitize,
+ 						[dir]: true

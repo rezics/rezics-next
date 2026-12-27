@@ -16,25 +16,27 @@
     "typecheck": "bun scripts/typecheck.ts",
     "browser:package": "bun apps/browser-extension/scripts/package.ts",
     "worktree:finish": "bun scripts/finish-worktree.ts",
+    "guide": "bun scripts/guide.ts",
     "lint": "bun run lint:ui && bun lint --no-script --config .oxlintrc.json .",
     "lint:changed": "bun run lint:ui && bun lint --no-script --config .oxlintrc.json --changed=dev",
     "lint:promises": "bun lint --no-script --config .oxlintrc.json --changed=dev --type-aware --rule 'typescript/no-floating-promises: error' --rule 'typescript/no-misused-promises: error'",
     "lint:ui": "bun scripts/ui-controls.ts"
   },
   "patchedDependencies": {
-    "storybook@11.0.7": "patches/storybook@11.0.7.patch",
-    "@dbos-inc/dbos-sdk@5.8.0": "patches/@dbos-inc%2Fdbos-sdk@5.8.0.patch",
-    "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
-    "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
-    "typebox@1.4.10": "patches/typebox@1.4.10.patch",
-    "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch"
+    "storybook@11.1.0": "patches/storybook@11.1.0.patch",
+    "@xmcl/file-transfer@2.1.4": "patches/@xmcl%2Ffile-transfer@2.1.4.patch",
+    "@xmcl/unzip@2.2.0": "patches/@xmcl%2Funzip@2.2.0.patch",
+    "@dbos-inc/dbos-sdk@5.9.0": "patches/@dbos-inc%2Fdbos-sdk@5.9.0.patch",
+    "@better-auth/oauth-provider@1.8.0-beta.13": "patches/@better-auth%2Foauth-provider@1.8.0-beta.13.patch",
+    "elysia@2.0.0-rc.13": "patches/elysia@2.0.0-rc.13.patch",
+    "typebox@1.4.12": "patches/typebox@1.4.12.patch"
   },
   "overrides": {
-    "get-uri": "8.0.2",
-    "happy-dom": "21.0.4",
-    "tar": "8.1.9",
-    "undici@7.2.3": "7.30.2",
-    "ws": "8.23.3"
+    "get-uri": "8.0.3",
+    "tar": "8.2.1",
+    "ws": "8.23.4",
+    "@xmcl/unzip": "2.2.0",
+    "@xmcl/yauzl": "2.10.0"
   },
   "devDependencies": {
     "@go-task/cli": "3.55.0",
@@ -46,9 +48,10 @@
     "@rezics/operations": "workspace:*",
     "@types/bun": "1.5.0",
     "bun": "1.5.0",
-    "oxc-parser": "0.163.0",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
+    "cf": "1.4.0",
+    "oxc-parser": "0.164.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "typescript": "7.1.2"
   },
   "packageManager": "bun@1.5.0"

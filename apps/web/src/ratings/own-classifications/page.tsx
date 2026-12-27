@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PageHeading } from '../../shell/page-heading';
 import { subjectHref } from '../../subject/subject-href';
@@ -10,7 +12,7 @@ import {
   classificationSearch,
   indexOwnClassifications,
 } from './inventory';
-import type { ClassificationCommands } from './editor';
+import type { ClassificationCommands, ClassificationReceipt } from './editor';
 import { ClassificationInspection, ClassificationAvailability, OwnState, classificationControl } from './inspection';
 import { classificationActionAllowed } from './intent';
 import type { ClassificationFrontier, OwnClassificationsPage, OwnClassificationsState } from './types';
@@ -53,7 +55,16 @@ export function OwnClassificationsWorkspace({
   }
   const active = isCurrent();
   const address = classificationAddressKey(frontier);
-  const latest = useRef({ page, state, active, locale, address, generation: 0 });
+  // Closing a row retires its request. Keep only the outcome until the next page read.
+  const latest = useRef({
+    page,
+    state,
+    active,
+    locale,
+    address,
+    generation: 0,
+    receipts: new Map<string, ClassificationReceipt>(),
+  });
   const mounted = useRef(true);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -69,8 +80,16 @@ export function OwnClassificationsWorkspace({
     latest.current.locale !== locale ||
     latest.current.address !== address
   )
-    latest.current = { page, state, active, locale, address, generation: latest.current.generation + 1 };
-  const generation = latest.current.generation;
+    latest.current = {
+      page,
+      state,
+      active,
+      locale,
+      address,
+      generation: latest.current.generation + 1,
+      receipts: new Map(),
+    };
+  const { generation, receipts } = latest.current;
   const current = () =>
     mounted.current && latest.current.generation === generation && latest.current.active && isCurrent();
   let admitted: OwnClassificationsPage | null = state === 'ready' && current() ? page : null;
@@ -88,6 +107,14 @@ export function OwnClassificationsWorkspace({
       : commands && frontier.selected
         ? classificationPair(frontier.selected)
         : null;
+  const peers = identityPeers(
+    admitted?.items.filter((row) => row.state === 'available') ?? [],
+    (row) => row.associationId,
+    (row) => [
+      row.subject.label ?? m.subject_value_unlabelled({}, options),
+      row.target.label ?? m.subject_value_unlabelled({}, options),
+    ],
+  );
   const selected = admitted && selectedKey ? index?.get(selectedKey) : null;
   const opener = useRef<HTMLButtonElement>(null);
   const detailId = useId();
@@ -245,11 +272,19 @@ export function OwnClassificationsWorkspace({
                             </Fragment>
                           ))
                         : m.own_classifications_withheld({}, options)}
+                      {row.state === 'available' && peers.has(row.associationId) && (
+                        <>
+                          {' '}
+                          <ResourceIdentifier
+                            label={m.subject_classification_association({}, options)}
+                            value={row.associationId}
+                            peers={peers.get(row.associationId)}
+                            locale={locale}
+                          />
+                        </>
+                      )}
                     </h2>
-                    {expanded ? (
-                      <p className="text-xs text-muted-foreground">{m.own_classifications_snapshot({}, options)}</p>
-                    ) : null}
-                    <OwnState row={row} locale={locale} />
+                    <OwnState row={row} locale={locale} snapshot={expanded || receipts.has(pair)} />
                     <div className="text-sm text-muted-foreground empty:hidden">
                       <ClassificationAvailability row={row} locale={locale} />
                     </div>
@@ -273,7 +308,9 @@ export function OwnClassificationsWorkspace({
                         void changeSelection(expanded ? null : pair);
                       }}
                     >
-                      {m.subject_classification_assessment_inspect({}, options)}
+                      {expanded
+                        ? m.own_classifications_close({}, options)
+                        : m.subject_classification_assessment_inspect({}, options)}
                     </Button>
                   ) : null}
                   {expanded ? (
@@ -283,6 +320,7 @@ export function OwnClassificationsWorkspace({
                       titleId={titleId}
                       row={row}
                       commands={commands}
+                      receipts={{ previous: receipts.get(pair), record: (kind) => receipts.set(pair, kind) }}
                       locale={locale}
                       isCurrent={selectionCurrent}
                       refresh={() => {

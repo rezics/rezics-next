@@ -11,6 +11,8 @@ import {
   type SubjectHomePositionObservation,
 } from '../../src/search/discovery-current.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
+import { compareDiscoveryTuple } from '../../src/search/discovery-query.ts';
+import type { SearchSortValue } from '../../src/search/cursor.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
@@ -459,6 +461,39 @@ test('a simple Discovery window reads terms and fresh anchors once across Subjec
   await expect(run()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
+test.each(['schema:genre', 'schema:keywords'])(
+  'a public Book shelf may skip a proved %s nonmatch but must withhold an uncertain page',
+  async (property) => {
+    const candidates = [hit(1), hit(2)];
+    const mounted = registry([1, 2].map((n) => book(n, { statements: [], relationFacetOverflow: [property] })));
+    const owner = mounted.entries.find((entry) => entry.owner === 'semantic')!;
+    if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
+    let absent = true;
+    let current = true;
+    owner.source.prepareRelationFacets = async (probes) => ({
+      bounds: [],
+      match: async () =>
+        probes.map((probe) => {
+          expect(probe.spoilerThreshold).toBe(0);
+          if (probe.subject === id(2)) return true;
+          return absent && probe.proveAbsence ? false : 'not_proven';
+        }),
+      revalidate: async () => current,
+    });
+    const selected = { statement: { property, in: [id(99)] } };
+    const read = (filter: DiscoveryFilterDocument) =>
+      currentDiscoveryCandidates(mounted, candidates, filter, bundledRelease, { ...context, spoilerThreshold: 0 });
+    const shelf = { and: [{ type: { in: ['schema:Book'] } }, selected] };
+    expect([...(await read(shelf)).keys()]).toEqual([candidates[1]]);
+    await expect(read(selected)).rejects.toMatchObject({ code: 'index_not_ready' });
+    absent = false;
+    await expect(read(shelf)).rejects.toMatchObject({ code: 'index_not_ready' });
+    absent = true;
+    current = false;
+    await expect(read(shelf)).rejects.toMatchObject({ code: 'index_not_ready' });
+  },
+);
+
 test('Book keyword, positive tag and word count share a bounded Source page across homes', async () => {
   const tag = id(99);
   const rows = [book(1), book(2, { id: id(2).replace('00a0', '00b0') })].map((row) => ({
@@ -503,8 +538,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
       { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
     ],
   };
-  const { populationCoverage, ...parent } = bookFilterPopulationPlan(mounted, bundledRelease)!;
-  expect(populationCoverage).toBe('intrinsic-v1');
+  const { populationCoverage: _populationCoverage, ...parent } = bookFilterPopulationPlan(mounted, bundledRelease)!;
   const meaning = { digest: bundledDigest, release: bundledRelease };
   const child = compileDiscoveryCapture(
     { ...parent, filterDocument: filter, text: parseText('海風'), size: 21, pageSize: 10 },
@@ -1215,4 +1249,198 @@ test('each catalogue nomination retains its own kind and revision in one current
   });
   expect([...passed.keys()]).toEqual([filmHit, bookHit]);
   expect(releaseReads).toBe(2);
+});
+
+function mixedWindows(
+  candidates: readonly DiscoveryEngineHit[],
+  seek: (after?: readonly SearchSortValue[]) => number = () => 0,
+) {
+  const queried = {
+    consumer: {
+      catalogue: null,
+      physicalTarget: candidates[0]!.index,
+      incarnation: 'mixed',
+      consumerGeneration: '1',
+      projectionGeneration: '1',
+      meaningDigest: bundledDigest,
+      readDefinition: 'mixed',
+    },
+    snapshot: { kind: 'pit' as const, observation: 'mixed-observation', pit: 'mixed-pit' },
+  };
+  const cost = emptyScopePublicCost();
+  const operations: PublicDiscoveryConsumerOperations = {
+    capture: unused,
+    captureDiscovery: unused,
+    query: unused,
+    queryDiscovery: unused,
+    repairStep: unused,
+    readStatus: unused,
+    close: unused,
+    async closeObservation() {},
+  };
+  const consumed: number[] = [];
+  let offset = 0;
+  const probes: string[][] = [];
+  installPublicFilterCoveragePage(operations, () => ({
+    async capture(plan) {
+      offset = seek(plan.after);
+      return { status: 'captured', queried, repair: { consumer: queried.consumer, job: 'job' }, cost };
+    },
+    query: unused,
+    async queryDiscovery(observation, refill) {
+      expect(observation).toEqual(queried);
+      const start = refill ? Number(refill.execution) + refill.consumed : offset;
+      const hits = candidates.slice(start, start + (refill?.size ?? 5));
+      return {
+        status: 'queried',
+        queried,
+        execution: String(start),
+        start: { observation: 'start' },
+        result: { hits },
+        window: {
+          positions: hits.map((_, index) => index),
+          examined: hits.length,
+          exhausted: start + hits.length === candidates.length,
+        },
+        cost,
+      };
+    },
+    async titleWorkCandidates(ids) {
+      probes.push([...ids]);
+      return candidates.filter(({ key }) => ids.includes(key.id));
+    },
+    async consume(_execution, count) {
+      consumed.push(count);
+    },
+    async finish() {},
+    async dispose() {},
+    failure: () => ({ status: 'unavailable', reason: 'observation_lost', cost }),
+  }));
+  const config = {
+    consumer: operations,
+    source: {} as PublicFilterSource,
+    keys: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) },
+    now: Date.now,
+    asOf: async () => '2026-11-02T00:00:00.000Z',
+  };
+  return { config, consumed, probes };
+}
+
+test.each([false, true])(
+  'guest Home returns past four pages of arrivals and rechecks the selected Post (published %s)',
+  async (published) => {
+    const entries = Array.from({ length: 13 }, (_, index) => 13 - index);
+    const mounted = registry(entries.map((n) => book(n)));
+    const ordered = entries.map((n): DiscoveryEngineHit => ({
+      ...hit(n),
+      sort: [id(n), 'schema:Book', 'semantic:' + id(n)],
+    }));
+    const candidates = ordered.slice(8);
+    const reads: number[] = [];
+    const seek = (after?: readonly SearchSortValue[]) => {
+      const offset = after ? candidates.findIndex((row) => compareDiscoveryTuple(row.sort, after, 'id', true) > 0) : 0;
+      reads.push(offset);
+      return offset;
+    };
+    const { config } = mixedWindows(candidates, seek);
+    let digest = bundledDigest;
+    const search = createDiscoverySearch({
+      ...config,
+      resolve: async () => ({ registry: mounted, release: bundledRelease, digest }),
+      async openHomeOrder() {
+        if (!published) return;
+        return {
+          cutAt: Date.now(),
+          async read(after, size) {
+            const offset = seek(after);
+            return candidates.slice(offset, offset + size);
+          },
+          owner: (_, read) => read(),
+          cursor: async () => 'published-next',
+          async finish() {},
+        };
+      },
+    });
+    let withheld: string | undefined;
+    let first: string | undefined;
+    const serve = async (after?: string) => {
+      const page = await search(
+        'anonymous',
+        { representation: 'discovery-v1', sort: 'id', limit: 2 },
+        {
+          ...context,
+          deadline: Date.now() + 30_000,
+          publishedHomeOrder: true,
+          feedIntroductions: {
+            scope: 'subjects',
+            opening: after
+              ? { after }
+              : {
+                  onFirst(address) {
+                    first ??= address;
+                  },
+                },
+            select: async (ids) => new Set(ids.filter((value) => value !== withheld)),
+          },
+        },
+      );
+      expect(page.next).toBeTruthy();
+      return page.hits.map(({ key }) => key.id);
+    };
+    expect(await serve()).toEqual([id(5), id(4)]);
+    expect(first).toBeTruthy();
+    candidates.unshift(...ordered.slice(0, 8));
+    expect(await serve()).toEqual([id(13), id(12)]);
+    expect(await serve(first)).toEqual([id(5), id(4)]);
+    withheld = id(5);
+    expect(await serve(first)).toEqual([id(4), id(3)]);
+    digest = '0'.repeat(64);
+    await expect(serve(first)).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(reads).toEqual([0, 0, 8, 8]);
+  },
+);
+
+test('mixed title results refill past earlier Editions and retain unrelated namesakes in native order', async () => {
+  const title = 'The Lantern Ferry';
+  const labels = [{ language: 'en', value: title }];
+  const edition = (n: number) => book(n, { type: 'bf:Instance', labels });
+  const rows = [
+    ...[1, 2, 3, 4, 5].map(edition),
+    book(6, { labels }),
+    book(7, { type: 'schema:Movie', labels }),
+    book(8, { aliases: labels }),
+    edition(9),
+    edition(10),
+  ];
+  const candidates = rows.map((row, index): DiscoveryEngineHit => ({
+    ...hit(index + 1),
+    key: { owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id },
+    sort: [100 - index, row.id, row.type, row.id],
+  }));
+  const mounted = registry(rows);
+  const semantic = mounted.get('bf:Instance');
+  if (semantic.owner !== 'semantic') throw new Error('Missing Edition owner');
+  semantic.source.readCompleteWorkLinks = async (_, ids) =>
+    new Map(ids.map((key) => [key, { complete: true, values: [{ kind: 'work', id: id(8) }] }] as const));
+  const { config, probes, consumed } = mixedWindows(candidates);
+  const search = createDiscoverySearch({
+    ...config,
+    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
+    currentTextMatches: async (_, subject) =>
+      [...subject.labels, ...subject.aliases].some(({ value }) => value === title),
+  });
+  const serve = (cursor?: string) =>
+    search(
+      'anonymous',
+      { representation: 'discovery-v1', text: title, limit: 2, ...(cursor && { cursor }) },
+      { ...context, deadline: Date.now() + 30_000 },
+    );
+  const first = await serve();
+  expect(first.hits.map(({ key }) => key.id)).toEqual([id(6), id(7)]);
+  expect(first.next).toEqual(expect.any(String));
+  const second = await serve(first.next!);
+  expect(second.hits.map(({ key }) => key.id)).toEqual([id(8)]);
+  expect(second.next).toBeNull();
+  expect(probes).toEqual([[id(8)]]);
+  expect(consumed).toEqual([5, 2, 3]);
 });

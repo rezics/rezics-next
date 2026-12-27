@@ -1,6 +1,5 @@
-import type { DocumentSnapshot } from '@rezics/document';
 import { bodySearch, hostedBookHref } from '../books/reader/address';
-import { nativeBookSelection } from '../books/reader/languages';
+import { nativeBookPreference, nativeBookSelection, type BookLanguagePreference } from '../books/reader/languages';
 import {
   chapterTargetInBook,
   sameHostedTarget,
@@ -9,93 +8,90 @@ import {
 } from '../books/reader/native-api';
 import { bookSelectionFromNative, decodeHostedBookDocument } from '../books/reader/native-mapper';
 import type { Locale } from '../paraglide/runtime';
-import type { NarrataEdition, NarrataLanguage } from './book';
+import { ReaderFailure, type ChapterData, type Edition, type LanguagePage } from './contract';
 
-export type NativeNarrataContent =
-  | { status: 'unavailable' }
-  | { status: 'document'; revision: string; document: DocumentSnapshot }
-  | { status: 'ok'; revision: string; payload: { text: string }; href?: string };
-
-function admittedChapter(
-  value: HostedMetadata,
-  binding: NarrataEdition,
-  occurrenceId: string,
-  sourceRevision: string | null,
-) {
-  const row = value.occurrence;
-  return value.kind === 'publication' &&
-    value.revisionId === binding.release &&
-    value.catalogueId === binding.catalogueId &&
-    value.sourceRevisionId === sourceRevision &&
-    row.occurrenceId === occurrenceId &&
-    row.kind === 'chapter' &&
-    row.availability === 'available' &&
-    chapterTargetInBook(row.target, binding.catalogueId)
-    ? row
-    : null;
+function checkRead(state?: string) {
+  if (!state || state === 'unavailable' || state === 'changed') throw new ReaderFailure('unavailable');
 }
 
 export function nativeNarrataContent(
   api: HostedCatalogueApi,
-  binding: NarrataEdition,
-  sourceRevision: string | null,
+  { catalogueId, release }: Edition,
+  sourceRevision: string,
   locale: Locale,
-  language: NarrataLanguage,
 ) {
-  const { catalogueId, release } = binding;
-  const selection = { kind: 'publication', revisionId: release, language } as const;
-  const chapters = new Map(Object.entries(binding.chapters));
-  const labels = new Map(Object.entries(binding.labels));
-  const unavailable = { status: 'unavailable' } as const;
-
-  async function readChapter(key: string) {
-    const occurrenceId = chapters.get(key);
-    if (!occurrenceId) return null;
-    const metadata = await api.metadata(catalogueId, occurrenceId, selection);
-    return metadata.state === 'ready' ? admittedChapter(metadata.value, binding, occurrenceId, sourceRevision) : null;
+  const edition = { kind: 'publication', revisionId: release } as const;
+  function matches(value: Omit<HostedMetadata, 'occurrence'>) {
+    return (
+      value.kind === 'publication' &&
+      value.revisionId === release &&
+      value.catalogueId === catalogueId &&
+      value.sourceRevisionId === sourceRevision
+    );
   }
-
+  function admitted(value: HostedMetadata, occurrenceId: string) {
+    const row = value.occurrence;
+    return matches(value) &&
+      row.occurrenceId === occurrenceId &&
+      row.kind === 'chapter' &&
+      row.availability === 'available' &&
+      chapterTargetInBook(row.target, catalogueId)
+      ? row
+      : null;
+  }
   return {
-    async allChaptersAvailable() {
-      const rows = await Promise.all([...chapters.keys()].map(readChapter));
-      return rows.length > 0 && rows.every((row) => row !== null);
+    async languages(occurrenceId: string, cursor?: string): Promise<LanguagePage | null> {
+      const page = await api.languages?.(catalogueId, occurrenceId, { ...edition, ...(cursor && { cursor }) });
+      checkRead(page?.state);
+      if (
+        page?.state !== 'ready' ||
+        !matches(page.value) ||
+        page.value.occurrenceId !== occurrenceId ||
+        page.value.items.some((item) => !chapterTargetInBook(item.target, catalogueId))
+      )
+        return null;
+      return { items: page.value.items.map((i) => i.language), nextCursor: page.value.nextCursor };
     },
-    async item(kind: 'body' | 'label', key: string): Promise<NativeNarrataContent> {
-      if (kind === 'label' && !key.startsWith('chapter.')) {
-        const text = labels.get(key)?.[language];
-        return text ? { status: 'ok', revision: release, payload: { text } } : unavailable;
-      }
-      const row = await readChapter(kind === 'body' ? key : key.slice('chapter.'.length));
-      if (!row) return unavailable;
-      const address = bookSelectionFromNative(row, catalogueId);
-      if (!address) return unavailable;
-      const { occurrenceId, target, selectedLanguage } = row;
-      if (kind === 'label') {
-        return {
-          status: 'ok',
-          revision: target.revisionId,
-          payload: { text: row.title },
-          href: hostedBookHref(catalogueId, locale, {
-            view: 'chapter',
-            release,
-            occurrence: occurrenceId,
-            language,
-            bodyLanguage: selectedLanguage ?? undefined,
-            ...bodySearch(address.body),
-          }),
-        };
-      }
-      if (!api.body) return unavailable;
-      const body = await api.body(catalogueId, occurrenceId, {
-        kind: 'publication',
-        revisionId: release,
-        ...nativeBookSelection(address),
+    async chapter(occurrenceId: string, preference?: BookLanguagePreference): Promise<ChapterData | null> {
+      const metadata = await api.metadata(catalogueId, occurrenceId, {
+        ...edition,
+        ...nativeBookPreference(preference),
       });
-      if (body.state !== 'ready') return unavailable;
-      const resolved = admittedChapter(body.value, binding, occurrenceId, sourceRevision);
-      if (!resolved || !sameHostedTarget(target, resolved.target)) return unavailable;
+      checkRead(metadata.state);
+      const row = metadata.state === 'ready' && admitted(metadata.value, occurrenceId);
+      if (!row) return null;
+      if (!api.body) throw new ReaderFailure('unavailable');
+      const address = bookSelectionFromNative(row, catalogueId);
+      if (!address) return null;
+      const body = await api.body(catalogueId, occurrenceId, { ...edition, ...nativeBookSelection(address) });
+      checkRead(body.state);
+      if (body.state !== 'ready') return null;
+      const resolved = admitted(body.value, occurrenceId);
+      if (
+        !resolved ||
+        !sameHostedTarget(row.target, resolved.target) ||
+        body.value.selectedLanguage !== (row.selectedLanguage ?? null)
+      )
+        return null;
       const document = await decodeHostedBookDocument(body.value, address);
-      return document ? { status: 'document', revision: target.revisionId, document } : unavailable;
+      if (!document) throw new ReaderFailure('unavailable');
+      return {
+        occurrenceId,
+        title: row.title,
+        language: body.value.selectedLanguage,
+        document,
+        href: hostedBookHref(catalogueId, locale, {
+          view: 'chapter',
+          release,
+          occurrence: occurrenceId,
+          ...(preference && {
+            language: preference.language ?? 'automatic',
+            ...(preference.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),
+          }),
+          bodyLanguage: row.selectedLanguage ?? undefined,
+          ...bodySearch(address.body),
+        }),
+      };
     },
   };
 }

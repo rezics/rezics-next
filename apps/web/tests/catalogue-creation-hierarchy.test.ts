@@ -133,7 +133,6 @@ test('A contributor can choose every standalone creator before starting a draft 
     expect(canvas.getByText(m.story_arc_creation_help())).toBeDefined();
     expect(canvas.getByRole('combobox', { name: m.story_arc_choose_existing() })).toBeDefined();
     expect(canvas.queryByRole('combobox', { name: m.catalogue_create_type() })).toBeNull();
-    expect(host.querySelector('select#create-type')).toBeNull();
     expect(canvas.queryByText(m.catalogue_create_grain())).toBeNull();
     const arcName = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
     expect(arcName.closest('fieldset')!.querySelectorAll('h1, h2')).toHaveLength(0);

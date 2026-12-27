@@ -275,8 +275,10 @@ describe('An editor finds current readable Contexts creates one and follows nati
           reload,
         }),
       );
-      expect(html).toContain('editorial');
-      expect(html).toContain('released-settings-digest');
+      expect(html).toContain(
+        `data-details-label="${renderToStaticMarkup(m.ctx_reader_settings_details({}, { locale }))}"`,
+      );
+      expect(html).not.toContain('released-settings-digest');
       expect(html).toContain('disabled');
       const denied = renderToStaticMarkup(
         createElement(ContextDetailView, {

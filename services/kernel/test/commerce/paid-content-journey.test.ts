@@ -1,3 +1,4 @@
+import { refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -154,7 +155,7 @@ async function purchase(edition: NativeContentEdition) {
   );
   expect(order.offerRevision).toBe(offer.revision);
   fake.pay(order.checkoutSessionId!);
-  await commands.applyCheckoutSnapshot(await stripe.readCheckout(order.checkoutSessionId!), crypto.randomUUID());
+  await refreshCheckout(commands, order, stripe, crypto.randomUUID());
   return { offer, order };
 }
 
@@ -408,10 +409,7 @@ test('publicly discovered paid Content editions navigate to exact captured bytes
   const refunded = await purchase(refundedEdition);
   expect((await protectedRevision(buyer.bearer, refundedEdition)).status).toBe(200);
   fake.refundRemaining(refunded.order.checkoutSessionId!, 'remaining');
-  await commands.applyCheckoutSnapshot(
-    await stripe.readCheckout(refunded.order.checkoutSessionId!),
-    crypto.randomUUID(),
-  );
+  await refreshCheckout(commands, refunded.order, stripe, crypto.randomUUID());
   expect((await protectedRevision(buyer.bearer, refundedEdition)).status).toBe(404);
 
   const sourceLostEdition = await editions.publish({

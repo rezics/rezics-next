@@ -1,0 +1,115 @@
+# Review an account and its activity
+
+[Auth pages](README.md) · [`account-home`](src/account-home.ts) · [`platform-admin`](src/platform-admin.tsx) · [`account-data`](src/account-data.ts) · [`activity-read`](src/activity-read.ts)
+
+Start from the active identity. A private download, a security event and a platform administration decision each have their own authorization check.
+
+## Account home
+
+The Auth brand and `/` open REZICS Account. The identity panel sits beside task groups on desktop and stacks
+above them on a narrow screen. One private `POST /account-identity` supplies the current account's email when
+present and its ID behind a disclosure. Neither establishes permissions, human kind or operator status. A signed-in
+visitor can switch accounts through the existing sign-in chooser. Signed-out, refused and unavailable reads stay
+distinct. When sign-in status is unknown, the primary action checks the current account again.
+Sign-in, registration and recovery remain available. Sign-in becomes primary only after confirmed sign-out.
+
+The checkup, devices, connected apps and activity come first. Sign-in methods, apps, profile and account
+management stay available in every read state. Links open [Security](security.md#security) at the requested section,
+`/device` for a device code, the [developer console](developers.md), handle rename, privacy contact and
+organization or automated-account creation. Account deletion has a separate review link with a permanence
+warning. The destination checks current sign-in and permission requirements before any change.
+
+The website owns profile editing, account settings, personal and Library downloads and the account directory. Home builds links
+to `/{locale}/settings#profile`, `/{locale}/settings#account` and `/{locale}/accounts` using the interface locale
+and the deployment's validated `PUBLIC_ORIGIN` (default `https://rezics.com`). Invalid origin configuration omits
+these links. The website resolves its own session. No account identifier or email travels in the link.
+An in-app alert links to [recent security activity](#recent-security-activity) when there is unreviewed
+activity. No event details appear on Home. Session types without interactive access receive no alert data.
+The disclosure in Organizations and automated accounts explains how to start a task that requires a selected
+account. Keep the deletion review and its warning together after all four groups.
+
+Membership needs an exact organization selection; organization deletion needs its exact ID. Operator transfer needs
+the exact actor/source/destination request and destination acceptance before source submission. Session opening needs
+the exact automated actor/current operator and replaces the browser session. These are explained without linking empty
+selectors, guessing public-profile targets or preparing drafts. Native authentication, permission and consequence
+checks remain on their owning flows. An uncertain result is never presented as deletion or cleanup completion.
+
+Whole-call home cost: rendering, task navigation and language changes make zero home requests. Mount, explicit Retry
+or persisted `pageshow` makes one `POST /account-identity` with `{activity:true}`. The shared `privateAuthRead` races a single
+five-second deadline through headers and body even if transport ignores abort; timeout becomes unavailable with Retry.
+The receiver bounds the successful DTO to 1,613 UTF-8 bytes including the optional governor link hint and passes that same
+effective read signal through body consumption.
+`pagehide` synchronously clears private data and aborts the old generation; source replacement makes one fresh read.
+Late results cannot restore identity or focus. There is no polling, automatic retry, inventory fan-out, command prepare,
+approval or write. Links have no background preflight, operands or workflow keys. Read Retry focuses current status
+without navigation or authentication.
+
+The local guide has phone/desktop and light/dark stories for current identity, missing email, loading, signed-out,
+denied, unavailable and current-read replacement. The mounted language chooser updates all guide copy without a reload
+or a required preference write.
+
+## Platform administration
+
+1. Sign in as a [platform governor](../../services/kernel/src/access/management-contract.md#platform-administration).
+   If you need a passkey, open **Security → Passkeys** at `/security#passkeys`, choose **Add a passkey**
+   and complete your device's verification. Keep a separate recovery method available.
+2. Choose **Platform administration** in the signed-in panel on Account Home or open `/admin` on the
+   same origin. Verify with the governor's passkey and complete any configured authenticator challenge.
+   Check the governor ID and expiry shown above the controls. Verification lasts five minutes.
+3. Choose **My account** or enter the complete account ID or current `@handle`. Check the account ID and state before selecting
+   an action. Each change requires separate confirmation. Suspension and restoration require a private
+   reason or case reference. Suspension blocks sign-in and invalidates existing sessions. Restoration
+   allows a new sign-in without reactivating old sessions. Governors cannot suspend themselves or other
+   governors here.
+4. **Direct product access** shows individual grants. Vault and Device authorization can be granted or
+   revoked. **Allow Authenticator app** enables setup at `/security#authenticator`. It leaves enrollment to
+   the account holder. This page cannot withdraw that grant and strand an enrolled account.
+5. Choose **Account activity** for the selected target or **Latest activity across all accounts** for the
+   staff feed. Compare the acting account and target beside the action, reported result and local time.
+   A matching handle comes from the selected lookup. A target can also be a group or a resource.
+   **Recorded** describes the entry, **No change** reports an unchanged result and **Accepted for processing**
+   leaves completion open. Expand a row for the exact IDs, command, result and supplied permission codes.
+   Page forward in batches of up to 20. **Back to lookup** returns to the same selection.
+   Reasons and credentials stay private.
+
+If the review becomes stale, the lookup keeps the selected account ID even if its handle changed.
+Choose **Find** to check the current identity and state before starting a new review.
+
+If a change is unconfirmed, verify again, review the current account and check activity before considering
+another change. A new lookup shows current state only. Refusal clears the workspace. Losing a role or session
+prevents further access even if the link or an earlier review is still visible.
+
+Home requests its own optional `governor: true` hint as part of the existing identity response.
+The page sends private JSON to `POST /platform-admin`. No selection, reason, credential or cursor enters the
+URL or browser storage. One bounded request checks the session. Each lookup, audit page or confirmed
+mutation sends one request, with one fresh lookup after a confirmed mutation. Each call uses the existing
+five-second transport and 64 KiB reply limit. The page never polls or resubmits a change automatically.
+
+## Sign-in and app data
+
+Visit `/data` from Account home or the [website download section](../web/src/settings/data-access.md#download-my-data).
+Check the current account. Each explicit download requests a single [private JSON file](../../services/auth/private-reads.md#private-data-downloads).
+Choose recent security events, application permissions or developer registrations. Permission files
+describe standing connections. Registration files include optional scope declarations. Neither file
+contains personal values shared with an app. Exporting events leaves the alert unchanged.
+
+Each filename identifies a request to the browser. Check the browser’s downloads for the saved files.
+A permission file can have another part. Use the next download to continue with the same session.
+After the last part of a multipart request, the page shows the file count and offers **Download from the start**.
+A single file keeps the ordinary download action. If the cursor expires or the session changes, start again.
+File contents stay private even when they refer to an application in the public directory.
+No local download can be recalled by REZICS.
+
+## Recent security activity
+
+Account and Security open `/activity`. An interactive human session can see up to 20 recent events
+for their signed-in account grouped by local day. Follow the links to check devices and connections,
+change a password or open recovery. No entry makes a risk or device-identity claim. Sign-in can return
+to the fixed activity page. One private `POST /security-activity` with an empty object on entry, manual
+refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
+private rows and in-flight callbacks. Malformed or unavailable history never renders as no activity.
+
+Only **Mark reviewed** sends a private `POST /security-activity/review` for the exact account and revision.
+Looking at the page never clears the alert. A changed account or event history requires another read. A lost
+response may mean the review was recorded. Reload to see the current state. Marking a history reviewed
+leaves the events available and has no effect on sessions, app connections or credentials.

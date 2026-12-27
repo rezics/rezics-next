@@ -136,8 +136,7 @@ test('Existing credentialless automated creation loads minimal current operator 
     { ...(await context(owner)), pool },
     {
       resource: { route: routeOf(owner.accountId)!, id: owner.accountId },
-      subjectId: owner.accountId,
-      subjectRole: '',
+      subject: { kind: 'account', id: owner.accountId },
       actions: ['account:manage'],
       valid: '(,)',
       key: key(),
@@ -199,8 +198,7 @@ for (const kind of ['actor', 'organization'] as const)
         { ...(await context(owner)), pool },
         {
           resource: { route: routeOf(operatorAccountId)!, id: operatorAccountId },
-          subjectId: owner.accountId,
-          subjectRole: '',
+          subject: { kind: 'account', id: owner.accountId },
           actions: ['account:manage'],
           valid: '(,)',
           key: key(),

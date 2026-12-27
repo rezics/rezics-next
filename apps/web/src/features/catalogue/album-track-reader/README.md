@@ -1,11 +1,15 @@
 # Album contents reader
 
 The ordinary MusicAlbum overview offers bounded public album contents beside its current facts. The
-[platform coverage audit](../../../../../../docs/research/api-first-platform-coverage.md#musicbrainz) distinguishes
+[platform coverage audit](../../../../../../docs/research/index/recordings-and-copies.md#musicbrainz) distinguishes
 album, release, medium, track and recording identities; this reader preserves that distinction whenever the
-released vocabulary supplies it. The [Subject page contract](../../../../../../docs/subject-pages.md#imported-music-and-live-action-profiles)
-owns composition. Native [relations](../../../../../../services/kernel/src/semantic/README.md#relations) own
+released vocabulary supplies it. The [Subject page contract](../../../../../../docs/catalogue/music.md#imported-albums-and-their-editions)
+owns composition. Native [relations](../../../../../../services/kernel/src/semantic/docs/relations.md) own
 membership, order, slot qualifiers, summaries, disclosure, freshness and continuation.
+
+Open a membership’s technical details to copy its statement, holder, target and property. In the forward
+direction the album holds the statement about the recording or composition. An inverse membership lives
+on the listed item and points to the album. Its summary names the holder.
 
 Open the ordered forward `schema:track` stream first. A disclosed entry can point to the composition or to
 one recording. An album can list songs before any audio is available. The editor next to the reader owns
@@ -26,6 +30,12 @@ are unavailable. There is no refill, accumulated page bodies or targets, per-row
 retry. The only retained history is the eight most recent prior exact native addresses; Previous performs that exact
 read and the oldest address leaves first. Start and stream selection request a new first window. Currentness copy
 reflects native eventual freshness.
+
+Album and edition track lists preview five entries. The disclosure after the last visible track expands
+only the current page and names its row count, even when the album has more tracks. Collapse returns to
+the first five. Neither choice changes the page, selected occurrence or playback queue. Keyboard expansion
+focuses the first revealed entry. Use **More relations** to choose a different relationship and **Next page**
+to read the next window.
 
 Open disclosed titles, contributors, qualifier targets and membership corrections in the same tab. A single
 selected membership opens its inspection inline. Closing returns focus to the opener. The existing `via`

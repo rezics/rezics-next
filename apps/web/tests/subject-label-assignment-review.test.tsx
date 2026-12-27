@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { subjectLabelInputIssue } from '../src/library/subject-label-input.ts';
 import {
   resolveSubjectLabelReviewChoice,
+  subjectLabelContinuation,
   subjectLabelAssignmentsKey,
   subjectLabelOptionsKey,
   subjectLabelReviewAlreadyAssigned,
@@ -40,6 +41,13 @@ test('review resolves only the supplied normalized choice and keeps raw correcti
     label: option,
     rawName,
   });
+  const later = subjectLabelContinuation(
+    rawName,
+    [option, { ...option, id: 'other', name: 'Café reads A' }],
+    [{ ...option, id: 'last', name: 'Café reads Z' }],
+  );
+  expect(later.map((item) => item.id)).toEqual([option.id, 'last']);
+  expect(resolveSubjectLabelReviewChoice(rawName, later)).toEqual({ kind: 'existing', label: option, rawName });
   expect(resolveSubjectLabelReviewChoice('café reads', [option])).toEqual({ kind: 'proposed', name: 'café reads' });
   expect(resolveSubjectLabelReviewChoice(rawName, [])).toEqual({ kind: 'proposed', name: rawName });
   expect(subjectLabelInputIssue('📚'.repeat(101))).toBe('too-long');

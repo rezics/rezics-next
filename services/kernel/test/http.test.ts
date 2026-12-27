@@ -4,7 +4,7 @@ import { Value } from 'typebox/value';
 import { CommandUnavailableError } from '../src/command/command.ts';
 import { createPool } from '../src/database/pool.ts';
 import { createApp } from '../src/http/app.ts';
-import { defineRateLimit } from '../src/http/rate-limit.ts';
+import { defineRateLimit } from '../src/http/route-metadata.ts';
 import { PROBLEM_TYPE_BASE, ProblemError, problemSchema } from '../src/http/problem.ts';
 import { AuthenticationError } from '../src/request/access.ts';
 

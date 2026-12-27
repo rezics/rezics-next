@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { IdentityJobRef, IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
 
 export type IdentityPrearmTicketLocator = Readonly<{

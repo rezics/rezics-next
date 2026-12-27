@@ -143,6 +143,7 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
     const fixture = gameProfileFixture('ready', 'en', true);
     const release = structuredClone(fixture.release);
     release.properties['schema:inLanguage']!.labels = { en: longName };
+    release.properties['schema:inLanguage']!.qualifiers = ['schema:name'];
     let searches = 0;
     const search = async () => {
       searches++;
@@ -205,7 +206,7 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
       await act(async () => user.click(label));
       if (select.getAttribute('aria-expanded') === 'true') await act(async () => user.keyboard('{Escape}'));
       expect(host.ownerDocument.activeElement).toBe(select);
-      const heading = within(mount).getByRole('heading', { level: 2, name: longName });
+      const heading = within(mount).getByRole('heading', { level: 3, name: longName });
       expect(heading.closest('section')?.querySelector('[data-slot="game-initial-fact"]')).not.toBeNull();
       expect(heading.getAttribute('lang')).toBe('en');
       expect((within(mount).getByRole('textbox', { name: m.correction_url() }) as HTMLInputElement).value).toBe(
@@ -265,9 +266,25 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
     const removed = structuredClone(release);
     delete removed.properties['schema:inLanguage'];
     await render(<Initial key="removed" index={0} current={removed} />);
-    expect(host.textContent).toContain(m.candidate_value_unavailable());
-    expect(host.textContent).toContain(m.correction_preserved());
+    expect(host.textContent).toContain(m.initial_field_unavailable());
+    expect(host.textContent).toContain('(ja)');
+    expect(host.textContent).toContain(longName);
+    expect(host.textContent).toContain(longCitation);
+    expect(host.querySelector('a[href^="https://archive.example"]')).toBeNull();
     expect(within(host).getByRole('button', { name: m.recipe_remove_field() })).toBeDefined();
+    const opaque = initialRow('private:retired');
+    opaque.statement.value = { type: 'value', content: { note: 'unverified draft contents' } };
+    opaque.statement.references = [
+      {
+        parts: [
+          { property: { id: 'schema:url' }, value: { type: 'value', content: 'https://private:user@example.org' } },
+        ],
+      },
+    ];
+    await render(<Initial key="opaque" index={0} rows={[opaque]} current={removed} />);
+    expect(host.textContent).toContain(m.initial_field_hidden());
+    expect(host.innerHTML).not.toContain('unverified draft contents');
+    expect(host.innerHTML).not.toContain('private:user');
     await render(<Initial key="disabled" index={0} disabled />);
     expect(host.querySelector('fieldset')?.disabled).toBe(true);
     expect(searches).toBe(0);

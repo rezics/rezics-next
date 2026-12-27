@@ -221,7 +221,7 @@ beforeAll(async () => {
     release,
   ).filter((fact) => fact.kind === 'statement');
   const seededRoute = routeOf(work)!;
-  await runCommand(pool, { partition: partitionOf(seededRoute) }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(seededRoute) }, async (tx, { transactionId }) => {
     const revision = created.subject.revision + 1;
     await tx.query(
       `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)

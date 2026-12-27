@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -113,7 +114,10 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
     if (['conflict', 'validation', 'saved', 'validation-long', 'unknown', 'stale-target'].includes(mode))
       void session.save();
     if (mode === 'source') void session.preview('');
-    if (mode === 'published') void session.publish('unlisted');
+    if (mode === 'published') {
+      session.selectVisibility('unlisted');
+      void session.publish();
+    }
   }, [mode, session]);
   return (
     <PatternStory visitor="Signed In" path="/my/zones/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11/edit">
@@ -133,12 +137,12 @@ export const ConfigureHeaderMode: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByText(m.zone_editor_appearance(), { selector: 'summary' }));
     const mode = await view.findByRole('combobox', { name: m.zone_editor_header_mode() });
-    await expect(mode).toHaveValue('replace');
-    await userEvent.selectOptions(mode, 'auto-hide');
+    await expectSelectValue(mode, 'replace');
+    await chooseSelectValue(mode, 'auto-hide');
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
     await view.findByText(m.zone_editor_saved());
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_refresh() }));
-    await expect(mode).toHaveValue('auto-hide');
+    await expectSelectValue(mode, 'auto-hide');
   },
 };
 

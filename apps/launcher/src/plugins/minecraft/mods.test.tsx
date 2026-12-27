@@ -197,14 +197,14 @@ test('find a compatible release for this instance and confirm its exact dependen
     expect(props.calls.searchMods).toHaveBeenLastCalledWith('island', 'Building');
     await click('Versions for Oak tools');
     expect(props.calls.modVersions).toHaveBeenCalledWith('island', 'oak');
-    expect(button('Review release beta')).toBeDefined();
+    expect(button('Review release 3.0')).toBeDefined();
     await click('Stable releases only');
-    expect(button('Review release beta')).toBeUndefined();
-    await click('Review release oak-2');
+    expect(button('Review release 3.0')).toBeUndefined();
+    await click('Review release 2.0');
     expect(props.calls.previewModInstall).toHaveBeenCalledWith('island', 'oak-2');
     expect(text()).toContain('Modrinth → Island · Minecraft 1.21.1 · Fabric 0.16.14');
     expect(text()).toContain('Required mod');
-    expect(text()).toContain('core · core-3');
+    expect(text()).toContain('Tree core');
     expect(text()).toContain('1.0 → 2.0');
     expect(props.calls.installMod).not.toHaveBeenCalled();
     await click('Confirm install');
@@ -222,7 +222,7 @@ test('identical instance names and builds remain distinct in the picker and revi
     await renderMods(root, props, first, false, [first, second]);
     await click('Find mods');
     await click('Versions for Oak tools');
-    await click('Review release oak-2');
+    await click('Review release 2.0');
     expect(text()).toContain('Modrinth → Island · Minecraft 1.21.1 · Fabric 0.16.14 · first-12345678');
     await option(window, 'Switch instance', 'Island · 1.21.1 · Fabric 0.16.14 · second-12345678');
     expect(props.openPanel).toHaveBeenCalledWith(second, 'mods', 'minecraft-mods-target');
@@ -235,7 +235,7 @@ test('switching targets drops an unfinished review, late results and old provide
     await renderMods(root, props);
     await click('Find mods');
     await click('Versions for Oak tools');
-    await click('Review release oak-2');
+    await click('Review release 2.0');
     expect(button('Confirm install')?.disabled).toBe(true);
     await option(window, 'Switch instance', 'Ridge');
     expect(props.openPanel).toHaveBeenCalledWith(ridge, 'mods', 'minecraft-mods-target');
@@ -251,6 +251,29 @@ test('switching targets drops an unfinished review, late results and old provide
     expect(text()).toContain('Vanilla has no mod loader');
     expect(button('Import JAR')).toBeUndefined();
     expect(props.calls.listInstalled).not.toHaveBeenCalledWith('plain');
+  }));
+
+test('rescan reconciles a missing managed file with the folder without counting it twice', () =>
+  withDesktop(async ({ root, text, button, click }) => {
+    let present = false;
+    const oak = installed[0]!;
+    const props = fixture({
+      listInstalled: async () => [present ? oak : { ...oak, fileIssue: 'missing' }],
+      readMinecraftModFolder: async () => ({
+        exists: present,
+        files: present ? [folder.files[0]!] : [],
+        duplicates: [],
+      }),
+    });
+    await renderMods(root, props);
+    expect(button('Open mods folder')?.disabled).toBe(true);
+    expect(button('Repair from JAR')).toBeDefined();
+    present = true;
+    await click('Rescan files');
+    expect(button('Open mods folder')?.disabled).toBe(false);
+    expect(button('Repair from JAR')).toBeUndefined();
+    expect(text()).toContain('1 of 1 shown');
+    expect(text()).toContain('1 managed by Launcher');
   }));
 
 test('offline management searches manual and managed metadata, filters ownership and uses the local file revision', () =>
@@ -420,7 +443,7 @@ test('a mismatched provider review cannot submit, and changing instance cancels 
     await renderMods(root, props);
     await click('Find mods');
     await click('Versions for Oak tools');
-    await click('Review release oak-2');
+    await click('Review release 2.0');
     expect(text()).toContain('different project or release');
     expect(button('Confirm install')?.disabled).toBe(true);
     mismatch = false;
@@ -446,7 +469,7 @@ test('update suggestions exclude previews and unrelated projects and always open
     });
     await renderMods(root, props);
     await click('Check for updates');
-    expect(text()).toContain('1.0 → 2.0 · oak-2');
+    expect(text()).toContain('1.0 → 2.0');
     expect(text()).not.toContain('oak-test');
     await click('Review update for Oak tools');
     expect(props.calls.previewModInstall).toHaveBeenCalledWith('island', 'oak-2');
@@ -525,7 +548,7 @@ test('REZICS shows the Fabric game requirement and verifies the review identity 
     await click('REZICS');
     await click('Versions for Oak tools');
     expect(button('Incompatible')?.disabled).toBe(true);
-    await click('Review release right');
+    await click('Review release 1.0');
     expect(text()).toContain(artifact.sha256);
     expect(text()).toContain('Mirror 1 · https://github.com');
     await click('Confirm install');
@@ -559,7 +582,7 @@ test('opening Task Hub keeps the confirmed install bound to its original instanc
     );
     await click('Find mods');
     await click('Versions for Oak tools');
-    await click('Review release oak-2');
+    await click('Review release 2.0');
     await click('Confirm install');
     expect(installMod.mock.calls[0]?.[0]).toBe(island.id);
     handoff.current = true;

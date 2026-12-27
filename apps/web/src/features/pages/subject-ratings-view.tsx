@@ -1,9 +1,12 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useState, type ContextType, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { voteDisplayNumber, voteDisplayScale } from '../../ratings/question-contract';
 import { locales } from '../../paraglide/runtime.js';
 import { useRetryWait } from '../../kernel/use-retry-wait';
@@ -26,11 +29,7 @@ import { PublicRatingFigure } from './public-rating-figure';
 import { RatingDistribution } from './rating-distribution';
 import { OverviewContext, viewHref } from './overview-context';
 import { useRatingSourceRetryFocus, type RatingRetryOwner } from './subject-rating-retry-focus';
-import {
-  ClassificationAssessmentHandlerContext,
-  ClassificationAssessmentChromeContext,
-  ClassificationAssessmentSection,
-} from './subject-classification-assessment-view';
+import { ClassificationAssessmentSection, ClassificationReaderContext } from './subject-classification-assessment-view';
 import { subjectHref } from '../../subject/subject-href';
 import { sourceObservationHref } from '../catalogue/source-observation/contract';
 import type { SubjectRatingFormHint } from './rating-actions';
@@ -334,21 +333,9 @@ export function RatingsView({
                 subjectId={control.subjectId}
               />
             ) : supplied && displayNumber ? (
-              <div className="space-y-2">
-                <p data-slot="own-rating" className="text-2xl font-semibold tabular-nums">
-                  {displayNumber.value(supplied.own!)} / {displayNumber.max}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {m.rating_native_scale(
-                    {
-                      min: displayNumber.min,
-                      max: displayNumber.max,
-                      step: displayNumber.step,
-                    },
-                    options,
-                  )}
-                </p>
-              </div>
+              <p data-slot="own-rating" className="text-2xl font-semibold tabular-nums">
+                {displayNumber.value(supplied.own!)} / {displayNumber.max}
+              </p>
             ) : null}
           </section>
         ) : null}
@@ -386,8 +373,7 @@ export function RatingEvidence({
   const recovery = useContext(RatingsRecoveryContext);
   const populations = useContext(RatingPopulationsContext);
   const preview = useContext(RatingsPreviewContext);
-  const assessmentHandlers = useContext(ClassificationAssessmentHandlerContext);
-  const assessmentChrome = useContext(ClassificationAssessmentChromeContext);
+  const assessmentChrome = useContext(ClassificationReaderContext);
   const page = useContext(OverviewContext);
   const title = m.subject_ratings({}, options);
   const statistics = sources.statistics.kind === 'ready' ? sources.statistics.value : [];
@@ -445,18 +431,7 @@ export function RatingEvidence({
           <p>{m.rating_public_ordering({}, options)}</p>
         </div>
       </details>
-      {assessmentHandlers && assessmentChrome && control && (
-        <ClassificationAssessmentSection
-          locale={locale}
-          title={assessmentChrome.title || page?.subjectLabel || title}
-          returnTo={assessmentChrome.returnTo}
-          csrfToken={assessmentChrome.csrfToken}
-          statistics={statistics}
-          sourcesHref={sourcesHref}
-          session={control.session}
-          handlers={assessmentHandlers}
-        />
-      )}
+      {control && <ClassificationAssessmentSection subject={subject} locale={locale} />}
     </>
   );
 }
@@ -477,6 +452,7 @@ export function RatingAggregate({
   const updating = figure.freshness?.updating;
   if (!updating && figure.count === 0) return <p>{m.subject_ratings_empty({}, options)}</p>;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const counts = ratingCounts(locale, number);
   const threshold = ['episode', 'character'].includes(question.grain) ? 10 : 5;
   const remaining = figure.remaining ?? threshold - figure.count;
   const display = voteDisplayScale(question);
@@ -486,7 +462,7 @@ export function RatingAggregate({
       {updating ? (
         <span role="status">{m.rating_public_updating({}, options)}</span>
       ) : remaining > 0 ? (
-        <span>{m.subject_ratings_remaining({ count: number.format(remaining) }, options)}</span>
+        <span>{counts.remaining(remaining)}</span>
       ) : mean !== undefined &&
         Number.isFinite(mean) &&
         mean >= question.scale.min &&
@@ -501,9 +477,7 @@ export function RatingAggregate({
       ) : (
         <span>{m.subject_ratings_figure_unavailable({}, options)}</span>
       )}
-      <span className="text-muted-foreground">
-        {m.work_rating_count({ count: number.format(figure.count) }, options)}
-      </span>
+      <span className="text-muted-foreground">{counts.total(figure.count)}</span>
     </div>
   );
 }
@@ -519,8 +493,9 @@ function ImportedRatingSources({
   locale: string;
 }) {
   const options = { locale: locale as never };
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const mean = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const counts = ratingCounts(locale, number);
   const date = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -543,12 +518,10 @@ function ImportedRatingSources({
           >
             <h4 className="font-semibold">{providerStatisticLabel(item.source)}</h4>
             <p className="text-muted-foreground">
-              <strong className="text-2xl font-semibold text-foreground tabular-nums">{number(item.mean, 2)}</strong> (
-              {number(item.scale.min)}–{number(item.scale.max)})
+              <strong className="text-2xl font-semibold text-foreground tabular-nums">{mean.format(item.mean)}</strong>{' '}
+              ({number.format(item.scale.min)}–{number.format(item.scale.max)})
             </p>
-            <p className="text-xs text-muted-foreground">
-              {m.subject_ratings_imported({ count: number(item.count), date: date(item.asOf) }, options)}
-            </p>
+            <p className="text-xs text-muted-foreground">{counts.imported(item.count, date(item.asOf))}</p>
             <ResourceDetails label={m.rating_source_details({}, options)} locale={locale}>
               <div className="mt-4 space-y-2 pb-2">
                 {item.sourceRecordId &&
@@ -563,12 +536,13 @@ function ImportedRatingSources({
                   <p>{m.subject_classification_source_alias({ alias: item.sourceAlias }, options)}</p>
                 )}
                 {item.observation && (
-                  <p>
-                    {m.subject_classification_source_unversioned(
-                      { digest: item.observation.digest.slice(0, 12) },
-                      options,
-                    )}
-                  </p>
+                  <dl className="min-w-0">
+                    <IdentifierDetail
+                      label={m.subject_classification_source_unversioned({}, options)}
+                      value={item.observation.digest}
+                      locale={locale}
+                    />
+                  </dl>
                 )}
                 {item.licence && <p>{m.rating_import_licence({ licence: item.licence }, options)}</p>}
                 {item.attribution && <p>{m.rating_import_attribution({ attribution: item.attribution }, options)}</p>}
@@ -585,8 +559,6 @@ function ImportedRatingSources({
 function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; locale: string }) {
   const [expanded, setExpanded] = useState(false);
   const options = { locale: locale as never };
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
   const figures = new Map(data.figures.map((item) => [item.population, item]));
   const seen = new Set([GLOBAL]);
   const comparisons = data.realms
@@ -607,12 +579,28 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
   if (comparisons.length === 0) return null;
   const selected = new Set(initial.map(({ realm }) => realm.id));
   const remaining = comparisons.filter(({ realm }) => !selected.has(realm.id));
+  const peers = identityPeers(
+    expanded ? comparisons : initial,
+    ({ realm }) => realm.id,
+    ({ realm }) => [realm.name],
+  );
   const rows = (items: Comparison[]) =>
     items.map(({ realm, figure: item }) => (
       <li key={realm.id} data-slot="rating-comparison" className="min-w-0">
         <ContentItemFrame as="div" data-slot="content-item-frame" className="min-w-0 space-y-2 py-3 wrap-anywhere">
           <ContentItemHeading level={3} className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl">
             {realm.name}
+            {peers.has(realm.id) && (
+              <>
+                {' '}
+                <ResourceIdentifier
+                  value={realm.id}
+                  peers={peers.get(realm.id)}
+                  label={m.realm_resource_label({}, options)}
+                  locale={locale}
+                />
+              </>
+            )}
           </ContentItemHeading>
           <div data-content-item-slot="preview">
             <RatingAggregate figure={item} question={data.question} locale={locale} />
@@ -643,7 +631,7 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
           >
             {expanded
               ? m.subject_ratings_fewer_comparisons({}, options)
-              : m.subject_ratings_more_comparisons({ count: number(remaining.length) }, options)}
+              : ratingCounts(locale).moreContexts(remaining.length)}
           </Button>
         </>
       )}

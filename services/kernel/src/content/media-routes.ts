@@ -4,10 +4,9 @@ import type { OwnMediaDependencies } from './own-media.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { GrantDeniedError } from '../access/contract/index.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
@@ -18,7 +17,6 @@ import { manuscriptMediaSelectionFromQuery, validManuscriptSelection } from './m
 import { knowledgeMediaSelectionFromQuery } from './knowledge-media.ts';
 import { readOwnMediaInventory, recordOwnMediaReservation } from './own-media.ts';
 import { mutateContentPoint } from './erase-post.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import {
   reserveMedia,
   readAvatarUploadAdvice,
@@ -70,14 +68,12 @@ function writeFailures() {
     403: problemSchema('forbidden'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     503: problemSchema(
       'overloaded',
       'deadline_exceeded',
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -132,7 +128,7 @@ function metadata(media: NonNullable<Awaited<ReturnType<typeof readReservation>>
   };
 }
 
-export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function mediaRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app
     .post(
       '/v1/zones/:id/media',
@@ -208,6 +204,7 @@ export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependenci
         },
         detail: {
           operationId: 'media.presentations',
+          'x-read-only': true,
           'x-exposure': 'public',
           'x-action': 'media:read',
           security: readSecurity,

@@ -69,9 +69,13 @@ async function duringCommand(check: (attempt: CommandAttempt) => Promise<void>):
     },
   };
   try {
-    await runCommand(pool, { partition: 0, deadline: Date.now() + 10_000, authorization }, async () => {
-      throw new Error('command body');
-    });
+    await runCommand(
+      pool,
+      { maintenance: true, partition: 0, deadline: Date.now() + 10_000, authorization },
+      async () => {
+        throw new Error('command body');
+      },
+    );
   } catch (error) {
     if (error !== observed) throw error;
   }

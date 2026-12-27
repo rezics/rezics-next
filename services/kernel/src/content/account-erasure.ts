@@ -10,6 +10,7 @@ import type { Effect, NativeEffect } from '../events/effects.ts';
 import { enqueueWorkIntent } from '../work/client.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { eraseManuscriptPage } from './manuscript-protection-erasure.ts';
+import { eraseManuscriptTitlePage } from './manuscript-title-erasure.ts';
 import { closeErasureFence } from './erasure-fence.ts';
 import { eraseAccountAuthoredPage, type AuthoredErasureCursor } from './account-erasure-authored.ts';
 import {
@@ -89,9 +90,10 @@ async function start(pool: Pool, accountId: string): Promise<Continuation> {
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(home),
       receipt: {
-        actorAccountId: accountId,
         kind: 'content.account-erasure.start',
         key: accountId,
         digest: createHash('sha256').update(status.at).digest(),
@@ -150,6 +152,7 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
         `SELECT
           EXISTS(SELECT 1 FROM content.manuscript WHERE route=$1 AND author_account_id=$2
             AND (NOT author_erased OR availability<>'erased')) OR
+          EXISTS(SELECT 1 FROM content.manuscript_title_locator WHERE route=$1 AND editor_id=$2) OR
           EXISTS(SELECT 1 FROM content.author_item WHERE route=$1 AND author_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.reaction WHERE route=$1 AND actor_account_id=$2 LIMIT 1) OR
           EXISTS(SELECT 1 FROM content.reaction_liked_version WHERE route=$1 AND actor_account_id=$2) OR
@@ -222,9 +225,10 @@ async function persist(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(home),
       receipt: {
-        actorAccountId: accountId,
         kind: 'content.account-erasure.progress',
         key,
         digest: createHash('sha256').update(JSON.stringify(next)).digest(),
@@ -329,17 +333,25 @@ async function step(
     const page = await eraseManuscriptPage(pool, accountId, expectedStep, progress.cursor);
     found = page.found;
     nextCursor = page.next;
-    if (!found) nextPhase = 'knowledge';
+    if (!found) {
+      const titles = await eraseManuscriptTitlePage(pool, accountId, expectedStep);
+      if (!titles.more) nextPhase = 'knowledge';
+      else if (titles.pending) {
+        pendingNow = true;
+        delayMs = 60_000;
+      }
+    }
   } else if (currentPhase === 'knowledge') {
     if (progress.cursor !== null && !isKnowledgeAccountErasureCursor(progress.cursor))
       throw new TypeError('Invalid Knowledge account-erasure cursor');
     const page = await runCommand(
       pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: accountId },
         partition: partitionOf(home),
         deadline: deadlineFor(120_000),
         receipt: {
-          actorAccountId: accountId,
           kind: 'content.account-erasure.knowledge',
           key: `${accountId}:${expectedStep}`,
           digest: createHash('sha256')

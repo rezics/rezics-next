@@ -448,8 +448,10 @@ test('native receiving custody stays bounded and survives restart without releas
       const resumed = await readRecordPurgeReceivingHold(deps(), ref, target, context());
       expect(resumed).not.toBeNull();
       const source = (
-        await runCommand(f.pool, { ...context(), partition: target.partition, clock: f.clock }, async (tx) =>
-          noEffect(await lockRecordPurgeReceivingHold(tx, resumed!)),
+        await runCommand(
+          f.pool,
+          { maintenance: true, ...context(), partition: target.partition, clock: f.clock },
+          async (tx) => noEffect(await lockRecordPurgeReceivingHold(tx, resumed!)),
         )
       ).value;
       expect(source?.reference).toEqual(ref);

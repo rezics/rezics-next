@@ -1,6 +1,7 @@
 import { sign } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, lstatSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { signingHome } from './operator.ts';
 import {
   canReplace,
   day,
@@ -14,11 +15,10 @@ import {
 } from '../../packages/updater/src/index.ts';
 
 export function signed(product: Product, payload: string): Envelope {
-  const file = resolve(
-    process.env.REZICS_SIGNING_HOME ?? resolve(import.meta.dir, '../../.temp/.vault/application-signing'),
-    product + '.pem',
-  );
-  if (statSync(file).mode & 0o077) throw Error('Restrict the application key to its owner');
+  const file = resolve(signingHome(), product + '.pem');
+  const key = lstatSync(file);
+  if (!key.isFile() || key.uid !== process.getuid!() || key.mode & 0o077)
+    throw Error('Restrict the application key to its owner');
   return { payload, signature: sign(null, Buffer.from(payload), readFileSync(file)).toString('base64') };
 }
 

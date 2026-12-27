@@ -4,7 +4,7 @@ import { Pool } from 'pg';
 import { createApp } from '../../src/http/app.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { MountedRouteCatalogue } from '../../src/http/request.ts';
 import { declareKernelWriteRates } from '../../src/http/write-rate-routes.ts';
 import type { WriteRateFamily } from '../../src/access/write-rate.ts';
@@ -213,7 +213,11 @@ test('legacy-owner declarations include the hidden provider route without x-acti
         return { allowed: true };
       },
     },
-  }).post('/v1/webhooks/stripe', { detail: { hide: true } }, () => 'accepted');
+  }).post(
+    '/v1/webhooks/stripe',
+    { detail: { hide: true, 'x-rate-limit': defineRateLimit({ family: 'provider', units: 1 }) } },
+    () => 'accepted',
+  );
   declareKernelWriteRates(app);
   expect((await app.handle(post('/v1/webhooks/stripe'))).status).toBe(200);
   expect(spends).toEqual([['provider', 1]]);

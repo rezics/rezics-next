@@ -12,7 +12,7 @@ against its visit before exposing choices. The initial link opens the place admi
 When the author picks a different place, the composer requests publication advice for just that place,
 the current reader, work and review kind. The same visit ticket fences this read. On refusal keep the
 editor and allow Retry or Stay. On success, discard the prepared command key. An author with writing
-can explicitly [save a browser copy](../threads/README.md#writing-a-work-review) for that place.
+can explicitly [save a browser copy](../threads/authoring.md#writing-a-work-review) for that place.
 Changing to Global or another Realm uses the router so the current draft can block departure.
 The composer checks current publication advice before exposing the form.
 The command checks publication authority again when it writes.

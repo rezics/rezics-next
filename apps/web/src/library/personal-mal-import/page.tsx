@@ -1,7 +1,7 @@
 import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportPageCoordinates, ImportPageReadRecovery } from '../personal-list-import/page-navigation';
-import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
+import { RetainedUploadDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
 import { useEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
@@ -11,6 +11,7 @@ import {
   captureStageFocusHandoff,
   consumeStageFocusHandoff,
   createStageFocusTracker,
+  focusImportSection,
   watchStageFocusMovement,
   type StageFocusTracker,
 } from '../personal-import-stage-focus';
@@ -149,9 +150,12 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   const reviewFocus = useRef<HTMLDivElement>(null);
   const confirmFocus = useRef<HTMLDivElement>(null);
   const resultsFocus = useRef<HTMLDivElement>(null);
+  const recoveryFocus = useRef<HTMLParagraphElement>(null);
+  const applyUnknown = unknownCommand?.kind === 'apply';
 
   useEffect(() => watchStageFocusMovement(stageFocus.current), []);
   useEffect(() => {
+    if (applyUnknown && busy) return;
     const target =
       stage === 'upload'
         ? uploadFocus.current
@@ -162,8 +166,8 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
             : stage === 'results'
               ? resultsFocus.current
               : null;
-    consumeStageFocusHandoff(stageFocus.current, stage, target, live);
-  }, [stage, result]);
+    consumeStageFocusHandoff(stageFocus.current, stage, target, live, applyUnknown ? recoveryFocus.current : null);
+  }, [stage, result, applyUnknown, busy, notice]);
 
   useEffect(
     () => () => {
@@ -365,7 +369,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
           prior && sameReview
             ? prior
             : {
-                ...draftFromRow(row),
+                ...draftFromRow(row, prior),
                 ...(row.selectedFields ? { fields: [...row.selectedFields] } : {}),
                 ...(preserveFields && prior ? { fields: prior.fields } : {}),
               };
@@ -759,7 +763,11 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
     >
       <PageHeading>{m.library_mal_title()}</PageHeading>
       <ImportJourney stage={stage} allowSourceChange={!locked && !uploadId.current} />
-      {noticeText(notice) ? <p role="status">{noticeText(notice)}</p> : null}
+      {noticeText(notice) ? (
+        <p role="status" ref={recoveryFocus} tabIndex={applyUnknown ? -1 : undefined} className="scroll-mt-20">
+          {noticeText(notice)}
+        </p>
+      ) : null}
       {unknownCommand ? (
         <div className="space-y-2 rounded-md border p-3" role="group" aria-label={m.library_mal_uncertain()}>
           <p>{m.library_mal_retry_original_help()}</p>
@@ -778,7 +786,6 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
             label={m.library_mal_label_upload_id()}
             action={m.library_mal_label_reopen()}
             disabled={locked}
-            pattern="[0-9a-fA-F-]{36}"
             onOpen={(id) => {
               uploadId.current = id;
               void loadPage(id, 0);
@@ -812,6 +819,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
                     replace: false,
                     score: undefined,
                     labels: [],
+                    pickedLabels: [],
                     fields: draft.fields.filter((field) => field !== 'tags'),
                   },
                 }));
@@ -844,7 +852,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
           className="scroll-mt-20"
           tabIndex={-1}
           role="region"
-          aria-label={m.library_import_confirm()}
+          aria-label={applyUnknown ? m.library_mal_submitted_changes() : m.library_import_confirm()}
         >
           <MalConfirmPage
             rows={page.rows}
@@ -855,6 +863,13 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
             question={question}
             voteReadbacks={voteReadbacks}
             onBack={() => setStage('review')}
+            onShowRetry={
+              applyUnknown
+                ? () => {
+                    if (live() && recoveryFocus.current) focusImportSection(recoveryFocus.current);
+                  }
+                : undefined
+            }
             onConfirm={(consents) => void confirm(consents)}
             onConfirmSource={(choice) => {
               if (choice.privacy !== undefined) {
@@ -870,7 +885,13 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
         </div>
       ) : null}
       {stage === 'results' && result ? (
-        <div ref={resultsFocus} tabIndex={-1} role="region" aria-label={m.library_import_results()}>
+        <div
+          ref={resultsFocus}
+          className="scroll-mt-20"
+          tabIndex={-1}
+          role="region"
+          aria-label={m.library_import_results()}
+        >
           <MalResultPage
             result={result}
             titles={titles.current}
@@ -919,13 +940,9 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
         </ImportAction>
       ) : null}
       {page ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <p className="break-all">
-            {m.library_mal_label_upload_id()}: {page.id}
-          </p>
+        <RetainedUploadDetails value={page.id} label={m.library_mal_label_upload_id()}>
           <MalRetainedSource key={page.id} id={page.id} />
-        </ImportDetails>
+        </RetainedUploadDetails>
       ) : null}
       {uploadId.current ? (
         <ImportAction

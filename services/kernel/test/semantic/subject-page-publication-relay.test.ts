@@ -22,7 +22,13 @@ import { SUBJECT_PAGE_WORK_COMMITTED } from '../../src/semantic/events.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { readFences } from '../../src/content/source-fences.ts';
 import { fenceKey, sourceTuple } from '../../src/semantic/fences.ts';
-import { assertGrowthAccessPaths, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
+import {
+  assertGrowthAccessPaths,
+  checkGrowth,
+  openGrowthDatabase,
+  seed,
+  type GrowthDatabase,
+} from '../support/growth.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationRunner, PublicationStore, SubjectKey } from './subject-page-local-publication.test.ts';
 
@@ -413,16 +419,25 @@ async function locatorAdmission() {
   const p = await ports();
   await drainRelay(p.relay, home);
   const notice = { type: SUBJECT_PAGE_WORK_COMMITTED, data: { partition: home, kind: 'delivery' } };
-  await runCommand(db.pool, { partition: home, clock }, async () => ({ value: null, events: [notice] }));
-  await runCommand(db.pool, { partition: home, clock }, async () => ({ value: null, events: [notice, notice] }));
+  await runCommand(db.pool, { maintenance: true, partition: home, clock }, async () => ({
+    value: null,
+    events: [notice],
+  }));
+  await runCommand(db.pool, { maintenance: true, partition: home, clock }, async () => ({
+    value: null,
+    events: [notice, notice],
+  }));
   const source = await observed(home);
   const destination = await observed(ownerHome);
-  const forward = source.find(e => e.type === dependencyType && e.subject === subject.id)!;
-  const reverse = destination.findLast(e => e.type === SUBJECT_PAGE_WORK_COMMITTED &&
-    (e.data as { kind: string }).kind === 'dependency')!;
+  const forward = source.find((e) => e.type === dependencyType && e.subject === subject.id)!;
+  const reverse = destination.findLast(
+    (e) => e.type === SUBJECT_PAGE_WORK_COMMITTED && (e.data as { kind: string }).kind === 'dependency',
+  )!;
   const envelope = (partition: number, all: CloudEvent[], event: CloudEvent) => ({
-    partition, epoch: Number(event.source.split('.').at(-1)), position: BigInt(event.sequence),
-    events: all.filter(e => e.sequence === event.sequence),
+    partition,
+    epoch: Number(event.source.split('.').at(-1)),
+    position: BigInt(event.sequence),
+    events: all.filter((e) => e.sequence === event.sequence),
   });
   const birth = envelope(home, source, forward);
   const original = async (id: string) => {
@@ -441,8 +456,8 @@ async function locatorAdmission() {
   const done = envelope(ownerHome, destination, reverse);
   const empty = envelope(home, source, source.at(-3)!);
   const mixed = envelope(home, source, source.at(-1)!);
-  expect(empty.events.map(e => e.type)).toEqual([notice.type]);
-  expect(mixed.events.map(e => e.type)).toEqual([notice.type, notice.type]);
+  expect(empty.events.map((e) => e.type)).toEqual([notice.type]);
+  expect(mixed.events.map((e) => e.type)).toEqual([notice.type, notice.type]);
   const emptyId = effectWorkflowId(empty, 0, locator.name);
   expect(birth.events[0]!.type).toBe('com.rezics.subject.created.v1');
   const id = (seq: number) => effectWorkflowId(birth, seq, locator.name);
@@ -497,30 +512,45 @@ async function locatorAdmission() {
     expect(await receipts()).toEqual([]);
     await openLocatorWork(client, [{ workflow_id: anchorId, effect: locator.name }]);
     expect((await admitted()).has(anchorId)).toBe(false);
-    expect(await receipts()).toContainEqual({ workflow_id: anchorId, state: 'open', coordinate_only: false, barrier: 'open' });
+    expect(await receipts()).toContainEqual({
+      workflow_id: anchorId,
+      state: 'open',
+      coordinate_only: false,
+      barrier: 'open',
+    });
     await client.query('ROLLBACK TO before_handoff');
     // The same notice can have a locator, an unfinished cursor or an earlier
     // dispatch. No event kind proves that a projection carries zero roles.
     const moved = await client.query(
       'UPDATE semantic.erasure_locator SET delivery_position=$3 WHERE partition_no=$1 AND delivery_position=$2',
-      [home, birth.position, empty.position]);
+      [home, birth.position, empty.position],
+    );
     expect(moved.rowCount).toBeGreaterThan(0);
     expect((await admitted()).has(emptyId)).toBe(false);
     await client.query('ROLLBACK TO before_handoff');
-    await client.query('INSERT INTO semantic.erasure_delivery(partition_no,source_position,complete) VALUES ($1,$2,false)',
-      [home, empty.position]);
+    await client.query(
+      'INSERT INTO semantic.erasure_delivery(partition_no,source_position,complete) VALUES ($1,$2,false)',
+      [home, empty.position],
+    );
     expect((await admitted()).has(emptyId)).toBe(false);
     await client.query('ROLLBACK TO before_handoff');
     await openLocatorWork(client, [{ workflow_id: emptyId, effect: locator.name }]);
     expect((await admitted()).has(emptyId)).toBe(false);
     await client.query('ROLLBACK TO before_handoff');
     await openLocatorWork(client, [{ workflow_id: sibling, effect: locator.name }]);
-    await client.query('UPDATE semantic.erasure_delivery SET complete=false WHERE partition_no=$1 AND source_position=$2',
-      [ownerHome, done.position]);
+    await client.query(
+      'UPDATE semantic.erasure_delivery SET complete=false WHERE partition_no=$1 AND source_position=$2',
+      [ownerHome, done.position],
+    );
     const retry = await admitted();
     expect(retry.has(sibling)).toBe(false);
     expect(retry.has(reverseId)).toBe(false);
-    expect(await receipts()).toContainEqual({ workflow_id: sibling, state: 'open', coordinate_only: false, barrier: 'open' });
+    expect(await receipts()).toContainEqual({
+      workflow_id: sibling,
+      state: 'open',
+      coordinate_only: false,
+      barrier: 'open',
+    });
   } finally {
     await client.query('ROLLBACK');
     client.release();
@@ -543,10 +573,12 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
       const home = partitionOf(subject.route);
       if (home === target || batch.has(home)) continue;
       const events = await observed(home);
-      const original = events.find(e => e.subject === subject.id && e.type === dependencyType)!;
+      const original = events.find((e) => e.subject === subject.id && e.type === dependencyType)!;
       const envelope = {
-        partition: home, epoch: Number(original.source.split('.').at(-1)), position: BigInt(original.sequence),
-        events: events.filter(e => e.sequence === original.sequence),
+        partition: home,
+        epoch: Number(original.source.split('.').at(-1)),
+        position: BigInt(original.sequence),
+        events: events.filter((e) => e.sequence === original.sequence),
       };
       subjects.set(home, subject);
       batch.set(home, [envelope]);
@@ -554,7 +586,10 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
     return { batch, subjects };
   };
   const position = async () =>
-    BigInt((await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [target])).rows[0].position);
+    BigInt(
+      (await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [target])).rows[0]
+        .position,
+    );
   const first = await stage();
   const start = await position();
   // Two separate ready grants wait behind an inverse attempt. Its failure
@@ -576,7 +611,7 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
   expect(await failed).toBe(failure);
   expect(await delivered).toEqual([new Set(left.keys()), new Set(right.keys())]);
   for (const [home, subject] of first.subjects) {
-    const original = first.batch.get(home)![0]!.events.find(e => e.type === dependencyType)!;
+    const original = first.batch.get(home)![0]!.events.find((e) => e.type === dependencyType)!;
     expect(await reverse(owner, subject)).toMatchObject([{ present: true, event_id: original.id }]);
   }
   expect(await position()).toBe(start + 1n);
@@ -594,16 +629,16 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
     expect(deltas).toHaveLength(1);
     return { ...deltas[0]!, eventId: event.id };
   });
-  await runCommand(db.pool, { partition: target, clock }, async (tx) => {
+  await runCommand(db.pool, { maintenance: true, partition: target, clock }, async (tx) => {
     const probe = await applySubjectPageDependencyPage(tx, lateInputs, { unchangedOwnersOnly: true });
     expect(probe).toEqual({ installed: 0, outbox: [] });
     return noEffect(null);
   });
   expect(await position()).toBe(before);
   expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
-  const repairs = (await observed(target)).filter(e => BigInt(e.sequence) === before + 1n);
+  const repairs = (await observed(target)).filter((e) => BigInt(e.sequence) === before + 1n);
   expect(repairs).toHaveLength(4);
-  expect(new Set(repairs.map(e => e.subject))).toEqual(new Set([...late.subjects.values()].map(s => s.id)));
+  expect(new Set(repairs.map((e) => e.subject))).toEqual(new Set([...late.subjects.values()].map((s) => s.id)));
   expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
   expect(await position()).toBe(before + 1n);
 }, 60_000);
@@ -627,7 +662,10 @@ test('durable Relay delivers dependency and original-time owner changes with res
     ).toBe(true);
     // Initialize a checkpoint without manufacturing producer data.
     const ownerPosition = async () =>
-      BigInt((await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [ownerHome])).rows[0].position);
+      BigInt(
+        (await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [ownerHome])).rows[0]
+          .position,
+      );
     const opening = await ownerPosition();
     const before = await checkpoint(p.relay, sourceHome);
     await expectLostCheckpoint(() => p.relay.run(sourceHome));
@@ -665,9 +703,16 @@ test('durable Relay delivers dependency and original-time owner changes with res
            FROM semantic.erasure_delivery d WHERE partition_no=$1 AND source_position=$2`,
         [ownerHome, marker.sequence],
       );
-      expect(proof.rows).toEqual([{
-        complete: true, initial_store: true, initial_key: true, initial_account: true, initial_role: true, empty: true,
-      }]);
+      expect(proof.rows).toEqual([
+        {
+          complete: true,
+          initial_store: true,
+          initial_key: true,
+          initial_account: true,
+          initial_role: true,
+          empty: true,
+        },
+      ]);
       await locator.run(marker);
       await locator.run(marker);
     }
@@ -794,7 +839,7 @@ test('native removal deltas retain tombstones and older real membership cannot r
   const requestCount = (await observed(partitionOf(owner.route))).filter((e) => e.type === repairType).length;
   // Reapply the genuine earlier version via the exact store port used by Relay, without synthetic event truth.
   for (let repeat = 0; repeat < 2; repeat++)
-    await runCommand(db.pool, { partition: partitionOf(owner.route), clock }, async (tx) => {
+    await runCommand(db.pool, { maintenance: true, partition: partitionOf(owner.route), clock }, async (tx) => {
       const outbox: CommandEvent[] = [];
       await p.stores.applySubjectPageDependencyDelta(tx, {
         owner,

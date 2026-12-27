@@ -2,13 +2,12 @@ import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bodyBytes } from '../http/body.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import {
   LIBRARY_ARCHIVE_MERGE_LIMITS,
   createLibraryArchiveMerge,
@@ -260,7 +259,7 @@ function detail(operationId: string, action: 'library_entry:read' | 'library_ent
 }
 
 export function libraryArchiveMergeRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<LibraryArchiveMergeDependencies, 'access'> & { access: () => Access },
 ) {
   const service = () => createLibraryArchiveMerge({ ...deps, access: deps.access() });
@@ -377,6 +376,7 @@ export function libraryArchiveMergeRoutes(
         },
         detail: {
           ...detail('library_archive_merge.preflight', 'library_entry:read'),
+          'x-read-only': true,
           description: 'Compare selected archive rows and explicit targets. Does not save a review or restore rows.',
         },
       },

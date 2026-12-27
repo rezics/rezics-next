@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import collection from '../src/kernel/recorded/library-collection.json';
@@ -99,10 +100,11 @@ test('captures two selected occurrences of one Subject, retaining source and sel
     { memberId: first.id, target: first.target },
   ]);
   const review = renderToStaticMarkup(<BulkOccurrenceRemoveReview capture={capture} />);
-  expect(review).toContain(first.id);
-  expect(review).toContain(second.id);
-  expect(review).toContain(source.id);
-  expect(review).not.toContain('<button');
+  const peers = [first.id, second.id];
+  expect(review).toContain(shortenIdentifier(first.id, peers));
+  expect(review).toContain(shortenIdentifier(second.id, peers));
+  expect(review).toContain(source.title);
+  expect(review).not.toContain(source.id);
   source.id = 'later-source';
   source.title = 'Later title';
   loaded.reverse();
@@ -155,7 +157,9 @@ test('native preview sends only the captured occurrence IDs and waits for a sepa
   const controls = renderToStaticMarkup(
     <BulkOccurrenceRemoveJourneyControls
       state={{ phase: 'review' }}
-      canWrite
+      canPreview
+      canConfirm
+      canRead
       onPreview={() => {}}
       onRetryPreview={() => {}}
       onConfirm={() => {}}
@@ -170,7 +174,7 @@ test('native preview sends only the captured occurrence IDs and waits for a sepa
     capture,
     manifest,
     'viewer',
-    { context: () => true, read: () => true, write: () => true },
+    { context: () => true, read: () => true, preview: () => true, confirm: () => true },
     async () => readyRead(),
     () => {},
   );
@@ -201,7 +205,7 @@ test('unknown confirmation retries its original command after read recovery', as
     capture,
     manifest,
     'viewer',
-    { context: () => true, read: () => true, write: () => true },
+    { context: () => true, read: () => true, preview: () => true, confirm: () => true },
     async (address) => {
       addresses.push(address);
       return readyRead();
@@ -225,9 +229,10 @@ test('unknown confirmation retries its original command after read recovery', as
   expect(addresses).toEqual([{ id: operation().id, viewer: 'viewer' }]);
 });
 
-test('private result reads do not require write admission', async () => {
+test('selected occurrence preview, confirmation and private results require independent admission', async () => {
   const capture = captureSelection();
-  let writeAdmitted = true;
+  let confirmAdmitted = false;
+  let readAdmitted = false;
   let confirms = 0;
   const sender: BulkOccurrenceRemoveSender = {
     preview: async () => operation(),
@@ -241,15 +246,19 @@ test('private result reads do not require write admission', async () => {
     capture,
     manifest,
     'viewer',
-    { context: () => true, read: () => true, write: () => writeAdmitted },
+    { context: () => true, read: () => readAdmitted, preview: () => true, confirm: () => confirmAdmitted },
     async () => readyRead(),
     () => {},
   );
   expect(await journey.preview()).toBe(true);
-  writeAdmitted = false;
+  expect(await journey.read()).toBe(false);
+  readAdmitted = true;
   expect(await journey.read()).toBe(true);
   expect(await journey.confirm()).toBe(false);
   expect(confirms).toBe(0);
+  confirmAdmitted = true;
+  expect(await journey.confirm()).toBe(true);
+  expect(confirms).toBe(1);
 });
 
 test('retirement prevents late preview responses from reviving the captured operation', async () => {
@@ -271,7 +280,7 @@ test('retirement prevents late preview responses from reviving the captured oper
     capture,
     manifest,
     'viewer',
-    { context: () => admitted, read: () => admitted, write: () => admitted },
+    { context: () => admitted, read: () => admitted, preview: () => admitted, confirm: () => admitted },
     async () => readyRead(),
     () => {},
   );
@@ -298,7 +307,9 @@ test('stored outcomes show removed, changed, missing and failed targets inline',
         operation: operation('completed'),
         read: readyRead([outcome(), changed, missing, failed]),
       }}
-      canWrite
+      canPreview
+      canConfirm
+      canRead
       onPreview={() => {}}
       onRetryPreview={() => {}}
       onConfirm={() => {}}

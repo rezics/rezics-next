@@ -218,7 +218,7 @@ function native<T>(deps: Route, partition: number, deadline: number, body: (tx: 
   return withSingleCommandAttempt(
     async () =>
       (
-        await runCommand(deps.pool, { partition, deadline }, async (tx) => {
+        await runCommand(deps.pool, { maintenance: true, partition, deadline }, async (tx) => {
           if (currentCommandResources(tx).pool !== deps.pool) throw new TypeError('Foreign identity original command');
           return noEffect(await body(tx));
         })

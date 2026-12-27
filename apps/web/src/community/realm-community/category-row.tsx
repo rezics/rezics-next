@@ -7,7 +7,7 @@ import { useId, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { CommunityVisitApplication, RealmPublicationCategory } from '../contract/visit';
 import type { PublishedSubject } from '../realm-page-model';
-import { realmShelfRow } from '../realm-reading-return';
+import { realmShelfRow, subjectShelfReturn } from '../realm-reading-return';
 import { categoryPresentation, subjectTitle } from './category-presentation';
 
 export function CategoryRow({
@@ -15,6 +15,7 @@ export function CategoryRow({
   application,
   subject,
   realmId,
+  address,
   back,
   itemRef,
   current,
@@ -23,6 +24,7 @@ export function CategoryRow({
   application: Pick<CommunityVisitApplication, 'locale' | 'publicationHref' | 'coverSrc'>;
   subject: PublishedSubject;
   realmId: string;
+  address: string | null | undefined;
   back: string;
   itemRef: ((node: HTMLElement | null) => void) | undefined;
   current: () => boolean;
@@ -30,9 +32,11 @@ export function CategoryRow({
   const label = useId();
   const { locale, publicationHref, coverSrc } = application;
   const title = subjectTitle(subject, locale) ?? m.library_subject_unavailable();
+  const description = subject.description?.value.trim() !== title ? subject.description : undefined;
   const cover = subject.cover && usableCoverVariants(subject.cover.variants).length ? subject.cover : null;
   const { icon: Icon } = categoryPresentation[category];
   const publication = { id: subject.id, label: title };
+  const shelf = subjectShelfReturn(back, locale, subject.id, realmId, address ?? undefined);
   function guard(event: MouseEvent<HTMLElement>) {
     if (!current()) event.preventDefault();
   }
@@ -51,7 +55,7 @@ export function CategoryRow({
         className="inset-y-0 sm:inset-y-1"
         href={publicationHref(publication, realmId, back, locale, 'discussion')}
         aria-labelledby={label}
-        aria-describedby={`${label}-action`}
+        aria-describedby={description ? `${label}-description ${label}-action` : `${label}-action`}
       />
       {cover ? (
         <Cover
@@ -71,6 +75,15 @@ export function CategoryRow({
         <h3 id={label} className="text-base leading-snug font-semibold wrap-anywhere">
           <bdi>{title}</bdi>
         </h3>
+        {description && (
+          <p
+            id={`${label}-description`}
+            lang={description.language}
+            className="line-clamp-2 text-sm text-muted-foreground wrap-anywhere"
+          >
+            <bdi>{description.value}</bdi>
+          </p>
+        )}
         <span id={`${label}-action`} className="flex items-center gap-1 text-sm text-muted-foreground wrap-anywhere">
           {m.subject_discussion()}
           <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 rtl:rotate-180" />
@@ -78,8 +91,9 @@ export function CategoryRow({
       </div>
       <ListRowControl className="flex min-w-0 max-w-[42%] shrink-0">
         <a
-          href={publicationHref(publication, realmId, back, locale)}
+          href={publicationHref(publication, realmId, shelf ?? '', locale)}
           aria-label={m.rwcentry_read({ title })}
+          aria-describedby={description ? `${label}-description` : undefined}
           className={cn(
             buttonVariants({ variant: 'outline', size: 'sm' }),
             'ui-control-sm scroll-my-28 px-2 text-center leading-snug',

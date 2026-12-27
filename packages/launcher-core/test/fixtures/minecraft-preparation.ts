@@ -1,4 +1,9 @@
-import { defaultMinecraftVersion, type MinecraftPreparation, type MinecraftSelection } from '@rezics/launcher-contract';
+import {
+  defaultMinecraftVersion,
+  minecraftDownloadSummary,
+  type MinecraftPreparation,
+  type MinecraftSelection,
+} from '@rezics/launcher-contract';
 import { MinecraftFolder, Version } from '@xmcl/core';
 import { DEFAULT_RUNTIME_ALL_URL } from '@xmcl/installer';
 import assert from 'node:assert/strict';
@@ -44,7 +49,6 @@ async function archive(entries: Record<string, string | Buffer>) {
   return buffer(zip.outputStream as NodeJS.ReadableStream);
 }
 
-delete process.env.REZICS_MINECRAFT_MIRROR;
 const root = process.argv[2];
 assert(root);
 const entered = Promise.withResolvers<void>();
@@ -208,6 +212,7 @@ try {
   const instanceRecord = join(instancePath, 'instance.json');
   const preparation = createMinecraftPreparation({
     directory: () => instancePath,
+    readDownloadSource: async () => 'official',
     async prepare(_id, job) {
       const installation = await minecraft.prepare({ version: metadata.id, loader: 'fabric', fabricVersion }, job);
       await job.commit(() => writeJson(instanceRecord, installation));
@@ -226,6 +231,9 @@ try {
   const ready = await expectState('ready');
   unsubscribe();
   assert.equal(ready.progress, undefined);
+  assert.equal(ready.downloads.cached, 33);
+  assert.equal(ready.downloads.official, 5);
+  assert.equal(reported[0]?.downloads.official, 0);
   const counts = (phase: MinecraftPreparation['phase']) =>
     reported.filter((attempt) => attempt.phase === phase).flatMap(({ progress }) => (progress ? [progress] : []));
   assert.deepEqual(counts('libraries'), [
@@ -248,7 +256,9 @@ try {
   assert.equal(await minecraft.requiredJavaMajor({ versionId: installation.versionId }), 21);
   requests.length = 0;
   await preparation.start(id, 'repair');
-  await expectState('ready');
+  const reused = await expectState('ready');
+  assert.equal(reused.downloads.cached, 38);
+  assert.equal(reused.downloads.official, 0);
   assert.deepEqual(requests, []);
 
   const retained = assetsRoot + '-retained';
@@ -296,7 +306,7 @@ try {
       await expectState('ready');
     } else {
       const selection = { version: metadata.id, loader: 'fabric' as const, fabricVersion };
-      const count = requests.length;
+      const count: number = requests.length;
       const plan = await minecraft.launchProfiles(id, selection, installation);
       assert(plan.state === 'repairable');
       assert.deepEqual(plan.profiles, ['loader']);
@@ -463,10 +473,10 @@ try {
     assert.equal(await readFile(fallbackDestination, 'utf8'), 'preserved prior content');
     assert.deepEqual(await readdir(dirname(fallbackDestination)), ['retry-1.0.jar']);
 
-    process.env.REZICS_MINECRAFT_MIRROR = 'bmclapi';
-    const mirrored = new MinecraftDownloads(connection, signal);
+    assert.equal(defaults.summary.mavenCentral, 1);
+    const mirrored = new MinecraftDownloads(connection, signal, minecraftDownloadSummary('bmclapi'));
     routes.set('/' + official, fallbackLibrary);
-    routes.set('/' + maven, damaged);
+    routes.set('/' + maven, 'x'.repeat(fallbackLibrary.length));
     redirects.set('/' + libraries, 'https://127.0.0.1/download/' + hash(fallbackLibrary));
     await installMinecraftLibraries(fallbackBatch, folder, mirrored);
     assert.deepEqual(attempts.splice(0), [maven, libraries, official]);
@@ -496,7 +506,8 @@ try {
       id: '1.20.2',
       downloads: { client: { ...metadata.downloads.client, url: clientUrl } },
     });
-    const descriptorUrl = `https://piston-meta.mojang.com/v1/packages/${hash(descriptor)}/1.20.2.json`;
+    // Even a metadata URL on an otherwise mirrorable origin must use the provider.
+    const descriptorUrl = `https://piston-data.mojang.com/v1/packages/${hash(descriptor)}/1.20.2.json`;
     routes.set('/' + descriptorUrl, descriptor);
     routes.set('/' + bmclapi + clientPath, 'x'.repeat(client.length));
     routes.set('/' + clientUrl, client);
@@ -504,6 +515,16 @@ try {
     assert.deepEqual(attempts.splice(0), [descriptorUrl, bmclapi + clientPath, clientUrl]);
     assert.equal(await readFile(folder.getVersionJar('1.20.2'), 'utf8'), client);
 
+    assert.deepEqual(mirrored.summary, {
+      preferred: 'bmclapi',
+      cached: 1,
+      official: 4,
+      bmclapi: 1,
+      mavenCentral: 0,
+      mirrorAttempts: 3,
+      mirrorFallbacks: 2,
+      mirrorMismatches: 2,
+    });
     const receipt = join(gameResources, 'mirror-receipts', 'fixture.json');
     await mirrored.saveReceipts(gameResources, 'fixture', '1.20.2');
     assert.deepEqual(await readJson(receipt), {
@@ -516,7 +537,6 @@ try {
       ],
     });
   } finally {
-    delete process.env.REZICS_MINECRAFT_MIRROR;
     await repositories.close();
   }
 
@@ -665,6 +685,7 @@ if (process.argv.includes('-version')) {
     const java21 = await customJava(21);
     const loaderRecord = (key: string) => join(root, 'loader-instances', key, 'record.json');
     const loaderJobs = createMinecraftPreparation({
+      readDownloadSource: async () => 'official',
       directory: (key) => join(root, 'loader-instances', key),
       async prepare(key, job) {
         const [selection, java] = key === 'neo' ? [neo, java21] : [forge, key === 'wrong' ? java21 : java17];

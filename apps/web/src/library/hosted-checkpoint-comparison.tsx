@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { subjectViewHref } from '../subject/subject-href';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -86,6 +88,12 @@ export function HostedCheckpointComparison({
     );
   }
   const { chapter, next } = result;
+  const books = next.state === 'end' ? (next.books ?? []) : [];
+  const peers = identityPeers(
+    books,
+    (book) => book.id,
+    (book) => [book.kind, book.label],
+  );
   return (
     <>
       <p>
@@ -109,6 +117,31 @@ export function HostedCheckpointComparison({
           <span className="underline">{m.gapedition_open({}, options)}</span>
         </a>
       ) : null}
+      {books.map((book) => {
+        const tied = peers.get(book.id);
+        const series = book.kind === 'series';
+        return (
+          <a
+            key={book.id}
+            className={link.className}
+            data-history-return-key={item.subjectId}
+            href={subjectViewHref(book, locale, series ? 'contents' : 'editions')}
+            onClick={openChapter}
+          >
+            <span className="min-w-0 wrap-anywhere">
+              <span className="text-muted-foreground">
+                {series ? m.work_franchise_kind_book_series({}, options) : m.library_hosted_sequel({}, options)} ·{' '}
+              </span>
+              <bdi className="underline" lang={book.language}>
+                {book.label}
+              </bdi>
+              {tied && <bdi dir="ltr"> {shortenIdentifier(book.id, tied)}</bdi>}
+              {' · '}
+              {series ? m.subject_contents({}, options) : m.subject_editions({}, options)}
+            </span>
+          </a>
+        );
+      })}
       {next.state === 'available' ? (
         <a {...link} href={next.href}>
           <span className="min-w-0">

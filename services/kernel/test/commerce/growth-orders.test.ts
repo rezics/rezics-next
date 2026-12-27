@@ -1,3 +1,4 @@
+import { applyFixtureCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -808,7 +809,8 @@ test('Order decision and settlement stays within its bound as N grows', async ()
     async (_, __, repetition) => {
       const order = await commerceStore.readOrder(database.pool, actorRoute, anchor.id);
       if (!order) throw new Error('Settlement anchor order is missing');
-      return commands.applyCheckoutSnapshot(
+      return applyFixtureCheckout(
+        commands,
         {
           sessionId: anchor.checkoutSessionId!,
           clientReferenceId: order.id,
@@ -926,7 +928,8 @@ test('Erasure stays within its bound as N grows', async () => {
     offer.revision,
     requestKey('erasure-transaction-anchor', 0),
   );
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     {
       sessionId: erasureOrder.checkoutSessionId!,
       clientReferenceId: erasureOrder.id,

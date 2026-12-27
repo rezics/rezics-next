@@ -1,5 +1,54 @@
 # Members preparation reservation
 
+## Request-driven Collection order
+
+[Ordered Collection reads](ordered-collection.ts) and queued reservations share the same [owner lock, live
+count and LRU](members-preparation-quota.ts). Each owner can retain 32 live episodes across both modes.
+Admission can retire an expired or superseded header, or the least recently read header when full.
+Retiring a header clears its lease and reader. Only queued victims of a queued reservation enter its
+History binding and cleanup intent. Each mode's maintenance can drain retired victims independently.
+
+An ordered turn runs exclusively within the authorized request. Claim, settlement, coverage catch-up,
+touch and retirement each use Core request mode with a verified principal, active partition, current
+account fence, Collection read authorization and the native Source guard. An ordered header has no SDK
+workflow, original or selected work step. Its digest locates the exact owner, Collection and canonical
+basis. Compare the actual bytes, observation, source cut, generation, incarnation and 24-hour idle lifetime
+before use. A continuation can only open its own completed episode.
+
+One claim leases an unfinished header until the earlier of five seconds and the request deadline.
+A failed request leaves no durable lock. The next claim after expiry rotates the nonce. Each
+[settlement](ordered-collection-apply.sql) checks the locked version, lease and prior frontier, writes
+up to 100 distinct terminal witnesses and replaces the checkpoint and coverage watermark atomically.
+Every terminal must be newly inserted. Exhaustion seals the exact count and clears any physical reader.
+A [coverage-only step](ordered-collection-validate.sql) requires an existing changed watermark, releases
+the lease and preserves the reader, source position, sealed identity, result rows and LRU time.
+
+Each witness retains the routed occurrence, original and terminal UUIDs plus 1–1546 private order bytes.
+Only the occurrence shares the Collection's route. The [page seek](ordered-collection-seek.sql) recovers
+the prior key by terminal UUID and uses the ordered index on key bytes and terminal UUID. Fail closed on
+missing anchors. The caller revalidates witnesses and coverage before a successful finish can advance the
+watermark and touch LRU. No stored permission, response fields or raw search phrase are needed.
+
+A first page or build opens with a claim. A [sealed continuation](ordered-collection-ready.sql) reads
+its exact live header without claiming or reserving work. Both this read and the later seek require the
+current owner, viewer, Collection and canonical Source evidence in the statement. The seek additionally
+matches the observed seal, coverage watermark and viewer to the opening. Missing or changed evidence
+stops the continuation. Every change, including a touch after a successful seek, uses the fully authorized
+closing command and compares the locked Source and header.
+
+The caller's ledger pays for each dispatched Members branch including the transaction source guard.
+With existing owner control, a ready first page reserves eight Members statements and two commands.
+A sealed continuation reserves six statements and one command. The two read gates raise the row and
+point reserves for this branch to `140 + 2n` rows and 57 points at page size `n`. The largest settlement reserves
+one statement, `8 + 3n` rows, `12 + 7n` points and empty seeks, `n` candidate and witness keys each
+and `96 KiB + 4096n` bytes for `n <= 100`. A seek reserves its requested limit even for a short page.
+All Members work in one turn fits 16 statements, 512 rows, 800 points and empty seeks, 100 candidate
+and witness keys each and 4 MiB. These are plan bounds. They exclude Core, Access and Search work.
+
+## Queued reservations
+
+The workflow, selected execution, History and registration rules below apply to queued episodes only.
+
 [The interface](members-preparation.ts) now implements private episode reservation, read touch and exact step
 admission over the native header and owner-control tables. Reservation rechecks the current active curated owner,
 deduplicates exact canonical bytes, applies the 32-live-result quota and 24-hour idle expiry, and commits one
@@ -18,14 +67,14 @@ and disclosure before returning a page. Missing authority is never an empty page
 Decision: recover retained immutable meaning independently of Source admission; definition recovery never grants
 execution, readiness or disclosure authority.
 
-# Members preparation
+## Members preparation
 
 The native reservation schema, request operations, exact step-admission boundary and bounded producer use their
 actual released Source and physical authority; reservation metadata never establishes a ready member result.
 Prepared-result readback rechecks current Source and disclosure after the producer commits. Native end-to-end and
 growth evidence remains owned by the receiving Semantic and Search walks after integration.
 [The interface](members-preparation.ts) implements private native episode reservation, read touch and exact step
-admission. The [runtime inventory](README.md#members-costs-and-unavailable-authority) distinguishes installed owned
+admission. The [runtime inventory](cost-preparation.md#members-costs-and-unavailable-authority) distinguishes installed owned
 bodies from missing foreign authority. Runtime admission (`runtime: true`) opens History from documented static
 bounds without a NativeCollectionWork parent; production Source and native authority declarations remain unavailable
 for useful prepared pages. Native metadata reservation and the request seam remain available. Duplicate admission, actual-read touch,
@@ -33,15 +82,15 @@ selected native association, bounded repair and independently fenced result read
 Neither source presence nor a compiler result is native product acceptance or a freeze. Existing positive native
 outcomes remain required when the complete producer topology fits the contract.
 
-The authorities are [owner predicates](../../../../docs/library-owner-queries.md), the [Members GET
-exception](../../../../docs/dynamic-collections.md#model-and-identity), [filtered lists](../../../../docs/filtered-lists.md)
+The authorities are [owner predicates](../../../../docs/library/owner-queries.md), the [Members GET
+exception](../../../../docs/library/dynamic-collections.md#model-and-identity), [filtered lists](../../../../docs/filtered-lists.md)
 and [deletion](../../../../docs/deletion.md). Their numeric ceilings are authoritative; the numbers in acceptance
 examples instantiate them rather than introduce tunable constants. Reservation metadata establishes no owner-query
 execution, canonical readiness or partitioned identity.
 
 ## Native authorities
 
-Use the actual [Core operational API](../command/README.md#operational-transactions) and
+Use the actual [Core operational API](../command/docs/operational.md#operational-transactions) and
 [executor](../command/operational.ts), including its [native correctness cases](../../test/command/operational-transaction.test.ts)
 and [growth cases](../../test/command/operational-transaction-growth.test.ts). The
 [shared FilterDocument and admission](../../../../packages/filter/README.md) own structural meaning and saved
@@ -53,7 +102,7 @@ APIs and real Access. Fresh deletion forwards once to the actual
 native Auth and real owner Persona. Its registered test client includes mounted-action and actual
 [LIFECYCLE_ACTIONS](../access/lifecycle.ts) scopes, so ordinary fixture people consent legitimately to account
 deletion. No local approval/deletion protocol or second Auth/kernel executor is introduced. Native authentication
-and suspension follow the [viewer admission authority](../../../../docs/library-owner-queries.md#viewer-self-binding-and-admission)
+and suspension follow the [viewer admission authority](../../../../docs/library/owner-queries.md#viewer-self-binding-and-admission)
 and [actual verifier](../access/authenticate.ts).
 
 ## Local API and authority
@@ -145,10 +194,10 @@ actual read's explicit touch moves last_read_at forward under trusted time. Repe
 the initial read plus one exact uniqueness probe, with no second enqueue, LRU rewrite or additional retirement.
 An owner with unrelated retired history must have the same examined neighbourhood. Owners do not share quota locks.
 
-Use the live-result quota and idle expiry from [Preparation cost](../../../../docs/filtered-lists.md#cost).
+Use the live-result quota and idle expiry from [Preparation cost](../../../../docs/search/filtered-list-cost.md#cost).
 At equality with the idle deadline an episode is expired. Expiry/touch serialize against the same owner control;
 a stale touch never extends or replaces an expired episode. The request retires only the required least-recently-read
-HEADERS, deleting no result row and performing no arbitrary result/history cascade. Needed cleanup locators belong
+HEADERS, deleting no result row and performing no arbitrary result/history cascade. Queued cleanup locators belong
 to the SAME bounded batch intent as new admissions, with durable cleanup continuation if a page cannot drain them.
 No permanent abandoned-history exception is created. Idle maintenance must eventually retire and drain untouched
 expired episodes through the bounded producer, even without another request. The ten-minute sweep fixes its
@@ -244,7 +293,7 @@ within the existing Members body allowance; it does not borrow a foreign child o
   preparation/finalization, SERIALIZABLE partition/account fences, owner control/LRU/uniqueness, retained intent and
   both DBOS enqueue statements on actual backends. No source input key is read by reservation.
 - Bound: the existing preparation-step statement allowance per ATTEMPT, in addition to the existing one-read or
-  composed read allowance in [the shared budgets](../../../../docs/filtered-lists.md#budgets). This grants no extra
+  composed read allowance in [the shared budgets](../../../../docs/search/filtered-list-cost.md#budgets). This grants no extra
   allowance. Retry is bounded by the [native request command deadline](../command/command.ts) (shorter request wins),
   not a count cap. No maxAttempts option, hidden rollback/control statement, local executor or subtraction. If the actual baseline
   exceeds the authority, send captures to Performance before freeze. Each backend has one total connection,

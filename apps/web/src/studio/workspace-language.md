@@ -15,7 +15,7 @@ retry, network call, parser, admission rule or command behavior is added. Typed 
 identities; `busy` and `message` are localized presentation only. Source/session/locale retirement stays with the
 existing owning visit.
 
-Sources read before design: this owner document, Web's [outcome and acceptance](../../../../docs/goals/web.md#acceptance),
+Sources read before design: this owner document, Web's [outcome and acceptance](../../../../docs/areas/web.md#acceptance),
 `workspace.tsx`, `controller.ts`, `contract.ts`, `routes/studio.tsx`, `tests/studio-native-drafts.test.tsx`,
 `tests/studio-publication-language.test.tsx` and the mounted saved-version fixture.
 The base has the published-reader and root-append visits but still has English shared editing copy and text-dependent

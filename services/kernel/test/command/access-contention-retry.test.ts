@@ -92,9 +92,9 @@ test('a serialization failure raised through an Access query inside a command tr
       {
         partition,
         deadline,
-        basis: { actorAccountId: '10000000-0000-4000-8000-000000000001', clientId: 'contention', requestedBy: null },
+        principal: { kind: 'account', id: '10000000-0000-4000-8000-000000000001' },
+        basis: { clientId: 'contention', requestedBy: null },
         receipt: {
-          actorAccountId: '10000000-0000-4000-8000-000000000001',
           kind: 'fixture.access-contention',
           key,
           digest: Buffer.alloc(32, 17),
@@ -162,9 +162,9 @@ test('Access contention that outlasts the command deadline answers the same Acce
     {
       partition,
       deadline,
-      basis: { actorAccountId: '10000000-0000-4000-8000-000000000001', clientId: 'contention', requestedBy: null },
+      principal: { kind: 'account', id: '10000000-0000-4000-8000-000000000001' },
+      basis: { clientId: 'contention', requestedBy: null },
       receipt: {
-        actorAccountId: '10000000-0000-4000-8000-000000000001',
         kind: 'fixture.access-contention',
         key,
         digest: Buffer.alloc(32, 19),

@@ -28,14 +28,13 @@ import { withConnection } from '../database/pool.ts';
 
 import { ProblemError } from '../http/problem-error.ts';
 
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 
 import { routeOf } from '../route/route.ts';
 
 import subjectExists from '../semantic/subject-exists.sql';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 
 import { createRealmRatingQuestion, QuestionDefinitionInvalidError } from './question-authoring.ts';
 import { ratingQuestionView, readVisibleRatingQuestion, readSelectedQuestionDirectory } from './question-directory.ts';
@@ -388,6 +387,10 @@ export function ratingRouteDeclarations() {
       options: {
         params: t.Object({ id, questionId: id }, closed),
         headers: voteHeaders(),
+        query: t.Object(
+          { expectedRevision: t.Optional(t.Numeric({ minimum: 1, maximum: 2_147_483_647, multipleOf: 1 })) },
+          closed,
+        ),
         response: {
           204: withHeaders(t.Void(), { [SESSION_HEADER]: t.Optional(t.String()) }),
           ...failures(),
@@ -618,7 +621,7 @@ export function ratingRouteDeclarations() {
 }
 
 export function ratingRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: Dependencies,
   declarations = ratingRouteDeclarations(),
   sourceDeclarations = sourceClassificationRouteDeclarations(),
@@ -787,7 +790,7 @@ export function ratingRoutes(
     .delete(
       declarations.route7.path,
       declarations.route7.options,
-      async ({ actor, params, headers, admission, job, set, session }) => {
+      async ({ actor, params, query, headers, admission, job, set, session }) => {
         requirePersonalScope(actor, params.id, params.questionId);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         const result = await admission.run('normal', job, () =>
@@ -798,6 +801,7 @@ export function ratingRoutes(
                 questionId: params.questionId,
                 targetId: params.id,
                 units: null,
+                ...(query.expectedRevision === undefined ? {} : { expectedRevision: query.expectedRevision }),
                 ...voteObservation(headers['x-rating-observation']),
               },
               key,

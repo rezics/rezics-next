@@ -20,7 +20,7 @@ export {
 export type { ReviewedCatalogueCommandKind, ReviewedCatalogueProblem } from '../../api/http.ts';
 
 export const reviewedCatalogueSource = 'rezics_reviewed_vocabulary';
-export const reviewedCatalogueRevision = 'reviewed-vocabulary@1';
+export const reviewedCatalogueRevision = 'reviewed-vocabulary@2';
 const globalContext = '00000000-0000-8000-8000-000000000000';
 
 export type ReviewedCatalogueSeed = Omit<ReviewedVocabularySeed, 'facts'> & {

@@ -1,3 +1,4 @@
+import { duplicateReleaseIndex, reportOrigin } from '@rezics/document/benchmark-reports';
 import {
   benchmarkCommandSchema,
   benchmarkPageSchema,
@@ -12,6 +13,7 @@ import { env } from 'cloudflare:workers';
 import { Value } from 'typebox/value';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
+import { problemCode } from '../kernel/problem-code';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { MediaProblem } from '../media/kernel';
 import { recordPageReadCacheControl } from '../security/page-cache';
@@ -19,7 +21,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 
 export type Viewer = { accountId: string; csrf: string };
-export type Failure = 'missing' | 'denied' | 'conflict' | 'invalid' | 'unavailable' | 'uncertain';
+export type Failure = 'missing' | 'denied' | 'conflict' | 'invalid' | 'cursor' | 'unavailable' | 'uncertain';
 type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Failure };
 const fail = (reason: Failure) => ({ ok: false, reason }) as const;
 const id = v.pipe(v.string(), v.uuid());
@@ -74,9 +76,44 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
     if (!session.ok) return session;
     try {
       const result = await session.client.benchmarks.get({ query, fetch: session.fetch });
+      if (
+        query.cursor &&
+        ((result.status === 400 && problemCode(result.error) === 'invalid_cursor') ||
+          (result.status === 409 && problemCode(result.error) === 'stale_cursor'))
+      )
+        return fail('cursor');
       if (result.status !== 200 || result.error) return refusal(result.status);
       if (!Value.Check(benchmarkPageSchema, result.data)) return fail('unavailable');
       const page: BenchmarkPage = result.data;
+      if (query.view === 'reports') {
+        const reports = page.reports;
+        if (
+          !reports ||
+          page.detail ||
+          page.items.length ||
+          page.providers.length ||
+          reports.some(
+            (r) =>
+              (r.visibility === 'private' && (!accountId || !r.owned)) ||
+              (query.subjectId && query.subjectId !== r.subjectId) ||
+              (query.releaseId && !r.results.some((item) => item.releaseId === query.releaseId)) ||
+              r.origin !== reportOrigin(r) ||
+              duplicateReleaseIndex(r.results) !== -1,
+          )
+        )
+          return fail('unavailable');
+        if (
+          query.id &&
+          (reports.length !== (query.against ? 2 : 1) ||
+            reports[0]?.id !== query.id ||
+            reports[1]?.id !== query.against ||
+            page.nextCursor)
+        )
+          return fail('missing');
+        if (!!query.against !== !!page.comparison) return fail('unavailable');
+        return { ok: true, value: page };
+      }
+      if (page.reports || page.comparison) return fail('unavailable');
       if (page.detail?.id !== query.id) return fail('missing');
       const detail = page.detail;
       if (

@@ -1,6 +1,7 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { useRef, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import type { EntriesWindowControls, ShelfPosition } from './entries-window-navigation';
@@ -22,26 +23,22 @@ export function PageChoice({
   pages: number[];
   label: (page: number) => string;
   disabled: boolean;
-  choose: (page: number, control: HTMLSelectElement) => void;
+  choose: (page: number, control: HTMLButtonElement) => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <PaginationItem>
-      <label className="relative inline-flex items-center">
-        <ChevronDownIcon className="pointer-events-none absolute end-3 size-4" aria-hidden />
-        <select
-          className="ui-control-sm cursor-pointer appearance-none rounded-full bg-transparent ps-3 pe-9 text-center text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-          value={current}
-          aria-label={m.library_shelf_address_cursor()}
-          disabled={disabled}
-          onChange={(event) => choose(Number(event.target.value), event.currentTarget)}
-        >
-          {pages.map((page) => (
-            <option value={page} key={page}>
-              {label(page)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceField
+        ref={trigger}
+        aria-label={m.library_shelf_address_cursor()}
+        className="ui-control-sm w-fit border-transparent bg-transparent px-1.5 font-medium tabular-nums hover:bg-muted max-sm:gap-0.5 max-sm:px-0.5 max-[23rem]:text-[13px]"
+        value={String(current)}
+        disabled={disabled}
+        items={pages.map((page) => ({ value: String(page), label: label(page) }))}
+        onValueChange={(value) => {
+          if (trigger.current) choose(Number(value), trigger.current);
+        }}
+      />
     </PaginationItem>
   );
 }
@@ -54,7 +51,7 @@ export function VisitedPages<T extends ShelfPosition>({
 }: {
   current: number;
   visited: readonly T[] | undefined;
-  choose: ((position: T, control: HTMLSelectElement) => void) | undefined;
+  choose: ((position: T, control: HTMLButtonElement) => void) | undefined;
   disabled?: boolean;
 }) {
   if (!visited || !choose || visited.length < 2)
@@ -186,7 +183,7 @@ export function ShelfPagination({
   return (
     <Pagination
       data-shelf-pages={top ? 'top' : 'bottom'}
-      className={top ? 'xl:mx-0 xl:w-auto' : ''}
+      className={top ? 'mx-0 w-auto' : ''}
       aria-label={labels.navigation}
     >
       <PaginationContent className="flex-wrap justify-center">
@@ -196,7 +193,7 @@ export function ShelfPagination({
           <PageChoice
             current={navigation.page}
             pages={Array.from({ length: navigation.through }, (_, i) => i + 1)}
-            label={(page) => m.library_window_of({ page, pages: navigation.pages })}
+            label={(page) => `${page} / ${navigation.pages}`}
             disabled={!!controls?.busy}
             choose={(page) => move(page, 'page')}
           />

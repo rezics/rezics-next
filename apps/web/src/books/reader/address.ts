@@ -178,8 +178,12 @@ export function parseCanonicalChapterHref(href: string) {
   if (!visit.success) return;
   const { catalogueId, locale, search } = visit.output;
   const chapter = exactChapter(search);
-  if (chapter && href === hostedBookHref(catalogueId, locale, chapter.search))
-    return { input: visit.output, release: chapter.search.release, selection: chapter.selection };
+  if (chapter && href === hostedBookHref(catalogueId, locale, chapter.search)) {
+    // Rebuilding a reader address must preserve canonical parameter order
+    // before appending the private return trail.
+    const input: HostedBookVisitInput = { catalogueId, locale, search: chapter.search };
+    return { input, release: chapter.search.release, selection: chapter.selection };
+  }
 }
 
 /** Only the Reader's public, exact link can be copied into Knowledge or a catalogue statement. */
@@ -235,6 +239,11 @@ export function hostedBookHref(catalogueId: string, locale: Locale, search: Host
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) if (value !== undefined) query.set(key, value);
   return `/${locale}/books/${encodeURIComponent(catalogueId)}/read${query.size ? `?${query}` : ''}`;
+}
+
+/** The opening follows the public head and carries no editing or return coordinates. */
+export function hostedOpeningHref(catalogueId: string, locale: Locale) {
+  return hostedBookHref(catalogueId, locale, { view: 'opening' });
 }
 
 export function hostedBookAddressHref(

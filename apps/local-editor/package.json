@@ -14,7 +14,7 @@
   "dependencies": {
     "@codemirror/commands": "6.11.2",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.3",
+    "@codemirror/view": "6.44.5",
     "@rezics/document": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@tauri-apps/api": "2.13.0",
@@ -30,6 +30,6 @@
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }

@@ -8,7 +8,7 @@ ordinary Importer/CLI consumes its current native proof through existing
 Source and local typing are the current delivery boundary; native acceptance is
 integration proof, not inferred from source completion.
 
-The [Definitions meanings](../../../../packages/definitions/README.md#public-classification-and-genuine-measurements)
+The [Definitions meanings](../../../../packages/definitions/docs/evidence.md#public-classification-and-genuine-measurements)
 and [source inventory rules](../../../../packages/definitions/sources/README.md)
 remain authoritative. The type file describes evidence, without manufacturing
 native subjects, receipts or readiness.
@@ -206,7 +206,7 @@ resolution; actual source registration and RecordBindings claim/journal APIs;
 the existing archived projection, provenance and investigation report.
 
 Reference source was read at
-`/home/edge/projects/rezics/rezics-next/.reference/shelves/bangumi-server`, revision
+`.reference/shelves/bangumi-server`, revision
 `1997713eafc51487cbea705b37011442f35539fa`, using the read-only reference index:
 `openapi/components/subject_v0.yaml`, `subject_cat_book.yaml`,
 `internal/model/subject_type.go`, `internal/tag/domain.go`,
@@ -221,3 +221,15 @@ Current source delivery permits only local workspace typechecks. Native
 producer/consumer and existing mechanism cases are authored for managed
 integration acceptance; actual seeding, external writes, native/database/browser
 checks and search execution are not part of this minimal implementation attempt.
+
+## Chapter type choices
+
+The operator seeds the [reviewed chapter types](../../../../packages/definitions/docs/evidence.md#subject-reading-and-citations)
+through the same reviewed catalogue command. `GET /v1/subjects/chapter-kinds` reads the five possible
+Concepts in scheme order, using the exact reviewed claims for the scheme and members. Each choice
+carries the native ID, literal member and current public labels. Writing a type requires a native
+member claim even on creation or bulk proposal. Discovery and editing require current public
+selection of the reviewed correspondence, citations and scheme membership. A replaced identity,
+withdrawn selection, inaccessible scheme or source takedown cannot authorize another Concept.
+A failed observation is unavailable. If the scheme has never been seeded, the directory is empty
+and a contributor can still add a chapter without a type.

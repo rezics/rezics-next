@@ -14,6 +14,7 @@ import { createNativeFeedPorts, selectFollowedActivities } from '../../src/conte
 import { bindContentApplication, tryContentApplication } from '../../src/content/adapters/bind.ts';
 import { AuthenticationError } from '../../src/access/contract/authentication.ts';
 import { createFeedReads } from '../../src/content/feed.ts';
+import { createFeedApplication } from '../../src/content/application/index.ts';
 import { createFeedActivityStore } from '../../src/content/feed-activity.ts';
 import { SubjectSummarySchema } from '../../src/semantic/contract/index.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation } from '../../src/semantic/summaries.ts';
@@ -89,6 +90,47 @@ test('default composition installs and retains real suppliers once before IO', a
   }
 });
 
+test('guest Home seals the initial key separately from the native continuation and binds the selection', async () => {
+  const actor = { kind: 'anonymous' } as const;
+  const installed = tryFeedCapabilities();
+  const capabilities = composeContentFeed();
+  if (!installed) unbindFeedCapabilities();
+  const requests: unknown[] = [];
+  const ports = createNativeFeedPorts(
+    {
+      ...dependencies,
+      async discovery(_principal, request, context) {
+        const opening = context.feedIntroductions?.opening;
+        requests.push([request.cursor, opening?.after]);
+        opening?.onFirst?.('first-raw-key');
+        return {
+          hits: [],
+          kinds: { values: [], next: null },
+          next: 'native-next',
+          as_of: dependencies.clock().toISOString(),
+        };
+      },
+    },
+    () => actor,
+    capabilities,
+  );
+  const app = createFeedApplication(ports);
+  const list = (cursor?: string, kind?: string) =>
+    app.list(actor, { ...(cursor && { cursor }), ...(kind && { kind }) }, Date.now() + 30_000, ['en']);
+  const page = await list();
+  expect(page.replay).toBeTruthy();
+  expect(page.replay).not.toContain('first-raw-key');
+  expect(page.next).toBeTruthy();
+  expect((await list(page.next!)).replay).toBeUndefined();
+  expect((await list(page.replay)).replay).toBeUndefined();
+  await expect(list(page.replay, 'schema:Book')).rejects.toMatchObject({ code: 'invalid_cursor' });
+  expect(requests).toEqual([
+    [undefined, undefined],
+    ['native-next', undefined],
+    [undefined, 'first-raw-key'],
+  ]);
+});
+
 test('native ports retain one supplied producer set and forward live operands unchanged', async () => {
   const previous = tryFeedCapabilities();
   const actor = {
@@ -147,7 +189,18 @@ test('native ports retain one supplied producer set and forward live operands un
     bindFeedCapabilities(capabilities);
     createFeedReads(dependencies);
     expect(created).toBe(1);
-    const ports = createNativeFeedPorts(dependencies, () => actor, capabilities);
+    const preferences: unknown[] = [];
+    const ports = createNativeFeedPorts(
+      {
+        ...dependencies,
+        discovery: async (_principal, request) => {
+          preferences.push(request.languages);
+          return { hits: [], kinds: { values: [], next: null }, next: null, as_of: dependencies.clock().toISOString() };
+        },
+      },
+      () => actor,
+      capabilities,
+    );
     expect(created).toBe(2);
     bindFeedCapabilities({
       ...capabilities,
@@ -165,6 +218,10 @@ test('native ports retain one supplied producer set and forward live operands un
     await ports.admission.discovery(actor, undefined, 123);
     await ports.admission.discovery(actor, 'schema:Book', 123);
     await ports.admission.discovery(actor, 'account', 123);
+    // The Feed API accepts absent or repeated HTTP language preferences. Search rejects empty and duplicate arrays.
+    for (const ranges of [[], ['x-private', 'zh-Hant', 'en', 'zh-Hant', 'fr', 'ja', 'es', 'de', 'ko', 'it', 'pt']])
+      await ports.discovery!.page({ actor, languages: ranges, deadline: 123, candidateLimit: 9, limit: 1 });
+    expect(preferences).toEqual([undefined, ['zh-Hant', 'en', 'fr', 'ja', 'es', 'de', 'ko', 'it']]);
     expect(calls).toEqual([
       [actor, query, 123, languages],
       [actor, { ids: ['one', 'one'], languages, deadline: 123 }],

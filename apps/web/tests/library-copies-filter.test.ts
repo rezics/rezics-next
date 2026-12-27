@@ -134,9 +134,9 @@ const fake = Bun.serve({
       return json({
         digest: 'copies-filter',
         release: {
-          types: { book: { library: { profileId: 'legacy-fixed-v1' } } },
+          types: { book: { library: { profileId: 'book.reading' } } },
           properties: {},
-          libraryProfiles: { 'legacy-fixed-v1': releaseRecording.release.libraryProfiles['legacy-fixed-v1'] },
+          libraryProfiles: { 'book.reading': releaseRecording.release.libraryProfiles['book.reading'] },
         },
       });
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });

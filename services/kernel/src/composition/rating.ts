@@ -8,7 +8,7 @@ import { readAccount, readPublicIdentities } from '../access/account-data.ts';
 import { deadlineClient, within } from '../access/authenticate.ts';
 import { GrantDeniedError } from '../access/grant-commands.ts';
 import { resourceAuthorization } from '../access/index.ts';
-import { readRealm } from '../community/realm.ts';
+import { readRealm, readRealmIdentity, readRealmIdentityAt } from '../community/realm.ts';
 import { problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import {
@@ -19,7 +19,13 @@ import {
 } from '../library/command-support.ts';
 import { ShelfReadUnavailableError } from '../library/shelf-reader-unavailable.ts';
 import { SubjectIdentityUnavailableError, readableSubjects, resolveSubject } from '../library/subject-anchor.ts';
-import { AuthenticationError, accessCheck, accessCommandAuthorization, actorOf } from '../request/access.ts';
+import {
+  AuthenticationError,
+  accessCheck,
+  accessCommandAuthorization,
+  actorOf,
+  snapshotReadActor,
+} from '../request/access.ts';
 import { readCurrentClassificationAssociation } from '../semantic/classification-association.ts';
 import { publicContextEligibility, readContext } from '../semantic/context.ts';
 import { currentRelationFacts, currentRelationKey } from '../semantic/current-relations.ts';
@@ -69,12 +75,15 @@ export function composeRatingDependencies(): void {
     readPublicViews,
     readPublicIdentities,
     readRealm,
+    readRealmIdentity,
+    readRealmIdentityAt,
     readRelease,
     readSubjectSummaryObservation,
     readableSubjects,
     requireRoute,
     resolveSubject,
     resourceAuthorization,
+    snapshotReadActor,
     subjectReadEligibility,
     withPublicStatementReader,
     withReadTransaction,

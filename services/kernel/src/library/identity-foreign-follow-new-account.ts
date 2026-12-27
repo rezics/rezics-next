@@ -6,7 +6,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityChange, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityChange,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { reconcileFollowCountSourceAt } from './adapters/follow-count-source.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
@@ -125,7 +129,7 @@ export async function retainForeignFollowNewAccount(
     () =>
       run<Replacement | 'staged' | 'waiting'>(
         pool,
-        { partition: accountHome, deadline },
+        { maintenance: true, partition: accountHome, deadline },
         async (tx, { transactionId }) => {
           const [current] = (
             await tx.query<{ revision: string; eligible: boolean; current: boolean }>(currentAccount.sql, [
@@ -195,7 +199,7 @@ export async function retainForeignFollowNewAccount(
   if (staged.value === 'staged') return true;
   const receipt = staged.value;
   const saved = await withMappingFollowWork(frame, sourceCopy, () =>
-    run(pool, { partition: source.partition, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: source.partition, deadline }, async (tx, { transactionId }) => {
       const result = await tx.query(copy.sql, [
         source.partition,
         job.jobId,

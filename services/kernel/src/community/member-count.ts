@@ -7,7 +7,7 @@ import read from './member-count-read.sql';
 import type { Pool } from 'pg';
 import { noEffect, runCommand } from '../command/command.ts';
 import { PARTITIONS } from '../route/route.ts';
-import { COMMUNITY_PLATFORM_BASIS } from './party-locator.ts';
+import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
 
 export type RealmMemberCount = Readonly<{ count: number; version: string }>;
 
@@ -70,7 +70,7 @@ export async function nextRealmMemberCountHome(pool: Pick<Pool, 'query'>, start:
 export async function maintainRealmMemberCounts(pool: Pool, partition: number): Promise<boolean> {
   if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
     throw new RangeError('Invalid member count partition');
-  const result = await runCommand(pool, { partition, basis: COMMUNITY_PLATFORM_BASIS }, async (tx) => {
+  const result = await runCommand(pool, { partition, ...COMMUNITY_PLATFORM_IDENTITY }, async (tx) => {
     const install = await tx.query<{
       cursor_route: number;
       cursor_id: string;

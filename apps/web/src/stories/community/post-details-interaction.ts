@@ -1,7 +1,7 @@
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 
-export async function openConversationTool(post: HTMLElement, label = m.conversation_reply_path()) {
+export async function openConversationTool(post: HTMLElement, label = m.conversation_show_reply_chain()) {
   const more = await within(post).findByRole('button', {
     name: (name) => name === m.report_more() || name.startsWith(m.report_more() + ': '),
   });
@@ -30,5 +30,7 @@ async function openPanel(canvasElement: HTMLElement, action: string, title: stri
   await userEvent.keyboard('{Enter}');
   const entry = await page.findByText(title, { selector: '[data-slot="menu-entry-label"]' });
   await userEvent.click(entry);
-  return within(await page.findByRole('dialog', { name: title }));
+  const panel = await page.findByRole('dialog', { name: title });
+  await waitFor(() => expect(panel).toBeVisible());
+  return within(panel);
 }

@@ -1,3 +1,4 @@
+import { BlocksSnapshotSchema, CoreSnapshotSchema, TextSnapshotSchema } from '@rezics/document';
 import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
 import { contentRoutes, likeRoutes, subjectReactionRoutes } from './routes.ts';
@@ -24,30 +25,28 @@ export type ContentHttpDependencies = Readonly<{
   media: MediaDependencies;
 }>;
 
-/** Content's HTTP declaration. Mount order is part of the contract: content routes, then notices, then subject
- * reactions on the base application, then media on the content application. Returns the applications the kernel
- * composes further (its access routes continue from `media`). */
-export function mountContentHttp(
-  searched: Parameters<typeof contentRoutes>[0],
-  app: Parameters<typeof subjectReactionRoutes>[0],
-  dependencies: ContentHttpDependencies,
-) {
-  communityPollDirectoryRoutes(searched, dependencies.content);
-  const chapters = hostedChapterRoutes(contentRoutes(searched, dependencies.content), dependencies.content);
-  const knowledge = knowledgeRoutes(chapters, dependencies.content);
-  const content = revisionDisclosureRoutes(knowledge, dependencies.content);
-  knowledgeCollaborationRoutes(knowledge, dependencies.content);
-  benchmarkRoutes(searched, dependencies.content);
-  conversationRoutes(searched, dependencies.content);
-  favoriteRoutes(content as unknown as Parameters<typeof favoriteRoutes>[0], dependencies.content);
-  noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
+/** Register on one request host, in dependency order. */
+export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], dependencies: ContentHttpDependencies) {
+  // Elysia emits a component reference for each cyclic root. Register the definitions that the
+  // document formats already own so every published reference resolves, including nested nodes.
+  app.model({ ...TextSnapshotSchema.$defs, ...BlocksSnapshotSchema.$defs, ...CoreSnapshotSchema.$defs });
+  communityPollDirectoryRoutes(app, dependencies.content);
+  contentRoutes(app, dependencies.content);
+  hostedChapterRoutes(app, dependencies.content);
+  knowledgeRoutes(app, dependencies.content);
+  revisionDisclosureRoutes(app, dependencies.content);
+  knowledgeCollaborationRoutes(app, dependencies.content);
+  benchmarkRoutes(app, dependencies.content);
+  conversationRoutes(app, dependencies.content);
+  favoriteRoutes(app, dependencies.content);
+  noticeRoutes(app, dependencies.notice);
   subjectReactionRoutes(app, dependencies.content);
   likeRoutes(app, dependencies.content);
-  const media = mediaRoutes(content as unknown as Parameters<typeof mediaRoutes>[0], dependencies.media);
-  return { content, media };
+  mediaRoutes(app, dependencies.media);
 }
 
-/** The route surface Content contributes to the kernel's composed type. */
+/** Each branch extends the same request host. Chaining and intersecting those
+ * return types would repeat every parent route in the installed client. */
 export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof communityPollDirectoryRoutes> &
   ReturnType<typeof hostedChapterRoutes> &

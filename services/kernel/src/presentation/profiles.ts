@@ -5,7 +5,12 @@ import { Pool } from 'pg';
 import { activeRelease } from '../semantic/definitions.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { ProfileInputError } from './profile-cache.ts';
-import { runCommand, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  runCommand,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../command/command.ts';
 import type { AccessCheck, AccountActor } from '../request/access.ts';
 import { ProfileCache, profileSnapshot } from './profile-cache.ts';
 import activate from './profiles-activate.sql';
@@ -81,16 +86,11 @@ function commandOptions(options: WriteOptions, kind: string, action: string) {
     partition: 0,
     ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
     receipt: {
-      actorAccountId: options.actor.accountId,
       kind,
       key: options.idempotencyKey,
       digest: options.digest,
     },
-    basis: {
-      actorAccountId: options.actor.accountId,
-      clientId: options.actor.clientId,
-      requestedBy: options.actor.requestedBy,
-    },
+    ...principalCommandIdentity(options.actor),
     authorization:
       options.authorization ??
       ({
@@ -195,7 +195,7 @@ export async function bootstrapProfile(pool: Pool, profile: PresentationProfile)
   const body = captured.body;
   const digest = profileDigest(body);
   try {
-    const command = await runCommand(pool, { partition: 0 }, async (tx, { transactionId }) => {
+    const command = await runCommand(pool, { maintenance: true, partition: 0 }, async (tx, { transactionId }) => {
       const active = await pointer.run(tx, { route: resource.route });
       if (active) throw new AlreadyActive(active.digest);
       const release = await activeRelease(tx);

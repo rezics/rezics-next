@@ -1,6 +1,7 @@
 import { runCommand } from '../../src/command/command.ts';
 import { enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../../src/access/adapters/index.ts';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
+import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
 import { createPool, withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 import type { PoolClient } from 'pg';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -17,6 +18,9 @@ import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery-a
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
 import { admitText } from '../../src/search/text.ts';
 import lookupDefinition from '../../src/semantic/public-filter-source-binding-lookup.sql';
+import { publicFilterCreationConsumer } from '../../src/semantic/public-filter-creation-consumer.ts';
+import replayEmptyHomes from '../../src/semantic/public-filter-source-binding-replay-empty-homes.sql';
+import repairSourceScan from '../../src/semantic/public-filter-source-binding-repair-source-scan.sql';
 import { checkGrowth, seed } from '../support/growth.ts';
 import { publicationJob } from './support/public-filter-binding.ts';
 import { expect, spyOn, test } from 'bun:test';
@@ -336,6 +340,98 @@ test('native mixed coverage shares pagination widths while preserving the exact 
         parent: encodeSearch({ ...consumer, projectionGeneration: parent, readDefinition: parent }),
       },
     ]);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('mixed Feed coverage separates cursor execution from population and keeps each About scope exact', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  try {
+    const initial = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      sort: 'id',
+      descendingId: true,
+      size: 41,
+      pageSize: 20,
+      text: undefined,
+      filterDocument: undefined,
+      filter: { terms: { kind: ['schema:Book', 'subject'] } },
+      overflowProperties: [],
+    };
+    const after = [newId(160), 'schema:Book', 'subject'];
+    const second = { ...initial, after };
+    const third = { ...initial, after: [newId(161), ...after.slice(1)] };
+    const focus = {
+      ...second,
+      text: admitText('architecture'),
+      query: { match: { search_text: { _name: 't0', operator: 'and', query: 'architecture' } } },
+    };
+    const { descendingId: _direction, ...ranked } = focus;
+    const relevance = { ...ranked, sort: 'relevance', after: [2.5, ...after] };
+    const subject = { term: { owner: 'semantic' } };
+    const pin = { prefix: { statements: 'rezics:aboutPost=/posts/' } };
+    const placed = (scope: 'subjects' | 'mixed') => ({
+      ...second,
+      feedIntroductions: scope,
+      filter: {
+        bool: {
+          filter: [
+            initial.filter,
+            scope === 'subjects'
+              ? { bool: { filter: [subject, pin] } }
+              : { bool: { should: [{ bool: { must_not: [subject] } }, pin], minimum_should_match: 1 } },
+          ],
+        },
+      },
+    });
+    const subjects = placed('subjects');
+    const mixed = placed('mixed');
+    const { after: _cursor, descendingId: _directional, ...base } = subjects;
+    const home = { ...base, sort: 'name' };
+    const cases: [object, string | null, boolean, boolean?, boolean?][] = [
+      [initial, 'plain', true],
+      [second, 'plain', false],
+      [third, 'plain', false],
+      [focus, 'plain', false],
+      [relevance, 'plain', false],
+      [{ ...relevance, after: ['2.5', ...after] }, null, false],
+      [{ ...second, after: ['bad', ...after.slice(1)] }, null, false],
+      [{ ...second, after: [after[0], {}, 'subject'] }, null, false],
+      [{ ...second, after: [...after, 'extra'] }, null, false],
+      [{ ...second, descendingId: false }, null, false],
+      [{ ...second, size: 39 }, null, false],
+      [{ ...focus, textField: 'credited_creator' }, null, false],
+      [home, 'subjects', true],
+      [subjects, 'subjects', false],
+      [mixed, 'mixed', false],
+      [{ ...subjects, feedIntroductions: 'mixed' }, null, false],
+      [{ ...subjects, filter: initial.filter }, null, false],
+      [subjects, null, false, false, true],
+      [mixed, null, false, true, false],
+    ];
+    const entries = cases.map(([capture, , , keys = true, dependencies = true]) => ({
+      value: JSON.stringify(tree(capture, 'value')),
+      keys,
+      dependencies,
+    }));
+    const actual = await pool.query<{ scope: string | null; publisher: boolean }>(
+      `WITH inputs AS (
+         SELECT n,value,
+           CASE WHEN keys THEN ARRAY['["property","rezics:aboutPost"]'] ELSE ARRAY[]::text[] END AS coverage,
+           CASE WHEN dependencies THEN '[{"kind":"property","property":"rezics:aboutPost"}]'::jsonb ELSE '[]'::jsonb END AS deps
+         FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY items(entry,n)
+         CROSS JOIN LATERAL jsonb_to_record(entry) AS r(value text,keys boolean,dependencies boolean)
+       ), observed AS MATERIALIZED (
+         SELECT n,semantic.public_filter_feed_domain(value,coverage,deps,false) AS child,
+           semantic.public_filter_feed_domain(value,coverage,deps,true) IS NOT NULL AS publisher
+         FROM inputs
+       ) SELECT CASE WHEN child IS NOT NULL THEN coalesce(child->>'feedIntroductions','plain') END AS scope,publisher
+         FROM observed ORDER BY n`,
+      [JSON.stringify(entries)],
+    );
+    expect(actual.rows).toEqual(cases.map(([, scope, publisher]) => ({ scope, publisher })));
   } finally {
     await pool.end();
   }
@@ -1545,7 +1641,8 @@ test(
 );
 
 test('native Source repair receipts revalidate original steps, replay, and current ownership without completing an incomplete cut', async () => {
-  const { createPublicFilterCustody } = await import('../../src/search/public-filter-custody.ts');
+  const { createPublicFilterCustody, decodePublicFilterNativeState } =
+    await import('../../src/search/public-filter-custody.ts');
   const { createOpenSearch } = await import('../../src/search/opensearch.ts');
   const { publicFilterSource } = await nativeProducer();
   const f = await fixture({ isolated: true });
@@ -1792,6 +1889,45 @@ test('native Source repair receipts revalidate original steps, replay, and curre
         ]);
       }
       expect((await recovered.readRepairReceipt(read, readContext())).status).toBe('verified');
+      // Continue this ordinary adopted cut at Search's width, without a publication or homeLimit.
+      // An entire quiet command must close in one verifiable step, even after a lost reply.
+      const occupied = [book, person].map((id) => partitionOf(routeOf(id)!));
+      const home = [1, 2, 3].find((id) => !occupied.includes(id))!;
+      const quiet = await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
+        value: null,
+        events: Array.from({ length: 3 }, () => ({ type: 'com.rezics.fixture.created.v1' as const, data: null })),
+      }));
+      let cursor = page.frontier;
+      let closed = false;
+      for (let turn = 0; turn < 128; turn++) {
+        const input = { ...original, frontier: cursor, inputLimit: 64 };
+        const next = await binding.repairPage(input, readContext());
+        if (next.status !== 'progress') throw new Error('Expected the ordinary creation bridge');
+        const saved = await f.db.pool.query<{ state: string }>(
+          `SELECT state FROM semantic.public_filter_repair_step
+           WHERE (partition_no,bootstrap,execution,step)=(0,$1,$2,$3)`,
+          [original.bootstrap.slice(2), execution, next.frontier],
+        );
+        const record = decodePublicFilterNativeState<{ input: { bridge?: PublicFilterCreationWindow } }>(
+          saved.rows[0]!.state,
+        );
+        if (record.input.bridge?.partition === home) {
+          expect(record).toMatchObject({
+            input: { bridge: { position: quiet.position, through: quiet.position, sequence: 0 } },
+            bridgeEvents: { count: 3 },
+            next: { partition: home + 1, phase: 'window' },
+          });
+          expect(await recovered.repairPage(input, readContext())).toMatchObject({ frontier: next.frontier });
+          expect(await recovered.readRepairStep({ ...original, predecessor: cursor }, readContext())).toMatchObject({
+            status: 'verified',
+            step: next.frontier,
+          });
+          closed = true;
+          break;
+        }
+        cursor = next.frontier;
+      }
+      expect(closed).toBe(true);
       await f.propose(book, person);
       expect((await recovered.readRepairReceipt(read, readContext())).status).not.toBe('verified');
       break;
@@ -2388,10 +2524,25 @@ test('native Source replays its original creation window after the same home adv
       step: page.frontier,
       receipts: [],
     });
-    const openHome = 40;
+    const openHome = partitionOf(routeOf(author)!) === 40 ? 41 : 40;
+    const span = { partition_no: openHome, through: openHome };
+    const empty = await nativeSourceQuery(f.db.pool, repairSourceScan, {
+      ...span,
+      after_route: openHome * 16,
+      after_id: '00000000-0000-0000-0000-000000000000',
+    });
+    expect(empty).toMatchObject([{ partition_no: openHome, subject_id: null }]);
+    const bootstrap = request.bootstrap.slice(2);
+    const reopenEmpty = (lookahead = 17) =>
+      nativeSourceQuery(f.db.pool, replayEmptyHomes, {
+        ...span,
+        bootstrap,
+        consumer: publicFilterCreationConsumer(bootstrap),
+        lookahead,
+      });
     const changedHomes = [openHome - 2, openHome - 1];
     const appendUnrelated = (partition: number) =>
-      runCommand(f.db.pool, { partition }, async () => ({
+      runCommand(f.db.pool, { maintenance: true, partition }, async () => ({
         value: null,
         events: [{ type: 'com.rezics.fixture.created.v1', data: null }],
       }));
@@ -2407,7 +2558,7 @@ test('native Source replays its original creation window after the same home adv
     expect(partitionOf(routeOf(book)!)).toBe(openHome);
     await runCommand(
       f.db.pool,
-      { partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
+      { maintenance: true, partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
       async () => ({ value: null, events: [{ type: 'com.rezics.fixture.created.v1', data: null }] }),
     );
 
@@ -2416,6 +2567,11 @@ test('native Source replays its original creation window after the same home adv
     while (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, String(nextKey)).route) !== openHome)
       nextKey++;
     const second = await f.create('schema:Person', {}, String(nextKey));
+
+    // A mixed reader may have retained this empty range before either
+    // creation. A full lookahead cannot establish that all keys are covered.
+    expect(await reopenEmpty()).toEqual(empty);
+    expect(await reopenEmpty(2)).toEqual([]);
 
     let checkedRange = false;
     let frontier: string | null = page.frontier;
@@ -2499,7 +2655,7 @@ test('native Source replays its original creation window after the same home adv
         expect(window.next.bridge?.partition).toBe(openHome);
         await runCommand(
           f.db.pool,
-          { partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
+          { maintenance: true, partition: openHome, deadline: readContext().deadline, clock: f.config.clock },
           async () => ({ value: null, events: [{ type: 'com.rezics.fixture.created.v1', data: null }] }),
         );
         expect(await recovered.repairPage({ ...request, frontier: prefixPredecessor }, readContext())).toMatchObject({
@@ -2588,6 +2744,7 @@ test('native Source replays its original creation window after the same home adv
     expect(closed.rows).toEqual([{ verified_home: openHome }]);
     const windowRequest = { ...read, predecessor: fallbackPredecessor };
     await setNativePartitionEpochForFixture(f.db, openHome, 2);
+    expect(await reopenEmpty()).toEqual([]);
     expect(await recovered.readRepairStep(windowRequest, readContext())).toMatchObject({
       status: 'unavailable',
       reason: 'owner_unavailable',
@@ -2616,12 +2773,13 @@ test('native Source replays its original creation window after the same home adv
       status: 'unavailable',
       reason: 'owner_unavailable',
     });
+    expect(await reopenEmpty()).toEqual([]);
     const positions: bigint[] = [];
     const firstMixedHome = 4000;
     const accountHome = firstMixedHome + 47;
     for (let home = firstMixedHome; home <= accountHome; home++) {
       const id = newId(home * 16);
-      const committed = await runCommand(f.db.pool, { partition: home }, async () => ({
+      const committed = await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
         value: null,
         events: [
           home === accountHome

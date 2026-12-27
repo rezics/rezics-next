@@ -1,20 +1,11 @@
 #!/usr/bin/env bun
 import { ownedTemporaryDirectory } from './tmp-janitor.ts';
 import { spawn, spawnSync } from 'node:child_process';
-import {
-  encodeLifecycleSpec,
-  lifecycleDirectory,
-  lifecycleSpecFromArgv,
-  lifecycleSpecFromBinding,
-  readLifecycleChildReceipt,
-} from './check-lifecycle-child.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
   existsSync,
   fstatSync,
-  fsyncSync,
-  readlinkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -23,7 +14,6 @@ import {
   readSync,
   realpathSync,
   statSync,
-  renameSync,
   rmSync,
   writeFileSync,
   writeSync,
@@ -47,8 +37,7 @@ import {
   type RemotePhysicalRunReceipt,
 } from './remote-check.ts';
 import { mainCheckout, writeLedger, type CheckLedgerEntry } from './check-ledger.ts';
-import { hostsLocation, nativeCheckContext } from './stack-run.ts';
-import type { NativeUnitContext } from '../tools/goal/src/native-unit-context.ts';
+import { hostsLocation } from './stack-run.ts';
 import {
   classifyCheck,
   isCheckHostRun,
@@ -57,34 +46,12 @@ import {
   splitEnvironmentCommand,
 } from './check-placement.ts';
 import { validateKernelMigrationVersions } from '../services/kernel/scripts/migration-versions.ts';
-import {
-  checkCommandIncludesTypecheck,
-  recordWorkerCheckTypingInputs,
-  refuseExcessWorkerCheckHostRun,
-  TYPING_RECOVERY_ENV,
-  refuseOrdinaryProductTestCheck,
-  settleWorkerCheckHostBudget,
-  workerCheckHostCommandReached,
-} from '../tools/goal/src/worker-check-budget.ts';
-import {
-  kernelClientTypingPipeline,
-  typingInputCommand,
-  typingInputsReceiptPath,
-} from '../tools/goal/src/worker-check-typing-inputs.ts';
+import { kernelClientTypingPipeline, typingInputCommand, typingInputsReceiptPath } from './typing-inputs.ts';
 import { acquireStackSlot } from './stack-lease.ts';
 import { KERNEL_CLIENT_OUTPUT } from './check-output-tree.ts';
 import {
   CHECK_CUSTODY_RECORD_MAX_CHARACTERS,
   CHECK_RECORD_CUSTODY_VERSION,
-  controllerProofReservationPath,
-  controllerProofStatePath,
-  sameControllerProofBinding,
-  validateControllerProofBinding,
-  validateControllerProofReservation,
-  validControllerProofRegistration,
-  type ControllerProofBindingV1,
-  type ControllerProofStartV1,
-  type ControllerProofState,
   cancellationPath,
   cleanupReceiptEventPath,
   cleanupReceiptHistoryDirectory,
@@ -182,7 +149,7 @@ export function workerCheckCancellation(id: string, cwd = process.cwd()) {
   return { id, file: join(resolve(cwd), '.temp/goal/checks/cancellations', `${id}.json`) };
 }
 
-/** Publish durable logical cancellation before the controller invokes its supported owned-process stop protocol. */
+/** Publish durable logical cancellation before stopping an owned physical run. */
 export function requestWorkerCheckCancellation(id: string, cwd = process.cwd(), signal: 1 | 2 | 15 = 15): void {
   if (readRecord(resolve(cwd), id).status === 'running')
     requestExecutionCancellation(workerCheckCancellation(id, cwd), signal);
@@ -190,7 +157,6 @@ export function requestWorkerCheckCancellation(id: string, cwd = process.cwd(), 
 
 export type CheckRecord = {
   custodyVersion?: typeof CHECK_RECORD_CUSTODY_VERSION;
-  controllerProof?: ControllerProofBindingV1;
   id: string;
   cwd: string;
   argv: string[];
@@ -199,7 +165,6 @@ export type CheckRecord = {
   status: 'running' | 'finished';
   log: string;
   ownership?: CheckOwnership;
-  nativeUnit?: NativeUnitContext;
   physicalRunId?: string;
   runnerIdentity?: RunnerIdentity;
   runnerPid?: number;
@@ -239,13 +204,11 @@ export type CheckTerminalProof = { local: true; remote: boolean | null; resultKn
 
 export type CheckPhysicalRecord = {
   version: 1;
-  controllerProof?: ControllerProofBindingV1;
   id: string;
   cwd: string;
   argv: string[];
   remoteArgv?: string[];
   ownership?: CheckOwnership;
-  nativeUnit?: NativeUnitContext;
   physicalRunId: string;
   runnerHost: string;
   runnerIdentity: RunnerIdentity;
@@ -321,35 +284,19 @@ const LOG_STALL_MS = 10 * 60 * 1000;
 const CPU_PROGRESS_INTERVAL_MS = 60_000;
 const WAIT_TIMEOUT_MS = 10 * 60 * 1000;
 const WAIT_POLL_MS = 25;
-const priorityFileWarnings = new Set<string>();
+const TYPECHECK_COMMAND = /(?:^|[\s;|&])(?:[^\s;|&]*\/)?typecheck(?:\.ts|:root)?(?=$|[\s;|&])/;
 
-function applyTaskPriority(root: string, env: NodeJS.ProcessEnv): void {
-  if (!env.GOAL_TASK_ID) return;
-  const file = join(root, '.temp', 'goal', 'task-priority');
-  try {
-    const value = readFileSync(file, 'utf8').trim();
-    if (value !== 'critical' && value !== 'normal')
-      throw new Error(`worker-check: ${file} must contain critical or normal`);
-    if (value === 'critical') env.REMOTE_CHECK_PRIORITY = 'critical';
-    else delete env.REMOTE_CHECK_PRIORITY;
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('worker-check:')) throw error;
-    if (!priorityFileWarnings.has(file)) {
-      priorityFileWarnings.add(file);
-      process.stderr.write(`worker-check: ${file} unavailable; using normal priority\n`);
-    }
-    delete env.REMOTE_CHECK_PRIORITY;
-  }
+// A launcher using a retired authority must fail before allocating a run or clearing any declared outputs.
+function assertStandaloneLaunch(argv: readonly string[], env: NodeJS.ProcessEnv): void {
+  if (
+    argv[0] === '--controller-proof' ||
+    Object.keys(env).some((key) => key.startsWith('GOAL_WORKER_CHECK_') || key.startsWith('REZICS_NATIVE_UNIT_'))
+  )
+    throw new Error('worker-check: unsupported managed check authority');
 }
 
 /** Launcher task/attempt/acceptance that remote argv must not rewrite. */
-export const ORIGINAL_CONTEXT_VARIABLES = [
-  'GOAL_TASK_ID',
-  'GOAL_ATTEMPT',
-  'GOAL_ACCEPTANCE_REQUIRES',
-  'REZICS_NATIVE_UNIT_CONTEXT',
-  'REZICS_NATIVE_UNIT_RUN_ID',
-] as const;
+export const ORIGINAL_CONTEXT_VARIABLES = ['GOAL_TASK_ID', 'GOAL_ATTEMPT', 'GOAL_ACCEPTANCE_REQUIRES'] as const;
 
 export function originalContextAssignments(env: NodeJS.ProcessEnv = process.env): string[] {
   return ORIGINAL_CONTEXT_VARIABLES.flatMap((name) => {
@@ -423,10 +370,17 @@ function recordPath(cwd: string, id: string): string {
   return join(cwd, '.temp', 'goal', 'checks', 'results', `${id}.json`);
 }
 
+// Never infer standalone ownership, cleanup or rerun authority from an older managed record.
+function standaloneRecord<T extends CheckRecord | CheckPhysicalRecord>(record: T): T {
+  if ('controllerProof' in record || 'nativeUnit' in record)
+    throw new Error('worker-check: unsupported managed check record');
+  return record;
+}
+
 function readRecord(cwd: string, id: string): CheckRecord {
   const file = recordPath(cwd, id);
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as CheckRecord;
+    return standaloneRecord(JSON.parse(readFileSync(file, 'utf8')) as CheckRecord);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(`Unknown check id: ${id}`);
     throw error;
@@ -496,12 +450,13 @@ function sameRunnerIdentity(left: RunnerIdentity | undefined, right: RunnerIdent
 }
 
 function readPhysicalRecord(root: string, id: string, physicalRunId: string): CheckPhysicalRecord | undefined {
-  return readJsonFile<CheckPhysicalRecord>(physicalHistoryPath(root, id, physicalRunId));
+  const record = readJsonFile<CheckPhysicalRecord>(physicalHistoryPath(root, id, physicalRunId));
+  return record && standaloneRecord(record);
 }
 
 function writePhysicalRecord(record: CheckPhysicalRecord): void {
   const file = physicalHistoryPath(record.cwd, record.id, record.physicalRunId);
-  const previous = readJsonFile<CheckPhysicalRecord>(file);
+  const previous = readPhysicalRecord(record.cwd, record.id, record.physicalRunId);
   if (previous) {
     if (
       previous.version !== record.version ||
@@ -513,9 +468,7 @@ function writePhysicalRecord(record: CheckPhysicalRecord): void {
       !sameOwnership(previous.ownership, record.ownership) ||
       !sameRunnerIdentity(previous.runnerIdentity, record.runnerIdentity) ||
       JSON.stringify(previous.argv) !== JSON.stringify(record.argv) ||
-      (previous.remoteArgv !== undefined &&
-        JSON.stringify(previous.remoteArgv) !== JSON.stringify(record.remoteArgv)) ||
-      JSON.stringify(previous.controllerProof) !== JSON.stringify(record.controllerProof)
+      (previous.remoteArgv !== undefined && JSON.stringify(previous.remoteArgv) !== JSON.stringify(record.remoteArgv))
     ) {
       throw new Error('worker-check: physical check identity is immutable');
     }
@@ -559,9 +512,7 @@ function physicalRecordFor(
     id: record.id,
     cwd: record.cwd,
     argv: [...argv],
-    ...(record.controllerProof === undefined ? {} : { controllerProof: record.controllerProof }),
     ...(record.ownership === undefined ? {} : { ownership: validateOwnership(record.ownership) }),
-    ...(record.nativeUnit === undefined ? {} : { nativeUnit: record.nativeUnit }),
     physicalRunId: record.physicalRunId,
     runnerHost: host,
     runnerIdentity: validateRunnerIdentity(identity),
@@ -572,463 +523,11 @@ function physicalRecordFor(
   };
 }
 
-function checkRoot(record: CheckRecord): string {
-  return resolve(record.cwd);
-}
-
 function registryForStart(env: NodeJS.ProcessEnv, ownership: CheckOwnership | undefined): string | undefined {
   const registry = validatedRegistryDirectory(env.GOAL_CHECK_REGISTRY);
   if (registry && !ownership)
     throw new Error('worker-check: GOAL_CHECK_REGISTRY requires a valid task attempt identity');
   return registry;
-}
-
-function proofRegistryIdentity(registry: string): { dev: string; ino: string } {
-  if (validatedRegistryDirectory(registry) !== registry) throw new Error('worker-check: proof registry changed');
-  const stats = lstatSync(registry, { bigint: true });
-  return { dev: String(stats.dev), ino: String(stats.ino) };
-}
-
-function proofFile<T>(file: string): T {
-  if (!lstatSync(file).isFile() || realpathSync(file) !== file) {
-    throw new Error('worker-check: controller proof file is not a canonical regular file');
-  }
-  const value = readJsonFile<T>(file);
-  if (!value) throw new Error('worker-check: controller proof file is missing or malformed');
-  return value;
-}
-
-function syncProofFile(file: string, anchor: string): void {
-  let path = file;
-  while (true) {
-    const descriptor = openSync(path, 'r');
-    try {
-      fsyncSync(descriptor);
-    } finally {
-      closeSync(descriptor);
-    }
-    if (path === anchor) return;
-    const parent = resolve(path, '..');
-    if (parent === path || (parent !== anchor && !parent.startsWith(`${anchor}/`))) {
-      throw new Error('worker-check: proof durability path escapes its anchor');
-    }
-    path = parent;
-  }
-}
-
-function saveProofState(state: ControllerProofState): void {
-  const file = controllerProofStatePath(state.binding.cwd, state.binding.checkId);
-  writeAtomicJson(file, state);
-  syncProofFile(file, state.binding.cwd);
-}
-
-function proofClaimPath(registry: string, token: string): string {
-  return join(registry, 'proof-claims', `${token.toLowerCase()}.json`);
-}
-
-function proofCheckClaimPath(registry: string, checkId: string): string {
-  return join(registry, 'proof-claims', `check-${checkId.toLowerCase()}.json`);
-}
-
-function readProofState(binding: ControllerProofBindingV1, registry: string): ControllerProofState {
-  const claim = proofFile<ControllerProofBindingV1>(proofClaimPath(registry, binding.token));
-  if (!sameControllerProofBinding(claim, binding)) throw new Error('worker-check: proof token is already bound');
-  const check = proofFile<{ version: number; token: string }>(proofCheckClaimPath(registry, binding.checkId));
-  if (check.version !== 1 || check.token !== binding.token)
-    throw new Error('worker-check: proof check is already bound');
-  const state = proofFile<ControllerProofState>(controllerProofStatePath(binding.cwd, binding.checkId));
-  if (
-    state.version !== 1 ||
-    !sameControllerProofBinding(state.binding, binding) ||
-    state.registry !== registry ||
-    JSON.stringify(state.registryIdentity) !== JSON.stringify(proofRegistryIdentity(registry)) ||
-    !['prepared', 'intent', 'refused'].includes(state.phase) ||
-    !Array.isArray(state.physical) ||
-    state.physical.length > 2 ||
-    (state.phase === 'intent' ? state.physical.length === 0 : state.physical.length !== 0) ||
-    state.physical.some(
-      (physical) =>
-        !isPhysicalRunId(physical.physicalRunId) ||
-        !Array.isArray(physical.argv) ||
-        physical.argv.length === 0 ||
-        physical.argv.some((arg) => typeof arg !== 'string' || arg.includes('\0')),
-    )
-  ) {
-    throw new Error('worker-check: controller proof custody is missing or changed');
-  }
-  return state;
-}
-
-function proofReservation(registry: string, token: string) {
-  return validateControllerProofReservation(proofFile(controllerProofReservationPath(registry, token)));
-}
-
-/** Git's environment cannot redirect this check to a different index, object store or worktree. */
-function proofGit(root: string, args: string[]): string {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-  const result = spawnSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', root, ...args], {
-    env,
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  if (result.error || result.status !== 0) {
-    throw result.error ?? new Error(`worker-check: proof source Git validation failed: ${result.stderr.trim()}`);
-  }
-  return result.stdout;
-}
-
-function validateProofSource(binding: ControllerProofBindingV1, initiating = false): void {
-  if (
-    (initiating && realpathSync(process.cwd()) !== binding.cwd) ||
-    realpathSync(binding.cwd) !== binding.cwd ||
-    proofGit(binding.cwd, ['rev-parse', '--show-toplevel']).trim() !== binding.cwd ||
-    proofGit(binding.cwd, ['rev-parse', '--verify', 'HEAD^{commit}']).trim() !== binding.sourceCommit ||
-    proofGit(binding.cwd, ['rev-parse', '--verify', 'HEAD^{tree}']).trim() !== binding.sourceTree ||
-    proofGit(binding.cwd, ['status', '--porcelain=v1', '--untracked-files=no', '--ignore-submodules=none']).length
-  ) {
-    throw new Error('worker-check: proof requires its initiating canonical cwd and clean captured HEAD commit/tree');
-  }
-  // Hash only captured tracked blobs. Untracked logs/returns do not change source; assume-unchanged and
-  // skip-worktree flags cannot hide a changed tracked file. Do not rewrite the index or caller source.
-  const algorithm = binding.sourceTree.length === 40 ? 'sha1' : 'sha256';
-  for (const entry of proofGit(binding.cwd, ['ls-tree', '-rz', '--full-tree', binding.sourceTree]).split('\0')) {
-    if (!entry) continue;
-    const match = /^(100644|100755|120000) blob ([0-9a-f]+)\t([\s\S]+)$/.exec(entry);
-    if (!match) throw new Error('worker-check: proof source contains an unsupported tracked object');
-    const path = resolve(binding.cwd, match[3]!);
-    if (!path.startsWith(`${binding.cwd}/`)) throw new Error('worker-check: proof source path escapes its root');
-    const stats = lstatSync(path);
-    const hash = createHash(algorithm);
-    if (match[1] === '120000') {
-      if (!stats.isSymbolicLink()) throw new Error('worker-check: proof tracked symlink changed');
-      const bytes = Buffer.from(readlinkSync(path));
-      hash.update(`blob ${bytes.length}\0`).update(bytes);
-    } else {
-      if (!stats.isFile() || realpathSync(path) !== path || Boolean(stats.mode & 0o111) !== (match[1] === '100755')) {
-        throw new Error('worker-check: proof tracked file mode changed');
-      }
-      hash.update(`blob ${stats.size}\0`);
-      const descriptor = openSync(path, 'r');
-      try {
-        const buffer = Buffer.alloc(64 * 1024);
-        let length: number;
-        while ((length = readSync(descriptor, buffer)) > 0) hash.update(buffer.subarray(0, length));
-      } finally {
-        closeSync(descriptor);
-      }
-    }
-    if (hash.digest('hex') !== match[2]) throw new Error('worker-check: proof tracked source changed');
-  }
-}
-
-function validateProofOwner(binding: ControllerProofBindingV1): void {
-  if (!sameOwnership(binding, ownershipFromEnvironment(process.env))) {
-    throw new Error('worker-check: controller proof task attempt does not match the initiating environment');
-  }
-}
-
-/** Derive execution without changing the saved original or interpreting shell text. */
-export function controllerProofExecutionArgv(binding: ControllerProofBindingV1): string[] {
-  const { argv } = validateControllerProofBinding(binding);
-  let index = 0;
-  while (argv[index] === '--local' || argv[index] === '--returns') index += argv[index] === '--returns' ? 2 : 1;
-  if (argv[index] === '--') index += 1;
-  const command = splitEnvironmentCommand(argv.slice(index))?.command ?? argv.slice(index);
-  const isBun = /(?:^|[/\\])bun(?:\.exe)?$/.test(command[0] ?? '');
-  const namesWrapper = (arg: string) => /(?:^|[/\\\s"'=])worker-check\.ts(?:$|[^\w.-])/.test(arg);
-  let entry = command[1] === 'run' ? 2 : 1;
-  while (command[entry]?.startsWith('-')) {
-    // Eval program text is ordinary argv, including when Bun options precede it.
-    if (isBun && /^(?:-e|-p|--eval|--print)(?:=|$)/.test(command[entry]!)) return [...argv];
-    entry += command[entry] === '--cwd' || command[entry] === '-C' ? 2 : 1;
-  }
-  if (isBun && command[entry] === 'test') return [...argv];
-  const namedWrapper = isBun ? namesWrapper(command[entry] ?? '') : command.some(namesWrapper);
-  const aliasedWrapper =
-    isBun &&
-    command.some(
-      (arg, position) =>
-        position >= 2 &&
-        arg === '--local' &&
-        command[position + 1] === '--' &&
-        command[position + 2] === 'bun' &&
-        command[position + 3] === 'test',
-    );
-  if (!namedWrapper && !aliasedWrapper) return [...argv];
-  const prefix = ['bun', 'scripts/worker-check.ts', '--local', '--', 'bun', 'test'];
-  const files = argv.slice(prefix.length);
-  if (
-    prefix.some((arg, index) => argv[index] !== arg) ||
-    files.length === 0 ||
-    files.some(
-      (file) =>
-        !/^(?:[\w@.-]+\/)*[\w@.-]+\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file) ||
-        file.split('/').some((part) => part === '.' || part === '..' || part.startsWith('-')),
-    )
-  ) {
-    throw new Error('worker-check: unsupported controller proof wrapper original');
-  }
-  return argv.slice(2);
-}
-
-function validateProofExecutionSource(binding: ControllerProofBindingV1): void {
-  const probe = lifecycleSpecFromArgv(binding.argv);
-  if (probe) {
-    lifecycleSpecFromBinding(binding);
-    const file = join(binding.cwd, 'scripts/check-lifecycle-child.ts');
-    if (
-      !/^100(?:644|755) blob [0-9a-f]+\t/.test(
-        proofGit(binding.cwd, ['ls-tree', binding.sourceTree, '--', 'scripts/check-lifecycle-child.ts']),
-      ) ||
-      !lstatSync(file).isFile() ||
-      realpathSync(file) !== file ||
-      createHash('sha256').update(readFileSync(file)).digest('hex') !== probe.childSha256
-    )
-      throw new Error('lifecycle: child must be the captured tracked source');
-  }
-  const execution = controllerProofExecutionArgv(binding);
-  if (JSON.stringify(execution) === JSON.stringify(binding.argv)) return;
-  // The pure derivation recognizes syntax; execution additionally requires the canonical captured files.
-  const tracked = new Map(
-    proofGit(binding.cwd, ['ls-tree', '-rz', '--full-tree', binding.sourceTree])
-      .split('\0')
-      .filter(Boolean)
-      .map((entry) => [entry.slice(entry.indexOf('\t') + 1), entry]),
-  );
-  for (const path of ['scripts/worker-check.ts', ...execution.slice(4)]) {
-    const file = join(binding.cwd, path);
-    if (
-      !/^100(?:644|755) blob [0-9a-f]+\t/.test(tracked.get(path) ?? '') ||
-      !lstatSync(file).isFile() ||
-      realpathSync(file) !== file
-    ) {
-      throw new Error('worker-check: proof wrapper and explicit tests must be canonical tracked files');
-    }
-  }
-}
-
-/** Must be called under the logical fence before every physical incarnation can execute. */
-function validateProofRecord(record: CheckRecord): ControllerProofState | undefined {
-  if (record.controllerProof === undefined) return undefined;
-  const binding = validateControllerProofBinding(record.controllerProof);
-  validateProofOwner(binding);
-  const registry = registryForStart(process.env, record.ownership);
-  if (!registry) throw new Error('worker-check: controller proof registry is unavailable');
-  const reservation = proofReservation(registry, binding.token);
-  const state = readProofState(binding, registry);
-  if (
-    reservation.state !== 'reserved' ||
-    !sameControllerProofBinding(reservation.binding, binding) ||
-    record.id !== binding.checkId ||
-    record.cwd !== binding.cwd ||
-    !sameOwnership(record.ownership, binding) ||
-    JSON.stringify(record.argv) !== JSON.stringify(binding.argv) ||
-    state.phase !== 'intent' ||
-    !state.physical.some(
-      (physical) =>
-        physical.physicalRunId === record.physicalRunId &&
-        JSON.stringify(physical.argv) === JSON.stringify(record.physicalArgv ?? record.argv),
-    )
-  ) {
-    throw new Error('worker-check: controller proof physical binding changed or was revoked');
-  }
-  if (record.physicalArgv && JSON.stringify(record.physicalArgv) !== JSON.stringify(binding.argv)) {
-    const predecessor = record.waitForPhysicalRunId
-      ? readPhysicalRecord(binding.cwd, binding.checkId, record.waitForPhysicalRunId)
-      : undefined;
-    if (
-      record.reruns !== 1 ||
-      state.physical.length !== 2 ||
-      state.physical[1]?.physicalRunId !== record.physicalRunId ||
-      state.physical[0]?.physicalRunId !== predecessor?.physicalRunId ||
-      !predecessor ||
-      predecessor.status !== 'finished' ||
-      !predecessor.exitCode ||
-      !sameControllerProofBinding(predecessor.controllerProof, binding) ||
-      JSON.stringify(record.physicalArgv) !==
-        JSON.stringify(controllerOverloadArgv({ ...record, log: predecessor.log }))
-    ) {
-      throw new Error('worker-check: controller proof physical argv is not an admitted original rerun');
-    }
-  }
-  validateProofSource(binding);
-  validateProofExecutionSource(binding);
-  return state;
-}
-
-function addProofPhysicalIntent(record: CheckRecord): void {
-  if (!record.controllerProof) return;
-  const registry = registryForStart(process.env, record.ownership);
-  if (!registry) throw new Error('worker-check: controller proof registry is unavailable');
-  const state = readProofState(record.controllerProof, registry);
-  if (
-    state.phase === 'refused' ||
-    (lifecycleSpecFromArgv(record.argv) && state.physical.length !== 0) ||
-    state.physical.length >= 2 ||
-    !isPhysicalRunId(record.physicalRunId) ||
-    state.physical.some((physical) => physical.physicalRunId === record.physicalRunId)
-  ) {
-    throw new Error('worker-check: controller proof physical intent cannot be revived or duplicated');
-  }
-  state.phase = 'intent';
-  state.physical.push({ physicalRunId: record.physicalRunId, argv: [...(record.physicalArgv ?? record.argv)] });
-  saveProofState(state);
-  validateProofRecord(record);
-}
-
-/** Consume only a controller-published reservation. This is the existing runner, not a second admission lane. */
-export async function startControllerWorkerCheck(value: ControllerProofBindingV1): Promise<ControllerProofStartV1> {
-  const binding = validateControllerProofBinding(value);
-  const unknown = (reason: string): ControllerProofStartV1 => ({
-    version: 1,
-    outcome: 'unavailable',
-    binding,
-    custody: 'unknown',
-    reason,
-  });
-  let launch: CheckRecord | undefined;
-  try {
-    const registry = registryForStart(process.env, ownershipFromEnvironment(process.env));
-    if (!registry) return unknown('worker-check: controller proof registry is unavailable');
-    const published = proofReservation(registry, binding.token);
-    const answer = await withCheckFence(
-      published.binding.cwd,
-      published.binding.checkId,
-      (): ControllerProofStartV1 => {
-        const reservation = proofReservation(registry, binding.token);
-        const reserved = reservation.binding;
-        if (!sameControllerProofBinding(reserved, published.binding) || reserved.token !== binding.token) {
-          return unknown('worker-check: controller reservation changed while acquiring its fence');
-        }
-        const claimPath = proofClaimPath(registry, binding.token);
-        const checkClaimPath = proofCheckClaimPath(registry, reserved.checkId);
-        const statePath = controllerProofStatePath(reserved.cwd, reserved.checkId);
-        if (!existsSync(claimPath)) {
-          // An old result or proof state is never evidence of a fresh, never-started reservation.
-          if (
-            existsSync(statePath) ||
-            existsSync(checkClaimPath) ||
-            existsSync(recordPath(reserved.cwd, reserved.checkId))
-          ) {
-            return unknown('worker-check: controller proof has prior custody without its token claim');
-          }
-          const directory = resolve(claimPath, '..');
-          mkdirSync(directory, { recursive: true });
-          if (realpathSync(directory) !== directory) throw new Error('worker-check: proof claim directory changed');
-          // Exclusive creation also prevents token reuse across different check fences/worktrees.
-          writeFileSync(checkClaimPath, `${JSON.stringify({ version: 1, token: reserved.token })}\n`, {
-            flag: 'wx',
-            mode: 0o600,
-          });
-          syncProofFile(checkClaimPath, registry);
-          writeFileSync(claimPath, `${JSON.stringify(reserved)}\n`, { flag: 'wx', mode: 0o600 });
-          syncProofFile(claimPath, registry);
-          saveProofState({
-            version: 1,
-            binding: reserved,
-            registry,
-            registryIdentity: proofRegistryIdentity(registry),
-            phase: 'prepared',
-            physical: [],
-          });
-        }
-        const state = readProofState(reserved, registry);
-        const refuse = (reason: string): ControllerProofStartV1 => {
-          if (state.phase === 'intent') return unknown(reason);
-          // This positive monotonic refusal prevents every future physical incarnation under this fence.
-          state.phase = 'refused';
-          state.reason ??= reason;
-          saveProofState(state);
-          readProofState(reserved, registry);
-          return { version: 1, outcome: 'refused-never-started', binding: reserved, reason: state.reason };
-        };
-        if (!sameControllerProofBinding(binding, reserved))
-          return refuse('worker-check: controller proof binding mismatch');
-        if (reservation.state === 'revoked') return refuse('worker-check: controller proof reservation was revoked');
-        if (state.phase === 'refused')
-          return refuse(state.reason ?? 'worker-check: controller proof was already refused');
-        try {
-          validateProofOwner(binding);
-          validateProofSource(binding, true);
-          validateProofExecutionSource(binding);
-        } catch (error) {
-          return refuse(String(error));
-        }
-        if (state.phase === 'intent') {
-          const record = readRecord(binding.cwd, binding.checkId);
-          validateProofRecord(record);
-          if (!record.physicalRunId) return unknown('worker-check: proof physical custody is missing');
-          const registration = readJsonFile(join(registry, `${binding.checkId}.${record.physicalRunId}.json`));
-          if (
-            !validControllerProofRegistration(registration, binding) ||
-            (record.status === 'running' && (!record.runnerIdentity || !sameProcess(record.runnerIdentity)))
-          ) {
-            return unknown('worker-check: proof runner custody is unknown');
-          }
-          return { version: 1, outcome: 'replayed', binding, resultPath: recordPath(binding.cwd, binding.checkId) };
-        }
-        const record: CheckRecord = {
-          custodyVersion: CHECK_RECORD_CUSTODY_VERSION,
-          controllerProof: binding,
-          id: binding.checkId,
-          cwd: binding.cwd,
-          argv: [...binding.argv],
-          status: 'running',
-          log: relative(binding.cwd, logPath(binding.cwd, binding.checkId)),
-          physicalRunId: randomUUID(),
-          ownership: { taskId: binding.taskId, attempt: binding.attempt },
-        };
-        writeRecord(record);
-        // Conservatively cross intent before launching the wrapper, including its native preparation.
-        addProofPhysicalIntent(record);
-        launch = record;
-        return { version: 1, outcome: 'started', binding, resultPath: recordPath(binding.cwd, binding.checkId) };
-      },
-    );
-    if (launch) launchDetachedRunner(launch, process.env);
-    return answer;
-  } catch (error) {
-    // A failed setup handshake still owns a registered physical runner. Use the ordinary stop protocol,
-    // never a refusal inferred from the exception, to establish that runner's complete terminal custody.
-    if (launch) {
-      try {
-        const current = readRecord(binding.cwd, binding.checkId);
-        const registry = registryForStart(process.env, current.ownership);
-        if (
-          registry &&
-          current.physicalRunId === launch.physicalRunId &&
-          current.status === 'finished' &&
-          current.exitCode !== undefined &&
-          current.runnerIdentity &&
-          current.runnerHost &&
-          readyReceipt(binding.cwd, binding.checkId, current.physicalRunId!)?.status === 'failed' &&
-          validControllerProofRegistration(
-            readJsonFile(join(registry, `${binding.checkId}.${current.physicalRunId}.json`)),
-            binding,
-          )
-        ) {
-          const cleanup = await stopWorkerCheck(binding.checkId, binding.cwd, {
-            ownership: { taskId: binding.taskId, attempt: binding.attempt },
-            physicalRunId: current.physicalRunId!,
-            runnerIdentity: current.runnerIdentity,
-            runnerHost: current.runnerHost,
-          });
-          if (
-            (cleanup.disposition === 'stopped' || cleanup.disposition === 'already-terminal') &&
-            cleanup.localTerminal &&
-            cleanup.resultTerminal &&
-            (cleanup.remoteTerminal === null || cleanup.remoteTerminal === true)
-          ) {
-            return { version: 1, outcome: 'started', binding, resultPath: recordPath(binding.cwd, binding.checkId) };
-          }
-        }
-      } catch {
-        // Intent, raw setup failure and uncertain custody remain retained below.
-      }
-    }
-    // Missing records, sockets, PIDs and launch receipts cannot undo durable execution intent.
-    return unknown(error instanceof Error ? error.message : String(error));
-  }
 }
 
 function readyReceipt(root: string, id: string, physicalRunId: string): RunnerReadyReceipt | undefined {
@@ -1296,32 +795,6 @@ function overloadRerunCommand(argv: readonly string[], files: string[], cwd: str
   return command;
 }
 
-/** Derive a bound overload rerun from original argv and its real failure log, retaining wrapper options. */
-function controllerOverloadArgv(record: CheckRecord): string[] {
-  const binding = validateControllerProofBinding(record.controllerProof);
-  const execution = controllerProofExecutionArgv(binding);
-  let index = 0;
-  while (execution[index] === '--local' || execution[index] === '--returns') {
-    index += execution[index] === '--returns' ? 2 : 1;
-  }
-  if (execution[index] === '--') index += 1;
-  const command = execution.slice(index);
-  const failure = overloadFailure(checkLogContents(join(binding.cwd, record.log)));
-  if (!failure?.files.length) return execution;
-  let testRoot = binding.cwd;
-  for (let position = 1; position < command.length; position += 1) {
-    if (command[position] === '--cwd' && command[position + 1]) testRoot = resolve(binding.cwd, command[position + 1]!);
-    else if (command[position]!.startsWith('--cwd=')) testRoot = resolve(binding.cwd, command[position]!.slice(6));
-  }
-  const tracked = new Set(proofGit(binding.cwd, ['ls-tree', '-rz', '--name-only', binding.sourceTree]).split('\0'));
-  if (failure.files.some((file) => !tracked.has(relative(binding.cwd, resolve(testRoot, file))))) {
-    return execution;
-  }
-  const subset = overloadRerunCommand(command, failure.files, binding.cwd);
-  if (!subset) return execution;
-  return [...validateControllerProofBinding({ ...binding, argv: [...execution.slice(0, index), ...subset] }).argv];
-}
-
 function checkLogContents(file: string): string {
   try {
     const output = readFileSync(file, 'utf8');
@@ -1352,12 +825,12 @@ export async function runWorkerCheck(
   allowOverloadRerun = true,
   physicalRunId: string = randomUUID(),
   startPhysical?: CheckPhysicalStart,
-  prepared?: () => void,
 ): Promise<number> {
   if (argv.length === 0) throw new Error('A check command is required');
+  assertStandaloneLaunch(argv, process.env);
   ownershipFromEnvironment(process.env);
   if (!isPhysicalRunId(physicalRunId)) throw new Error('worker-check: invalid physical run identity');
-  const typingInvocation = checkCommandIncludesTypecheck(argv) ? [...argv] : undefined;
+  const typingInvocation = argv.some((part) => TYPECHECK_COMMAND.test(part)) ? [...argv] : undefined;
   let localOnly = false;
   const returnPaths: string[] = [];
   while (argv[0]?.startsWith('--') && argv[0] !== '--') {
@@ -1375,11 +848,6 @@ export async function runWorkerCheck(
   const declaredReturns = validateArtifactDeclarations(returnPaths);
   returnPaths.splice(0, returnPaths.length, ...declaredReturns);
   const root = resolve(cwd);
-  if (process.env[TYPING_RECOVERY_ENV]) {
-    const admitted = refuseExcessWorkerCheckHostRun(process.env, false, root, argv);
-    if (!admitted?.ok || !('recovery' in admitted) || admitted.recovery?.physicalRunId !== physicalRunId)
-      throw new Error('worker-check: typing recovery physical run does not match its authority');
-  }
   const compilerOutputs = typingInvocation ? workerCheckCompilerOutputs(argv, root) : [];
   const clientPipeline = compilerOutputs.length > 0;
   for (const path of compilerOutputs) if (!returnPaths.includes(path)) returnPaths.push(path);
@@ -1416,15 +884,11 @@ export async function runWorkerCheck(
   if (typingInvocation) {
     env.REZICS_TYPING_INPUTS_PHYSICAL = physicalRunId;
     env.REZICS_TYPING_INPUTS_COMMAND = Buffer.from(JSON.stringify(typingInvocation)).toString('base64');
-    try {
-      recordWorkerCheckTypingInputs(env, root, physicalRunId, typingInvocation);
-    } catch (error) {
-      writeSync(descriptor, `typing inputs unavailable at handoff: ${String(error)}\n`);
-    }
   }
   env.REMOTE_CHECK_CANCELLATION_FILE = cancellation.file;
   env.REMOTE_CHECK_CANCELLATION_ID = cancellation.id;
-  setup(() => applyTaskPriority(root, env));
+  // A check carrying a task identity cannot claim a priority reserved for independent operators.
+  if (env.GOAL_TASK_ID) delete env.REMOTE_CHECK_PRIORITY;
   // The wrapper records the complete command duration; nested stack and remote wait recorders would double-count it.
   delete env.GOAL_CHECK_WAIT_FILE;
   if (
@@ -1453,31 +917,12 @@ export async function runWorkerCheck(
     env.REZICS_CHECK_REMOTE_CUSTODY_FILE = remoteRunCustodyPath(root, physicalRunId);
   }
   const classification = setup(() => classifyCheck(argv, root));
-  const lifecycle = setup(() => lifecycleSpecFromArgv(argv));
-  if (lifecycle) {
-    setup(() => {
-      if (!logicalCheckId) throw new Error('lifecycle: controller-bound admission required');
-      const bound = readRecord(root, logicalCheckId);
-      if (!bound.controllerProof || bound.physicalRunId !== physicalRunId)
-        throw new Error('lifecycle: physical admission mismatch');
-      lifecycleSpecFromBinding(bound.controllerProof);
-      validateProofRecord(bound);
-    });
-    // These are the only additional execution arguments; the reserved original stays immutable.
-    argv = [...argv, '--physical', physicalRunId];
-    returnPaths.push(
-      ...['ready.json', 'release.json', 'terminal.json'].map((name) => `${lifecycleDirectory(physicalRunId)}/${name}`),
-    );
-    allowOverloadRerun = false;
-  }
   const physicallyRemote = isCheckHostRun(root);
-  if (lifecycle && physicallyRemote) delete env.REZICS_LIFECYCLE_REMOTE_RUN;
   const keepWalkLocal = localOnly && isWalkStackCommand(argv);
   const needsStack = classification.placement === 'remote' && !physicallyRemote && !keepWalkLocal;
   const commandClass = setup(() => checkClass(argv, root));
   argv = setup(() => scopeRootTypecheck(argv, root, env, (line) => writeSync(descriptor, `${line}\n`)));
   const command = setup(() => resolveRepositoryBun(argv, root));
-  setup(() => prepared?.());
   const checkout = mainCheckout(root);
   let ledger: CheckLedgerEntry | undefined;
   let ledgerStarted = 0;
@@ -1572,7 +1017,7 @@ export async function runWorkerCheck(
     const artifactRelative = artifactRunRelativePath(physicalRunId);
     let artifactPrepared = false;
     try {
-      if (!lifecycle && !clientPipeline) {
+      if (!clientPipeline) {
         // The complete tree is declared directly; do not duplicate it in a nested envelope.
         prepareArtifactRun(root, physicalRunId);
         artifactPrepared = true;
@@ -1594,7 +1039,7 @@ export async function runWorkerCheck(
         throw error;
       }
     }
-    const growthProfile = lifecycle ? undefined : env.GROWTH_PROFILE;
+    const growthProfile = env.GROWTH_PROFILE;
     let growthProfilePath: string | undefined;
     let growthProfileRelative: string | undefined;
     let previousGrowthProfile = '';
@@ -1757,7 +1202,6 @@ export async function runWorkerCheck(
           [
             join(root, 'scripts/remote-check.ts'),
             ...(weight < 2 ? [] : ['--memory-gib', String(weight)]),
-            ...(lifecycle ? ['--max-ms', String(lifecycle.lifetimeMs + 60_000)] : []),
             ...(growthProfileRelative === undefined ? [] : ['--returns', growthProfileRelative]),
             ...(artifactPrepared ? ['--returns', artifactRelative] : []),
             ...returnPaths.flatMap((path) => ['--returns', path]),
@@ -2552,7 +1996,7 @@ async function scheduleOverloadRerun(
     )
       throw new CheckCancelled();
     const current = readRecord(root, id);
-    validateProofRecord(current);
+
     if (current.physicalRunId !== priorPhysicalRunId || current.status !== 'running' || (current.reruns ?? 0) >= 1) {
       throw new Error('worker-check: overload rerun lost its logical generation');
     }
@@ -2574,12 +2018,12 @@ async function scheduleOverloadRerun(
       status: 'running',
       reruns: 1,
       physicalRunId,
-      physicalArgv: current.controllerProof ? controllerOverloadArgv(current) : [...argv],
+      physicalArgv: [...argv],
       waitForPhysicalRunId: priorPhysicalRunId,
       log: relative(root, file),
       infrastructureFailure: `worker-check: overload rerun; prior physical run ${priorPhysicalRunId}; log ${relative(root, current.log)}`,
     };
-    addProofPhysicalIntent(updated);
+
     writeRecord(updated);
     return updated;
   });
@@ -2679,32 +2123,14 @@ export function startWorkerCheck(
   launch: typeof launchDetachedRunner = launchDetachedRunner,
 ): string {
   if (argv.length === 0) throw new Error('A check command is required');
+  assertStandaloneLaunch(argv, process.env);
   const root = resolve(cwd);
   const execution = wrapperExecutionArgv(argv);
-  refuseOrdinaryProductTestCheck(process.env, execution, root);
   validateKernelMigrationsBeforeAdmission(execution, root);
-  const admission = refuseExcessWorkerCheckHostRun(
-    process.env,
-    workerCheckNeedsStack(execution, root),
-    root,
-    execution,
-  );
   const ownership = ownershipFromEnvironment(process.env);
-  const nativeUnit = nativeCheckContext(process.env);
   registryForStart(process.env, ownership);
-  const recovery = admission?.ok && 'recovery' in admission ? admission.recovery : undefined;
-  const id = recovery?.checkId ?? randomUUID();
-  const physicalRunId = recovery?.physicalRunId ?? randomUUID();
-  if (recovery?.replayed) {
-    const prior = readRecord(root, id);
-    if (
-      prior.physicalRunId !== physicalRunId ||
-      !sameOwnership(prior.ownership, ownership) ||
-      JSON.stringify(prior.argv) !== JSON.stringify(argv)
-    )
-      throw new Error('worker-check: typing recovery record does not match its consumed authority');
-    return id;
-  }
+  const id = randomUUID();
+  const physicalRunId = randomUUID();
   const file = logPath(root, id);
   const record: CheckRecord = {
     custodyVersion: CHECK_RECORD_CUSTODY_VERSION,
@@ -2715,7 +2141,6 @@ export function startWorkerCheck(
     log: relative(root, file),
     physicalRunId,
     ...(ownership === undefined ? {} : { ownership }),
-    ...(nativeUnit === undefined ? {} : { nativeUnit }),
   };
   writeRecord(record);
   try {
@@ -2764,17 +2189,6 @@ export async function observeWorkerCheckTerminal(
     )
       return undefined;
     if (!detachedGroupTerminal(history.runnerIdentity)) return undefined;
-    const probe = head.controllerProof && lifecycleSpecFromArgv(head.controllerProof.argv);
-    if (probe && !history.remoteExpected) {
-      const receipt = readLifecycleChildReceipt(cwd, physicalRunId);
-      if (
-        !receipt ||
-        encodeLifecycleSpec(receipt.evidence.gate.spec) !== encodeLifecycleSpec(probe) ||
-        receipt.evidence.gate.host !== history.runnerHost ||
-        !detachedGroupTerminal(receipt.evidence.gate.child)
-      )
-        return undefined;
-    }
     const remoteTerminal = history.remoteExpected ? remoteTerminalState(cwd, physicalRunId).terminal : null;
     const remoteNeverDispatched =
       history.remoteExpected &&
@@ -2993,7 +2407,6 @@ function cancelledRemoteCleanupTarget(
     record.exitCode !== undefined ||
     record.physicalRun !== undefined ||
     record.physicalRunReference !== undefined ||
-    record.controllerProof ||
     !record.runnerIdentity ||
     record.runnerHost !== hostname() ||
     !exactWorkerCheckCancellation(record, root, id) ||
@@ -3200,7 +2613,6 @@ function failedRemoteStartupCleanupTarget(
     record.exitCode !== 75 ||
     record.physicalRun !== undefined ||
     record.physicalRunReference !== undefined ||
-    record.controllerProof ||
     !record.runnerIdentity ||
     record.runnerHost !== hostname() ||
     sameProcess(record.runnerIdentity) ||
@@ -3424,7 +2836,7 @@ async function reconcileRetainedRemoteResult(
   id: string,
   remoteReconcile: typeof reconcileRemoteRun = reconcileRemoteRun,
 ): Promise<string | undefined> {
-  if (!record.ownership || record.controllerProof || !record.physicalRunId || record.status !== 'running') return;
+  if (!record.ownership || !record.physicalRunId || record.status !== 'running') return;
   const custodyFile = remoteRunCustodyPath(root, record.physicalRunId);
   const custody = readJsonFile<CheckRemoteRunCustody>(custodyFile);
   const physical = readPhysicalRecord(root, id, record.physicalRunId);
@@ -3484,7 +2896,6 @@ async function reconcileRetainedRemoteResult(
       if (
         latest.status !== 'running' ||
         latest.physicalRunId !== record.physicalRunId ||
-        latest.controllerProof !== undefined ||
         !latestPhysical ||
         latestPhysical.id !== id ||
         latestPhysical.physicalRunId !== record.physicalRunId ||
@@ -3565,7 +2976,6 @@ async function receiveRetainedRemotePreparationAbort(
 ): Promise<boolean> {
   if (
     !record.ownership ||
-    record.controllerProof ||
     !record.physicalRunId ||
     record.exitCode !== undefined ||
     record.physicalRun !== undefined ||
@@ -3582,7 +2992,6 @@ async function receiveRetainedRemotePreparationAbort(
       latest.status !== 'running' ||
       latest.physicalRunId !== record.physicalRunId ||
       !sameOwnership(latest.ownership, record.ownership) ||
-      latest.controllerProof !== undefined ||
       latest.exitCode !== undefined ||
       latest.physicalRun !== undefined ||
       latest.physicalRunReference !== undefined ||
@@ -3643,7 +3052,7 @@ async function receiveRetainedRemotePreparationAbort(
 
 /** Receive the exact already-run ordinary check once after its detached local worker disappears. */
 async function receiveRetainedRemoteResult(record: CheckRecord, root: string, id: string): Promise<boolean> {
-  if (!record.ownership || record.controllerProof || !record.physicalRunId) return false;
+  if (!record.ownership || !record.physicalRunId) return false;
   const physical = readPhysicalRecord(root, id, record.physicalRunId);
   if (
     !physical ||
@@ -4105,26 +3514,6 @@ async function stopWorkerCheckOwned(
     } else localTerminal = detachedGroupTerminal(expected.runnerIdentity);
   }
   localTerminal = localTerminal && detachedGroupTerminal(expected.runnerIdentity);
-  const lifecycle = history.controllerProof && lifecycleSpecFromArgv(history.controllerProof.argv);
-  if (localTerminal && lifecycle && !history.remoteExpected) {
-    try {
-      const child = readLifecycleChildReceipt(root, expected.physicalRunId);
-      if (
-        !child ||
-        encodeLifecycleSpec(child.evidence.gate.spec) !== encodeLifecycleSpec(lifecycle) ||
-        child.evidence.gate.host !== expected.runnerHost
-      ) {
-        localTerminal = false;
-      } else {
-        // The existing subreaper uses a child session. An empty wrapper group alone cannot settle that session.
-        if (!detachedGroupTerminal(child.evidence.gate.child)) await terminateDetachedGroup(child.evidence.gate.child);
-        localTerminal = detachedGroupTerminal(child.evidence.gate.child);
-      }
-    } catch {
-      localTerminal = false;
-    }
-  }
-
   const currentHead = readRecord(root, id);
   const cleanupRequested =
     history.remoteExpected && localTerminal && exactWorkerCheckCancellation(currentHead, root, id);
@@ -4397,8 +3786,6 @@ export async function waitWorkerCheck(
     if (lastGrowth === 0 || modifiedAt > lastGrowth) lastGrowth = modifiedAt;
     const alive = recordedRunnerAlive(record, id);
     if (alive === false) {
-      if (record.controllerProof && lifecycleSpecFromArgv(record.controllerProof.argv))
-        return unknownCustodyResult(record, write);
       const physical = record.physicalRunId ? readPhysicalRecord(root, id, record.physicalRunId) : undefined;
       if (physical?.remoteExpected) {
         return await waitForRetainedRemoteResult(
@@ -4421,8 +3808,6 @@ export async function waitWorkerCheck(
       );
     }
     if (Date.now() - lastGrowth >= stallMs) {
-      if (record.controllerProof && lifecycleSpecFromArgv(record.controllerProof.argv))
-        return unknownCustodyResult(record, write);
       const custody = record.physicalRunId ? readPhysicalRecord(root, id, record.physicalRunId) : undefined;
       if (!custody || !record.runnerIdentity || !record.runnerHost || !record.physicalRunId) {
         return unknownCustodyResult(record, write);
@@ -4735,7 +4120,7 @@ async function rerunInterruptedCheck(
       (current.status !== 'running' && !(reason.startsWith('log did not grow') && current.status === 'finished'))
     )
       return current;
-    validateProofRecord(current);
+
     if (current.physicalRunId) {
       const physical = readPhysicalRecord(root, id, current.physicalRunId);
       const terminal =
@@ -4751,7 +4136,7 @@ async function rerunInterruptedCheck(
       physicalRunId: newPhysicalRunId,
       infrastructureFailure: `worker-check: infrastructure failure (${reason}) on ${host}; rerunning once; old log ${oldLog}`,
     };
-    addProofPhysicalIntent(updated);
+
     writeRecord(updated);
     return updated;
   });
@@ -4786,9 +4171,7 @@ async function runRecordedCheck(id: string, cwd = process.cwd(), physicalArgumen
   const physicalRunId = physicalArgument ?? initial.physicalRunId;
   if (!isPhysicalRunId(physicalRunId))
     throw new Error('worker-check: detached check has no valid physical run identity');
-  const executionArgv =
-    initial.physicalArgv ??
-    (initial.controllerProof ? controllerProofExecutionArgv(initial.controllerProof) : initial.argv);
+  const executionArgv = initial.physicalArgv ?? initial.argv;
   if (
     !Array.isArray(executionArgv) ||
     executionArgv.length === 0 ||
@@ -4796,6 +4179,7 @@ async function runRecordedCheck(id: string, cwd = process.cwd(), physicalArgumen
   ) {
     throw new Error('worker-check: detached physical command is malformed');
   }
+  assertStandaloneLaunch(executionArgv, process.env);
   let record!: CheckRecord;
   const identity = processIdentity();
   if (!identity) throw new Error('worker-check: detached runner identity is unavailable');
@@ -4816,7 +4200,7 @@ async function runRecordedCheck(id: string, cwd = process.cwd(), physicalArgumen
     if (current.runnerPid !== process.pid) {
       throw new Error('worker-check: detached runner PID does not match the published head');
     }
-    validateProofRecord(current);
+
     const updated: CheckRecord = {
       ...current,
       custodyVersion: CHECK_RECORD_CUSTODY_VERSION,
@@ -4838,14 +4222,13 @@ async function runRecordedCheck(id: string, cwd = process.cwd(), physicalArgumen
         runnerHost: hostname(),
         runnerIdentity: identity,
         registeredAt: new Date().toISOString(),
-        ...(updated.controllerProof === undefined ? {} : { controllerProof: updated.controllerProof }),
       };
       publishCheckRegistration(registry, registration);
       if (!registrationIsPresent(registry, registration))
         throw new Error('worker-check: check registration could not be verified');
     }
     record = updated;
-    if (!updated.controllerProof) writeReadyReceipt(root, id, physicalRunId, { status: 'ready', physicalRunId });
+    writeReadyReceipt(root, id, physicalRunId, { status: 'ready', physicalRunId });
   });
   if (!record) throw new Error('worker-check: runner did not acquire its physical identity');
   const finish = async (exitCode: number): Promise<void> => {
@@ -4863,17 +4246,6 @@ async function runRecordedCheck(id: string, cwd = process.cwd(), physicalArgumen
       current.status = 'finished';
       current.exitCode = exitCode;
       writeRecord(current);
-      settleWorkerCheckHostBudget(
-        process.env,
-        exitCode,
-        workerCheckHostCommandReached(readRecordPhysicalRun(current, root)),
-        {
-          log: join(root, current.log),
-          argv: current.argv,
-          worktree: root,
-          physicalRunId,
-        },
-      );
     });
   };
   if (initial.waitForPhysicalRunId) {
@@ -4923,25 +4295,17 @@ async function runRecordedCheck(id: string, cwd = process.cwd(), physicalArgumen
           if (current.status !== 'running' || current.physicalRunId !== physicalRunId) {
             throw new Error('worker-check: physical run changed before local command start');
           }
-          validateProofRecord(current);
+
           return start();
         });
       },
-      record.controllerProof
-        ? () => writeReadyReceipt(root, id, physicalRunId, { status: 'ready', physicalRunId })
-        : undefined,
     );
     await finish(exitCode);
     return exitCode;
   } catch (error) {
     const code = error instanceof CheckCancelled || checkCancelled(root, id) ? 125 : 1;
     await finish(code);
-    if (error instanceof CheckSetupFailure) {
-      if (record.controllerProof) {
-        writeReadyReceipt(root, id, physicalRunId, { status: 'failed', physicalRunId, error: error.message });
-      }
-      return code;
-    }
+    if (error instanceof CheckSetupFailure) return code;
     if (error instanceof CheckCancelled) return 125;
     throw error;
   }
@@ -4956,17 +4320,7 @@ function parse(argv: string[]): string[] {
 if (import.meta.main) {
   try {
     const args = Bun.argv.slice(2);
-    if (args[0] === '--controller-proof') {
-      if (!isCheckId(args[1]) || args[2] !== '--' || args.length < 4) {
-        throw new Error('worker-check: --controller-proof requires a UUID token and -- <exact original argv...>');
-      }
-      const registry = registryForStart(process.env, ownershipFromEnvironment(process.env));
-      if (!registry) throw new Error('worker-check: controller proof registry is unavailable');
-      const reservation = proofReservation(registry, args[1]);
-      const answer = await startControllerWorkerCheck({ ...reservation.binding, token: args[1], argv: args.slice(3) });
-      process.stdout.write(`${JSON.stringify(answer)}\n`);
-      process.exitCode = answer.outcome === 'unavailable' ? 2 : answer.outcome === 'refused-never-started' ? 1 : 0;
-    } else if (args[0] === '--wait') {
+    if (args[0] === '--wait') {
       if (!args[1]) throw new Error('worker-check: --wait requires a check id');
       process.exitCode = await waitWorkerCheck(args[1]);
     } else if (args[0] === '--run') {

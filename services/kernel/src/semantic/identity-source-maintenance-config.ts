@@ -4,7 +4,7 @@ import {
   SEARCH_RECEIVING_ROLE_SEEK,
 } from './contract/identity-search-statement-bounds.ts';
 import { LIBRARY_ADMITTED_DIRECTORY_CLOSING_METADATA } from '../library/contract/identity-admitted-directory-bounds.ts';
-import type { NativeStepWork } from './identity-epoch-contract.ts';
+import type { NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;

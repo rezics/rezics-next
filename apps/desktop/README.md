@@ -38,8 +38,10 @@ Web and Auth paths. If a monitor moves or disconnects, Desktop fits the window o
 
 Use **File → Pin Current Subject** from a public Subject overview in the main window or a second Web window.
 The command uses the window where you invoked it. Both windows share the list. **File → Pinned Subjects** opens or removes
-up to five pins, each identified by its exact Subject ID and language. Desktop saves those two fields locally
-and checks the current anonymous Web classification before saving or reopening a pin. Opening delegates the
+up to five pins. Each pin shows the publicly verified title and language. A short reference distinguishes matching
+titles or identifies a pin awaiting verification. Desktop saves only the exact Subject ID and language locally.
+The existing anonymous check may supply a localized public title when you pin or reopen a Subject. That title
+stays in memory until a new check, removal or window close. Opening delegates the
 localized Subject route to Web. Confirmed withdrawal retires the pin. A temporary check failure leaves it
 available for another attempt.
 

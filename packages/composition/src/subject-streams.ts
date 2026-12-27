@@ -34,8 +34,11 @@ export function selectSubjectStream(
   continued: string | undefined,
   counts?: Record<string, number>,
   singleWindow = false,
+  directory?: string,
 ): SubjectStreams | undefined {
   if (entries.length === 0) return;
+  if (directory && (!requested || requested === directory) && (!continued || continued === directory))
+    return { entries };
   // Leave room for the Subject probe, current Context, documents and action advice.
   const first = entries.find((entry) => entry.direction === 'forward' && (counts?.[entry.property] ?? 0) > 0);
   const selected =

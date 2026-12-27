@@ -112,7 +112,10 @@ export function CollectionMemberViewerDetails({
   const row = collectionViewerFactForMember(projection, member);
   if (!row) return null;
   const locale = getLocale();
-  const state = row.entry.state === 'present' ? readerStateText(row.entry.entryState ?? '', locale) : null;
+  const state =
+    row.entry.state === 'present'
+      ? readerStateText(member.subject?.type ?? '', row.entry.entryState ?? '', locale)
+      : null;
   const { question } = projection;
   const score =
     row.vote.state === 'present' && question && collectionViewerVoteCurrent(row, question)

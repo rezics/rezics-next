@@ -92,7 +92,8 @@ export async function captureAttempt(
     {
       partition: partitionOf(f.target.route),
       deadline: f.context.deadline,
-      basis: { actorAccountId: f.actor.accountId, clientId: f.actor.clientId, requestedBy: f.actor.requestedBy },
+      principal: { kind: 'account', id: f.actor.accountId },
+      basis: { clientId: f.actor.clientId, requestedBy: f.actor.requestedBy },
       authorization: {
         ...authorization,
         async prepare(attempt) {

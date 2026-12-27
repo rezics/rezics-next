@@ -1,20 +1,26 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ClassificationReaderContext } from '../../../features/pages/subject-classification-assessment-view';
+import { SubjectConceptTags } from '../../../features/pages/subject-slots';
+import type { Related, Subject } from '../../../subject/read-contract';
+import type { Release } from '@rezics/definitions';
+import recordedRelease from '../../../kernel/recorded/definitions-release.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageStory, PatternStory, pagePaths, pageReady } from '../../page';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { BookStory } from '../../support/book-showcase-story';
+import { BookStory, bookReady } from '../../support/book-showcase-story';
+import { changeBookRatingElsewhere } from '../../../kernel/fake/book-showcase';
 import { expectSubjectPointerTarget } from '../subject-pointer-target';
-import {
-  RatingControlView,
-  RatingRecoveryView,
-  type RatingAnswerRecovery,
-} from '../../../features/pages/rating-control';
+import { RatingControlView } from '../../../features/pages/rating-control';
+import { RatingRecoveryView, type RatingAnswerRecovery } from '../../../ratings/answer-recovery';
 import type { QuestionBoundRatingInput } from '../../../features/pages/rating-actions';
 import { RatingsView } from '../../../features/pages/subject-ratings-view';
 import { GLOBAL, type PublicFigure, type Ratings } from '../../../features/pages/subject-ratings';
 import {
   independentSourceStatistics,
+  ratingPopulationRealms,
   selectRatingsFixture,
   ratingsFixtures,
   standardRatingQuestion,
@@ -156,10 +162,120 @@ export const PublishedZero: Story = {
   tags: ['!dev'],
   render: () => <Figures figure={{ ...ready.figure, mean: 0, score: null }} />,
 };
+export const FirstRating: Story = {
+  render: () => (
+    <Figures
+      data={{
+        ...ratingsFixtures['subject-ratings-below-threshold'].preview,
+        figure: { ...ready.figure, count: 1, state: 'insufficient_data', mean: null, score: null },
+        figures: [{ population: GLOBAL, count: 1, remaining: 4 }],
+        statistics: [{ ...independentSourceStatistics[0]!, count: 1, mean: 8 }, independentSourceStatistics[1]!],
+      }}
+    />
+  ),
+};
+
 export const Imported: Story = {
   tags: ['!dev'],
   render: () => <Figures imported />,
 };
+const observation = { kind: 'unversioned', digest: 'ab'.repeat(32) } as const;
+const record = { ...independentSourceStatistics[0]!, observation };
+export const ImportedRecord: Story = {
+  render: () => <Figures data={{ ...ready, statistics: [record] }} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: m.rating_source_details() }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(
+      dialog.getByRole('link', { name: m.subject_classification_source_record({ record: record.sourceRecordId }) }),
+    ).toHaveAttribute('href', expect.stringContaining(observation.digest));
+    await waitFor(() => expect(dialog.getByText(observation.digest)).toBeVisible());
+  },
+};
+
+const associationIds = ['00000000-0000-8000-8000-000000000031', '00000000-0000-8000-8000-000000000032'];
+const targets = associationIds.map((_, index) => '00000000-0000-8000-8000-00000000004' + index);
+const taggedWork = {
+  id: subject,
+  type: 'schema:Book',
+  context: PAGE_GLOBAL_CONTEXT,
+  revision: 1,
+  release: 'example',
+  labels: { en: 'The Left Hand of Darkness' },
+  statements: {
+    'schema:keywords': associationIds.map((id, index) => ({
+      id,
+      rank: 'normal',
+      property: { id: 'schema:keywords', data_type: 'wikibase-item' },
+      value: { type: 'value', content: targets[index] },
+      qualifiers: [],
+      references: [],
+      rezics: { release: 'example', revision: 1 },
+    })),
+  },
+} as unknown as Subject;
+const concepts = Object.fromEntries(
+  targets.map((target) => [target, { type: 'skos:Concept', labels: { en: 'Science fiction' } }]),
+) as Related;
+export const SimilarClassifications: Story = {
+  render: () => (
+    <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <ClassificationReaderContext.Provider
+        value={{
+          session: 'signed-out',
+          reader: null,
+          csrfToken: null,
+          transport: {
+            read: async ({ identity }) => ({
+              reader: null,
+              identity,
+              own: { kind: 'signed-out' },
+              aggregate: {
+                kind: 'ready',
+                value: {
+                  associationId: identity.associationId,
+                  state: 'suppressed',
+                  pending: 'unknown',
+                },
+              },
+              cost: { nativeCalls: 0, valuesProcessed: 1, bytesRetained: 0 },
+            }),
+            write: async () => {
+              throw new Error('Signed-out readers cannot vote');
+            },
+          },
+        }}
+      >
+        <SubjectConceptTags
+          subject={taggedWork}
+          related={concepts}
+          definitions={recordedRelease.release as unknown as Release}
+          locale={getLocale()}
+          spoilerThreshold={0}
+          standalone
+        />
+      </ClassificationReaderContext.Provider>
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const links = view.getAllByRole('link', { name: /Science fiction/ });
+    await expect(links).toHaveLength(2);
+    await expect(links[1]).toHaveTextContent(shortenIdentifier(targets[1]!));
+    await userEvent.click(view.getByRole('button', { name: m.subject_classification_assessment() }));
+    const choice = view.getAllByRole('button', { name: /Science fiction/ })[1]!;
+    await userEvent.click(choice);
+    await expect(choice).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(view.getByText(m.subject_classification_assessment_provenance()));
+    await expect(view.getByText(associationIds[1]!)).toBeVisible();
+    await expect(view.queryByText(associationIds[0]!)).toBeNull();
+    await expect(view.getByText(m.subject_classification_assessment_signed_out())).toHaveAttribute(
+      'href',
+      expect.stringContaining(associationIds[1]!),
+    );
+  },
+};
+
 export const Unavailable: Story = {
   tags: ['!dev'],
   render: () => (
@@ -278,6 +394,7 @@ function UncertainVote({
   const [original] = useState<QuestionBoundRatingInput>(() => ({
     subjectId: subject,
     units,
+    ...(units === null ? {} : { audience: 'private' }),
     idempotencyKey: '00000000-0000-4000-8000-000000000002',
     expectedReader: 'illustrative-reader',
     expectedCredential: 'illustrative-credential',
@@ -302,6 +419,7 @@ function UncertainVote({
         state={own}
         pending={reading.kind === 'loading'}
         preserveDraft={unresolved}
+        recovering={unresolved}
         failure={null}
         onSet={(value) => {
           setOwn({ ...own, units: value });
@@ -320,7 +438,9 @@ function UncertainVote({
           pending={false}
           reading={reading}
           onRetry={() => setUnresolved(false)}
-          onRead={() => setReading({ kind: 'ready', units: own.units })}
+          onRead={() =>
+            setReading({ kind: 'ready', units: own.units, ...(own.units === null ? {} : { audience: 'private' }) })
+          }
         />
       )}
     </div>
@@ -336,7 +456,7 @@ export const UncertainSave: Story = {
     const read = view.getByRole('button', { name: m.subject_rating_control_read_current() });
     await expectComfortableAction(retry);
     await expectComfortableAction(read);
-    await expect(view.getByRole('button', { name: m.subject_rating_control_save() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
     read.focus();
     await expectKeyboardFocus(read);
     await userEvent.keyboard('{Enter}');
@@ -350,14 +470,14 @@ export const UncertainClear: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expectComfortableAction(view.getByRole('button', { name: m.subject_rating_control_retry_clear() }));
-    await expect(view.getByRole('button', { name: m.subject_rating_control_clear() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.subject_rating_control_clear() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(view.getByText(m.subject_rating_control_current_clear())).toBeVisible();
     await expect(view.getByRole('button', { name: m.subject_rating_control_retry_clear() })).toBeEnabled();
   },
 };
 export const CurrentAnswerDiffers: Story = {
-  render: () => <UncertainVote initialReading={{ kind: 'ready', units: 0 }} />,
+  render: () => <UncertainVote initialReading={{ kind: 'ready', units: 0, audience: 'public' }} />,
 };
 export const CurrentAnswerUnavailable: Story = {
   render: () => <UncertainVote initialReading={{ kind: 'unavailable' }} />,
@@ -366,25 +486,34 @@ export const ReadingCurrentAnswer: Story = {
   render: () => <UncertainVote initialReading={{ kind: 'loading' }} />,
 };
 export const StaleReview: Story = {
-  render: () => (
-    <div className="mx-auto max-w-lg p-4 sm:p-6">
-      <RatingControlView
-        question={standardRatingQuestion}
-        subjectId={subject}
-        locale={getLocale()}
-        returnTo={`/${getLocale()}/subjects/${subject}/kokoro`}
-        state={{ kind: 'ready', units: 0 }}
-        pending={false}
-        failure={m.subject_rating_control_stale()}
-        onSet={() => {}}
-        onClear={() => {}}
-      />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByText(m.subject_rating_control_stale())).toHaveAttribute('role', 'status');
-    await expect(view.getByRole('button', { name: m.subject_rating_control_save() })).toBeDisabled();
+  name: 'Another tab changed the overall rating',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { canvasElement } = context;
+    const trigger = await waitFor(() => {
+      const button = canvasElement.querySelector<HTMLElement>(
+        '[data-slot="subject-primary-actions"] [data-slot="personal-rating-trigger"]',
+      );
+      expect(button).toBeVisible();
+      return button!;
+    });
+    await userEvent.click(trigger);
+    const panel = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.subject_rating_control_label(),
+    });
+    const editor = within(panel);
+    const slider = editor.getByRole('slider');
+    await expect(slider).toHaveAttribute('aria-valuenow', '17');
+    slider.focus();
+    await userEvent.keyboard('{End}');
+    const other = changeBookRatingElsewhere(standardRatingQuestion.id, 12);
+    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
+    const refresh = await editor.findByRole('button', { name: m.rating_conflict_reload() });
+    await expect(refresh).toHaveFocus();
+    await expect(editor.queryByRole('button', { name: m.subject_rating_control_retry_save() })).toBeNull();
+    await expect(other.writes.map((write) => write.revision)).toEqual([1]);
+    await expect(other.current()).toMatchObject({ units: 12, revision: 2, audience: 'public' });
   },
 };
 
@@ -447,21 +576,24 @@ export const ManySuppliedContexts: Story = {
 };
 
 export const ContextStates: Story = {
-  tags: ['!dev'],
   render: () => (
     <Figures
       data={{
         ...ready,
         realms: [
-          { id: 'missing', name: 'Figure not supplied' },
-          { id: 'empty', name: 'No ratings yet' },
-          { id: 'threshold', name: 'Below publication threshold' },
-          { id: 'updating', name: 'Publication updating' },
+          { id: 'missing', name: 'Archive Readers' },
+          { id: 'empty', name: 'The Quiet Novel Club' },
+          { id: 'first', name: 'Small Press Discussion' },
+          { id: 'threshold', name: 'Night Shift Translators' },
+          { id: 'almost', name: 'Weekend Readers' },
+          { id: 'updating', name: 'Hearth and Skillet' },
         ],
         figures: [
           ...ready.figures,
           { population: 'empty', count: 0 },
+          { population: 'first', count: 1, remaining: 4 },
           { population: 'threshold', count: 3, remaining: 2 },
+          { population: 'almost', count: 4, remaining: 1 },
           { population: 'updating', count: 12, mean: 17, freshness: { asOf: null, updating: true } },
         ],
       }}
@@ -543,14 +675,19 @@ export const PopulationChooser: Story = {
     await expect(first).toBeChecked();
     await userEvent.tab();
     await expect(view.getByRole('checkbox', { name: 'Night Shift Translators' })).toHaveFocus();
-    for (const name of ['Night Shift Translators', 'Hearth and Skillet', 'Weekend Readers'])
-      await userEvent.click(view.getByRole('checkbox', { name }));
+    await userEvent.click(view.getByRole('checkbox', { name: 'Night Shift Translators' }));
+    const twins = view.getAllByRole('checkbox', { name: /Small Press Discussion/ });
+    await expect(twins).toHaveLength(2);
+    for (const twin of twins) await userEvent.click(twin);
     await waitFor(() =>
       expect(context.canvasElement.querySelectorAll('[data-slot="rating-comparison"]')).toHaveLength(4),
     );
-    const remove = view.getByRole('button', { name: m.rating_population_remove({ name: 'Weekend Readers' }) });
+    const last = ratingPopulationRealms[5]!;
+    const name = last.name + ' · ' + shortenIdentifier(last.id);
+    const remove = view.getByRole('button', { name: m.rating_population_remove({ name }) });
     await userEvent.click(remove);
-    await expect(view.getByRole('checkbox', { name: 'Weekend Readers' })).not.toBeChecked();
+    await expect(twins[0]).toBeChecked();
+    await expect(twins[1]).not.toBeChecked();
     await expect(view.getByText(m.rating_population_choose())).toHaveFocus();
     const next = view.getByRole('button', { name: m.rating_population_next() });
     await expect(next).toBeDisabled();

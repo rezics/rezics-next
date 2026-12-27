@@ -1,6 +1,6 @@
 # Private journal departure
 
-The [Library private diary contract](../README.md#journal-and-history-reading) owns reads, explicit journal correction
+The [Library private diary contract](../reading.md#journal-and-history-reading) owns reads, explicit journal correction
 and occurrence lifecycle commands. This directory owns the occurrence caller's local departure integration.
 
 ## Reading a period
@@ -24,6 +24,11 @@ Show the same target before a lifecycle change. Keep native identifiers and revi
 Web serializes string search values. History, Insights and Goals keep year and month as URL strings through
 route validation, navigation and return. Convert to numbers for the selected period and native reads.
 A saved target and a failed refresh appear together. Refresh reads the year without resending the change.
+
+Every populated timeline states the newest-first order by recorded start time, including visits from one
+entry and later pages. Name the recorded UTC start day on each group and distinguish the start time from
+the session state. The selected month describes reported finishes. Label a month-only finish as such on
+the row and in recording details, preserving the original precision even across calendar years.
 
 Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
 identifiers, revisions and the private assessment. A supported null score shows no assessment. The
@@ -113,7 +118,11 @@ A pending request stays available until its response. A lost response remains un
 without independent readback remains acknowledged. Fresh current observations cannot settle either. The original
 body, viewer, credential, revision, key and comparison remain unchanged for exact Retry. Fields remain editable
 after dispatch, but cannot create a second command before the first settles. Success clears only the submitted
-selections; selections edited after dispatch remain local drafts. Reading current values stays an explicit action.
+selections. When later edits remain, name their fields in editor order on the receipt. Continue editing
+returns to the first one, including Clear or an unfinished field. Review uses the current journal revision
+for a separate save. Replace the receipt's ordinary Cancel with an explicit discard decision. Dismissing
+that decision keeps the later edits. Confirming drops only those edits and leaves the saved entry intact.
+Reading current values stays an explicit action.
 
 Account, credential, occurrence, source lifetime or return-context replacement retires the caller. Retirement cancels
 an open departure decision and suppresses focus return to old controls. Late command results cannot restore that

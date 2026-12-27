@@ -144,21 +144,15 @@ test('the shelf control submits either exact text or unassigned and retains the 
     const form = host.querySelector('form')!;
     expect(new window.FormData(form).get('location')).toBe(location);
     expect(new window.FormData(form).has('locationState')).toBe(false);
-    const mode = form.querySelector<HTMLSelectElement>('select:not([name])')!;
-    await act(async () => {
-      mode.value = 'unassigned';
-      mode.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const mode = selectTrigger(form, 2);
+    await chooseSelect(mode, 'unassigned');
     expect([...new window.FormData(form).entries()]).toEqual([
       ['subjectId', query.subjectId],
       ['kind', 'old.print'],
       ['status', 'loan'],
       ['locationState', 'unassigned'],
     ]);
-    await act(async () => {
-      mode.value = 'all';
-      mode.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(mode, 'all');
     expect([...new window.FormData(form).keys()]).toEqual(['subjectId', 'kind', 'status']);
   } finally {
     await act(async () => root.unmount());

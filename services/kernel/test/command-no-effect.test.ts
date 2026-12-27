@@ -134,7 +134,6 @@ function authorizationFixture(
 
 function receipt(key = randomUUID(), digest = 'same request') {
   return {
-    actorAccountId: actor,
     kind: 'fixture.no-effect',
     key,
     digest: createHash('sha256').update(digest).digest(),
@@ -144,7 +143,8 @@ function receipt(key = randomUUID(), digest = 'same request') {
 function commandOptions(partition: number, fixture: AuthorizationFixture, commandReceipt?: ReturnType<typeof receipt>) {
   return {
     partition,
-    basis: { actorAccountId: actor, clientId: 'fixture', requestedBy: null },
+    principal: { kind: 'account' as const, id: actor },
+    basis: { clientId: 'fixture', requestedBy: null },
     authorization: fixture.authorization,
     ...(commandReceipt ? { receipt: commandReceipt } : {}),
   };
@@ -311,7 +311,7 @@ test('a no-effect result without a receipt commits nothing', async () => {
 test('receipt-free maintenance dispatches the time and timeout controls its caller funds', async () => {
   const traced = await trace(() =>
     withCompiledCommandControls(tracedPool, () =>
-      runCommand(tracedPool, { partition: partitions.withoutReceipt }, async () => noEffect(null)),
+      runCommand(tracedPool, { maintenance: true, partition: partitions.withoutReceipt }, async () => noEffect(null)),
     ),
   );
   const opening = traced.statements.slice(0, 4);

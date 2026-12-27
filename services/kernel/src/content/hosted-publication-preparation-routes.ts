@@ -6,16 +6,17 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod } from '../http/route-metadata.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
-import type { contentRoutes } from './routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import { HostedChapterTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
 import {
   authorDetail,
   writeDetail,
   failures as readFailures,
+  gamebookFailure,
+  rethrowInvalidGamebook,
   operation as readOperation,
 } from './hosted-chapter-http.ts';
 import { readHostedPublicationComparison } from './hosted-publication-comparison.ts';
@@ -25,7 +26,6 @@ import {
   RevisionPreconditionError,
 } from './commands.ts';
 import {
-  HostedPublicationStagingCheckpointUnavailableError,
   HostedPublicationStagingConflictError,
   HostedPublicationStagingExpiredError,
   HostedPublicationStagingNotFoundError,
@@ -66,35 +66,6 @@ const closed = { additionalProperties: false } as const;
 const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
 const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
 
-const reviewBody = t.Union([
-  t.Null(),
-  t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
-]);
-const comparisonResponse = t.Object(
-  {
-    catalogueId: HostedIdSchema,
-    stageId: HostedIdSchema,
-    candidateGenerationId: HostedIdSchema,
-    sourceRevisionId: HostedIdSchema,
-    expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
-    items: t.Array(
-      t.Object(
-        {
-          occurrenceId: HostedIdSchema,
-          language: t.Union([t.String(), t.Null()]),
-          change: t.Union([t.Literal('added'), t.Literal('replaced'), t.Literal('removed'), t.Literal('unavailable')]),
-          before: reviewBody,
-          after: reviewBody,
-        },
-        closed,
-      ),
-      { maxItems: 20 },
-    ),
-    nextCursor: t.Union([t.String(), t.Null()]),
-  },
-  closed,
-);
-
 function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, closed));
 }
@@ -112,7 +83,6 @@ function failures() {
     412: problemSchema('precondition_failed'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
       'overloaded',
@@ -120,7 +90,6 @@ function failures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   };
 }
@@ -138,6 +107,7 @@ async function operation<T>(run: () => Promise<T>): Promise<T> {
       throw new ProblemError('not_found');
     if (error instanceof ContentForbiddenError || error instanceof GrantDeniedError)
       throw new ProblemError('forbidden');
+    rethrowInvalidGamebook(error);
     if (error instanceof HostedPublicationActivationIneligibleError)
       throw new ProblemError('precondition_failed', { extensions: { reason: error.reason } });
     if (
@@ -147,8 +117,6 @@ async function operation<T>(run: () => Promise<T>): Promise<T> {
       error instanceof HostedPublicationActivationConflictError
     )
       throw new ProblemError('precondition_failed');
-    if (error instanceof HostedPublicationStagingCheckpointUnavailableError)
-      throw new ProblemError('dependency_unavailable');
     if (error instanceof HostedVersionReleaseCandidateError && error.code !== 'invalid-tree')
       throw new ProblemError('precondition_failed');
     throw error;
@@ -180,9 +148,42 @@ function activationResponse() {
 /** Adds only the private preparation author API. It is registered by the
  * existing hosted chapter route owner and never changes publication pointers. */
 export function hostedPublicationPreparationRoutes(
-  app: ReturnType<typeof contentRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: HostedPublicationPreparationDependencies,
 ) {
+  const reviewBody = t.Union([
+    t.Null(),
+    t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
+  ]);
+  const comparisonResponse = t.Object(
+    {
+      catalogueId: HostedIdSchema,
+      stageId: HostedIdSchema,
+      candidateGenerationId: HostedIdSchema,
+      sourceRevisionId: HostedIdSchema,
+      expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
+      items: t.Array(
+        t.Object(
+          {
+            occurrenceId: HostedIdSchema,
+            language: t.Union([t.String(), t.Null()]),
+            change: t.Union([
+              t.Literal('added'),
+              t.Literal('replaced'),
+              t.Literal('removed'),
+              t.Literal('unavailable'),
+            ]),
+            before: reviewBody,
+            after: reviewBody,
+          },
+          closed,
+        ),
+        { maxItems: 20 },
+      ),
+      nextCursor: t.Union([t.String(), t.Null()]),
+    },
+    closed,
+  );
   return app
     .get(
       '/v1/hostedCatalogues/:id/publicationPreparations/:stageId/comparison',
@@ -236,6 +237,7 @@ export function hostedPublicationPreparationRoutes(
         response: {
           202: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
+          400: gamebookFailure(),
         },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release' },
       },
@@ -309,6 +311,7 @@ export function hostedPublicationPreparationRoutes(
         response: {
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
+          400: gamebookFailure(),
         },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_advance' },
       },

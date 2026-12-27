@@ -1,18 +1,18 @@
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { Link } from '@tanstack/react-router';
 import { PencilIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
-import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { StudioFailure } from './contract';
 import { sameHostedTarget, type HostedDocumentTarget } from './hosted-contract';
-import { StudioDraftPreview } from './draft-preview';
+import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
@@ -73,10 +73,8 @@ export function ManuscriptVersions({
       </dl>
       <NativeDisclosure label={m.studio_revision_exact({}, { locale })}>
         <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
-          <dt>{m.studio_revision_current({}, { locale })}</dt>
-          <dd>{head.revisionId}</dd>
-          <dt>{m.studio_revision_selected({}, { locale })}</dt>
-          <dd>{source.revisionId}</dd>
+          <IdentifierDetail label={m.studio_revision_current({}, { locale })} value={head.revisionId} />
+          <IdentifierDetail label={m.studio_revision_selected({}, { locale })} value={source.revisionId} />
         </dl>
       </NativeDisclosure>
     </div>
@@ -87,14 +85,15 @@ export function ManuscriptReadOnly({
   binding,
   current,
   view,
-}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView }) {
+  showSubjects = true,
+}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView; showSubjects?: boolean }) {
   const renderImage = useManuscriptImages(binding, view, current);
   const options = { locale: binding.locale };
   return (
     <article className="studio-stack wrap-anywhere">
       <h3 className="text-2xl leading-tight sm:text-3xl">{view.title}</h3>
       <DocumentBody
-        renderExtension={previewBookAtlas}
+        renderExtension={previewStudioExtension}
         document={view.body}
         locale={binding.locale}
         renderImage={renderImage}
@@ -103,7 +102,7 @@ export function ManuscriptReadOnly({
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{m.own_drafts_licence({}, options)}</dt>
         <dd>{view.licence === 'LicenseRef-rezics-terms' ? manuscriptCopy[binding.locale].terms : view.licence}</dd>
-        {view.subjectIds.length ? (
+        {showSubjects && view.subjectIds.length ? (
           <>
             <dt>{m.own_drafts_subjects({}, options)}</dt>
             <dd className="min-w-0">
@@ -126,10 +125,17 @@ export function ManuscriptReadOnly({
         <dl>
           <dt>{m.own_drafts_licence({}, options)}</dt>
           <dd>{view.licence}</dd>
-          <dt>{m.studio_revision_id({}, options)}</dt>
-          <dd>{view.revisionId}</dd>
+          <IdentifierDetail label={m.studio_revision_id({}, options)} value={view.revisionId} />
           <dt>{m.studio_root_append_digest({}, options)}</dt>
           <dd>{view.sha256}</dd>
+          {view.subjectIds.map((id, index) => (
+            <IdentifierDetail
+              key={id}
+              label={m.arc_author_subject_number({ number: (index + 1).toLocaleString(binding.locale) }, options)}
+              value={id}
+              locale={binding.locale}
+            />
+          ))}
         </dl>
       </ResourceDetails>
     </article>
@@ -275,7 +281,7 @@ export function ManuscriptList(props: Listing) {
     load({ navigation: page?.navigation ?? navigation, target });
   }
   const chapterPreview = !documentId && request.target;
-  const chapterImage = useManuscriptImages(binding, chapterPreview ? exact ?? null : null, current);
+  const chapterImage = useManuscriptImages(binding, chapterPreview ? (exact ?? null) : null, current);
   function closeChapterPreview() {
     setExact(undefined);
     setError(undefined);
@@ -283,6 +289,11 @@ export function ManuscriptList(props: Listing) {
   }
   const listId = useId();
   const ListHeading = props.kind === 'history' ? props.heading : 'h2';
+  const versionPeers = identityPeers(
+    page?.items ?? [],
+    (entry) => entry.revisionId,
+    (entry) => [entry.title, new Date(entry.updatedAt).toLocaleString(locale)],
+  );
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
   return (
     <section
@@ -370,8 +381,7 @@ export function ManuscriptList(props: Listing) {
           ) : null}
           <ManuscriptReadOnly view={exact} binding={binding} current={current} />
           {props.kind === 'history' &&
-          props.head.visibility === 'draft' &&
-          exact.visibility === 'draft' &&
+          props.head.visibility === exact.visibility &&
           exact.revisionId !== props.head.revisionId ? (
             <>
               {stale || exact.headRevisionId !== props.head.revisionId ? (
@@ -548,7 +558,7 @@ export function ManuscriptList(props: Listing) {
                       </Button>
                       <StudioDraftPreview heading="h3" title={exact.title} unsaved={false} locale={locale}>
                         <DocumentBody
-                          renderExtension={previewBookAtlas}
+                          renderExtension={previewStudioExtension}
                           document={exact.body}
                           renderImage={chapterImage}
                           locale={locale}
@@ -565,7 +575,17 @@ export function ManuscriptList(props: Listing) {
                 <div className="min-w-0" id={description}>
                   <p className="font-medium">{item.title}</p>
                   {updated}
-                  <span className="sr-only"> · {item.revisionId}</span>
+                  {versionPeers.has(item.revisionId) && (
+                    <>
+                      {' '}
+                      <ResourceIdentifier
+                        label={m.studio_revision_id({}, options)}
+                        value={item.revisionId}
+                        peers={versionPeers.get(item.revisionId)}
+                        locale={locale}
+                      />
+                    </>
+                  )}
                 </div>
                 <Button
                   size="sm"

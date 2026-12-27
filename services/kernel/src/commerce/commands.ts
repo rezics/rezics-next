@@ -265,6 +265,9 @@ export function createCommerceCommands(config: {
   // Never written to a receipt or workflow result. Only this physical invocation's
   // committed admission may reach a provider call, once and inside its sale lifetime.
   const liveCreations = new WeakMap<CheckoutCreationAdmission, { orderId: string; deadline: number }>();
+  // Only the issuing executor may apply a committed claim. Keep an immutable copy
+  // across native retries so caller-owned receipt data cannot advance a stale revision.
+  const liveRefreshes = new WeakMap<CheckoutRefreshClaim, CheckoutRefreshClaim>();
   if (!Number.isInteger(royaltyBasisPoints) || royaltyBasisPoints < 0 || royaltyBasisPoints > 10000)
     throw new RangeError('Invalid configured royalty rate');
   // Access's request identity has bounded cached account evidence. On commands
@@ -657,35 +660,28 @@ export function createCommerceCommands(config: {
     if (!Number.isSafeInteger(expectedOfferRevision) || expectedOfferRevision < 1)
       throw new TypeError('Invalid expected offer revision');
     const creditFunded = funding === 'credit-funded';
-    // Every actual attempt gets fresh parent/account evidence at its own T.
-    function admission() {
-      const parent = offerParentAnchor(offerId, work !== undefined);
-      const authorization = accountAuthorization(
+    const parent = offerParentAnchor(offerId, work !== undefined);
+    const buyerAuthorization = accountAuthorization(
+      actor,
+      parentCreationAuthorization({
+        access,
         actor,
-        parentCreationAuthorization({
-          access,
-          actor,
-          action: 'order:create',
-          parent,
-          context: {
-            ...context(),
-            resource: { route: r, id },
-            creation: {
-              async validate() {
-                return false;
-              },
+        action: 'order:create',
+        parent,
+        context: {
+          ...context(),
+          resource: { route: r, id },
+          creation: {
+            async validate() {
+              return false;
             },
           },
-        }),
-      );
-      return {
-        parent,
-        authorization: workGate(authorization, actor, 'purchases', 'order:create', (time) =>
-          parent.isPrivateWorkAt(time),
-        ),
-      };
-    }
-    const { parent, authorization } = admission();
+        },
+      }),
+    );
+    const authorization = workGate(buyerAuthorization, actor, 'purchases', 'order:create', (time) =>
+      parent.isPrivateWorkAt(time),
+    );
     type UpgradePreparation = { evidence: readonly ChapterCreditEvidence[] } | { error: unknown };
     const sale = withSalePreparation<Capture & { upgrade?: UpgradePreparation }>(
       authorization,
@@ -726,151 +722,121 @@ export function createCommerceCommands(config: {
         return requireCurrentCapturedContentBenefit(offer, { pool, access, ...saleConsent }, { actor, deadline });
       },
     );
-    try {
-      return await runCommand<CapturedOrderResult>(
-        pool,
-        {
-          ...options(actor, r, 'commerce.order.create', requestKey, {
-            offerId,
-            expectedOfferRevision,
-            ...(upgradeBinding === undefined ? {} : { upgradeBinding }),
-            ...(creditFunded ? { funding } : {}),
-          }),
-          authorization: sale.authorization,
-        },
-        async (tx, command) => {
-          const offer = parent.at(command.time);
-          if (!parent.availableAt(command.time) || offer.state !== 'active') throw new OfferUnavailableError();
-          // The command body runs only after current authorization and exact receipt replay.
-          if (offer.revision !== expectedOfferRevision) throw new OfferRevisionConflictError();
-          let money;
-          try {
-            money = validateOfferAmount({ currency: offer.currency, amountMinor: offer.unitAmountMinor }, moneyPolicy);
-          } catch (error) {
-            if (error instanceof RangeError) throw new OfferUnavailableError();
-            throw error;
-          }
-          if (
-            offer.taxBehavior !== money.taxBehavior ||
-            !offer.moneyUnit ||
-            offer.moneyUnit.system !== money.moneyUnit.system ||
-            offer.moneyUnit.exponent !== money.moneyUnit.exponent ||
-            offer.moneyUnit.factsVersion !== money.moneyUnit.factsVersion
-          )
-            throw new OfferUnavailableError();
-          const capture = sale.at(tx, command.time);
-          const nativeCapture = capture.contentPost ?? capture.contentEdition;
-          if (
-            !sameCapture(offer, capture) ||
-            (capture.workBuyout
-              ? offer.targetSubjectId !== capture.workBuyout.workId
-              : !nativeCapture ||
-                offer.creatorAccountId !== nativeCapture.creatorAccountId ||
-                offer.targetSubjectId !== nativeCapture.targetSubjectId)
-          )
-            throw new GrantDeniedError();
-          let upgrade;
-          if (upgradeBinding !== undefined) {
-            if (!capture.workBuyout || !capture.upgrade) throw new GrantDeniedError();
-            if ('error' in capture.upgrade) throw capture.upgrade.error;
-            upgrade = requireAcceptedWorkUpgrade(
-              offer,
-              buyer.accountId,
-              capture.upgrade.evidence,
-              moneyPolicy,
-              upgradeBinding,
-              funding,
-            );
-          }
-          if (creditFunded && !upgrade) throw new GrantDeniedError();
-          await admitBenefitAcquisition(tx, buyer, id, capture);
-          await declareCommerceCommandHistory(tx, 'commerce.order.create', {
-            creatorAccountId: offer.creatorAccountId,
-            buyerAccountId: buyer.accountId,
-            grantsEntitlement: creditFunded,
-          });
-          const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
-          const order = await store.insertOrder(
-            tx,
-            r,
-            {
-              id,
-              buyerAccountId: buyer.accountId,
-              offer,
-              ...(upgrade && !creditFunded ? { unitAmountMinor: upgrade.receipt.dueMinor } : {}),
-            },
-            write,
+    return runCommand<CapturedOrderResult>(
+      pool,
+      {
+        ...options(actor, r, 'commerce.order.create', requestKey, {
+          offerId,
+          expectedOfferRevision,
+          ...(upgradeBinding === undefined ? {} : { upgradeBinding }),
+          ...(creditFunded ? { funding } : {}),
+        }),
+        authorization: sale.authorization,
+      },
+      async (tx, command) => {
+        const offer = parent.at(command.time);
+        if (!parent.availableAt(command.time) || offer.state !== 'active') throw new OfferUnavailableError();
+        // The command body runs only after current authorization and exact receipt replay.
+        if (offer.revision !== expectedOfferRevision) throw new OfferRevisionConflictError();
+        let money;
+        try {
+          money = validateOfferAmount({ currency: offer.currency, amountMinor: offer.unitAmountMinor }, moneyPolicy);
+        } catch (error) {
+          if (error instanceof RangeError) throw new OfferUnavailableError();
+          throw error;
+        }
+        if (
+          offer.taxBehavior !== money.taxBehavior ||
+          !offer.moneyUnit ||
+          offer.moneyUnit.system !== money.moneyUnit.system ||
+          offer.moneyUnit.exponent !== money.moneyUnit.exponent ||
+          offer.moneyUnit.factsVersion !== money.moneyUnit.factsVersion
+        )
+          throw new OfferUnavailableError();
+        const capture = sale.at(tx, command.time);
+        const nativeCapture = capture.contentPost ?? capture.contentEdition;
+        if (
+          !sameCapture(offer, capture) ||
+          (capture.workBuyout
+            ? offer.targetSubjectId !== capture.workBuyout.workId
+            : !nativeCapture ||
+              offer.creatorAccountId !== nativeCapture.creatorAccountId ||
+              offer.targetSubjectId !== nativeCapture.targetSubjectId)
+        )
+          throw new GrantDeniedError();
+        let upgrade;
+        if (upgradeBinding !== undefined) {
+          if (!capture.workBuyout || !capture.upgrade) throw new GrantDeniedError();
+          if ('error' in capture.upgrade) throw capture.upgrade.error;
+          upgrade = requireAcceptedWorkUpgrade(
+            offer,
+            buyer.accountId,
+            capture.upgrade.evidence,
+            moneyPolicy,
+            upgradeBinding,
+            funding,
           );
-          if (upgrade && !(await reserveWorkUpgradeCredit(tx, id, capture.workBuyout!, upgrade.quote, funding)))
+        }
+        if (creditFunded && !upgrade) throw new GrantDeniedError();
+        await admitBenefitAcquisition(tx, buyer, id, capture);
+        await declareCommerceCommandHistory(tx, 'commerce.order.create', {
+          creatorAccountId: offer.creatorAccountId,
+          buyerAccountId: buyer.accountId,
+          grantsEntitlement: creditFunded,
+        });
+        const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
+        const order = await store.insertOrder(
+          tx,
+          r,
+          {
+            id,
+            buyerAccountId: buyer.accountId,
+            offer,
+            ...(upgrade && !creditFunded ? { unitAmountMinor: upgrade.receipt.dueMinor } : {}),
+          },
+          write,
+        );
+        if (upgrade && !(await reserveWorkUpgradeCredit(tx, id, capture.workBuyout!, upgrade.quote, funding)))
+          throw new WorkUpgradeSourceConflictError();
+        const events: CommandEvent[] = [
+          {
+            type: 'com.rezics.commerce.order.created.v1',
+            subject: id,
+            data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
+          },
+        ];
+        if (creditFunded && upgrade) {
+          const completed = await store.fulfilCreditFundedWorkOrder(tx, order, upgrade.receipt.binding, {
+            ...write,
+            newEntitlementId: newId(r),
+          });
+          if (
+            !completed ||
+            (await finalizeWorkUpgradeCredit(tx, buyer.accountId, id, 'consumed')) !==
+              upgrade.quote.contributions.length
+          )
             throw new WorkUpgradeSourceConflictError();
-          const events: CommandEvent[] = [
-            {
-              type: 'com.rezics.commerce.order.created.v1',
-              subject: id,
-              data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
-            },
-          ];
-          if (creditFunded && upgrade) {
-            const completed = await store.fulfilCreditFundedWorkOrder(tx, order, upgrade.receipt.binding, {
-              ...write,
-              newEntitlementId: newId(r),
-            });
-            if (
-              !completed ||
-              (await finalizeWorkUpgradeCredit(tx, buyer.accountId, id, 'consumed')) !==
-                upgrade.quote.contributions.length
-            )
-              throw new WorkUpgradeSourceConflictError();
-            const entitlementId = completed.entitlement.id;
-            events.push({
-              type: 'com.rezics.commerce.entitlement.granted.v1',
-              subject: entitlementId,
-              data: { entitlementId, orderId: id },
-            });
-            return {
-              value: {
-                ...completed.order,
-                workUpgrade: upgrade.receipt,
-                creditFunded: { kind: 'credit-funded', entitlementId },
-              },
-              events,
-            };
-          }
+          const entitlementId = completed.entitlement.id;
+          events.push({
+            type: 'com.rezics.commerce.entitlement.granted.v1',
+            subject: entitlementId,
+            data: { entitlementId, orderId: id },
+          });
           return {
-            value: upgrade ? { ...order, workUpgrade: upgrade.receipt } : order,
+            value: {
+              ...completed.order,
+              workUpgrade: upgrade.receipt,
+              creditFunded: { kind: 'credit-funded', entitlementId },
+            },
             events,
           };
-        },
-      );
-    } catch (error) {
-      if (upgradeBinding !== undefined || !(error instanceof IdempotencyConflictError)) throw error;
-      const legacy = admission().authorization;
-      const replay = await runCommand<CapturedOrderResult>(
-        pool,
-        {
-          ...options(actor, r, 'commerce.order.create', requestKey, { offerId }),
-          authorization: {
-            ...legacy,
-            async authorize(tx, attempt, evidence) {
-              // Retain the full current policy, then remove fresh execution capability.
-              await legacy.authorize(tx, attempt, evidence);
-              return 'receipt-only';
-            },
-            // Only Core's missing-receipt branch uses this denial. Current policy
-            // failures still propagate from the normal authorization above.
-            denied: () => error,
-          },
-        },
-        async () => {
-          // Defensive only: Core must never invoke a receipt-only business body.
-          throw error;
-        },
-      );
-      // The historical digest did not bind consent to a revision. Check the
-      // actual immutable native response before returning it to any caller.
-      if (replay.value.offerId !== offerId || replay.value.offerRevision !== expectedOfferRevision) throw error;
-      return replay;
-    }
+        }
+        return {
+          value: upgrade ? { ...order, workUpgrade: upgrade.receipt } : order,
+          events,
+        };
+      },
+    );
   }
   // Both trusted creation ports fence the current buyer before receipt lookup and hold
   // the one order lock only through native work. No permission snapshot reaches Stripe.
@@ -913,11 +879,12 @@ export function createCommerceCommands(config: {
     const result = await runCommand<CheckoutCreationAdmission>(
       pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: order.buyerAccountId },
         partition: partitionOf(r),
         deadline: deadlineFor(WORK_STEP_DEADLINE_MS),
         authorization: sale.authorization,
         receipt: {
-          actorAccountId: order.buyerAccountId,
           kind: 'commerce.checkout.create',
           key: attemptId,
           digest: digest({ id }),
@@ -1070,11 +1037,12 @@ export function createCommerceCommands(config: {
         return await runCommand(
           pool,
           {
+            maintenance: true,
+            principal: { kind: 'account', id: order.buyerAccountId },
             partition: partitionOf(r),
             deadline: expiresAt,
             authorization: creationAuthorization(order),
             receipt: {
-              actorAccountId: order.buyerAccountId,
               kind: 'commerce.checkout.record',
               key: `${prefix}${counts.count}`,
               digest: digest(outcome),
@@ -1143,8 +1111,7 @@ export function createCommerceCommands(config: {
     throw new CommandUnavailableError('deadline', partitionOf(r));
   }
   // The trusted internal apply port is restricted to one recorded order/Session/intent.
-  // Buyer attribution names its receipt owner, not an AccountActor or an Access grant.
-  // Omitting legacy command basis deliberately retains null service attribution.
+  // The buyer supplies only the receipt namespace for this maintenance command.
   async function buyerBenefits(tx: CommandTransaction, accountId: string): Promise<boolean> {
     try {
       await shareAccount(tx, accountId);
@@ -1192,16 +1159,18 @@ export function createCommerceCommands(config: {
     const attemptId = Bun.randomUUIDv7(); // Stable only within this physical invocation's native retries.
     const r = route(orderId);
     const order = await store.readOrder(pool, r, orderId);
-    if (!order || order.workBuyout || !sessionId || order.checkoutSessionId !== sessionId) throw new GrantDeniedError();
+    if (!order || (order.workBuyout && !work) || !sessionId || order.checkoutSessionId !== sessionId)
+      throw new GrantDeniedError();
     const intent = applyIntent(order, workflowId);
     try {
       const command = await runCommand<CheckoutRefreshClaim>(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: order.buyerAccountId },
           partition: partitionOf(r),
           authorization: refreshAuthorization(order, sessionId, intent, true),
           receipt: {
-            actorAccountId: order.buyerAccountId,
             kind: 'commerce.checkout.refresh',
             key: attemptId,
             digest: digest({
@@ -1220,49 +1189,42 @@ export function createCommerceCommands(config: {
             transactionId: command.transactionId,
             time: authoritativeTimeValue(command.time),
           });
-          return { value: { order: claimed, workflowId, attemptId }, events: [updated(orderId, claimed.revision)] };
+          return {
+            value: { order: claimed, workflowId, attemptId },
+            events: [updated(orderId, claimed.revision, claimed.workBuyout)],
+          };
         },
       );
       // No authority escapes if native commit acknowledgement fails; abandon that invocation.
+      liveRefreshes.set(command.value, structuredClone(command.value));
       return { kind: 'claimed', command };
     } catch (error) {
       if (error instanceof CompletedRefresh) return { kind: 'completed' };
       throw error;
     }
   }
-  /** Legacy trusted split-read apply; terminal benefits share the native fence. */
-  function applyCheckoutSnapshot(body: CheckoutSnapshot, workflowId: string) {
-    return applySnapshot(body, workflowId);
-  }
-  /** New trusted native port: use only bytes read after this invocation's committed admission. */
-  function applyClaimedCheckoutSnapshot(
+  /** Use only evidence read after this invocation's committed refresh admission. */
+  async function applyClaimedCheckoutSnapshot(
     body: CheckoutSnapshot,
-    claim: CheckoutRefreshClaim,
+    admission: CheckoutRefreshClaim,
   ): Promise<CheckoutRefreshApplication> {
-    return applySnapshot(body, claim.workflowId, structuredClone(claim));
-  }
-  async function applySnapshot(body: CheckoutSnapshot, workflowId: string, claim?: CheckoutRefreshClaim) {
+    const claim = liveRefreshes.get(admission);
+    if (!claim) throw new GrantDeniedError();
     assertTransactionBound(body.transactions);
     const snapshot = structuredClone(body),
       id = snapshot.clientReferenceId;
     if (
-      claim &&
-      (id !== claim.order.id || snapshot.sessionId !== claim.order.checkoutSessionId || snapshot.metadataOrderId !== id)
+      id !== claim.order.id ||
+      snapshot.sessionId !== claim.order.checkoutSessionId ||
+      snapshot.metadataOrderId !== id
     )
       throw new GrantDeniedError();
-    const r = id === null ? null : routeOf(id);
-    if (r === null || id === null) return unchanged;
+    const r = route(id);
     const order = await store.readOrder(pool, r, id);
     if (!order || order.checkoutSessionId !== snapshot.sessionId) return unchanged;
     if (order.workBuyout && (!work || snapshot.livemode || !isLoopbackCheckoutSnapshot(body))) return unchanged;
-    const intent = claim
-      ? applyIntent(claim.order, workflowId)
-      : {
-          kind: 'commerce.checkout.apply',
-          key: key(stepCommandKey(workflowId, 'apply')),
-          digest: digest({ orderId: id }),
-        };
-    const authorization = refreshAuthorization(claim?.order ?? order, snapshot.sessionId, intent);
+    const intent = applyIntent(claim.order, claim.workflowId);
+    const authorization = refreshAuthorization(claim.order, snapshot.sessionId, intent);
     // Provider evidence was already read on released connections. A missing target
     // forbids only new/restored benefit; financial truth and revocation still apply.
     const sale = withSalePreparation(authorization, async (attempt, deadline) => {
@@ -1287,10 +1249,11 @@ export function createCommerceCommands(config: {
       const result = await runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: order.buyerAccountId },
           partition: partitionOf(r),
           authorization: sale.authorization,
           receipt: {
-            actorAccountId: order.buyerAccountId,
             ...intent,
           },
         },
@@ -1301,7 +1264,7 @@ export function createCommerceCommands(config: {
           if (permitsBenefits) await lockBenefitAcquisition(tx, order);
           const locked = await store.lockOrder(tx, r, id);
           if (!locked || locked.checkoutSessionId !== snapshot.sessionId) throw new Unchanged();
-          if (claim && locked.revision !== claim.order.revision) throw new SupersededRefresh();
+          if (locked.revision !== claim.order.revision) throw new SupersededRefresh();
           const state = await store.readSettlementState(
             tx,
             r,
@@ -1312,11 +1275,7 @@ export function createCommerceCommands(config: {
           // Receipt replay and claim fencing precede evidence validation. Unavailable evidence rolls back
           // this apply, retaining the committed admission and durable work's retry/reconciliation debt.
           assertCheckoutEvidence(snapshot, state.order.settlement === 'paid' || snapshot.paymentStatus === 'paid');
-          const checkout = decideCheckoutWithPaidDisposition(
-            state,
-            snapshot,
-            claim ? 'admitted-revision' : 'legacy-time',
-          );
+          const checkout = decideCheckoutWithPaidDisposition(state, snapshot);
           let { decision } = checkout;
           if (
             decision.changed &&
@@ -1364,19 +1323,6 @@ export function createCommerceCommands(config: {
             decision.newTransactions.length === 0
           )
             decision = { changed: false };
-          if (
-            !claim &&
-            state.order.observedAt !== null &&
-            Date.parse(snapshot.observedAt) < Date.parse(state.order.observedAt)
-          )
-            throw new Unchanged();
-          // An equal-clock loopback replay can fill missing disposition evidence without repeating money effects.
-          const repeatedWorkObservation =
-            order.workBuyout !== undefined &&
-            !decision.changed &&
-            state.order.observedAt !== null &&
-            Date.parse(snapshot.observedAt) === Date.parse(state.order.observedAt);
-          if (repeatedWorkObservation && checkout.paidDisposition === null) throw new Unchanged();
           const businessChanged = decision.changed;
           let applied: Extract<store.AppliedCheckoutDecision, { changed: true }>;
           if (decision.changed) {
@@ -1388,7 +1334,6 @@ export function createCommerceCommands(config: {
               // The paid receipt's original observation survives later delivery or reconciliation.
               recordFirstPaid: snapshot.status === 'complete' && snapshot.paymentStatus === 'paid',
               paidDisposition: checkout.paidDisposition,
-              claimedRefresh: claim !== undefined,
             });
             if (!result.changed) throw new Unchanged();
             applied = result;
@@ -1401,9 +1346,8 @@ export function createCommerceCommands(config: {
               newTransactions: [],
             };
           }
-          const release = repeatedWorkObservation ? null : verifiedAcquisitionRelease(applied.order, snapshot);
-          const dispositionChanged =
-            !repeatedWorkObservation && (await recordAcquisitionDisposition(tx, applied.order, release));
+          const release = verifiedAcquisitionRelease(applied.order, snapshot);
+          const dispositionChanged = await recordAcquisitionDisposition(tx, applied.order, release);
           if (applied.order.workBuyout) {
             if (release !== null && dispositionChanged)
               await finalizeWorkUpgradeCredit(tx, applied.order.buyerAccountId, id, 'released');
@@ -1420,13 +1364,12 @@ export function createCommerceCommands(config: {
               }
             }
           }
-          const observations =
-            permitsBenefits && !repeatedWorkObservation
-              ? await appendCheckoutMoneyObservations(tx, r, applied.order, snapshot, {
-                  transactionId: command.transactionId,
-                  time: authoritativeTimeValue(command.time),
-                })
-              : [];
+          const observations = permitsBenefits
+            ? await appendCheckoutMoneyObservations(tx, r, applied.order, snapshot, {
+                transactionId: command.transactionId,
+                time: authoritativeTimeValue(command.time),
+              })
+            : [];
           if (!businessChanged) {
             const hasOtherMetadata = observations.length > 0 || dispositionChanged;
             if (!hasOtherMetadata && checkout.paidDisposition === null) throw new Unchanged();
@@ -1438,7 +1381,6 @@ export function createCommerceCommands(config: {
               at: authoritativeTimeValue(command.time),
               transaction_id: command.transactionId,
               paid_disposition: checkout.paidDisposition ?? '',
-              claimed_refresh: claim !== undefined,
               has_other_metadata: hasOtherMetadata,
             });
             if (!row) {
@@ -1537,7 +1479,6 @@ export function createCommerceCommands(config: {
     recordCheckout,
     beginCheckoutCreation,
     consumeCheckoutCreationAdmission,
-    applyCheckoutSnapshot,
     beginCheckoutRefresh,
     applyClaimedCheckoutSnapshot,
     readOffer,

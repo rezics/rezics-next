@@ -1515,7 +1515,17 @@ test('the kernel contract documents both subject operations with their actions a
     'x-action': 'subject:create',
     security: [{ bearerAuth: [] }],
   });
-  expect(Object.keys(created.responses!).sort()).toEqual(['201', '400', '401', '403', '422', '500', '503']);
+  expect(Object.keys(created.responses!).sort()).toEqual([
+    '201',
+    '400',
+    '401',
+    '403',
+    '413',
+    '422',
+    '429',
+    '500',
+    '503',
+  ]);
   expect(created.parameters).toEqual(
     expect.arrayContaining([expect.objectContaining({ in: 'header', name: 'idempotency-key', required: true })]),
   );
@@ -1525,5 +1535,5 @@ test('the kernel contract documents both subject operations with their actions a
     'x-action': 'subject:read',
     security: [{ bearerAuth: [] }, {}],
   });
-  expect(Object.keys(read.responses!).sort()).toEqual(['200', '308', '400', '401', '403', '404', '409', '503']);
+  expect(Object.keys(read.responses!).sort()).toEqual(['200', '308', '400', '401', '403', '404', '409', '500', '503']);
 });

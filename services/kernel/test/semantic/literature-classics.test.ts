@@ -47,7 +47,7 @@ function bookInput(book: Classic, author: string, characters: readonly string[],
   return {
     type: bookType,
     labels: book.title,
-    descriptions: book.synopsis,
+    descriptions: book.descriptions,
     statements: {
       'schema:author': [cited('schema:author', author, book.source)],
       'schema:datePublished': [cited('schema:datePublished', publicationYear(book), book.source)],
@@ -260,7 +260,7 @@ test('readers find four classics by family ID across a rename, distinct schemes 
     const workRead = await driver.request('anonymous', 'GET', `/v1/subjects/${bookId}`);
     expectStatus(workRead, 200, 'read classic book');
     const readable = workRead.body.subject as Subject;
-    expect(readable).toMatchObject({ id: bookId, type: bookType, labels: book.title, descriptions: book.synopsis });
+    expect(readable).toMatchObject({ id: bookId, type: bookType, labels: book.title, descriptions: book.descriptions });
     expect(readable.statements['schema:author']?.[0]?.value.content).toBe(author);
     expect(readable.statements['schema:inLanguage']?.[0]?.value.content).toBe(book.language);
     expect(readable.statements['schema:datePublished']?.[0]?.value.content).toEqual(publicationYear(book));

@@ -7,8 +7,8 @@ import {
   ordinaryAdmission,
 } from './identity-epoch-cutover.ts';
 import { release } from './identity-epoch.ts';
-import type { IdentityJobRef } from '../../../src/semantic/identity-epoch-contract.ts';
-import { identityEpochStore, identityJobPartition } from '../../../src/semantic/identity-epoch-store.ts';
+import type { IdentityJobRef } from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
+import { identityEpochStore, identityJobPartition } from '../../../src/semantic/identity-adapters/index.ts';
 import { activeIdentitySourceConsumerMaintenance } from '../../../src/semantic/identity-source-consumer-maintenance.ts';
 import supportControl from '../../../src/semantic/identity-epoch-store-select-control.sql';
 import { readIdentityMapping } from '../../../src/semantic/identity-adapters/read.ts';

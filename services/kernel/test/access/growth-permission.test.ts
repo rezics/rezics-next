@@ -349,7 +349,8 @@ beforeAll(async () => {
     {
       partition: anchorPartition,
       deadline: Date.now() + 5_000,
-      basis: { actorAccountId: actorId, clientId: actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: actorId },
+      basis: { clientId: actor.clientId, requestedBy: null },
     },
     async (tx) => {
       await tx.query(`INSERT INTO ${resources} (route, id) VALUES ($1, $2)`, [target.route, target.id]);
@@ -662,9 +663,9 @@ test('Parent creation authorization stays within its bound as G grows', async ()
       {
         partition: partitionOf(child.route),
         deadline,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         receipt: {
-          actorAccountId: actor.accountId,
           kind: parentCommandKind,
           key: `parent-${scale}-${repetition}`,
           digest: receiptDigest,

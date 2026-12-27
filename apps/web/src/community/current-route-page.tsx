@@ -1,9 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
-import type { ReadCredentialMode } from '../kernel/credential';
-import { m } from '../paraglide/messages.js';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { RealmPageData } from './realm-page-model';
 import {
   bindHydratedRealmPage,
@@ -52,8 +50,13 @@ export function useCurrentCommunityRoutePage({
       const readerReplaced = before.personal && before.revision !== revision;
       // Membership and publication acknowledge first, then invalidate the route.
       // Refresh their supplying private page on that same route readback.
-      if (publicReadReplaced || readerReplaced) void refetch();
-      return;
+      if (readerReplaced || (publicReadReplaced && current)) void refetch();
+      if (current || fetching || readerReplaced) {
+        attempted.current = null;
+        return;
+      }
+      // A personal page retires the public visit it replaces. On failure reacquire
+      // that public page once. Leave the next membership check to the reader.
     }
 
     const key = JSON.stringify([request.target, request.locale, request.credentialMode, revision]);
@@ -65,32 +68,15 @@ export function useCurrentCommunityRoutePage({
       attempted.current = key;
       void router.invalidate();
     }
-  }, [client, initial, personal, publicCurrent, refetch, request, revision, router, source]);
+  }, [client, current, fetching, initial, personal, publicCurrent, refetch, request, revision, router, source]);
 
-  if (current && result) return { page: result.page, admission: current, request: personalRequest, status: null };
+  if (current && result)
+    return { page: result.page, admission: current, request: personalRequest, membershipCheck: null };
   return {
     ...initial,
     request,
-    status: personal ? (fetching ? ('loading' as const) : ('unavailable' as const)) : null,
+    membershipCheck: personal
+      ? { status: fetching ? ('loading' as const) : ('unavailable' as const), retry: refetch }
+      : null,
   };
-}
-
-export function CommunityReaderStatus({
-  status,
-  refetch,
-}: {
-  status: 'loading' | 'unavailable' | null;
-  refetch: () => Promise<unknown>;
-}) {
-  if (!status) return null;
-  return (
-    <div className="mb-4 flex flex-wrap items-baseline gap-2 text-sm">
-      <p role="status">{status === 'loading' ? m.realm_membership_loading() : m.realm_membership_unavailable()}</p>
-      {status === 'unavailable' ? (
-        <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => void refetch()}>
-          {m.realm_membership_retry()}
-        </Button>
-      ) : null}
-    </div>
-  );
 }

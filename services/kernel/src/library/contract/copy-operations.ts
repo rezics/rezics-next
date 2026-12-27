@@ -78,7 +78,6 @@ export interface CopyOperationWork {
     command(route: number, accountId: string): CopyBound;
   };
   sessionPartitionWork(partition: number): CopyBound;
-  sessionProfileMigrationWork(route: number, accountId: string): CopyBound;
   sessionReadTimeWork(): CopyBound;
   sessionReleaseWork(digest: string, active?: boolean): CopyBound;
   sessionShelfWork(route: number, accountId: string, counters: boolean): CopyBound;

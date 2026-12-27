@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, withPlatformClosedRecognition } from '@rezics/client';
 import { Window } from 'happy-dom';
 import * as start from '../.storybook/react-start';
 import {
@@ -42,6 +42,7 @@ mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
 mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { HostedBookReader } = await import('../src/books/reader/hosted-book-reader');
 const { NativeHostedBookReader } = await import('../src/books/reader/native-hosted-book-reader');
 const { m } = await import('../src/paraglide/messages.js');
@@ -175,6 +176,66 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   expect(link).not.toBeNull();
   await click(link!);
   await waitForChapter('The keeper opened the eastern shutters.');
+});
+
+test('the story route protects previews and distinguishes two visits to the same passage', async () => {
+  const { GamebookContents } = await import('../src/narrata/contents/tabs');
+  const { StoryRoute } = await import('../src/narrata/contents/route');
+  const { hostedBookAddressHref } = await import('../src/books/reader/address');
+  const book = createIllustrativeHostedBook('nested', true);
+  const href = hostedBookAddressHref(await book.harborChapter(), 'en');
+  const revisit = mock((_step: number) => {});
+  const offer = { id: 'quay', label: 'Follow the tide', target: ids.harbor };
+  const scene = { id: ids.first, title: 'The signal desk', href: hostedBookAddressHref(await book.chapter(), 'en') };
+  const renderContents =
+    (revealed: boolean, canRevisit = true) =>
+    (address: ReturnType<typeof book.contents>, chapters: ReactNode) => (
+      <GamebookContents
+        address={address}
+        locale="en"
+        route={
+          <StoryRoute
+            locale="en"
+            steps={[
+              { ...scene, step: 4, choices: [{ id: 'wait', label: 'Wait until dawn', taken: true, target: scene.id }] },
+              { ...scene, step: 9, choices: [offer] },
+            ]}
+            currentStep={9}
+            canRevisit={canRevisit}
+            busy={false}
+            onRevisit={revisit}
+            revealedNodes={new Map([[ids.harbor, { id: ids.harbor, title: 'A hidden harbor', href, choices: [] }]])}
+            revealed={revealed}
+            onReveal={() => {}}
+            onExpand={() => {}}
+          />
+        }
+      >
+        {chapters}
+      </GamebookContents>
+    );
+  const render = await mount(book.source, book.contents(), { renderContents: renderContents(false) });
+  const route = () => host.querySelector<HTMLElement>('[data-slot="story-route"]')!;
+  expect(route().textContent).not.toContain('A hidden harbor');
+  expect(route().querySelector('a')).toBeNull();
+  await render({ renderContents: renderContents(true) });
+  const link = route().querySelector<HTMLAnchorElement>('a')!;
+  expect(link.getAttribute('href')).toBe(href);
+  expect(link.target).toBe('_blank');
+  expect(revisit).not.toHaveBeenCalled();
+  const visits = [...route().querySelectorAll('button')].filter((node) => node.textContent?.includes(scene.title));
+  expect(visits).toHaveLength(2);
+  await click(visits[0]!);
+  await click(visits[1]!);
+  expect(revisit.mock.calls).toEqual([[4], [9]]);
+  await render({ renderContents: renderContents(false, false) });
+  expect(visits[0]!.disabled).toBe(true);
+  expect(visits[1]!.disabled).toBe(false);
+  const exact = { ...book.contents(ids.nested), selection: (await book.chapter(true)).selection };
+  await render({ address: exact, renderContents: renderContents(false) });
+  await waitForReader(() => host.querySelector('[data-slot="book-outline"]'), 'chapter return');
+  expect(route().closest('[role="tabpanel"]')?.hasAttribute('hidden')).toBe(true);
+  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Chapters');
 });
 
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
@@ -1074,6 +1135,24 @@ test('Book read decoders accept safe positions and strictly reject malformed wir
       label === undefined || (typeof label === 'string' && label.length <= 512) ? 'ready' : 'unavailable',
     );
   }
+  const summary = { kind: 'publication', includeTitle: '1', includeEstimates: '1' } as const;
+  for (const estimates of [{ chapterCount: 1 }, { chapterCount: 1, wordCount: 0 }]) {
+    response = { ...revision, estimates };
+    expect(await native.catalogue(ids.catalogue, summary)).toEqual({ state: 'ready', value: response });
+  }
+  expect((await native.catalogue(ids.catalogue, { kind: 'publication' })).state).toBe('unavailable');
+  expect((await native.catalogue(ids.catalogue, { ...summary, revisionId: ids.release })).state).toBe('unavailable');
+  for (const estimates of [
+    { chapterCount: 0 },
+    { chapterCount: 1, characterCount: -1 },
+    { chapterCount: 1, characterCount: Number.MAX_SAFE_INTEGER + 1 },
+    { chapterCount: 1, wordCount: -1 },
+    { chapterCount: 1, wordCount: 0.5 },
+    { chapterCount: 1, words: 2 },
+  ]) {
+    response = { ...revision, estimates };
+    expect((await native.catalogue(ids.catalogue, summary)).state).toBe('unavailable');
+  }
   response = { ...revision, title: 'Current opening', extra: true };
   expect((await native.catalogue(ids.catalogue, query)).state).toBe('unavailable');
   response = { ...result.value, title: 'Point labels do not widen occurrence responses' };
@@ -1155,11 +1234,12 @@ test('native host uses the admitted current title with frozen exact targets and 
   const book = createIllustrativeHostedBook('moved');
   const { api } = await book.ready;
   let title: string | undefined = 'The currently public opening';
+  const estimates = { chapterCount: 3 };
   const catalogue = mock(async (...args: Parameters<typeof api.catalogue>) => {
     const result = await api.catalogue(...args);
     const label = args[1].revisionId ? 'Ignore a historical response label' : title;
     return result.state === 'ready'
-      ? { ...result, value: { ...result.value, ...(label === undefined ? {} : { title: label }) } }
+      ? { ...result, value: { ...result.value, estimates, ...(label === undefined ? {} : { title: label }) } }
       : result;
   });
   const resolve = mock(api.resolve);
@@ -1188,6 +1268,7 @@ test('native host uses the admitted current title with frozen exact targets and 
   expect(visit.admission.currentReleaseRevisionId).toBe(ids.currentRelease);
   expect(visit.admission.currentStructureRevisionId).toBe(ids.currentStructure);
   expect(visit.admission.publicationTitle).toBe(title!);
+  expect(visit.estimates).toBeUndefined();
   expect(visit.contentsReturn).toEqual({
     ...book.contents(ids.nested, illustrativeBookCursor),
     selection: (await book.chapter()).selection,
@@ -1250,6 +1331,14 @@ test('native host uses the admitted current title with frozen exact targets and 
   expect(parseHostedBookSearch({ kind: 'structure', authorization: 'untrusted', viewer: ids.author })).toEqual({});
   expect(() => parseHostedBookSearch({ release: 'not-an-id' })).toThrow();
   expect(() => parseHostedBookSearch({ cursor: 'x'.repeat(4097) })).toThrow();
+  const translated = await observeHostedBookVisit(
+    native,
+    { catalogueId: ids.catalogue, locale: 'en', search: { view: 'contents', language: 'ja' } },
+    { kind: 'anonymous' },
+    m.book_reader_title(),
+  );
+  expect(translated.state === 'ready' && translated.estimates).toBeUndefined();
+  expect(catalogue.mock.calls.at(-1)?.[1]).toEqual({ kind: 'publication', includeTitle: '1' });
   for (title of [undefined, '', 'x'.repeat(512)]) {
     for (const release of [undefined, ids.release]) {
       catalogue.mockClear();
@@ -1265,8 +1354,9 @@ test('native host uses the admitted current title with frozen exact targets and 
       expect(rootVisit.state === 'ready' && rootVisit.admission.publicationTitle).toBe(
         title || m.book_reader_title({}, { locale: 'ja' }),
       );
+      expect(rootVisit.state === 'ready' && rootVisit.estimates).toEqual(release ? undefined : estimates);
       expect(catalogue.mock.calls.map((call) => call[1])).toEqual([
-        { kind: 'publication', includeTitle: '1' },
+        { kind: 'publication', includeTitle: '1', includeEstimates: '1' },
         ...(release ? [{ kind: 'publication', revisionId: release }] : []),
       ]);
     }
@@ -1303,9 +1393,10 @@ test('canonical reader links preserve native occurrence, frozen release and boun
 });
 
 test('interactive reading returns only to the exact local chapter and its originating contents window', async () => {
-  const { hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
+  const { hostedBookHref, hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
   const { narrataPlayHref } = await import('../src/narrata/book');
-  const { parsePlaySearch, playReadingLinks } = await import('../src/narrata/reading-address');
+  const { freeReadingHref, parsePlaySearch, playReadingLinks, trialReturnHref } =
+    await import('../src/narrata/reading-address');
   const { withBookCatalogueReturn } = await import('../src/books/reader/catalogue-navigation');
   const book = createIllustrativeHostedBook();
   const origin = book.contents(ids.nested, illustrativeBookCursor);
@@ -1333,6 +1424,33 @@ test('interactive reading returns only to the exact local chapter and its origin
   };
   const chooser = { subject: ids.author, catalogueReturn: '1', catalogueCursor: illustrativeBookLastCursor };
   expect(returns(links.chapter!)).toEqual({ ...reading, ...chooser });
+  const scope = { catalogueId: ids.catalogue, release: ids.release, locale: 'fr' as const, readerOrigin: search };
+  const resume = new URL(trialReturnHref(scope, 'zh-Hans'), 'https://reader.test');
+  expect(resume.pathname).toBe(play.pathname);
+  expect(Object.fromEntries(resume.searchParams)).toEqual({ ...reading, ...chooser });
+  const current = hostedBookSearch(chapter);
+  const admitted = hostedBookHref(ids.catalogue, 'fr', current);
+  expect(returns(freeReadingHref(scope, admitted))).toEqual({ ...reading, ...chooser });
+  const next = { ...current, occurrence: ids.first, language: 'zh-Hans' };
+  expect(returns(freeReadingHref(scope, hostedBookHref(ids.catalogue, 'fr', next)))).toEqual({ ...next, ...chooser });
+  const translated = { ...current, bodyRevision: ids.harborRevision, bodyLanguage: 'zh-Hans' };
+  expect(returns(freeReadingHref(scope, hostedBookHref(ids.catalogue, 'fr', translated)))).toEqual({
+    ...reading,
+    ...translated,
+    ...chooser,
+  });
+  const workReturn = '/fr/subjects/' + ids.author;
+  const firstPage = parsePlaySearch({ release: ids.release, subject: ids.author, catalogueReturn: '1', workReturn });
+  const viaWork = freeReadingHref({ ...scope, readerOrigin: firstPage }, admitted);
+  expect(Object.fromEntries(new URL(viaWork, 'https://reader.test').searchParams)).toEqual({
+    ...current,
+    ...firstPage,
+  });
+  const viaContents = playReadingLinks(ids.catalogue, 'fr', firstPage).contents;
+  expect(Object.fromEntries(new URL(viaContents, 'https://reader.test').searchParams)).toEqual({
+    ...firstPage,
+    view: 'contents',
+  });
   const contents = returns(links.contents);
   expect(contents).toEqual({
     ...hostedBookSearch({ ...origin, selection: chapter.selection, languagePreference: chapter.languagePreference }),
@@ -1341,6 +1459,10 @@ test('interactive reading returns only to the exact local chapter and its origin
   const fromContents = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch(contents));
   expect(fromContents.chapter).toBeNull();
   expect(returns(fromContents.contents)).toEqual(contents);
+  expect(returns(freeReadingHref({ ...scope, readerOrigin: parsePlaySearch(contents) }, admitted))).toEqual({
+    ...reading,
+    ...chooser,
+  });
   const direct = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch({ release: ids.release }));
   expect(direct.chapter).toBeNull();
   expect(returns(direct.contents)).toEqual({ release: ids.release, view: 'contents' });
@@ -1448,6 +1570,9 @@ test('the default production route reads native contents and exact chapters, the
         return Response.json({
           ...result.value,
           ...(url.searchParams.get('includeTitle') === '1' && title !== undefined ? { title } : {}),
+          ...(url.searchParams.get('includeEstimates') === '1' && title !== undefined
+            ? { estimates: { chapterCount: 1, characterCount: 0 } }
+            : {}),
         });
       },
     }),
@@ -1488,7 +1613,9 @@ test('the default production route reads native contents and exact chapters, the
     const parent = createRootRoute({
       component: () => (
         <QueryClientProvider client={client}>
-          <Outlet />
+          <PageVisitBinding>
+            <Outlet />
+          </PageVisitBinding>
         </QueryClientProvider>
       ),
     });
@@ -1512,12 +1639,15 @@ test('the default production route reads native contents and exact chapters, the
     await settle();
     expect(host.textContent).toContain('Part I · The journey');
     expect(host.querySelector('h1')?.textContent).toBe(title!);
+    const summary = '1 chapter · about 0 characters';
+    expect(host.querySelector('h1')?.parentElement?.textContent).toContain(summary);
+    expect(host.textContent).not.toContain(m.knowledge_current_open());
     const link = (text: string) => {
       const anchor = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((element) => element.textContent === text);
       expect(anchor).toBeDefined();
       return anchor!;
     };
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     await click(button(`${m.book_reader_contents()} · Part I · The journey`));
     await click(button(`${m.book_reader_contents()} · The observatory`));
     await click(button(m.book_reader_more()));
@@ -1530,7 +1660,8 @@ test('the default production route reads native contents and exact chapters, the
     expect(new URL(chapterLink.href).searchParams.get('workReturn')).toBe(workReturn);
     await click(chapterLink);
     await waitForChapter('The keeper opened the eastern shutters.');
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(host.textContent).not.toContain(summary);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
     await waitForHeadingFocus();
     const beforeBack = sourceReads.length;
@@ -1541,6 +1672,7 @@ test('the default production route reads native contents and exact chapters, the
     await settle();
     expect(sourceReads).toHaveLength(beforeBack + 1);
     expect(host.querySelector('h1')?.textContent).toBe(m.book_reader_title());
+    expect(host.textContent).not.toContain(summary);
     title = 'A freshly admitted opening';
     expect(sourceReads.at(-1)?.address).toEqual(book.contents());
     expect(host.querySelector('article')).toBeNull();
@@ -1557,7 +1689,7 @@ test('the default production route reads native contents and exact chapters, the
       selection: (await book.chapter(true)).selection,
     });
     expect(document.activeElement?.getAttribute('aria-current')).toBe('location');
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     expect(hostReads).toHaveLength(sourceReads.length - 4); // Branch reads never replace route admission.
     expect(pointReads).toHaveLength(hostReads.length);
     expect(
@@ -1618,7 +1750,9 @@ test('a localized exact Book visit keeps its original work window after chapter 
       await act(async () =>
         root!.render(
           <QueryClientProvider client={client}>
-            <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+            <PageVisitBinding>
+              <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+            </PageVisitBinding>
           </QueryClientProvider>,
         ),
       );
@@ -1761,7 +1895,9 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
     await act(async () =>
       root!.render(
         <QueryClientProvider client={client}>
-          <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+          <PageVisitBinding>
+            <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -1770,7 +1906,9 @@ test('a signed-in reader can use passage bookmarks from a chapter link without a
     expect(tools.open).toBe(false);
     await click(tools.querySelector('summary')!);
     for (const label of [m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]) {
-      const summary = [...tools.querySelectorAll('details > summary')].find((item) => item.textContent === label)!;
+      const summary = [...tools.querySelectorAll('[data-bookmarks] > summary')].find((item) =>
+        [...item.querySelectorAll('span')].some((part) => part.textContent === label),
+      )!;
       expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
       expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
       expect(summary.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
@@ -2228,7 +2366,7 @@ test('native checkpoints use body-free metadata for observation and CAS readback
   // A second reader device can write the identical address before the original receipt is replayed.
   response = { ...saved, revision: '3' };
   expect(await writeHostedCheckpoint(native, 'Bearer member', command, 'save-same-key', signal)).toEqual({
-    state: 'changed',
+    state: 'applied',
   });
   // Receiver compatibility only: the Library server schema is separately owned.
   for (const position of [511, 512, Number.MAX_SAFE_INTEGER]) {
@@ -2239,6 +2377,54 @@ test('native checkpoints use body-free metadata for observation and CAS readback
     response = { ...saved, metadata: { ...saved.metadata, position } };
     expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({ state: 'unavailable' });
   }
+});
+
+test('checkpoint recovery reads the effect before the HTTP status, including wrapped closure and lost readback', async () => {
+  const { writeHostedCheckpoint } = await import('../src/books/reader/checkpoint-api');
+  const problem = (status: number, code: string, title: string, effect_status: string) =>
+    Response.json(
+      {
+        type: 'https://rezics.com/problems/' + code,
+        status,
+        code,
+        title,
+        effect_status,
+        request_id: crypto.randomUUID(),
+        retryable: status === 429,
+      },
+      { status, headers: { 'content-type': 'application/problem+json', 'retry-after': '15' } },
+    );
+  const responses = [
+    problem(403, 'platform_closed', 'Platform Closed', 'not_applied'),
+    problem(403, 'forbidden', 'Forbidden', 'not_applied'),
+    problem(429, 'rate_limited', 'Request Budget Exhausted', 'not_applied'),
+    problem(409, 'conflict', 'Conflict', 'applied'),
+    Response.json({ code: 'conflict' }, { status: 409 }),
+    Response.json({ subjectId: ids.post, cleared: true }),
+  ];
+  const native = withPlatformClosedRecognition(
+    createKernelClient('https://kernel.test', {
+      fetch: async () => {
+        const response = responses.shift();
+        if (!response) throw new TypeError('metadata response lost');
+        return response;
+      },
+    }),
+  );
+  const clear = () =>
+    writeHostedCheckpoint(
+      native,
+      'Bearer member',
+      { kind: 'clear', subjectId: ids.post, expectedRevision: '2' },
+      'clear-key',
+      new AbortController().signal,
+    );
+  expect(await clear()).toMatchObject({ state: 'denied', access: 'closed' });
+  expect(await clear()).toMatchObject({ state: 'denied', access: 'denied' });
+  expect(await clear()).toEqual({ state: 'retry', retryAfterSeconds: 15 });
+  expect(await clear()).toMatchObject({ state: 'applied' });
+  expect(await clear()).toEqual({ state: 'uncertain' });
+  expect(await clear()).toEqual({ state: 'applied' });
 });
 
 test('checkpoint save and restore use the authored anchor in a code-only chapter', async () => {
@@ -2877,7 +3063,9 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     const parent = createRootRoute({
       component: () => (
         <QueryClientProvider client={client}>
-          <Outlet />
+          <PageVisitBinding>
+            <Outlet />
+          </PageVisitBinding>
         </QueryClientProvider>
       ),
     });
@@ -3291,7 +3479,13 @@ test('Book language choice mints an exact body address while Automatic and chapt
     ),
   );
   expect(languages.list).toHaveBeenCalledTimes(1);
-  await click(button('frLes volets'));
+  const frenchChoice = () => {
+    const choice = host.querySelector('[data-slot="book-language-controls"] button [lang="fr"]')?.closest('button');
+    expect(choice?.querySelector('bdi')?.textContent).toBe('French');
+    expect(choice?.querySelector('[lang="fr"]')?.textContent).toBe('Les volets');
+    return choice!;
+  };
+  await click(frenchChoice());
   expect((await waitForChapter('Le gardien ouvre les volets.')).getAttribute('lang')).toBe('fr');
   expect(host.getAttribute('lang')).not.toBe('fr');
   const selected = source.read.mock.calls.at(-1)![0].address;
@@ -3322,7 +3516,7 @@ test('Book language choice mints an exact body address while Automatic and chapt
   );
   expect(automatic).toBeDefined();
   expect(automatic!.getAttribute('aria-pressed')).toBe('false');
-  expect(button('frLes volets').getAttribute('aria-pressed')).toBe('true');
+  expect(frenchChoice().getAttribute('aria-pressed')).toBe('true');
   await click(automatic!);
   expect(source.read.mock.calls.at(-1)![0].address.languagePreference?.language).toBeNull();
   await waitForChapter('The keeper opened the eastern shutters.');
@@ -3340,8 +3534,8 @@ test('Book language choice mints an exact body address while Automatic and chapt
       (item) => item.textContent === m.book_reader_language_automatic(),
     );
     expect(auto?.getAttribute('aria-pressed')).toBe(String(preference !== undefined));
-    expect(button('frLes volets').getAttribute('aria-pressed')).toBe('false');
-    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'fr' }));
+    expect(frenchChoice().getAttribute('aria-pressed')).toBe('false');
+    expect(panel.textContent).toContain(m.book_reader_language_served({ language: 'French' }));
   }
 });
 

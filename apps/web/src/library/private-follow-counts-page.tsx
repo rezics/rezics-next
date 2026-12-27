@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../resource-identifier';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SyntheticEvent } from 'react';
@@ -88,11 +89,13 @@ function CountOutcome({
 
 export function PrivateFollowCountsPageView({
   page,
+  viewer,
   busy = false,
   onReload,
   targetCurrent,
 }: {
   page: FollowCountsRead;
+  viewer?: string | undefined;
   busy?: boolean;
   onReload?: () => void;
   targetCurrent?: () => boolean;
@@ -163,7 +166,7 @@ export function PrivateFollowCountsPageView({
               )}
             </>
           ) : context.invalidContext ? (
-            <FollowCountContextRecovery />
+            <FollowCountContextRecovery viewer={viewer} />
           ) : context.targetType && context.targetId ? (
             <>
               <CountOutcome
@@ -202,8 +205,7 @@ export function PrivateFollowCountsPageView({
                         : m.library_follow_count_context_subject()}
                   </LibraryDisclosureSummary>
                   <dl>
-                    <dt>{m.library_follow_count_context_id_label()}</dt>
-                    <dd className="select-text font-mono text-xs leading-relaxed">{context.targetId}</dd>
+                    <IdentifierDetail label={m.library_follow_count_context_id_label()} value={context.targetId} />
                   </dl>
                 </details>
               ) : null}
@@ -310,6 +312,7 @@ export function PrivateFollowCountsPage({
   return (
     <PrivateFollowCountsPageView
       key={lifetime.key}
+      viewer={accepted?.viewer?.subject}
       page={page}
       busy={busy}
       {...(query.isFetchedAfterMount && !query.isStale ? { targetCurrent } : {})}

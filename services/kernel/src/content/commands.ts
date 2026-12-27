@@ -1,3 +1,10 @@
+import {
+  ContentNotFoundError,
+  ContentUndisclosedError,
+  ContentForbiddenError,
+  RevisionPreconditionError,
+  ReviewConflictError,
+} from './command-errors.ts';
 import { prepareRealmDiscoverySource, type RealmDiscoveryBinding } from '../community/discovery-source.ts';
 import { appendDiscoveryStart } from './discovery.ts';
 import readDiscoveryBoard from './discovery-board.sql';
@@ -44,6 +51,12 @@ import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import questionScaleRead from '../rating/question-scale-read.sql';
 import { InvalidDocumentError, validateContentDocument, type ValidatedContentDocument } from './document.ts';
+import {
+  publicationSelector,
+  publicDiscussionPlace,
+  requirePublicDiscussionPlace,
+  requireUnattachedDocument,
+} from './delegated-publication.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import readGlobalContext from '../semantic/setup-read-global.sql';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
@@ -128,39 +141,14 @@ function ensureContentGrantTemplates(access: Access): void {
   installResourceRoleCatalogue(access, { roles, types });
 }
 
-export class ContentNotFoundError extends Error {
-  constructor() {
-    super('Content not found');
-    this.name = 'ContentNotFoundError';
-  }
-}
-export class ContentUndisclosedError extends ContentNotFoundError {
-  constructor() {
-    super();
-    this.name = 'ContentUndisclosedError';
-  }
-}
-export class ContentForbiddenError extends Error {
-  constructor() {
-    super('Content write is not authorized');
-    this.name = 'ContentForbiddenError';
-  }
-}
-export class RevisionPreconditionError extends Error {
-  constructor() {
-    super('Revision precondition failed');
-    this.name = 'RevisionPreconditionError';
-  }
-}
-export class ReviewConflictError extends Error {
-  constructor(
-    readonly placeId?: string,
-    readonly subjectId?: string,
-  ) {
-    super('The author already has a live review of this subject in the publication scope');
-    this.name = 'ReviewConflictError';
-  }
-}
+export {
+  ContentNotFoundError,
+  ContentUndisclosedError,
+  ContentForbiddenError,
+  RevisionPreconditionError,
+  ReviewConflictError,
+} from './command-errors.ts';
+
 function account(actor: Actor) {
   if (actor.kind !== 'account') throw new ContentForbiddenError();
   return actor;
@@ -493,6 +481,7 @@ function containerAuthorization(
   context: RequestContext,
   revising: boolean,
   concealDepartedMember = false,
+  delegatedPlaceId?: string,
 ) {
   const r = route(threadId);
   const resource = { route: r, id: revising ? itemId! : threadId };
@@ -516,6 +505,15 @@ function containerAuthorization(
     if (!sameChain(prepared, current)) throw new ContentNotFoundError();
     concealUnavailableRevise(current);
     currentPlaceId = current.thread.publication_place_id;
+    if (delegatedPlaceId !== undefined) {
+      const ancestors = current.posts.map((row) => row.post_id);
+      if (
+        currentPlaceId !== delegatedPlaceId ||
+        (await publicDiscussionPlace(client, r, threadId, ancestors)) !== delegatedPlaceId
+      )
+        throw new ContentNotFoundError();
+      await requirePublicDiscussionPlace(client, currentPlaceId, current.thread.board_id, time);
+    }
     const realmId = currentPlaceId === GLOBAL_CONTEXT ? null : currentPlaceId;
     if (realmId && (!realmRead || !(await allowRealmRead(realmRead, client, time)))) throw new ContentNotFoundError();
     if (dependencies.realmParticipation && !realmParticipationMatches(participation.get(time), realmId))
@@ -657,14 +655,15 @@ export function hostedPostAuthorization(
 /** Each declaration proves a unique INSERT, exact provenance and trusted T on
  * this transaction. An existing resource cannot acquire fresh creation rights. */
 function creationEntries(
-  actor: Actor,
+  authorId: string,
+  publishedByDelegate: boolean,
   resources: readonly { resource: Resource; type: 'content.thread' | 'content.post' }[],
   inserted: WeakMap<CommandTransaction, string>,
 ): ResourceCreationEntry[] {
   return resources.map(({ resource, type }) => ({
     resource,
     type,
-    creator: account(actor).accountId,
+    creator: authorId,
     creation: {
       async validate(tx, target, time) {
         const row =
@@ -676,7 +675,8 @@ function creationEntries(
           row.inserted_here === true &&
           inserted.get(tx) !== undefined &&
           row.recorded_transaction_id === inserted.get(tx) &&
-          row.author_account_id === account(actor).accountId &&
+          row.author_account_id === authorId &&
+          row.published_by_delegate === publishedByDelegate &&
           typeof row.created_at === 'string' &&
           Date.parse(row.created_at) === Date.parse(authoritativeTimeValue(time))
         );
@@ -747,12 +747,12 @@ function eventActivityAt(time: AuthoritativeTime): string {
 
 function result<Noun extends keyof typeof CREATED_EVENT>(
   value: ContentCommandValue,
-  actor: Actor,
+  authorId: string,
   noun: Noun,
   index: ThreadIndexEventFields,
   firstPublication = false,
 ) {
-  // Pin the revision chosen by this transaction while preserving existing events.
+  // Publication events key the author index, watches and erasure. The command retains the executor.
   const { previousSubjectIds: _previous, ...publicationIndex } = index;
   return {
     value,
@@ -760,14 +760,14 @@ function result<Noun extends keyof typeof CREATED_EVENT>(
       {
         type: CREATED_EVENT[noun],
         subject: value.itemId,
-        data: { ...value, actorId: account(actor).accountId, ...index },
+        data: { ...value, actorId: authorId, ...index },
       },
       ...(firstPublication
         ? [
             {
               type: 'com.rezics.content.post.published.v1',
               subject: value.itemId,
-              data: { ...value, actorId: account(actor).accountId, ...publicationIndex },
+              data: { ...value, actorId: authorId, ...publicationIndex },
             },
           ]
         : []),
@@ -808,13 +808,17 @@ export async function createThread(
   context: RequestContext,
 ): Promise<CommandOutcome<ContentCommandValue>> {
   ensureContentGrantTemplates(dependencies.access);
-  const author = account(actor);
+  const executor = account(actor);
   const original = request(input);
+  if ('rules' in original && 'publishingAs' in original) throw new InvalidDocumentError();
   const rules = 'rules' in original ? original.rules : undefined;
   const publication = 'placeId' in original ? original : undefined;
+  const publishingAs = publication && publicationSelector(executor.accountId, publication);
+  const authorId = publishingAs?.accountId ?? executor.accountId;
   const threadKind = publication?.kind ?? 'discussion';
   const placeId = 'rules' in original ? original.rules.realmId : original.placeId;
   const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
+  if (publishingAs && realmId && !dependencies.realmParticipation) throw new ContentForbiddenError();
   const primarySubject = publication?.subjectId;
   const question = publication?.question === true;
   if (question && (threadKind !== 'discussion' || !primarySubject))
@@ -843,23 +847,31 @@ export async function createThread(
   const parent = { route: route(placeId), id: placeId };
   const target = threadTargetAtRoute(
     dependencies.routeKey,
-    author.accountId,
+    executor.accountId,
     context.idempotencyKey,
-    threadKind === 'review' ? route(author.accountId) : undefined,
+    threadKind === 'review' ? route(executor.accountId) : undefined,
   );
   const postTarget = { route: target.route, id: newId(target.route) };
   const value = { threadId: target.id, itemId: postTarget.id, revisionId: newId(target.route) };
   const commandOptions = options(dependencies, actor, target.route, CREATE_THREAD, original, context);
   const inserted = new WeakMap<CommandTransaction, string>();
   const entries = creationEntries(
-    actor,
+    authorId,
+    !!publishingAs,
     [
       { resource: target, type: 'content.thread' },
       { resource: postTarget, type: 'content.post' },
     ],
     inserted,
   );
-  const slow = boardSlowAdmission(dependencies, actor, context, target.route, commandOptions.receipt);
+  const slow = boardSlowAdmission(
+    dependencies,
+    actor,
+    context,
+    target.route,
+    commandOptions.receipt,
+    publishingAs?.accountId,
+  );
   const discovery = new WeakMap<AuthoritativeTime, { boardVersion: string; binding: RealmDiscoveryBinding }>();
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   const scopeChecks = new WeakMap<
@@ -876,6 +888,7 @@ export async function createThread(
     access: dependencies.access,
     actor,
     action: 'thread:create',
+    ...(publishingAs ? { publishingAs: { ...publishingAs, placeId } } : {}),
     parent: {
       resource: parent,
       async validate(client, time) {
@@ -981,6 +994,7 @@ export async function createThread(
       async authorize(tx, attempt, evidence) {
         await actionCheck.authorize(tx, attempt);
         const decision = await base.authorize(tx, attempt, evidence);
+        if (publishingAs) await requirePublicDiscussionPlace(tx, placeId, boardId, attempt.time);
         if (primarySubject && !(await scopeChecks.get(attempt.time)?.subject?.(tx, attempt.time)))
           throw new ContentNotFoundError();
         return decision;
@@ -1004,7 +1018,7 @@ export async function createThread(
         ? await automaticReviewTags(reviewReader, body.body, primarySubject)
         : [];
     const citations = proposedReviewCitations(body);
-    if (threadKind === 'review') await requireReviewQuestions(dependencies, author, citations, context.deadline);
+    if (threadKind === 'review') await requireReviewQuestions(dependencies, executor, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       slow.assertAllowed(command.time);
       if (
@@ -1022,6 +1036,7 @@ export async function createThread(
       // Validate the entire opening before inserting either member of the
       // deferred thread/post cycle. Keep validation after authorized replay.
       const validated = document(body.body, body.licence, body.subjectIds);
+      if (publishingAs) requireUnattachedDocument(validated.snapshot);
       if (rules) {
         const realmRoute = route(rules.realmId);
         const current = await readRealmHead.run(await partitionReadClient(tx, partitionOf(realmRoute)), {
@@ -1033,9 +1048,7 @@ export async function createThread(
         if (validated.snapshot.profile !== 'text' || validated.canonicalBytes.byteLength > 64 * 1024)
           throw new InvalidDocumentError('Community rules require a text document of at most 64 KiB');
       }
-      const citation = isReview
-        ? await currentReviewCitations(tx, author.accountId, body.subjectIds[0]!, citations)
-        : null;
+      const citation = isReview ? await currentReviewCitations(tx, authorId, body.subjectIds[0]!, citations) : null;
       const mediaIds = mediaReferences(body.mediaIds, target.route);
       const at = authoritativeTimeValue(command.time);
       if (poll) {
@@ -1049,7 +1062,8 @@ export async function createThread(
       await insertThread.run(tx, {
         route: target.route,
         thread_id: value.threadId,
-        author_id: author.accountId,
+        author_id: authorId,
+        published_by_delegate: !!publishingAs,
         board_id: boardId,
         publication_place_id: placeId,
         kind: threadKind,
@@ -1068,7 +1082,8 @@ export async function createThread(
         thread_id: value.threadId,
         post_id: value.itemId,
         parent_id: null,
-        author_id: author.accountId,
+        author_id: authorId,
+        published_by_delegate: !!publishingAs,
         revision_id: value.revisionId,
         visibility: body.visibility,
         transaction_id: command.transactionId,
@@ -1093,7 +1108,7 @@ export async function createThread(
         await claimMedia(tx, {
           mediaIds,
           containerId: value.threadId,
-          author,
+          author: executor,
           itemId: value.itemId,
           revisionId: value.revisionId,
           publication: { placeId, ...(primarySubject ? { subjectId: primarySubject } : {}) },
@@ -1106,7 +1121,7 @@ export async function createThread(
       });
       const created = result(
         value,
-        actor,
+        authorId,
         'thread',
         {
           placeId,
@@ -1167,9 +1182,19 @@ export async function createPost(
   context: RequestContext,
 ): Promise<CommandOutcome<ContentCommandValue>> {
   ensureContentGrantTemplates(dependencies.access);
-  const author = account(actor);
+  const executor = account(actor);
   const body = request(input);
   const r = route(body.threadId);
+  const selector = publicationSelector(executor.accountId, body);
+  const publishingAs = selector && {
+    ...selector,
+    placeId: await mediaParentSnapshot(dependencies.pool, r, context.deadline, (client) =>
+      publicDiscussionPlace(client, r, body.threadId, []),
+    ),
+  };
+  if (publishingAs && publishingAs.placeId !== GLOBAL_CONTEXT && !dependencies.realmParticipation)
+    throw new ContentForbiddenError();
+  const authorId = publishingAs?.accountId ?? executor.accountId;
   const target = { route: r, id: newId(r) };
   const value = { threadId: body.threadId, itemId: target.id, revisionId: newId(r) };
   const commandOptions = options(dependencies, actor, r, CREATE_POST, body, context);
@@ -1181,13 +1206,15 @@ export async function createPost(
     context,
     false,
     true,
+    publishingAs?.placeId,
   );
   const inserted = new WeakMap<CommandTransaction, string>();
-  const entries = creationEntries(actor, [{ resource: target, type: 'content.post' }], inserted);
+  const entries = creationEntries(authorId, !!publishingAs, [{ resource: target, type: 'content.post' }], inserted);
   const baseAuthorization = parentCreationAuthorization({
     access: dependencies.access,
     actor,
     action: 'post:create',
+    ...(publishingAs ? { publishingAs } : {}),
     parent: { resource: container.resource, validate: container.validate },
     context: {
       pool: dependencies.pool,
@@ -1197,7 +1224,7 @@ export async function createPost(
       manifest: createResourceCreationManifest(entries),
     },
   });
-  const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt);
+  const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt, publishingAs?.accountId);
   const preflightAuthorization = container.wrap(baseAuthorization);
   const authorization = container.wrap(baseAuthorization, slow);
   try {
@@ -1223,14 +1250,16 @@ export async function createPost(
       const validated = document(
         body.body,
         body.licence,
-        body.subjectIds === undefined ? firstPost.subject_ids : body.subjectIds,
+        publishingAs || body.subjectIds === undefined ? firstPost.subject_ids : body.subjectIds,
       );
+      if (publishingAs) requireUnattachedDocument(validated.snapshot);
       await insertPost.run(tx, {
         route: r,
         thread_id: value.threadId,
         post_id: value.itemId,
         parent_id: body.parentId ?? null,
-        author_id: author.accountId,
+        author_id: authorId,
+        published_by_delegate: !!publishingAs,
         revision_id: value.revisionId,
         visibility,
         transaction_id: command.transactionId,
@@ -1243,7 +1272,7 @@ export async function createPost(
         await claimMedia(tx, {
           mediaIds,
           containerId: body.threadId,
-          author,
+          author: executor,
           itemId: value.itemId,
           revisionId: value.revisionId,
         });
@@ -1255,7 +1284,7 @@ export async function createPost(
       });
       return result(
         value,
-        actor,
+        authorId,
         'post',
         {
           placeId: container.placeId,
@@ -1610,7 +1639,7 @@ async function writePostRevision(
       });
       return result(
         value,
-        actor,
+        author.accountId,
         'revision',
         {
           placeId: container.placeId,

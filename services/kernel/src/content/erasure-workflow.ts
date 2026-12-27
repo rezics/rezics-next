@@ -257,10 +257,11 @@ export async function runAuthorErasure(
     runCommand(
       deps.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: source.accountId },
         partition,
         clock: deps.currentTime,
         receipt: {
-          actorAccountId: source.accountId,
           kind: 'content.author-erasure.cleanup',
           key: prefix + name,
           digest: createHash('sha256')

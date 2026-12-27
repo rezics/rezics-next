@@ -342,7 +342,7 @@ async function custodyCommand<T>(
 ) {
   return runCommand(
     f.pool,
-    { partition: partitionOf(identity.route), clock, deadline: Date.now() + 30000 },
+    { maintenance: true, partition: partitionOf(identity.route), clock, deadline: Date.now() + 30000 },
     async (client, context) => ({
       value: await action(client, context.time),
       events: [{ type: 'com.rezics.library.collection.updated.v1', data: { collectionId: identity.collectionId } }],

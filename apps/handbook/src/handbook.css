@@ -21,3 +21,56 @@
     --sl-text-h3: var(--sl-text-xl);
   }
 }
+
+/* Keep the entry links readable as a plain Markdown list in the repository. */
+.home .level-h2 {
+  margin-block-start: 1.75rem;
+}
+.home .level-h2 h2 {
+  font-size: var(--sl-text-2xl);
+}
+.home > ul:has(> li > strong > a) {
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.6rem;
+}
+.home > ul > li:has(> strong > a) {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) 2fr;
+  align-items: baseline;
+  gap: 0.8rem;
+  padding: 0.75rem 1rem;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.home > ul > li:has(> strong > a) + li {
+  border-block-start: 1px solid var(--sl-color-hairline);
+}
+.home li strong a {
+  font-size: 1rem;
+  text-decoration: none;
+}
+.home li strong a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.home li:has(strong a:is(:hover, :focus-visible)) {
+  background: var(--sl-color-bg-nav);
+}
+.home li strong a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (max-width: 36rem) {
+  .home > ul > li:has(> strong > a) {
+    display: block;
+  }
+  .home li strong {
+    display: block;
+    margin-block-end: 0.2rem;
+  }
+}

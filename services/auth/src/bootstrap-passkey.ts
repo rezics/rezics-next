@@ -5,6 +5,7 @@ import {
   type RegistrationResponseJSON,
   type AuthenticationResponseJSON,
 } from '@simplewebauthn/server';
+import { passkeyEnrollmentLimits } from '@rezics/auth-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { verifyApprover, installApprover, distinctKey } from './installation.ts';
@@ -18,6 +19,7 @@ const derive = (nonce: string, purpose: string) =>
 
 export async function bootstrapOptions(accountId: string, userName: string, nonce: string) {
   const registration = await generateRegistrationOptions({
+    supportedAlgorithmIDs: [...passkeyEnrollmentLimits.algorithms],
     rpID,
     rpName: 'REZICS',
     userID: new Uint8Array(derive(nonce, 'user:' + accountId)),
@@ -45,6 +47,7 @@ export async function verifyBootstrap(issuer: string, accountId: string, nonce: 
   const exercise = body.exercise as AuthenticationResponseJSON;
   const keyHash = recoveryKeyHash(accountId, body.new_key);
   const created = await verifyRegistrationResponse({
+    supportedAlgorithmIDs: [...passkeyEnrollmentLimits.algorithms],
     response: registration,
     expectedChallenge: derive(nonce, 'create').toString('base64url'),
     expectedOrigin: issuer,

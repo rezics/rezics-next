@@ -4,7 +4,7 @@ import { extensionRelease, extensionSigningPayload } from '@rezics/launcher-cont
 import { createLauncher } from '@rezics/launcher-core';
 import { expect, mock, test } from 'bun:test';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { workbenchRpc } from './workbench-rpc';
 
@@ -16,7 +16,7 @@ const owner = '10000000-0000-4000-8000-000000000000';
 const repository = 'north/guide';
 const github = 'https://api.github.com/repos/' + repository;
 
-function signed(major: number) {
+function signed(major: number, command = false) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const version = major + '.0.0';
   const tag = 'v' + version;
@@ -27,6 +27,7 @@ function signed(major: number) {
     schemaVersion: 1,
     contributes: {
       settings: [{ id: 'tooltips', title: 'Tooltips', default: true }],
+      ...(command && { commands: [{ id: 'note', title: 'Note', script: '() => "Ready"' }] }),
       ...(major > 1 && { games: [{ id: 'map', title: 'Map', executable: 'Map.exe' }] }),
     },
     ...(major > 1 && { dependencies: [{ id: 'north.routes', version: '^1.0.0' }] }),
@@ -113,6 +114,8 @@ async function fixture() {
     signal: new AbortController().signal,
     ...fixtureAccess(endpoint, 'fixture-report'),
   }));
+  const file = join(dataDir, 'local.rezext');
+  const changed = mock(() => {});
   function open() {
     const { workbench } = createLauncher({
       catalogUrl: endpoint,
@@ -124,13 +127,21 @@ async function fixture() {
     });
     return workbenchRpc(
       workbench,
-      async () => null,
-      () => {},
+      async () => file,
+      changed,
       () => {},
       authorize,
     ).handlers;
   }
-  return { server, open, calls, authorize, dispose: () => rm(dataDir, { recursive: true, force: true }) };
+  return {
+    server,
+    open,
+    calls,
+    authorize,
+    file,
+    changed,
+    dispose: () => rm(dataDir, { recursive: true, force: true }),
+  };
 }
 
 test('listed installs verify signed metadata, preserve the old copy on revocation and roll back offline', async () => {
@@ -155,6 +166,9 @@ test('listed installs verify signed metadata, preserve the old copy on revocatio
     await expect(api.installWorkbenchExtension(update.revision)).rejects.toThrow('Compromised signing key');
     expect((await api.listWorkbenchExtensions()).extensions[0]?.manifest.version).toBe('1.0.0');
     server.revokeOnDownload = false;
+    await expect(
+      api.previewGitHubExtension(server.current.release.artifact.url, server.current.release.artifact.sha256),
+    ).rejects.toThrow('revoked');
     server.current = signed(3);
     server.state = 'published';
     const newer = await api.previewListedExtension(server.current.ref);
@@ -180,6 +194,106 @@ test('listed installs verify signed metadata, preserve the old copy on revocatio
       expect(options?.credentials).toBe('omit');
       expect(new Headers(options?.headers).has('authorization')).toBe(false);
     }
+  } finally {
+    await dispose();
+  }
+});
+
+test('only confirmed revocation blocks identical local and GitHub bytes and their required dependents offline', async () => {
+  const { server, open, calls, authorize, file, changed, dispose } = await fixture();
+  try {
+    server.current = signed(1, true);
+    const { ref, content, release } = server.current;
+    const api = open();
+    const first = await api.previewListedExtension(ref);
+    await api.installWorkbenchExtension(first.revision);
+    const command = { command: pkg.id + '/note' };
+    await writeFile(
+      file,
+      JSON.stringify({
+        schemaVersion: 1,
+        name: 'Reading tools',
+        version: '1.0.0',
+        id: 'north.reader',
+        dependencies: [{ id: pkg.id, version: '^1.0.0' }],
+        contributes: { views: [{ id: 'guide', title: 'Guide', location: 'library', text: 'Reading' }] },
+      }),
+    );
+    const dependent = await api.chooseWorkbenchExtension();
+    await api.installWorkbenchExtension(dependent!.revision);
+
+    server.state = 'revoked';
+    await expect(api.checkExtensionListing(signed(1).ref)).rejects.toThrow('listing changed');
+    server.state = 'withdrawn';
+    await api.checkExtensionListing(ref);
+    expect(await api.runWorkbenchCommand(command)).toBe('Ready');
+    expect((await api.workbenchContext()).views).toHaveLength(1);
+    const before = (await api.listWorkbenchExtensions()).extensions[0]!;
+    changed.mockClear();
+    server.state = 'revoked';
+    await api.checkExtensionListing(ref);
+    expect(changed).toHaveBeenCalled();
+    expect((await api.workbenchContext()).views).toHaveLength(0);
+    await expect(api.runWorkbenchCommand(command)).rejects.toThrow('unavailable');
+    await expect(api.previewGitHubExtension(release.artifact.url, release.artifact.sha256)).rejects.toThrow('revoked');
+
+    const count = calls.length;
+    server.offline = true;
+    const offline = open();
+    const [provider, reader] = (await offline.listWorkbenchExtensions()).extensions;
+    expect(provider).toMatchObject({
+      enabled: true,
+      revocation: { reason: 'Compromised signing key' },
+      dependencyPlan: { blocked: true },
+    });
+    expect(provider!.revision).not.toBe(before.revision);
+    expect(reader?.dependencyPlan).toMatchObject({ blocked: true, dependencies: [{ status: 'revoked' }] });
+    await expect(offline.runWorkbenchCommand(command)).rejects.toThrow('unavailable');
+    const disabled = await offline.editWorkbenchExtension({
+      action: 'disable',
+      id: pkg.id,
+      revision: provider!.revision,
+    });
+    const revision = disabled.extensions[0]!.revision;
+    await expect(offline.editWorkbenchExtension({ action: 'enable', id: pkg.id, revision })).rejects.toThrow('revoked');
+    await offline.editWorkbenchExtension({ action: 'remove', id: pkg.id, revision });
+    await writeFile(file, content);
+    const restarted = open();
+    await expect(restarted.chooseWorkbenchExtension()).rejects.toThrow('revoked');
+    await writeFile(file, signed(1).content);
+    const replacement = await restarted.chooseWorkbenchExtension();
+    await restarted.installWorkbenchExtension(replacement!.revision);
+    expect((await restarted.workbenchContext()).views).toHaveLength(1);
+    expect(calls).toHaveLength(count);
+    expect(authorize).not.toHaveBeenCalled();
+  } finally {
+    await dispose();
+  }
+});
+
+test('a revoked restore point expires the review while keeping the installed release available', async () => {
+  const { server, open, dispose } = await fixture();
+  try {
+    const api = open();
+    const original = server.current;
+    await api.installWorkbenchExtension((await api.previewListedExtension(original.ref)).revision);
+    server.current = signed(2);
+    await api.installWorkbenchExtension((await api.previewListedExtension(server.current.ref)).revision);
+    const [before] = (await api.listWorkbenchExtensions()).extensions;
+    expect(before?.rollback?.version).toBe('1.0.0');
+    server.current = original;
+    server.state = 'revoked';
+    await api.checkExtensionListing(original.ref);
+    server.offline = true;
+    const offline = open();
+    const [current] = (await offline.listWorkbenchExtensions()).extensions;
+    expect(current?.manifest.version).toBe('2.0.0');
+    expect(current?.revocation).toBeUndefined();
+    expect(current?.rollback).toBeUndefined();
+    expect(current?.revokedBackup).toMatchObject({ version: '1.0.0', reason: 'Compromised signing key' });
+    const rollback = (revision: string) => offline.editWorkbenchExtension({ action: 'rollback', id: pkg.id, revision });
+    await expect(rollback(before!.revision)).rejects.toThrow('changed');
+    await expect(rollback(current!.revision)).rejects.toThrow('revoked');
   } finally {
     await dispose();
   }

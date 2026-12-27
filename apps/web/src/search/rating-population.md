@@ -1,23 +1,57 @@
 # Search rating population
 
-Search keeps the rating population separate from resource membership. The committed ratingPopulation query field
-contains one canonical Realm ID; a missing or empty field means the existing Global population. The filter field
-continues to express authored Realm or Collection membership. Selecting a rating population never creates, removes,
-or changes a membership condition. Search offers only the authorized Realm choices supplied by its native owner.
-One explicitly selected readable Realm population is private to the mounted visit and never enters public metadata
-or a public Search index. Native order and privacy outcomes remain authoritative.
+A Collection filter selects matching Subjects. The optional `ratingPopulation` field identifies
+one Realm whose standard-question ratings determine order. It does not select Subjects discussed
+in that Realm or add a membership condition. An absent or blank population means Global. Keep
+malformed selections on the correction path. Custom questions and a reader’s own vote do not
+select the order. [Card figures](../features/pages/public-rating-figure.tsx) stay Global.
 
-Realm rating order supports the standard question, descending published score, and one subject partition. Native
-Search intersects the complete query and filter set before ranking. The Web control does not collect candidates,
-compute Bayesian scores, or reorder a loaded preview. A sparse or empty native page can still have a continuation;
-the continuation stays opaque and generation-bound. Changing order or population starts a fresh traversal. Browser
-history restores the exact prior query, population and continuation.
+## Choose and apply an order
+
+The [Collection toolbar](../library/collection-reading-toolbar.tsx) opens a new search over the
+whole Collection, separate from finding a row on the current page. Start with one Collection
+ID and no member-page cursor, notes, filters or occurrence order. The [Realm home](../community/realm-home-actions.tsx)
+offers a standard rating search outside its discussion. Both entries use the [existing gates](advanced-admission.ts).
+A choice or a label cannot grant access. Kernel checks Global Subject read and each protected source.
+
+[Order](sort.tsx) keeps a pending pair. Select Top rated, choose a Realm through the
+[reader’s directory or an exact lookup](../community/realm-picker.tsx), confirm and Apply.
+An open picker pauses submission. Clearing the choice and applying explicitly selects Global.
+Changing order or population starts at the first window with the same query and predicates.
+A dormant selection stays in the address and is omitted from the native request until Top rated.
+Back restores the executed visit. [Saved searches](../feeds/search-query.ts) keep the predicate
+and order separately from the current window. Standard public sharing stays closed for private searches.
+
+## Collection search in Web
+
+[Request assembly](search-request.ts) uses the existing
+[Subject catalogue POST](../../../../docs/search/sources.md#search-within-one-collection) for a
+Collection or standalone Realm rating. Submit the complete filter, exact ranges, text and display
+languages. Omit the sort for name order without words or relevance with words. Top rated sends
+`sort: "rating"` with `population: {realm: id}` only for a selected Realm. No mixed representation,
+kind continuation, expanded recovery or inline facet preview enters this request. Collection
+facet options have their own [scoped request](refinement/scoped-refinement.ts).
+
+A full Collection search requests and renders the [Library list page](../library/reads.ts) of
+up to 100 Subjects. Keep the smaller editor and explicit preview limits. A preview can exceed
+its own budget even when the full search fits. The page limit counts returned results.
+A [preparing Collection](scoped-search-session.md#check-a-collection-in-progress) can span multiple pages.
+The native plan must authorize the complete curated or sealed population, resolve and
+deduplicate Subjects and apply the predicate and order before pagination. Web takes rows
+and the opaque continuation directly from the response. Never rank a loaded page.
+
+[Apply](search-scope-restart.ts) accepts a single required Collection on an AND path.
+Keep incompatible expressions editable. No Geo, owner predicates, mixed results or tag
+hierarchy expansion in this plan. Native admission owns released definitions, size, source
+eligibility and work limits. On an unsupported request keep the address and offer the
+[original Collection](discovery-public-links.ts) without search terms or filters. Preserve
+text diagnostics and correction separately. A discussion scope still uses name order.
 
 ## Native outcomes
 
-The control preserves the selected population and explains each native outcome:
+Preserve the selected population and respond to the native result.
 
-- **Ready:** the selected Realm’s standard-question order is available in one subject partition.
+- **Ready:** use the returned Subject order, including any unscored tail.
 - **Preparing:** keep the current search basis and retry when the native index is ready.
 - **Unavailable:** explain the failure and offer a fresh retry. Never substitute Global order or sort the loaded
   preview.
@@ -32,18 +66,11 @@ and do not enter public kind, card or index data. The Global standard-question a
 
 The protected producer and its disclosure boundary are defined by
 [the Realm rank source](../../../../services/kernel/src/rating/realm-rank.ts) and
-[Rating’s protected Realm rank contract](../../../../services/kernel/src/rating/README.md#protected-realm-rank-source).
-The installed [Search rating contract](../../../../services/kernel/src/search/README.md#global-rating-order) retains
+[Rating’s protected Realm rank contract](../../../../services/kernel/src/rating/docs/realm-order.md).
+The installed [Search rating contract](../../../../services/kernel/src/search/docs/rating-order.md) retains
 query/filter integration and native cursor ownership.
 
-Decision: Search uses the separate ratingPopulation field for the canonical Realm ID; blank or missing means
-Global, and changing that basis clears the continuation.
-
-Search renders both native selectors with their own boundary and an unconstrained wrapper; population help stays
-below the control and is its accessible description. All population and Realm-readiness copy uses the page locale,
-including when presenters in different locales coexist.
-
-Decision: a failed client-module load exposes a same-URL document reload beside the retained native server response;
-pending operations keep their loading state, and rejected session or Search observations settle as unavailable.
-The unhydrated inline filter form remains a native fallback. After hydration, phone filters open in the scrolling
-sheet; an expanded fallback by itself does not establish that a result or session request is pending.
+The [GET fields](get-choice-field.tsx) preserve a committed order and population across hydration.
+If the selected Realm cannot be named, retain its reference. Clear private rows, labels and
+picker state when the reader changes. [Session recovery](scoped-search-session.md) keeps the
+full return destination. Loading and transient failures do not authorize another population.

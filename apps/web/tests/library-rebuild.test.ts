@@ -241,7 +241,13 @@ const fake = Bun.serve({
     const alice = website.actor(request) === 'alice';
     if (url.pathname === '/v1/platform/exposure')
       return json({
-        admitted: ['personal_library', 'reading_progress', 'collections', ...(alice ? ['library_entry.delete'] : [])],
+        admitted: [
+          'personal_library',
+          'reading_progress',
+          'library_continue.list',
+          'collections',
+          ...(alice ? ['library_entry.delete'] : []),
+        ],
       });
     if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
 
@@ -429,7 +435,7 @@ test(
     expect(first).toContain('data-ratio="5:7"');
     expect(first).toContain(`href="/en/subjects/${zebra.id}/${slug('Zebra story')}"`);
     expect(text(first)).toContain('Book');
-    expect(text(first)).toContain('Completed');
+    expect(text(first)).toContain('Read');
     expect(first).toContain(`datetime="${stamp}"`);
     expectPlaceholder(withTitle(list, 'Apple story'));
     const hidden = withTitle(list, 'Unavailable');
@@ -444,7 +450,7 @@ test(
     const chinese = await readPage('/zh-Hans/library?layout=list', cookie);
     const localized = text(withTitle(items(chinese.html, shelfRows), 'Zebra story'));
     expect(localized).toContain('书籍');
-    expect(localized).toContain('已完成');
+    expect(localized).toContain('已读');
 
     const browserPage = await open('/en/library?layout=list', cookie);
     try {

@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { withQueryAccounting } from '../../src/database/pool.ts';
@@ -28,8 +29,8 @@ test('co-located viewer facts recheck native identity after reading the original
     }));
     await fixture.database.admin.query(
       `INSERT INTO library.entry
-         (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-       VALUES ($1,$2,$3,'planned',1,now(),now(),$4,$5)`,
+         (library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
+       VALUES (${storedProfilePinSql},$1,$2,$3,'planned',1,now(),now(),$4,$5)`,
       [routeOf(actor.accountId), actor.accountId, original, randomUUID(), randomUUID()],
     );
     const observe = async () => {

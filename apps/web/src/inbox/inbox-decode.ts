@@ -229,6 +229,18 @@ function validActor(value: unknown): value is NativeActor {
   );
 }
 
+function validPlace(value: unknown) {
+  if (!isRecord(value)) return false;
+  if (value.kind === 'global') return exactKeys(value, ['kind']);
+  return (
+    value.kind === 'realm' &&
+    exactKeys(value, ['kind', 'id', 'title', 'address']) &&
+    noticeId(value.id) &&
+    typeof value.title === 'string' &&
+    (value.address === null || typeof value.address === 'string')
+  );
+}
+
 function validTarget(value: unknown): value is NativeTarget {
   if (
     !isRecord(value) ||
@@ -239,11 +251,19 @@ function validTarget(value: unknown): value is NativeTarget {
       'boardId',
       'threadTitle',
       'boardTitle',
+      ...('place' in value ? ['place'] : []),
       ...('subjectId' in value ? ['subjectId'] : []),
+      ...('publishedByDelegate' in value ? ['publishedByDelegate'] : []),
     ])
   )
     return false;
+  if ('place' in value && (value.state !== 'available' || !validPlace(value.place))) return false;
   if ('subjectId' in value && !noticeId(value.subjectId)) return false;
+  if (
+    'publishedByDelegate' in value &&
+    (value.publishedByDelegate !== true || value.state !== 'available' || !noticeId(value.threadId))
+  )
+    return false;
   if (value.state !== 'available' && value.state !== 'withheld') return false;
   for (const field of ['threadId', 'postId', 'boardId'] as const)
     if (value[field] !== null && !noticeId(value[field])) return false;
@@ -339,6 +359,8 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
   if (!expectedPath || value.actions.markSeen.path !== expectedPath) return false;
   const target = value.target;
   const open = value.actions.open as NativeActions['open'];
+  if (target.place && value.kind !== 'reply') return false;
+  if (value.kind === 'reply' && open !== null && open.kind !== 'thread_post') return false;
   if (value.threadId !== target.threadId || value.postId !== target.postId) {
     // An author's decision keeps its original references even when Content withholds the live target.
     return (
@@ -445,7 +467,7 @@ export function isInboxSelection(value: unknown): value is InboxSelection {
 }
 
 export function isInboxKindFilter(value: unknown): value is InboxKindFilter {
-  return value === 'mention' || value === 'moderation_decision';
+  return value === 'reply' || value === 'mention' || value === 'moderation_decision';
 }
 
 /** The address selects a window. The native read still admits the cursor for the current viewer and filters. */

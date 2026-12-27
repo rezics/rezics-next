@@ -1,1 +1,0 @@
-{{task.checkOnce}} The acceptance placement is local. Ignore older prompt, saved session, remote invocation or `--wait` recipes. Avoid remote-check and native, host or database routes. Do not report an old check as cancelled.

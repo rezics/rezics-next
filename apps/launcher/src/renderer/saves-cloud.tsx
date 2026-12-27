@@ -1,3 +1,6 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import { isVisualNovelSaveRoot, type Instance, type RestorePreview, type Snapshot } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -5,19 +8,22 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useCallback, useState } from 'react';
-import { privateSaveKind, saveKindNames, type SaveAction, type SaveReview, type StoredSave } from '../shared/saves-cloud';
+import {
+  privateSaveKind,
+  saveKindNames,
+  type SaveAction,
+  type SaveReview,
+  type StoredSave,
+} from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
 import { formatSize, RestoreReview, saveFolderNames, SnapshotDetails } from './saves';
 
 function details(save: StoredSave) {
-  const scope = save.worldId ? 'World ' + (save.worldName ?? save.worldId.slice(0, 10)) : saveKindNames[save.kind];
-  return [
-    scope,
-    new Date(save.createdAt).toLocaleString(),
-    formatSize(save.bytes),
-    'SHA-256 ' + save.sha256.slice(0, 12),
-  ];
+  const scope = save.worldId
+    ? 'World ' + (save.worldName ?? shortenIdentifier(save.worldId))
+    : saveKindNames[save.kind];
+  return [scope, new Date(save.createdAt).toLocaleString(), formatSize(save.bytes)];
 }
 
 function TransferReview({
@@ -48,7 +54,21 @@ function TransferReview({
   return (
     <div className="version-list stack wrap-anywhere" aria-label="Cloud backup review">
       <h3>{remove ? 'Delete cloud copy?' : upload ? 'Review upload' : 'Review download'}</h3>
-      <MetaLine items={[instance.name, 'Profile ' + review.profileId]} />
+      <bdi>{instance.name}</bdi>
+      <NativeDisclosure label="Verify backup">
+        <p>
+          Profile <Identifier value={review.profileId} label="Profile" full />
+        </p>
+        {review.action !== 'upload' && (
+          <p>
+            Backup <Identifier value={review.remote.snapshotId} full label="Backup" />
+          </p>
+        )}
+        <p>
+          SHA-256{' '}
+          <Identifier value={review.action === 'upload' ? review.sha256 : review.remote.sha256} full label="SHA-256" />
+        </p>
+      </NativeDisclosure>
       {review.folder && (
         <div className="grid gap-2">
           <strong>{upload ? 'Backed up from' : 'Save folder on this computer'}</strong>
@@ -81,7 +101,7 @@ function TransferReview({
               </li>
             ))}
           </ul>
-          <MetaLine items={[formatSize(review.bytes) + ' to transfer', 'SHA-256 ' + review.sha256.slice(0, 12)]} />
+          <MetaLine items={[formatSize(review.bytes) + ' to transfer']} />
           <p>All files in these backup folders go to your private storage. Labels, pins and mod lists stay here.</p>
           {review.matching?.state === 'complete' && <p>Already saved as #{review.matching.generation}.</p>}
           {review.matching?.state === 'uploading' && (
@@ -279,13 +299,13 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
                 </p>
               )}
               <p className="muted">
-                Choose a folder with only this game’s saves, such as .sav and .dat files. Programs, links,
-                suspected credentials and unsupported files block transfer. The archive must fit in 2 GiB.
+                Choose a folder with only this game’s saves, such as .sav and .dat files. Programs, links, suspected
+                credentials and unsupported files block transfer. The archive must fit in 2 GiB.
               </p>
               {!!data.excluded && (
                 <p className="muted">
-                  {data.excluded} {data.excluded === 1 ? 'backup stays' : 'backups stay'} in local Save history.
-                  Only eligible backups from this installation’s selected folder appear here.
+                  {data.excluded} {data.excluded === 1 ? 'backup stays' : 'backups stay'} in local Save history. Only
+                  eligible backups from this installation’s selected folder appear here.
                 </p>
               )}
             </div>
@@ -389,7 +409,9 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
             </Button>
           </div>
           {minecraft && <p className="muted">Only single-world backups can be uploaded.</p>}
-          {!data.local.length && !needsFolder && <p>No eligible backups yet. Close the game and create one to upload.</p>}
+          {!data.local.length && !needsFolder && (
+            <p>No eligible backups yet. Close the game and create one to upload.</p>
+          )}
           <ul className="rows">
             {data.local.slice(0, limit).map((s) => (
               <li className="row-item" key={s.id}>

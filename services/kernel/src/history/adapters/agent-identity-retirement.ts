@@ -415,8 +415,10 @@ async function advanceInFrame(
   const native = currentAgentIdentityHistoryUnit()?.prepaid
     ? await identityHistoryCommand(deps.pool, funded, readNative, source.partition)
     : (
-        await runCommand(deps.pool, { partition: source.partition, deadline: funded.deadline }, async (tx) =>
-          noEffect(await readNative(tx)),
+        await runCommand(
+          deps.pool,
+          { maintenance: true, partition: source.partition, deadline: funded.deadline },
+          async (tx) => noEffect(await readNative(tx)),
         )
       ).value;
   if (
@@ -532,8 +534,10 @@ export async function readAgentIdentityRetirementStage(
   const handoff = await withSingleCommandAttempt(
     async () =>
       (
-        await runCommand(pool, { partition: fixed.source.partition, deadline: context.deadline }, async (tx) =>
-          noEffect(await sourceHandoff(tx, fixed)),
+        await runCommand(
+          pool,
+          { maintenance: true, partition: fixed.source.partition, deadline: context.deadline },
+          async (tx) => noEffect(await sourceHandoff(tx, fixed)),
         )
       ).value,
   );

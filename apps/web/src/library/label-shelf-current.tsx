@@ -1,3 +1,4 @@
+import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { parseLabelsAddress } from './labels-address';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
@@ -274,7 +275,14 @@ function LabelShelfVisit(props: {
       return emptyLabelShelfWindow();
     });
   };
-  return <LabelShelfRead {...props} windows={windows} onStage={stage} onAdmitted={admit} onFailed={fail} />;
+  return (
+    <AuthoringDepartureBoundary
+      sessionBound={false}
+      navigationContext={({ pathname, search }) => JSON.stringify([pathname, sourceKey(sourceAt(search))])}
+    >
+      <LabelShelfRead {...props} windows={windows} onStage={stage} onAdmitted={admit} onFailed={fail} />
+    </AuthoringDepartureBoundary>
+  );
 }
 
 function internalLibraryHref(href: string, locale: string): string {
@@ -315,6 +323,7 @@ function LabelShelfRead({
 }) {
   const client = useQueryClient();
   const router = useRouter();
+  const { requestNavigation } = useAuthoringDeparture(false, false, 'label-shelf-pages');
   const location = useLocation();
   const currentHref = location.publicHref;
   const directory = location.state?.labelDirectory;
@@ -468,10 +477,13 @@ function LabelShelfRead({
   };
   const moveTo = (move: LabelShelfWindowMove, target: string | null, action: HTMLElement) => {
     if (!isCurrent()) return;
-    onStage(move, target, action, source.cursor);
-    void router.navigate({
-      href: internalLibraryHref(hrefAt(target), locale),
-      ...(back?.valid && directory ? { state: { labelDirectory: directory } } : {}),
+    requestNavigation(() => {
+      if (!isCurrent()) return;
+      onStage(move, target, action, source.cursor);
+      void router.navigate({
+        href: internalLibraryHref(hrefAt(target), locale),
+        ...(back?.valid && directory ? { state: { labelDirectory: directory } } : {}),
+      });
     });
   };
   const action = (move: LabelShelfWindowMove, target: string | null) => ({
@@ -542,8 +554,6 @@ function LabelShelfRead({
       refreshAssignments={(source, target) => {
         void refreshReaders(source, target);
       }}
-      canUndo={() => isCurrent() && origin.capture(...readGroups, 'library_label.unassign')()}
-      csrfToken={() => origin.read().csrfToken}
     >
       {(move) => (
         <>

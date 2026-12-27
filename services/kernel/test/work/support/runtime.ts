@@ -99,6 +99,12 @@ if (mode === 'registry') {
         DBOS.registerWorkflow(async (id: string, destination?: string) => step(id, destination), {
           name: 'fixture.work',
         });
+        DBOS.registerWorkflow(
+          async (ids: string[]) => {
+            await DBOS.resumeWorkflows(ids);
+          },
+          { name: 'fixture.resume' },
+        );
       },
     },
   ];

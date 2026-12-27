@@ -64,7 +64,7 @@ import { GameIcon, instanceMetadata } from './installed-games';
 import { GameAtlasPanel } from './game-atlas';
 import { GameArt } from './library-covers';
 import { CloudWorkspace } from './cloud-workspace';
-import { LauncherMode, useDeviceAccount, useOfflineMode } from './launcher-mode';
+import { LauncherMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { InstallHandoff } from './package-install-review';
 import { OpenSourceGames, Packages } from './packages';
@@ -119,6 +119,7 @@ type View =
 function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
+  const accountName = useDeviceAccountName();
   const [view, setView] = useState<View>({ type: 'installed' });
   const [railOpen, setRailOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -745,9 +746,9 @@ function Launcher({ account }: { account: ReactNode }) {
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
               </Button>
-              {accountId && (
+              {accountName && accountName !== accountId && (
                 <p className="wrap-anywhere">
-                  Device account <bdi>{accountId}</bdi>
+                  Signed in to Launcher as <bdi>{accountName}</bdi>
                 </p>
               )}
               <p className="muted">Your browser can use a different account from Launcher.</p>
@@ -948,7 +949,12 @@ function Game(props: GameProps) {
   const Provider = bundledInstancePresentation(props.instance)?.LaunchSetup;
   if (!Provider) return <GameWorkspace {...props} />;
   return (
-    <Provider api={window.launcher} instance={props.instance}>
+    <Provider
+      api={window.launcher}
+      instance={props.instance}
+      instanceUnavailable={!!props.library.error}
+      preparing={props.preparingMinecraft}
+    >
       {(setup) => <GameWorkspace {...props} setup={setup} />}
     </Provider>
   );
@@ -994,9 +1000,15 @@ function GameWorkspace({
     if (setup?.issue && launchError?.endsWith(setup.issue)) setResolvedLaunchRevision(launchRevision);
   }, [setup?.issue, launchError, launchRevision]);
   const activeSession = session?.instanceId === instance.id ? session : null;
+  const localGame = instance.kind === 'local' && !instance.openSource;
+  const checkingGame = localGame && (library.pending || !!library.error);
   const presentation = bundledInstancePresentation(instance);
   const LaunchRecovery = presentation?.LaunchRecovery;
   const canLaunch = presentation?.canLaunch(instance) ?? true;
+  const choice =
+    canLaunch && !session && !action.pending && !isActiveMinecraftPreparation(preparation)
+      ? setup?.requiredChoice
+      : undefined;
   const panels = bundledGamePanels(instance);
   const overview = panels.find(({ placement }) => placement === 'overview');
   const extensions = useContributions(api, instance.id);
@@ -1164,7 +1176,10 @@ function GameWorkspace({
         </span>
         <div className="game-title">
           <h1>{instance.name}</h1>
-          {library.index.editionLabels.has(instance.id) && <small className="installation-id">{instance.id}</small>}
+          {library.index.editionLabels.has(instance.id) &&
+            !instanceMetadata(instance).some((part) => part === library.index.editionLabels.get(instance.id)) && (
+              <small className="installation-id">{library.index.editionLabels.get(instance.id)}</small>
+            )}
           <div className="game-subtitle">
             <GameIcon instance={instance} />
             <MetaLine className="muted" items={instanceMetadata(instance)} />
@@ -1179,9 +1194,14 @@ function GameWorkspace({
               </Button>
             )}
           </div>
-          {setup?.control(selectPanel)}
+          {setup?.control?.(selectPanel)}
+          {choice && (
+            <p className="mt-1 text-sm" role="status">
+              {choice.message}
+            </p>
+          )}
         </div>
-        <div className="actions">
+        <div className="actions max-w-full">
           {!offline && instance.openSource && (
             <Button variant="outline" onClick={openCatalogue}>
               View release in catalogue
@@ -1205,20 +1225,25 @@ function GameWorkspace({
               <Wrench aria-hidden="true" data-icon="inline-start" /> Repair game
             </Button>
           )}
-          {canLaunch && !session && instance.kind === 'local' && !instance.openSource && (
+          {canLaunch && !session && localGame && !instance.modProfile && (
             <ProtectedPlay
               key={instance.id}
               api={api}
               instanceId={instance.id}
-              disabled={action.pending || backingUp}
+              disabled={action.pending || backingUp || checkingGame}
             />
           )}
           {canLaunch && !session && instance.kind !== 'minecraft' && !instance.openSource && (
             <LifetimeChoice mode={tracking} disabled={action.pending} change={setTracking} />
           )}
-          {(canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
+          {choice && (
+            <Button size="lg" onClick={() => selectPanel(choice.panel, choice.focusId)}>
+              {choice.label}
+            </Button>
+          )}
+          {!choice && (canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
             <Button
-              className="launch-game"
+              className="launch-game h-auto min-h-10 max-w-full py-2 wrap-anywhere whitespace-normal"
               size="lg"
               disabled={
                 action.pending ||
@@ -1226,17 +1251,21 @@ function GameWorkspace({
                 session !== null ||
                 backingUp ||
                 setup?.blocked ||
+                checkingGame ||
                 (instance.kind === 'minecraft' && preparingMinecraft)
               }
               onClick={() =>
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    if (setup)
+                    if (setup && instance.kind !== 'minecraft' && !instance.openSource)
                       await api.launch(instance.id, tracking === 'direct' ? undefined : tracking, setup.revision);
                     else if (tracking === 'direct') await api.launch(instance.id);
                     else await api.launch(instance.id, tracking);
                     onLaunched();
+                  } catch (error) {
+                    if (localGame) refresh();
+                    throw error;
                   } finally {
                     setup?.refresh();
                     const finishedAt = Date.now();
@@ -1252,7 +1281,7 @@ function GameWorkspace({
                   ? activeSession.pid
                     ? 'Playing'
                     : 'Check game'
-                  : 'Play'}
+                  : (setup?.playLabel ?? 'Play')}
             </Button>
           )}
           {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}
@@ -1297,7 +1326,13 @@ function GameWorkspace({
         </div>
       )}
       {LaunchRecovery && !action.pending && !action.error && !activeSession && selectedPanel !== 'logs' && (
-        <LaunchRecovery key={instance.id} api={api} instance={instance} selectPanel={selectPanel} />
+        <LaunchRecovery
+          key={instance.id}
+          api={api}
+          instance={instance}
+          selectPanel={selectPanel}
+          primaryAction={choice?.recovery}
+        />
       )}
       <Failure error={launchError} />
       {(launchError || (action.error && setup?.issue)) && navigation?.panel !== 'logs' && (

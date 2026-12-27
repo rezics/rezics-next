@@ -153,9 +153,10 @@ async function execute(authorization: CommandAuthorization, child?: string, type
     {
       partition: partitionOf(f.resource.route),
       deadline,
-      basis: { actorAccountId: f.actorId, clientId: f.actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: f.actorId },
+      basis: { clientId: f.actor.clientId, requestedBy: null },
       authorization,
-      receipt: { actorAccountId: f.actorId, kind: 'callback.test', key: crypto.randomUUID(), digest: Buffer.alloc(32) },
+      receipt: { kind: 'callback.test', key: crypto.randomUUID(), digest: Buffer.alloc(32) },
     },
     async (tx) => {
       await tx.query('INSERT INTO public.callback_effect VALUES ($1)', [child ?? newId(f.resource.route)]);
@@ -315,21 +316,10 @@ const sites: Record<string, (fail: Fail) => Promise<unknown>> = {
     return realm.run(realm.actor, realm.permissions({ realmRoleReader: fail }));
   },
   async 'realm terminal evidence'(fail) {
-    await createMembershipInverseCommands({ pool, realmAuthority: { readTerminal: fail, readChange: fail } }).release({
+    await createMembershipInverseCommands({ pool, realmAuthority: { readTerminal: fail } }).release({
       accountId: f.actorId,
       principal: { kind: 'realm', id: realmId },
       reservationId: newId(0x789a),
-      key: crypto.randomUUID(),
-    });
-  },
-  async 'realm change evidence'(fail) {
-    await createMembershipInverseCommands({
-      pool,
-      realmAuthority: { readTerminal: fail, readChange: fail },
-    }).bootstrapStep({
-      accountId: f.actorId,
-      principal: { kind: 'realm', id: realmId },
-      sourceTransactionId: newId(0x789a),
       key: crypto.randomUUID(),
     });
   },
@@ -439,7 +429,7 @@ for (const [site, invoke] of Object.entries(sites)) {
             ? DurableInitiatorUnavailableError
             : site.startsWith('workflow')
               ? WorkflowApprovalDeniedError
-              : site.startsWith('realm terminal') || site.startsWith('realm change')
+              : site.startsWith('realm terminal')
                 ? LifecycleDeniedError
                 : GrantDeniedError,
         );

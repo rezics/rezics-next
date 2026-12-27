@@ -1,16 +1,18 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { useOperation } from '../../kernel/exposure';
+import { EditionReadRetry } from '../../library/subject-entry-state-review/edition-result';
 import { subjectSlotReturnTo } from '../../library/subject-slot-return-context';
 import type { SubjectLibrarySlotData } from '../../library/subject-slot';
 import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
+import { entryTargetScope } from '../../library/entry-title';
 import { RichPrivateEntry } from '../../library/rich-private-entry/view';
 import { useSubjectLibraryObservation } from '../../library/subject-library-current-origin';
 import { ConfiguredProfileControls } from '../../library/configured-profile-controls';
-import type { useSession } from '../../session/query';
+import { sessionQuery, type useSession } from '../../session/query';
 import type { SubjectFrameData } from './subject-frame-model';
 import { subjectLibraryQuery } from './subject-queries';
 
@@ -99,6 +101,8 @@ export function SubjectLibraryLeaf({
   locale: string;
   session: ReaderSession;
 }) {
+  const client = useQueryClient();
+  const router = useRouter();
   const entryAdmitted = useOperation('library_entry.get');
   const observation = useSubjectLibraryObservation({ id: frame.id, type: frame.type, label: frame.title.text }, locale);
   const entryReady = entryAdmitted && observation.value.entryAdmitted;
@@ -195,18 +199,31 @@ export function SubjectLibraryLeaf({
     ...(publicPage.current.count ? { publicCollectionsCount: publicPage.current.count } : {}),
   };
   if (saveOnly) {
-    if (!current.entryAvailable || !current.stateOptions?.length || !current.csrfToken) {
-      if (isFetching || !admitted) return <p role="status">{m.save_to_rezics_loading()}</p>;
+    const edition = frame.type === 'bf:Instance';
+    const recheck = async () => {
+      if (!isCurrent() || isFetching) return;
+      if (edition) {
+        // A lost reply can span an account change or a withdrawn Edition. Resolve both before the point read.
+        await client.fetchQuery({ ...sessionQuery, staleTime: 0 });
+        if (!isCurrent()) return;
+        await router.invalidate({ sync: true });
+      }
+      if (isCurrent()) await refetch();
+    };
+    if (isFetching || !admitted) return <p role="status">{m.save_to_rezics_loading()}</p>;
+    if (
+      isError ||
+      !data?.entryAvailable ||
+      !data.csrfToken ||
+      data.csrfToken !== session.csrfToken ||
+      data.provenance?.csrfToken !== session.csrfToken ||
+      (!data.stateOptions?.length && !(edition && data.entry))
+    ) {
+      if (edition) return <EditionReadRetry onRecheck={recheck} />;
       return (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert">{m.save_to_rezics_unavailable()}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (isCurrent()) void refetch();
-            }}
-          >
+          <Button type="button" variant="outline" className="ui-control" onClick={() => void recheck()}>
             {m.library_follow_retry()}
           </Button>
         </div>
@@ -214,24 +231,29 @@ export function SubjectLibraryLeaf({
     }
     return (
       <SubjectLibrarySlot
+        key={edition ? data.provenance?.readId : undefined}
         presentation="save"
+        onRecheck={recheck}
         subject={{ id: frame.id, type: frame.type, label: frame.title.text }}
         locale={locale}
-        data={current}
+        data={data}
       />
     );
   }
+  const target = { id: frame.id, type: frame.type, ...subjectSlotName(frame, locale) };
+  const privateLabel = [target.label, entryTargetScope(target) ?? target.detail].filter(Boolean).join(' · ');
   return (
     <div className="min-h-9">
       <SubjectLibrarySlot
         allowLike={!!frame.allowLike}
         presentation={frame.type === 'schema:Book' || frame.type === 'schema:BookSeries' ? 'book' : 'detail'}
-        subject={{ id: frame.id, type: frame.type, ...subjectSlotName(frame, locale) }}
+        subject={target}
         locale={locale}
         data={current}
       />
       <RichPrivateEntry
-        subject={{ id: frame.id, label: frame.title.text }}
+        subject={{ id: frame.id, label: privateLabel }}
+        targetShown={!!current.entry && frame.type === 'schema:Book'}
         session={session}
         admitted={entryReady && query.enabled === true}
         returnTo={returnTo}
@@ -283,7 +305,7 @@ export function SubjectLibraryLeaf({
             if (isCurrent()) void refetch();
           }}
         >
-          {m.library_selection_retry()}
+          {m.library_subject_reload()}
         </Button>
       ) : null}
     </div>

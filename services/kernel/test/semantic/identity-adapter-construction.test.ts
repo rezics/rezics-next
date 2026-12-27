@@ -215,13 +215,21 @@ test('ordinary identity, reviewed Person and Rating participant use the same con
     const port = installIdentityAdapterRuntime(caps);
 
     expect(
-      await port.store.prepareAdmission(pool, {}, { intent: unmerge, receipt: { kind: 'erased' } as never }),
+      await port.store.prepareAdmission(
+        pool,
+        { maintenance: true },
+        { intent: unmerge, receipt: { kind: 'erased' } as never },
+      ),
     ).toEqual({
       jobId: original,
       epoch: 1n,
     });
     expect(
-      await identityEpochStore().prepareAdmission(pool, {}, { intent: unmerge, receipt: { kind: 'erased' } as never }),
+      await identityEpochStore().prepareAdmission(
+        pool,
+        { maintenance: true },
+        { intent: unmerge, receipt: { kind: 'erased' } as never },
+      ),
     ).toEqual({
       jobId: original,
       epoch: 1n,
@@ -416,8 +424,16 @@ test('two constructed applications retain independent capabilities across store,
   try {
     installIdentityAdapterRuntime(capsB);
 
-    const pendingA = applicationA.store.prepareAdmission(pool, {}, { intent: unmerge, receipt: accountReceipt });
-    const pendingB = applicationB.store.prepareAdmission(pool, {}, { intent: unmerge, receipt: accountReceipt });
+    const pendingA = applicationA.store.prepareAdmission(
+      pool,
+      { maintenance: true },
+      { intent: unmerge, receipt: accountReceipt },
+    );
+    const pendingB = applicationB.store.prepareAdmission(
+      pool,
+      { maintenance: true },
+      { intent: unmerge, receipt: accountReceipt },
+    );
     releaseB();
     await expect(pendingB).rejects.toThrow(IdentityEpochStoreError);
     releaseA();

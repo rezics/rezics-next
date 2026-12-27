@@ -79,7 +79,7 @@ export async function installReportLocatorPage(
     ).rows;
   });
   for (const row of selected) await installReportReporter(pool, row.report_id);
-  const result = await runCommand(pool, { partition }, async (tx) => {
+  const result = await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     const current = (
       await tx.query<Cut>(
         'SELECT epoch, position::text, expected::text, applied::text, notified FROM content.report_locator_cut WHERE partition_no=$1 FOR UPDATE',
@@ -171,7 +171,7 @@ export function createReportLocatorInstallationEffect(pool: Pool): Effect {
         data.applied !== data.expected
       )
         throw new Error('Report locator installation certificate mismatch');
-      await runCommand(pool, { partition: 0 }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
         const added = await tx.query(
           `INSERT INTO content.report_locator_installed(route, source_partition, epoch, position, expected)
            VALUES (0,$1,$2,$3,$4) ON CONFLICT (route, source_partition) DO NOTHING RETURNING source_partition`,

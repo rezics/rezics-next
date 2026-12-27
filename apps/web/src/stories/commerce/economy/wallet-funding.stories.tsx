@@ -1,8 +1,9 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { formatEconomyAmount } from '../../../economy/amount';
+import { economyAmountInput, formatEconomyAmount } from '../../../economy/amount';
 import type { FundingCommand } from '../../../economy/commands';
 import { EconomyFrame } from '../../../economy/frame';
 import { WalletFunding } from '../../../economy/wallet-funding';
@@ -74,15 +75,17 @@ type Story = StoryObj<typeof meta>;
 export const DepositReviewAndRetry: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    const amount = canvas.getByRole('textbox', { name: m.economy_asset_minor_units({ asset: asset.id }) });
+    const amount = canvas.getByRole('textbox', { name: m.economy_wallet_transfer_amount({ asset: asset.id }) });
     const review = canvas.getByRole('button', { name: m.economy_funding_review() });
-    await userEvent.type(amount, depositAmount + '0');
-    await expect(amount).toHaveAccessibleDescription(m.economy_funding_amount_invalid());
+    await userEvent.type(amount, economyAmountInput(getLocale(), depositAmount, 2) + '0');
+    await expect(amount).toHaveAccessibleDescription(
+      m.economy_amount_invalid({ example: economyAmountInput(getLocale(), '1', 2) }),
+    );
     await expect(review).toBeDisabled();
     await userEvent.keyboard('{Backspace}');
     await userEvent.click(review);
     await expect(canvas.getByRole('heading', { name: m.economy_funding_review() })).toHaveFocus();
-    await expect(canvas.getByText(formatEconomyAmount(getLocale(), depositAmount))).toBeVisible();
+    await expect(canvas.getByText(formatEconomyAmount(getLocale(), depositAmount, 2))).toBeVisible();
     await expect(args.submitted).not.toHaveBeenCalled();
 
     await userEvent.click(canvas.getByRole('button', { name: m.economy_funding_confirm() }));
@@ -118,13 +121,13 @@ export const ReviewWithdrawal: Story = {
     await userEvent.click(canvas.getByRole('combobox', { name: m.economy_funding_direction() }));
     const options = await within(canvasElement.ownerDocument.body).findByRole('listbox');
     await userEvent.click(within(options).getByRole('option', { name: m.economy_withdrawal() }));
-    const amount = canvas.getByRole('textbox', { name: m.economy_asset_minor_units({ asset: asset.id }) });
-    await userEvent.type(amount, '2501');
+    const amount = canvas.getByRole('textbox', { name: m.economy_wallet_transfer_amount({ asset: asset.id }) });
+    await userEvent.type(amount, economyAmountInput(getLocale(), '2501', 2));
     const review = canvas.getByRole('button', { name: m.economy_funding_review() });
     await expect(review).toBeDisabled();
     await expect(amount).toHaveAccessibleDescription(m.economy_funding_insufficient());
     await userEvent.clear(amount);
-    await userEvent.type(amount, '2500');
+    await userEvent.type(amount, economyAmountInput(getLocale(), '2500', 2));
     await userEvent.click(review);
     await expect(canvas.getByText(m.economy_available())).toBeVisible();
     await expect(args.submitted).not.toHaveBeenCalled();
@@ -137,7 +140,7 @@ export const ReopenWithdrawalReceipt: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.economy_funding_confirmed())).toBeVisible();
     await expect(canvas.getByText(m.economy_withdrawal())).toBeVisible();
-    await expect(canvas.getByText(intentId)).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(intentId))).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.economy_funding_receipt() })).toBeVisible();
     await expect(args.submitted).not.toHaveBeenCalled();
   },

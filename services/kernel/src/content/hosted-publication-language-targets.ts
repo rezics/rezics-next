@@ -1,3 +1,4 @@
+import { validateGamebookChapters, type GamebookChapter } from './hosted-gamebook.ts';
 import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
@@ -8,7 +9,7 @@ import {
 } from './hosted-chapters-attachments.ts';
 import { pageHostedLanguageBindings } from './hosted-chapter-language-store.ts';
 import type { HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
-import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from './hosted-version-draft-write.ts';
 import { readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
 import {
   createHostedLanguageNamespace,
@@ -63,15 +64,18 @@ export async function prepareHostedPublicationLanguageTargets(
   actor: Actor,
   locator: Locator,
   deadline: number,
+  gamebook = false,
 ): Promise<HostedPublicationLanguagePreparation> {
   const plan = (
     await snapshot(deps, locator.catalogueId, { deadline }, async (tx) => {
+      const chapters: GamebookChapter[] = [];
       const expected = await cursor(tx, locator);
       if (expected.complete)
         return {
           expected,
           next: expected,
           processed: 0,
+          chapters,
           placements: [] as OrderedHostedPlacement[],
           rows: [] as LanguageRow[],
         };
@@ -107,8 +111,7 @@ export async function prepareHostedPublicationLanguageTargets(
       const placements: OrderedHostedPlacement[] = [];
       const snapshots: LanguageRow[] = [];
       const source = candidates[0];
-      const version =
-        source && (await readHostedDraftPointSnapshot(tx, locator.catalogueId, source.source_revision_id));
+      const version = source && (await readHostedRevisionSnapshot(tx, locator.catalogueId, source.source_revision_id));
       for (const candidate of candidates.slice(0, 20)) {
         if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
         const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
@@ -121,6 +124,7 @@ export async function prepareHostedPublicationLanguageTargets(
           canonical.bodyLanguages.defaultLanguage !== candidate.body_languages.defaultLanguage
         )
           throw new HostedPublicationStagingConflictError('The staged language source changed');
+        if (gamebook) chapters.push(canonical);
         const after =
           candidate.source_order === expected.afterSourceOrder && expected.afterLanguage !== null
             ? { firstVersion: expected.afterLanguageVersion!, language: expected.afterLanguage }
@@ -181,7 +185,7 @@ export async function prepareHostedPublicationLanguageTargets(
         if (processed === 20) break;
       }
       if (finishedOccurrences === candidates.length) next = { ...next, complete: true };
-      return { expected, next, processed, placements, rows: snapshots };
+      return { expected, next, processed, chapters, placements, rows: snapshots };
     })
   ).value;
   let observations: readonly HostedChapterAttachmentObservation[] = [];
@@ -197,6 +201,13 @@ export async function prepareHostedPublicationLanguageTargets(
     if (!(error instanceof ContentNotFoundError)) throw error;
     unavailable = true;
   }
+  if (gamebook && !unavailable)
+    await validateGamebookChapters(
+      deps,
+      { actor, deadline },
+      plan.chapters,
+      plan.rows.filter((row) => !row.isDefault),
+    );
   return {
     locator,
     expected: plan.expected,

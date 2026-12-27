@@ -4,6 +4,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { CreateTermsReview } from './create-terms-review';
 import type { StatementFieldsRead } from './statement-editor-view';
+import { ResourceDetails } from '../../resource-details';
+import { IdentifierDetail } from '../../resource-identifier';
+import { bookCountProperty } from './statement-edit-application';
 import { StatementSummary } from './statement-summary';
 import type { PublicationItem, PublicationProfile } from './publication-editor';
 import {
@@ -21,6 +24,8 @@ export function PublicationReview({
   item,
   profile,
   relation,
+  workDetail,
+  changeWorkId,
   terms,
   facts,
   read,
@@ -32,6 +37,8 @@ export function PublicationReview({
   item: PublicationItem;
   profile: PublicationProfile;
   relation: string;
+  workDetail?: string;
+  changeWorkId?: string | undefined;
   terms: PublicationTerm[];
   facts: PublicationFactRow[];
   read: StatementFieldsRead;
@@ -60,12 +67,22 @@ export function PublicationReview({
       >
         {m.publication_review({}, o)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.publication_review_intro({}, o)}</p>
+      <p className="text-sm text-muted-foreground">
+        {profile.id === 'bf:Instance' && reviewedFacts.some(({ property }) => bookCountProperty(property))
+          ? m.book_count_publication({}, o)
+          : m.publication_review_intro({}, o)}
+      </p>
       <section className="min-w-0 space-y-3">
-        <ContentItemHeading level={3} lang={profile.labelLang ?? undefined} className="text-lg font-semibold">
-          {profile.label}
-        </ContentItemHeading>
-        <code className="text-sm text-muted-foreground">{profile.id}</code>
+        <div className="flex min-w-0 items-center gap-x-2">
+          <ContentItemHeading level={3} lang={profile.labelLang ?? undefined} className="text-lg font-semibold">
+            {profile.label}
+          </ContentItemHeading>
+          <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
+            <dl>
+              <IdentifierDetail label={m.catalogue_creation_type_id({}, o)} value={profile.id} locale={locale} />
+            </dl>
+          </ResourceDetails>
+        </div>
         <p>{m.publication_independent({}, o)}</p>
         {profile.description && (
           <p lang={profile.descriptionLang ?? undefined} className="text-sm text-muted-foreground">
@@ -87,16 +104,35 @@ export function PublicationReview({
           <ContentItemHeading level={3} lang={name(relation).lang ?? undefined} className="text-base font-semibold">
             {m.publication_work_link({}, o)} · {name(relation).text || relation}
           </ContentItemHeading>
-          <StatementSummary statement={workStatement} read={read} locale={locale} />
-          <Button
-            className={actionClassName}
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => onEdit(publicationWorkId(id))}
-          >
-            {m.publication_edit({}, o)}
-          </Button>
+          <StatementSummary
+            labelled
+            statement={workStatement}
+            read={read}
+            locale={locale}
+            notice={workDetail && <bdi className="line-clamp-2 wrap-anywhere">{workDetail}</bdi>}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              className={actionClassName}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => onEdit(publicationWorkId(id))}
+            >
+              {m.publication_edit({}, o)}
+            </Button>
+            {changeWorkId && (
+              <Button
+                className={actionClassName}
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => onEdit(changeWorkId)}
+              >
+                {m.publication_change_work({}, o)}
+              </Button>
+            )}
+          </div>
         </section>
       )}
       {reviewedFacts.map((entry) => (
@@ -108,7 +144,7 @@ export function PublicationReview({
           >
             {name(entry.property).text || entry.property}
           </ContentItemHeading>
-          <StatementSummary statement={entry.statement} read={read} locale={locale} />
+          <StatementSummary labelled statement={entry.statement} read={read} locale={locale} />
           <Button
             disabled={disabled}
             className={actionClassName}

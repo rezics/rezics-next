@@ -1,3 +1,6 @@
+import { routeOf } from '../route/route.ts';
+import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
+import { isPreparedTypeFacet, isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -44,6 +47,8 @@ import repairPage from './public-filter-custody-repair-page.sql';
 import repairEffect from './public-filter-custody-repair-effect.sql';
 import repairPages from './public-filter-custody-repair-pages.sql';
 import repairState from './public-filter-custody-repair-state.sql';
+import facetMarker from './public-filter-facet-marker.sql';
+import facetReceipt from './public-filter-facet-receipt.sql';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -51,6 +56,7 @@ import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import {
   readSearchRepairWinner,
+  retainedFacetRepairWriterWinner,
   retainedRepairWriterWinner,
   verifyDiscoveryRepairWinners,
   readPublicFilterRepairPhysicalTarget,
@@ -68,6 +74,10 @@ import releaseExists from '../semantic/definitions-exists.sql';
 import compositeReference from '../semantic/composite-read.sql';
 import { discardConnection, withConnection, withoutQueryAccounting } from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import dueDiscoveryWindows from './discovery-window-due.sql';
+import removeDiscoveryWindow from './discovery-window-remove.sql';
+import { transactionQueries } from '../database/transaction-queries.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { compileFilter } from './filter.ts';
@@ -100,6 +110,7 @@ import type {
   RetainedRepairSettlement,
   RetainedRepairPage,
   PublicFilterRepairSourceBinding,
+  AssetClose,
   CustodyCost,
   CustodyPreparationFrontier,
   CustodyDefinition,
@@ -394,8 +405,8 @@ function failure(error: unknown, meter: CustodyCost): CustodyFailure {
 async function sql(
   db: Queryable,
   meter: Meter,
-  statement: string | Readonly<{ name: string; text: string }>,
-  values: unknown[] = [],
+  statement: string | NativeReadQueryConfig,
+  values: unknown[] = typeof statement === 'string' ? [] : (statement.values ?? []),
   native?: Readonly<{ points: number; keys: number; writes: number }>,
 ): Promise<QueryResult> {
   const query = typeof statement === 'string' ? statement : statement.text;
@@ -423,9 +434,18 @@ function isReleaseReference(
 ): release is CustodyReleaseReference {
   return 'authority' in release && release.authority === 'semantic.readRelease';
 }
+function meteredQueries(connection: Queryable, meter: Meter): Queryable {
+  // Preserve the text-row codec on the metered pool and its transaction clients.
+  return {
+    query: ((query: NativeReadQueryConfig) => sql(connection, meter, query)) as PoolClient['query'],
+  };
+}
 async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
-  const db = { query: (query: string, values?: unknown[]) => sql(pool, meter, query, values) } as Queryable;
-  return Boolean((await releaseExists.run(db, { route: 0, digest })) || (await compositeReference.run(db, { digest })));
+  const db = meteredQueries(pool, meter);
+  return Boolean(
+    (await nativeSourceQuery(db, releaseExists, { route: 0, digest })) ||
+    (await nativeSourceQuery(db, compositeReference, { digest })),
+  );
 }
 async function requireReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
   if (!(await hasReleaseAuthority(pool, meter, digest))) throw new Failure('definition_missing');
@@ -519,6 +539,8 @@ function validateDefinition(definition: CustodyDefinition<PublicCanonicalCapture
   requireValue(hasExactPublicFilterMeaning(definition.meaning));
   const input = definition.capture;
   requireValue(Object.hasOwn(input, 'filterDocument') && Object.hasOwn(input, 'text'));
+  if ('typeFacet' in input)
+    requireValue(isTypeFacetCapture(input) && definition.dependencyKeys.some((key) => key.kind === 'type'));
   if ('purpose' in input) {
     validatePublicSuggestionInput(input);
     // Source resolves complete prefix/order/name dependencies; custody does not invent callback keys.
@@ -838,6 +860,13 @@ export async function readPublicFilterRepairSettlement(
     const subjectPublication =
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
+    const typeFacet = isPreparedTypeFacet(initial.definition, q);
+    if ('typeFacet' in initial.definition.capture && (!typeFacet || subjectPublication))
+      throw new Failure('binding_mismatch');
+    const statementFacet =
+      !subjectPublication && q.snapshot.kind === 'prepared' && 'facetPopulation' in initial.definition.capture
+        ? initial.definition.capture.facetPopulation
+        : undefined;
     const home = partition(q.snapshot.observation);
     const targetLanes = repairLanes(q.consumer.physicalTarget);
     // Initialization plus both observations can be due in the same turn.
@@ -853,13 +882,14 @@ export async function readPublicFilterRepairSettlement(
         meter,
         async (client) => {
           const db = {
-            query: async (statement: string, values: unknown[] = []) => {
+            ...transactionQueries(client),
+            query: (async (statement: string | NativeReadQueryConfig, values?: unknown[]) => {
               admit();
               const result = await sql(client, meter, statement, values);
               admit();
               return result;
-            },
-          } as Queryable;
+            }) as PoolClient['query'],
+          };
           return work(db, client);
         },
         'BEGIN ISOLATION LEVEL REPEATABLE READ',
@@ -912,6 +942,7 @@ export async function readPublicFilterRepairSettlement(
         await requireReleaseAuthority(raw, meter, retained.definition.meaning.digest);
       const work = decode<{
         bootstrap: { id: string; covered: unknown };
+        facetPopulation?: string;
         execution: string;
         queried: PublicFilterQueriedObservation;
         repairPage: unknown;
@@ -922,6 +953,8 @@ export async function readPublicFilterRepairSettlement(
       }>(stateRow.consumer_work);
       if (
         work.bootstrap.id !== state.bootstrap ||
+        (typeFacet && work.facetPopulation !== undefined) ||
+        (statementFacet && work.facetPopulation !== statementFacet) ||
         !isDeepStrictEqual(work.bootstrap.covered, retained.covered) ||
         !isDeepStrictEqual(work.queried, q)
       )
@@ -1562,6 +1595,15 @@ export async function readPublicFilterRepairSettlement(
       }
       if (replacing) throw new Failure('identity_pending');
       let receipt = proof;
+      // Independent facet captures may repair the same Subject. Keep each original
+      // Source proof and verify the later write before reading its exact live version.
+      if (
+        (statementFacet || typeFacet) &&
+        !isDiscoveryRepairWriterReceipt(receipt) &&
+        writer &&
+        writer.repair_locator !== receipt.locator
+      )
+        receipt = retainedFacetRepairWriterWinner(physical_target, receipt, gate, writer, owner);
       if (
         q.snapshot.kind === 'prepared' &&
         !isDiscoveryRepairWriterReceipt(receipt) &&
@@ -2182,9 +2224,17 @@ export function createPublicFilterCustody(
     input: PublicFilterQueriedObservation,
     meter: Meter,
     release?: CustodyUse,
+    assetClose?: AssetClose,
   ) {
+    // A fresh numeric page can surrender only its own live use. Keep the lock through
+    // deletion so losing a release cannot turn an unrelated close into success.
+    const requireLiveUse = assetClose
+      ? ` AND state='open' AND EXISTS (
+           SELECT 1 FROM search.public_filter_reference
+           WHERE (partition_no,observation,token)=($1,$2,$4) AND expires_at>$5 FOR UPDATE)`
+      : '';
     const gate = `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
-      WHERE (partition_no,observation)=($1,$2) AND queried=$3
+      WHERE (partition_no,observation)=($1,$2) AND queried=$3${requireLiveUse}
       RETURNING state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work`;
     const barrier = await sql(
       db,
@@ -2200,10 +2250,13 @@ export function createPublicFilterCustody(
         input.snapshot.observation,
         encode(input),
         ...(release ? [release.token] : []),
+        ...(assetClose ? [Date.now()] : []),
       ],
+      assetClose ? { points: 3, keys: 5, writes: 2 } : undefined,
     );
-    if (release) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
-    if (!barrier.rowCount) throw new Failure('observation_lost');
+    if (release && !assetClose) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
+    if (!barrier.rowCount || (assetClose && barrier.rows[0]?.releases !== 1)) throw new Failure('observation_lost');
+    assetClose?.released(meter);
     return barrier.rows[0]!;
   }
   const api: PublicFilterCustody = {
@@ -2216,6 +2269,7 @@ export function createPublicFilterCustody(
       );
       const input = meaning ? { ...snapshot, definition: { ...snapshot.definition, meaning } } : snapshot;
       validateDefinition(input.definition);
+      if ('typeFacet' in input.definition.capture) requireValue(/subjects-g[1-9][0-9]*$/.test(input.physicalTarget));
       text(input.consumerGeneration);
       text(input.projectionGeneration);
       canonicalDiscoveryCatalogue(input.catalogue ?? null);
@@ -3055,6 +3109,78 @@ export function createPublicFilterCustody(
         });
       });
     },
+    retainFacetPopulation(request, context) {
+      const input = copyCustodyInput(request);
+      registration(input.registration);
+      text(input.build);
+      text(input.property);
+      const now = Date.now();
+      requireValue(
+        input.covered.observation === input.build &&
+          Number.isSafeInteger(input.expiresAt) &&
+          input.expiresAt > now &&
+          input.expiresAt <= now + FACET_PREPARATION_LIFETIME_MS,
+      );
+      return run(context, async (meter) => {
+        const consumer = await registered(input.registration, meter);
+        const marker = { storage: 'facet-population-v1', property: input.property, build: input.build };
+        const key = {
+          partition_no: input.registration.partition,
+          registration: input.registration.id,
+          build: input.build,
+        };
+        return transaction(meter, async (client) => {
+          await admitPreparationWrite(client, meter, { registration: input.registration, consumer });
+          // Only the original owner of a bound facet definition can retain this
+          // descriptor. It cannot attest raw exhaustion or enter the hit reader.
+          const saved = await sql(
+            client,
+            meter,
+            facetMarker.sql,
+            nativeQueryValues(facetMarker, { ...key, marker: encode(marker), property: input.property }),
+          );
+          if (saved.rowCount !== 1 || typeof saved.rows[0]?.created !== 'boolean')
+            throw new Failure('binding_mismatch');
+          if (!saved.rows[0]!.created) {
+            const row = await nativeSourceQuery(meteredQueries(client, meter), facetReceipt, {
+              ...key,
+              now_ms: String(Date.now()),
+            });
+            if (!row) throw new Failure('observation_lost');
+            const value = decode<PublicFilterQueriedObservation>(row.queried);
+            queried(value);
+            if (
+              row.covered !== encode(input.covered) ||
+              row.prepared_rows !== encode(marker) ||
+              !isDeepStrictEqual(value.consumer, consumer) ||
+              value.snapshot.kind !== 'prepared' ||
+              value.snapshot.build !== input.build ||
+              value.snapshot.generation !== 1n
+            )
+              throw new Failure('binding_mismatch');
+            return { status: 'retained' as const, queried: value, cost: meter };
+          }
+          const prepared = { build: input.build, generation: 1n };
+          return retain(
+            input.registration,
+            {
+              consumer,
+              snapshot: {
+                kind: 'prepared',
+                observation: `${input.registration.partition}:${randomUUID()}`,
+                ...prepared,
+              },
+            },
+            input.covered,
+            input.expiresAt,
+            marker,
+            meter,
+            client,
+            prepared,
+          );
+        });
+      });
+    },
     readPreparationFrontier(request, context) {
       const input = copyCustodyInput(request);
       registration(input.registration);
@@ -3118,8 +3244,7 @@ export function createPublicFilterCustody(
             !row ||
             (row.population_job && row.population_job !== input.populationJob) ||
             row.state !== 'active' ||
-            row.segment_state === 'erasing' ||
-            row.segment_state === 'legacy'
+            (row.segment_state !== 'building' && row.segment_state !== 'complete')
           )
             throw new Failure('binding_mismatch');
           const current = preparationFrontier(row);
@@ -3487,6 +3612,13 @@ export function createPublicFilterCustody(
       text(input.use.token);
       requireValue(input.use.observation === input.queried.snapshot.observation);
       requireValue(Number.isInteger(input.afterOutputOrdinal) && input.afterOutputOrdinal >= 0);
+      if (input.titleWorks !== undefined)
+        requireValue(
+          input.afterOutputOrdinal === 0 &&
+            Array.isArray(input.titleWorks) &&
+            input.titleWorks.length === input.size &&
+            input.titleWorks.every((id) => typeof id === 'string' && routeOf(id) !== null),
+        );
       requireValue(Number.isInteger(input.size) && input.size >= 1 && input.size <= 200);
       return run(context, async (meter) =>
         transaction(meter, async (client) => {
@@ -3520,6 +3652,7 @@ export function createPublicFilterCustody(
             ),
             input.afterOutputOrdinal,
             input.size,
+            input.titleWorks,
           );
           const row = result.rows[0];
           if (!row) return { status: 'missing' as const, cost: meter };
@@ -3936,21 +4069,24 @@ export function createPublicFilterCustody(
         return { status: 'fenced' as const, cost: meter };
       });
     },
-    closeObservation(q, search, context, release, retireBookSource, committedFence) {
+    closeObservation(q, search, context, release, retireBookSource, committedFence, assetClose) {
       const input = copyCustodyInput(q);
       queried(input);
       if (release) requireValue(release.observation === input.snapshot.observation);
-      const ownBookSource =
-        retireBookSource &&
-        (release || committedFence) &&
+      const independentTarget =
+        (retireBookSource || assetClose) &&
         input.snapshot.kind === 'pit' &&
         typeof input.consumer.readDefinition === 'string' &&
         /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget) &&
         /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.snapshot.observation);
+      const ownBookSource = retireBookSource && (release || committedFence) && independentTarget;
       if (committedFence) requireValue(ownBookSource);
+      if (assetClose) requireValue(independentTarget && release && !committedFence && !retireBookSource);
       return run(context, async (meter, context) => {
         const values = [partition(input.snapshot.observation), input.snapshot.observation];
-        const barrier = committedFence ? undefined : await closeBarrier(pool, input, meter, release);
+        assetClose?.stage?.('barrier');
+        const barrier = committedFence ? undefined : await closeBarrier(pool, input, meter, release, assetClose);
+        assetClose?.stage?.('inventory');
         if (barrier?.state === 'closed')
           return {
             status: 'closed' as const,
@@ -4056,21 +4192,25 @@ export function createPublicFilterCustody(
             values,
           )
         ).rows as OwnedLocator[];
+        if (assetClose && owned.some((member) => member.reader_scope != null)) assetClose.stage?.('transfer');
         const physical: OwnedLocator[] = [];
         for (const member of owned) {
           if (member.reader_scope == null || (await needsNativeDelete(meter, input.snapshot.observation, member)))
             physical.push(member);
         }
-        if (physical.length)
+        if (physical.length) {
+          assetClose?.stage?.('delete');
           await deletePits(
             physical.map(({ locator }) => locator),
             search,
             context,
             meter,
           );
+        }
         if (publishedHome && !(await homeOrderTasksDrained(input.snapshot.observation, search, context, meter)))
           throw new Failure('deadline');
         check(context);
+        assetClose?.stage?.('settlement');
         const ids = physical.map((row) => row.id);
         // The delete receipts and the terminal state commit together. Excluding those exact IDs
         // lets the sibling CTE see whether any other owned locator remains in the same snapshot.
@@ -4118,6 +4258,7 @@ export function createPublicFilterCustody(
           },
         );
         if (!settled.rowCount) throw new Failure('deadline');
+        assetClose?.stage?.('closed');
         return {
           status: 'closed' as const,
           consumerWork: settled.rows[0].consumer_work as string | null,
@@ -4373,9 +4514,26 @@ export async function cancelUndispatchedServingPitClaim(
   return meter;
 }
 
+/** Opening claims and completed observations have independent due queues.
+ * A backlog or uncertain close on either must not starve the other. */
+export async function drainExpiredServingPits(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  context: PublicFilterConsumerContext,
+): Promise<boolean> {
+  const results = await Promise.allSettled([
+    drainExpiredPitClaims(pool, search, prefix, context),
+    drainExpiredDiscoveryWindows(pool, search, prefix, context),
+  ]);
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
+  return results.some((result) => result.status === 'fulfilled' && result.value);
+}
+
 /** Drain the indexed due prefix without one transaction per already-closed or undispatched PIT.
  * All other phases still need their original native cleanup. Nothing here proves a lost OS reply. */
-export async function drainExpiredServingPits(
+async function drainExpiredPitClaims(
   pool: Pool,
   search: OpenSearch,
   prefix: string,
@@ -4454,6 +4612,63 @@ export async function drainExpiredServingPits(
     }
   }
   return true;
+}
+
+// Completing the first window consumes the opening claim. Its retained
+// observation now owns expiry, including any later PIT renewal and cursor.
+async function drainExpiredDiscoveryWindows(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  context: PublicFilterConsumerContext,
+): Promise<boolean> {
+  const now = Date.now();
+  if (now >= context.deadline) return true;
+  const meter = operationCost(pool, context);
+  const due = await sql(
+    pool,
+    meter,
+    dueDiscoveryWindows.sql,
+    nativeQueryValues(dueDiscoveryWindows, {
+      prefix,
+      now_ms: String(now),
+      retry_ms: String(now + 10_000),
+    }),
+    { points: 56, keys: 120, writes: 8 },
+  );
+  for (const row of due.rows) {
+    if (Date.now() >= context.deadline) return true;
+    const q = decode<PublicFilterQueriedObservation>(row.queried);
+    queried(q);
+    if (
+      q.snapshot.kind !== 'pit' ||
+      q.snapshot.observation !== row.observation ||
+      !q.consumer.readDefinition ||
+      q.consumer.readDefinition !== row.definition ||
+      q.consumer.physicalTarget !== row.target ||
+      !q.consumer.physicalTarget.startsWith(prefix) ||
+      !/^discovery-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length)) ||
+      encode(q.consumer) !== row.registered ||
+      JSON.stringify(tree(q.consumer, 'value')) !== row.source ||
+      encode({ observation: row.observation }) !== row.covered
+    )
+      continue;
+    const copy = {
+      partition: 0,
+      observation: row.observation,
+      registration: row.registration,
+      incarnation: q.consumer.incarnation,
+      expiry: { queriedDigest: digest(q), expiresAt: Number(row.expires_at) },
+    };
+    // Each unit drains at most one original lease, physical PIT or
+    // execution/page. A lost response leaves this same observation due.
+    for (let unit = 0; unit < 16; unit++) {
+      if (Date.now() >= context.deadline) return true;
+      const result = await stepObservationCleanup(pool, copy, search, context, true);
+      if (result.state !== 'more') break;
+    }
+  }
+  return due.rows.length === 8;
 }
 
 /** The worker owns one bounded scan. Quiet prefixes sleep; remaining work schedules the next scan promptly. */
@@ -4638,6 +4853,16 @@ export async function stepRetainedObservationErasure(
   search: OpenSearch | undefined,
   context: PublicFilterConsumerContext,
 ): Promise<RetainedErasureProgress> {
+  return stepObservationCleanup(pool, copy, search, context, false);
+}
+
+async function stepObservationCleanup(
+  pool: Pool,
+  copy: RetainedErasureCopy,
+  search: OpenSearch | undefined,
+  context: PublicFilterConsumerContext,
+  discoveryWindow: boolean,
+): Promise<RetainedErasureProgress> {
   context = requestContext({ deadline: Math.min(context.deadline, Date.now() + 5000) });
   home(copy.partition);
   requireValue(partition(copy.observation) === copy.partition);
@@ -4667,6 +4892,8 @@ export async function stepRetainedObservationErasure(
         row.registration !== copy.registration ||
         q.snapshot.observation !== copy.observation ||
         q.consumer.incarnation !== copy.incarnation ||
+        (discoveryWindow &&
+          (!copy.expiry || copy.partition !== 0 || q.snapshot.kind !== 'pit' || !q.consumer.readDefinition)) ||
         (copy.expiry !== undefined &&
           (String(copy.expiry.expiresAt) !== row.expires_at ||
             copy.expiry.expiresAt > Date.now() ||
@@ -4880,6 +5107,32 @@ export async function stepRetainedObservationErasure(
       q?.snapshot.kind === 'pit' && copy.partition === 0
         ? /^(.*)discovery-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
         : undefined;
+    if (discoveryWindow && copy.expiry) {
+      if (bookPrefix === undefined || !q?.consumer.readDefinition)
+        return { state: 'pending', reason: 'binding-mismatch', cost: meter };
+      const removed = await sql(
+        pool,
+        meter,
+        removeDiscoveryWindow.sql,
+        nativeQueryValues(removeDiscoveryWindow, {
+          bootstrap: copy.observation.slice(2),
+          observation: copy.observation,
+          registration: copy.registration,
+          expires_at: String(copy.expiry.expiresAt),
+          queried: encode(q),
+          covered: encode({ observation: copy.observation }),
+          registered: encode(q.consumer),
+          target: q.consumer.physicalTarget,
+          source: JSON.stringify(tree(q.consumer, 'value')),
+          definition: q.consumer.readDefinition,
+          prefix: bookPrefix,
+        }),
+        { points: 24, keys: 48, writes: 2 },
+      );
+      return removed.rowCount === 1
+        ? { state: 'removed', cost: meter }
+        : { state: 'pending', reason: 'binding-mismatch', cost: meter };
+    }
     const removed = await sql(
       pool,
       meter,

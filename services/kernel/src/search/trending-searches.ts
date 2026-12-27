@@ -97,7 +97,7 @@ export function reduceTrendingCandidates(
  */
 export function trendingSearchStore(pool: Pool, clock: KernelClock = systemClock) {
   const command = <T>(body: (tx: CommandTransaction, now: number) => Promise<{ changed: boolean; value: T }>) =>
-    runCommand(pool, { partition: 0, clock }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: 0, clock }, async (tx) => {
       const now = Date.parse(authoritativeTimeValue(currentCommand(tx).time));
       const result = await body(tx, now);
       return result.changed ? { value: result.value, events: [{ type: EVENT, data: {} }] } : noEffect(result.value);

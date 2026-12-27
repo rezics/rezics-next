@@ -1,3 +1,5 @@
+import { namedKinds, type KindChoice } from './kind-choice';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
@@ -8,7 +10,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
-import { localizedLabel } from './results';
 import { discoveryMessage } from './discovery-results';
 import type { DiscoveryKinds as Kinds, DiscoveryKindsState } from './discovery';
 import { KindContinuationLedger } from './kind-continuation';
@@ -16,7 +17,6 @@ import type { SearchRecoveryState } from './search-recovery';
 import { searchRecoveryMessage } from './search-recovery-view';
 import { useRetryWait } from '../kernel/use-retry-wait';
 import { DefinitionMeaning } from '../features/catalogue/definition-meaning';
-import { filterApplicationCopy } from './filter-application-copy';
 
 const useFocusLayoutEffect = typeof document === 'undefined' ? useEffect : useBrowserLayoutEffect;
 
@@ -53,60 +53,91 @@ function refusalState(state: DiscoveryKindsState, recovery?: SearchRecoveryState
   }
 }
 
-type KindLabel = Pick<Kinds['values'][number], 'id' | 'labels'>;
-
-/** Keep opaque selections visible even when their directory rows have not been loaded. */
-export function RetainedKindSelections({
-  selected,
-  loaded,
-  known,
+/** Count the entire selection. Only types without a checkbox need a separate submitted value. */
+export function KindSelectionSummary({
+  chosen,
+  rows,
   locale,
   hydrated,
-  onRemove,
+  onChange,
 }: {
-  selected: readonly string[];
-  loaded: readonly string[];
-  known: readonly KindLabel[];
+  chosen: ReadonlySet<string>;
+  rows: readonly KindChoice[];
   locale: string;
   hydrated: boolean;
-  onRemove: (id: string, source: HTMLButtonElement) => void;
+  onChange: (selected: string[], source: HTMLButtonElement) => void;
 }) {
-  const loadedIds = new Set(loaded);
-  const retained = [...new Set(selected)].filter((id) => !loadedIds.has(id));
-  if (retained.length === 0) return null;
-  const labels = new Map<string, KindLabel['labels']>(known.map(({ id, labels }) => [id, labels]));
   const options = messageOptions(locale);
-  const copy = filterApplicationCopy(locale);
+  const number = new Intl.NumberFormat(options.locale);
+  const outside = rows.length
+    ? m.search_result_kinds_outside({ count: number.format(rows.length) }, options)
+    : undefined;
+  const remove = m.search_result_kinds_remove({}, options);
+  const useAll = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={!hydrated}
+      onClick={(event) => onChange([], event.currentTarget)}
+    >
+      {m.search_result_kinds_use_all({}, options)}
+    </Button>
+  );
+  const lastOutside = rows.length === 1 && chosen.size === 1;
   return (
-    <section aria-label={copy.retainedKinds} className="min-w-0 space-y-2">
-      <p className="text-sm font-medium">{copy.retainedKinds}</p>
-      <ul role="list" className="divide-y divide-border">
-        {retained.map((id) => {
-          const label = localizedLabel(labels.get(id) ?? {}, locale);
-          return (
+    <div className="min-w-0 space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <p role="status" className="text-sm font-medium">
+          <span>
+            {chosen.size
+              ? m.search_result_kinds_selected({ count: number.format(chosen.size) }, options)
+              : m.search_all_kinds({}, options)}
+          </span>
+          {outside && <span className="block font-normal text-muted-foreground">{outside}</span>}
+        </p>
+        {chosen.size > 0 && !lastOutside && useAll}
+      </div>
+      {outside && (
+        <ul role="list" aria-label={outside} className="divide-y divide-border">
+          {rows.map(({ id, text, lang, name, matches, short }) => (
             <li key={id} className="min-w-0 py-2">
               <input type="hidden" name="kinds" value={id} />
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <span lang={label.lang} className="min-w-0 text-sm wrap-anywhere">
-                  {label.text.trim() || m.search_constraint_identity_kind_unavailable({}, options)}
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="min-w-0 text-sm wrap-anywhere">
+                  <bdi lang={lang}>{text}</bdi>
+                  {short && (
+                    <>
+                      {' '}
+                      <ResourceIdentifier value={id} peers={matches} locale={locale} label={text} />
+                    </>
+                  )}
                 </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!hydrated}
-                  aria-label={`${copy.removeKind}: ${id}`}
-                  onClick={(event) => onRemove(id, event.currentTarget)}
-                >
-                  {copy.removeKind}
-                </Button>
+                {lastOutside ? (
+                  useAll
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!hydrated}
+                    aria-label={`${remove} · ${name}`}
+                    onClick={(event) =>
+                      onChange(
+                        [...chosen].filter((value) => value !== id),
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    {remove}
+                  </Button>
+                )}
               </div>
-              {!label.text.trim() && <code className="block break-all text-xs text-muted-foreground">{id}</code>}
             </li>
-          );
-        })}
-      </ul>
-    </section>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -123,6 +154,7 @@ export function DiscoveryKinds({
   onRefusalFocus,
   onRefusal,
   onSelectionChange,
+  selectionNames,
 }: {
   initial: Kinds;
   checkpoint: string;
@@ -137,8 +169,13 @@ export function DiscoveryKinds({
   onRefusal?: ((state: SearchRecoveryState) => void) | undefined;
   /** A composing owner stages these choices until its own Apply. */
   onSelectionChange?: ((selected: string[]) => void) | undefined;
+  /** A dismissed filter sheet unmounts. Keep selected names with its draft, never in the address. */
+  selectionNames?: { values: Kinds['values']; save: (rows: Kinds['values']) => void };
 }) {
   const [continuation, setContinuation] = useState<Kinds>();
+  const [localNames, setLocalNames] = useState<Kinds['values']>([]);
+  const retained = selectionNames?.values ?? localNames;
+  const setRetained = selectionNames?.save ?? setLocalNames;
   const [localChosen, setChosen] = useState(() => new Set(selected));
   const chosen = onSelectionChange ? new Set(selected) : localChosen;
   const [stopped, setStopped] = useState(false);
@@ -155,6 +192,7 @@ export function DiscoveryKinds({
   const restartButton = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const recoveryRegion = useRef<HTMLElement>(null);
+  const summary = useRef<HTMLElement>(null);
   const focusAction = useRef<
     | {
         source: HTMLButtonElement;
@@ -203,8 +241,15 @@ export function DiscoveryKinds({
     if (target?.isConnected) target.focus();
   });
   const values = refused || needsRefresh ? [] : [...initial.values, ...(continuation?.values ?? [])];
+  const loaded = new Set(values.map((kind) => kind.id));
+  const outside = retained.filter(({ id }) => chosen.has(id) && !loaded.has(id));
+  const optionsById = namedKinds(
+    refused || needsRefresh ? undefined : { values: [...values, ...outside], omitted: initial.omitted },
+    [...chosen],
+    locale,
+  );
   const next = continuation ? continuation.next : initial.next;
-  const restartable = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
+  const atBoundary = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
   const canRetryCursor =
     !refused &&
     !needsRefresh &&
@@ -212,8 +257,19 @@ export function DiscoveryKinds({
     retryableRecovery(recovery) &&
     (status === 'preparing' || status === 'not-ready' || (status === 'unavailable' && retryable));
 
+  function namesFor(selected: ReadonlySet<string>) {
+    return [...outside, ...(continuation?.values ?? [])].filter(({ id }) => selected.has(id));
+  }
+
+  function discardDirectory() {
+    setContinuation(undefined);
+    setRetained([]);
+  }
+
   function restart(source: HTMLButtonElement) {
     const action = beginFocusAction(source);
+    // Keep the names of selected types when their checkboxes leave this directory page.
+    setRetained(namesFor(chosen));
     continuations.restart();
     setContinuation(undefined);
     setStopped(false);
@@ -247,7 +303,7 @@ export function DiscoveryKinds({
       setRecovery(result.recovery);
       if (result.status === 'ready') {
         if (result.asOf !== checkpoint || !sameOmittedKinds(initial.omitted, result.kinds.omitted)) {
-          setContinuation(undefined);
+          discardDirectory();
           setNeedsRefresh(true);
           setStatus('restart');
           setRecovery({ status: 'restart' });
@@ -274,7 +330,7 @@ export function DiscoveryKinds({
         result.recovery?.status === 'restart' ||
         result.recovery?.status === 'invalid-cursor'
       ) {
-        setContinuation(undefined);
+        discardDirectory();
         setNeedsRefresh(true);
         setStatus(result.status);
       } else if (
@@ -286,7 +342,7 @@ export function DiscoveryKinds({
         (result.status === 'unavailable' && result.retryable !== true) ||
         !retryableRecovery(result.recovery)
       ) {
-        setContinuation(undefined);
+        discardDirectory();
         setRefused(true);
         setStatus(result.status);
         onRefusalFocus?.(source);
@@ -310,6 +366,18 @@ export function DiscoveryKinds({
     }
   }
 
+  function removeSelections(next: string[], source: HTMLButtonElement) {
+    if (source.ownerDocument.activeElement === source) summary.current?.focus();
+    if (onSelectionChange) {
+      selectionNames?.save(namesFor(new Set(next)));
+      onSelectionChange(next);
+    } else {
+      const form = source.form;
+      setChosen(new Set(next));
+      if (hydrated) requestAnimationFrame(() => form?.requestSubmit());
+    }
+  }
+
   const options = messageOptions(locale);
   const directoryMessage = needsRefresh
     ? m.result_kind_refresh_required({}, options)
@@ -326,36 +394,31 @@ export function DiscoveryKinds({
               : undefined;
   return (
     <section ref={recoveryRegion} className="space-y-3" aria-label={m.search_result_kinds({}, options)} tabIndex={-1}>
-      <RetainedKindSelections
-        selected={[...chosen]}
-        loaded={values.map((kind) => kind.id)}
-        known={[...initial.values, ...(continuation?.values ?? []), ...(initial.omitted ?? [])]}
-        locale={locale}
-        hydrated={hydrated}
-        onRemove={(id, source) => {
-          const updated = [...chosen].filter((value) => value !== id);
-          if (onSelectionChange) onSelectionChange(updated);
-          else {
-            const form = source.form;
-            setChosen(new Set(updated));
-            if (hydrated) requestAnimationFrame(() => form?.requestSubmit());
-          }
-        }}
-      />
+      {refused ? (
+        [...chosen].map((id) => <input type="hidden" key={id} name="kinds" value={id} />)
+      ) : (
+        <KindSelectionSummary
+          chosen={chosen}
+          rows={[...optionsById.values()].filter((kind) => !loaded.has(kind.id))}
+          locale={locale}
+          hydrated={hydrated}
+          onChange={removeSelections}
+        />
+      )}
       <details open={chosen.size > 0} className="group/kinds">
-        <NativeDisclosureSummary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium">
+        <NativeDisclosureSummary
+          ref={summary}
+          className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium"
+        >
           <span>{m.search_choose_kinds({}, options)}</span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/kinds:rotate-180" />
         </NativeDisclosureSummary>
-        <p className="pt-2 text-sm text-muted-foreground">{m.search_result_kinds_help({}, options)}</p>
         {chosen.size === 0 && (
-          <p role="status" className="sr-only">
-            {m.search_all_kinds({}, options)}
-          </p>
+          <p className="pt-2 text-sm text-muted-foreground">{m.search_result_kinds_help({}, options)}</p>
         )}
         <ul className="pt-2">
-          {values.map((kind) => {
-            const label = localizedLabel(kind.labels, locale);
+          {values.map(({ id }) => {
+            const kind = optionsById.get(id)!;
             const description = pickText(bundledTypeDescriptions(kind.id) ?? {}, locale);
             const count = initial.values.find((value) => value.id === kind.id)?.count;
             const evidence =
@@ -366,7 +429,7 @@ export function DiscoveryKinds({
               <li key={kind.id}>
                 <Label className="ui-touch-target w-full items-center gap-2 text-sm">
                   <NativeCheckbox
-                    aria-label={m.search_kind_choice({ value: label.text || kind.id }, options)}
+                    aria-label={m.search_kind_choice({ value: kind.name }, options)}
                     name="kinds"
                     value={kind.id}
                     checked={chosen.has(kind.id)}
@@ -377,6 +440,7 @@ export function DiscoveryKinds({
                         const updated = new Set(chosen);
                         if (checked) updated.add(value);
                         else updated.delete(value);
+                        selectionNames?.save(namesFor(updated));
                         onSelectionChange([...updated]);
                         return;
                       }
@@ -389,8 +453,13 @@ export function DiscoveryKinds({
                       if (hydrated) event.currentTarget.form?.requestSubmit();
                     }}
                   />
-                  <span lang={label.lang} className="min-w-0 wrap-anywhere">
-                    {label.text || kind.id}
+                  <span className="min-w-0 wrap-anywhere">
+                    <bdi lang={kind.lang}>{kind.text}</bdi>
+                    {kind.short && (
+                      <bdi dir="ltr" className="ms-1 font-mono text-xs text-muted-foreground">
+                        {kind.short}
+                      </bdi>
+                    )}
                   </span>
                   {count && <span className="text-muted-foreground">{evidence}</span>}
                 </Label>
@@ -407,6 +476,41 @@ export function DiscoveryKinds({
             );
           })}
         </ul>
+        {atBoundary && (
+          <div className="space-y-2 pt-3">
+            <p role="status" className="text-sm text-muted-foreground">
+              {stopped
+                ? m.result_kind_window_progress({}, options)
+                : continuations.limited
+                  ? m.result_kind_window_limit({}, options)
+                  : m.result_kind_window_end({}, options)}
+            </p>
+            {(continuation || stopped) && (
+              <Button
+                ref={restartButton}
+                type="button"
+                variant="outline"
+                className="h-auto min-h-9 max-w-full whitespace-normal"
+                disabled={!hydrated || status === 'loading'}
+                onClick={(event) => restart(event.currentTarget)}
+              >
+                {m.result_kind_window_restart({}, options)}
+              </Button>
+            )}
+          </div>
+        )}
+        {next && !atBoundary && !refused && !needsRefresh && !canRetryCursor && (
+          <Button
+            ref={moreButton}
+            type="button"
+            variant="outline"
+            className="mt-3"
+            disabled={!hydrated || status === 'loading' || waiting}
+            onClick={(event) => void more(event.currentTarget)}
+          >
+            {m.discovery_more_kinds({}, options)}
+          </Button>
+        )}
       </details>
       {status && (
         <p
@@ -417,26 +521,6 @@ export function DiscoveryKinds({
         </p>
       )}
       {waiting && <p className="text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
-      {restartable && (
-        <>
-          <p role="status" className="text-sm text-muted-foreground">
-            {stopped
-              ? m.result_kind_window_progress({}, options)
-              : continuations.limited
-                ? m.result_kind_window_limit({}, options)
-                : m.result_kind_window_end({}, options)}
-          </p>
-          <Button
-            ref={restartButton}
-            type="button"
-            variant="outline"
-            disabled={!hydrated || status === 'loading'}
-            onClick={(event) => restart(event.currentTarget)}
-          >
-            {m.result_kind_window_restart({}, options)}
-          </Button>
-        </>
-      )}
       {needsRefresh && onRefresh && (
         <Button
           ref={refreshButton}
@@ -457,17 +541,6 @@ export function DiscoveryKinds({
           onClick={(event) => void more(event.currentTarget)}
         >
           {m.result_kind_retry({}, options)}
-        </Button>
-      )}
-      {next && !restartable && !refused && !needsRefresh && !canRetryCursor && (
-        <Button
-          ref={moreButton}
-          type="button"
-          variant="outline"
-          disabled={!hydrated || status === 'loading' || waiting}
-          onClick={(event) => void more(event.currentTarget)}
-        >
-          {m.discovery_more_kinds({}, options)}
         </Button>
       )}
     </section>

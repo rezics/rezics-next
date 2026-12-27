@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResourceMoreActions } from '../report/content-actions';
 import { PreviewImages } from '../editor/preview-images';
@@ -165,17 +167,17 @@ export function ExactRevisionView({
                 detailsLabel={m.thread_provenance_heading()}
                 details={
                   <>
-                    <dl className="grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
+                    <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2 text-sm [overflow-wrap:anywhere]">
                       <div>
                         <dt className="font-medium">{m.exact_revision_post()}</dt>
                         <dd className="mt-1 font-mono text-xs leading-5 select-text">
-                          <bdi dir="ltr">{identity.postId}</bdi>
+                          <ResourceIdentifier label={m.exact_revision_post()} value={identity.postId} />
                         </dd>
                       </div>
                       <div>
                         <dt className="font-medium">{m.exact_revision_id()}</dt>
                         <dd className="mt-1 font-mono text-xs leading-5 select-text">
-                          <bdi dir="ltr">{identity.revisionId}</bdi>
+                          <ResourceIdentifier label={m.exact_revision_id()} value={identity.revisionId} />
                         </dd>
                       </div>
                     </dl>
@@ -194,6 +196,11 @@ export function ExactRevisionView({
                           renderMenu: (items: MenuEntry[]) => (
                             <ResourceMoreActions
                               target={{ kind: 'post', id: identity.postId }}
+                              ruleSource={
+                                page.thread.placeId
+                                  ? { kind: 'place', id: page.thread.placeId }
+                                  : { kind: 'thread', id: page.thread.id }
+                              }
                               revisionId={identity.revisionId}
                               verification={verification}
                               showCopyLink={false}
@@ -202,7 +209,12 @@ export function ExactRevisionView({
                               labels={{
                                 moreActions: m.thread_content_more_actions(),
                                 report: m.modversion_report(),
-                                target: m.exact_revision_id() + ' ' + identity.revisionId,
+                                target: [
+                                  page.thread.title,
+                                  m.exact_revision_id() + ' ' + shortenIdentifier(identity.revisionId),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · '),
                               }}
                               {...(isReadingCurrent ? { sourceIsCurrent: isReadingCurrent } : {})}
                             />
@@ -263,6 +275,8 @@ export function RevisionArticle({
       {!renderTools && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
           <Byline
+            historical
+            publishedByDelegate={page.revision.publishedByDelegate}
             author={page.authors?.[page.revision.authorId]}
             createdAt={page.revision.revisedAt ?? page.revision.createdAt}
             now={page.now}

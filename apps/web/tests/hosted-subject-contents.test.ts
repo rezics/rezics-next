@@ -41,18 +41,22 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
     documentPosition: { blockId: 'private-anchor', offset: 42 },
   };
   let admitted = true;
+  let failed = false;
   const paths: string[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input) => {
       const { pathname } = new URL(input instanceof Request ? input.url : String(input));
       paths.push(pathname);
       if (pathname === '/v1/libraryHostedReading/metadata') {
+        if (failed) return new Response(null, { status: 503 });
         return Response.json({
           state: 'saved',
           subjectId: ids.author,
           address,
           revision: '2',
-          metadata: admitted ? chapter : { availability: 'unavailable', kind: 'unknown', occurrenceId: ids.first },
+          metadata: admitted
+            ? { ...chapter, bodyLanguage: 'fr' }
+            : { availability: 'unavailable', kind: 'unknown', occurrenceId: ids.first },
         });
       }
       return Response.json({
@@ -63,9 +67,11 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
     },
   });
   const action = () =>
-    resolveSubjectBookAction(client, 'Bearer reader', ids.author, 'en', new AbortController().signal);
+    resolveSubjectBookAction(client, 'Bearer reader', ids.author, 'en', new AbortController().signal, true);
   const resume = await action();
   expect(resume?.resume).toBe(true);
+  expect(resume?.resume && resume.saved).toEqual({ title: chapter.title, language: 'fr' });
+  expect(resume?.estimates).toBeUndefined();
   const url = new URL(resume!.chapter!, 'https://web.test');
   expect(url.pathname).toBe(`/en/books/${ids.catalogue}/read`);
   expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -80,7 +86,99 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
   expect(paths).toEqual(['/v1/libraryHostedReading/metadata']);
   admitted = false;
   expect(await action()).toEqual({ chapter: null, resume: false });
+  failed = true;
+  expect(await action()).toEqual({ chapter: null, resume: false });
   expect(paths.at(-1)).toBe(`/v1/subjects/${ids.author}/hostedCatalogues`);
+});
+
+test('the chosen Edition needs an explicit publication on ambiguous or incomplete discovery', async () => {
+  const sameTitle = { ...catalogue, threadId: null, title: 'The Atlas of Borrowed Days' };
+  const other = { ...sameTitle, catalogueId: ids.part };
+  for (const page of [
+    { items: [sameTitle, other], nextCursor: null },
+    { items: [sameTitle], nextCursor: 'more' },
+    { items: [], nextCursor: 'more' },
+  ]) {
+    const paths: string[] = [];
+    const client = createKernelClient('https://kernel.test', {
+      fetch: async (input) => {
+        paths.push(new URL(input instanceof Request ? input.url : String(input)).pathname);
+        return Response.json({ subjectId: ids.author, ...page });
+      },
+    });
+    const choice = await resolveSubjectBookAction(client, null, ids.author, 'en', new AbortController().signal, true);
+    expect(choice).toEqual({ chapter: null, resume: false });
+    expect(paths).toEqual([`/v1/subjects/${ids.author}/hostedCatalogues`]);
+  }
+});
+
+test('Reading options reuse one current description and withhold the start if the discovered release changes', async () => {
+  const { catalogueId, revisionId, kind, sourceRevisionId } = catalogue;
+  const release = { catalogueId, revisionId, kind, sourceRevisionId };
+  const first = {
+    ...chapter,
+    parentId: null,
+    target: { catalogueId, documentId: ids.post, revisionId: ids.revision, sha256: chapter.target.sha256 },
+  };
+  const estimates = { chapterCount: 80, characterCount: 0 };
+  const requests: URL[] = [];
+  let current: typeof release & { estimates?: typeof estimates } = { ...release, estimates };
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      requests.push(url);
+      if (url.pathname.endsWith('/hostedCatalogues'))
+        return Response.json({ subjectId: ids.author, items: [{ ...release, threadId: null }], nextCursor: null });
+      if (url.pathname.endsWith('/children')) return Response.json({ ...release, items: [first], nextCursor: 'more' });
+      return Response.json(current);
+    },
+  });
+  const read = (include = true) =>
+    resolveSubjectBookAction(client, null, ids.author, 'en', new AbortController().signal, include);
+  const start = { chapter: hostedSubjectChapterHref(ids.author, catalogue, first, null, 'en'), resume: false };
+  expect(await read()).toEqual({ ...start, estimates });
+  expect(requests).toHaveLength(3);
+  const description = () => requests.findLast((url) => url.pathname.endsWith('/' + catalogueId))!.searchParams;
+  expect(Object.fromEntries(description())).toEqual({ kind: 'publication', includeEstimates: '1' });
+  expect(requests.find((url) => url.pathname.endsWith('/children'))!.searchParams.get('revisionId')).toBe(revisionId);
+
+  for (const change of [{ revisionId: ids.currentRelease }, { sourceRevisionId: ids.currentStructure }]) {
+    current = { ...release, ...change, estimates };
+    expect(await read()).toEqual({ chapter: null, resume: false });
+  }
+  current = release;
+  expect(await read()).toEqual(start);
+  expect(await read(false)).toEqual(start);
+  expect(Object.fromEntries(description())).toEqual({ kind: 'publication', revisionId });
+});
+
+test('Read offers the story route only for the exact interactive edition and otherwise opens the first chapter', async () => {
+  const { catalogueId, revisionId, kind, sourceRevisionId } = catalogue;
+  const release = { catalogueId, revisionId, kind, sourceRevisionId };
+  let storyRevision: string | null = revisionId;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+      if (pathname.endsWith('/hostedCatalogues'))
+        return Response.json({ subjectId: ids.author, items: [catalogue], nextCursor: null });
+      if (pathname.endsWith('/children'))
+        return Response.json({ ...release, items: [{ ...chapter, parentId: null }], nextCursor: null });
+      return Response.json(
+        storyRevision ? { ...release, revisionId: storyRevision, gamebookEntryId: ids.reused } : release,
+      );
+    },
+  });
+  const action = () => resolveSubjectBookAction(client, null, ids.author, 'en', new AbortController().signal);
+  expect(await action()).toEqual({
+    chapter: hostedBookHref(ids.catalogue, 'en', { view: 'contents', release: ids.release, subject: ids.author }),
+    resume: false,
+  });
+  for (storyRevision of [ids.currentRelease, null]) {
+    expect(await action()).toEqual({
+      chapter: hostedSubjectChapterHref(ids.author, catalogue, { ...chapter, parentId: null }, null, 'en'),
+      resume: false,
+    });
+  }
 });
 
 test('the Subject outline requests one exact bounded branch and rejects mismatched pages', async () => {
@@ -171,6 +269,9 @@ test('a valid work return is independent of the exact chapter and bounded branch
   expect(bookWorkReturn(plain, 'en')).toBe(plain);
   expect(bookWorkReturn(plain, 'de')).toBeUndefined();
   expect(bookWorkReturn(`${plain}?view=catalogues`, 'en')).toBeUndefined();
+  const record = `${plain}/the-observatory`;
+  expect(bookWorkReturn(`${record}#chapter-record`, 'en')).toBe(`${record}#chapter-record`);
+  expect(bookWorkReturn(`${record}/contents#chapter-record`, 'en')).toBeUndefined();
   expect(search).toMatchObject({
     subject: ids.post,
     release: ids.release,

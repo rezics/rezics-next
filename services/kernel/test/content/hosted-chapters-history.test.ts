@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { SESSION_HEADER } from '@rezics/operations/protocol';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
+import { commitHostedDirectSelection } from '../../src/content/hosted-direct-selection.ts';
 import type { HostedHistoryItem } from '../../src/content/hosted-chapters-history-model.ts';
 import * as reads from '../../src/content/reads.ts';
 import readChain from '../../src/content/read-chain.sql';
@@ -86,21 +87,28 @@ test('authors discover safe exact structures and releases after removal and with
   // Immutable fixture rows pin timestamp ties and precision below Date's
   // milliseconds. Their bodies/placements are empty, as allowed by the store.
   const route = routeOf(id)!;
-  const tiedIds = [newId(route), newId(route), newId(route), newId(route)];
+  const tiedIds: string[] = [];
   const oldTimes = [
     '2000-01-01T00:00:00.123456Z',
     '2000-01-01T00:00:00.123456Z',
     '2000-01-01T00:00:00.123456Z',
     '2000-01-01T00:00:00.123455Z',
   ];
-  await f.native.pool.query(
-    `INSERT INTO content.hosted_structure_revision
-      (route,catalogue_id,revision_id,kind,source_revision_id,recorded_transaction_id,created_at)
-     SELECT route,catalogue_id,x.id,'structure',NULL,recorded_transaction_id,x.created_at
-     FROM content.hosted_structure_revision CROSS JOIN unnest($3::uuid[], $5::timestamptz[]) x(id,created_at)
-     WHERE route=$1 AND catalogue_id=$2 AND revision_id=$4`,
-    [route, id, tiedIds, initial.revisionId, oldTimes],
-  );
+  let head = removed.revisionId as string;
+  await f.serializable(async (tx) => {
+    for (const recordedAt of oldTimes) {
+      const revisionId = f.newOccurrenceId();
+      await commitHostedDirectSelection(tx, id, [], {
+        kind: 'structure',
+        revisionId,
+        recordedAt,
+        transactionId: f.newOccurrenceId(),
+        expectedDraftRevisionId: head,
+      });
+      tiedIds.push(revisionId);
+      head = revisionId;
+    }
+  });
   const expected = (
     await f.native.pool.query<{ revision_id: string }>(
       `SELECT revision_id FROM content.hosted_structure_revision
@@ -115,11 +123,7 @@ test('authors discover safe exact structures and releases after removal and with
 
   // Save after taking a frontier. Earlier revisions keep their exact identity,
   // and current flags on continued pages come from current catalogue pointers.
-  const later = await f.native.command(
-    `${path}:revise`,
-    { expectedRevisionId: removed.revisionId, placements: [] },
-    200,
-  );
+  const later = await f.native.command(`${path}:revise`, { expectedRevisionId: head, placements: [] }, 200);
   const items: HostedHistoryItem[] = [...first.value.items];
   let cursor = first.value.nextCursor as string | null;
   while (cursor) {

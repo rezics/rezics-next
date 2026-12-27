@@ -1,3 +1,4 @@
+import { applyFixtureCheckout, claimCheckout } from './support/checkout-refresh.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { reinstateAccount, suspendAccount } from '../support/native-suspension-driver.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
@@ -332,27 +333,27 @@ test('a fulfilment command writes order state transactions and entitlement toget
     session: { id: 'cs_test_paid', url: 'https://checkout.example.test', expiresAt: '2026-01-02T00:00:00.000Z' },
   });
   const paid = snapshot(o);
+  const claim = await claimCheckout(commands, o.id, paid.sessionId, key());
   const before = await footprint();
   for (const wrong of [
     { ...paid, clientReferenceId: newId(0x3300) },
     { ...paid, sessionId: 'cs_test_wrong' },
   ])
-    expect(await commands.applyCheckoutSnapshot(wrong, key())).toEqual({ changed: false });
+    await expect(commands.applyClaimedCheckoutSnapshot(wrong, claim)).rejects.toBeInstanceOf(GrantDeniedError);
   expect(await footprint()).toEqual(before);
   // A rejected entitlement write must roll back payment state, transactions, events and receipt.
   await pool.query(`CREATE FUNCTION public.reject_commerce_grant() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture grant failure'; END $$;
     CREATE TRIGGER reject_commerce_grant BEFORE INSERT ON commerce.entitlement FOR EACH ROW EXECUTE FUNCTION public.reject_commerce_grant()`);
   try {
-    await expect(commands.applyCheckoutSnapshot(paid, key())).rejects.toThrow('fixture grant failure');
+    await expect(commands.applyClaimedCheckoutSnapshot(paid, claim)).rejects.toThrow('fixture grant failure');
   } finally {
     await pool.query(
       'DROP TRIGGER reject_commerce_grant ON commerce.entitlement; DROP FUNCTION public.reject_commerce_grant()',
     );
   }
   expect(await footprint()).toEqual(before);
-  expect(await commands.readOrderForAccount(buyer, o.id)).toMatchObject({ settlement: 'pending', revision: 2 });
-  const workflow = key();
-  const granted = await commands.applyCheckoutSnapshot(paid, workflow);
+  expect(await commands.readOrderForAccount(buyer, o.id)).toMatchObject({ settlement: 'pending', revision: 3 });
+  const granted = await commands.applyClaimedCheckoutSnapshot(paid, claim);
   expect(granted).toMatchObject({ changed: true, partition: partitionOf(routeOf(buyer)!) });
   const entitlement = (await commands.listEntitlementsForAccount(buyer, { after: null, limit: 10 }))[0]!;
   expect(entitlement).toMatchObject({ orderId: o.id, accountId: buyer, revokedAt: null, revision: 1 });
@@ -363,14 +364,17 @@ test('a fulfilment command writes order state transactions and entitlement toget
     )
   ).rows[0];
   expect(await events(receipt.transaction_id)).toEqual([
-    event('order.updated', { orderId: o.id, revision: 3 }),
+    event('order.updated', { orderId: o.id, revision: 4 }),
     event('transactions.recorded', { orderId: o.id, creatorAccountId: seller, transactionIds: ['txn_charge'] }),
     event('entitlement.granted', { entitlementId: entitlement.id, orderId: o.id }),
   ]);
   const once = await footprint();
-  await commands.applyCheckoutSnapshot(paid, workflow);
-  expect(await commands.applyCheckoutSnapshot(paid, key())).toEqual({ changed: false });
+  await commands.applyClaimedCheckoutSnapshot(paid, claim);
   expect(await footprint()).toEqual(once);
+  const repeated = await claimCheckout(commands, o.id, paid.sessionId, key());
+  const admitted = await footprint();
+  expect(await commands.applyClaimedCheckoutSnapshot(paid, repeated)).toEqual({ changed: false });
+  expect(await footprint()).toEqual(admitted);
   const refund = {
     ...paid,
     observedAt: '2026-01-01T02:00:00.000Z',
@@ -380,7 +384,7 @@ test('a fulfilment command writes order state transactions and entitlement toget
       { ...transaction('txn_refund', 'refund'), amountMinor: -1320, netMinor: -1320 },
     ],
   };
-  await commands.applyCheckoutSnapshot(refund, key());
+  await applyFixtureCheckout(commands, refund, key());
   expect(await commands.readEntitlementForAccount(buyer, entitlement.id)).toMatchObject({
     revokeReason: 'refund',
     revision: 2,
@@ -391,7 +395,7 @@ test('a fulfilment command writes order state transactions and entitlement toget
     refunds: [{ id: 're_refund', status: 'failed', amountMinor: 1320 }],
     transactions: [...refund.transactions, transaction('txn_restore', 'refund_reversal')],
   };
-  await commands.applyCheckoutSnapshot(restored, key());
+  await applyFixtureCheckout(commands, restored, key());
   expect(await commands.readEntitlementForAccount(buyer, entitlement.id)).toMatchObject({
     revokedAt: null,
     revision: 3,
@@ -407,11 +411,15 @@ test('a fulfilment command writes order state transactions and entitlement toget
       'order.created',
       'order.updated',
       'order.updated',
+      'order.updated',
       'transactions.recorded',
       'entitlement.granted',
       'order.updated',
+      'order.updated',
+      'order.updated',
       'transactions.recorded',
       'entitlement.revoked',
+      'order.updated',
       'order.updated',
       'transactions.recorded',
       'entitlement.restored',
@@ -480,7 +488,7 @@ test('command statement counts do not grow with unrelated rows', async () => {
         session: { id: 'cs_test_paid', url: 'https://checkout.test', expiresAt: '2026-01-02T00:00:00.000Z' },
       });
       captured = [];
-      await commands.applyCheckoutSnapshot(snapshot(created.value), key());
+      await applyFixtureCheckout(commands, snapshot(created.value), key());
       const applyStatements = captured;
       captured = undefined;
       counts.push([createStatements.length, applyStatements.length]);
@@ -545,7 +553,7 @@ test('historical subject-only paid truth survives unavailable target without min
     session: { id: 'cs_test_paid', url: 'https://checkout.example.test', expiresAt: '2026-01-02T00:00:00.000Z' },
   });
   const paid = snapshot(historicalOrder);
-  await commands.applyCheckoutSnapshot(paid, key());
+  await applyFixtureCheckout(commands, paid, key());
   expect(await commands.readOrderForAccount(buyer, historicalOrder.id)).toMatchObject({
     settlement: 'paid',
     contentEdition: null,
@@ -559,7 +567,7 @@ test('historical subject-only paid truth survives unavailable target without min
     VALUES ($1,$2,$3,$4,$5,$6,now(),1,$2)`,
     [routeOf(buyer), entitlementId, buyer, historicalOrder.id, historicalOffer.id, historicalOffer.targetSubjectId],
   );
-  await commands.applyCheckoutSnapshot({ ...paid, observedAt: '2026-01-01T02:00:00.000Z' }, key());
+  await applyFixtureCheckout(commands, { ...paid, observedAt: '2026-01-01T02:00:00.000Z' }, key());
   expect(await store.readEntitlement(pool, routeOf(buyer)!, entitlementId)).toMatchObject({
     revokedAt: null,
     contentEdition: null,
@@ -573,10 +581,11 @@ test('historical subject-only paid truth survives unavailable target without min
       { ...transaction('txn_refund', 'refund'), amountMinor: -1320, netMinor: -1320 },
     ],
   };
-  await commands.applyCheckoutSnapshot(refund, key());
+  await applyFixtureCheckout(commands, refund, key());
   const revoked = await store.readEntitlement(pool, routeOf(buyer)!, entitlementId);
   expect(revoked).toMatchObject({ revokeReason: 'refund', contentEdition: null });
-  await commands.applyCheckoutSnapshot(
+  await applyFixtureCheckout(
+    commands,
     {
       ...refund,
       observedAt: '2026-01-01T04:00:00.000Z',

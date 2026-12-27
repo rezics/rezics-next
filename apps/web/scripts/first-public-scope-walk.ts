@@ -1,7 +1,7 @@
 /**
  * Current-dev first-public-scope walk for Web. Runs inside `dev-stack.ts walk`. Anonymous paths use real seeded
  * pages and kernel readback. Paths owned by isolated native/browser host suites name their exact separate
- * entrypoints and stay FAIL-unreached here. Evidence stays under `.temp/goal/web/` and never records secrets.
+ * entrypoints and stay FAIL-unreached here. Evidence stays under `.temp/web-walk/` and never records secrets.
  */
 import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import type { FeedPage } from '@rezics/client';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { developmentKeys, firstPublicWebWalk, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
-import { fillPasswordSignIn, parseEnv, websiteToken } from './accounts-goal-walk.ts';
+import { fillPasswordSignIn, parseEnv, websiteToken } from './accounts-journey-walk.ts';
 import {
   readFirstPublicCatalogueReport,
   seedCommunityWeb,
@@ -31,7 +31,7 @@ import {
 export { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
 
 const root = resolve(import.meta.dir, '../../..');
-export const evidenceDir = join(root, '.temp/goal/web');
+export const evidenceDir = join(root, '.temp/web-walk');
 const launchLocales = ['en', 'zh-Hant'] as const;
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 860 };
@@ -739,7 +739,11 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
   const observed: Json = { opened: opened.url, realmId, native: current.status };
   return withOwnerPage(ctx, opened.url, observed, async (page, enter) => {
     enter('Open current community management from the public Realm home');
-    await page.getByRole('button', { name: 'Manage community', exact: true }).click();
+    await page.getByRole('link', { name: 'Manage Realm', exact: true }).click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Community\b/ })
+      .click();
     enter('Follow the owner’s Members link from community management');
     await page.getByRole('link', { name: 'Members', exact: true }).click();
     enter('Confirm the Members route for the exact Realm');
@@ -747,7 +751,7 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
 
     const { outsider } = ctx.seed;
     observed.selectedAccountId = outsider.accountId;
-    const accountField = page.getByRole('textbox', { name: 'Exact account ID', exact: true });
+    const accountField = page.getByRole('textbox', { name: 'Handle, profile link or account ID', exact: true });
     const selected = page.getByRole('region', { name: 'Selected account', exact: true });
     const nonmember = selected.getByText('Not a current member', { exact: true });
     const addition = selected.getByRole('group', { name: 'Add member', exact: true });
@@ -761,8 +765,12 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
       enter('Open the explicit Add member review');
       await addition.getByRole('button', { name: 'Add member', exact: true }).click();
       enter('Read exact Account and Realm references in the review');
-      await addition.getByText(outsider.accountId, { exact: true }).waitFor({ state: 'visible' });
-      await addition.getByText(realmId, { exact: true }).waitFor({ state: 'visible' });
+      await addition.getByRole('button', { name: 'Reference details', exact: true }).click();
+      const references = page.getByRole('dialog', { name: 'Reference details', exact: true });
+      await references.getByText(outsider.accountId, { exact: true }).waitFor({ state: 'visible' });
+      await references.getByText(realmId, { exact: true }).waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
+      await references.waitFor({ state: 'hidden' });
     } catch (error) {
       observed.roster = await page
         .evaluate(() => {
@@ -779,7 +787,7 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
           ]);
           const routeState = document.querySelector('[data-route-state]')?.getAttribute('data-route-state');
           const label = Array.from(document.querySelectorAll<HTMLLabelElement>('main label')).find(
-            (node) => node.textContent?.trim() === 'Exact account ID',
+            (node) => node.textContent?.trim() === 'Handle, profile link or account ID',
           );
           return {
             hydrated: document.documentElement.hasAttribute('data-hydrated'),
@@ -837,14 +845,14 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
       );
 
     enter('Confirm the mounted owner add and wait for its acknowledgement');
-    const accepted = addition.getByText(
-      'The request to add this member was accepted. Membership is still pending confirmation.',
+    const accepted = selected.getByText(
+      'Request accepted. Membership is still unconfirmed. You can check again without resubmitting.',
       { exact: true },
     );
     const unresolved = addition.getByText(
       /^(The request to add this member was rejected\.|The add result is unknown\.)/,
     );
-    await addition.getByRole('button', { name: 'Add member', exact: true }).click();
+    await addition.getByRole('button', { name: 'Confirm addition', exact: true }).click();
     await accepted.or(unresolved).waitFor({ state: 'visible' });
     if (!(await accepted.isVisible())) throw new Error(await unresolved.innerText());
     observed.addAccepted = true;
@@ -870,7 +878,7 @@ async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
 
     enter('Confirm current membership on the owner’s roster');
     try {
-      await addition.getByRole('button', { name: 'Check member status', exact: true }).click();
+      await selected.getByRole('button', { name: 'Check member status', exact: true }).click();
       await selected.getByText('Current member', { exact: true }).waitFor({ state: 'visible' });
     } catch (error) {
       observed.nativeSelectedAfterStatus =
@@ -1087,7 +1095,7 @@ async function seedCatalogue(stack: Stack, call: KernelCall): Promise<WebFixture
     join(evidenceDir, 'seed.log'),
     seedEnv,
   );
-  if (seedCode !== 0) throw new Error(`Catalogue seed exited ${seedCode}; see .temp/goal/web/seed.log`);
+  if (seedCode !== 0) throw new Error(`Catalogue seed exited ${seedCode}; see .temp/web-walk/seed.log`);
   return seedFirstPublicWeb(root, stack, call, await readFirstPublicCatalogueReport(root));
 }
 

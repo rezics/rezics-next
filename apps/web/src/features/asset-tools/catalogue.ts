@@ -1,5 +1,6 @@
 import { Box, Images, Sparkles, AudioLines } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import type { SpriteReference } from './image/sheet';
 
 export const tools = {
   model: { label: m.asset_tool_model, icon: Box, extensions: ['glb', 'gltf', 'obj', 'stl', 'ply'] },
@@ -13,6 +14,16 @@ export const tools = {
 } as const;
 export type Tool = keyof typeof tools;
 export const toolNames = Object.keys(tools) as Tool[];
+
+/** Public facts from the record that opened A. Never a file identity. */
+export type PreviewReference = ModelReference | SpriteReference;
+export type ModelReference = {
+  tool: 'model';
+  versionLabel: { text: string; lang?: string | undefined };
+  version: string;
+  triangles: string;
+};
+
 export type Settings = Partial<
   Record<'spriteColumns' | 'spriteRows' | 'frameRate' | 'emissionRate' | 'maxParticles' | 'particleLifetime', number>
 >;
@@ -46,6 +57,11 @@ export function acceptsFile(tool: Tool, file: Pick<File, 'name' | 'size'>) {
     file.size <= (tool === 'particles' ? 65536 : 32 * 1024 ** 2) &&
     tools[tool].extensions.some((extension) => file.name.toLowerCase().endsWith('.' + extension))
   );
+}
+
+/** Pane B can hold a reference image beside a model, in either order. */
+export function comparisonTools(tool: Tool): readonly Tool[] {
+  return tool === 'image' || tool === 'model' ? ['image', 'model'] : [tool];
 }
 
 /** Prefer self-contained formats. JSON alone does not identify a particle profile. */

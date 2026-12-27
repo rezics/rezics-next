@@ -1,16 +1,21 @@
-import type { Meta } from '@storybook/react-vite';
+import { chooseSelectValue } from '../../support/select-option';
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { collection } from '../../../kernel/recorded/library-collection.json';
+import { members } from '../../../kernel/recorded/library-collection-members.json';
 import { m } from '../../../paraglide/messages.js';
 import { editions, zoneEditionDirectoryPath } from '../../../kernel/fake/zone-static-editions';
-import { exploreZonePreviewId } from '../../../kernel/fake/zone-explore';
 import {
+  composedZoneMembersFake,
   configuredStaticEmptyFake,
   configuredStaticZoneHomeFake,
   staticZoneHomeFake,
 } from '../../../zones/static-fakes';
+import { PageStory, libraryCollectionReady } from '../../page';
 import { SiltglassEncyclopedia } from '../encyclopedia/the-siltglass-meridian/siltglass-encyclopedia';
 import { archiveZone, readSiltglassPage } from '../encyclopedia/the-siltglass-meridian/siltglass-fixture';
 import { SavedReader, useZoneReaderTabs } from './reader-tab';
+import { installRoutedZoneFixture, type RoutedZoneFixture } from './routed-fixture';
 import { enableFixtureWriting, savedReaderJourney, settingsStory } from './routed-settings';
 
 const meta = {
@@ -182,7 +187,7 @@ export const BookFormCondition = {
       await userEvent.keyboard('{Enter}');
       return canvas.findByRole('combobox', { name: m.condition_add_statement() });
     };
-    await userEvent.selectOptions(await editList(), 'wdt:P7937');
+    await chooseSelectValue(await editList(), 'wdt:P7937');
     await userEvent.type(await canvas.findByRole('combobox', { name: /form of creative work/i }), 'Light');
     const result = await body.findByRole('option', { name: /Light Novel/ });
     expect(body.queryByRole('option', { name: /Light Novel Guide/ })).toBeNull();
@@ -200,6 +205,16 @@ export const BookFormCondition = {
   },
 };
 
+async function renameGuide(canvasElement: HTMLElement) {
+  const pages = within(await within(canvasElement).findByRole('region', { name: m.zone_editor_pages() }));
+  await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+  await userEvent.click(pages.getByText(m.zone_editor_paths(), { selector: 'summary' }));
+  const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
+  await userEvent.type(path, '-draft');
+  return path;
+}
+
 export const UnsavedPathReturn = {
   ...FieldNotes,
   globals: { locale: 'en' },
@@ -211,11 +226,7 @@ export const UnsavedPathReturn = {
     expect(pages.getByRole('textbox', { name: m.zone_editor_new_route() })).toHaveAccessibleDescription(
       m.zone_editor_route_help(),
     );
-    await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
-    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
-    await userEvent.click(pages.getByText(m.zone_editor_paths(), { selector: 'summary' }));
-    const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
-    await userEvent.type(path, '-draft');
+    const path = await renameGuide(canvasElement);
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
     const area = within(canvas.getByRole('region', { name: m.rwzonehandoff_review() }));
     expect(area.getByRole('heading', { name: m.rwzonehandoff_review() })).toHaveFocus();
@@ -229,6 +240,60 @@ export const UnsavedPathReturn = {
     expect(canvas.getByRole('button', { name: m.zone_editor_save() })).toBeEnabled();
   },
 };
+
+async function reviewGuide(canvasElement: HTMLElement) {
+  await renameGuide(canvasElement);
+  const canvas = within(canvasElement);
+  const shortcuts = within(canvas.getByRole('navigation', { name: m.rwzonespot_on_this_page() }));
+  await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_changes() }));
+  return within(canvas.getByRole('region', { name: m.zone_editor_changes() }));
+}
+
+async function selectPrivate(canvasElement: HTMLElement) {
+  const review = await reviewGuide(canvasElement);
+  await chooseSelectValue(review.getByRole('combobox', { name: m.zone_editor_visibility() }), 'private');
+  return review;
+}
+
+export const PrivateBeforeSaving = {
+  ...FieldNotes,
+  name: 'Make the public Zone private before saving a renamed guide',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const review = await selectPrivate(canvasElement);
+    expect(review.getByRole('button', { name: m.zone_editor_save() })).toBeDisabled();
+    expect(review.getByRole('button', { name: m.zone_editor_publish() })).toBeEnabled();
+  },
+};
+
+export const RetryVisibility = {
+  ...settingsStory({ id: staticZoneHomeFake.zone.id, publish: 'fail-once' }),
+  name: 'Retry a visibility change with a public guide still unsaved',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const review = await selectPrivate(canvasElement);
+    await userEvent.click(review.getByRole('button', { name: m.zone_editor_publish() }));
+    await review.findByText(m.zone_editor_refreshed());
+    expect(review.getByRole('button', { name: m.zone_editor_save() })).toBeDisabled();
+  },
+};
+
+export const LostVisibilityResponse = {
+  ...settingsStory({ id: staticZoneHomeFake.zone.id, publish: 'lost-response' }),
+  name: 'Recover a guide after losing the visibility response',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const review = await selectPrivate(canvasElement);
+    await userEvent.click(review.getByRole('button', { name: m.zone_editor_publish() }));
+    await review.findByRole('button', { name: m.zone_editor_reapply() });
+  },
+};
+
+export const ConfigureOnly = {
+  ...settingsStory({ id: staticZoneHomeFake.zone.id, publish: 'denied' }),
+  name: 'Edit a public guide without permission to change visibility',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await reviewGuide(canvasElement);
+  },
+};
+
 export const SiltglassArchive = {
   render: function ArchiveSettings() {
     const tabs = useZoneReaderTabs(siltglass);
@@ -243,19 +308,104 @@ export const SiltglassArchive = {
   },
 };
 
-function historicalSettings(id: string) {
+function readingRoomSettings(id: string) {
   return { ...settingsStory({ id }), tags: ['!dev', '!autodocs'] };
 }
 
-export const ExplorePrototype = historicalSettings(exploreZonePreviewId);
-export const ReadingRoom = historicalSettings(zoneEditionDirectoryPath.split('/').at(-1)!);
-export const ReadingRoomBooks = historicalSettings(editions.book.id);
-export const ReadingRoomGames = historicalSettings(editions.game.id);
-export const ReadingRoomAnime = historicalSettings(editions.anime.id);
-export const ReadingRoomManga = historicalSettings(editions.manga.id);
-export const ReadingRoomSeries = historicalSettings(editions.series.id);
-export const ReadingRoomCharacters = historicalSettings(editions.character.id);
-export const ReadingRoomVisualNovels = historicalSettings(editions.visualNovel.id);
-export const ReadingRoomRecipes = historicalSettings(editions.recipe.id);
+export const ReadingRoom = readingRoomSettings(zoneEditionDirectoryPath.split('/').at(-1)!);
+export const ReadingRoomBooks = readingRoomSettings(editions.book.id);
+export const ReadingRoomGames = readingRoomSettings(editions.game.id);
+export const ReadingRoomAnime = readingRoomSettings(editions.anime.id);
+export const ReadingRoomManga = readingRoomSettings(editions.manga.id);
+export const ReadingRoomSeries = readingRoomSettings(editions.series.id);
+export const ReadingRoomCharacters = readingRoomSettings(editions.character.id);
+export const ReadingRoomVisualNovels = readingRoomSettings(editions.visualNovel.id);
+export const ReadingRoomRecipes = readingRoomSettings(editions.recipe.id);
 
 export const TideglassSavedGuide = savedReaderJourney(tideglass, 'guide', 'Reading the atlas');
+
+const home = composedZoneMembersFake;
+const zone = { ...home.zone, navigation: [{ route: '' }] };
+const subjects = members
+  .map(({ subject }) => ({
+    id: subject.id,
+    type: subject.type,
+    labels: { en: subject.label.value },
+    summary: subject,
+  }))
+  .sort((a, b) => a.labels.en.localeCompare(b.labels.en));
+
+// Keep just the simulated Zone across visits. Its only membership source is the public Collection.
+const mountedCollection: RoutedZoneFixture = {
+  id: zone.id,
+  publish: 'denied',
+  created: {
+    zone,
+    configuration: {
+      labels: zone.labels,
+      scope: [],
+      pages: [{ id: crypto.randomUUID(), route: '', document: home.document }],
+    },
+    mounts: [collection.id],
+  },
+  recordedPage: (route) => (route === '' ? home : undefined),
+  mountedReads: (mounts) => ({
+    r0: { status: 200, body: { subjects: mounts.includes(collection.id) ? subjects : [], next: null } },
+  }),
+};
+
+async function reviewCollectionMount(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  const shortcuts = within(await view.findByRole('navigation', { name: m.rwzonespot_on_this_page() }));
+  await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_sources() }));
+  const source = await view.findByRole('checkbox', { name: collection.title });
+  await expect(source).toBeChecked();
+  return { source, shortcuts };
+}
+
+export const MountedCollection: StoryObj<typeof meta> = {
+  ...settingsStory(mountedCollection),
+  name: 'Review the Collection included in Field Notes',
+  async play({ canvasElement }) {
+    await reviewCollectionMount(canvasElement);
+  },
+};
+
+export const RemoveCollectionMount: StoryObj<typeof meta> = {
+  name: 'Remove a Collection from a Zone and reopen its public original',
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  async play({ mount, canvasElement }) {
+    const release = installRoutedZoneFixture(mountedCollection);
+    const view = within(canvasElement);
+    const path = `/zones/${zone.id}`;
+    try {
+      await mount(<PageStory key="before" visitor="Signed Out" path={path} />);
+      const book = members[0]!.subject;
+      const link = await view.findByRole('link', { name: book.label.value });
+      await expect(link.getAttribute('href')).toContain(`${path}/subjects/${book.id}`);
+
+      await mount(
+        <PageStory key="editor" visitor="Signed In" path={`/my${path}/edit`} onReady={enableFixtureWriting} />,
+      );
+      const { source, shortcuts } = await reviewCollectionMount(canvasElement);
+      await userEvent.click(source);
+      await expect(source).not.toBeChecked();
+      await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_changes() }));
+      await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
+      await view.findByText(m.zone_editor_saved());
+
+      await mount(<PageStory key="after" visitor="Signed Out" path={path} />);
+      await view.findByRole('heading', { level: 1, name: zone.labels.en });
+      await view.findByRole('heading', { name: m.search_no_results() });
+      await expect(view.getByRole('main').querySelector('a[href*="/subjects/"]')).toBeNull();
+
+      // The guest kept the original URL independently. Removing a mount supplies no redirect.
+      await mount(<PageStory key="original" visitor="Signed Out" path={`/collections/${collection.id}`} />);
+      await libraryCollectionReady({ canvasElement });
+      await expect(view.getByRole('main')).toHaveTextContent(collection.curator.displayName);
+    } finally {
+      release();
+    }
+  },
+};

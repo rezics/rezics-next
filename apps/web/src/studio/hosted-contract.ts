@@ -98,12 +98,14 @@ export const hostedRevise = v.strictObject({ expectedRevisionId: hostedId, place
 export const hostedPublish = v.strictObject({
   expectedRevisionId: hostedId,
   expectedPublicationId: nullableId,
+  gamebookEntryId: v.exactOptional(hostedId),
   occurrenceIds: v.pipe(
     v.array(hostedId),
     v.maxLength(512),
     v.check((ids) => new Set(ids).size === ids.length),
   ),
 });
+export const hostedGamebookReview = v.strictObject({ ...hostedPublish.entries, gamebookEntryId: hostedId });
 export const hostedCommand = v.strictObject({ catalogueId: hostedId, revisionId: hostedId });
 export const hostedRootAppend = v.strictObject({
   expectedRevisionId: hostedId,
@@ -119,7 +121,13 @@ const revision = {
   kind: v.picklist(['structure', 'publication']),
   sourceRevisionId: nullableId,
 };
-export const hostedRevision = v.strictObject(revision);
+export const hostedRevision = v.pipe(
+  v.strictObject({ ...revision, gamebookEntryId: v.exactOptional(hostedId) }),
+  v.check(
+    ({ catalogueId, kind, gamebookEntryId }) =>
+      !gamebookEntryId || (kind === 'publication' && routeBytes(catalogueId) === routeBytes(gamebookEntryId)),
+  ),
+);
 /** Shared body-free occurrence wire for children and the private author preorder stream. */
 function outlinePage(maxPosition: number) {
   const slot = { ...address, position: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(maxPosition)) };
@@ -225,6 +233,25 @@ const ownerMetadata = {
   headRevisionId: hostedId,
   publicationId: nullableId,
 };
+export const openingPublication = {
+  publishedRevisionId: v.exactOptional(hostedId),
+  openingChanged: v.exactOptional(v.boolean()),
+};
+
+export function validOpeningSelection(
+  value: { visibility: 'draft' | 'published'; publishedRevisionId?: string; openingChanged?: boolean },
+  head: string,
+) {
+  if (value.visibility === 'draft')
+    return value.publishedRevisionId === undefined && value.openingChanged === undefined;
+  return (
+    value.publishedRevisionId !== undefined &&
+    value.openingChanged !== undefined &&
+    routeBytes(value.publishedRevisionId) === routeBytes(head) &&
+    (!value.openingChanged || value.publishedRevisionId !== head)
+  );
+}
+
 const hostedOwnerBook = v.union([
   v.strictObject({
     ...ownerMetadata,
@@ -237,8 +264,9 @@ const hostedOwnerBook = v.union([
   v.strictObject({
     ...ownerMetadata,
     threadId: v.null(),
-    title,
+    title: v.union([title, v.literal('')]),
     documentRevisionId: hostedId,
+    ...openingPublication,
     visibility: v.picklist(['draft', 'published']),
   }),
 ]);
@@ -253,7 +281,9 @@ export function hostedOpeningVisibility(item: HostedOwnerBook) {
 }
 
 export function hostedOpeningRevisionId(item: HostedOwnerBook): string {
-  return item.threadId === null ? item.documentRevisionId : item.postRevisionId;
+  // Chapter release and withdrawal bind the visible opening. Private
+  // manuscript work (including erasure) still uses documentRevisionId.
+  return item.threadId === null ? (item.publishedRevisionId ?? item.documentRevisionId) : item.postRevisionId;
 }
 
 // Coverage belongs to the native census, never to the number of visible rows.
@@ -278,8 +308,11 @@ export const hostedOwnerBinding = v.strictObject({ scope: hostedOwnerScope, view
 function ownerHome(viewer: HostedOwnerViewer, item: HostedOwnerBook): boolean {
   if (item.threadId !== null) return true;
   const route = routeBytes(viewer.accountId);
-  return [item.catalogueId, item.documentRevisionId, item.headRevisionId, item.publicationId].every(
-    (id) => id === null || routeBytes(id) === route,
+  return (
+    validOpeningSelection(item, item.documentRevisionId) &&
+    [item.catalogueId, item.documentRevisionId, item.headRevisionId, item.publicationId].every(
+      (id) => id === null || routeBytes(id) === route,
+    )
   );
 }
 export const hostedOwnerInventoryResponse = v.pipe(
@@ -324,8 +357,19 @@ export const hostedDraftLanguageRequest = v.strictObject({
   revisionId: hostedId,
   occurrenceId: hostedId,
   expectedViewer: hostedOwnerViewer,
-  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language })]),
+  /** Review and editing follow the head. An author trial may pin an older accessible outline. */
+  frozen: v.exactOptional(v.literal(true)),
+  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language: v.nullable(language) })]),
 });
+export const hostedDraftBodyRequest = v.strictObject({
+  catalogueId: hostedId,
+  revisionId: hostedId,
+  occurrenceId: hostedId,
+  expectedViewer: hostedOwnerViewer,
+  language: v.nullable(language),
+  target: hostedTarget,
+});
+export type HostedDraftBodyRequest = v.InferOutput<typeof hostedDraftBodyRequest>;
 const draftRevision = { ...revision, kind: v.literal('structure'), sourceRevisionId: v.null() };
 export const hostedDraftLanguagePage = v.strictObject({
   ...draftRevision,
@@ -340,6 +384,7 @@ export const hostedDraftLanguageMetadata = v.strictObject({
   ...draftRevision,
   occurrence: v.strictObject({
     ...address,
+    position: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
     kind: v.literal('chapter'),
     availability: v.literal('available'),
     title,
@@ -462,6 +507,12 @@ export function sameHostedViewer(left: HostedOwnerViewer, right: HostedOwnerView
 
 /** Reads admit the complete bounded tree or fail; redacted slots never become editable empty chapters. */
 export interface HostedBookNative {
+  reviewGamebook?(
+    catalogueId: string,
+    selection: v.InferOutput<typeof hostedGamebookReview>,
+    signal: AbortSignal,
+    expectedViewer: HostedOwnerViewer,
+  ): Promise<StudioResult<true>>;
   bindLanguage?(
     catalogueId: string,
     occurrenceId: string,

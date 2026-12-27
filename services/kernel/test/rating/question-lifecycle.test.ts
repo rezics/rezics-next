@@ -82,7 +82,11 @@ test('Realm curators retire and restore without changing question meaning or pri
     ) =>
       runCommand(
         commandPool,
-        { partition: options.home ?? questionHome, deadline: options.deadline ?? Date.now() + 30_000 },
+        {
+          maintenance: true,
+          partition: options.home ?? questionHome,
+          deadline: options.deadline ?? Date.now() + 30_000,
+        },
         async (tx) => {
           await options.before?.(tx);
           const held = await admission.admit(tx, prepared);

@@ -173,6 +173,7 @@ export async function purgeLabelRetentionPage(
       const outcome = await runCommand(
         pool,
         {
+          maintenance: true,
           partition,
           deadline,
           clock,
@@ -299,6 +300,7 @@ async function purgeAssignment(pool: Pool, clock: KernelClock | undefined, deadl
     const outcome = await runCommand(
       pool,
       {
+        maintenance: true,
         partition: route >>> 4,
         deadline,
         clock,

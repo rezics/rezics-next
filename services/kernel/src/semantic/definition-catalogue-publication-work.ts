@@ -7,9 +7,7 @@ import {
   currentCommandResources,
   type CommandTransaction,
   type CommandResult,
-  type CommandBasis,
-  type CommandReceipt,
-  type CommandAuthorization,
+  type CommandOptions,
 } from '../command/command.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { NativeCollectionWork } from '../library/collection-source-work.ts';
@@ -154,14 +152,7 @@ export function cataloguePublisherInvocation(pool: Pool, phase: CataloguePublish
   return {
     async run<T>(
       root: string,
-      options: {
-        partition: number;
-        deadline?: number;
-        clock?: (() => Date) | undefined;
-        basis?: CommandBasis;
-        receipt?: CommandReceipt;
-        authorization?: CommandAuthorization | undefined;
-      },
+      options: CommandOptions,
       body: (
         tx: CommandTransaction,
         context: { transactionId: string; time: ReturnType<typeof currentCommand>['time'] },
@@ -173,8 +164,9 @@ export function cataloguePublisherInvocation(pool: Pool, phase: CataloguePublish
       const mechanical = phase === 'activation-step' || (phase === 'step' && !options.receipt);
       if (
         mechanical
-          ? options.authorization || options.basis || options.receipt
-          : !options.receipt ||
+          ? options.maintenance !== true || options.authorization || options.basis || options.receipt
+          : options.maintenance ||
+            !options.receipt ||
             options.receipt.kind !== kinds[phase as keyof typeof kinds] ||
             options.authorization?.action !== (phase === 'activate' ? 'definitions:activate' : 'definitions:publish') ||
             options.authorization.resource.route !== 0 ||

@@ -19,6 +19,7 @@ import {
   registerWatchHistoryConsumers,
 } from './watch-consumers.ts';
 import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
+import { registerManuscriptEditorHistoryConsumers } from './manuscript-editor-consumers.ts';
 import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
 import { advanceDueSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { searchObservationSource } from './handles.ts';
@@ -37,6 +38,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     registerFavoriteHistoryConsumers(history);
     registerPrivateFileHistoryConsumers(history);
     registerCommunityPollHistoryConsumers(history);
+    registerManuscriptEditorHistoryConsumers(history);
     registerSemanticLinkHistoryConsumer(history);
     history.registerOwner({
       name: 'library.entry.retention.purge',

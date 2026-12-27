@@ -92,9 +92,9 @@ export const ReadAndReply: Story = {
       return action;
     });
     await userEvent.click(reply);
-    const cancel = await canvas.findByRole('button', { name: m.thread_reply_cancel_target() });
-    await expect(cancel.closest('[role="status"]')).toHaveTextContent('Noa Lin');
-    await userEvent.click(cancel);
+    const toThread = await canvas.findByRole('button', { name: m.thread_reply_cancel_target() });
+    await expect(canvas.getByRole('button', { name: m.thread_write_send() })).toHaveAccessibleDescription(/Noa Lin/u);
+    await userEvent.click(toThread);
     const back = canvas.getByRole('link', { name: m.subject_discussion() });
     await expect(back).toHaveAttribute('href', origin!);
     await userEvent.click(back);

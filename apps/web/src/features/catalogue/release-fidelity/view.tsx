@@ -1,11 +1,12 @@
 import { CorrectionSubject } from '../correction-subject';
 import { CorrectionContext } from '../correction-context';
-import { ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { useMemo, useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -32,6 +33,9 @@ import {
   type RelationSlot,
 } from '../../../subject/relation-candidates';
 import { m } from '../../../paraglide/messages.js';
+import { canSaveCounts } from '../book-counts';
+import { bookCountProperty } from '../statement-edit-application';
+import type { EditorRead } from '../statement-editor';
 import { EditorFailure } from '../statement-editor-view';
 import { RelationEditor } from '../relation-editor';
 import { SubjectFacts } from '../subject-facts-view';
@@ -49,7 +53,7 @@ import {
   selectedStatements,
   type ReleaseStream,
 } from './model';
-import { type ReleaseFidelityRead, type ReleaseRow } from './read';
+import { factRows, type ReleaseFact, type ReleaseFidelityRead, type ReleaseRow } from './read';
 import { gameDestinationFields, gameReleaseType } from '../game-reader/external';
 import { GameExternalLinks } from '../game-reader/reading/external';
 import { ReleaseDestination, ReleasePartValue as PartValue, ReleaseValueLink } from './reading/value';
@@ -132,8 +136,11 @@ function ReleaseFidelityLive({
   const headingId = useId();
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
+  const router = useRouter({ warn: false });
   const [returning] = useState(() => {
-    const visit = typeof window === 'undefined' ? undefined : releaseVisitFromHash(window.location.hash);
+    // A routed return can carry the locator in its own history. Independent visits use the document.
+    const hash = router?.history.location.hash || (typeof window === 'undefined' ? '' : window.location.hash);
+    const visit = releaseVisitFromHash(hash);
     return visit?.id === id && visit.context === context ? visit : undefined;
   });
   const [returnNotice, setReturnNotice] = useState(false);
@@ -614,9 +621,35 @@ function ReleaseFidelityLive({
   const changesHref = read ? destination(`${href}/changes`, 'changes', 'related') : undefined;
   const returnToRelease = visitDescriptor('related');
   const originHref = returnTo ? subjectVisitReturn(returnTo, locale) : undefined;
+  const originVisit =
+    originHref && context === candidateContext
+      ? releaseVisitFromHash(new URL(originHref, 'https://rezics.invalid').hash)
+      : undefined;
+  const missingDate =
+    context === candidateContext ? m.release_fidelity_date_absent({}, o) : m.release_fidelity_date_context({}, o);
   const [factsAttempt, setFactsAttempt] = useState(0);
   const [factsRequested, requestFacts] = useState(!!initialReview);
   const source = read?.public.subject;
+  const [countReading, setCountReading] = useState<{ source: typeof source; read: EditorRead }>();
+  const latest = countReading && countReading.source === source ? countReading.read : undefined;
+  // Keep the edition summary in step with the editor. Never carry a newer selection to another visit.
+  const displayedFacts: Record<string, ReleaseFact[]> | undefined =
+    latest && read
+      ? {
+          ...read.facts,
+          facts: [
+            ...(read.facts.facts ?? []).filter((fact) => !bookCountProperty(fact.property)),
+            ...(latest.ok
+              ? factRows(
+                  latest.public,
+                  latest.release,
+                  latest.release.types[latest.public.subject.type]?.properties.filter(bookCountProperty) ?? [],
+                  locale,
+                )
+              : []),
+          ],
+        }
+      : read?.facts;
   const canReadFacts =
     !!source && source.id === id && !read?.public.account && context === candidateContext && source.context === context;
   // A historical release descriptor does not establish current field permissions.
@@ -634,18 +667,23 @@ function ReleaseFidelityLive({
           subject.id !== id ||
           subject.context !== context ||
           subject.type !== source.type ||
-          subject.revision !== source.revision ||
-          subject.release !== source.release
+          (!latest && (subject.revision !== source.revision || subject.release !== source.release)) ||
+          subject.revision < (latest?.ok ? latest.public.subject.revision : source.revision)
         )
           return { ok: false, reason: 'stale' };
+        if (latest) setCountReading({ source, read: result });
         return result;
+      },
+      ...(transport.facts.saveCounts && { saveCounts: transport.facts.saveCounts }),
+      observeCounts: (next) => {
+        if (canReadFacts && lifetime.active()) setCountReading({ source, read: next });
       },
       propose: (command) =>
         canReadFacts && lifetime.active() && command.id === id
           ? transport.facts.propose(command)
           : Promise.resolve({ ok: false, reason: 'denied' } as const),
     }),
-    [transport.facts, lifetime, canReadFacts, id, context, source],
+    [transport.facts, lifetime, canReadFacts, id, context, source, latest],
   );
   const correction = useQuery({
     queryKey: [
@@ -714,7 +752,9 @@ function ReleaseFidelityLive({
           </div>
           {originHref && (
             <a className={linkClass} href={originHref}>
-              {m.release_fidelity_origin({}, o)}
+              {originVisit?.id === id && originVisit.context !== context
+                ? m.release_fidelity_global_return({}, o)
+                : m.release_fidelity_origin({}, o)}
             </a>
           )}
         </div>
@@ -924,7 +964,7 @@ function ReleaseFidelityLive({
                     {read.date.kind === 'tba' ? (
                       m.release_fidelity_date_tba({}, o)
                     ) : read.date.kind === 'absent' ? (
-                      m.release_fidelity_date_absent({}, o)
+                      missingDate
                     ) : dateStatement ? (
                       <ReadingDate value={dateStatement.value} locale={locale} />
                     ) : read.date.kind === 'none' ? (
@@ -934,7 +974,7 @@ function ReleaseFidelityLive({
                     ) : read.date.kind === 'unsupported' ? (
                       m.release_fidelity_date_unsupported({}, o)
                     ) : (
-                      (read.date.text ?? m.release_fidelity_date_absent({}, o))
+                      (read.date.text ?? missingDate)
                     )}
                   </p>
                   {read.date.historical && (
@@ -964,7 +1004,7 @@ function ReleaseFidelityLive({
                 </section>
               </div>
               {(['identifiers', 'classification', 'facts', 'credits'] as const).map((group) =>
-                read.facts[group]?.length ? (
+                displayedFacts?.[group]?.length ? (
                   <section key={group} className="space-y-3" data-slot={`release-${group}`}>
                     <ContentItemHeading level={2} className="text-lg font-semibold">
                       {group === 'classification'
@@ -975,7 +1015,7 @@ function ReleaseFidelityLive({
                             ? m.release_fidelity_identifiers({}, o)
                             : m.release_fidelity_facts({}, o)}
                     </ContentItemHeading>
-                    {read.facts[group]!.map((fact) => (
+                    {displayedFacts[group]!.map((fact) => (
                       <ContentItemFrame
                         key={fact.property}
                         as="div"
@@ -986,13 +1026,27 @@ function ReleaseFidelityLive({
                         </p>
                         {fact.statements.map((statement) => (
                           <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
-                            <PartValue part={statement} read={read} locale={locale} />
+                            <PartValue
+                              part={statement}
+                              read={bookCountProperty(fact.property) && latest?.ok ? latest : read}
+                              locale={locale}
+                            />
                             {statement.qualifiers.map((part, index) => (
                               <div key={index} className="text-sm">
-                                <PartValue part={part} read={read} locale={locale} />
+                                <PartValue
+                                  part={part}
+                                  read={bookCountProperty(fact.property) && latest?.ok ? latest : read}
+                                  locale={locale}
+                                />
                               </div>
                             ))}
-                            {historicalNote(statement.rezics.release !== read.digest, o)}
+                            {historicalNote(
+                              statement.rezics.release !==
+                                (bookCountProperty(fact.property) && latest?.ok
+                                  ? latest.public.subject.release
+                                  : read.digest),
+                              o,
+                            )}
                           </div>
                         ))}
                       </ContentItemFrame>
@@ -1011,7 +1065,9 @@ function ReleaseFidelityLive({
                   <NativeDisclosureSummary className={summaryClass}>
                     {m.release_fidelity_current_edit({}, o)}
                   </NativeDisclosureSummary>
-                  <p>{m.release_fidelity_correction_review({}, o)}</p>
+                  {!(correction.data?.ok && canSaveCounts(correction.data)) && (
+                    <p>{m.release_fidelity_correction_review({}, o)}</p>
+                  )}
                   {factsRequested && correction.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
                   {factsRequested && changedBeforeEdit && (
                     <div className="space-y-3">
@@ -1031,7 +1087,7 @@ function ReleaseFidelityLive({
                   )}
                   {factsRequested && !changedBeforeEdit && !correction.isPending && (
                     <SubjectFacts
-                      initial={correction.data ?? { ok: false, reason: 'unavailable' }}
+                      initial={latest ?? correction.data ?? { ok: false, reason: 'unavailable' }}
                       locale={locale}
                       transport={facts}
                       review={transport.review}
@@ -1049,10 +1105,10 @@ function ReleaseFidelityLive({
                 </details>
               ) : (
                 context !== candidateContext && (
-                  <div className="flex min-w-0 flex-wrap items-center gap-3 border-y border-border py-3 text-sm">
-                    <p className="max-w-prose flex-[1_1_20rem] text-muted-foreground">
-                      {m.release_fidelity_global_facts({}, o)}
-                    </p>
+                  <div
+                    className="min-w-0 space-y-1 border-y border-border py-3 text-sm"
+                    data-slot="release-global-facts"
+                  >
                     <a
                       href={releaseEntryHref({
                         id,
@@ -1061,13 +1117,19 @@ function ReleaseFidelityLive({
                         context: candidateContext,
                         via: returnToRelease ? releaseReturnHref(title.text, locale, returnToRelease) : originHref,
                       })}
-                      className={buttonVariants({
-                        variant: 'outline',
-                        className: 'ui-control max-w-full whitespace-normal',
-                      })}
+                      className="ui-touch-target group inline-flex max-w-full flex-col items-start gap-1 rounded-sm py-1 text-start wrap-anywhere"
                     >
-                      {m.music_context_fresh_global({}, o)}
+                      <span className="flex max-w-full items-center gap-2 font-medium text-destination underline decoration-destination/50 underline-offset-4 group-hover:decoration-current">
+                        <span className="min-w-0 text-balance">{m.release_fidelity_global_facts({}, o)}</span>
+                        <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden />
+                      </span>
+                      <bdi lang={title.lang ?? undefined} className="max-w-full font-semibold">
+                        {title.text || id}
+                      </bdi>
                     </a>
+                    <p className="text-muted-foreground">
+                      {m.release_fidelity_global_review({ action: m.release_fidelity_current_edit({}, o) }, o)}
+                    </p>
                   </div>
                 )
               )}

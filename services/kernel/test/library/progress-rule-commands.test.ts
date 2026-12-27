@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { compileCatalogue } from '@rezics/definitions/compile';
-import { fixture, legacyProfile } from '../../../../packages/definitions/test/support/library-profiles.ts';
+import { fixture, multiModeProfile } from '../../../../packages/definitions/test/support/library-profiles.ts';
 import { createSessionCommands, ProgressConflictError, ProgressInvalidError } from '../../src/library/sessions.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
@@ -8,7 +8,7 @@ let native: NativeProfileFixture;
 let sessions: ReturnType<typeof createSessionCommands>;
 beforeAll(async () => {
   native = await createProfileEntryFixture();
-  await native.activate(await native.publish(await compileCatalogue(fixture(legacyProfile()))));
+  await native.activate(await native.publish(await compileCatalogue(fixture(multiModeProfile()))));
   await native.grantLibraryGate(native.owner.actor.accountId);
   expect((await native.send('steward', 'POST', '/v1/platform/exposure/reading_progress:open')).status).toBe(200);
   sessions = createSessionCommands(native);

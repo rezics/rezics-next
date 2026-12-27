@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
@@ -21,7 +22,7 @@ test('all four native fact drivers and label liveness share one bounded owner so
       return row ? BigInt(row.n) : 0n;
     };
     await c.query(
-      "INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,'planned',1,$4,$4,$5)",
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,$4,$4,$5)`,
       [r, id(1), id(2), at, id(90)],
     );
     expect(await fence()).toBe(1n);
@@ -39,14 +40,14 @@ test('all four native fact drivers and label liveness share one bounded owner so
     ]);
     expect(await fence()).toBe(2n);
     await c.query(
-      "INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id) VALUES($1,$2,$3,$4,'owned',1,$5,$5,$6)",
+      `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id) VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$4,'owned',1,$5,$5,$6)`,
       [r, id(10), id(1), id(2), at, id(90)],
     );
     expect(await fence()).toBe(3n);
     await c.query("UPDATE library.copy SET note='private note' WHERE route=$1 AND copy_id=$2", [r, id(10)]);
     expect(await fence()).toBe(4n);
     await c.query(
-      "INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id) VALUES($1,$2,$3,$4,'scalar_amount','minute',0,'active',1,$5,$6)",
+      `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id) VALUES(${storedProfilePinSql},$1,$2,$3,$4,'scalar_amount','minute',0,'active',1,$5,$6)`,
       [r, id(20), id(1), id(2), at, id(90)],
     );
     expect(await fence()).toBe(5n);

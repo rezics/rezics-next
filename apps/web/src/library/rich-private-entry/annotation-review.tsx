@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import type { PersonalEntry, PersonalEntryFieldChange } from '@rezics/client';
 import { m } from '../../paraglide/messages.js';
 import type { AnnotationConfirmation, AnnotationField } from './contract';
@@ -180,10 +180,23 @@ export function AnnotationReview({
 }
 
 /** Confirmed values are rendered from the native response, never from the submitted draft. */
-export function AnnotationSaved({ entry }: { entry: PersonalEntry }) {
+export function AnnotationSaved({
+  entry,
+  heading,
+  target,
+}: {
+  target: string;
+  entry: PersonalEntry;
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
   return (
     <div className="space-y-3 border-t border-border pt-3" role="status">
-      <h3 className="font-semibold">{m.library_annotation_saved()}</h3>
+      <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold">
+        {m.library_annotation_saved()}
+      </h3>
+      <p className="text-sm wrap-anywhere">
+        <bdi>{target}</bdi>
+      </p>
       <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <dt className="mb-1 text-sm font-medium">{m.library_rich_entry_note()}</dt>

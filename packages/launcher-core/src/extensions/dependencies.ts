@@ -3,11 +3,12 @@ import type {
   ExtensionDependencyPlan,
   ExtensionManifest,
   ResolvedDependency,
+  WorkbenchExtension,
 } from '@rezics/launcher-contract';
 import { satisfies } from 'semver';
 
-type Entry = { manifest: ExtensionManifest; enabled: boolean; revision: string };
-type Edge = { request: ExtensionDependency; problem?: 'missing' | 'disabled' | 'incompatible' };
+type Entry = Pick<WorkbenchExtension, 'manifest' | 'enabled' | 'revision' | 'revocation'>;
+type Edge = { request: ExtensionDependency; problem?: 'missing' | 'disabled' | 'revoked' | 'incompatible' };
 
 function byId(a: ExtensionDependency, b: ExtensionDependency) {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -37,7 +38,9 @@ export class DependencyGraph {
     private readonly matches = new Map<string, boolean>(),
   ) {
     // Keep the raw package revisions even when the caller projects edit revisions onto the public list.
-    for (const { manifest, enabled, revision } of entries) this.nodes.set(manifest.id, { manifest, enabled, revision });
+    for (const { manifest, enabled, revision, revocation } of entries) {
+      this.nodes.set(manifest.id, { manifest, enabled, revision, ...(revocation && { revocation }) });
+    }
     const ready: string[] = [];
     for (const id of [...this.nodes.keys()].sort()) {
       const node = this.nodes.get(id)!;
@@ -52,7 +55,7 @@ export class DependencyGraph {
         this.parents.set(request.id, parents);
       }
       this.waiting.set(id, count);
-      if (!count && node.enabled) ready.push(id);
+      if (this.active(id)) ready.push(id);
     }
 
     // Release each satisfied hard edge once. Remaining nodes depend on a blocker or a required cycle.
@@ -62,7 +65,7 @@ export class DependencyGraph {
         if (edge.problem) continue;
         const count = this.waiting.get(parent)! - 1;
         this.waiting.set(parent, count);
-        if (!count && this.nodes.get(parent)!.enabled) ready.push(parent);
+        if (this.active(parent)) ready.push(parent);
       }
     }
   }
@@ -70,6 +73,7 @@ export class DependencyGraph {
   private edge(request: ExtensionDependency): Edge {
     const target = this.nodes.get(request.id);
     if (!target) return { request, problem: 'missing' };
+    if (target.revocation) return { request, problem: 'revoked' };
     if (!target.enabled) return { request, problem: 'disabled' };
     const version = target.manifest.version;
     const key = version + ' ' + request.version;
@@ -78,7 +82,8 @@ export class DependencyGraph {
   }
 
   private active(id: string) {
-    return !!this.nodes.get(id)?.enabled && this.waiting.get(id) === 0;
+    const node = this.nodes.get(id);
+    return !!node?.enabled && !node.revocation && this.waiting.get(id) === 0;
   }
 
   // Only viable required edges can close a cycle. Cache one shortest path per destination, never all paths.
@@ -142,7 +147,7 @@ export class DependencyGraph {
 
   plan(id: string): ExtensionDependencyPlan {
     return {
-      blocked: this.waiting.get(id)! > 0,
+      blocked: !!this.nodes.get(id)?.revocation || this.waiting.get(id)! > 0,
       dependencies: this.edges.get(id)!.map((edge) => this.resolve(id, edge)),
       requiredBy: this.parents.get(id) ?? [],
       affected: this.active(id) ? this.dependents(id).filter((parent) => this.active(parent)) : [],

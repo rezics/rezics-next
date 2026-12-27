@@ -1,6 +1,6 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
@@ -95,31 +95,29 @@ function GuidePreview({ entries, locale }: { entries: readonly GuideEntry[]; loc
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor={`${id}-entry`}>{copy.entry}</FieldLabel>
-            <NativeSelect
+            <ChoiceField
               id={`${id}-entry`}
-              className="w-full min-w-0"
               value={selected.occurrence}
-              onChange={(event) => setSelectedOccurrence(event.currentTarget.value)}
-            >
-              {entries.map((entry, index) => (
-                <NativeSelectOption key={entry.occurrence} value={entry.occurrence} lang={entry.lang}>
-                  {orderLabel.format(index + 1)}. {entry.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onValueChange={setSelectedOccurrence}
+              items={entries.map((entry, index) => ({
+                value: entry.occurrence,
+                lang: entry.lang,
+                label: orderLabel.format(index + 1) + '. ' + entry.title,
+              }))}
+            />
           </Field>
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor={`${id}-role`}>{copy.role}</FieldLabel>
-            <NativeSelect
+            <ChoiceField
               id={`${id}-role`}
-              className="w-full min-w-0"
               value={roles.get(selected.occurrence) ?? ''}
-              onChange={(event) => setRole(selected.occurrence, event.currentTarget.value)}
-            >
-              <NativeSelectOption value="">{m.library_progress_episodes_unmarked({}, { locale })}</NativeSelectOption>
-              <NativeSelectOption value="required">{copy.required}</NativeSelectOption>
-              <NativeSelectOption value="optional">{copy.optional}</NativeSelectOption>
-            </NativeSelect>
+              onValueChange={(value) => setRole(selected.occurrence, value)}
+              items={[
+                { value: '', label: m.library_progress_episodes_unmarked({}, { locale }) },
+                { value: 'required', label: copy.required },
+                { value: 'optional', label: copy.optional },
+              ]}
+            />
           </Field>
         </div>
         {!required.length && !optional.length ? <p className="text-sm text-muted-foreground">{copy.empty}</p> : null}

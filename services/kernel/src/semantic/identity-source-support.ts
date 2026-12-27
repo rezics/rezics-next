@@ -8,7 +8,7 @@ import { withReadTransaction } from './read.ts';
 import { readPartition } from '../partition/partition.ts';
 import { routeOf } from '../route/route.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
 import { withIdentitySourceSupportJob } from './identity-source-support-scope.ts';

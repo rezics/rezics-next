@@ -300,10 +300,7 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
         });
       });
   }
-  async function start(
-    runtime: 'refresh-user' | 'default-work' | 'legacy-work' = 'refresh-user',
-    applicationVersion?: string,
-  ) {
+  async function start(runtime: 'refresh-user' | 'default-work' = 'refresh-user') {
     const before = notices.length;
     child = Bun.spawn([process.execPath, `${import.meta.dir}/${runtime}-runtime.ts`], {
       env: {
@@ -320,7 +317,6 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
           CHECKOUT_SUCCESS_URL: 'https://web.test/success',
           CHECKOUT_CANCEL_URL: 'https://web.test/cancel',
           REFRESH_TIME: instant,
-          ...(applicationVersion === undefined ? {} : { DBOS__APPVERSION: applicationVersion }),
           OPENSEARCH_URL: undefined,
         }),
       },

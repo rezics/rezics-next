@@ -718,7 +718,7 @@ test('Subject labels, picker and collection actions retire old continuations whe
   await act(async () =>
     window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
   );
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   expect(entries[0]!.data).toEqual({
     intent: 'member',
     expectedReader: 'A',
@@ -983,7 +983,7 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   });
   await paint();
   await act(async () => reads.at(-1)!.reject(new Error('read unavailable')));
-  await click(m.library_selection_retry());
+  await click(m.library_subject_reload());
   const data = {
     ...editable(),
     csrfToken: null,

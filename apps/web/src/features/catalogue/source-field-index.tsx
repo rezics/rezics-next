@@ -8,27 +8,26 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { SourceField } from './subject-sources';
 
-export function focusEvidence(target: HTMLElement) {
+export function focusEvidence(target: HTMLElement, block: ScrollLogicalPosition = 'start') {
   target.focus({ preventScroll: true });
-  target.scrollIntoView?.({ block: 'start' });
+  target.scrollIntoView?.({ block });
 }
 
 /** A late reading must leave deliberate focus and the existing keyboard retry alone. */
-export function useEvidenceFocus(id: string | undefined) {
+export function useEvidenceFocus(id: string | undefined, block: ScrollLogicalPosition = 'start') {
   useEffect(() => {
     if (!id || document.activeElement !== document.body) return;
     const target = document.getElementById(id);
-    if (target) focusEvidence(target);
-  }, [id]);
+    if (target) focusEvidence(target, block);
+  }, [id, block]);
 }
 
 type Coverage = 'every' | 'partial' | 'none';
 
-function coverageOf(field: SourceField): Coverage {
+function coverageOf(field: SourceField): { coverage: Coverage; cited: number } {
   let cited = 0;
   for (const fact of field.facts) if (fact.citations.length) cited++;
-  if (!cited) return 'none';
-  return cited === field.facts.length ? 'every' : 'partial';
+  return { coverage: !cited ? 'none' : cited === field.facts.length ? 'every' : 'partial', cited };
 }
 
 export function returnToFieldIndex(document: Document, prefix: string, index: number) {
@@ -64,7 +63,7 @@ export function SourceFieldIndex({
         index,
         id: `${prefix}-source-field-${index}`,
         name: field.label.text || unlabelled,
-        coverage: coverageOf(field),
+        ...coverageOf(field),
       })),
     [fields, prefix, unlabelled],
   );
@@ -85,7 +84,6 @@ export function SourceFieldIndex({
   ] as const;
   const coverageLabels = {
     every: m.wikievidence_cited({}, o),
-    partial: m.wikievidence_partial({}, o),
     none: m.wikievidence_none({}, o),
   };
   const number = new Intl.NumberFormat(locale).format;
@@ -156,7 +154,7 @@ export function SourceFieldIndex({
           {matches.length ? m.rwsourcepick_matches({ count: number(matches.length) }, o) : m.search_no_results({}, o)}
         </p>
         <div className="grid min-w-0 gap-x-5 sm:grid-cols-2 lg:grid-cols-3">
-          {matches.map(({ field, index, name, id, coverage }) => (
+          {matches.map(({ field, index, name, id, coverage, cited }) => (
             <a
               id={`${id}-choice`}
               key={field.property}
@@ -181,7 +179,9 @@ export function SourceFieldIndex({
                 {name}
               </bdi>
               <span id={`${id}-coverage`} className="text-muted-foreground">
-                {coverageLabels[coverage]}
+                {coverage === 'partial'
+                  ? m.sources_coverage_cited({ cited: number(cited), total: number(field.facts.length) }, o)
+                  : coverageLabels[coverage]}
               </span>
             </a>
           ))}

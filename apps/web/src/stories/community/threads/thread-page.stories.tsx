@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { isPublicationScopeId } from '../../../threads/publication-scope';
 import { exactRevisionHref, isExactRevisionCitation } from '../../../threads/exact-revision-href';
-import { mountedReplyEditor } from './reply-editor-interaction';
+import { mountedReplyEditor, replyParentLink } from './reply-editor-interaction';
 import {
   concludeDiscussion,
   prepareReplyAccess,
@@ -16,8 +16,12 @@ import {
   conversationLong,
   conversationSpoilers,
   conversationPageSize,
+  expiredDiscussionCursor,
   conversationReview,
   conversationThreadCursor,
+  conversationUntitled,
+  interruptReplyContinuation,
+  interruptReplyCount,
   discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
@@ -31,7 +35,13 @@ import {
 import { threadHref, threadLocation } from '../../../threads/thread-href';
 import { websiteSignInHref } from '../../../session/return-target';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
+import {
+  interruptFavoriteStatus,
+  placementCount,
+  prepareFavoriteChoices,
+  readingGroupTitle,
+  savedDiscussionEntries,
+} from '../../../kernel/fake/favorite-defaults';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import { PageStory } from '../../page';
 
@@ -81,7 +91,110 @@ const participantWithSaves = {
     },
   },
 };
-export const PopulatedDiscussion: Story = participantWithSaves;
+export const PopulatedDiscussion: Story = {
+  ...participantWithSaves,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('heading', { level: 1, name: conversationDiscussion.title! }, { timeout: 15_000 });
+    const firstReply = `#post-${conversationDiscussionReplies[0]!.id}`;
+    await waitFor(() => expect(canvasElement.querySelector(firstReply)).toBeVisible());
+  },
+};
+
+// Follow your reply to its parent. Each menu keeps the corresponding post as its Paths destination.
+export const ReplyChain: Story = {
+  ...participantWithSaves,
+  tags: ['!dev', 'interaction'],
+  args: { ...participantWithSaves.args, accountId: conversationDiscussionReplies[1]!.authorId },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const parent = conversationDiscussionReplies[0]!;
+    const reply = conversationDiscussionReplies[1]!;
+    const row = (id: string) => canvasElement.querySelector<HTMLElement>(`#post-${id}`)!;
+    const more = (id: string) => {
+      const label = id === reply.id ? m.thread_content_more_actions() : m.report_more();
+      return within(row(id)).getByRole('button', { name: (name) => name.startsWith(label) });
+    };
+    async function inspect(id: string) {
+      await userEvent.click(more(id));
+      const { chain, manage } = await waitFor(() => {
+        const dropdown = page.queryByRole('menu');
+        const menu = within(dropdown ?? page.getByRole('dialog'));
+        const chain = menu.getByRole(dropdown ? 'menuitem' : 'button', { name: m.conversation_show_reply_chain() });
+        const manage = menu.getByRole(dropdown ? 'menuitem' : 'link', { name: m.paths_open_manager() });
+        expect(chain).toBeVisible();
+        expect(manage).toBeVisible();
+        return { chain, manage };
+      });
+      await expect(chain).toHaveTextContent(m.conversation_show_reply_chain());
+      await expect(chain).not.toHaveAttribute('href');
+      await expect(manage).toHaveTextContent(m.paths_open_manager());
+      await expect(manage).toHaveAttribute('href', `/${getLocale()}/my/paths?family=post&targetId=${id}`);
+      return chain;
+    }
+    await waitFor(() => expect(row(reply.id)).toBeVisible());
+    const chain = await inspect(reply.id);
+    await waitFor(() => expect(page.getByText(m.thread_content_edit())).toBeVisible());
+    await userEvent.click(chain);
+    const link = await within(row(reply.id)).findByRole('link', {
+      name: (name) => name.startsWith(m.thread_branch_position({ position: 2 })),
+    });
+    await userEvent.click(link);
+    await waitFor(() => expect(row(parent.id)).toHaveFocus());
+    await inspect(parent.id);
+    await expect(page.queryByText(m.thread_content_edit())).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 3 }) }));
+    await waitFor(() => expect(more(reply.id)).toHaveFocus());
+  },
+};
+
+export const InterruptedCollectionChoice: Story = {
+  name: 'Public collection selected above its private namesake',
+  parameters: {
+    ...favoriteControls,
+    docs: {
+      description: {
+        story:
+          'At phone390, return to the checked public collection or cancel while its private namesake is in view. Like visibility is independent.',
+      },
+    },
+  },
+  args: {
+    ...participant,
+    prepareFixture() {
+      const clear = participantWithSaves.args.prepareFixture();
+      const resetLikes = prepareLikes(false, discussionReaderId);
+      return () => {
+        resetLikes();
+        clear();
+      };
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const reply = await waitFor(() => {
+      const row = canvasElement.querySelector<HTMLElement>('#post-' + conversationDiscussionReplies[0]!.id);
+      if (!row) throw new Error('Waiting for the reply');
+      return row;
+    });
+    await openConversationTool(reply, m.favorites_save_to());
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = within(await page.findByRole('dialog', { name: m.favorites_save_to() }));
+    const choice = await dialog.findByRole('radio', { name: readingGroupTitle + ' ' + m.library_visibility_public() });
+    await userEvent.click(choice);
+    dialog.getAllByRole('radio').at(-1)!.scrollIntoView({ block: 'nearest' });
+    const namesake = await dialog.findByRole('radio', {
+      name: readingGroupTitle + ' ' + m.library_visibility_private(),
+    });
+    namesake.scrollIntoView({ block: 'nearest' });
+    await expect(choice).toBeChecked();
+    await expect(namesake).not.toBeChecked();
+    await expect(await dialog.findByText(m.like_visibility())).toBeVisible();
+    await expect(dialog.getByRole('button', { name: m.library_subject_add_public() })).toHaveAccessibleDescription(
+      new RegExp(readingGroupTitle),
+    );
+    await expect(placementCount()).toBe(0);
+  },
+};
 export const CheckWatchOptions: Story = {
   tags: ['interaction'],
   args: participant,
@@ -170,6 +283,62 @@ export const SpoilerReferenceReturn: Story = {
   },
 };
 export const SavePost: Story = participantWithSaves;
+let checks: ReturnType<typeof interruptFavoriteStatus>;
+export const CheckSavedStatus: Story = {
+  name: 'Check a failed discussion bookmark read',
+  parameters: favoriteControls,
+  args: {
+    ...participant,
+    prepareFixture() {
+      const clear = participantWithSaves.args.prepareFixture();
+      checks = interruptFavoriteStatus();
+      return clear;
+    },
+  },
+};
+export const CheckThenSave: Story = {
+  ...CheckSavedStatus,
+  name: 'Retry a discussion read before saving the selected reply',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await within(canvasElement).findByRole(
+      'heading',
+      { level: 1, name: conversationDiscussion.title! },
+      { timeout: 15_000 },
+    );
+    const opening = await waitFor(async () => {
+      const opener = canvasElement.querySelector<HTMLElement>(
+        '[data-slot="conversation-opening"] [data-slot="thread-save"]',
+      );
+      await expect(opener).toHaveAccessibleName(m.favorites_check_saved());
+      return opener!;
+    });
+    await expect(opening).not.toHaveAttribute('aria-pressed');
+    const post = conversationDiscussionReplies[0]!;
+    const reply = canvasElement.querySelector<HTMLElement>('#post-' + post.id)!;
+    checks.failures = 1;
+    const more = await openConversationTool(reply, m.favorites_check_saved());
+    const menuLabel = { selector: '[data-slot="menu-entry-label"]' };
+    const retry = await page.findByText(m.favorites_check_saved_again(), menuLabel);
+    expect(checks).toMatchObject({ batches: 2, singles: 0, writes: 0 });
+    await userEvent.click(retry);
+    const action = await page.findByText(m.favorites_save(), menuLabel);
+    expect(checks).toMatchObject({ batches: 3, singles: 0, writes: 0 });
+    await expect(opening).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(action);
+    await waitFor(() =>
+      expect(savedDiscussionEntries(conversationDiscussion.id)?.map(([id]) => id)).toEqual([post.id]),
+    );
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelector('[data-slot="toast-title"] bdi')).toHaveTextContent(
+        'Jonas Lind',
+      ),
+    );
+    await waitFor(() => expect(more).toHaveFocus());
+    expect(checks).toMatchObject({ singles: 0, writes: 1 });
+  },
+};
 export const VoteAndRead: Story = {
   tags: ['interaction'],
   args: participant,
@@ -235,6 +404,19 @@ export const MissingDiscussion: Story = {
     path: threadHref({ id: missingDiscussionId, title: null }),
   },
 };
+export const ExpiredContinuation: Story = {
+  name: 'Restart an expired page of newest replies',
+  args: {
+    visitor: 'Signed Out',
+    credentialMode: 'anonymous',
+    path: `${threadHref(largeConversationThread)}?sort=new&cursor=${encodeURIComponent(expiredDiscussionCursor)}`,
+  },
+  play: async ({ canvas }) => {
+    const restart = await canvas.findByRole('link', { name: m.thread_page_restart() });
+    await expect(restart).toHaveAttribute('href', `/${getLocale()}/threads/${largeConversationThread.id}?sort=new`);
+    await expect(canvas.queryByRole('link', { name: m.thread_write_retry() })).toBeNull();
+  },
+};
 export const LockedDiscussion: Story = {
   args: { visitor: 'Signed Out', credentialMode: 'anonymous' },
   beforeEach: concludeDiscussion,
@@ -266,7 +448,30 @@ export const SparseContinuation: Story = {
     );
   },
 };
-export const IndependentFailure: Story = { args: { ...participant, path: threadHref(conversationFailure) } };
+export const IndependentFailure: Story = {
+  args: { ...participant, path: threadHref(conversationFailure) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.getByText(m.board_thread_activity_unavailable())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.thread_activity_refresh_count() })).toBeEnabled();
+    await expect(canvas.getByText(/The written description gives us enough/u)).toBeVisible();
+    await expect(canvas.queryByText(m.rw_discussion_no_replies())).toBeNull();
+  },
+};
+
+export const CheckReplyCount: Story = {
+  name: 'Check the public count on a page with no visible replies',
+  args: { ...participant, path: threadHref(conversationUntitled) },
+  beforeEach: interruptReplyCount,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.getByText(m.board_thread_activity_unavailable())).toBeVisible();
+    await expect(canvas.getByText(m.rw_discussion_no_replies())).toBeVisible();
+    await expect(canvas.queryByText(m.rwreplies_zero())).toBeNull();
+  },
+};
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
 
 const publicParent = conversationDiscussionReplies[1]!;
@@ -299,7 +504,7 @@ export const ReplyAfterSignIn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const composer = await canvas.findByRole('region', { name: m.thread_reply_label() });
-    const parent = await within(composer).findByRole('link', { name: m.thread_reply_parent() });
+    const parent = await within(composer).findByRole('link', { name: replyParentLink });
     await expect(parent).toHaveAttribute('href', `#post-${publicParent.id}`);
     const editor = await mountedReplyEditor(canvas);
     await waitFor(() => expect(editor).toHaveFocus());
@@ -318,8 +523,11 @@ export const SaveAsGuest: Story = {
         if (!article) throw new Error('Waiting for the post');
         return article;
       });
-      const save = await within(row).findByRole('button', { name: m.favorites_save() });
-      await userEvent.click(save);
+      const opening = post.id === conversationDiscussion.firstPost.id;
+      const trigger = opening
+        ? await within(row).findByRole('button', { name: m.favorites_save() })
+        : await openConversationTool(row, m.favorites_save());
+      if (opening) await userEvent.click(trigger);
       const dialog = within(
         await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.favorites_save() }),
       );
@@ -329,7 +537,7 @@ export const SaveAsGuest: Story = {
         websiteSignInHref(postAddress),
       );
       await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(save).toHaveFocus());
+      await waitFor(() => expect(trigger).toHaveFocus());
     }
   },
 };
@@ -466,12 +674,22 @@ export const ContinueReading: Story = {
     await userEvent.keyboard(draft);
     const replies = () => canvasElement.querySelectorAll<HTMLElement>('[data-reply-id]');
     const first = replies()[0]!;
-    await expect(canvas.queryByRole('button', { name: m.thread_replies_more() })).toBeNull();
     replies()[conversationPageSize - 1]!.scrollIntoView({ block: 'end' });
     await waitFor(() => expect(replies()).toHaveLength(conversationPageSize * 2), { timeout: 10000 });
     await expect(replies()[0]).toBe(first);
     await expect(canvasElement.querySelectorAll('[data-slot="conversation-opening"]')).toHaveLength(1);
     await expect(editor).toHaveFocus();
+    await expect(await mountedReplyEditor(canvas)).toBe(editor);
+    await expect(editor).toHaveTextContent(draft);
+
+    interruptReplyContinuation();
+    replies()[conversationPageSize * 2 - 1]!.scrollIntoView({ block: 'end' });
+    const retry = await canvas.findByRole('button', { name: m.thread_replies_retry_more() });
+    await expect(replies()).toHaveLength(conversationPageSize * 2);
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(replies()).toHaveLength(conversationPageSize * 3));
+    await expect(replies()[conversationPageSize * 2]).toContainElement(canvasElement.ownerDocument.activeElement);
     await expect(await mountedReplyEditor(canvas)).toBe(editor);
     await expect(editor).toHaveTextContent(draft);
   },
@@ -592,9 +810,13 @@ export const ResumeDraftInteraction: Story = {
     await waitFor(() => expect(editor).toHaveFocus());
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();
-    if (editor.closest('[data-reply-dock]')) {
+    const docked = editor.closest('[data-reply-dock]');
+    if (docked) {
       await userEvent.click(
-        within(editor.closest('#reply') as HTMLElement).getByRole('button', { name: m.action_cancel(), exact: true }),
+        within(editor.closest('#reply') as HTMLElement).getByRole('button', {
+          name: m.thread_reply_minimize(),
+          exact: true,
+        }),
       );
     }
     const tools = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!);
@@ -629,11 +851,13 @@ export const ResumeDraftInteraction: Story = {
     );
     await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
     await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: m.conversation_resume_reply() }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: docked ? m.conversation_resume_reply() : m.conversation_jump_reply() }),
+    );
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(editor).toHaveTextContent('I missed that pause');
     const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
-    await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+    await expect(within(composer).getByRole('link', { name: replyParentLink })).toHaveAttribute(
       'href',
       `#post-${parent.id}`,
     );

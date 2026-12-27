@@ -87,12 +87,13 @@ export async function purgeExpiredPublishedLog(
       runCommand(
         pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: key.accountId },
           partition: partitionOf(key.route),
           deadline,
           clock,
           authorization,
           receipt: {
-            actorAccountId: key.accountId,
             kind,
             key: normalizeCommandKey({ kind: 'account', id: key.accountId }, key.deletionId),
             digest: createHash('sha256')

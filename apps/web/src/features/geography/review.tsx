@@ -1,3 +1,6 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
+import { ReviewPlace, type ChosenPlace } from './review-place';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -13,6 +16,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { externalGeoHref } from './model';
 import {
   geoReviewId,
+  proposalTarget,
   reviewAdoption,
   type GeoReviewAdoption,
   type GeoReviewCandidate,
@@ -37,6 +41,7 @@ type Command =
 
 export function GeoReview({ search, port, onTarget, onDenied }: Props) {
   const [read, setRead] = useState<Read>();
+  const [proposal, setProposal] = useState('');
   const [invalidTarget, setInvalidTarget] = useState(false);
   const [loadRevision, setLoadRevision] = useState(0);
   const subjectId = search.subject;
@@ -76,15 +81,15 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
   const open = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const nextSubject = geoReviewId(form.get('subject'));
-    const nextCandidate = geoReviewId(form.get('candidate'));
-    if (!nextSubject || !nextCandidate) {
+    const subject = form.get('subject');
+    const next = proposalTarget(proposal, location.origin, geoReviewId(subject));
+    if (!next || (subject && !geoReviewId(subject))) {
       setInvalidTarget(true);
       return;
     }
     setInvalidTarget(false);
-    if (subjectId === nextSubject && candidateId === nextCandidate) reload();
-    else onTarget({ subject: nextSubject, candidate: nextCandidate });
+    if (subjectId === next.subject && candidateId === next.candidate) reload();
+    else onTarget(next);
   };
 
   return (
@@ -94,35 +99,23 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
           onSubmit={open}
           className="grid min-w-0 items-end gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
         >
-          {!read && (
-            <p className="col-span-full text-sm text-muted-foreground">{m.rw_geography_lookup()}</p>
-          )}
-          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-            {m.geography_review_subject()}
-            <Input
-              name="subject"
-              type="text"
-              className="font-mono text-sm"
-              spellCheck={false}
-              defaultValue={subjectId}
-              maxLength={36}
-              autoComplete="off"
-              required
-            />
-          </label>
+          {!read && <p className="col-span-full text-sm text-muted-foreground">{m.rw_geography_lookup()}</p>}
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
             {m.geography_review_candidate()}
             <Input
               name="candidate"
-              type="text"
-              className="font-mono text-sm"
+              value={proposal}
+              onChange={(event) => {
+                setInvalidTarget(false);
+                setProposal(event.currentTarget.value);
+              }}
               spellCheck={false}
-              defaultValue={candidateId}
-              maxLength={36}
+              maxLength={4096}
               autoComplete="off"
               required
             />
           </label>
+          <ReviewPlace key={subjectId} name="subject" label={m.geography_review_subject()} initial={subjectId} />
           <Button type="submit" size="lg" className="ui-control-lg">
             {m.geography_review_open()}
           </Button>
@@ -164,6 +157,9 @@ function CandidateReview({
   onDenied(): void;
   onReload(): void;
 }) {
+  const [places, setPlaces] = useState<Record<string, ChosenPlace | undefined>>({});
+  const remember = (key: string) => (place: ChosenPlace | undefined) =>
+    setPlaces((current) => ({ ...current, [key]: place }));
   const [command, setCommand] = useState<Command>();
   const [invalid, setInvalid] = useState(false);
   const [boundary, setBoundary] = useState<BoundaryRead | { state: 'loading' | 'invalid' }>();
@@ -181,7 +177,9 @@ function CandidateReview({
   const label =
     requestLanguages(getLocale())
       .map((language) => primaryNames.find((name) => name.language === language))
-      .find((name) => name !== undefined) ?? primaryNames[0] ?? snapshot.names[0];
+      .find((name) => name !== undefined) ??
+    primaryNames[0] ??
+    snapshot.names[0];
   const otherNames = snapshot.names.filter((name) => name.value !== label?.value || name.language !== label?.language);
   const addressLines = snapshot.address?.lines.filter((line) => line.value.trim()) ?? [];
   useEffect(
@@ -214,7 +212,9 @@ function CandidateReview({
     event.preventDefault();
     if (command) return;
     clearBoundary();
-    const boundaryCandidateId = geoReviewId(new FormData(event.currentTarget).get('boundary'));
+    const value = new FormData(event.currentTarget).get('boundary');
+    const boundaryCandidateId =
+      typeof value === 'string' ? proposalTarget(value, location.origin, subjectId, true)?.candidate : undefined;
     if (!boundaryCandidateId) {
       setBoundary({ state: 'invalid' });
       return;
@@ -343,31 +343,13 @@ function CandidateReview({
               </dd>
             </div>
           )}
-          {!selection && (
-            <>
-              <div>
-                <dt>{m.geography_review_subject()}</dt>
-                <dd>
-                  <code className="break-all">{subjectId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.geography_review_candidate()}</dt>
-                <dd>
-                  <code className="break-all">{candidate.candidateId}</code>
-                </dd>
-              </div>
-            </>
-          )}
-          {!command && currentVersionId && (
-            <div>
-              <dt className="font-medium">{m.geography_review_current_version()}</dt>
-              <dd>
-                <code className="break-all">{currentVersionId}</code>
-              </dd>
-            </div>
-          )}
         </dl>
+        {!selection && (
+          <ReferenceDetails
+            candidate={candidate}
+            version={command?.state === 'recorded' ? command.receipt.versionId : !command ? currentVersionId : null}
+          />
+        )}
         {!command && links}
         {otherNames.length > 0 && (
           <NativeDisclosure label={m.showcase_people_names()}>
@@ -389,7 +371,7 @@ function CandidateReview({
               <Input
                 name="boundary"
                 spellCheck={false}
-                maxLength={36}
+                maxLength={4096}
                 autoComplete="off"
                 required
                 disabled={command !== undefined}
@@ -438,7 +420,10 @@ function CandidateReview({
                             other.accuracyMeters === point.accuracyMeters,
                         ) && (
                           <code className="block break-all text-xs font-normal text-muted-foreground">
-                            {point.claimId}
+                            {shortenIdentifier(
+                              point.claimId.split('$').at(-1)!,
+                              snapshot.points.map((item) => item.claimId.split('$').at(-1)!),
+                            )}
                           </code>
                         )}
                       </span>
@@ -449,12 +434,7 @@ function CandidateReview({
                   <Field orientation="horizontal" className="min-h-11">
                     <RadioGroupItem id="choose-boundary" value="boundary" />
                     <FieldLabel htmlFor="choose-boundary" className="min-w-0 py-1">
-                      <span>
-                        {m.geography_review_boundary()}
-                        <code className="block break-all text-xs font-normal text-muted-foreground">
-                          {boundary.data.boundaryCandidateId}
-                        </code>
-                      </span>
+                      <span>{m.geography_review_boundary()}</span>
                     </FieldLabel>
                   </Field>
                 )}
@@ -469,20 +449,31 @@ function CandidateReview({
                 <legend className="font-medium">{m.geography_review_parents()}</legend>
                 <p className="text-sm text-muted-foreground">{m.geography_review_parent_help()}</p>
                 {snapshot.parents.map((parent) => (
-                  <label key={parent.claimId} className="grid max-w-md gap-1 text-sm">
-                    {m.geography_review_parent({ externalId: parent.externalId })}
-                    {snapshot.parents.some((other) => other !== parent && other.externalId === parent.externalId) && (
-                      <code className="break-all text-xs text-muted-foreground">{parent.claimId}</code>
-                    )}
-                    <Input name={parent.claimId} maxLength={36} autoComplete="off" />
-                  </label>
+                  <ReviewPlace
+                    key={parent.claimId}
+                    name={parent.claimId}
+                    label={
+                      m.geography_review_parent({ externalId: parent.externalId }) +
+                      (snapshot.parents.some((other) => other !== parent && other.externalId === parent.externalId)
+                        ? ' · ' +
+                          shortenIdentifier(
+                            parent.claimId.split('$').at(-1)!,
+                            snapshot.parents.map((item) => item.claimId.split('$').at(-1)!),
+                          )
+                        : '')
+                    }
+                    onChange={remember(parent.claimId)}
+                    disabled={command !== undefined}
+                  />
                 ))}
               </fieldset>
             )}
-            <label className="grid max-w-md gap-1 text-sm">
-              {m.geography_review_previous_source()}
-              <Input name="previous-source" maxLength={36} autoComplete="off" />
-            </label>
+            <ReviewPlace
+              name="previous-source"
+              label={m.geography_review_previous_source()}
+              onChange={remember('previous-source')}
+              disabled={command !== undefined}
+            />
           </fieldset>
           {invalid && (
             <p role="status" className="text-sm">
@@ -494,7 +485,7 @@ function CandidateReview({
               {m.geography_review_continue()}
             </Button>
           )}
-          {selection && <DecisionSummary candidate={candidate} input={selection.input} />}
+          {selection && <DecisionSummary candidate={candidate} input={selection.input} places={places} />}
           {(command?.state === 'confirm' || command?.state === 'uncertain') && (
             <div className="space-y-3">
               <p id="geo-decision-help" role="status">
@@ -539,7 +530,7 @@ function CandidateReview({
           )}
           {command?.state === 'recorded' && (
             <p role="status" ref={result} tabIndex={-1} className="scroll-mt-24 font-medium">
-              {m.geography_review_recorded({ version: command.receipt.versionId })}
+              {m.geography_review_recorded()}
             </p>
           )}
           {finished && links}
@@ -564,7 +555,56 @@ function PointEvidence({ point }: { point: GeoReviewCandidate['snapshot']['point
   );
 }
 
-function DecisionSummary({ candidate, input }: { candidate: GeoReviewCandidate; input: GeoReviewAdoption }) {
+function parentName(candidate: GeoReviewCandidate, claimId: string) {
+  const parent = candidate.snapshot.parents.find((item) => item.claimId === claimId);
+  return parent ? m.geography_review_parent({ externalId: parent.externalId }) : m.geography_review_parents();
+}
+
+function ReferenceDetails({
+  candidate,
+  version,
+  input,
+}: {
+  candidate: GeoReviewCandidate;
+  version: string | null;
+  input?: GeoReviewAdoption;
+}) {
+  const geometry = input?.geometry;
+  return (
+    <NativeDisclosure label={m.geography_review_references()}>
+      <dl className="space-y-3 text-sm">
+        <IdentifierDetail label={m.geography_review_subject()} value={candidate.subjectId} />
+        <IdentifierDetail label={m.rwgeoentry_proposal()} value={candidate.candidateId} />
+        {version && <IdentifierDetail label={m.geography_review_current_version()} value={version} />}
+        {geometry &&
+          ('claimId' in geometry ? (
+            <IdentifierDetail label={m.geography_review_geometry()} value={geometry.claimId} />
+          ) : (
+            <IdentifierDetail label={m.geography_review_boundary()} value={geometry.boundaryCandidateId} />
+          ))}
+        {input?.parents.map((parent) => (
+          <div className="space-y-2" key={parent.claimId}>
+            <IdentifierDetail label={parentName(candidate, parent.claimId)} value={parent.claimId} />
+            <IdentifierDetail label={m.geography_review_subject()} value={parent.subjectId} />
+          </div>
+        ))}
+        {input?.previousSourceSubjectId && (
+          <IdentifierDetail label={m.geography_review_previous_source()} value={input.previousSourceSubjectId} />
+        )}
+      </dl>
+    </NativeDisclosure>
+  );
+}
+
+function DecisionSummary({
+  candidate,
+  input,
+  places,
+}: {
+  candidate: GeoReviewCandidate;
+  input: GeoReviewAdoption;
+  places: Record<string, ChosenPlace | undefined>;
+}) {
   const { geometry } = input;
   const point =
     geometry && 'claimId' in geometry
@@ -579,57 +619,33 @@ function DecisionSummary({ candidate, input }: { candidate: GeoReviewCandidate; 
       <h3 className="text-lg font-semibold" id="geo-decision">
         {m.rw_geography_decision()}
       </h3>
-      <dl className="space-y-2 [&_dt]:font-medium [&_dd]:font-mono [&_dd]:text-xs">
+      <dl className="space-y-3 [&_dt]:font-medium">
         <div>
-          <dt>{m.geography_review_subject()}</dt>
-          <dd>{input.subjectId}</dd>
-        </div>
-        <div>
-          <dt>{m.geography_review_candidate()}</dt>
-          <dd>{input.candidateId}</dd>
-        </div>
-        {input.expectedVersionId && (
-          <div>
-            <dt>{m.geography_review_current_version()}</dt>
-            <dd>{input.expectedVersionId}</dd>
-          </div>
-        )}
-        {geometry && 'boundaryCandidateId' in geometry && (
-          <div>
-            <dt>{m.geography_review_boundary()}</dt>
-            <dd>{geometry.boundaryCandidateId}</dd>
-          </div>
-        )}
-        {point && (
-          <div>
-            <dt>{m.geography_review_geometry()}</dt>
-            <dd>
+          <dt>{m.geography_review_geometry()}</dt>
+          <dd>
+            {point ? (
               <PointEvidence point={point} />
-              {point.claimId}
-            </dd>
-          </div>
-        )}
+            ) : geometry ? (
+              m.geography_review_boundary()
+            ) : (
+              m.geography_review_no_geometry()
+            )}
+          </dd>
+        </div>
         {input.parents.map((parent) => (
           <div key={parent.claimId}>
-            <dt>
-              {m.geography_review_parent({
-                externalId:
-                  candidate.snapshot.parents.find((item) => item.claimId === parent.claimId)?.externalId ??
-                  parent.claimId,
-              })}
-            </dt>
-            <dd>{parent.claimId}</dd>
-            <dd>{parent.subjectId}</dd>
+            <dt>{parentName(candidate, parent.claimId)}</dt>
+            <dd>{places[parent.claimId]?.title || <ResourceIdentifier value={parent.subjectId} />}</dd>
           </div>
         ))}
         {input.previousSourceSubjectId && (
           <div>
             <dt>{m.geography_review_previous_source()}</dt>
-            <dd>{input.previousSourceSubjectId}</dd>
+            <dd>{places['previous-source']?.title || <ResourceIdentifier value={input.previousSourceSubjectId} />}</dd>
           </div>
         )}
       </dl>
-      {!geometry && <p className="font-medium">{m.geography_review_no_geometry()}</p>}
+      <ReferenceDetails candidate={candidate} version={input.expectedVersionId} input={input} />
     </section>
   );
 }

@@ -5,8 +5,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/grant-commands.ts';
 import { resourceAuthorization } from '../access/resource-authorization.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -125,7 +124,7 @@ function accountAnchor(actor: Actor) {
 }
 
 export function payoutRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   {
     pool,
     access,

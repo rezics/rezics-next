@@ -72,6 +72,8 @@ type AnimeFailure =
   | 'failed-listings';
 export type AnimeScenario =
   | 'rich'
+  | 'mixed-episode-positions'
+  | 'checklist-pages'
   | 'realm-fallback'
   | 'synopses'
   | AnimeFailure
@@ -79,8 +81,9 @@ export type AnimeScenario =
   | 'withheld-cover';
 let scenario: AnimeScenario | undefined;
 let failureShown = false;
+let checklistFailure: 409 | 503 | undefined;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
-const entries = new Map<string, { state: string; revision: number }>();
+const entries = new Map<string, { state: string; revision: number; audience: 'private' | 'public' }>();
 const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
 type ProgressState = {
   amount: string | null;
@@ -100,6 +103,10 @@ const progressReplays = new Map<string, ReturnType<typeof animeProgressSession>>
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const sparse = (id: string) => id === animeSeasons[2]!.id;
+
+export function failNextChecklistPage(status: 409 | 503) {
+  checklistFailure = status;
+}
 
 function failOnce(failure: AnimeFailure) {
   if (scenario !== failure || failureShown) return false;
@@ -131,6 +138,7 @@ function activeState(id: string) {
 export function selectAnimeShowcase(next?: AnimeScenario) {
   scenario = next;
   failureShown = false;
+  checklistFailure = undefined;
   filmReaction = null;
   entries.clear();
   votes.clear();
@@ -143,7 +151,7 @@ export function selectAnimeShowcase(next?: AnimeScenario) {
   markReceipts.clear();
   if (!scenario) return;
   for (const id of [anime.id, animeSeasons[0]!.id, animeSpecial.id]) {
-    entries.set(id, { state: activeState(id)!, revision: 1 });
+    entries.set(id, { state: activeState(id)!, audience: 'private', revision: 1 });
     votes.set(id, { units: 17, audience: 'private', revision: 1 });
     if (id !== animeSpecial.id) progress.set(id, { amount: '3', revision: 1, state: 'active', completedAt: null });
   }
@@ -269,6 +277,14 @@ function collections(id: string) {
   }));
 }
 
+// Vary only the disclosed membership. The episode's own number and the native row order stay intact.
+const mixedEpisodePositions = new Map<string, string[]>([
+  [animeEpisodes[13]!.id, []],
+  [animeEpisodes[14]!.id, ['15', '34']],
+  [animeEpisodes[15]!.id, ['SP 1']],
+  [animeEpisodes[16]!.id, ['28']],
+]);
+
 /** Membership assertions supply both directions. Array order is the fixture's native order. */
 export function animeRelationRows(id: string, property: string, inverse: boolean, locale = 'en') {
   const owners = inverse ? animeSubjects : [animeSubjectMap.get(id)!];
@@ -279,6 +295,19 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
       const target = inverse ? owner.id : statement.value.content;
       if (!animeSubjectMap.has(target)) return [];
       const summary = animeSummary(target, locale);
+      const positions =
+        scenario === 'mixed-episode-positions' && inverse && property === 'schema:isPartOf'
+          ? mixedEpisodePositions.get(owner.id)
+          : undefined;
+      const assertion = positions
+        ? {
+            ...statement,
+            qualifiers: positions.map((content) => ({
+              property: { id: 'schema:position', data_type: 'string' },
+              value: { type: 'value' as const, content },
+            })),
+          }
+        : statement;
       return [
         {
           subject: target,
@@ -289,7 +318,7 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
           type: summary.type,
           summary,
           statement,
-          assertion: statement,
+          assertion,
           related: animeRelated([statement], locale),
         },
       ];
@@ -435,6 +464,10 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     }),
   };
 };
+export function animeStoryEntry(id: string) {
+  return entries.get(id);
+}
+
 function libraryEntry(id: string) {
   return {
     subjectId: id,
@@ -452,8 +485,8 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
     return entries.has(id) ? { status: 200, libraryEntry: libraryEntry(id) } : { status: 404, code: 'not_found' };
   const revision = (entries.get(id)?.revision ?? 0) + 1;
   if (request.method === 'PUT') {
-    const body = (await request.json()) as { state: string };
-    entries.set(id, { state: body.state, revision });
+    const { state, audience } = (await request.json()) as { state: string; audience?: 'private' | 'public' };
+    entries.set(id, { state, revision, audience: audience ?? entries.get(id)?.audience ?? 'private' });
     return { status: 200, libraryEntry: libraryEntry(id) };
   }
   entries.delete(id);
@@ -712,19 +745,22 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'dependency_unavailable' };
       }
       const cursor = query.get('cursor') ?? undefined;
+      const seasonMembership = inverse && property === 'schema:isPartOf' && id === animeSeasons[0]!.id;
       // A failed continuation can recover to a sparse result with a later visible episode.
-      if (
-        inverse &&
-        property === 'schema:isPartOf' &&
-        id === animeSeasons[0]!.id &&
-        scenario === 'episode-page-recovery' &&
-        cursor === 'anime:schema:isPartOf:20'
-      ) {
+      if (seasonMembership && scenario === 'episode-page-recovery' && cursor === 'anime:schema:isPartOf:20') {
         if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
         return { status: 200, links: [], next: 'anime:schema:isPartOf:21', freshness };
       }
+      const checklist = seasonMembership && scenario === 'checklist-pages';
+      if (checklist && checklistFailure) {
+        const status = checklistFailure;
+        checklistFailure = undefined;
+        return { status, code: status === 409 ? 'stale_cursor' : 'dependency_unavailable' };
+      }
+      // Four short windows let readers retrace this season while another page is still ahead.
       const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
-      const page = windowOf(rows, Number(query.get('limit') ?? 12), property, cursor);
+      const limit = Number(query.get('limit') ?? 12);
+      const page = windowOf(rows, checklist ? Math.min(limit, 6) : limit, property, cursor);
       const withheld = seriesMembership && scenario === 'withheld-episodes';
       return {
         status: 200,

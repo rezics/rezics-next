@@ -1,7 +1,9 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { RatingRecoveryView, type RatingAnswerRecovery } from '../answer-recovery';
 import { voteDisplayScale } from '../question-contract';
 import { ResourceDetails } from '../../resource-details';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { RecordAudienceField, type RecordAudience } from '../../library/record-audience';
+import { audienceLabel, RecordAudienceField, type RecordAudience } from '../../library/record-audience';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -17,25 +19,21 @@ import {
 import type { OwnVoteEntry } from './types';
 import { m } from '../../paraglide/messages.js';
 import { ownVoteReviewComparison, ownVoteScale, ownVoteSubjectLabel, ownVoteValue } from './presentation';
-import { isAdmittedVoteAction, validOwnVoteUnits } from './intent';
+import { isAdmittedVoteAction, ownVoteControls, validOwnVoteUnits, type OwnVoteIntent } from './intent';
+import { OwnVoteQuestion, OwnVoteSubject, voteMeaning, voteDescription, type OwnVoteReferences } from './question';
+import { meaningExcerpt } from '../question-presentation';
 
 export type OwnVoteFeedback =
   | { kind: 'saving' | 'clearing' | 'reviewing' }
-  | {
-      kind:
-        | 'saved'
-        | 'cleared'
-        | 'rejected'
-        | 'uncertain'
-        | 'readback-unavailable'
-        | 'review-missing'
-        | 'review-failed';
-    }
+  | { kind: 'saved' | 'cleared' | 'rejected' | 'readback-unavailable' | 'review-missing' }
   | { kind: 'review-current'; value: number }
-  | { kind: 'review-pending'; value: number };
+  | { kind: 'conflict'; failed?: boolean }
+  | { kind: 'uncertain'; body: OwnVoteIntent['body']; reading: RatingAnswerRecovery };
 
 export function OwnVoteEditor({
   entry,
+  references,
+  describedBy,
   locale,
   editing,
   dirty,
@@ -55,6 +53,8 @@ export function OwnVoteEditor({
   onReview,
 }: {
   entry: OwnVoteEntry;
+  references: OwnVoteReferences;
+  describedBy: string;
   locale: string;
   editing: boolean;
   dirty: boolean;
@@ -74,25 +74,42 @@ export function OwnVoteEditor({
   onReview: () => void;
 }) {
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const editable =
-    isAdmittedVoteAction(entry, entry.actions, 'PUT') && isAdmittedVoteAction(entry, entry.actions, 'GET');
-  const canClear =
-    isAdmittedVoteAction(entry, entry.actions, 'DELETE') && isAdmittedVoteAction(entry, entry.actions, 'GET');
+  const cancelClear = useRef<HTMLButtonElement>(null);
+  const { editable, canClear } = ownVoteControls(entry);
+  const meaning = voteMeaning(entry, references);
+  const description = voteDescription(entry, locale);
   const id = useId();
   const helpId = `${id}-scale`;
   const field = useRef<HTMLInputElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
+  const clear = useRef<HTMLButtonElement>(null);
+  const check = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
+  const conflict = feedback?.kind === 'conflict';
+  const recovering = feedback?.kind === 'uncertain' || conflict;
+  const wasRecovering = useRef(false);
   useLayoutEffect(() => {
     if (editing && !wasEditing.current) field.current?.focus();
-    const editor = edit.current;
-    if (!editing && wasEditing.current && editor && editor.ownerDocument.activeElement === editor.ownerDocument.body)
-      editor.focus();
+    const destination = editing ? field.current : (edit.current ?? clear.current);
+    if (conflict && !wasRecovering.current) check.current?.focus();
+    if (
+      (wasEditing.current || wasRecovering.current) &&
+      destination &&
+      destination.ownerDocument.activeElement === destination.ownerDocument.body
+    )
+      destination.focus();
     wasEditing.current = editing;
-  }, [editing]);
+    wasRecovering.current = recovering;
+  }, [editing, recovering, conflict]);
   const comparison =
     !busy &&
-    (!feedback || feedback.kind === 'saved' || feedback.kind === 'review-current' || feedback.kind === 'review-pending')
+    (!feedback ||
+      feedback.kind === 'saved' ||
+      feedback.kind === 'review-current' ||
+      (feedback.kind === 'uncertain' &&
+        feedback.reading.kind === 'ready' &&
+        feedback.reading.units === entry.own.units &&
+        feedback.reading.audience === entry.own.audience))
       ? ownVoteReviewComparison(entry, locale)
       : null;
   const scale = voteDisplayScale(entry.question);
@@ -102,25 +119,64 @@ export function OwnVoteEditor({
     <section
       className="min-w-0 space-y-3 border-s-2 border-primary py-1 ps-4 sm:ps-5"
       aria-label={m.library_my_ratings_value()}
+      aria-describedby={describedBy}
       data-slot="own-vote-editor"
       aria-busy={busy}
     >
-      <p id={helpId} className="text-sm text-muted-foreground">
-        {ownVoteScale(entry, locale)}
-      </p>
-
-      {entry.actions.state === 'retired' ? <p role="status">{m.library_my_ratings_retired()}</p> : null}
+      {entry.question.realmId && entry.realmTitle && meaningExcerpt(entry.realmTitle) !== entry.realmTitle && (
+        <p className="text-sm wrap-anywhere">
+          {m.realm_resource_label()} <bdi>{entry.realmTitle}</bdi>
+        </p>
+      )}
+      {description && meaningExcerpt(description.value) !== description.value && (
+        <p lang={description.language} className="text-sm wrap-anywhere" dir="auto">
+          {description.value}
+        </p>
+      )}
+      {meaning && meaningExcerpt(meaning) !== meaning && (
+        <p className="text-sm wrap-anywhere" dir="auto">
+          {meaning}
+        </p>
+      )}
+      {entry.actions.state === 'retired' && canClear ? <p role="status">{m.library_my_ratings_retired()}</p> : null}
       {entry.actions.state === 'unavailable' && entry.actions.reason === 'merged_source' ? (
         <p role="status">{m.library_my_ratings_merged()}</p>
       ) : null}
       {entry.actions.state === 'unavailable' && entry.actions.reason === 'identity_pending' ? (
         <p role="status">{m.library_my_ratings_identity_pending()}</p>
       ) : null}
-      {entry.actions.state === 'unavailable' && entry.actions.reason === 'read_only' ? (
+      {!editable && !canClear && (entry.actions.state !== 'unavailable' || entry.actions.reason === 'read_only') ? (
         <p role="status">{m.library_my_ratings_read_only()}</p>
       ) : null}
 
-      {editing && editable ? (
+      {feedback?.kind === 'conflict' ? (
+        <div className="space-y-2">
+          <p role="status">{m.rating_conflict_notice()}</p>
+          {feedback.failed && <p role="alert">{m.subject_rating_control_unavailable()}</p>}
+          <Button
+            ref={check}
+            type="button"
+            className="ui-control"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={onReview}
+          >
+            {m.library_my_ratings_review_original()}
+          </Button>
+        </div>
+      ) : feedback?.kind === 'uncertain' ? (
+        <RatingRecoveryView
+          original={{
+            question: { id: entry.question.id, scale: entry.question.scale },
+            ...(feedback.body ?? { units: null }),
+          }}
+          locale={locale}
+          pending={busy}
+          reading={feedback.reading}
+          onRetry={canRetry ? onRetry : undefined}
+          onRead={onReview}
+        />
+      ) : editing && editable ? (
         <form
           className="flex min-w-0 flex-wrap items-end gap-3"
           noValidate
@@ -129,6 +185,9 @@ export function OwnVoteEditor({
             if (dirty && validDraft && !locked && !busy) onSave();
           }}
         >
+          <p id={helpId} className="w-full text-sm text-muted-foreground">
+            {ownVoteScale(entry, locale)}
+          </p>
           {dirty && !locked ? (
             <p role="status" className="w-full text-sm font-medium">
               {m.library_my_ratings_unsaved()}
@@ -147,7 +206,7 @@ export function OwnVoteEditor({
               value={draft}
               disabled={locked || busy}
               aria-invalid={!validDraft}
-              aria-describedby={validDraft ? helpId : helpId + ' ' + id + '-error'}
+              aria-describedby={describedBy + ' ' + (validDraft ? helpId : helpId + ' ' + id + '-error')}
               onChange={(event) => onDraft(event.currentTarget.value)}
             />
           </label>
@@ -162,8 +221,13 @@ export function OwnVoteEditor({
           </div>
           <p className="w-full text-sm text-muted-foreground">{m.library_records_help()}</p>
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" disabled={locked || busy || !dirty || !validDraft} type="submit">
-              {m.library_my_ratings_save()}
+            <Button
+              className="ui-control"
+              disabled={locked || busy || !dirty || !validDraft}
+              type="submit"
+              aria-describedby={describedBy}
+            >
+              {audience === 'public' ? m.subject_rating_control_save_public() : m.library_my_ratings_save()}
             </Button>
             <Button className="ui-control" variant="outline" disabled={locked || busy} type="button" onClick={onCancel}>
               {m.library_my_ratings_cancel()}
@@ -178,12 +242,20 @@ export function OwnVoteEditor({
       ) : (
         <div className="flex flex-wrap gap-2">
           {editable ? (
-            <Button ref={edit} className="ui-control" disabled={locked || busy} onClick={onEdit}>
+            <Button
+              aria-describedby={describedBy}
+              ref={edit}
+              className="ui-control"
+              disabled={locked || busy}
+              onClick={onEdit}
+            >
               {m.library_my_ratings_edit()}
             </Button>
           ) : null}
           {canClear ? (
             <Button
+              ref={clear}
+              aria-describedby={describedBy}
               className="ui-control"
               variant="outline"
               disabled={locked || busy}
@@ -195,48 +267,53 @@ export function OwnVoteEditor({
         </div>
       )}
 
-      {feedback ? <Feedback feedback={feedback} locale={locale} /> : null}
-      {feedback &&
-      ['uncertain', 'readback-unavailable', 'review-failed', 'review-missing', 'review-pending'].includes(
-        feedback.kind,
-      ) ? (
-        <div className="flex flex-wrap gap-2">
-          {canRetry ? (
-            <Button className="ui-control" disabled={busy} onClick={onRetry}>
-              {m.library_my_ratings_retry_original()}
-            </Button>
-          ) : null}
-          {isAdmittedVoteAction(entry, entry.actions, 'GET') ? (
-            <Button className="ui-control" variant="outline" disabled={busy} onClick={onReview}>
-              {m.library_my_ratings_review_original()}
-            </Button>
-          ) : null}
-        </div>
+      {feedback && feedback.kind !== 'uncertain' && feedback.kind !== 'conflict' ? (
+        <Feedback feedback={feedback} locale={locale} />
+      ) : null}
+      {feedback?.kind === 'readback-unavailable' && isAdmittedVoteAction(entry, entry.actions, 'GET') ? (
+        <Button className="ui-control" variant="outline" disabled={busy} onClick={onReview}>
+          {m.library_my_ratings_review_original()}
+        </Button>
       ) : null}
       <ResourceDetails label={m.library_my_ratings_original_key()} locale={locale} className="text-sm">
-        <p className="mt-1 break-all" data-slot="own-vote-original-pair">
-          {entry.targetId} · {entry.questionId}
-        </p>
+        <dl className="space-y-3" data-slot="own-vote-original-pair">
+          <IdentifierDetail label={m.home_card_kind_subject()} value={entry.targetId} locale={locale} />
+          <IdentifierDetail label={m.rating_population_source_question()} value={entry.questionId} locale={locale} />
+          {entry.question.realmId && (
+            <IdentifierDetail label={m.realm_resource_label()} value={entry.question.realmId} locale={locale} />
+          )}
+        </dl>
+        {!editing || !editable || recovering ? (
+          <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p>
+        ) : null}
         {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
       </ResourceDetails>
 
       <AlertDialog open={confirmingClear && canClear} onOpenChange={setConfirmingClear}>
-        <AlertDialogContent>
+        <AlertDialogContent initialFocus={cancelClear} className="max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_my_ratings_confirm_clear_title()}</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="w-full text-start" id={id + '-clear'}>
               <span className="block font-semibold text-foreground wrap-anywhere">
-                {ownVoteSubjectLabel(entry, locale)}
+                <OwnVoteSubject entry={entry} references={references} locale={locale}>
+                  <bdi lang={entry.subject.label?.language}>{ownVoteSubjectLabel(entry, locale)}</bdi>
+                </OwnVoteSubject>
               </span>
               <span className="mb-2 block wrap-anywhere">
-                {entry.question.label} · {ownVoteValue(entry, locale)}
+                <OwnVoteQuestion entry={entry} references={references} locale={locale} />
+                <span className="block">
+                  {ownVoteValue(entry, locale)} · {audienceLabel(entry.own.audience)}
+                </span>
               </span>
               {m.library_my_ratings_confirm_clear_text()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control">{m.action_cancel()}</AlertDialogCancel>
+            <AlertDialogCancel ref={cancelClear} className="ui-control">
+              {m.action_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
+              aria-describedby={id + '-clear'}
               className="ui-control"
               onClick={(event) => {
                 event.preventDefault();
@@ -253,7 +330,13 @@ export function OwnVoteEditor({
   );
 }
 
-function Feedback({ feedback, locale }: { feedback: OwnVoteFeedback; locale: string }) {
+function Feedback({
+  feedback,
+  locale,
+}: {
+  feedback: Exclude<OwnVoteFeedback, { kind: 'uncertain' | 'conflict' }>;
+  locale: string;
+}) {
   const value = 'value' in feedback ? new Intl.NumberFormat(locale).format(feedback.value) : undefined;
   const message = (() => {
     switch (feedback.kind) {
@@ -269,24 +352,14 @@ function Feedback({ feedback, locale }: { feedback: OwnVoteFeedback; locale: str
         return m.library_my_ratings_cleared();
       case 'rejected':
         return m.library_my_ratings_rejected();
-      case 'uncertain':
-        return m.library_my_ratings_uncertain_text();
       case 'readback-unavailable':
         return m.library_my_ratings_readback_unavailable();
       case 'review-missing':
         return m.library_my_ratings_review_missing();
-      case 'review-failed':
-        return m.library_my_ratings_review_failed();
       case 'review-current':
         return m.library_my_ratings_review_current({ value: value ?? '' });
-      case 'review-pending':
-        return `${m.library_my_ratings_review_current({ value: value ?? '' })} ${m.library_my_ratings_uncertain_text()}`;
     }
   })();
-  const alert =
-    feedback.kind === 'rejected' ||
-    feedback.kind === 'uncertain' ||
-    feedback.kind === 'readback-unavailable' ||
-    feedback.kind === 'review-failed';
+  const alert = feedback.kind === 'rejected' || feedback.kind === 'readback-unavailable';
   return <p role={alert ? 'alert' : 'status'}>{message}</p>;
 }

@@ -761,7 +761,7 @@ test('retired page attachments ignore late reservation stages after departure an
       await page.fill('Current draft', 'Keep until accepted departure.');
       await page.attach('same.png');
       await page.settle(() => posts === 1);
-      const staleRemove = button(page.m.editor_dismiss_upload());
+      const staleRemove = button(page.m.thread_attachment_remove());
       if (reason === 'departure') {
         await page.go(`/en/realms/${id(101)}/discussions`);
         await page.choose('leave');

@@ -219,7 +219,7 @@ function failureView(failure: CurationReadFailure, locale: string) {
   if (failure.reason === 'forbidden') return <CurationAccessNotice locale={locale} />;
   return (
     <div className="space-y-4">
-      <CurationFailureNotice failure={failure} locale={locale} />
+      <CurationFailureNotice opening failure={failure} locale={locale} />
     </div>
   );
 }

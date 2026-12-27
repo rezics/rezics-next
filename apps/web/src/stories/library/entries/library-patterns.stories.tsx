@@ -1,3 +1,4 @@
+import { chooseShelfView } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
@@ -70,7 +71,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The real current personal Library composition in PatternStory, through the installed recorded HTTP transport. Entry presentations exercises table, grid and list through production display controls. Table rows keep the chosen fields when they reflow on narrow shelves. Grid sizes exercises small, medium and large through those same controls, with separate starting states for each size. Profile state destinations covers every state declared by the recorded Book profile with its exact subject and state links. Selection and current-owner retirement remain production behavior. Filter navigation is exercised on Pages/Library/Entries. Review these same states, including long titles, with the global phone390 and desktop1280 viewport controls. All authored outcomes are UNRUN; these illustrative inputs establish no native or visual proof.',
+          'The real current personal Library composition in PatternStory, through the installed recorded HTTP transport. Entry presentations exercises table, grid and list through production display controls. Table rows keep the chosen fields when they reflow on narrow shelves. Grid sizes exercises small, medium and large through those same controls, with separate starting states for each size. The list keeps each supplied Book state on its own entry. The grid puts entry actions on the cover. Selection and current-owner retirement remain production behavior. Filter navigation is exercised on Pages/Library/Entries. Review these same states, including long titles, with the global phone390 and desktop1280 viewport controls. All authored outcomes are UNRUN; these illustrative inputs establish no native or visual proof.',
       },
     },
   },
@@ -154,30 +155,17 @@ async function expectPresentation(canvasElement: HTMLElement, display: ShelfDisp
   const { canvas } = await ready(canvasElement);
   const view = canvasElement.ownerDocument.defaultView!;
   const wide = view.matchMedia('(min-width: 640px)').matches;
-  const layout = within(canvas.getByRole('group', { name: m.library_layout() }));
-  const label =
-    display.layout === 'grid'
-      ? m.library_layout_grid()
-      : display.layout === 'list'
-        ? m.library_layout_list()
-        : m.library_layout_table();
-  await expect(layout.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
+  await waitFor(() =>
+    expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveAttribute(
+      'data-shelf-view',
+      display.layout,
+    ),
+  );
   const body = within(canvasElement.querySelector('fieldset[aria-busy]')!);
   if (display.layout === 'grid') {
-    const closed = canvasElement.querySelector<HTMLElement>('[data-shelf-size]:not([open]) summary');
-    if (closed) await userEvent.click(closed);
-    const size = within(canvas.getByRole('group', { name: m.library_size() }));
-    const label =
-      display.size === 's'
-        ? m.library_size_small()
-        : display.size === 'm'
-          ? m.library_size_medium()
-          : m.library_size_large();
-    await expect(size.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
     const grid = canvasElement.querySelector('[data-slot="cover-grid"]')!;
     await expect(grid).toBeVisible();
     expect(grid.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(sourceEntries().length);
-    // Assert actual rendered density, rather than only the selected control or a story-owned attribute.
     const columns = view.getComputedStyle(grid).gridTemplateColumns.split(' ').map(Number.parseFloat);
     if (wide) {
       const rem = Number.parseFloat(view.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
@@ -215,10 +203,12 @@ async function expectRecordedDestinations(canvasElement: HTMLElement, display: S
       subjectHref({ id: entry.subject.id, label: title }, getLocale()).href,
     );
     const status = libraryStateLabel(release, entry.subject.type, entry.state, getLocale())!.text;
-    await expect(canvas.getByRole('link', { name: status })).toHaveAttribute(
-      'href',
-      shelfHref(getLocale(), { state: entry.state, ...display }),
-    );
+    expect(within(shelf).queryByRole('link', { name: status })).toBeNull();
+    if (display.layout !== 'grid') {
+      const state = shelf.querySelector(`[data-shelf-entry-status="${entry.state}"]`);
+      await expect(state).toHaveTextContent(status);
+      await expect(state).toHaveAccessibleName(expect.stringContaining(title));
+    }
     await expect(canvas.getByRole('button', { name: m.library_entry_actions({ title }) })).toBeEnabled();
   }
 }
@@ -232,14 +222,12 @@ export const EntryPresentations: Story = {
       await expectRecordedDestinations(canvasElement, { layout: 'table', size: 'm' });
     });
     await step('Production grid control retains recorded entries and destinations', async () => {
-      const { canvas } = await ready(canvasElement);
-      await userEvent.click(canvas.getByRole('button', { name: m.library_layout_grid() }));
+      await chooseShelfView(canvasElement, m.library_layout_grid());
       await expectPresentation(canvasElement, { layout: 'grid', size: 'm' });
       await expectRecordedDestinations(canvasElement, { layout: 'grid', size: 'm' });
     });
     await step('Production list control retains recorded entries and destinations', async () => {
-      const { canvas } = await ready(canvasElement);
-      await userEvent.click(canvas.getByRole('button', { name: m.library_layout_list() }));
+      await chooseShelfView(canvasElement, m.library_layout_list());
       await expectPresentation(canvasElement, { layout: 'list', size: 'm' });
       await expectRecordedDestinations(canvasElement, { layout: 'list', size: 'm' });
     });
@@ -283,11 +271,7 @@ export const EntryGridSizes: Story = {
     });
     for (const size of ['m', 'l'] as const) {
       await step(`Production size control selects ${size}`, async () => {
-        const { canvas } = await ready(canvasElement);
-        const closed = canvasElement.querySelector<HTMLElement>('[data-shelf-size]:not([open]) summary');
-        if (closed) await userEvent.click(closed);
-        const label = size === 'm' ? m.library_size_medium() : m.library_size_large();
-        await userEvent.click(canvas.getByRole('button', { name: label }));
+        await chooseShelfView(canvasElement, size === 'm' ? m.library_size_medium() : m.library_size_large());
         await expectPresentation(canvasElement, { layout: 'grid', size });
         await expectRecordedDestinations(canvasElement, { layout: 'grid', size });
       });
@@ -315,22 +299,7 @@ export const TrackedEntries: Story = {
   name: 'Owner, tracked entries',
   render: () => renderPattern(),
   play: async ({ canvasElement }) => {
-    const { canvas } = await ready(canvasElement);
-    const titles = sourceEntries().map((entry) => displayLibraryTitle(entry.subject.label, getLocale()).text);
-    const subjectLinks = canvas.getAllByRole('link').filter((link) => titles.includes(link.textContent ?? ''));
-    expect(subjectLinks.map((link) => link.textContent)).toEqual(titles);
-    for (const entry of sourceEntries()) {
-      const title = displayLibraryTitle(entry.subject.label, getLocale()).text;
-      await expect(canvas.getByRole('link', { name: title })).toHaveAttribute(
-        'href',
-        subjectHref({ id: entry.subject.id, label: title }, getLocale()).href,
-      );
-      const status = libraryStateLabel(release, entry.subject.type, entry.state, getLocale())!.text;
-      await expect(canvas.getByRole('link', { name: status })).toHaveAttribute(
-        'href',
-        shelfHref(getLocale(), { state: entry.state, layout: 'list', size: 'm' }),
-      );
-    }
+    await expectRecordedDestinations(canvasElement, { layout: 'list', size: 'm' });
   },
 };
 

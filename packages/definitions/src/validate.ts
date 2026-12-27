@@ -575,12 +575,14 @@ export function checkSubjectRelease(
                 [
                   'wdt:P642',
                   'schema:position',
+                  'rezics:chapterKind',
                   'rezics:musicUse',
                   'rezics:workUse',
                   'rezics:galleryVideoPurpose',
                   'rezics:spoilerLevel',
                 ].includes(key)
               ) &&
+              !(id === 'rezics:hostedChapter' && key === 'rezics:chapterPlacement') &&
               !(id === 'schema:contentUrl' && ['schema:sha256', 'wdt:P3575'].includes(key)))
           )
             return;
@@ -659,6 +661,8 @@ export function checkStatementInput(
   release: Pick<Release, 'properties'> | undefined,
   options: {
     holderType?: string;
+    /** Source-record imports retain the BatchStatementSchema reference requirement. */
+    batch?: boolean;
     /** Only the statement value is primary. Qualifier and reference values are always nested. */
     rejectContent?: (property: PropertyDefinition, primary: boolean) => boolean;
     authoredDocuments?: boolean;
@@ -690,7 +694,14 @@ export function checkStatementInput(
       )
     : { violations: [], items: [] };
   const violations = typed.violations.map(remap);
+  // The editor checks the command shape before the native proposal resolves the holder and release.
+  const basicBookCount =
+    !options.batch &&
+    ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'].includes(property) &&
+    (options.holderType === undefined || options.holderType === 'schema:Book' || options.holderType === 'bf:Instance') &&
+    (!release || release.properties[property]?.datatype === 'quantity');
   if (
+    !basicBookCount &&
     release?.properties[property]?.disclosure !== 'sourceOrConsent' &&
     (!isObject(raw) || !Array.isArray(raw.references) || !raw.references.length)
   )

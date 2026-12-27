@@ -32,13 +32,15 @@ import {
   TooManyEventsError,
 } from '../command/command.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
-import { RealmLastOwnerError } from '../access/resource-access-errors.ts';
+import { PlatformClosedError, RealmLastOwnerError } from '../access/contract/errors.ts';
+import { SubjectIdentityUnavailableError } from '../library/contract/presentation.ts';
 import {
   SubjectProjectionPreparingError,
   SubjectSourceDisclosureChangedError,
 } from '../semantic/contract/subject-errors.ts';
 
-import { extensionMembers, fieldErrorCodes } from './problem-schema.ts';
+import { FIELD_ERROR_CODES, problemEffects } from '@rezics/operations/problem';
+import { extensionMembers } from './problem-schema.ts';
 export { problemSchema } from './problem-schema.ts';
 
 /** Enter only after the command returned its committed outcome. A failed response
@@ -78,7 +80,7 @@ function safeFieldErrors(errors: readonly FieldError[] | undefined): FieldError[
   const result: FieldError[] = [];
   const seen = new Set<string>();
   for (const error of errors) {
-    if (!isSafePointer(error.pointer) || !fieldErrorCodes().includes(error.code) || seen.has(error.pointer)) continue;
+    if (!isSafePointer(error.pointer) || !FIELD_ERROR_CODES.includes(error.code) || seen.has(error.pointer)) continue;
     seen.add(error.pointer);
     result.push({ pointer: error.pointer, code: error.code });
     if (result.length === 16) break;
@@ -95,20 +97,20 @@ export function lostCommandReply(): Response {
 
 function effectStatus(
   method: string,
-  action: string | undefined,
+  readOnly: boolean | undefined,
   code: ProblemCode,
   error: unknown,
   applied: boolean,
 ): 'not_applicable' | 'not_applied' | 'applied' | 'unknown' {
-  if (code === 'realm_last_owner') return 'not_applied';
-  if (applied || code === 'command_result_erased') return 'applied';
+  const effects = problemEffects(code);
+  if (effects.length === 1) return effects[0];
+  if (applied) return 'applied';
   if (
     error instanceof ProblemError &&
     (error.effectStatus === 'not_applicable' || error.effectStatus === 'not_applied')
   )
     return error.effectStatus;
-  if (action && (code === 'account_suspended' ? action.endsWith(':read') : /:read(?:_|$)/.test(action)))
-    return 'not_applicable';
+  if (readOnly) return 'not_applicable';
   if (['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) return 'not_applicable';
   return error === lostReply || isUnconfirmedCommandCommit(error) ? 'unknown' : 'not_applied';
 }
@@ -165,7 +167,7 @@ export function logDeadlineExceeded(context: { method: string; id: string; route
 
 export function problemResponse(
   error: unknown,
-  context: { method: string; id: string; action?: string; route?: string | undefined; observeWalkSubject?: boolean },
+  context: { method: string; id: string; readOnly?: boolean; route?: string | undefined; observeWalkSubject?: boolean },
 ): Response {
   const appliedError = error instanceof AppliedCommandResponseError ? error : undefined;
   const applied = appliedError !== undefined;
@@ -175,8 +177,14 @@ export function problemResponse(
   let errors: readonly FieldError[] | undefined;
   const headers = new Headers();
 
-  if (error instanceof RealmLastOwnerError) {
+  if (error instanceof PlatformClosedError) {
+    code = 'platform_closed';
+  } else if (error instanceof RealmLastOwnerError) {
     code = 'realm_last_owner';
+  } else if (error instanceof SubjectIdentityUnavailableError) {
+    code = 'partition_unavailable';
+    headers.set('retry-after', '1');
+    headers.set('cache-control', 'private, no-store');
   } else if (error instanceof SubjectProjectionPreparingError || error instanceof SubjectSourceDisclosureChangedError) {
     code = 'semantic_not_ready';
     headers.set('retry-after', '1');
@@ -259,7 +267,7 @@ export function problemResponse(
     status: definition.status,
     code,
     retryable: definition.retryable,
-    effect_status: effectStatus(context.method, context.action, code, error, applied),
+    effect_status: effectStatus(context.method, context.readOnly, code, error, applied),
     request_id: context.id,
     ...(lastOwner || detail === undefined ? {} : { detail: truncateDetail(detail) }),
     ...(safeErrors ? { errors: safeErrors } : {}),

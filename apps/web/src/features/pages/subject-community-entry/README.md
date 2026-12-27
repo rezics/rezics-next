@@ -11,7 +11,7 @@ The node's request identifies the place. Titles and Realm membership confer no a
 
 ## Subject-wide community
 
-The ordinary `/discussion` route follows the [Subject community layout](../../../../../../docs/subject-pages.md#subject-discussion-and-questions).
+The ordinary `/discussion` route follows the [Subject community layout](../../../../../../docs/catalogue/community.md#subject-discussion-and-questions).
 The Realm directory and the feed each retain an independent opaque cursor. An expired cursor restarts the affected window;
 a sparse successful window offers the native continuation. Current viewer changes retire the previous route
 reading before displaying another viewer's cards. Related Realm visibility and feed membership come from Community
@@ -37,10 +37,6 @@ watch and overflow controls bind the exact Content viewer and target; the existi
 destinations stay shared across Subject kinds. Thread creation has its separate explicit native
 [entry admission](#creation-entry), and a row cannot confer it. Missing authoritative activity fields remain
 unavailable rather than zero.
-
-The [core-page audit](../../../../../../docs/research/page-needs-api-render-audit.md) is supporting source evidence;
-these fields and mounted controls do not establish native execution or rendered, accessibility or publication
-acceptance.
 
 Decision: Subject pages receive Access public-identity through `pages.read` `readPublicAccountByAgent` and one shared accounts-ids batch, including native cards; live identity, null unknown and evidence-backed deletion stay distinct, card leftover fields are not identity, and attribution is not command authority. Native/browser acceptance stays with Threads.
 

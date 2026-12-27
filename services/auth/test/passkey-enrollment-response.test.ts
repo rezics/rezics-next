@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { passkeyEnrollmentResponseBytes as budgets, parsePasskeyEnrollmentCreated } from '@rezics/auth-contract';
+import {
+  passkeyEnrollmentLimits,
+  passkeyEnrollmentResponseBytes as budgets,
+  parsePasskeyEnrollmentCreated,
+} from '@rezics/auth-contract';
 import { receiveRegistrationOptions, registrationInput } from '../src/passkeys';
 
 const require = createRequire(import.meta.url);
@@ -12,6 +16,7 @@ const { generateRegistrationOptions } = require(
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 async function nativeOptions() {
   return generateRegistrationOptions({
+    supportedAlgorithmIDs: passkeyEnrollmentLimits.algorithms,
     rpID: 'rezics.com',
     rpName: 'REZICS',
     userName: '\u0000'.repeat(1024),

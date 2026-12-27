@@ -1,3 +1,4 @@
+import type { ReporterStatus } from '../../../moderation/reporter-status-model';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -7,8 +8,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { PageStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 import { prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
+import { ruleRef, rulesPath, rulesRevision } from './rule';
 
 // Fixture-derived long references exercise the page presenter without claiming a native report receipt.
 const longId = (value: string) => `${value}-${value}-${value}`;
@@ -34,12 +36,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const receiptId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
-function prepareReceipt(targetAvailability: 'available' | 'unavailable') {
+function prepareReceipt(targetAvailability: 'available' | 'unavailable', rule?: 'readable' | 'unavailable') {
   return prepareReportReads((url) => {
+    if (url.pathname === rulesPath && rule === 'readable') return rulesRevision;
     if (url.pathname !== `/v1/reports/${receiptId}` || url.searchParams.get('view') !== 'reporter') return;
     return {
       report: {
         ...submittedReport,
+        ...(rule ? { reason: 'realm_rule', ruleRef } : {}),
         id: receiptId,
         evidence: 'Repeated advertising in this discussion.',
         createdAt: '2026-10-27T08:00:00.000Z',
@@ -50,6 +54,30 @@ function prepareReceipt(targetAvailability: 'available' | 'unavailable') {
     };
   });
 }
+
+export const CitedRule: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={submittedReport.reporterId}
+      path={`/moderation/reports/${receiptId}`}
+      prepareFixture={prepareReceipt('unavailable', 'readable')}
+    />
+  ),
+};
+
+export const UnavailableRule: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={submittedReport.reporterId}
+      path={`/moderation/reports/${receiptId}`}
+      prepareFixture={prepareReceipt('available', 'unavailable')}
+    />
+  ),
+};
 
 export const SubmittedReport: Story = {
   name: 'Reviewed report · dismissed, post unavailable',
@@ -111,14 +139,23 @@ export const CurrentTarget: Story = {
     await expect(page.getByText(m.reporter_status_post(), { exact: true })).toBeVisible();
     await expect(page.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(page.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(page.getByText('01a17a3b-0884-721b-91ef-d7ffd7bb58f3', { exact: true })).toBeVisible();
+    await expect(within(canvasElement.querySelector('details')!).getByText(receiptId)).toBeVisible();
   },
 };
 
+function ReceiptPreview({ report }: { report: ReporterStatus }) {
+  return (
+    <PatternStory visitor="Signed In" path={`/moderation/reports/${receiptId}`}>
+      <AppShell>
+        <ReporterStatusPage report={report} />
+      </AppShell>
+    </PatternStory>
+  );
+}
 export const IllustrativeLongReferences: Story = {
   tags: ['interaction'],
   name: 'Illustrative long references (fixture-derived)',
-  render: () => <ReporterStatusPage report={longReferenceReport} />,
+  render: () => <ReceiptPreview report={longReferenceReport} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: m.reporter_status_heading() })).toBeVisible();
@@ -128,15 +165,16 @@ export const IllustrativeLongReferences: Story = {
     await expect(canvas.getByText(m.moderation_target_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));
-    await expect(canvas.getByText(longReferenceReport.id, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(longReferenceReport.target.id, { exact: true })).toBeVisible();
-    await expect(canvas.getByText(longReferenceReport.revisionId!, { exact: true })).toBeVisible();
+    const references = within(canvasElement.querySelector('details')!);
+    await expect(references.getByText(longReferenceReport.id)).toBeVisible();
+    await expect(references.getByText(longReferenceReport.target.id)).toBeVisible();
+    await expect(references.getByText(longReferenceReport.revisionId!)).toBeVisible();
   },
 };
 
 export const PendingReview: Story = {
   name: 'Illustrative pending review without extra evidence',
-  render: () => <ReporterStatusPage report={{ ...submittedReport, outcome: null, resolvedAt: null, evidence: null }} />,
+  render: () => <ReceiptPreview report={{ ...submittedReport, outcome: null, resolvedAt: null, evidence: null }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText(m.reporter_status_pending(), { exact: true })).toHaveLength(1);

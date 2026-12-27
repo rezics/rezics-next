@@ -23,8 +23,7 @@ afterAll(async () => {
 });
 const grantInput = () => ({
   resource: f.resource,
-  subjectId: f.recipient,
-  subjectRole: '' as const,
+  subject: { kind: 'account' as const, id: f.recipient },
   actions: ['subject:read', 'subject:update'],
   valid: '(,)',
   key: Bun.randomUUIDv7(),

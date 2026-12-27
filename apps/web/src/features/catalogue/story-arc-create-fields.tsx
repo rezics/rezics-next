@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { Release } from '@rezics/definitions';
 import { releaseDigest } from '@rezics/definitions';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { definitionText } from './definition-guide';
-import { EditorFailure, PartValue, StatementFields, type StatementFieldsRead } from './statement-editor-view';
+import { usePendingProperty } from './pending-property';
+import { InitialStatement, InitialFieldName } from './initial-statement';
+import { StatementFields, type StatementFieldsRead } from './statement-editor-view';
 import { presentStatementViolations } from './statement-validation-presentation';
-import { creationStatement, emptyCreationStatement, type StatementInput } from './statement-editor';
+import { emptyCreationStatement, type StatementInput } from './statement-editor';
 import { ReferenceReusePanel } from './reference-reuse-view';
 import {
   applyReuse,
@@ -77,7 +79,6 @@ export function StoryArcCreateFields({
     public: { related: {}, subject: { type: storyArcType } },
   };
   const properties = storyArcCreateProperties(release);
-  const [property, setProperty] = useState('');
   const [reuse, setReuse] = useState<ReuseState | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number }>();
   const previousRelease = useRef<string | undefined>(undefined);
@@ -91,16 +92,18 @@ export function StoryArcCreateFields({
   const options = properties.filter(
     (id) => release.properties[id]?.multivalued || !rows.some((row) => row.property === id),
   );
-  const selectedName = definitionText(release.properties[property]?.labels, locale).text || property;
   const drafts = factDrafts(rows);
   const factsRead = { release, public: { related: {} } };
   const available = (id: string) => options.includes(id) && storyArcCreatePropertyAdmitted(release, id);
 
+  const choiceHint = useId();
+  const { property, withdrawn, choose } = usePendingProperty(available);
+  const selectedName = definitionText(release.properties[property]?.labels, locale).text || property;
   function add() {
     if (!canEdit() || !available(property)) return;
     const statement = emptyCreationStatement(property, release);
     store.update([...store.getSnapshot(), { id: store.addId(), property, statement }]);
-    setProperty(options.find((id) => id !== property) ?? '');
+    choose('');
     invalidate?.();
   }
 
@@ -184,9 +187,13 @@ export function StoryArcCreateFields({
           <Select
             value={property === '' ? null : property}
             disabled={disabled || !canEdit() || options.length === 0}
-            onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
+            onValueChange={(nextSelectValue) => choose(nextSelectValue ?? '')}
           >
-            <SelectTrigger className="w-full" aria-label={m.story_arc_create_property({}, o)}>
+            <SelectTrigger
+              className="w-full"
+              aria-label={m.story_arc_create_property({}, o)}
+              aria-describedby={withdrawn ? choiceHint : undefined}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -200,6 +207,11 @@ export function StoryArcCreateFields({
               </SelectGroup>
             </SelectContent>
           </Select>
+          {withdrawn && (
+            <span id={choiceHint} role="status" className="text-sm text-muted-foreground">
+              {m.initial_field_choice_withdrawn({}, o)}
+            </span>
+          )}
         </label>
         <Button
           type="button"
@@ -207,12 +219,11 @@ export function StoryArcCreateFields({
           disabled={disabled || !canEdit() || !available(property)}
           onClick={add}
         >
-          {m.people_profile_add_fact({ field: selectedName }, o)}
+          {property ? m.people_profile_add_fact({ field: selectedName }, o) : m.correction_add({}, o)}
         </Button>
       </div>
 
       {rows.map((row, index) => {
-        const name = definitionText(release.properties[row.property]?.labels, locale).text || row.property;
         const supported = storyArcCreatePropertyAdmitted(release, row.property);
         const violations = storyArcCreateRowErrors(errors, row, identity);
         const feedback = {
@@ -226,13 +237,16 @@ export function StoryArcCreateFields({
             disabled={disabled || !canEdit()}
             className="min-w-0 space-y-3 border-t border-border pt-4"
           >
-            <legend className="max-w-full px-1 font-semibold [overflow-wrap:anywhere]">{name}</legend>
-            {!supported ? (
-              <div className="space-y-2" role="status">
-                <EditorFailure reason="stale" locale={locale} />
-                <PartValue part={row.statement} read={context} locale={locale} />
-              </div>
-            ) : (
+            <legend className="max-w-full px-1 font-semibold [overflow-wrap:anywhere]">
+              <InitialFieldName property={row.property} read={context} locale={locale} />
+            </legend>
+            <InitialStatement
+              id={`${row.id}-fact`}
+              admitted={supported}
+              statement={row.statement}
+              read={context}
+              locale={locale}
+            >
               <StatementFields
                 heading="parent"
                 localDraft
@@ -250,7 +264,7 @@ export function StoryArcCreateFields({
                 }
                 focusReference={focusCopy?.holder === row.id ? focusCopy : undefined}
               />
-            )}
+            </InitialStatement>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"

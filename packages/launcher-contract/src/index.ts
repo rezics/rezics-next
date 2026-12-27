@@ -2,6 +2,7 @@ import type { PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
 import type {
+  MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,
   MinecraftPreparation,
   MinecraftPreparationMode,
@@ -36,6 +37,7 @@ import type { VisualNovelPresetsApi } from './visual-novel-presets.ts';
 export * from './visual-novel-presets.ts';
 import type { MinecraftOfflineApi, MinecraftSavedAccount, MinecraftPlayingAccount } from './minecraft-accounts.ts';
 export * from './local-game.ts';
+export * from './thunderstore.ts';
 export * from './library-import.ts';
 import type { LocalGameApi } from './local-game.ts';
 
@@ -282,6 +284,7 @@ export type ModrinthPackPreview = {
 };
 
 export type Instance = {
+  modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
   name: string;
@@ -340,6 +343,7 @@ export function isVisualNovelSaveRoot(value: unknown): value is VisualNovelSaveR
 }
 
 export type VisualNovelRestoreChoice = { sourceId: VisualNovelSaveRoot; targetId: VisualNovelSaveRoot | null };
+export type SaveRestoreResult = { recoverySnapshotId: string | null };
 export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestoreChoice[]; confirmShared?: true };
 
 export type SharedSaveLocation = Pick<Instance, 'id' | 'name' | 'installSource'> & { path: string; archived?: true };
@@ -564,12 +568,23 @@ export type LaunchIssue = {
     | 'installation'
     | 'mods'
     | 'modpack'
+    | 'thunderstore'
     | 'saves'
     | 'executable'
     | 'open-source-game'
     | 'crash'
     | 'unknown';
-  action: 'account' | 'settings' | 'presets' | 'mods' | 'packs' | 'repair' | 'open-source-repair' | 'saves' | 'none';
+  action:
+    | 'account'
+    | 'settings'
+    | 'presets'
+    | 'mods'
+    | 'packs'
+    | 'thunderstore'
+    | 'repair'
+    | 'open-source-repair'
+    | 'saves'
+    | 'none';
   summary: string;
 };
 
@@ -670,6 +685,8 @@ export interface LauncherApi
   currentModrinthPack(instanceId: string): Promise<ModrinthPackPreview | null>;
   repairModrinthPack(instanceId: string, control?: ModrinthPackInstallControl): Promise<number>;
   exportModrinthPack(instanceId: string, destination: string): Promise<string>;
+  readMinecraftDownloadSource(): Promise<MinecraftDownloadSource>;
+  setMinecraftDownloadSource(source: MinecraftDownloadSource): Promise<MinecraftDownloadSource>;
   prepareMinecraft(instanceId: string): Promise<Instance>;
   startMinecraftPreparation(
     instanceId: string,
@@ -705,7 +722,7 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string): Promise<Session>;
+  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string | null): Promise<Session>;
   confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;
@@ -776,7 +793,7 @@ export interface LauncherApi
     snapshotId: string,
     confirmation?: MinecraftRestoreVersionRisk,
     review?: SaveRestoreReview,
-  ): Promise<void>;
+  ): Promise<SaveRestoreResult>;
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;

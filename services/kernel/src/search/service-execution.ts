@@ -52,7 +52,7 @@ import {
   typeCollectionRankContinuation,
   type SearchSortValue,
 } from './cursor.ts';
-import { isTypeCollectionRankCurrent, readTypeCollectionRank } from './type-collection-rank.ts';
+import { isTypeCollectionRankCurrent, readBookPreview, readTypeCollectionRank } from './type-collection-rank.ts';
 import { composedBookCandidates, composedBookCurrent, composedBookFigures } from './composed-book-reads.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
 import type { FactClause, Hit as CheckedHit } from './disclosure/check.ts';
@@ -93,10 +93,22 @@ import { bindReleaseSearchText } from './release-search-text.ts';
 import { ReleaseSearchCursorInvalid } from './release-search-cursor.ts';
 import { OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { publicHitFigures } from './public-figures.ts';
-import { installTemplates, searchSubjectHits, suggestSubjects, type SubjectHit, type SearchPlan } from './query.ts';
+import {
+  hasReleasedTemplates,
+  installTemplates,
+  searchSubjectHits,
+  suggestSubjects,
+  type SubjectHit,
+  type SearchPlan,
+} from './query.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { admitHitPayload } from './query-payload.ts';
-import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
+import {
+  observeSearchIdentityEpoch,
+  pairedCanonicalKeyset,
+  resolveBookPreviewWindow,
+  resolveCanonicalKeyset,
+} from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -109,6 +121,8 @@ import { readSavedCatalogueMembers, type SavedCatalogueMembers } from './service
 import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source.ts';
 import { compileText, parseText, positiveText } from './text.ts';
 import { publicCatalogueKindCounts } from './kind-count-proof.ts';
+import { bookTitleQuery, groupedBookEditions } from './book-title-results.ts';
+import type { TitleWorkCandidates } from './public-filter-coverage-page.ts';
 import { collectUsefulPage } from './useful-page.ts';
 import { finishPublicFilterPit } from './public-filter-consumer.ts';
 import { readPublicSearchPage } from './public-runtime.ts';
@@ -126,13 +140,16 @@ import type { FacetDiscovery200Response } from './facet-discovery-contract.ts';
 import { preparedCataloguePlan } from './prepared-catalogue.ts';
 import { terminalKeywordOperand } from '../semantic/index.ts';
 import { ownSubjectRequest } from './service-request.ts';
+import { readRealmPage } from './realm-rating-page.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
+import { readCollectionSearch } from './collection-search.ts';
 import { executeScopedSuggestions } from './scoped-suggestion.ts';
 import { boundMatchEvidencePage, compileMatchEvidence, projectMatchEvidence } from './match-evidence.ts';
 import { completeSuggestionWorkContext, type SuggestionWorkContextReader } from './suggestion-context.ts';
 import {
   containsRealmPredicate,
   hasPublicBookSearchShape,
+  isBookPreviewWindow,
   isBasicSearchText,
   invalid,
   unsupported,
@@ -399,7 +416,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   async function acquireFacetProvider(context: { deadline: number }) {
     const provider = facetProvider ? await requestStep(() => facetProvider(context), context.deadline) : undefined;
     if (provider || publicFilters === undefined) return provider;
-    return requestStep(() => publicFilters().facetProvider(context), context.deadline);
+    return requestStep(() => publicFilters().facetProvider(context, preparePublic), context.deadline);
   }
   const realmRelease = releaseOverride
     ? async (expected?: string) => {
@@ -414,6 +431,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   const freshness = new Map<number, ReturnType<typeof createFreshness>>();
 
   let templatesInstalled = false;
+  let requireInstall = false;
+  async function readyTemplates(installationClient: OpenSearch) {
+    // A metered page reserves the fixed install set. Keep that path and
+    // every retry after a missing or failed installation on the same budget.
+    if (!requireInstall && installationClient === client && (await hasReleasedTemplates(client, prefix))) return;
+    requireInstall = true;
+    await installTemplates(installationClient, prefix);
+  }
   let installing: { deadline: number; done: Promise<void> } | undefined;
   function requestIndex(installationClient = client) {
     return createSearchIndexRequest({
@@ -422,7 +447,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const deadline = requestDeadline();
         // A caller with a shorter lifetime must keep its own transport deadline.
         if (installing && installing.deadline <= deadline) return installing.done;
-        const done = installTemplates(installationClient, prefix);
+        const done = readyTemplates(installationClient);
         installing = { deadline, done };
         try {
           await done;
@@ -436,6 +461,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const body = error.body as { error?: unknown } | null;
         if (missingTemplate(body?.error)) {
           templatesInstalled = false;
+          requireInstall = true;
           return true;
         }
         return error.type === 'index_not_found_exception';
@@ -477,8 +503,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     );
   }
 
-  async function freshAliasGeneration(): Promise<number> {
-    const { active } = await subjectGenerations(client, prefix);
+  async function freshAliasGeneration(search = client): Promise<number> {
+    const { active } = await subjectGenerations(search, prefix);
     if (active === null) throw indexNotReady();
     return active;
   }
@@ -557,9 +583,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     return accepted;
   }
 
-  async function discoveryGeneration(): Promise<number> {
-    const generation = await indexRequest(aliasGeneration);
-    const format = await indexRequest(() => readSubjectSortFormat(client, prefix, generation));
+  async function discoveryGeneration(search = client): Promise<number> {
+    const generation = await indexRequest(() => aliasGeneration(search));
+    const format = await indexRequest(() => readSubjectSortFormat(search, prefix, generation));
     if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
     return generation;
   }
@@ -992,7 +1018,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       readContext?: PublicSearchReadContext,
       capturedBook?: () => void,
       completeBooks?: CompleteBookReads,
-    ) {
+    ): Promise<PublicSearchPage> {
       const deadline = readContext?.deadline ?? deadlineFor(10_000);
       request = ownSubjectRequest(request);
       const clusterRead = readContext?.geoClusters;
@@ -1008,7 +1034,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         // Count the same native selection up to the exact scoped projection bound.
         request.limit = GEO_BATCH_LIMIT;
       }
-      const admission = requestPlanner.admit(request);
+      const admission = requestPlanner.admit(request, true);
+      const previewDay = request.bookPreviewDay;
+      if (previewDay !== undefined && (readContext?.savedCollection || readContext?.bookPage))
+        unsupported('/bookPreviewDay');
       const { text, filter, geo: geoCriteria, limit, hitOptions, spoilerThreshold } = admission;
       const distanceOrder = admission.sort === 'distance';
       const sort = admission.sort === 'distance' ? 'id' : admission.sort;
@@ -1040,6 +1069,43 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const native = active === undefined && !releaseOverride ? await readActiveRelease() : active;
       const current = native?.release ?? (releaseOverride ? await release() : undefined);
       if (publicFilters && !native) throw indexNotReady();
+      if (admission.collection) {
+        // The Library observation covers the relevant identities, including excluded
+        // originals. Neither a catalogue-wide identity epoch nor a public prefix does.
+        if (!native?.head || !readContext || !library) throw indexNotReady();
+        const release = { ...native, head: native.head };
+        const collection = admission.collection;
+        return sourceRequest(() =>
+          readCollectionSearch({
+            pool,
+            library,
+            clock,
+            source,
+            client,
+            prefix,
+            cursors,
+            request,
+            principal,
+            now,
+            admission,
+            collection,
+            reader: readContext,
+            release,
+            ratingEpoch,
+            async observeRelease() {
+              const current = await readActiveRelease();
+              if (current?.digest !== release.digest || current.head !== release.head)
+                throw new ProblemError('search_restart_required');
+              return release;
+            },
+            async index(search) {
+              const generation = await discoveryGeneration(search);
+              const indexUuid = await indexRequest(() => readSubjectIndexUuid(search, prefix, generation));
+              return { generation, indexUuid };
+            },
+          }),
+        );
+      }
       const bookPage =
         readContext?.bookPage && !text && sort === 'name' && hasPublicBookSearchShape(request)
           ? readContext.bookPage
@@ -1113,47 +1179,50 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             invalid('/cursor', 'invalid_format');
           }
         }
-        const ordered = await readRealmRatingOrder({
-          ratings: realmRatings,
-          source,
-          cursors,
-          binding,
-          limit,
-          now,
-          ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
-          query: {
-            principal,
-            populationId: request.population.realm,
-            release: current ?? undefined,
-            meaningDigest: kinds?.digest,
-            text,
-            filter: admitted === undefined ? undefined : catalogueFilter(admitted),
-            deadline,
-            ...(readContext?.realmAuthority ? { authority: readContext.realmAuthority } : {}),
-          },
-        });
-        const results = ordered.subjects.map((subject) =>
-          projectHit(subject, {
-            ...hitOptions,
-            matchEvidence: text ? { state: 'unavailable' } : { state: 'absent' },
-          }),
-        );
-        if (hitOptions.properties) {
-          const facts = await sourceRequest(() =>
-            projectFacts(source, ordered.subjects, hitOptions.properties!, hitOptions.languages),
+        const query = {
+          principal,
+          populationId: request.population.realm,
+          release: current ?? undefined,
+          meaningDigest: kinds?.digest,
+          text,
+          filter: admitted === undefined ? undefined : catalogueFilter(admitted),
+          deadline,
+          ...(readContext?.realmAuthority ? { authority: readContext.realmAuthority } : {}),
+        };
+        return readRealmPage(service, readContext, query, realmRatings, async (ratings) => {
+          const ordered = await readRealmRatingOrder({
+            ratings,
+            source,
+            cursors,
+            binding,
+            limit,
+            now,
+            ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+            query,
+          });
+          const results = ordered.subjects.map((subject) =>
+            projectHit(subject, {
+              ...hitOptions,
+              matchEvidence: text ? { state: 'unavailable' } : { state: 'absent' },
+            }),
           );
-          results.forEach((hit, index) => (hit.facts = facts[index]!));
-        }
-        const response = resultAssembler.assemble(executedRequest, {
-          subjects: await sourceRequest(() => publicHitFigures(pool, results)),
-          next: ordered.next,
-          as_of: ordered.as_of,
-          freshness: { state: 'unavailable' },
-        }).page;
-        await requestStep(async () => readContext?.complete(response));
-        await requestStep(() => ordered.finalize());
-        await assertCurrentRelease();
-        return response;
+          if (hitOptions.properties) {
+            const facts = await sourceRequest(() =>
+              projectFacts(source, ordered.subjects, hitOptions.properties!, hitOptions.languages),
+            );
+            results.forEach((hit, index) => (hit.facts = facts[index]!));
+          }
+          const response = resultAssembler.assemble(executedRequest, {
+            subjects: await sourceRequest(() => publicHitFigures(pool, results)),
+            next: ordered.next,
+            as_of: ordered.as_of,
+            freshness: { state: 'unavailable' },
+          }).page;
+          await requestStep(async () => readContext?.complete(response));
+          await requestStep(() => ordered.finalize());
+          await assertCurrentRelease();
+          return response;
+        });
       }
       const realmScopedRequest = admitted !== undefined && containsRealmPredicate(admitted);
       if (clusterRead && realmScopedRequest) unsupported('/filter');
@@ -1367,14 +1436,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !readContext?.savedCollection &&
         !preparedScope &&
         !text &&
-        sort === 'collections' &&
+        (sort === 'collections' || previewDay !== undefined) &&
         admitted &&
         'type' in admitted
           ? [...new Set(admitted.type.in)]
           : [];
       const rankTypes =
         requestedRankTypes.length > 0 && requestedRankTypes.length <= 2 ? requestedRankTypes : undefined;
-      if (rankedCursor && (!rankTypes || rankedCursor.release !== native!.digest))
+      if (
+        rankedCursor &&
+        (!rankTypes ||
+          rankedCursor.release !== native!.digest ||
+          rankedCursor.after.length !== (previewDay === undefined ? 3 : 2))
+      )
         throw new ProblemError('search_restart_required');
       if (publicFilters && cursor && !directGeo && !retained && !rankedCursor)
         throw new ProblemError('search_restart_required');
@@ -1757,6 +1831,39 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         return readable;
       };
+      const title =
+        !geo && !preparedScope && !readContext?.savedCollection && !rating
+          ? bookTitleQuery(request.text, sort, admitted)
+          : undefined;
+      const titleChecks: (() => Promise<boolean>)[] = [];
+      const checkTitleCandidates = async (
+        hits: readonly NativeSearchHit[],
+        titleWorks?: TitleWorkCandidates,
+        completeKeywords = false,
+      ) => {
+        const checked = await checkCandidates(hits, undefined, completeKeywords);
+        if (!title || !current || !checked.size || !source.readCompleteWorkLinks) return checked;
+        const readLinks = source.readCompleteWorkLinks.bind(source);
+        // The collector still needs the canonical identities from its ranked window after a keyed read.
+        const original = canonicalIds;
+        const matcher = retainedText?.matcher ?? (requestText ??= disclosure.currentText(physicalTarget));
+        const grouped = await groupedBookEditions({
+          source: { readCompleteWorkLinks: (home, ids) => sourceRequest(() => readLinks(home, ids)) },
+          release: current,
+          title,
+          subjects: checked,
+          match: matcher.matchesText,
+          async more(ids) {
+            const nominees = await titleWorks?.(ids);
+            if (!nominees?.length) return new Map();
+            return checkCandidates(nominees.filter((hit): hit is NativeSearchHit => !('key' in hit)));
+          },
+          recheck: checkCandidates,
+          closing: titleChecks,
+        });
+        canonicalIds = original;
+        return grouped.size ? new Map([...checked].filter(([, subject]) => !grouped.has(subject.id))) : checked;
+      };
       if (
         scope &&
         preparedScope &&
@@ -1944,16 +2051,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       try {
         const rank =
           !retained && rankTypes
-            ? await sourceRequest(async () =>
-                readTypeCollectionRank(pool, {
+            ? await sourceRequest(async () => {
+                const window = {
                   physicalTarget: subjectIndexName(prefix, generation!),
                   incarnation: await indexRequest(() => readSubjectIndexUuid(client, prefix, generation!)),
                   types: rankTypes,
                   limit,
                   deadline,
                   ...(rankedCursor && { continuation: rankedCursor }),
-                }),
-              )
+                };
+                return previewDay === undefined
+                  ? readTypeCollectionRank(pool, window)
+                  : readBookPreview(pool, window, previewDay);
+              })
             : undefined;
         if (rankedCursor && rank?.state !== 'ready') throw new ProblemError('search_restart_required');
         const rankPage = rank?.state === 'ready' ? rank : undefined;
@@ -1979,7 +2089,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (shareTerminalMapping && !sortFormatAdmitted) await assertSortFormat();
         if (terminal && text) retainedText = currentTextForIncarnation(physicalTarget, terminal.incarnation);
         const terminalCandidates = terminal
-          ? await checkCandidates(terminal.hits, undefined, !!terminalKeyword)
+          ? await checkTitleCandidates(terminal.hits, undefined, !!terminalKeyword)
           : undefined;
         if (runtime && !rankPage && !terminal) {
           if (retained) {
@@ -2031,6 +2141,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         const retainedRead = installed
           ? await indexRequest(async () => {
+              const preview =
+                principal === 'anonymous' &&
+                !bookPage &&
+                !viewer &&
+                !preparedScope &&
+                !readContext?.savedCollection &&
+                !text &&
+                !title &&
+                sort === 'name' &&
+                isBookPreviewWindow(request);
               const page = await readPublicSearchPage({
                 operations: installed,
                 context,
@@ -2039,7 +2159,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 ...(runtime && { releaseExhausted: runtime.releaseExhausted }),
                 ...(preparePublic ? { prepare: preparePublic } : {}),
                 ...(retained ? { continuation: retained } : {}),
-                check: checkCandidates,
+                check: (hits, works, firstPitWindow) =>
+                  preview && firstPitWindow
+                    ? checkCandidates(hits, (pool, subjects) =>
+                        resolveBookPreviewWindow(pool, subjects, hits.length, limit),
+                      )
+                    : checkTitleCandidates(hits, works),
                 canonicalId: (subject) =>
                   canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
               });
@@ -2282,7 +2407,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     overflow ||= page.overflow === true;
                     return page;
                   },
-                  check: checkCandidates,
+                  check: checkTitleCandidates,
                   canonicalId: (subject) =>
                     canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
                 })));
@@ -2445,12 +2570,15 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             throw new ProblemError('search_restart_required');
         }
         if (terminal && terminalCandidates) {
-          const current = await checkCandidates(terminal.hits, undefined, !!terminalKeyword);
+          const current = await checkTitleCandidates(terminal.hits, undefined, !!terminalKeyword);
           if (
             current.size !== terminalCandidates.size ||
             terminal.hits.some((hit) => !isDeepStrictEqual(current.get(hit), terminalCandidates.get(hit)))
           )
             throw new ProblemError('search_restart_required');
+        }
+        if (!terminal) {
+          for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
         }
         const assertAlias = async () => {
           if ((await indexRequest(freshAliasGeneration)) !== generation)

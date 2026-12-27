@@ -38,6 +38,7 @@ export function CollectionMetadataEditor({
   description,
   disabled,
   textSubmitted = false,
+  initiallyOpen = false,
   onTitleChange,
   onDescriptionChange,
   onSubmit,
@@ -47,15 +48,16 @@ export function CollectionMetadataEditor({
   description: string;
   disabled: boolean;
   textSubmitted?: boolean;
+  initiallyOpen?: boolean;
   onTitleChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
 }) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(initiallyOpen);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const detailsSummaryRef = useRef<HTMLElement>(null);
-  const previousDetailsOpen = useRef(false);
+  const previousDetailsOpen = useRef(initiallyOpen);
   const invalidText =
     textSubmitted && (!!collectionTextIssue('title', title) || !!collectionTextIssue('description', description));
   useEffect(() => {

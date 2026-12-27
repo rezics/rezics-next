@@ -139,7 +139,7 @@ const read = async (operation: Row) =>
 async function publish(operation: Row, options: { insert?: boolean; count?: number } = {}): Promise<Envelope> {
   const selected = partitionOf(operation.route);
   const count = options.count ?? 2;
-  const command = await runCommand(pool, { partition: selected }, async (tx) => {
+  const command = await runCommand(pool, { maintenance: true, partition: selected }, async (tx) => {
     if (options.insert) await insert(tx, operation);
     return {
       value: null,

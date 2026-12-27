@@ -3,6 +3,7 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { admitRatingRetryAfter, ratingRetryAt } from './rating-retry-admission';
 import type { RecordAudience } from '../../library/record-audience';
+import { validVoteRevision } from '../../ratings/question-contract';
 import { decodeOwnRatingValue } from './subject-own-rating-value';
 import { admitRatingAggregate } from './rating-population-value';
 import { GLOBAL, QUESTION } from './subject-ratings-ids.ts';
@@ -392,23 +393,6 @@ function ratingWriteProblem(result: { status: number; error?: unknown }): Person
   });
 }
 
-async function rereadOwnVote(
-  vote: { get: (init: { headers: { authorization: string } }) => Promise<{ status: number; data?: unknown }> },
-  authorization: string,
-  units: number | null,
-  audience?: RecordAudience,
-): Promise<PersonalScoreWriteResult | null> {
-  try {
-    const current = await vote.get({ headers: { authorization } });
-    if (units === null) return current.status === 404 ? 'successful' : null;
-    if (current.status !== 200) return null;
-    const value = decodeOwnRatingValue(current.data);
-    return value?.units === units && (!audience || value.audience === audience) ? 'successful' : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Write this reader's one vote. Each user action supplies its own idempotency key. */
 export async function writeOwnRating(
   client: KernelClient,
@@ -448,6 +432,7 @@ export async function writeRatingVote(
     expectedRevision?: number | null;
     observation?: {
       subjectId: string;
+      ownVoteRevision?: number | null;
       question: {
         id: string;
         revision: number;
@@ -458,6 +443,12 @@ export async function writeRatingVote(
     };
   },
 ): Promise<PersonalScoreWriteResult> {
+  // Community questions use the vote revision alone. Standard votes keep their observation header.
+  let query: { expectedRevision: number } | undefined;
+  if (input.units === null && input.questionId !== QUESTION) {
+    if (!validVoteRevision(input.expectedRevision)) return 'rejected';
+    query = { expectedRevision: input.expectedRevision };
+  }
   const vote = client.subjects({ id: input.subjectId }).ratings({ questionId: input.questionId }).vote;
   const headers = {
     authorization: input.authorization,
@@ -467,7 +458,7 @@ export async function writeRatingVote(
   try {
     const result =
       input.units === null
-        ? await vote.delete(undefined, { headers })
+        ? await vote.delete(undefined, query ? { headers, query } : { headers })
         : await vote.put(
             {
               units: input.units,
@@ -477,11 +468,10 @@ export async function writeRatingVote(
             { headers },
           );
     if (!result.error && result.status === (input.units === null ? 204 : 200)) return 'successful';
-    const classified = ratingWriteProblem(result);
-    if (classified !== 'uncertain') return classified;
-    return (await rereadOwnVote(vote, input.authorization, input.units, input.audience)) ?? 'uncertain';
+    return ratingWriteProblem(result);
   } catch {
-    return (await rereadOwnVote(vote, input.authorization, input.units, input.audience)) ?? 'uncertain';
+    // A separate GET can match an older answer or absence without proving delivery of this command.
+    return 'uncertain';
   }
 }
 

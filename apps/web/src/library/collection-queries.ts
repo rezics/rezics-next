@@ -2,14 +2,14 @@ import { captureCollectionRead, admitCollectionRead } from './collection-public-
 import { collectionComparisonDefinitions } from './collection-comparison/model';
 import { readCollectionTypeOptions, collectionTypeLabel } from './collection-presentation';
 import { queryOptions } from '@tanstack/react-query';
-import { createServerFn } from '@tanstack/react-start';
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { nameSubjectTypes } from '../subject/definitions';
 import { kernelClient } from '../kernel/client';
 import { personalRead, publicRead, readQueryKey } from '../session/reading-policy';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { SessionEnv } from '../session/client';
 import {
   collectionRenderPolicy,
@@ -83,7 +83,9 @@ const readCollectionPageRequest = createServerFn({ method: 'GET' })
   .handler(({ data }) => captureCollectionRead(() => loadCollectionRequest(getRequest(), data)));
 
 // Publication checks provenance against the same request that prepared the session.
-export async function loadCollectionRequest(
+export const loadCollectionRequest = createServerOnlyFn(readCollectionForRequest);
+
+async function readCollectionForRequest(
   request: Request,
   data: ReturnType<typeof validatePageInput>,
 ): Promise<CollectionPageResult> {

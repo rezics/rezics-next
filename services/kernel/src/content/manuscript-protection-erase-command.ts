@@ -1,10 +1,17 @@
+import { retireDiscovery } from './manuscript-discovery-events.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { principalCommandIdentity, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { accessCheck, commandAccessContext, resourceAuthorization, shareAdmittedAccount } from './access-port.ts';
+import {
+  accessCheck,
+  commandAccessContext,
+  purgeManuscriptEditor,
+  resourceAuthorization,
+  shareAdmittedAccount,
+} from './access-port.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import type { RequestContext } from './model.ts';
@@ -99,9 +106,11 @@ export async function eraseManuscript(
         [route, catalogueId, documentId, expectedRevisionId],
       );
       if (!changed.rows[0]) throw new RevisionPreconditionError();
+      if (documentId === catalogueId) await purgeManuscriptEditor(tx, resource);
       return {
         value: { securityRevision: changed.rows[0].security_revision },
         events: [
+          ...(catalogueId === documentId ? await retireDiscovery(tx, catalogueId) : []),
           {
             type: 'com.rezics.content.manuscript.erasure-requested.v1',
             subject: documentId,

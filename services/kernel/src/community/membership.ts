@@ -20,7 +20,6 @@ import type { MembershipWorkInput, MembershipWorkPublication } from '@rezics/aut
 import type { RealmMembershipTransition, RealmMembershipProof } from '../access/realm-membership-transition.ts';
 import proofRead from './membership-proof-read.sql';
 import proofWrite from './membership-proof-write.sql';
-import legacySource from './membership-legacy-source.sql';
 import proofExists from './membership-proof-exists.sql';
 import { GrantDeniedError } from '../access/resource-access-errors.ts';
 import { AccessUnavailableError, classifyUnavailability } from '../access/unavailable.ts';
@@ -33,7 +32,7 @@ import type {
   InitiatorRestoreFailure,
 } from '../access/durable-initiator.ts';
 import type { LifecycleRequest } from '../access/lifecycle.ts';
-import type { MembershipBootstrapStep, MembershipReservation } from '../access/membership-inverse.ts';
+import type { MembershipReservation } from '../access/membership-inverse.ts';
 import type { RealmMembershipCommands } from '../access/membership-work.ts';
 import type { MembershipRoleProof, RealmRoleReader } from '../access/permission.ts';
 import type { AccessWork } from '../access/work.ts';
@@ -67,10 +66,10 @@ import openMembership from './membership-open.sql';
 import closeMembership from './membership-close.sql';
 import writeTerminal from './membership-terminal.sql';
 import readTerminalRow from './membership-read-terminal.sql';
-import readChangeRow from './membership-read-change.sql';
 import readCurrent from './membership-current.sql';
 import readRoles from './membership-role.sql';
 import readRoleBatch from './membership-role-batch.sql';
+import { bindNativeRealmRoleReader } from './native-realm-role-reader.ts';
 import readRealmHead from './realm-read.sql';
 import currentBan from './ban-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
@@ -122,6 +121,15 @@ export function membershipOperationAction(
   return initiatorAccountId === memberAccountId ? 'realm:join' : 'realm:manage';
 }
 
+/** A manager adding their own account still requests self-join. */
+export function realmJoinAllowedByVisibility(
+  visibility: string | null,
+  initiatorAccountId: string,
+  memberAccountId: string,
+): boolean {
+  return visibility === 'public' || (visibility === 'protected' && initiatorAccountId !== memberAccountId);
+}
+
 /** Realm owners are identity grants, not membership rows. */
 export class RealmMembershipRoleError extends Error {
   readonly code = 'realm_owner_membership';
@@ -142,12 +150,6 @@ export type RealmMembershipDependencies = {
   /** Restores the initiator of a sealed workflow at every step. Without it, sealed steps fail closed. */
   restorer?: InitiatorRestorer;
 };
-
-export class LegacyMembershipPendingError extends Error {
-  constructor(readonly state: 'pending' | 'uncertain') {
-    super(`Legacy membership ${state}`);
-  }
-}
 
 export type RealmMembership = RealmMembershipCommands & { roleReader: RealmRoleReader };
 
@@ -443,35 +445,6 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     };
   }
 
-  async function readChange(client: AccessClient, input: MembershipBootstrapStep) {
-    if (input.principal.kind !== 'realm') return null;
-    const route = routeOf(input.principal.id);
-    if (
-      route === null ||
-      routeOf(input.accountId) === null ||
-      routeOf(input.sourceTransactionId) === null ||
-      input.key.length === 0
-    )
-      return null;
-    const row = await readOne(
-      readChangeRow.run(client, {
-        route,
-        realm_id: input.principal.id,
-        account_id: input.accountId,
-        transaction_id: input.sourceTransactionId,
-      }),
-    );
-    const reservationId = text(row, 'reservationId');
-    if (!reservationId) return null;
-    return {
-      accountId: input.accountId,
-      principal: { kind: 'realm' as const, id: input.principal.id },
-      key: input.key,
-      sourceTransactionId: input.sourceTransactionId,
-      reservationId,
-    };
-  }
-
   type RoleInput = Parameters<RealmRoleReader>[1];
   type RoleResult = Awaited<ReturnType<RealmRoleReader>>;
   type BatchInput = Parameters<NonNullable<RealmRoleReader['batch']>>[1];
@@ -579,6 +552,8 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     },
   });
 
+  bindNativeRealmRoleReader(roleReader, pool);
+
   /** A sealed reference names a committed operation. Nothing in it is an actor: the
    * returned request is only a carrier, and publish restores the initiator itself.
    */
@@ -622,7 +597,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     );
     const visibility = text(realm, 'visibility');
     if (visibility !== 'public' && visibility !== 'protected') throw new GrantDeniedError();
-    if (seal.kind === 'join' && initiator === seal.memberAccountId && visibility !== 'public')
+    if (seal.kind === 'join' && !realmJoinAllowedByVisibility(visibility, initiator, seal.memberAccountId))
       throw new GrantDeniedError();
     if (seal.kind === 'leave' && initiator !== seal.memberAccountId) throw new GrantDeniedError();
     if (seal.kind === 'manager_removal' && initiator === seal.memberAccountId) throw new GrantDeniedError();
@@ -821,6 +796,15 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         const at = authoritativeTimeValue(command.time);
         const active = await readOne(realmActive.run(tx, { route, id: realmId, at }));
         denyUnless(text(active, 'realmId') === realmId);
+        // A visibility change can land between workflow authorization and the publication lock.
+        if (operation?.kind === 'join')
+          denyUnless(
+            realmJoinAllowedByVisibility(
+              text(active, 'visibility'),
+              operation.initiator.accountId,
+              input.memberAccountId,
+            ),
+          );
         if (role === null && (operation?.kind === 'removal' || operation?.kind === 'manager_removal'))
           await assertRealmBanTarget(tx, {
             resource: target,
@@ -1028,84 +1012,6 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     );
   }
 
-  /** Deployment-only certification. The coordinator has stopped old writers
-   * and adopted the exact historical hold under the account lock. Absence is
-   * pending; only an actual live interval or terminal source point can certify. */
-  async function certifyLegacy(reservation: RealmMembershipTransition, key: string) {
-    const deadline = deadlineFor(AUTHORIZE_DEADLINE_MS, config.deadlineNow);
-    denyUnless(
-      reservation.transition.generationId === reservation.reservationId &&
-        reservation.transition.operationId.startsWith('legacy:'),
-    );
-    const prior = await readTransition(deadlineClient(pool, deadline), reservation);
-    if (prior) return prior.outcome;
-    denyUnless(await isRealmTransitionOpen(pool, reservation, deadline));
-    const route = realmRoute(reservation.principal.id);
-    const parameters = transitionParameters(reservation);
-    const identity = {
-      principal: { kind: 'account' as const, id: reservation.accountId },
-      basis: { clientId: CLIENT_ID, requestedBy: null },
-    };
-    const kind = 'community.realm.membership.legacy';
-    const result = await runCommand(
-      pool,
-      {
-        ...identity,
-        partition: partitionOf(route),
-        clock: config.clock,
-        deadline,
-        receipt: { kind, key, digest: digest(identity, kind, parameters) },
-      },
-      async (tx, command) => {
-        const at = authoritativeTimeValue(command.time);
-        await realmActive.run(tx, { route, id: reservation.principal.id, at });
-        const existing = await readTransition(tx, reservation);
-        if (existing) return noEffect({ state: existing.outcome });
-        const source = first(await legacySource.run(tx, { ...parameters, route }));
-        denyUnless(source);
-        const live = source.publicationTransactionId;
-        const terminal = source.terminalTransactionId;
-        if ((!live && !terminal) || (live && terminal) || !source.committed) {
-          // Do not commit a receipt for a provisional observation: a retry must
-          // examine the source again after an operator resolves uncertainty.
-          throw new LegacyMembershipPendingError(source.history ? 'uncertain' : 'pending');
-        }
-        const outcome = live ? ('published' as const) : ('cancelled' as const);
-        const value = {
-          realmId: reservation.principal.id,
-          accountId: reservation.accountId,
-          reservationId: reservation.reservationId,
-          transactionId: command.transactionId,
-          publicationTransactionId: live ?? terminal!,
-          transition: { ...reservation.transition, outcome },
-          state: outcome,
-        };
-        await proofWrite.run(tx, {
-          ...parameters,
-          route,
-          outcome,
-          transaction_id: command.transactionId,
-          publication_transaction_id: live ?? terminal!,
-          principal_id: identity.principal.id,
-          command_kind: kind,
-          command_key: currentCommandReceipt(tx).storageKey,
-          at,
-        });
-        return {
-          value,
-          events: [
-            {
-              type: 'com.rezics.community.realm.membership.certified.v1',
-              subject: reservation.principal.id,
-              data: value,
-            },
-          ],
-        };
-      },
-    );
-    return result.value.state;
-  }
-
   async function terminalize(reservation: MembershipReservation, key: string) {
     denyUnless(reservation.principal.kind === 'realm');
     const realmId = reservation.principal.id;
@@ -1194,9 +1100,8 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
   }
 
   return {
-    authority: { readTerminal, readChange, readTransition },
+    authority: { readTerminal, readTransition },
     cancel,
-    certifyLegacy,
     authorize,
     publish,
     terminalize,

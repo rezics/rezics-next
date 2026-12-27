@@ -1,31 +1,18 @@
-import { createChoiceGraphGateway } from '@rezics/narrata/graph/gateway';
-import { importPKCS8 } from 'jose';
+import { parseLanguagePreferences } from '@rezics/definitions/language';
+import { compileChapter, isSavePage, isSaveReceipt, saveLimits, type SaveReceipt } from '@rezics/narrata';
 import * as v from 'valibot';
+import { bookLanguagePreferenceSchema } from '../books/reader/address';
 import { createHostedCatalogueApi, hostedId } from '../books/reader/native-api';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import { isLocale } from '../paraglide/runtime';
 import { boundedBytes, rawJson } from '../security/bounded-body';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import {
-  narrataArtifact,
-  narrataDigest,
-  narrataEditions,
-  narrataLanguage,
-  type NarrataBookBinding,
-  type NarrataEdition,
-} from './book';
-import {
-  graphDescription,
-  narrataApiPrefix,
-  narrataContentRequest,
-  narrataGraphGrant,
-  narrataMapRequest,
-  narrataOpen,
-} from './contract';
+import { languageCursor, narrataApiPrefix, saveRequest, ReaderFailure } from './contract';
 import { nativeNarrataContent } from './native-content.server';
+import { earlierSaves } from './saved-editions';
+import { describeSaves } from './saved-editions.server';
 
-const maxBatchBytes = 8 * 1024 * 1024;
 const headers = {
   'cache-control': 'private, no-store',
   'x-content-type-options': 'nosniff',
@@ -33,208 +20,190 @@ const headers = {
 };
 const refused = (status: number) => new Response(null, { status, headers });
 const json = (data: unknown) => Response.json(data, { headers });
+const failure = (status: number) =>
+  refused([400, 401, 403, 404, 409, 410, 413, 422, 429].includes(status) ? status : 503);
 
-function upstreamOrigin(value: string) {
-  const url = new URL(value);
-  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  if (
-    (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:')) ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash ||
-    url.username ||
-    url.password
-  )
-    throw new Error('Invalid Narrata reader origin');
-  return url;
+export async function narrataReaderResponse(request: Request, env: Partial<SessionEnv>) {
+  try {
+    return await read(request, env);
+  } catch (error) {
+    if (error instanceof ReaderFailure && error.kind === 'unavailable') return refused(503);
+    throw error;
+  }
 }
 
-function matchingOpen(result: v.InferOutput<typeof narrataOpen>, edition: NarrataEdition) {
-  return (
-    result.artifactId === edition.artifactId &&
-    result.publicationId === edition.publicationId &&
-    result.workId === edition.workId
-  );
-}
-
-const endpoints = new Map([
-  ['open', 'POST'],
-  ['load', 'POST'],
-  ['persist', 'POST'],
-  ['program', 'GET'],
-  ['content', 'POST'],
-  ['map', 'POST'],
-  ['graph', 'GET'],
-]);
-
-export async function narrataReaderResponse(request: Request, env: NarrataBookBinding & Partial<SessionEnv>) {
+async function read(request: Request, env: Partial<SessionEnv>) {
   const url = new URL(request.url);
   const parts = url.pathname.slice(narrataApiPrefix.length).split('/');
-  const [catalogueId = '', release = '', action = '', objectId] = parts;
+  const [catalogueId = '', release = ''] = parts;
+  const listing = parts.length === 1 && catalogueId === 'saves';
+  const action = listing ? 'list' : (parts[2] ?? '');
   const locale = url.searchParams.get('locale');
-  const artifact = url.searchParams.get('artifact');
   if (
     !url.pathname.startsWith(narrataApiPrefix) ||
-    !v.is(hostedId, catalogueId) ||
-    !v.is(hostedId, release) ||
-    !endpoints.has(action) ||
     !locale ||
     !isLocale(locale) ||
-    parts.length > 4 ||
-    (objectId !== undefined && ((action !== 'graph' && action !== 'program') || !v.is(narrataDigest, objectId))) ||
-    (action === 'program' && !objectId) ||
-    (artifact !== null && (!v.is(narrataArtifact, artifact) || !['program', 'graph'].includes(action)))
+    (!listing &&
+      (parts.length !== 3 ||
+        !v.is(hostedId, catalogueId) ||
+        !v.is(hostedId, release) ||
+        !['chapter', 'program', 'languages', 'progress', 'hints', 'erase'].includes(action)))
   )
     return refused(404);
-  if (request.method !== endpoints.get(action)) return refused(405);
-  const editions = narrataEditions(env.NARRATA_BOOKS);
-  const base = editions.find((edition) => edition.catalogueId === catalogueId && edition.release === release);
-  const origin = env.NARRATA_READER_ORIGIN;
-  const serviceToken = env.NARRATA_READER_TOKEN;
-  if (!base || !hasKernelOrigin() || !origin || !serviceToken) return refused(404);
-
-  if (await prepareSession(request, env)) return refused(401);
-  const account = sessionSubject(request);
+  const write = (action === 'progress' || action === 'erase') && request.method === 'PUT';
+  if (!write && (request.method !== 'GET' || action === 'erase')) return refused(405);
+  if (
+    write &&
+    (request.headers.get('origin') !== url.origin ||
+      !request.headers.get('x-csrf-token') ||
+      request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
+  )
+    return refused(403);
+  if (request.headers.has('authorization') || (await prepareSession(request, env))) return refused(401);
+  const accountId = sessionSubject(request);
   const authorization = viewerCredential(request);
-  if (!account || !authorization || account !== request.headers.get('x-rezics-reader')) return refused(401);
-  const api = createHostedCatalogueApi(kernelClient(locale, authorization), authorization, request.signal);
-  async function admit(edition: NarrataEdition) {
-    const read = await api.catalogue(edition.catalogueId, { kind: 'publication', revisionId: edition.release });
-    return read.state === 'ready' &&
-      read.value.kind === 'publication' &&
-      read.value.sourceRevisionId !== null &&
-      read.value.catalogueId === edition.catalogueId &&
-      read.value.revisionId === edition.release
-      ? read.value
-      : null;
+  if (
+    (accountId ?? null) !== request.headers.get('x-rezics-reader') ||
+    ((listing || action === 'progress' || action === 'hints' || action === 'erase') && (!accountId || !authorization))
+  )
+    return refused(401);
+  if (!hasKernelOrigin()) return refused(503);
+  const client = kernelClient(locale, authorization ?? undefined);
+  const api = createHostedCatalogueApi(client, authorization, request.signal);
+  // Use the same Worker-supported mode as the chapter reader. A redirect is never a successful save or read.
+  const fetch = { signal: request.signal, cache: 'no-store', redirect: 'manual' } as const;
+  if (listing) {
+    if (!accountId) return refused(401);
+    const before = url.searchParams.get('before');
+    const preview = url.searchParams.get('preview') === '1';
+    if (before !== null && (preview || !v.is(earlierSaves, before))) return refused(400);
+    const result = await client.accounts({ accountId }).gamebooks.get({ query: before ? { before } : {}, fetch });
+    if (result.status !== 200) return failure(result.status);
+    return json(await describeSaves(api, result.data, preview));
   }
-  const admitted = await admit(base);
-  if (!admitted) return refused(404);
-  const editionFor = (id: string | null) => {
-    if (!id || id === base.artifactId) return base;
-    return editions.find(
-      (edition) => edition.catalogueId === catalogueId && edition.workId === base.workId && edition.artifactId === id,
-    );
-  };
+  // Even after withdrawal the reader can erase their own private edition. This path discloses no publication.
+  if (action === 'erase') {
+    if (!accountId) return refused(401);
+    let raw: unknown;
+    try {
+      raw = rawJson(await boundedBytes(request, 1024));
+    } catch (error) {
+      return refused(error instanceof RangeError ? 413 : 400);
+    }
+    const command = v.safeParse(saveRequest, raw);
+    if (!command.success || command.output.input.change.kind !== 'erase') return refused(400);
+    const { input, key } = command.output;
+    const result = await client
+      .accounts({ accountId })
+      .gamebooks({ catalogueId })
+      .saves({ releaseId: release })
+      .put(input, { headers: { 'idempotency-key': JSON.stringify(key) }, fetch });
+    if (result.status !== 200) return failure(result.status);
+    if (!isSaveReceipt(result.data) || result.data.revision !== 0 || result.data.generation <= input.generation)
+      return refused(502);
+    return json(result.data);
+  }
+  const read = await api.catalogue(catalogueId, { kind: 'publication', revisionId: release });
+  if (read.state !== 'ready') return refused(read.state === 'unavailable' || read.state === 'changed' ? 503 : 404);
+  const publication = read.value;
+  if (
+    publication.kind !== 'publication' ||
+    publication.catalogueId !== catalogueId ||
+    publication.revisionId !== release ||
+    !publication.sourceRevisionId ||
+    !publication.gamebookEntryId
+  )
+    return refused(404);
 
-  const media = request.headers.get('content-type')?.split(';')[0];
-  if ((action === 'content' || action === 'map') && media !== 'application/json') return refused(415);
-  if ((action === 'load' || action === 'persist') && media !== 'application/cbor') return refused(415);
-  let bytes: Uint8Array<ArrayBuffer> | undefined;
-  try {
-    if (action === 'content') bytes = await boundedBytes(request, 96 * 1024);
-    if (action === 'map') bytes = await boundedBytes(request, 1024);
-    if (action === 'load' || action === 'persist') bytes = await boundedBytes(request, maxBatchBytes);
-  } catch (error) {
-    return refused(error instanceof RangeError ? 413 : 400);
-  }
-
-  let payload: unknown;
-  try {
-    if (action === 'content' || action === 'map') payload = rawJson(bytes!);
-  } catch {
-    return refused(400);
-  }
-  const content = action === 'content' && v.safeParse(narrataContentRequest, payload);
-  const map = action === 'map' && v.safeParse(narrataMapRequest, payload);
-  if ((content && !content.success) || (map && !map.success)) return refused(400);
-  const edition = editionFor(
-    content && content.success ? content.output.artifactId : map && map.success ? map.output.artifactId : artifact,
-  );
-  const native = edition === base ? admitted : edition && (await admit(edition));
-  if (!edition || !native) return refused(404);
-
-  if (content && content.success) {
-    const { language, items } = content.output;
-    const requested = new Map(items.map((item) => [`${item.kind}/${item.key}`, item]));
-    const bodies = items.filter(({ kind }) => kind === 'body');
-    if (bodies.length > 4) return refused(413);
-    const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, language);
-    const pending = new Map([...requested].map(([key, item]) => [key, resolver.item(item.kind, item.key)]));
-    return json(await Promise.all(items.map(({ kind, key }) => pending.get(`${kind}/${key}`)!)));
-  }
-  try {
-    const readerRequest = (
-      operation: string,
-      target: NarrataEdition,
-      body?: Uint8Array<ArrayBuffer>,
-      type?: string,
-    ) => {
-      const prefix = '/narrata-reader/v1/' + [target.workId, target.publicationId].map(encodeURIComponent).join('/');
-      return fetch(new URL(`${prefix}/${operation}`, upstreamOrigin(origin)), {
-        method: action === 'program' ? 'GET' : 'POST',
-        signal: request.signal,
-        redirect: 'error',
-        headers: {
-          authorization: `Bearer ${serviceToken}`,
-          'x-narrata-account': account,
-          ...(type ? { 'content-type': type } : {}),
-        },
-        ...(body ? { body } : {}),
-      });
-    };
-    const readGraph = async (path: string[]) => {
+  if (action === 'progress' || action === 'hints') {
+    if (!accountId) return refused(401);
+    const target = client.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId: release });
+    if (action === 'hints') {
+      const keys = url.searchParams.get('keys');
+      const generation = url.searchParams.get('generation');
+      const revision = url.searchParams.get('revision');
       if (
-        !env.NARRATA_GRAPH_ORIGIN ||
-        !env.NARRATA_GRAPH_KEY ||
-        !env.NARRATA_GRAPH_ISSUER ||
-        !env.NARRATA_GRAPH_AUDIENCE
+        !keys ||
+        keys.length > 2048 ||
+        !generation ||
+        !revision ||
+        ![generation, revision].every((v) => /^(0|[1-9]\d{0,9})$/.test(v))
       )
-        return refused(503);
-      const gateway = createChoiceGraphGateway({
-        upstream: env.NARRATA_GRAPH_ORIGIN,
-        signer: {
-          key: await importPKCS8(env.NARRATA_GRAPH_KEY, 'ES256'),
-          issuer: env.NARRATA_GRAPH_ISSUER,
-          audience: env.NARRATA_GRAPH_AUDIENCE,
-        },
-        authorize: async (_request, access) =>
-          access.workId === edition.workId && access.publicationId === edition.publicationId ? account : undefined,
+        return refused(400);
+      const result = await target.hints.get({
+        query: { keys, generation: Number(generation), revision: Number(revision) },
+        fetch,
       });
-      const graphPath =
-        '/choice-graph/v1/' + [edition.workId, edition.publicationId, ...path].map(encodeURIComponent).join('/');
-      const response = await gateway(new Request(new URL(graphPath, url), { signal: request.signal }));
-      return response?.ok ? response : refused(response?.status === 404 ? 404 : 503);
-    };
-    if (action === 'graph' || action === 'map') {
-      const language = url.searchParams.get('language');
-      if (!v.is(narrataLanguage, language)) return refused(400);
-      if (action === 'graph' && !edition.fullGraph) return refused(404);
-      const resolver = nativeNarrataContent(api, edition, native.sourceRevisionId, locale, language);
-      if (!(await resolver.allChaptersAvailable())) return refused(404);
+      return result.status === 200 ? json(result.data) : failure(result.status);
     }
-    if (action === 'graph') {
-      const response = await readGraph(objectId ? ['author', objectId] : ['author']);
-      if (!response.ok || objectId) return response;
-      const description = v.parse(graphDescription, rawJson(await boundedBytes(response, 2 * 1024 * 1024)));
-      return description.artifact_id === edition.artifactId
-        ? json({ ...description, choicesByNode: edition.choicesByNode })
-        : refused(503);
+    const value = url.searchParams.get('step');
+    if (value !== null && (write || !/^(0|[1-9]\d{0,4})$/.test(value) || Number(value) > saveLimits.visits))
+      return refused(400);
+    const step = value === null ? undefined : Number(value);
+    let receipt: SaveReceipt | undefined;
+    if (write) {
+      let raw: unknown;
+      try {
+        raw = rawJson(await boundedBytes(request, saveLimits.trialBytes + 1024));
+      } catch (error) {
+        return refused(error instanceof RangeError ? 413 : 400);
+      }
+      const command = v.safeParse(saveRequest, raw);
+      if (!command.success) return refused(400);
+      const { input, key } = command.output;
+      if (input.change.kind === 'erase') return refused(400);
+      const result = await target.put(input, { headers: { 'idempotency-key': JSON.stringify(key) }, fetch });
+      if (result.status !== 200) return failure(result.status);
+      if (
+        !isSaveReceipt(result.data) ||
+        result.data.generation !== input.generation ||
+        result.data.revision !== input.expectedRevision + 1
+      )
+        return refused(502);
+      receipt = result.data;
     }
-    if (map && map.success) {
-      const response = await readerRequest('map', edition, bytes, 'application/json');
-      if (!response.ok) return refused(response.status === 404 ? 404 : 503);
-      const record = v.parse(narrataOpen, rawJson(await boundedBytes(response, 4096)));
-      if (!matchingOpen(record, edition)) return refused(503);
-      return await readGraph(['reader', record.execution, map.output.cursor]);
+    // Retain the Kernel client's session token across this read. A replay receipt alone can be stale.
+    const result = await target.get({ query: step === undefined ? {} : { step }, fetch });
+    if (result.status !== 200) return receipt ? refused(502) : failure(result.status);
+    if (!isSavePage(result.data, step)) return refused(502);
+    const page = result.data;
+    if (receipt && (page.generation !== receipt.generation || page.revision !== receipt.revision))
+      return Response.json({ applied: true }, { status: 409, headers });
+    if (step === undefined && page.lastRelease && page.lastRelease !== release) {
+      const previous = await api.catalogue(catalogueId, { kind: 'publication', revisionId: page.lastRelease });
+      if (
+        previous.state !== 'ready' ||
+        previous.value.catalogueId !== catalogueId ||
+        previous.value.kind !== 'publication' ||
+        previous.value.revisionId !== page.lastRelease ||
+        !previous.value.sourceRevisionId ||
+        !previous.value.gamebookEntryId
+      )
+        return json({ ...page, lastRelease: null });
     }
-    const response = await readerRequest(objectId ? `program/${objectId}` : action, edition, bytes, media);
-    if (!response.ok) return refused([400, 404, 409, 413].includes(response.status) ? response.status : 503);
-    if (action === 'open') {
-      const record = v.parse(narrataOpen, rawJson(await boundedBytes(response, 4096)));
-      return matchingOpen(record, edition) ? json(record) : refused(503);
-    }
-    if (response.headers.get('content-type')?.split(';')[0] !== 'application/cbor') return refused(503);
-    // A restored save can load a different edition from the one that opened the library.
-    const manifest = action === 'program' && 'artifact:' + objectId === edition.artifactId;
-    return new Response(response.body, {
-      headers: {
-        ...headers,
-        'content-type': 'application/cbor',
-        ...(manifest && edition.fullGraph ? { [narrataGraphGrant]: '1' } : {}),
-      },
-    });
-  } catch {
-    return refused(503);
+    return json(page);
   }
+
+  const native = nativeNarrataContent(api, { catalogueId, release }, publication.sourceRevisionId, locale);
+  const occurrenceId = url.searchParams.get('occurrence');
+  if (!v.is(hostedId, occurrenceId)) return refused(400);
+  if (action === 'languages') {
+    const cursor = url.searchParams.get('cursor');
+    if (cursor !== null && !v.is(languageCursor, cursor)) return refused(400);
+    const page = await native.languages(occurrenceId, cursor ?? undefined);
+    return page ? json(page) : refused(404);
+  }
+  const preferred = url.searchParams.get('preferred');
+  const preference = v.safeParse(bookLanguagePreferenceSchema, {
+    language: url.searchParams.get('language'),
+    preferredLanguages: preferred === null ? [] : parseLanguagePreferences(preferred),
+  });
+  if (!preference.success) return refused(400);
+  const chapter = await native.chapter(occurrenceId, preference.output);
+  if (!chapter) return refused(404);
+  if (action === 'program') {
+    const { document, ...header } = chapter;
+    return json({ ...header, choices: compileChapter(document).choices });
+  }
+  return json(chapter);
 }

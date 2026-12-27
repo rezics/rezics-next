@@ -120,10 +120,9 @@ export async function verifySubjectErasureSourceProof(
 }
 
 const platform = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-semantic-erasure-source',
-  requestedBy: null,
-};
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-semantic-erasure-source', requestedBy: null },
+} as const;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const events = (accountId: string) => [{ type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } }];
 const zeroCost = () => ({
@@ -494,7 +493,7 @@ function sourceFactory(
       ) => {
         const fence = effectFence();
         budget.reserve(fence.keys + body, fence.bytes + bodyBytes(body));
-        return runCommand(pool, { partition, basis: platform, clock: config.clock, deadline }, run);
+        return runCommand(pool, { partition, ...platform, clock: config.clock, deadline }, run);
       };
       const mappingOf = async (original: string): Promise<IdentityMapping | undefined> => {
         const originalRoute = routeOf(original);

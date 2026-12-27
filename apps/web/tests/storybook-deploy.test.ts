@@ -12,6 +12,7 @@ import {
 import { resolve } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { formatBuildOutput } from '../scripts/storybook-build-output.ts';
+import storybook from '../.storybook/cloudflare.config.ts';
 import { runDeployment, runStatus } from '../scripts/storybook-deploy.ts';
 import { smokeStorybook } from '../scripts/storybook-smoke.ts';
 import { childCatalogues } from '../.storybook/catalogues.ts';
@@ -312,7 +313,7 @@ describe('storybook review build', () => {
 });
 
 describe('deployment sequencing', () => {
-  test('status prints live and local commits and exits 0 when they match without building or calling Wrangler', async () => {
+  test('status prints live and local commits and exits 0 when they match without building or calling Cloudflare', async () => {
     const calls: string[] = [];
     const outputLines: string[] = [];
     const commit = 'a'.repeat(40);
@@ -365,491 +366,136 @@ describe('deployment sequencing', () => {
     expect(reads).toBe(3);
   });
 
-  test('a real deployment skips a commit already published without building, uploading or routing', async () => {
-    const calls: string[] = [];
-    const outputLines: string[] = [];
-    const commit = 'a'.repeat(40);
-    await runDeployment({
-      dryRun: false,
-      commit,
-      build: async () => {
-        calls.push('build');
-      },
-      smoke: async () => {
-        calls.push('smoke');
-      },
-      wrangler: async () => {
-        calls.push('wrangler');
-        return '';
-      },
-      fetchBuild: async () => {
-        calls.push('fetch');
-        return { commit };
-      },
-      isTreeClean: async () => {
-        calls.push('clean');
-        return [];
-      },
-      print: (line) => outputLines.push(line),
-    });
-    expect(calls).toEqual(['clean', 'fetch']);
-    expect(outputLines.join('\n')).toContain(`Already published ${commit}`);
-  });
-
-  test('a forced deployment publishes when the commit is already live', async () => {
-    const calls: string[] = [];
-    const commit = 'a'.repeat(40);
-    await runDeployment({
-      dryRun: false,
-      force: true,
-      commit,
-      build: async () => {
-        calls.push('build');
-      },
-      smoke: async () => {
-        calls.push('smoke');
-      },
-      wrangler: async (args) => {
-        calls.push(args[1]!);
-        return args[1] === 'upload'
-          ? 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev'
-          : 'deployed';
-      },
-      fetchBuild: async () => {
-        calls.push('fetch');
-        return { commit };
-      },
-      isTreeClean: async () => {
-        calls.push('clean');
-        return [];
-      },
-      print: () => {},
-    });
-    expect(calls).toEqual(['clean', 'build', 'smoke', 'upload', 'deploy', 'deploy', 'fetch']);
-  });
-
-  test('a real deployment refuses a dirty tree before building and names changed paths', async () => {
-    const calls: string[] = [];
-    const outputLines: string[] = [];
-    await expect(
-      runDeployment({
-        dryRun: false,
-        commit: 'a'.repeat(40),
-        build: async () => {
-          calls.push('build');
-        },
-        smoke: async () => {},
-        wrangler: async () => {
-          calls.push('wrangler');
-          return '';
-        },
-        isTreeClean: async () => ['apps/web/src/changed.ts', 'packages/ui/src/changed.tsx'],
-        print: (line) => outputLines.push(line),
-      }),
-    ).rejects.toThrow(/apps\/web\/src\/changed\.ts.*packages\/ui\/src\/changed\.tsx/);
-    expect(calls).toEqual([]);
-    expect(outputLines.join('\n')).toContain('apps/web/src/changed.ts');
-    expect(outputLines.join('\n')).toContain('packages/ui/src/changed.tsx');
-  });
-
-  test('removes leftover Cloudflare build output before Wrangler in real and dry-run deployments', async () => {
-    mkdirSync(resolve(root, '.temp'), { recursive: true });
-    for (const dryRun of [false, true]) {
-      const cloudflareOutputDir = mkdtempSync(resolve(root, '.temp/storybook-cloudflare-output-'));
-      const calls: string[][] = [];
-      const outputLines: string[] = [];
-      let liveReads = 0;
-      try {
-        await runDeployment({
-          dryRun,
-          commit: 'a'.repeat(40),
-          cloudflareOutputDir,
-          build: async () => {
-            mkdirSync(cloudflareOutputDir, { recursive: true });
-            writeFileSync(resolve(cloudflareOutputDir, 'worker.js'), 'leftover');
-          },
-          smoke: async () => {},
-          wrangler: async (args) => {
-            expect(existsSync(cloudflareOutputDir)).toBe(false);
-            calls.push(args);
-            return dryRun
-              ? 'dry run'
-              : 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev';
-          },
-          fetchBuild: async () => ({ commit: ++liveReads === 1 ? 'b'.repeat(40) : 'a'.repeat(40) }),
-          isTreeClean: async () => [],
-          print: (line) => outputLines.push(line),
-        });
-        expect(calls.length).toBeGreaterThan(0);
-        expect(outputLines.some((line) => line.includes('Removed leftover Cloudflare build output'))).toBe(true);
-      } finally {
-        rmSync(cloudflareOutputDir, { recursive: true, force: true });
-      }
-    }
-  });
-
-  test('uploads after artifact validation and deploys without a version URL', async () => {
-    const calls: string[] = [];
+  const commit = 'a'.repeat(40);
+  const previous = 'b'.repeat(40);
+  const version = 'a3105764-f90a-49d2-ae80-40ce98bfed45';
+  function publication() {
     const events: string[] = [];
-    const outputLines: string[] = [];
-    const expected = 'a'.repeat(40);
-    let liveReads = 0;
-    await runDeployment({
-      dryRun: false,
-      commit: expected,
-      validate: async () => {
-        calls.push('validate');
-      },
-      build: async () => {
-        calls.push('build');
-      },
-      smoke: async () => {
-        calls.push('smoke');
-      },
-      wrangler: async (args) => {
-        calls.push(args[1]!);
-        events.push(`${args[0]} ${args[1]}`);
-        return args[1] === 'upload' ? 'Worker Version ID: ver-123' : 'deployed';
-      },
-      fetchBuild: async () => {
-        events.push('verify live build');
-        liveReads++;
-        return { commit: liveReads === 1 ? 'b'.repeat(40) : expected };
-      },
-      isTreeClean: async () => [],
-      print: (line) => outputLines.push(line),
-    });
-    expect(calls).toEqual(['validate', 'upload', 'deploy', 'deploy']);
-    expect(events).toEqual([
-      'verify live build',
-      'versions upload',
-      'versions deploy',
-      'triggers deploy',
-      'verify live build',
-    ]);
-    expect(events.filter((event) => event === 'verify live build')).toHaveLength(2);
-    expect(outputLines.at(-1)).toBe('Published ver-123');
-  });
-
-  test('a publishing deployment reads the live build before building and after routing', async () => {
-    let liveReads = 0;
-    const calls: string[] = [];
-    await runDeployment({
-      dryRun: false,
-      commit: 'a'.repeat(40),
-      build: async () => {
-        calls.push('build');
-      },
-      smoke: async () => {
-        calls.push('smoke');
-      },
-      wrangler: async (args) => {
-        calls.push(args[1]!);
-        return args[1] === 'upload'
-          ? 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev'
-          : 'deployed';
-      },
-      fetchBuild: async () => ({ commit: ++liveReads === 1 ? 'b'.repeat(40) : 'a'.repeat(40) }),
-      isTreeClean: async () => [],
-      print: () => {},
-    });
-    expect(calls).toContain('upload');
-    expect(liveReads).toBe(2);
-  });
-
-  test('a real deployment without a resolved commit fails before checking the tree or building', async () => {
-    const calls: string[] = [];
-    await expect(
-      runDeployment({
-        dryRun: false,
-        build: async () => {
-          calls.push('build');
-        },
-        smoke: async () => {
-          calls.push('smoke');
-        },
-        wrangler: async () => {
-          calls.push('wrangler');
-          return '';
-        },
-        fetchBuild: async () => {
-          calls.push('fetch');
-          return {};
-        },
-        isTreeClean: async () => {
-          calls.push('clean');
-          return [];
-        },
-        print: () => {},
-      }),
-    ).rejects.toThrow(/commit SHA is required/);
-    expect(calls).toEqual([]);
-  });
-
-  test('a forced deployment still refuses a dirty tree before building', async () => {
-    const calls: string[] = [];
-    const outputLines: string[] = [];
-    await expect(
-      runDeployment({
-        dryRun: false,
-        force: true,
-        commit: 'a'.repeat(40),
-        build: async () => {
-          calls.push('build');
-        },
-        smoke: async () => {
-          calls.push('smoke');
-        },
-        wrangler: async () => {
-          calls.push('wrangler');
-          return '';
-        },
-        fetchBuild: async () => {
-          calls.push('fetch');
-          return {};
-        },
-        isTreeClean: async () => ['apps/web/uncommitted.ts'],
-        print: (line) => outputLines.push(line),
-      }),
-    ).rejects.toThrow('apps/web/uncommitted.ts');
-    expect(calls).toEqual([]);
-    expect(outputLines.join('\n')).toContain('apps/web/uncommitted.ts');
-  });
-
-  test('an unreadable live build before publishing still deploys and verifies the routed commit', async () => {
-    const commit = 'a'.repeat(40);
-    const calls: string[] = [];
-    const outputLines: string[] = [];
-    await runDeployment({
+    const calls: string[][] = [];
+    const options = {
       dryRun: false,
       commit,
+      build: async () => {
+        events.push('build');
+      },
+      cf: async (args: string[]) => {
+        calls.push(args);
+        events.push(args.slice(0, 3).join(' '));
+        return args[1] === 'versions' ? `│  Worker Version ID: ${version}\n` : 'deployed';
+      },
       isTreeClean: async () => {
-        calls.push('clean');
+        events.push('clean');
         return [];
       },
-      build: async () => {
-        calls.push('build');
-      },
-      smoke: async () => {
-        calls.push('smoke');
-      },
-      wrangler: async (args) => {
-        calls.push(`${args[0]} ${args[1]}`);
-        return args[1] === 'upload'
-          ? 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev'
-          : 'deployed';
-      },
       fetchBuild: async () => {
-        const alreadyRead = calls.includes('fetch');
-        calls.push('fetch');
-        if (!alreadyRead) throw new Error('live build unavailable');
-        return { commit };
+        events.push('fetch');
+        return { commit: calls.length ? commit : previous };
       },
-      print: (line) => outputLines.push(line),
-    });
-    expect(calls).toEqual([
-      'clean',
-      'fetch',
-      'build',
-      'smoke',
-      'versions upload',
-      'versions deploy',
-      'triggers deploy',
-      'fetch',
-    ]);
-    expect(outputLines.join('\n')).toContain('Published ver-123');
-  });
-
-  test('a dry run validates a dirty tree without reading its state or the live build', async () => {
-    const calls: string[] = [];
-    await runDeployment({
-      dryRun: true,
-      build: async () => {
-        calls.push('build');
-      },
-      smoke: async () => {
-        calls.push('smoke');
-      },
-      wrangler: async (args) => {
-        calls.push(args.join(' '));
-        return 'dry run';
-      },
-      isTreeClean: async () => {
-        calls.push('clean');
-        return ['uncommitted.ts'];
-      },
-      fetchBuild: async () => {
-        calls.push('fetch');
-        return {};
-      },
+      waitForLiveBuildRetry: async () => {},
       print: () => {},
-    });
-    expect(calls).toHaveLength(3);
-    expect(calls.slice(0, 2)).toEqual(['build', 'smoke']);
-    expect(calls[2]).toStartWith('deploy --dry-run --config ');
+    };
+    return { events, calls, options };
+  }
+
+  test('skips a live commit unless a clean, forced deployment was requested', async () => {
+    const { events, options } = publication();
+    const fetchBuild = async () => ({ commit });
+    await runDeployment({ ...options, fetchBuild });
+    expect(events).toEqual(['clean']);
+    await runDeployment({ ...options, fetchBuild, force: true });
+    expect(events).toEqual(['clean', 'clean', 'build', 'workers versions create', 'workers deployments create']);
   });
 
-  test('dry run invokes Wrangler dry run without publishing a version or routing the domain', async () => {
-    const calls: string[][] = [];
-    const outputLines: string[] = [];
-    let fetched = false;
-    await runDeployment({
-      dryRun: true,
-      build: async () => {},
-      smoke: async () => {},
-      wrangler: async (args) => {
-        calls.push(args);
-        return 'dry run';
-      },
-      fetchBuild: async () => {
-        fetched = true;
-        return {};
-      },
-      print: (line) => outputLines.push(line),
-    });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain('--dry-run');
-    expect(calls[0]).toContain('deploy');
-    expect(calls[0]).not.toContain('versions');
-    expect(calls[0]).not.toContain('triggers');
-    expect(fetched).toBe(false);
-    expect(outputLines.join('\n')).toContain('no version or domain changes');
-  });
-
-  test('failed build or smoke test never uploads', async () => {
-    for (const failure of ['build', 'smoke'] as const) {
-      const calls: string[] = [];
+  test('missing revisions and dirty trees block uploads even with force', async () => {
+    const { options, events } = publication();
+    await expect(runDeployment({ ...options, commit: undefined })).rejects.toThrow(/commit SHA/);
+    for (const force of [true, false]) {
       await expect(
         runDeployment({
-          dryRun: false,
-          build: async () => {
-            calls.push('build');
-            if (failure === 'build') throw new Error('build failed');
-          },
-          smoke: async () => {
-            calls.push('smoke');
-            if (failure === 'smoke') throw new Error('smoke failed');
-          },
-          commit: 'a'.repeat(40),
-          isTreeClean: async () => [],
-          fetchBuild: async () => ({ commit: 'b'.repeat(40) }),
-          wrangler: async () => {
-            calls.push('upload');
-            return '';
-          },
-          print: () => {},
+          ...options,
+          force,
+          isTreeClean: async () => ['apps/web/src/changed.ts', 'packages/ui/src/changed.tsx'],
         }),
-      ).rejects.toThrow(`${failure} failed`);
-      expect(calls).not.toContain('upload');
+      ).rejects.toThrow(/apps\/web\/src\/changed.ts.*packages\/ui\/src\/changed.tsx/);
     }
+    expect(events).toEqual([]);
   });
-});
 
-test('the build output is ignored by git', () => {
-  const ignore = readFileSync(resolve(root, '.gitignore'), 'utf8');
-  expect(ignore).toMatch(/storybook-static/);
-  const web = JSON.parse(readFileSync(resolve(app, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
-  expect(web.scripts['storybook:build']).toContain('scripts/storybook-build.ts');
-  const configText = readFileSync(resolve(app, 'storybook.wrangler.jsonc'), 'utf8').replace(/,\s*([}\]])/g, '$1');
-  const config = JSON.parse(configText) as {
-    name: string;
-    account_id: string;
-    preview_urls: boolean;
-    routes: { pattern: string; custom_domain: boolean }[];
-    assets: { directory: string };
-  };
-  expect(config.name).toBe('rezics-storybook');
-  expect(config.account_id).toBe('dcc939f004008f8e36e11456df3f0fe2');
-  expect(config.preview_urls).toBe(false);
-  expect(config.routes).toContainEqual({ pattern: 'storybook.rezics.com', custom_domain: true });
-  expect(config.assets.directory).toBe('./storybook-static');
-  expect(config.assets).not.toHaveProperty('binding');
-  expect(config.assets).not.toHaveProperty('run_worker_first');
-});
-
-test('the installed Wrangler accepts the assets-only config in dry-run mode', () => {
-  const result = Bun.spawnSync(
-    ['./node_modules/.bin/wrangler', 'deploy', '--dry-run', '--config', 'storybook.wrangler.jsonc'],
-    { cwd: app, stdout: 'pipe', stderr: 'pipe' },
-  );
-  expect(`${result.stdout.toString()}\n${result.stderr.toString()}`).toContain('Total Upload');
-  expect(result.exitCode).toBe(0);
-});
-
-test('deployment applies the custom domain and verifies the live build commit', async () => {
-  const calls: string[][] = [];
-  const outputLines: string[] = [];
-  const expected = 'a'.repeat(40);
-  let liveReads = 0;
-  await runDeployment({
-    dryRun: false,
-    commit: expected,
-    build: async () => {},
-    smoke: async () => {},
-    wrangler: async (args) => {
-      calls.push(args);
-      if (args[1] === 'upload') return 'Worker Version ID: ver-123';
-      return 'deployed';
-    },
-    fetchBuild: async () => ({ commit: ++liveReads === 1 ? 'b'.repeat(40) : expected }),
-    isTreeClean: async () => [],
-    print: (line) => outputLines.push(line),
-  });
-  expect(calls.map((args) => args.slice(0, 2))).toEqual([
-    ['versions', 'upload'],
-    ['versions', 'deploy'],
-    ['triggers', 'deploy'],
-  ]);
-  expect(calls[1]).toContain('ver-123@100');
-  expect(outputLines.at(-1)).toBe('Published ver-123');
-  expect(liveReads).toBe(2);
-});
-
-test('deployment fails when the live domain serves a different commit', async () => {
-  const calls: string[][] = [];
-  await expect(
-    runDeployment({
-      dryRun: false,
-      commit: 'a'.repeat(40),
-      build: async () => {},
-      smoke: async () => {},
-      wrangler: async (args) => {
-        calls.push(args);
-        return args[1] === 'upload'
-          ? 'Version ID: ver-123\nPreview URL: https://ver-123.storybook.rezics.workers.dev'
-          : 'deployed';
+  test('deploys exactly the validated version to the catalogue with no route changes', async () => {
+    const { calls, events, options } = publication();
+    await runDeployment({
+      ...options,
+      validate: async () => {
+        events.push('validate');
       },
-      fetchBuild: async () => ({ commit: 'b'.repeat(40) }),
-      waitForLiveBuildRetry: async () => {},
-      isTreeClean: async () => [],
-      print: () => {},
-    }),
-  ).rejects.toThrow(/live build.*commit/i);
-  expect(calls.map((args) => args.slice(0, 2))).toEqual([
-    ['versions', 'upload'],
-    ['versions', 'deploy'],
-    ['triggers', 'deploy'],
-  ]);
-});
-
-test('version-only deployment preserves routing and verifies the active commit', async () => {
-  const calls: string[] = [];
-  const commit = 'a'.repeat(40);
-  let liveReads = 0;
-  await runDeployment({
-    dryRun: false,
-    keepRouting: true,
-    commit,
-    build: async () => {},
-    smoke: async () => {},
-    wrangler: async (args) => {
-      calls.push(args.slice(0, 2).join(' '));
-      return args[1] === 'upload' ? 'Worker Version ID: ver-123' : 'deployed';
-    },
-    fetchBuild: async () => ({ commit: ++liveReads === 1 ? 'b'.repeat(40) : commit }),
-    isTreeClean: async () => [],
-    print: () => {},
+    });
+    expect(events).toEqual([
+      'clean',
+      'fetch',
+      'validate',
+      'workers versions create',
+      'workers deployments create',
+      'fetch',
+    ]);
+    expect(calls).toEqual([
+      ['workers', 'versions', 'create', '../storybook-static', '--message', commit],
+      [
+        'workers',
+        'deployments',
+        'create',
+        '--worker',
+        'rezics-storybook',
+        '--strategy',
+        'percentage',
+        '--versions',
+        JSON.stringify([{ version_id: version, percentage: 100 }]),
+      ],
+    ]);
+    expect(storybook.worker.domains).toEqual(['storybook.rezics.com']);
+    expect(storybook.worker.previewUrls).toBe(false);
   });
-  expect(calls).toEqual(['versions upload', 'versions deploy']);
-  expect(liveReads).toBe(2);
+
+  test('a dry run validates only the built assets without reading the live domain', async () => {
+    const { calls, events, options } = publication();
+    await runDeployment({ ...options, dryRun: true, commit: undefined });
+    expect(events).toEqual(['build', 'workers versions create']);
+    expect(calls).toEqual([['workers', 'versions', 'create', '../storybook-static', '--dry-run']]);
+  });
+
+  test('a failed build or missing upload ID cannot advance production', async () => {
+    const { calls, options } = publication();
+    await expect(
+      runDeployment({
+        ...options,
+        build: async () => {
+          throw new Error('build failed');
+        },
+      }),
+    ).rejects.toThrow('build failed');
+    expect(calls).toEqual([]);
+    await expect(
+      runDeployment({
+        ...options,
+        cf: async (args) => {
+          calls.push(args);
+          return `Previous version: ${version}`;
+        },
+      }),
+    ).rejects.toThrow('Missing uploaded Worker version ID');
+    expect(calls).toHaveLength(1);
+  });
+
+  test('an unavailable primary domain permits upload but a stale live commit fails the release', async () => {
+    const { options, calls } = publication();
+    await expect(
+      runDeployment({
+        ...options,
+        fetchBuild: async () => {
+          if (!calls.length) throw new Error('unavailable');
+          return { commit: previous };
+        },
+      }),
+    ).rejects.toThrow(/live Storybook.*commit/i);
+    expect(calls).toHaveLength(2);
+  });
 });

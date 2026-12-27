@@ -307,7 +307,7 @@ export function candidateFixture(
 }
 
 /** Released selectedSynopsis answer for a Global slot: the statement must match its exact document operands. */
-function fakeSelectedSynopsis(subject: unknown, query: string | null): unknown {
+export function fakeSelectedSynopsis(subject: unknown, query: string | null): unknown {
   const current = subject as { context: string; release: string; statements: Record<string, FakeSnakRow[]> };
   let input: Record<string, unknown>;
   try {

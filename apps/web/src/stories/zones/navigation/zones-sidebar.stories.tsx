@@ -14,6 +14,7 @@ import {
 import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { linkKey } from '../../../shell/sidebar-model';
 import { zoneImageSrc, type ZonePageResponse, type ZonePublic } from '../../../zones/appearance';
 import { PageStory } from '../../page';
 import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
@@ -182,8 +183,10 @@ export const GuestSelection: Story = {
     await waitFor(() => {
       const links = sidebar.querySelectorAll<HTMLAnchorElement>('[data-shell-navigation-group="zones"] a');
       expect([...links].map((link) => link.getAttribute('href'))).toEqual([
-        `/${locale}/zones`,
-        ...featured.map(({ id }) => `/${locale}/zones/${id}`),
+        `/${locale}/zones/${zones.id}`,
+        `/${locale}/zones/${realms.id}`,
+        `/${locale}/books`,
+        `/${locale}/zones/${catalogue.id}`,
       ]);
     });
     for (const zone of featured) {
@@ -196,11 +199,9 @@ export const GuestSelection: Story = {
         await waitFor(() => expect(link.querySelector('img')).toHaveAttribute('src', avatar));
       }
     }
-    expect(sidebar.querySelector('[data-shell-navigation-group="realms"] a')).toHaveAttribute(
-      'href',
-      `/${locale}/realms/directory`,
-    );
-    expect(sidebar.querySelector('a[href$="/library/following"]')).toBeNull();
+    expect(sidebar.querySelector('[data-shell-navigation-group="realms"]')).toBeNull();
+    expect(sidebar.querySelector('a[href*="/library/following"]')).toBeNull();
+    expect(within(sidebar).queryByRole('link', { name: m.rw_zones_all() })).toBeNull();
   },
 };
 
@@ -213,11 +214,18 @@ export const FollowedDirectory: Story = {
     const locale = getLocale();
     const sidebar = await openSidebar(canvasElement);
     const rail = within(sidebar);
-    const match = await rail.findByRole('link', { name: pickZoneName(realms, locale).text });
+    const match = await within(
+      await waitFor(() => {
+        const group = sidebar.querySelector<HTMLElement>('[data-shell-navigation-group="zones"]');
+        if (!group) throw new Error('Waiting for Zone sources');
+        return group;
+      }),
+    ).findByRole('link', { name: pickZoneName(realms, locale).text });
     await expect(match).toHaveAttribute('href', `/${locale}/zones/${realms.id}`);
     const links = sidebar.querySelectorAll('[data-shell-navigation-group="zones"] a');
-    await expect(links[0]).toHaveAttribute('href', `/${locale}/library/following?kind=zone`);
-    await expect(links[1]).toBe(match);
+    await expect(links[0]).toBe(match);
+    await expect(links[1]).toHaveAttribute('href', `/${locale}/library/following?kind=zone`);
+    await expect(rail.queryByRole('link', { name: m.rw_home_books() })).toBeNull();
     await expect(rail.getByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
       'href',
       `/${locale}/library/following?kind=realm`,
@@ -238,15 +246,19 @@ export const FollowedDirectory: Story = {
   },
 };
 
-function preparePersonalSidebar() {
+const shortcuts = [linkKey('Evening reading', '/books')!, linkKey('Weekend projects', '/zones')!];
+
+function preparePersonalSidebar(firstStar = false) {
   const releaseSidebar = prepareSidebarFixture();
   const releasePreferences = prepareRoutedReadingFixture(
     sidebarAccount,
     readingFixture('default', {
       sidebar: {
-        sections: [{ id: 'subjects', visible: true, collapsed: false, limit: 6, items: [] }],
-        favorites: [`zone:${catalogue.id}`],
-        hidden: [],
+        sections: firstStar
+          ? [{ id: 'custom:weekend', title: 'Weekend', visible: true, collapsed: false, limit: 6, items: shortcuts }]
+          : [{ id: 'subjects', visible: true, collapsed: false, limit: 6, items: [] }],
+        favorites: firstStar ? [] : [`zone:${catalogue.id}`],
+        hidden: firstStar ? [`zone:${realms.id}`] : [],
         directories: {},
         feeds: [{ id: 'books', title: 'Book releases', sources: ['books'], events: ['releases'], pinned: true }],
       },
@@ -257,6 +269,55 @@ function preparePersonalSidebar() {
     releaseSidebar();
   };
 }
+
+const prepareFirstStar = () => preparePersonalSidebar(true);
+
+export const FirstStar: Story = {
+  name: 'Find the first star from Customize sidebar',
+  render: () => (
+    <PageStory visitor="Signed In" accountId={sidebarAccount} path={zonePath} prepareFixture={prepareFirstStar} />
+  ),
+  play: async ({ canvasElement }) => {
+    const rail = within(await openSidebar(canvasElement));
+    await userEvent.click(await rail.findByRole('button', { name: m.sidebar_customize() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() });
+    await expect(within(dialog).getByRole('checkbox', { name: m.sidebar_starred() })).toHaveAccessibleDescription(
+      m.sidebar_star_help(),
+    );
+  },
+};
+
+export const OrderStars: Story = {
+  name: 'Order stars without showing a hidden section',
+  render: FirstStar.render,
+  play: async ({ canvasElement }) => {
+    const sidebar = await openSidebar(canvasElement);
+    const rail = within(sidebar);
+    for (const name of ['Evening reading', 'Weekend projects']) {
+      const star = await rail.findByRole('button', { name: m.sidebar_star() + ' · ' + name });
+      star.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(star).toHaveAttribute('aria-pressed', 'true'));
+      await expect(star).toHaveFocus();
+    }
+    await expect(sidebar.querySelector('[data-shell-navigation-group="favorites"]')).toBeNull();
+    await userEvent.click(rail.getByRole('button', { name: m.sidebar_customize() }));
+    const panel = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() });
+    const stars = within(within(panel).getByRole('group', { name: m.sidebar_starred() }));
+    await userEvent.click(stars.getByRole('button', { name: m.sidebar_star_manage() }));
+    const second = stars.getByRole('group', { name: 'Weekend projects' });
+    within(second)
+      .getByRole('button', { name: m.editor_preferences_move_up() + ' · Weekend projects' })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(stars.getAllByRole('group')[0]).toBe(second);
+    await expect(second).toHaveFocus();
+    await expect(readingPageFixture()!.current().sidebar).toMatchObject({
+      favorites: shortcuts,
+      hidden: [`zone:${realms.id}`],
+    });
+  },
+};
 
 export const PersonalSections: Story = {
   name: 'Reset sections, keep a pinned feed and add a direct shortcut',
@@ -274,10 +335,10 @@ export const PersonalSections: Story = {
     };
     const panel = await customize();
     const stars = within(panel.getByRole('group', { name: m.sidebar_starred() }));
-    await userEvent.click(stars.getByRole('button', { name: new RegExp(m.sidebar_options()) }));
+    await userEvent.click(stars.getByRole('button', { name: m.sidebar_star_manage() }));
     await userEvent.click(
       within(stars.getByRole('group', { name: m.library_subject_unavailable() })).getByRole('button', {
-        name: m.library_remove(),
+        name: m.sidebar_unstar() + ' · ' + m.library_subject_unavailable(),
       }),
     );
     await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));
@@ -308,7 +369,10 @@ export const PersonalSections: Story = {
     const preferences = readingPageFixture()!;
     const saved = preferences.current().sidebar!;
     preferences.concurrent({
-      sidebar: { ...saved, feeds: saved.feeds!.map((feed) => ({ ...feed, title: 'Reading club' })) },
+      sidebar: {
+        ...saved,
+        feeds: saved.feeds!.map((feed) => (feed.id === 'books' ? { ...feed, title: 'Reading club' } : feed)),
+      },
     });
     await userEvent.click(draft.getByRole('button', { name: m.library_subject_save() }));
     await expect(await draft.findByRole('alert')).toHaveTextContent(m.sidebar_conflict());
@@ -318,5 +382,44 @@ export const PersonalSections: Story = {
       `/${getLocale()}/feeds/books`,
     );
     expect(rail.getByRole('link', { name: 'Browse this weekend' })).toBeVisible();
+  },
+};
+
+export const PinInSidebarDraft: Story = {
+  name: 'Pin feeds without losing the sidebar draft',
+  tags: ['!dev', 'interaction'],
+  render: PersonalSections.render,
+  play: async ({ canvasElement }) => {
+    const sidebar = within(await openSidebar(canvasElement));
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await sidebar.findByRole('button', { name: m.sidebar_customize() }));
+    const panel = within(await screen.findByRole('dialog', { name: m.sidebar_customize() }));
+    await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));
+    const pin = () => panel.getByRole('button', { name: m.feeds_pin() });
+    const view = canvasElement.ownerDocument.defaultView!;
+    const sheet = view.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const openMenu = async (name: string) => {
+      await userEvent.click(pin());
+      const item = await screen.findByRole(sheet ? 'button' : 'menuitem', { name });
+      await waitFor(() => expect(view.getComputedStyle(item).pointerEvents).not.toBe('none'));
+      return item;
+    };
+    const first = await openMenu(m.feeds_authors());
+    if (sheet) view.history.back();
+    else await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    await waitFor(() => expect(pin()).toHaveFocus());
+    for (const name of [m.feeds_authors(), m.feeds_game_updates(), m.feeds_studios()]) {
+      const item = await openMenu(name);
+      await userEvent.click(item);
+      await waitFor(() => expect(item).not.toBeInTheDocument());
+      const feed = await panel.findByRole('checkbox', { name });
+      await expect(feed).toBeChecked();
+      await waitFor(() => expect(name === m.feeds_studios() ? feed : pin()).toHaveFocus());
+    }
+    await expect(panel.queryByRole('button', { name: m.feeds_pin() })).toBeNull();
+    await userEvent.click(panel.getByRole('button', { name: m.action_cancel() }));
+    await expect(await sidebar.findByRole('link', { name: 'Book releases' })).toBeVisible();
+    await expect(sidebar.queryByRole('link', { name: m.feeds_authors() })).toBeNull();
   },
 };

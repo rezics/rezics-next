@@ -1,7 +1,7 @@
 # Definition publication construction bounds
 
-[Definitions](../README.md) owns release validity; [Filter](../../filter/README.md) owns admission meaning;
-[Semantic publication](../../../services/kernel/src/semantic/README.md#definition-publish) owns commands and stored
+[Definitions](../docs/authoring.md#compiler-layers) owns release validity; [Filter](../../filter/README.md) owns admission meaning;
+[Semantic publication](../../../services/kernel/src/semantic/docs/cost-definitions.md#definition-publish) owns commands and stored
 reads. Construction now uses linear uniqueness diagnostics and owned facet/declaration indexes in the actual
 validator, saved-filter validation, public Filter entry points and publication/read callers. The release schema,
 format, catalogue, canonical digest identity and pattern policy remain unchanged.
@@ -135,10 +135,6 @@ Delivered fresh processes returned exact body/ETag on GET 200, original-key repl
 mismatch 422, unpublished-cap 400 and revoked-authority 403. Replay and new-key each observed exactly one real
 same-pool existence point. Creation added one release/receipt/outbox/write-basis row; replay, reads and denials
 preserved their snapshots, while new-key added native receipt/outbox/write-basis bookkeeping without another release.
-The earlier scoped receipt printed an existing Commerce `stripe.ts` TS2379 diagnostic; repeated combined acceptance
-passed with the same counts and native compilation without that diagnostic. Current dev's complete Commerce caller
-supersedes the redundant candidate signal variant and is retained verbatim. These receipts do not claim a passing
-root typecheck, whole-kernel check or landing regeneration; the landing batch owns those checks.
 
 ## Original semantic capability binding
 
@@ -172,12 +168,6 @@ The historical receipt again confirms all three original modules, the same 4097-
 cold GET/ETag, replay/new-key, conflict and revoked-authority/no-effect behavior. These native results do not
 extend the retained pure construction receipts into an aggregate CPU, root or main-promotion claim.
 
-Inspected sources include full Definitions validation/schema/compile, Filter parsing/admission/display and pinned
-TypeBox uniqueItems/hash implementations; actual kernel read/publication/bootstrap and mounted routes; Search
-service/scope/facet callers and web search consumers. The two complete candidate reviews were read by exact path
-under the read-only main checkout's `.temp/goal/{search,semantic}/` because they were absent from this worktree.
-No external reference project or external research was required.
-
 ## Cost
 
 ### Definition construction and admission
@@ -190,7 +180,7 @@ No external reference project or external research was required.
 - Bound: expected O(N + E + L + F + R + Q + O), plus actual canonical/hash key sorting comparisons and compared
   bytes, schema work and unchanged pattern analysis. N/E/L are visited input nodes/edges/string bytes, F filters,
   R returnable-type references, Q qualifier references, O emitted one-level facet entries. Direct base expansion
-  is bounded by the current 18-facet cap; output enumeration is charged separately. Raw calls each pay their
+  is bounded by [the per-Type facet limit](portable.ts). Charge output enumeration separately. Raw calls each pay their
   own construction; explicit sessions and deeply immutable releases reuse it. New shape caps are 4096/256/4096;
   historical verification retains existing JSON/schema/byte bounds and the same linear algorithms.
 - Growth check: managed Definitions/Filter construction tests at 64/512/4096 independently and crossed, full
@@ -237,13 +227,14 @@ The final 64 errors do not bound all intermediate violations or full pointer str
 retains validated, frozen graphs in its current process Map; a successful same-pool existence point does not bound
 that Map's cumulative memory or establish policy-version identity.
 
-The output is not just B bytes: it includes selected facet Sets, the untyped union, qualifier/unit Sets, pattern
+Beyond the B input bytes, account for selected facet Sets, the untyped union, qualifier/unit Sets, pattern
 sources/proofs, saved-filter normalized nodes and diagnostics. Count actual insertions and emitted entries. If Eb
-is the submitted base-reference count, direct base expansion visits at most 18 Eb facets; each type's own list
-contributes at most 18 more. The frozen historical construction source retains its 16-facet validator and exact
-snapshot bytes. Historical bases and mappings remain bounded by B, without the new-publication
-shape caps. Unknown base IRIs do not recurse. Qualifier/unit indexing follows declaration entries; typed leaf
-admission probes selected type Sets and qualifier membership without rebuilding their unions. LinkML induction
+is the submitted base-reference count and C is `RELEASE_LIMITS.facetsPerType`, direct base expansion visits at
+most C × Eb facets. Each type's own list contributes at most C more. The frozen historical construction
+source retains its 16-facet validator and exact snapshot bytes. Historical bases and mappings remain
+bounded by B, without the new-publication shape caps. Unknown base IRIs do not recurse.
+Qualifier/unit indexing follows declaration entries. Typed leaf admission probes selected type Sets
+and qualifier membership without rebuilding their unions. LinkML induction
 is a producer-time compiler operation, not part of HTTP publication. Effective Type list hints are already emitted
 inert metadata and add at most four references per hinted Type; they confer no resource or publication proof.
 

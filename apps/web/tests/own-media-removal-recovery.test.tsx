@@ -227,11 +227,68 @@ test('inspection identifies the file and Cancel returns focus without sending a 
     expect(panel.querySelector('a[href="/media/A/original"]')).not.toBeNull();
     await h.click(h.button('Remove this media'));
     expect(document.activeElement).toBe(h.button('Cancel'));
+    expect(h.button('Check image')).toBeUndefined();
     await h.click(h.button('Cancel'));
     expect(document.activeElement).toBe(h.button('Remove this media'));
     await h.select(1);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(panel.isConnected).toBe(false);
+    expect(h.calls).toHaveLength(0);
+  } finally {
+    await h.close();
+  }
+});
+
+test('a processing Knowledge image can lose editor retry advice independently of the file removal review', async () => {
+  const h = await mount();
+  try {
+    const { m } = await import('../src/paraglide/messages.js');
+    const file = h.props.page.entries[0]!;
+    file.purpose = 'knowledge-image';
+    file.state = 'uploaded';
+    file.actions.read = null;
+    file.actions.resume = { operationId: 'media.read_reservation', mode: 'processing', requiresOriginalFile: true };
+    await h.render();
+    await h.select(0);
+    expect(h.host.textContent).toContain(m.editor_retry_upload());
+    await h.click(h.button(m.own_media_remove()));
+    file.actions.resume = null;
+    await h.render();
+    expect(h.host.textContent).not.toContain(m.editor_retry_upload());
+    expect(h.host.textContent).toContain(m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() }));
+    const confirm = h.button(m.own_media_confirm_remove());
+    const description = document.getElementById(confirm.getAttribute('aria-describedby')!)!;
+    expect(description.textContent).toContain(m.own_media_knowledge_remove());
+    expect(document.activeElement).toBe(h.button(m.own_media_cancel()));
+    expect(h.calls).toHaveLength(0);
+  } finally {
+    await h.close();
+  }
+});
+
+test('replacing a preview destination drops the previous image without loading its replacement', async () => {
+  const h = await mount();
+  try {
+    const actions = h.props.page.entries[1]!.actions;
+    actions.read!.variants = ['original', 'webp-960', 'webp-320'];
+    await h.select(1);
+    await h.click(h.button('Remove this media'));
+    await h.click(h.button('Check image'));
+    expect(h.host.querySelector('img')?.getAttribute('src')).toBe('/media/B/webp-320');
+
+    actions.read!.variants = ['webp-960'];
+    await h.render();
+    expect(h.host.querySelector('img')).toBeNull();
+    expect(document.activeElement).toBe(h.button('Cancel'));
+    await h.click(h.button('Check image'));
+    expect(h.host.querySelector('img')?.getAttribute('src')).toBe('/media/B/webp-960');
+
+    actions.read = null;
+    await h.render();
+    expect(h.host.querySelector('img, a[href^="/media/"]')).toBeNull();
+    expect(h.button('Check image')).toBeUndefined();
+    expect(h.button('Confirm removal').disabled).toBe(false);
+    await h.click(h.button('Cancel'));
     expect(h.calls).toHaveLength(0);
   } finally {
     await h.close();

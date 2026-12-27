@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { t } from 'elysia';
 import { Value } from 'typebox/value';
 import { CommandCommitUncertainError } from '../../src/command/command.ts';
+import { PlatformClosedError } from '../../src/access/contract/errors.ts';
 import { RealmLastOwnerError } from '../../src/access/realm-ownership.ts';
 import { ResourceAccessWriteDeniedError } from '../../src/access/resource-denials.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
@@ -29,6 +30,23 @@ test('authentication compatibility entries share one constructor and preserve HT
       expect(response.headers.get('www-authenticate')).toBe(challenge);
       expect(await response.json()).toMatchObject({ code, status, request_id: 'authentication' });
     }
+  }
+});
+
+test('platform closures use the mounted read effect and cannot borrow another 403 title or code', async () => {
+  const schema = problemSchema('forbidden', 'platform_closed');
+  for (const [method, readOnly, effect] of [
+    ['GET', true, 'not_applicable'],
+    ['POST', true, 'not_applicable'],
+    ['POST', false, 'not_applied'],
+  ] as const) {
+    const response = problemResponse(new PlatformClosedError(), { method, readOnly, id: 'gate' });
+    const problem = await response.json();
+    expect(response.status).toBe(403);
+    expect(problem).toMatchObject({ code: 'platform_closed', request_id: 'gate', effect_status: effect });
+    expect(Value.Check(schema, problem)).toBe(true);
+    expect(Value.Check(schema, { ...problem, code: 'forbidden' })).toBe(false);
+    expect(Value.Check(schema, { ...problem, title: 'Forbidden' })).toBe(false);
   }
 });
 
@@ -83,7 +101,7 @@ test('last-owner mapping cannot acquire evidence or a read effect status from pr
       effectStatus: 'not_applicable',
       errors: [{ pointer: '/owner', code: 'required' }],
     }),
-    { method: 'GET', action: 'realm:read', id: 'fixed' },
+    { method: 'GET', id: 'fixed' },
   );
   expect(await response.json()).toEqual({
     type: 'https://rezics.com/problems/realm_last_owner',

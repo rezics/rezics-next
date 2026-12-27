@@ -12,9 +12,9 @@ inverseProperties:
 libraryProfiles:
   visual-novel.reading:
     states:
-      planned: 'Planeado'
-      in_progress: 'En curso'
-      completed: 'Completado'
+      planned: 'Quiero leer'
+      in_progress: 'Estoy leyendo'
+      completed: 'Leído'
       paused: 'En pausa'
       dropped: 'Abandonado'
     units:

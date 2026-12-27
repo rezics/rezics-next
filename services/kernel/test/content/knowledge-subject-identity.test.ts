@@ -13,7 +13,7 @@ import {
   identityJobPartition,
   type IdentityIntent,
   type IdentityMapping,
-} from '../../src/semantic/identity-epoch-contract.ts';
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { identityEpochWorkflowId } from '../../src/semantic/core/identity-epoch-sequence.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../../src/semantic/events.ts';
@@ -175,7 +175,8 @@ test('private Knowledge attachments stay on their originals through published me
         const job = await identityEpochStore().prepareAdmission(
           pool,
           {
-            basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+            principal: { kind: 'account' as const, id: actor.accountId },
+            basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
             authorizationFor: () =>
               accessCommandAuthorization(
                 system.access,

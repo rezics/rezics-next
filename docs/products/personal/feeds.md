@@ -1,0 +1,113 @@
+---
+title: "Feeds"
+description: "Organize the sidebar, choose what appears on Home and save feeds for different interests."
+---
+
+A feed keeps a selection you can return to. You can use the same selection in two places.
+For instance, keep your favorite authors in the sidebar and read their new releases on Home.
+The next author you follow appears in both.
+
+## Choose your sources
+
+Open **Feeds** and choose **Authors**. **Sources** lists the authors in that feed.
+**Activity** shows their releases. Pin it to the sidebar. You can open the title to read,
+or expand it and go straight to an author.
+
+In **Customize sidebar**, move Authors above Realms or set how many names to show.
+Hiding a group keeps your follows. **All Realms** in the Realms group opens the complete
+list of Realms you follow.
+
+Before signing in, the Zones group offers a selection from the site, including the Zone
+directory, Realm directory and Books. After signing in, **Followed Zones** shows your own list.
+Open a [Zone](../knowledge/zones.md) to read its pages. **All Zones** opens your follows.
+Choose **Browse** there to look for more.
+
+## Choose a Home feed
+
+Before signing in, use **Discover** to read introductions. If there are no recommendations,
+choose **Book catalogue** to look up a title or ISBN. A book can appear there even when it
+has no introduction on Home.
+
+**For You** combines discoveries with recent activity from sources you follow. **Following**
+shows updates from your follows. For older activity, visit the source directly. Following
+keeps up to 30 days or 2,000 activity references per reader, whichever limit comes first.
+
+Choose **All tabs** to see the full names of your Home tabs and open a feed. A number
+distinguishes feeds with the same name. **Edit Home tabs** lets you add, hide and reorder
+feeds. The first tab opens on a new visit.
+
+## Keep your place
+
+When **Show new items** appears, the article stays where it is. Keep reading, dismiss the
+notice or choose it to open the new items. After opening them or refreshing the feed, choose
+**Back to my place** to return to that article. Choose it again to step back another visit.
+**Dismiss this place** skips one saved position.
+
+The browser tab remembers positions for up to eight recent selections, with up to eight
+earlier places per selection. Reloading the same tab can restore your place. If the browser
+runs low on storage, it drops older places first. A saved position contains no article text.
+REZICS checks access again when you return. If the item is gone, you can keep reading the
+current feed.
+
+## Tune what you see
+
+Open **Tune feed** or choose **Why this item?** from a card's menu. For example, put a series
+name in **Less of** and add “interview” to **Exceptions** to keep its interviews at normal
+priority. **Less until midnight** gives you a temporary break. **Never show** hides matches.
+Under **Filters, limits and scoring**, set a maximum share to limit how often a topic appears.
+The limit applies across pages, even when that leaves fewer results.
+Choose **Review rules** beside the hidden count to inspect the current feed, including any
+rules you’re trying for this session.
+
+Describe a preference and choose **Use keywords**, or ask your own AI. Inspect the preview.
+Choose **Try for this session** for a reversible change or **Save** to keep the rules with
+your account. **Save as new feed** creates a separate tab. Each feed can learn independently,
+share learning with other participating feeds or keep learning off.
+
+For an interest you want to keep separate, open **For You**, choose **Tune feed** and
+**Save as new feed**. Name it “Animation” and put “anime” in **Only here**. Other Home
+recommendations will skip matches. Following and Search keep their own selections.
+
+If a soundtrack matches words reserved for both Animation and Music, every Home
+recommendation tab skips it. Select the warning by **Save** to see examples from the
+current batch. Remove the matching phrase here or choose **Edit feed** to change the
+other tab. **Cancel** discards your changes. [How reservations overlap](../../feeds.md#keep-an-interest-separate)
+
+## Keep a separate reading feed
+
+Try **Book updates** in **Feeds**. **Sources** shows which works supply the updates.
+Each publication can contribute one recent chapter. **Newest** sorts each batch or page
+separately, so a recent chapter can appear after an older release.
+
+To include a particular group of authors, duplicate the preset. Keep Books on **Following**.
+Add Authors under **Sources**, choose **Collection** next to Authors and select your collection.
+Check the two sources before saving. Edit your [follows](../community/follows.md) to change
+the underlying relationships.
+
+## Return to a live list
+
+Choose **Save as feed** on [Search](../knowledge/search.md) results. Give the search
+a name and choose where to put it. Opening it again runs the saved search on current data.
+
+Inside a Zone, **Save list as feed** keeps the particular list and tab you selected.
+When the owner changes that list, you see the updated selection. If you lose access,
+you can still rename or remove the shortcut.
+
+## Try a topic in Books
+
+If **All books** opens while tags and genres are still loading, you can already choose a book.
+Use **Try again** below the sample to check for topics. Once more topics are available,
+**Shuffle topics** changes the suggestions and keeps pinned shelves in place.
+
+On the built-in Books **Discover** page, enter `music, architecture` under **What would you
+like to read?** and choose **Show books**. Each topic gets its own results. Change one while
+keeping the other in place. **Show other books** changes the selection. **See all** opens
+the full list. The title and ISBN search remains available in the header.
+
+Trying a topic lasts for this visit. Choose **Save as feed** to keep the exact search and
+its language. When you save a topic from a Zone list, the suggested name starts with the list
+title. You can change the name without changing the list.
+
+You can pin up to two selections on **Discover**. With two pins, try one
+additional topic at a time. Removing a Books pin leaves the saved feed and its sidebar and Home
+choices alone. Open **Catalogue** for the directory of works, series and editions.

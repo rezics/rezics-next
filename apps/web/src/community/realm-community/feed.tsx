@@ -1,5 +1,7 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { TextContentPreview } from '../../features/feed/content-preview';
 import { FeedActionBar } from '../../features/feed/action-bar';
 import { ThreadCardMenu, ThreadCardSave } from '../../features/feed/thread-card-menu';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
@@ -36,7 +38,7 @@ export function realmDiscussionRow({
   boardHref: string;
   publicBoard: boolean;
   origin: RealmDiscussionOrigin;
-  context?: FeedItemPresentation['context'];
+  context?: ReactNode;
   pinControl?: ReactNode;
   verification?: VerificationConfig;
 }) {
@@ -45,6 +47,7 @@ export function realmDiscussionRow({
   const compact = context === undefined;
   const shareAllowed = origin.publicRealm && publicBoard && thread.engagement?.actions.share === 'available';
   const canonicalHref = shareAllowed ? threadLocation(locale, thread) : undefined;
+  const waitingForReader = origin.signedIn && !origin.reader;
   const card = { threadId: thread.id, title, href, origin, reader: origin.reader };
   const guardLink = (event: MouseEvent<HTMLLIElement>) => {
     if (event.target instanceof Element && event.target.closest('a') && !origin.isCurrent()) event.preventDefault();
@@ -61,7 +64,14 @@ export function realmDiscussionRow({
     onContextMenuCapture: guardLink,
     railPlacement: 'below',
     preview:
-      !compact && thread.preview ? <p className="line-clamp-3 text-muted-foreground">{thread.preview}</p> : undefined,
+      !compact && (thread.preview || thread.continuation) ? (
+        <TextContentPreview
+          key={thread.sourceRevisionId}
+          text={thread.preview ?? ''}
+          locale={locale}
+          revision={thread.continuation}
+        />
+      ) : undefined,
     actions: (
       <FeedActionBar
         locale={locale}
@@ -71,6 +81,7 @@ export function realmDiscussionRow({
         origin={origin}
         layout="engagement"
         allowGuestOverflow
+        overflowPending={waitingForReader}
         overflow={
           <>
             {pinControl}
@@ -86,7 +97,7 @@ export function realmDiscussionRow({
         reply={{ href: threadCommentsHref(href), public: true }}
         replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
       >
-        <ThreadCardSave {...card} />
+        {!waitingForReader && <ThreadCardSave {...card} />}
       </FeedActionBar>
     ),
   } satisfies FeedItemPresentation & { 'data-thread-id': string };
@@ -145,13 +156,11 @@ export function RealmDiscussionFeed({
   const empty = !rows.length && !partial && !unavailable && origin.publicRealm;
   const home = realmViewHref(path, 'home');
   const navigation = useDiscoveryNavigation(JSON.stringify([realm.id, origin.reader]), sourceOrigin.isCurrent);
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const heading = m.realm_board_recent();
   const unavailableMessage = m.realm_board_recent_unavailable();
 
   function itemPresentation(thread: RealmBoardRecentThread) {
     const boardHref = home;
-    const date = thread.createdAt && Date.parse(thread.createdAt);
     const pinRow = pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
     const pinStatus = pins.rowStatuses[thread.id];
     return realmDiscussionRow({
@@ -178,9 +187,7 @@ export function RealmDiscussionFeed({
       context: (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <BoardPinBadge pinned={thread.pinned === true} />
-          {typeof date === 'number' && Number.isFinite(date) ? (
-            <time dateTime={thread.createdAt}>{dates.format(date)}</time>
-          ) : null}
+          {thread.createdAt ? <ActivityTime value={thread.createdAt} locale={locale} inspect /> : null}
         </div>
       ),
     });

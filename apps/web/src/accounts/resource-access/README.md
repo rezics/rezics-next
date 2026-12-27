@@ -20,42 +20,38 @@ mounted and keep an inline fallback for other hosts. Keep the private filter thr
 the same authority, including empty and one-row responses. Leave it out of site searches, history and URLs.
 Keep one action trigger per grant even for identical recipients. The phone action sheet identifies the selected
 recipient and permission. A grant editor stays in view after sheet dismissal and Cancel restores its own trigger. The Global Context
-needs no identifier beside its name. Keep the full reference in details and confirmation. Show management controls only for
+needs no identifier beside its name. Keep the full reference in details, including at confirmation. Show management controls only for
 a manageable row with a ready guard. A foreground read locks changes while retaining the last admitted rows.
 Loss of admission removes them. Changing the source or losing permission retires its editor and confirmation.
-Grant review leads with the recipient, resource and acting authority. Keep supplied handles and exact IDs
-beside the names so similar labels can be checked without leaving review. Compare only an edited grant with
+Grant review leads with the recipient, resource and acting authority. Show supplied handles beside names. Offer exact references in one disclosure within the review. Compare only an edited grant with
 its proposal. A new grant shows the addition alone because the recipient may already have other grants.
 When editing a direct grant with multiple permissions, preserve the full selection for date changes.
 Selecting one replacement permission replaces the set. Review shows both sides.
 Revocation shows the exact recipient, resource, acting authority, grant and validity before confirmation.
 The page cannot determine the last owner from a window of grants.
 
-The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md#who-manages-what)
-records SMF's independent moderation checks and XenForo's separate staff powers. Apply the same distinction to
-roster access, membership commands and grant review. The [2026-12-12 phone review](../../../../../ref/web/reference-structure.md#observed-pages)
-found stacked navigation pushing work off screen. Keep the return beside the scope and the filter beside
-the results. The [Community journey](../../stories/account/account-access/resource-access.stories.tsx)
-exercises a read-only group, delayed refresh, owner revocation cancellation and draft-protected return.
+Check roster access, membership commands and grant review independently. Keep the return
+beside the scope and the filter beside the results so navigation leaves room for the task on a phone.
+The [Community journey](../../stories/account/account-access/resource-access.stories.tsx) exercises
+a read-only group, delayed refresh, owner revocation cancellation and draft-protected return.
 
 ## Recognizable and exact identity
 
-Resource identity, acting-as presentation and owner-transfer labels lead with recognizable labels supplied by the
-current DTO. Show a known resource kind, or an honest generic resource when no title is supplied, and retain visible
-organization/Realm role meaning. Missing labels stay unavailable. Show the resource ID with its label and a
-subject ID for an unnamed or deleted recipient.
-Keep route, type and all IDs in technical details. The acting account and any delegating principal describe
-the current authority. The grant records supply no historical grantor. Exact transfer operands remain
-inspectable before confirmation.
+Each admitted Collection window shares one optional [Library choice read](../../library/collection-choice.ts)
+for its acting account, exact resource and locale. The [mounted view](collection-title.tsx) bounds it to ten
+seconds independently of grant admission. Discard the label on replacement or loss of that window or session.
+Account identities and return addresses cannot name a Collection. A missing or mismatched title leaves the
+short reference, the exact return and the existing reload action. The choice never authorizes a command.
 
-This presentation covers `identityName`, `subjectTitle`, `SubjectName`, the ready resource/acting-as area and
-`owner-transfer.tsx`, with consistent stories and regressions. It consumes only the existing 20-grant/22-identity
-DTO, adds no identity lookup or I/O and preserves the explicit transfer lookup. Adapters, native/API authorization,
-session/credentials, mutations and uncertain retry retain their existing contracts.
+Keep the title, short reference and any disclosed curator together through the scope, phone sheet, editor
+and review. This distinguishes same-name Collections even when both have the same recipient and permission.
+Keep the full title in the heading and in review details when shortened. Show the selected grant's state
+and permission through revocation. Cancel returns to its own trigger.
 
-The [quality findings](../../../../../docs/research/quality-round3-backlog.md#resource-access-separate-recognizable-roles-from-exact-machine-identity)
-are supporting source/visual evidence with the report's capture limits; they do not establish this journey's native,
-browser or visual acceptance.
+The [identity view](identity.tsx) uses the grant page's supplied identities for the actor, any delegating
+principal and recipients. Keep organization and Realm roles visible. Give a generic resource, deleted or
+unnamed recipient, or ambiguous handleless account a distinct short reference. A click copies the complete
+value. Keep route, type and all IDs in technical details. Grant records supply no historical grantor.
 
 Revocation and owner transfer use the [account confirmation dialog](../confirmation-dialog.tsx).
 Each view supplies the current grant and actor facts, and keeps the callback that validates and submits its exact
@@ -72,7 +68,7 @@ The mounted route keeps unresolved controllers under its QueryClient, resource a
 Return reattaches the original IO and reloads current disclosure without sending a command. Route IO captures
 the original CSRF header and checks the existing session observer before dispatch; caller replacement hides the
 old loader observations and starts a current read. Settled controllers are released. This implements the
-[Accounts decision](../../../../../docs/accounts.md#4-clients-consent-requests-and-permission) with the existing
+[Accounts decision](../../../../../docs/accounts/access.md#recover-an-uncertain-grant) with the existing
 controller, session observer, CSRF check and native replay, without a new transport or persisted command format.
 
 Decision: permission search filters only the current native response, keeps the selected choice visible, and shows
@@ -109,13 +105,12 @@ Decision: current-page admission refresh preserves one in-memory grant or transf
 caller and source grant. Preserve text and selections through loading, preparation and unavailable reads; require
 fresh recipient lookup and review after remount. A definitive denial, changed caller/resource, replaced source grant,
 confirmed submission or deliberate editor/window replacement retires the draft. Hidden drafts still protect departure.
-A pending write is separately retained by the command owner: its inspectable original operands and key sit beside
-Retry, and a current read never rewrites them. A successful native grant response must acknowledge the submitted
+The command owner retains pending writes separately. Show the original short references by Retry, with the
+exact command and request key in technical details. A current read never relabels or rewrites them. A successful native grant response must acknowledge the submitted
 resource, subject, interval and role/actions; an empty or unrelated 2xx body remains uncertain.
 
-When a supplied identity identifies the resource itself, its recognizable label leads the resource and transfer
-review. Exact references remain inspectable without new identity requests. Transfer confirmation includes the acting
-account and any delegating principal along with both owners and the source interval.
+Transfer confirmation includes the acting account and any delegating principal along with both owners
+and the source interval. Exact references remain inspectable before confirmation.
 
 Decision: an unavailable or denied page recovers through its Retry grant page control; the current-page reload appears
 only over a shown page. A restored draft has no verified recipient, so Review refuses with the invalid-form copy until

@@ -1,12 +1,12 @@
+import { namedKinds } from './kind-choice';
 import { useId } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { DiscoveryKinds } from './discovery';
-import { localizedLabel } from './results';
 import { discoverySearchHref, type SearchLoaderDeps } from './search-params';
 
 const shortcuts = ['schema:Book', 'account', 'schema:Person'];
@@ -31,20 +31,18 @@ export function ResultKindNavigation({
   const router = useRouter({ warn: false });
   const selected = state.kinds ?? [];
   const messageLocale = { locale: locale as never };
-  const choices = new Map((kinds?.values ?? []).map(({ id, labels }) => [id, localizedLabel(labels, locale)]));
+  const choices = namedKinds(kinds, selected, locale);
+  if (!choices.size) return null;
   // Keep the exact address. The applied filter details expose missing directory identities.
   const number = new Intl.NumberFormat(locale);
   for (const [index, id] of [...new Set([...selected, ...choices.keys()])].entries()) {
-    const text = choices.get(id)?.text.trim();
-    if (!text || (text === id && id.includes(':')))
-      choices.set(id, {
-        text: `${m.search_constraint_identity_kind_unavailable({}, messageLocale)} · ${number.format(index + 1)}`,
-      });
+    const choice = choices.get(id)!;
+    choice.text = choice.unnamed ? choice.text + ' · ' + number.format(index + 1) : choice.name;
   }
-  if (!choices.size) return null;
 
   // A subject type includes its subtypes. A matching result-kind shortcut narrows it to the exact type.
-  const subtypeChoice = state.type && choices.size === 1 && choices.get(state.type)?.lang === locale;
+  const subtypeChoice =
+    state.type && choices.size === 1 && !choices.get(state.type)?.unnamed && choices.get(state.type)?.lang === locale;
   const ids = [...new Set([...shortcuts.filter((id) => choices.has(id)), ...choices.keys()])];
   // Reserve space for exact selections without moving links already in the first group.
   const direct = [...new Set([...selected, ...ids])].slice(0, 3);
@@ -127,14 +125,7 @@ export function ResultKindNavigation({
       )}
       {renderLinks([undefined, ...ids.filter((id) => direct.includes(id))])}
       {other.length > 0 && (
-        <NativeDisclosure
-          label={
-            <span className="inline-flex max-w-full items-center gap-1">
-              {m.rw_search_other_types({}, messageLocale)}
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/disclosure:rotate-180" />
-            </span>
-          }
-        >
+        <NativeDisclosure label={m.rw_search_other_types({}, messageLocale)}>
           {renderLinks(other)}
         </NativeDisclosure>
       )}

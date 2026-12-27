@@ -48,10 +48,9 @@ export { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED };
 export { SEMANTIC_ERASURE_PROGRESS };
 const subjectCreated = 'com.rezics.subject.created.v1';
 const platform = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-semantic-erasure',
-  requestedBy: null,
-};
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-semantic-erasure', requestedBy: null },
+} as const;
 const allowedStores = new Set<string>([
   ...SEMANTIC_ERASURE_STORES,
   ...SEMANTIC_RECEIVING_ERASURE_STORES,
@@ -135,7 +134,7 @@ async function prepareOriginal(
   transactionId: string,
   continuation: 'event' | 'workflow',
 ): Promise<SemanticErasureStep> {
-  const result = await runCommand<SemanticErasureStep>(pool, { partition, basis: platform }, async (tx) => {
+  const result = await runCommand<SemanticErasureStep>(pool, { partition, ...platform }, async (tx) => {
     const {
       rows: [expanded],
     } = await tx.query<{ roles: number; bytes: number }>(
@@ -214,7 +213,7 @@ export async function readSemanticErasure(pool: Pool, accountId: string): Promis
 /** Close the actual account-home participant fence before any local paging or effect inbox discovery. */
 export async function beginSemanticErasure(pool: Pool, accountId: string): Promise<void> {
   const { route, partition } = home(accountId);
-  await runCommand(pool, { partition, basis: platform }, async (tx) => {
+  await runCommand(pool, { partition, ...platform }, async (tx) => {
     const obligation = await tx.query(
       'SELECT at::text,version FROM access.erasure WHERE route=$1 AND account_id=$2 FOR SHARE',
       [route, accountId],
@@ -696,7 +695,7 @@ export async function refreshSemanticErasureSourceRecord(
   );
   if (!locator) return;
   const retain = await retainProjection(pool, partition, locator);
-  await runIdentityTerminalCommand(pool, { partition, basis: platform }, async (tx) => {
+  await runIdentityTerminalCommand(pool, { partition, ...platform }, async (tx) => {
     const seal = await tx.query(
       'SELECT 1 FROM semantic.erasure_source_seal WHERE partition_no=$1 AND account_id=$2 FOR SHARE',
       [partition, accountId],
@@ -766,7 +765,7 @@ export async function stepSemanticErasure(
   if (progress.state === 'pending-shared-custody') return { changed: false, localComplete: true, rawKeys: 0, bytes: 0 };
   const partition = progress.partition;
   if (partition === 0) {
-    const removed = await runCommand(pool, { partition: home(accountId).partition, basis: platform }, async (tx) => {
+    const removed = await runCommand(pool, { partition: home(accountId).partition, ...platform }, async (tx) => {
       const count = await eraseBookCardPublicationPage(tx, accountId);
       if (!count) return noEffect(0);
       return { value: count, events: continuation === 'workflow' ? event(accountId) : wake(accountId) };
@@ -788,7 +787,7 @@ export async function stepSemanticErasure(
   // Local discovery can outrun the source relay. Commit this exact child's late obligation before its payload.
   if (probe) await recordLocatorObligations(pool, partition, accountId, [probe]);
   const retain = await retainProjection(pool, partition, probe);
-  const result = await runIdentityTerminalCommand(pool, { partition, basis: platform }, async (tx) => {
+  const result = await runIdentityTerminalCommand(pool, { partition, ...platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     await tx.query('SET LOCAL enable_sort=off');
@@ -914,7 +913,7 @@ async function advanceLocalProgress(
   sealed?: SemanticErasureProgress,
 ) {
   const { route, partition: accountHome } = home(accountId);
-  const advanced = await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
+  const advanced = await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     const current = await tx.query(
@@ -966,7 +965,7 @@ async function sealEmptyHome(
   applied: boolean,
 ) {
   // Every examined empty home closes actual late-role admission before the account cursor moves.
-  const sealed = await runCommand<boolean | null>(pool, { partition, basis: platform }, async (tx) => {
+  const sealed = await runCommand<boolean | null>(pool, { partition, ...platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     const pending = await tx.query(
       `SELECT 1 WHERE EXISTS (SELECT FROM semantic.erasure_original WHERE partition_no=$1 AND account_id=$2)
@@ -1080,7 +1079,7 @@ async function recordLocatorObligations(
   const locator = locators[0]!;
   const { route, partition: accountHome } = home(accountId);
   return (
-    await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
+    await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan=off');
       await tx.query('SET LOCAL enable_bitmapscan=off');
       await tx.query(`INSERT INTO semantic.erasure_fence(route,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [
@@ -1188,7 +1187,7 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
     await recordLocatorObligations(pool, partition, accountId, [probe]);
   const retain = await retainProjection(pool, partition, probe);
   const minimized = (
-    await runIdentityTerminalCommand(pool, { partition, basis: platform }, async (tx) => {
+    await runIdentityTerminalCommand(pool, { partition, ...platform }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan=off');
       await tx.query('SET LOCAL enable_bitmapscan=off');
       await tx.query('SET LOCAL enable_sort=off');
@@ -1281,7 +1280,7 @@ async function settleLocatorObligation(
   resumeLocal = false,
 ) {
   const { route, partition: accountHome } = home(accountId);
-  await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
+  await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     await tx.query(
@@ -1298,7 +1297,7 @@ async function settleLocatorObligation(
       locator: lateKey(partition, locator),
     },
   );
-  await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
+  await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     await tx.query(
@@ -1400,7 +1399,7 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
         if (!late) admitted = sameAccount;
         else if (await settleLateLocator(pool, partition, first.account_id, first)) admitted = [first];
       }
-      await runCommand(pool, { partition, basis: platform }, async (tx) => {
+      await runCommand(pool, { partition, ...platform }, async (tx) => {
         const locked = await tx.query(
           `SELECT after_store,after_key::text,after_account::text,after_role,complete
           FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2 FOR UPDATE`,

@@ -399,7 +399,7 @@ beforeAll(async () => {
     removeMembershipFollow,
   }).register(workContext);
   await communityWorkModule.register(workContext);
-  registerEffects(effects);
+  registerEffects(effects, db.pool);
   await DBOS.launch();
   await startWorker();
   kernel = createKernel({

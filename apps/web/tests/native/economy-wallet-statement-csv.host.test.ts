@@ -187,7 +187,7 @@ nativeTest(
       const statement = page.getByRole('region', { name: `${assetId} statement`, exact: true });
       await statement.getByRole('link', { name: 'Next page', exact: true }).click();
       await page.waitForURL((address) => address.searchParams.get('before') === firstPage.next);
-      await expectPage(statement.getByText(rawOperationId, { exact: true })).toBeVisible();
+      await expectPage(statement.getByText('-90,071,992,547,409.93', { exact: true })).toBeVisible();
       const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
       expect(download.suggestedFilename()).toBe('wallet-statement.csv');
       expect(await text(await download.createReadStream())).toBe(
@@ -202,7 +202,7 @@ nativeTest(
       let extraDownloads = 0;
       page.on('download', () => extraDownloads++);
       await statement.getByRole('link', { name: 'First page', exact: true }).click();
-      await expectPage(statement.getByText(firstPage.entries[0]!.operationId, { exact: true })).toBeVisible();
+      await expectPage(statement.getByText('+0.01', { exact: true }).first()).toBeVisible();
       value(await ledger.issue({ ...wallet, operationId: 'statement-row-15', amount: '1' }));
       await downloadButton.click();
       await expectPage(statement.getByRole('status')).toHaveText(

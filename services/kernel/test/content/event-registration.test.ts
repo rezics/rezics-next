@@ -254,7 +254,7 @@ const entries = Object.entries(fixtures);
 let nextPartition = 1400;
 const consumer = 'content_registration';
 const append = (partition: number, events: CommandEvent[]) =>
-  runCommand(pool, { partition }, async () => ({ value: null, events }));
+  runCommand(pool, { maintenance: true, partition }, async () => ({ value: null, events }));
 
 async function insertOutboxEvent(partition: number, event: CommandEvent): Promise<void> {
   const result = await admin.query(
@@ -328,7 +328,10 @@ test('reaction event types retain the closed kinds and nullable transitions', ()
 
 test('native registerEffects accepts every closed content event', () => {
   expect(() =>
-    registerEffects(entries.map(([type], index) => ({ name: `content_${index}`, types: [type], run: async () => {} }))),
+    registerEffects(
+      entries.map(([type], index) => ({ name: `content_${index}`, types: [type], run: async () => {} })),
+      pool,
+    ),
   ).not.toThrow();
 });
 
@@ -343,7 +346,7 @@ test('the ESM catalogue shares the module schema values', async () => {
 
 const unknownTypes = ['com.rezics.content.unknown.v1', 'content.thread.created.v1', 'toString'];
 test.each(unknownTypes)('native registerEffects still refuses %s', (type) => {
-  expect(() => registerEffects([{ name: 'unknown', types: [type], run: async () => {} }])).toThrow(RangeError);
+  expect(() => registerEffects([{ name: 'unknown', types: [type], run: async () => {} }], pool)).toThrow(RangeError);
 });
 
 const poisons: { event: CommandEvent; reason: 'unknown_type' | 'invalid_data' }[] = [

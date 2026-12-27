@@ -185,9 +185,10 @@ test('lifting a thread or post takedown makes it readable again with its data in
       runCommand(
         f.pool,
         {
+          maintenance: true,
+          principal: { kind: 'account', id: actor.accountId },
           partition: partitionOf(routeOf(id)!),
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'content.fixture.restore',
             key: crypto.randomUUID(),
             digest: new Uint8Array(32),
@@ -206,7 +207,7 @@ test('lifting a thread or post takedown makes it readable again with its data in
       );
     // A caller failure must roll the row and event back together.
     await expect(
-      runCommand(f.pool, { partition: partitionOf(routeOf(id)!) }, async (client) => {
+      runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(id)!) }, async (client) => {
         await liftTakedown(client, current, { events: [] });
         throw new Error('Appeal aborted');
       }),

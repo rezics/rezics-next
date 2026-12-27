@@ -3,7 +3,7 @@
 The ordinary page mounts released Book, BookSeries and bf:Instance identities and their actual released descendants.
 It consumes the existing Subject, disclosed related summaries, current native descriptor and directed relation
 windows. A member remains its supplied Type and statement; no count, title or numbering string creates volumes,
-editions, integer positions or progress. The owning contract is [Subject pages](../../../../../../docs/subject-pages.md#read-a-literary-work).
+editions, integer positions or progress. The owning contract is [Subject pages](../../../../../../docs/catalogue/books.md#read-a-literary-work).
 
 The native descriptor's existing literary admission supplies Type ancestry, property labels and direction results.
 
@@ -19,7 +19,7 @@ The series overview uses the shared cover preview. Each cover, title and supplie
 work. The heading opens Contents. The compact frame owns the list choices it supplies. It omits confirmed
 empty alternatives and retains the selected list. Other choices remain reachable from the reader.
 In Contents, the title and cover open the book. A separate Chapters button expands a volume in place.
-A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/README.md#chapters-and-online-reading).
+A Book, edition or volume can also supply [catalogue chapters](../../../books/reader/contents.md#chapters-and-online-reading).
 Preserve nonnumeric positions and never infer order from the title or list index. The first reader preference
 response keeps the open branch. A change of session or work resets the contents.
 
@@ -39,7 +39,43 @@ stream's cursor. An unavailable or unsupported descriptor remains explicit. Cano
 native assertion, never a guessed lookup. Missing mapping differs from withholding and currentness failure. Public
 facts and shared value/source rendering are independent of correction admission.
 
+## Read a particular edition
+
+**Choose an edition** opens the Work’s existing Editions window. A repeated title can show the first
+sentence of the Edition’s own description and its publication facts. A local number distinguishes
+otherwise identical entries. Only a current inverse `schema:exampleOfWork` row with a disclosed
+Edition target offers **Reading options**.
+
+Expand one row to resolve its [reading action](../../../books/reader/contents.md). The Edition ID
+scopes both discovery and the reader’s checkpoint. The Work's own action and other editions keep their
+own addresses. A saved release can remain readable after its outline changes. **Online contents** opens the
+chosen Edition's current publication choices. A print listing or failed lookup leaves the bibliographic
+link available without promising text. Opening a row never saves a position.
+
+For a single confirmed current original, the expanded row can show the [serial estimate](../../../books/reader/contents.md#estimate-an-edition-before-opening-it).
+Try *Japanese editions · catalogue record and online chapters* on page two. The paperback records 120
+chapters in the catalogue and publishes three here. The Web serial has 80 chapters including five extra letters.
+Open the online contents to inspect the actual selection and order.
+
+**Change editions** returns to the Work's original window and statement. Lost access or a missing
+statement uses the ordinary literary return recovery. Browser history retains the actual route through
+the chooser, outline or chapter. Try [the Atlas](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx)
+under *Choose a Japanese edition*. Page two has a Web serial and a bunko edition with different
+chapter order, a supplement and an independent checkpoint in each. A third listing has no online text.
+
+Opening **Read** or **Continue reading** on an Edition, or its reading link in a meeting, carries
+`#edition-reading` on that Edition's overview. **Back to edition** focuses its visible reading action
+or the book title if the action is still loading or unavailable. The action arriving later leaves focus
+alone. Ordinary literary links and chapter lists retain their own destinations.
+
 ## Finding and comparing editions
+
+On a Global Work’s active Editions page, [search its editions](./linked-edition-search.tsx) across pages.
+[Search](../../../search/README.md) starts a new visit with type `bf:Instance` and the forward
+`schema:exampleOfWork` facet set to the exact Work ID. The title labels the link only.
+Language and length apply to the same Edition. Check tags and completion on the Work separately.
+Normal Search admission and availability apply. Back restores the original Work window and cursor.
+A Realm visit keeps its own scope and offers only the local controls below.
 
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
 publication years and publishers. Generic inverse work edition lists also show platform when supplied. Search by
@@ -60,9 +96,53 @@ Choose two or three distinct displayed editions to compare. Show the selection c
 Align like fields across columns and allow horizontal scrolling within the results on narrow screens.
 Change editions reopens the picker with those choices intact. Only Compare requests the selected editions'
 ordinary pages. The comparison reconfirms the exact inverse membership and uses each current Edition's own
-language, format, publisher, publication date, page count, ISBN and translation credit. If an edition no longer
+language, format, publisher, publication date, page count, ISBN and translation credit. The column and the
+opened book label the holder's own [recorded length](../../pages/recorded-book-length.tsx) as a catalogue
+fact. It can differ from the chapter entries shown or the text published here. If an edition no longer
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
 the original node, cursor and assertion focus.
+
+With two current `bf:Instance` columns, a signed-in reader can open [Ratings](edition-ratings.tsx)
+in Details. Use the current Realm or choose one joined Realm, then choose one active Release question
+by its meaning. Keep Next available on pages with no Release questions. Both columns use that exact
+question ID, its literal scale and only that Realm's member population. A reader decides whether the
+question fits both editions. The comparison grants no reading or voting rights.
+
+Reconfirm the active definition on selection, refresh and retry. Each edition needs its own disclosed
+population and [admitted aggregate](../../pages/subject-rating-populations.ts). A zero average differs
+from zero ratings, an unmet threshold and an updating figure. Retry a temporary failure in its column.
+Refresh both to see applied withdrawals. They can update at different times. Losing the question or
+Realm clears both figures. Keep the choice and results local to this reader, history entry and pair.
+The [translation example](../../../stories/book/works/edition-ratings.stories.tsx) follows two English
+editions and two questions with the same caption.
+
+Under each disclosed figure, open **Reviews citing this question** in a new tab when the edition offers
+Reviews. The original tab keeps the pair and question. The link names the Realm as the publication place
+and selects that edition and question by ID. A member rating can exist without a written review. The
+[review window](../../pages/subject-community.ts) checks the reader, place and exact citations again.
+A matching secondary citation counts. Display the current question separately from recorded units when
+the original scale is unavailable. Return from the review to its filtered list and close the tab to compare
+again. A change of target cannot transfer the filter to a merged edition.
+
+Open [Chapters](edition-chapters.tsx) to compare the current editions’ disclosed contents. Each column
+requires its own admitted forward chapter relation. It requests eight direct placements at a time through
+[chapter discovery](../../../../../../services/kernel/src/semantic/chapter-discovery.md). Continue one
+edition at a time. A failed or unavailable column contributes no matches. No hosted outline, reading
+metadata or text is required to compare indexes.
+
+Rows align by Chapter Subject ID. All placements keep their own holder, assertion, printed position and
+disclosed kind. Counts distinguish Chapter identities from entries in the displayed windows. A repeated
+entry stays clickable even when it has no number or shares one. Same-title numbers distinguish captions
+within the comparison. They carry no ordering or identity. **Contents order** shows each edition’s own
+sequence. **No match shown** describes only the current windows. A later page can add a match above the
+current row.
+
+Choose a placement to [open its Chapter](../../../books/reader/contents.md#chapters-and-online-reading).
+Contents returns to the exact edition entry. Browser Back can reopen the comparison for the same history
+entry, reader, release and edition memberships. Reacquire the selected page and the first page of each peer.
+The resumed column can restart from its first entry. Only a matching holder, statement and Chapter regain
+focus, unless the reader moved. See [The Lantern Ships](../../../stories/book/works/the-lantern-ships.stories.tsx)
+for repeated, reordered, unnumbered and partially indexed examples.
 
 ## Edition citation language
 

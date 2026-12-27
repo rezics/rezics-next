@@ -46,7 +46,7 @@ export async function checkInitialPageCut(
   await expect(
     runCommand(
       pool,
-      { partition: partitionOf(subject.route), clock: () => new Date('2001-01-01T00:00:00Z') },
+      { maintenance: true, partition: partitionOf(subject.route), clock: () => new Date('2001-01-01T00:00:00Z') },
       async (tx) => {
         const show = (changeId: string) =>
           recordSubjectPageTransition(tx, {

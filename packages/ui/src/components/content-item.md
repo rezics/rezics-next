@@ -28,7 +28,9 @@ selection and focus/return. A destination row does not acquire selected detail a
 `@rezics/ui/content-item` exports `ContentItem` and `ContentItemProps`. Props include ordinary `li` attributes
 except `title` and `children`; `title` is the supplied heading content, with optional `href` and `titleLang`.
 `headingLevel` accepts 2, 3 or 4 and defaults to 2. Optional `visual`, `context`, `metadata`, `preview`, `state`,
-`actions` and `trailing` regions retain their distinct order and purpose. `forceOverlay` keeps an explicit selection or story
+`actions` and `trailing` regions retain their distinct order and purpose. A `context` function can place the supplied heading inside a compact
+identity row. Render that heading once so its level and the primary destination keep their accessible name.
+`forceOverlay` keeps an explicit selection or story
 preview visible without changing the hit area. Use `as="div"` inside an owning list item to keep one row and
 its additional context together. Owners supply their surrounding list, current data, action state and destinations.
 
@@ -38,7 +40,7 @@ name while the visible heading remains unchanged. The supplied name must include
 not add secrets, action labels or fabricated facts. Empty or whitespace-only values use the default title name. Without
 `href`, no primary link or hidden announcement is rendered.
 
-For [resource previews](../../../../docs/development/feature-design.md#resource-link-previews), supply
+For [resource previews](../../../../docs/development/design/components.md#resource-link-previews), supply
 `linkPreview` to `ContentItem`, `ContentItemTitleLink` or `SearchResultRow`. `CoverCard` uses a supplied cover and
 byline automatically. Custom link components forward anchor props and the ref to their final link.
 Use `ResourcePreview` from `@rezics/ui/resource-preview` directly around a standalone anchor.
@@ -51,6 +53,8 @@ outline. A form label is raised with its input so its text remains a usable targ
 primary hit area; do not wrap an entire preview in `ListRowControl` just to raise a disclosure or form field.
 
 ```tsx
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 
 <ContentItem
@@ -76,12 +80,12 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
         <NativeDisclosureSummary moreLabel="Read more" lessLabel="Show less" />
         <p>The rest of the supplied note appears here.</p>
         <label>
-          <input type="checkbox" name="pinned" /> Pin this note
+          <Checkbox name="pinned" /> Pin this note
         </label>
-        <select aria-label="Chapter">
-          <option>Chapter 1</option>
-          <option>Chapter 2</option>
-        </select>
+        <ChoiceField
+          aria-label="Chapter"
+          items={[{ value: '1', label: 'Chapter 1' }, { value: '2', label: 'Chapter 2' }]}
+        />
         <textarea aria-label="Private note" />
       </details>
     </>

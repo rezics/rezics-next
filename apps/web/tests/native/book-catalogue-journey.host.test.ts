@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
 import type { Page, Response } from 'playwright';
 import { resolve } from 'node:path';
-import { parseLegacySearchPage } from '../../src/search/discovery.ts';
+import { parseCatalogueSearchPage } from '../../src/search/discovery.ts';
 import {
   startBookCatalogueJourneyFixture,
   type BookCatalogueIdentity,
@@ -150,7 +150,7 @@ async function reportBookSearchFailure(browserResponses: readonly SearchResponse
     signal: AbortSignal.timeout(5_000),
   });
   const body: unknown = await control.json().catch(() => undefined);
-  const page = parseLegacySearchPage(body);
+  const page = parseCatalogueSearchPage(body);
   stage('Books search exact typed Kernel control', {
     status: control.status,
     code: problemCode(body),
@@ -499,7 +499,7 @@ async function runBookCatalogueJourney(): Promise<void> {
   });
 
   await bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` }).click();
-  await bookShelf.getByRole('menuitem', { name: 'Open subject page', exact: true }).click();
+  await bookShelf.getByRole('menuitem', { name: 'Work details', exact: true }).click();
   await bookShelf.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subjects.book.id)), {
     waitUntil: 'domcontentloaded',
   });

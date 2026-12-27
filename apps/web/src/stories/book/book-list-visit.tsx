@@ -5,7 +5,7 @@ import { PageStory } from '../page';
 
 /** The actual entry, Search, Subject and Library routes share one router for the whole visit. */
 export function BookListVisit({
-  path = '/books',
+  path = '/books?view=catalogue',
   member = false,
   scenario = 'ready',
 }: {

@@ -6,7 +6,7 @@ import type { Partition } from '../partition/partition.ts';
 import { readNativeSearchPublicRating } from '../rating/public-rating-source.ts';
 import { routeOf } from '../route/route.ts';
 import { identityErasureRoles } from '../semantic/erasure-producer.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { WorkHeader } from '../semantic/credit-search-cut.ts';
 import { creditSearchProperties } from '../semantic/credit-search-selection.ts';
 import { activeRelease, readRelease } from '../semantic/definition-release-read.ts';

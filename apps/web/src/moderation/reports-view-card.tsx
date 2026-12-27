@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -9,6 +10,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { reportTargetKind, submittedReason } from '../report/submission';
 import { reportDecisionReason } from './actions';
+import { CitedRule, ruleReferences } from './cited-rule';
 import { RevisionScope } from './revision-scope';
 import { createReportReviewAction, type ReportQueueAction, type ReportReviewResult } from './reports-view-action';
 import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
@@ -16,6 +18,7 @@ import type { ReportsBulkAction } from './reports-bulk-action';
 import {
   canReviewReportedPost,
   moderationTargetContent,
+  ModerationTargetName,
   reportedContent,
   reviewedModerationRevision,
 } from './target-content';
@@ -407,6 +410,7 @@ export function ReportReviewCard({
           </Badge>
         ) : null}
       </header>
+      {inspection && !takenDown && confirmed?.action !== 'restrict-revision' ? <CitedRule report={report} /> : null}
       {!contentTarget && currentContext ? (
         <section aria-labelledby={`${id}-current-context`} className="min-w-0 space-y-3 border-t pt-5">
           <ContentItemHeading id={`${id}-current-context`} level={3} className="text-sm font-semibold">
@@ -517,8 +521,12 @@ export function ReportReviewCard({
           >
             <ModerationActionTarget
               kind={reportTargetKind(targetType)}
+              title={
+                !takenDown && targetType === 'thread' && target ? (
+                  <ModerationTargetName target={target} id={report.target.id} />
+                ) : null
+              }
               id={report.target.id}
-              reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
             />
             {continuation}
             {!inspection || actionAdvice?.dismiss ? (
@@ -557,9 +565,15 @@ export function ReportReviewCard({
             {takeDownTarget && showTakedownReason && choice ? (
               <p className="text-sm text-muted-foreground">
                 {choice === 'whole' ? m.rw_casework_current_revision() : m.moderation_reported_revision_label()}{' '}
-                <code dir="ltr" className="select-text break-all">
-                  {choice === 'whole' ? takeDownTarget.expectedRevisionId : report.revisionId}
-                </code>
+                {choice === 'whole' || report.revisionId ? (
+                  <ResourceIdentifier
+                    label={
+                      choice === 'whole' ? m.rw_casework_current_revision() : m.moderation_reported_revision_label()
+                    }
+                    value={choice === 'whole' ? takeDownTarget.expectedRevisionId : report.revisionId!}
+                    peers={[takeDownTarget.expectedRevisionId, ...(report.revisionId ? [report.revisionId] : [])]}
+                  />
+                ) : null}
               </p>
             ) : null}
             {showTakedownReason ? (
@@ -674,6 +688,7 @@ export function ReportReviewCard({
           { label: m.moderation_queue_details_report_id(), value: report.id },
           { label: m.moderation_case_details_target_id(), value: report.target.id },
           ...(report.revisionId ? [{ label: m.moderation_reported_revision_label(), value: report.revisionId }] : []),
+          ...ruleReferences(report.ruleRef),
         ]}
       />
     </ContentItemFrame>

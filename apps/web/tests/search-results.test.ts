@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { analyzeResults } from '../src/search/result-analysis';
 import { ResultList, type ResultHit } from '../src/search/results';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
@@ -27,6 +28,7 @@ test('same-title results keep their own Subject route and only the disclosed des
     renderToStaticMarkup(
       createElement(ResultList, {
         hits: [kokoro, { id: otherId, type: book, labels: kokoro.labels }],
+        scopeType: book,
         locale: 'ja',
         hitTypes: { [book]: { ja: '本' } },
         yearProperties: [],
@@ -37,11 +39,99 @@ test('same-title results keep their own Subject route and only the disclosed des
   expect(links.map((link) => link.textContent)).toEqual(['こころ', 'こころ']);
   for (const id of [kokoro.id, otherId]) {
     const row = document.querySelector(`a[href^="/ja/subjects/${id}/"]`)!.closest('li')!;
-    expect(row.textContent).toContain('本');
+    expect(row.textContent).not.toContain('本');
+    expect(row.querySelector('h2 a')!.getAttribute('aria-label')).toBe(
+      id === kokoro.id ? `こころ ·\u00a0${kokoro.descriptions!.ja}` : 'こころ',
+    );
     const preview = row.querySelector('[data-content-item-slot="preview"]');
     if (id === kokoro.id) expect(preview?.textContent).toBe(kokoro.descriptions!.ja);
     else expect(preview).toBeNull();
   }
+});
+
+test('length follows each exact holder and omits conflicting, missing and non-count quantities', () => {
+  const count = (amount: string, unit = '1') => ({ kind: 'quantity' as const, amount, unit });
+  const document = renderedDocument(
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits: [
+          {
+            ...kokoro,
+            facts: {
+              'rezics:characterCount': [count('1400000')],
+              'rezics:chapterCount': [count('120'), count('121')],
+              'schema:wordCount': [count('230000')],
+            },
+          },
+          {
+            id: otherId,
+            type: 'bf:Instance',
+            labels: kokoro.labels,
+            facts: {
+              'schema:exampleOfWork': [{ kind: 'item', id: kokoro.id, labels: kokoro.labels }],
+              'rezics:characterCount': [count('1250000', 'cm')],
+              'rezics:chapterCount': [count('0')],
+            },
+          },
+        ],
+        locale: 'en',
+        hitTypes: { [book]: { en: 'Book' }, 'bf:Instance': { en: 'Edition' } },
+        yearProperties: [],
+      }),
+    ),
+  );
+  const labels = (id: string) =>
+    Array.from(
+      document.querySelectorAll(`[data-search-hit="${id}"] [data-slot="book-length"] bdi`),
+      (node) => node.textContent,
+    );
+  expect(labels(kokoro.id)).toEqual(['1,400,000 characters', '230,000 words']);
+  expect(labels(otherId)).toEqual(['0 chapters']);
+  expect(document.querySelector('[data-property="schema:wordCount"]')).toBeNull();
+});
+
+test('namesake Book links and shelf actions use displayed credits and break remaining ties by original ID', () => {
+  const hits = ['Ada Marsh', 'Otis Reed', 'Ada Marsh'].map((name, index) => {
+    const id = `00000000-0000-4000-8000-00000000010${index}`;
+    const writer = `00000000-0000-4000-8000-00000000020${index}`;
+    return {
+      id,
+      type: book,
+      labels: { en: 'The Lantern Ferry' },
+      summary: { id, type: book, creativeWork: true },
+      facts: { [author]: [{ kind: 'item' as const, id: writer, labels: { en: name } }] },
+    };
+  });
+  const document = renderedDocument(
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits,
+        librarySignedIn: true,
+        scopeType: book,
+        locale: 'en',
+        hitTypes: { [book]: { en: 'Book' } },
+        yearProperties: [],
+      }),
+    ),
+  );
+  const choices = hits.map((hit) => {
+    const row = document.querySelector(`[data-search-hit="${hit.id}"]`)!;
+    const link = row.querySelector('h2 a')!;
+    const choice = link.getAttribute('aria-label')!;
+    const writer = hit.facts[author][0]!;
+    expect(link.getAttribute('href')).toContain(hit.id);
+    expect(choice).toContain(writer.labels.en);
+    expect(row.querySelector('[data-property] a')!.getAttribute('href')).toContain(writer.id);
+    const shelf = row.querySelector('[data-slot="feed-library-action"]')!;
+    expect(shelf.textContent).toBe('Shelf options');
+    expect(shelf.getAttribute('aria-label')).toContain(choice);
+    expect(shelf.getAttribute('href')).toContain(hit.id);
+    const short = row.querySelector('[data-content-item-slot="metadata"] bdi')?.textContent;
+    if (writer.labels.en === 'Otis Reed') expect(short).toBeUndefined();
+    else expect(choice).toContain(short!);
+    return choice;
+  });
+  expect(new Set(choices).size).toBe(3);
 });
 
 test('complete result rows separate metadata from the passive description and retain admitted budgets', () => {
@@ -70,14 +160,20 @@ test('complete result rows separate metadata from the passive description and re
       score: 7.5,
     },
   };
-  const html = renderToStaticMarkup(
-    createElement(ResultList, {
-      hits: [hit],
-      locale: 'en',
-      hitTypes: { [book]: { en: 'Book' } },
-      yearProperties: [published],
-    }),
-  );
+  const render = (scopeType?: string) =>
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits: [hit],
+        scopeType,
+        locale: 'en',
+        hitTypes: { [book]: { en: 'Book' } },
+        yearProperties: [published],
+      }),
+    );
+  const scoped = renderedDocument(render(book)).querySelector('[data-content-item-slot="metadata"]')!;
+  expect(scoped.textContent).not.toContain('Book');
+  expect(scoped.textContent).toContain('1914');
+  const html = render();
   const document = renderedDocument(html);
   const row = document.querySelector('ul > li')!;
   const title = row.querySelector<HTMLAnchorElement>('h2 a[href]')!;
@@ -182,4 +278,36 @@ test('a Person fact and an Account sharing a native id have distinct targets out
   const fact = row.querySelector(`a[href="/en/subjects/${person.key.id}/mira"]`)!;
   expect(fact.textContent).toBe('Mira');
   expect(fact.closest('h2')).toBeNull();
+});
+
+test('page analysis distinguishes matching labels, overlapping links and absent years', () => {
+  const contributor = (id: string) => ({ kind: 'item', id, labels: { en: 'Lee' } }) as const;
+  const writer = contributor('00000000-0000-4000-8000-000000000211');
+  const namesake = contributor('00000000-0000-4000-8000-000000000212');
+  const thirdId = '00000000-0000-4000-8000-000000000113';
+  const first: ResultHit = {
+    ...kokoro,
+    facts: {
+      [author]: [writer, writer],
+      [published]: [{ kind: 'time', year: 0 }],
+    },
+    listPresentation: { imageAspect: 'portrait', keyFacts: [author] },
+  };
+  const analysis = analyzeResults({
+    locale: 'en',
+    hitTypes: { [book]: { en: 'Book' } },
+    yearProperties: [published, 'schema:dateCreated'],
+    factDefinitions: {
+      [author]: { labels: { en: 'Author' } },
+      [published]: { labels: { en: 'Published' } },
+      'schema:dateCreated': { labels: { en: 'Created' } },
+    },
+    hits: [
+      first,
+      { ...first, id: otherId, facts: { [author]: [namesake], 'schema:dateCreated': [{ kind: 'time', year: 0 }] } },
+      { ...first, id: thirdId, facts: { [author]: [writer], [genre]: [namesake] } },
+    ],
+  });
+  expect(analysis.links.map((group) => group.entries.map((entry) => entry.id))).toEqual([[first.id, thirdId]]);
+  expect(analysis.dates.map((group) => group.label)).toEqual(['Published · 0', 'Created · 0', 'No year shown']);
 });

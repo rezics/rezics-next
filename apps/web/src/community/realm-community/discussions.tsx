@@ -11,17 +11,19 @@ import { browserObservation, browserSessionOwner, useReaderVisit } from '../../r
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
-import { discussionFilters } from '../../threads/discussion-filter-values';
+import { discussionFilters, type DiscussionFiltersValue } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionActions } from '../../threads/discussion-actions';
 import { DiscussionRows } from '../../threads/discussion-rows';
 import { DiscussionPages } from '../../threads/discussion-pages';
+import { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
 import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
 import { useDiscussionRestoration, useDiscussionTrail } from '../../threads/discussion-trail';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import type { RealmDiscussionPage } from './discussion-reader';
 import { loadRealmDiscussions } from './discussion-server';
+import { realmReference } from '../realm-place';
 import { realmViewHref } from './views';
 
 type RealmList = { realmId: string; search: RealmDiscussionSearch };
@@ -144,6 +146,16 @@ function RealmWindow({ realmId, search }: RealmList) {
   const home = `/${locale}/realms/${realmId}`;
   const href = (order = sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
   const returnHref = href(sort, cursor);
+  const filterHref = (next: DiscussionFiltersValue) => realmDiscussionsHref(locale, realmId, sort, undefined, next);
+  const replyOrigin = !viewer || session.csrfToken ? rowOrigin : undefined;
+  const replies = useDiscussionReplyRecovery({
+    filters,
+    href: filterHref,
+    returnHref,
+    reader,
+    origin: replyOrigin,
+    loading: updating || page.state === 'loading',
+  });
   const trail = useDiscussionTrail(
     JSON.stringify([href(), reader.state, viewer?.id]),
     cursor,
@@ -168,7 +180,7 @@ function RealmWindow({ realmId, search }: RealmList) {
   function emptyLabel(hasNext: boolean) {
     if (hasNext) return filtered ? m.board_discussion_search_sparse() : m.board_threads_page_empty();
     if (cursor) return m.board_discussion_search_end();
-    if (filters.query) return m.board_discussion_search_empty();
+    if (filters.query) return m.board_discussion_search_open_empty();
     if (filters.questionStatus) return m.board_question_empty();
     return filters.questionsOnly ? m.home_questions_empty() : m.subject_threads_empty();
   }
@@ -184,12 +196,17 @@ function RealmWindow({ realmId, search }: RealmList) {
             onContextMenu={navigation.guard}
           >
             <a
-              className="ui-touch-target inline-flex min-h-9 items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+              className="ui-touch-target inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
               href={home}
               data-history-return-key="realm"
             >
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-              <span className="wrap-anywhere">{page.realmTitle}</span>
+              <span className="min-w-0 wrap-anywhere">
+                <bdi>{page.realmTitle}</bdi>{' '}
+                <bdi dir="ltr" className="inline-block max-w-full">
+                  {realmReference(realmId, page.realmAddress)}
+                </bdi>
+              </span>
             </a>
             {page.hasCatalogue ? (
               <a
@@ -210,7 +227,7 @@ function RealmWindow({ realmId, search }: RealmList) {
           {page.state === 'ready' ? (
             <DiscussionActions
               placeId={realmId}
-              placeTitle={page.realmTitle}
+              placeTitle={`${page.realmTitle} · ${realmReference(realmId, page.realmAddress)}`}
               returnTo={returnHref}
               current={resultCurrent}
               ready
@@ -244,21 +261,19 @@ function RealmWindow({ realmId, search }: RealmList) {
               locale={locale}
               value={filters}
               questionsEnabled={page.questions !== undefined}
-              href={(next) => realmDiscussionsHref(locale, realmId, sort, undefined, next)}
+              href={filterHref}
             />
           ) : null}
-          {rowOrigin &&
-          (!viewer || session.csrfToken) &&
-          page.state === 'ready' &&
-          (page.pinnedThreads.length || page.threads.length) ? (
+          {replyOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
             <DiscussionReplySearch
               label={m.thread_search_replies()}
-              key={rowOrigin.key}
+              initialText={replies.initialText}
+              key={replyOrigin.key}
               threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
               viewerId={viewer?.subject ?? null}
               locale={locale}
               placeReturn={returnHref}
-              isCurrent={rowOrigin.isCurrent}
+              isCurrent={replyOrigin.isCurrent}
             />
           ) : null}
           {pages && <DiscussionPages {...pages} top />}
@@ -318,14 +333,13 @@ function RealmWindow({ realmId, search }: RealmList) {
             <DiscussionRows
               key={returnHref}
               realm
+              answeredOnly={filters.questionStatus === 'answered'}
               page={page}
               returnHref={returnHref}
               actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}
             />
           ) : (
-            <p role="status" className="py-8 text-sm text-muted-foreground">
-              {emptyLabel(!!trail.next)}
-            </p>
+            replies.empty(emptyLabel(!!trail.next))
           )}
           {pages && <DiscussionPages {...pages} />}
         </section>

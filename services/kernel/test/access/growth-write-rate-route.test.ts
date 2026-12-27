@@ -4,7 +4,7 @@ import { t } from 'elysia';
 import { createApp } from '../../src/http/app.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
 import { actionCatalogue, MountedRouteCatalogue } from '../../src/http/request.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 

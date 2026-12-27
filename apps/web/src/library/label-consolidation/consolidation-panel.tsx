@@ -1,5 +1,8 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { selectionGroups, selectionIdentity, type SelectionIdentityItem } from '../selection-identity';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import type { FormEvent } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -8,8 +11,8 @@ import { readSubjectLabelPage } from '../labels-actions';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
 import { shelfHref } from '../shelf-params';
 import type { ConsolidationResult, SelectedAssignment } from './client';
-import type { ConsolidationVisit, VisitOutcome } from './visit';
-import { ConsolidationImpactPreview, EvidenceValue } from './impact-preview';
+import type { ConsolidationVisit, SourceRestoration, VisitOutcome } from './visit';
+import { ConsolidationImpactPreview, AssignmentDetail } from './impact-preview';
 
 const control = 'ui-control h-auto max-w-full whitespace-normal';
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
@@ -22,6 +25,7 @@ export type ConsolidationPanelProps = {
   source: LabelContext;
   target: LibraryLabelSummary | null;
   picked: readonly ConsolidationPicked[];
+  visible: readonly SelectionIdentityItem[];
   query: string;
   cataloguePage: Catalogue | null;
   catalogueRequest: TargetRequest | null;
@@ -29,12 +33,10 @@ export type ConsolidationPanelProps = {
   outcome: VisitOutcome | null;
   busy: boolean;
   locale: string;
-  canUndo(): boolean;
-  csrfToken(): string;
+  restoreToken: string | undefined;
   isCurrent(): boolean;
   finalFocus(): HTMLElement | false | null;
   stateLabel(state: string): string;
-  undoKey(item: ResultItem): string;
   onOpenChange(open: boolean): void;
   onQueryChange(query: string): void;
   onSearch(): void;
@@ -51,8 +53,9 @@ export type ConsolidationPanelProps = {
   onReadResult(): void;
   onReplay(): void;
   onRetryItem(item: number): void;
+  onEdit(): void;
   onReset(): void;
-  onUndoSubmit(event: FormEvent<HTMLFormElement>): void;
+  onRestore(item: number): void;
 };
 
 /** Stage presentation for the visit-local workspace. All commands and operands stay with its owner. */
@@ -60,6 +63,7 @@ export function ConsolidationPanel({
   source,
   target,
   picked,
+  visible,
   query,
   cataloguePage,
   catalogueRequest,
@@ -67,12 +71,10 @@ export function ConsolidationPanel({
   outcome,
   busy,
   locale,
-  canUndo,
-  csrfToken,
+  restoreToken,
   isCurrent,
   finalFocus,
   stateLabel,
-  undoKey,
   onOpenChange,
   onQueryChange,
   onSearch,
@@ -89,8 +91,9 @@ export function ConsolidationPanel({
   onReadResult,
   onReplay,
   onRetryItem,
+  onEdit,
   onReset,
-  onUndoSubmit,
+  onRestore,
 }: ConsolidationPanelProps) {
   const result = visit?.result;
   const confirmation = visit?.confirmation;
@@ -99,14 +102,29 @@ export function ConsolidationPanel({
   const ready = !!visit?.review.confirmation();
   const reviewNeedsRefresh = visit?.reviewNeedsRefresh ?? false;
   const finished = result && result.status !== 'active';
+  const hasMoves = result?.items.some((item) => item.status === 'moved');
   const reviewedSource = evidence[0]?.sourceLabel;
   const reviewedTarget = evidence[0]?.targetLabel;
   const sourceName = reviewedSource?.name ?? source.name;
   const targetName = reviewedTarget?.name ?? target?.name ?? m.library_consolidation_target();
   const sourceId = reviewedSource?.id ?? source.id;
   const targetId = reviewedTarget?.id ?? target?.id;
+  const selected = picked.map(
+    ({ selected: { subjectId }, title }) =>
+      visible.find((item) => item.subjectId === subjectId && item.title === title) ?? { subjectId, title },
+  );
+  const compared = [...visible, ...selected];
+  const display = selectionIdentity(compared);
+  const { names } = selectionGroups(compared);
+  const workName = (subjectId: string) => {
+    const title = selected.find((item) => item.subjectId === subjectId)?.title ?? m.library_subject_unavailable();
+    const peers = names.get(subjectId);
+    return peers ? title + ' · ' + shortenIdentifier(subjectId, peers) : title;
+  };
   const titleFor = (subjectId: string) =>
-    picked.find((item) => item.selected.subjectId === subjectId)?.title ?? subjectId;
+    display(
+      selected.find((item) => item.subjectId === subjectId) ?? { subjectId, title: m.library_subject_unavailable() },
+    );
 
   return (
     <Dialog
@@ -250,7 +268,7 @@ export function ConsolidationPanel({
                   </div>
                 ) : null}
               </section>
-              <SelectedAssignments picked={picked} />
+              <SelectedAssignments picked={picked} titleFor={titleFor} />
             </div>
           ) : (
             <>
@@ -282,35 +300,51 @@ export function ConsolidationPanel({
               ) : null}
 
               {result ? (
-                <ResultAssignments
-                  items={result.items}
-                  titleFor={titleFor}
-                  sourceName={sourceName}
-                  targetName={targetName}
-                  stateLabel={stateLabel}
-                  busy={busy}
-                  hasRetainedCommand={visit.hasRetainedCommand}
-                  canUndo={canUndo}
-                  csrfToken={csrfToken}
-                  isCurrent={isCurrent}
-                  locale={locale}
-                  sourceLabelId={result.sourceLabelId}
-                  undoKey={undoKey}
-                  onRetryItem={onRetryItem}
-                  onUndoSubmit={onUndoSubmit}
-                />
+                <>
+                  {finished && hasMoves && restoreToken ? (
+                    <p className="text-sm text-muted-foreground">{m.library_consolidation_restore_visit()}</p>
+                  ) : null}
+                  <ol role="list">
+                    {result.items.map((item, index) => (
+                      <ResultAssignment
+                        key={item.item}
+                        workName={item.selected ? workName(item.selected.subjectId) : m.library_subject_unavailable()}
+                        item={item}
+                        title={item.selected ? titleFor(item.selected.subjectId) : m.library_subject_unavailable()}
+                        sourceName={sourceName}
+                        targetName={targetName}
+                        stateLabel={stateLabel}
+                        busy={busy}
+                        hasRetainedCommand={visit.hasRetainedCommand}
+                        locale={locale}
+                        restoreToken={restoreToken}
+                        restoration={visit.restoration(index)}
+                        onRetryItem={onRetryItem}
+                        onRestore={onRestore}
+                      />
+                    ))}
+                  </ol>
+                </>
               ) : null}
 
-              {outcome === 'unknown' ? <p role="alert">{m.library_consolidation_unknown()}</p> : null}
-              {outcome === 'rejected' ? (
-                <p role="alert">
-                  {reviewNeedsRefresh ? m.library_consolidation_changed() : m.library_consolidation_rejected()}{' '}
-                  {visit.rejection?.code ? <code>{visit.rejection.code}</code> : null}
-                </p>
-              ) : null}
+              {confirmation && !visit.hasRetainedCommand && (outcome === 'rejected' || outcome === 'unknown') ? (
+                <p role="alert">{m.library_consolidation_result_unavailable()}</p>
+              ) : (
+                <>
+                  {outcome === 'unknown' ? <p role="alert">{m.library_consolidation_unknown()}</p> : null}
+                  {outcome === 'rejected' ? (
+                    <p role="alert">
+                      {reviewNeedsRefresh ? m.library_consolidation_changed() : m.library_consolidation_rejected()}{' '}
+                      {visit.rejection?.code ? <code>{visit.rejection.code}</code> : null}
+                    </p>
+                  ) : null}
+                </>
+              )}
             </>
           )}
-          {busy ? <p role="status">{m.library_consolidation_working()}</p> : null}
+          {busy && !result?.items.some((item) => visit?.restoration(item.item)?.state === 'working') ? (
+            <p role="status">{m.library_consolidation_working()}</p>
+          ) : null}
         </div>
 
         <footer className="max-h-[35dvh] shrink-0 overflow-y-auto border-t px-4 py-3 sm:px-6">
@@ -360,13 +394,18 @@ export function ConsolidationPanel({
                 </Button>
               </>
             )}
-            {visit && (!confirmation || finished || outcome === 'rejected') ? (
+            {visit && !confirmation && !visit.hasRetainedCommand ? (
+              <Button className={control} variant="outline" disabled={busy} onClick={onEdit}>
+                {m.library_consolidation_edit()}
+              </Button>
+            ) : null}
+            {finished ? (
               <Button className={control} variant="outline" disabled={busy} onClick={onReset}>
-                {m.library_consolidation_new_review()}
+                {m.library_consolidation_discard()}
               </Button>
             ) : null}
             <Button className={control} variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-              {m.library_selection_review_close()}
+              {finished ? m.library_selection_review_close() : m.library_entry_reading_close()}
             </Button>
           </div>
         </footer>
@@ -375,14 +414,20 @@ export function ConsolidationPanel({
   );
 }
 
-function SelectedAssignments({ picked }: { picked: readonly ConsolidationPicked[] }) {
+function SelectedAssignments({
+  picked,
+  titleFor,
+}: {
+  picked: readonly ConsolidationPicked[];
+  titleFor(subjectId: string): ReactNode;
+}) {
   return (
     <section className="min-w-0 space-y-2">
       <h3 className="font-medium">{m.library_consolidation_limit({ count: picked.length })}</h3>
       <ol role="list" className="divide-y divide-border">
         {picked.map((item) => (
           <li key={item.selected.assignmentId} className="min-w-0 py-2">
-            <span className="h-auto block break-words font-medium">{item.title}</span>
+            {titleFor(item.selected.subjectId)}
           </li>
         ))}
       </ol>
@@ -390,148 +435,194 @@ function SelectedAssignments({ picked }: { picked: readonly ConsolidationPicked[
   );
 }
 
-function ResultAssignments({
-  items,
-  titleFor,
-  sourceName,
-  targetName,
-  stateLabel,
-  busy,
-  hasRetainedCommand,
-  canUndo,
-  csrfToken,
-  isCurrent,
-  locale,
-  sourceLabelId,
-  undoKey,
-  onRetryItem,
-  onUndoSubmit,
-}: {
-  items: readonly ResultItem[];
-  titleFor(subjectId: string): string;
-  sourceName: string;
-  targetName: string;
-  stateLabel(state: string): string;
-  busy: boolean;
-  hasRetainedCommand: boolean;
-  canUndo(): boolean;
-  csrfToken(): string;
-  isCurrent(): boolean;
-  locale: string;
-  sourceLabelId: string;
-  undoKey(item: ResultItem): string;
-  onRetryItem(item: number): void;
-  onUndoSubmit(event: FormEvent<HTMLFormElement>): void;
-}) {
-  return (
-    <ol>
-      {items.map((item) => (
-        <ResultAssignment
-          key={item.item}
-          item={item}
-          title={item.selected ? titleFor(item.selected.subjectId) : m.library_subject_unavailable()}
-          sourceName={sourceName}
-          targetName={targetName}
-          stateLabel={stateLabel}
-          busy={busy}
-          hasRetainedCommand={hasRetainedCommand}
-          canUndo={canUndo}
-          csrfToken={csrfToken}
-          isCurrent={isCurrent}
-          locale={locale}
-          sourceLabelId={sourceLabelId}
-          undoKey={undoKey(item)}
-          onRetryItem={onRetryItem}
-          onUndoSubmit={onUndoSubmit}
-        />
-      ))}
-    </ol>
-  );
+function partialMoveTarget(target: string, unchanged: ResultItem['targetUnchanged']) {
+  if (unchanged === true) return m.library_consolidation_target_existing({ target });
+  if (unchanged === false) return m.library_consolidation_target_added({ target });
+  return m.library_consolidation_target_confirmed({ target });
 }
 
 function ResultAssignment({
   item,
+  workName,
   title,
   sourceName,
   targetName,
   stateLabel,
   busy,
   hasRetainedCommand,
-  canUndo,
-  csrfToken,
-  isCurrent,
+  restoreToken,
+  restoration,
   locale,
-  sourceLabelId,
-  undoKey,
   onRetryItem,
-  onUndoSubmit,
+  onRestore,
 }: {
   item: ResultItem;
-  title: string;
+  workName: string;
+  title: ReactNode;
   sourceName: string;
   targetName: string;
   stateLabel(state: string): string;
   busy: boolean;
   hasRetainedCommand: boolean;
-  canUndo(): boolean;
-  csrfToken(): string;
-  isCurrent(): boolean;
+  restoreToken: string | undefined;
+  restoration: SourceRestoration | null;
   locale: string;
-  sourceLabelId: string;
-  undoKey: string;
   onRetryItem(item: number): void;
-  onUndoSubmit(event: FormEvent<HTMLFormElement>): void;
+  onRestore(item: number): void;
 }) {
   return (
     <li data-consolidation-result={item.status} className="min-w-0 border-t border-border py-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="h-auto break-words font-medium">{title}</span>
         <span className="text-sm">{stateLabel(item.status)}</span>
       </div>
-      {item.targetUnchanged ? <p className="mt-2 text-sm">{m.library_consolidation_target_unchanged()}</p> : null}
+      {item.status === 'target_applied_source_retained' ? (
+        <div className="mt-2 text-sm">
+          <p>{partialMoveTarget(targetName, item.targetUnchanged)}</p>
+          <p>{m.library_consolidation_source_not_removed({ source: sourceName })}</p>
+        </div>
+      ) : item.targetUnchanged ? (
+        <p className="mt-2 text-sm">{m.library_consolidation_target_unchanged()}</p>
+      ) : null}
       {item.status === 'processing' ? (
         <Button className={control} disabled={busy || hasRetainedCommand} onClick={() => onRetryItem(item.item)}>
           {m.library_consolidation_retry()}
         </Button>
       ) : null}
+      {item.status === 'moved' ? (
+        <RestoreAssignment
+          workName={workName}
+          sourceName={sourceName}
+          targetName={targetName}
+          locale={locale}
+          busy={busy}
+          restoration={restoration}
+          restoreToken={restoreToken}
+          onRestore={() => onRestore(item.item)}
+        />
+      ) : null}
       <details className="text-sm">
-        <LibraryDisclosureSummary className="min-h-10 py-2">
-          {item.sourceUnassignRevision !== undefined
-            ? m.subject_details() + ' · ' + m.library_subject_label_undo()
-            : m.subject_details()}
-        </LibraryDisclosureSummary>
+        <LibraryDisclosureSummary className="min-h-10 py-2">{m.subject_details()}</LibraryDisclosureSummary>
         <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
-          {item.selected ? (
-            <EvidenceValue label={sourceName}>
-              {item.selected.subjectId} · {item.selected.assignmentId} · {item.selected.revision}
-            </EvidenceValue>
-          ) : null}
-          {item.targetAssignment ? (
-            <EvidenceValue label={targetName}>
-              {item.targetAssignment.id} · {item.targetAssignment.revision}
-            </EvidenceValue>
-          ) : null}
-          {item.sourceUnassignRevision !== undefined ? (
-            <EvidenceValue label={m.library_subject_label_undo()}>{String(item.sourceUnassignRevision)}</EvidenceValue>
-          ) : null}
+          {item.selected && (
+            <>
+              <IdentifierDetail label={m.draft_preview_subject_id()} value={item.selected.subjectId} />
+              <AssignmentDetail
+                label={sourceName}
+                assignment={{ id: item.selected.assignmentId, revision: item.selected.revision }}
+              />
+            </>
+          )}
+          {item.targetAssignment && <AssignmentDetail label={targetName} assignment={item.targetAssignment} />}
+          {item.sourceUnassignRevision !== undefined && (
+            <div className="min-w-0">
+              <dt className="text-muted-foreground">{m.library_subject_label_undo()}</dt>
+              <dd>{m.library_collection_metadata_history_revision({ revision: item.sourceUnassignRevision })}</dd>
+            </div>
+          )}
         </dl>
-
-        {item.selected && item.sourceUnassignRevision !== undefined ? (
-          <form method="post" action={shelfHref(locale, { label: sourceLabelId })} onSubmit={onUndoSubmit}>
-            <p className="mb-2 text-sm text-muted-foreground">{m.library_consolidation_undo_hint()}</p>
-            <input type="hidden" name="intent" value="restore" />
-            <input type="hidden" name="subjectId" value={item.selected.subjectId} />
-            <input type="hidden" name="labelId" value={sourceLabelId} />
-            <input type="hidden" name="assignmentId" value={item.selected.assignmentId} />
-            <input type="hidden" name="revision" value={item.sourceUnassignRevision} />
-            <input type="hidden" name="idempotencyKey" value={undoKey} />
-            <input type="hidden" name="csrf_token" value={csrfToken()} />
-            <Button className={control} type="submit" variant="outline" disabled={busy || !canUndo() || !isCurrent()}>
-              {m.library_subject_label_undo()}
-            </Button>
-          </form>
-        ) : null}
       </details>
     </li>
+  );
+}
+
+function RestoreAssignment({
+  workName,
+  sourceName,
+  targetName,
+  busy,
+  locale,
+  restoration,
+  restoreToken,
+  onRestore,
+}: {
+  workName: string;
+  sourceName: string;
+  targetName: string;
+  busy: boolean;
+  locale: string;
+  restoration: SourceRestoration | null;
+  restoreToken: string | undefined;
+  onRestore(): void;
+}) {
+  const descriptionId = useId();
+  const feedback = useRef<HTMLDivElement>(null);
+  const state = restoration?.state;
+  const action =
+    restoration &&
+    restoreToken &&
+    (state === 'ready' || state === 'unknown' || state === 'restore-capacity' || state === 'working')
+      ? restoration.input
+      : null;
+  const actionLabel =
+    state === 'unknown' ? m.library_consolidation_replay() : m.library_consolidation_restore({ source: sourceName });
+  const message = () => {
+    switch (state) {
+      case 'restored':
+        return m.library_consolidation_restored({ source: sourceName });
+      case 'restore-expired':
+        return m.library_consolidation_restore_ended({ source: sourceName });
+      case 'restore-stale':
+        return m.library_consolidation_restore_changed({ source: sourceName });
+      case 'restore-occupied':
+        return m.library_subject_label_restore_occupied();
+      case 'restore-capacity':
+        return m.library_subject_label_restore_capacity();
+      case 'closed':
+        return m.library_subject_label_closed();
+      case 'signed-out':
+        return m.library_sign_in();
+      case 'working':
+        return m.library_consolidation_working();
+      case 'unknown':
+        return m.library_consolidation_restore_unknown({ source: sourceName });
+      default:
+        return action ? null : m.library_consolidation_restore_unavailable({ source: sourceName });
+    }
+  };
+  return (
+    <div className="mt-2 space-y-2 text-sm">
+      <div
+        id={descriptionId}
+        ref={feedback}
+        tabIndex={-1}
+        role="status"
+        aria-atomic="true"
+        className="rounded-sm focus-visible:outline-2"
+      >
+        <span className="font-medium">{message()}</span> {m.library_consolidation_keep_target({ target: targetName })}{' '}
+        {action ? <span className="text-muted-foreground">{m.library_consolidation_undo_hint()}</span> : null}
+      </div>
+      {action ? (
+        <form
+          method="post"
+          action={shelfHref(locale, { label: action.labelId })}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy) return;
+            feedback.current?.focus();
+            onRestore();
+          }}
+        >
+          <input type="hidden" name="intent" value={action.intent} />
+          <input type="hidden" name="subjectId" value={action.subjectId} />
+          <input type="hidden" name="labelId" value={action.labelId} />
+          <input type="hidden" name="assignmentId" value={action.assignmentId} />
+          <input type="hidden" name="revision" value={action.revision} />
+          <input type="hidden" name="idempotencyKey" value={action.idempotencyKey} />
+          <input type="hidden" name="csrf_token" value={restoreToken} />
+          <Button
+            type="submit"
+            variant="outline"
+            className={control}
+            disabled={busy}
+            aria-label={actionLabel + ' · ' + workName}
+            aria-describedby={descriptionId}
+          >
+            <span className="wrap-anywhere">{actionLabel}</span>
+          </Button>
+        </form>
+      ) : null}
+    </div>
   );
 }

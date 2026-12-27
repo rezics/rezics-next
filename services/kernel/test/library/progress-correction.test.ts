@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { compileCatalogue } from '@rezics/definitions/compile';
-import { fixture, legacyProfile } from '../../../../packages/definitions/test/support/library-profiles.ts';
+import { fixture, multiModeProfile } from '../../../../packages/definitions/test/support/library-profiles.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
 let native: NativeProfileFixture;
@@ -18,7 +18,7 @@ beforeAll(async () => {
     'progress_session:read',
     'progress_session:update',
   ]);
-  const profile = legacyProfile();
+  const profile = multiModeProfile();
   profile.id = 'fixture.corrections';
   digest = await native.publish(await compileCatalogue(fixture(profile)));
   await native.activate(digest);
@@ -46,7 +46,7 @@ test('clear preserves accepted facts, rereads and other personal facts, with exa
   await send('PUT', `/v1/libraryEntries/${subjectId}`, { state: 'planned' }, 201);
   const label = (await send('POST', '/v1/libraryLabels', { name: 'Keep me' }, 201)).label;
   await send('POST', `/v1/libraryLabels/${label.id}:assign`, { subjectId });
-  await send('POST', '/v1/copies', { subjectId, kind: 'legacy-unspecified', status: 'owned' }, 201);
+  await send('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' }, 201);
   const assignments = () => send('GET', `/v1/libraryLabelAssignments?subjectId=${subjectId}`);
   const savedLabels = await assignments();
   const before = await native.inspect(owner.actor.accountId);

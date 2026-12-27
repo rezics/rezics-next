@@ -147,6 +147,10 @@ export function traversalPage(
       };
       continue;
     }
+    if (read.kind === 'relatedWorks') {
+      reads[key] = { status: 200, body: { items: [], next: null } };
+      continue;
+    }
     if (read.kind === 'subjectThreads') {
       reads[key] = {
         status: 200,

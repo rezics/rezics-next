@@ -5,10 +5,10 @@ import {
 } from '../../features/pages/subject-visit-navigation';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { validatePageBoard, validatePageNode, validatePageRealm } from '../../features/pages/view-cursor';
-import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { isView, literaryReaderType } from '@rezics/composition';
+import { isView, literaryReaderType, PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { catalogueFileSourceId } from '../../features/catalogue/catalogue-file-reader/navigation';
 import { subjectHead } from '../../features/pages/subject-head';
 import { subjectTabs } from '../../features/pages/views';
@@ -41,9 +41,16 @@ import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
+import { RealmReadingMissing, SubjectReadingError } from '../../features/pages/realm-reading-unavailable';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
+import { validSubjectId } from '../../library/save-link';
 import { saveLinkFacts } from '../../library/save-link-target';
-import { SubjectSaveReview } from '../../features/pages/subject-save-review';
+import { MissingSaveReview, SubjectSaveReview } from '../../features/pages/subject-save-review';
+
+// Only the original public ID can be reopened. Never carry a save request over a change of identity.
+function changedSaveTarget(originalId: string) {
+  return notFound({ data: { originalId } });
+}
 
 // Page documents type their props as unknown. The kernel already returned JSON.
 const readSubject = createServerFn({ method: 'GET', strict: false })
@@ -95,6 +102,11 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
       const canonical = await loadContextSubject(client, data.id, data.locale, { signal });
       signal.throwIfAborted();
       if (canonical.kind === 'missing') throw notFound();
+      // A short publisher link resolves before review. A named review already identifies the reader's choice.
+      if (new URLSearchParams(data.search.split('#', 1)[0]).get('slot') === 'save') {
+        if (canonical.value.href.includes('/@')) throw notFound();
+        if (canonical.value.id !== data.id) throw changedSaveTarget(data.id);
+      }
       const requestedView = canonical.value.slug === data.slug ? undefined : data.view;
       if (canonical.value.id !== data.id || canonical.value.slug !== data.slug || canonical.value.href.includes('/@'))
         throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, requestedView), data.search));
@@ -200,6 +212,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
+    open?: 'read';
     realm?: string | undefined;
     board?: string | undefined;
     via?: string | undefined;
@@ -218,6 +231,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     undoRevision?: string;
     undoKey?: string;
   } => {
+    if (search.open === 'read' && Object.keys(search).length === 1) return { open: 'read' };
     // A publisher selects only a public Subject. No Context, command or return address comes with it.
     if (search.slot === 'save') {
       if (Object.keys(search).length !== 1) throw notFound();
@@ -269,6 +283,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     };
   },
   loaderDeps: ({ search }) => ({
+    open: search.open,
     realm: search.realm,
     board: search.board,
     via: search.via,
@@ -285,6 +300,12 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   loader: async ({ params, deps, location, context, abortController }) => {
     const signal = abortController.signal;
     const locale = getLocale();
+    if (deps.open === 'read') {
+      const { openBookFromWork } = await import('../../books/reader/reading-destination');
+      signal.throwIfAborted();
+      const href = await openBookFromWork(context.queryClient, params, locale, signal);
+      throw redirect({ ...canonicalRedirect(href, '', '', 302), replace: true });
+    }
     const reader =
       deps.realm || deps.board
         ? await awaitSubjectRoute(signal, () =>
@@ -333,6 +354,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     const overviewAddress =
       observed?.kind === 'page' || observed?.kind === 'address' ? observed.overviewAddress : undefined;
     const current = overviewAddress ? subjectAddressPaths(overviewAddress, locale) : undefined;
+    if (deps.slot === 'save' && current && current.id !== params.id) throw changedSaveTarget(params.id);
     if (current && (current.id !== params.id || current.slug !== params.slug)) {
       const requestedView = current.slug !== params.slug && isView(params.slug) ? params.slug : undefined;
       throw redirect(canonicalRedirect(subjectUrlForView(current, requestedView), search));
@@ -353,6 +375,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         context.queryClient.setQueryData(pageQuery.queryKey, observed);
     }
     if (page.kind === 'redirect') {
+      if (deps.slot === 'save') {
+        if (page.target === 'account' || page.id === params.id) throw notFound();
+        throw changedSaveTarget(params.id);
+      }
       if (page.target === 'account')
         throw redirect(canonicalRedirect(accountHref(locale, page.id, view), location.searchStr, location.hash));
       const survivor = await readSubjectCanonicalQuery(
@@ -390,6 +416,14 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       ]),
     );
     const reading = subjectBody(page.page);
+    if (
+      deps.slot === 'save' &&
+      (!reading ||
+        reading.subject.id !== params.id ||
+        reading.subject.context !== PAGE_GLOBAL_CONTEXT ||
+        reading.account)
+    )
+      throw notFound();
     const currentHref = location.publicHref;
     const tabs = subjectTabs(page.page);
     if (reading && !deps.realm && !page.page.account && !tabs.some((tab) => tab.view === 'discussion'))
@@ -426,7 +460,22 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         })
       : { meta: [{ title: m.not_found_heading() }] },
   component: SubjectRoute,
+  notFoundComponent: MissingSubject,
+  errorComponent: SubjectReadingError,
 });
+
+function MissingSubject({ data }: { data?: unknown }) {
+  const reviewing = useLocation({
+    select: (location) => new URLSearchParams(location.searchStr).get('slot') === 'save',
+  });
+  if (!reviewing) return <RealmReadingMissing />;
+  const originalId = data && typeof data === 'object' && 'originalId' in data ? data.originalId : undefined;
+  return typeof originalId === 'string' && validSubjectId(originalId) ? (
+    <MissingSaveReview originalId={originalId} />
+  ) : (
+    <MissingSaveReview />
+  );
+}
 
 function SubjectRoute() {
   const data = Route.useLoaderData();

@@ -1,12 +1,23 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { useState } from 'react';
+import { ArrowUp, TriangleAlert } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { ImportSourceChecks, ImportSourceEvidence } from '../rich-private-entry/source-confirm';
+import { sourceAdmissionBlock } from '../rich-private-entry/admission';
+import { ImportSourceChecks, ImportSourceFields, ImportSourceReference } from '../rich-private-entry/source-confirm';
 import type { MalOwnVoteReadback, MalPreviewRow, MalQuestion } from './contract';
 import { ImportAction } from '../../features/import-review/controls';
-import { malKindLabel, malMatchLabel, malOriginalScoreLabel, malVoteReadKey } from './meaning';
-import { MalReviewedLabels } from './labels';
+import {
+  admittedFields,
+  malKindLabel,
+  malMatchLabel,
+  malOriginalScoreLabel,
+  malProposedState,
+  malTargetFallback,
+  malVoteReadKey,
+} from './meaning';
+import { MalLabelReasons, MalReviewedLabels } from './labels';
 import { malSourcePreview } from './source';
 import type { RowDraft } from './row';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -20,6 +31,7 @@ export function MalConfirmPage({
   question,
   voteReadbacks,
   onBack,
+  onShowRetry,
   onConfirm,
   onConfirmSource,
 }: {
@@ -31,11 +43,15 @@ export function MalConfirmPage({
   question: MalQuestion | null;
   voteReadbacks: Map<string, MalOwnVoteReadback>;
   onBack: () => void;
+  onShowRetry?: (() => void) | undefined;
   onConfirm: (scoreConsents: Set<string>) => void;
   onConfirmSource: (choice: { privacy?: boolean; timestamps?: boolean }) => void;
 }) {
   const [scoreConsents, setScoreConsents] = useState<Set<string>>(() => new Set());
   const ready = rows.filter((row) => row.review);
+  const titleFallback = malTargetFallback(
+    ready.flatMap(({ review }) => (review?.target && !review.skip ? [review.target] : [])),
+  );
   const scoreRows = ready.filter((row) => {
     const score = row.review?.score;
     return (
@@ -58,15 +74,19 @@ export function MalConfirmPage({
     });
   return (
     <section className="space-y-4" data-mal-stage="confirm">
-      <h2 className="text-xl font-semibold">{m.library_import_confirm()}</h2>
+      <h2 className="text-xl font-semibold">
+        {onShowRetry ? m.library_mal_submitted_changes() : m.library_import_confirm()}
+      </h2>
       <p>{m.library_mal_confirm_help({ count: ready.length })}</p>
       <ImportBatchList>
         {ready.map((row) => {
           const review = row.review!;
           const draft = drafts[row.index];
-          const stateSelected = !review.skip && !!draft?.fields.includes('status');
-          const fields = review.skip ? [] : stateSelected ? ['status'] : [];
-          const score = review.score;
+          const fields = review.skip ? [] : (draft?.fields ?? admittedFields(row));
+          const stateSelected = fields.includes('status');
+          const labels = fields.includes('tags') ? review.labels : undefined;
+          const preview = row.sourcePreview ?? malSourcePreview(row);
+          const score = review.skip ? undefined : review.score;
           const nativeQuestion = score?.question ?? question;
           const scoreKey = scoreConsentKey(row);
           const scoreAvailable = scoreRows.includes(row);
@@ -96,34 +116,42 @@ export function MalConfirmPage({
           const readback =
             target && questionId ? voteReadbacks.get(malVoteReadKey(row.index, target, questionId)) : undefined;
           const currentVote = currentVoteLabel(row, score, nativeQuestion?.id, readback);
+          const scoreDetails = (
+            <div className="space-y-2 rounded-md bg-muted/40 p-3">
+              <p className="text-sm">{m.library_mal_source_score({ value: malOriginalScoreLabel(row.score) })}</p>
+              {questionText ? (
+                <p className="h-auto text-sm [overflow-wrap:anywhere]">{questionText}</p>
+              ) : (
+                <p role="status">{m.library_mal_question_unavailable()}</p>
+              )}
+              <p className="text-sm">{m.library_mal_current_vote_label({ value: currentVote })}</p>
+            </div>
+          );
           return (
             <ImportBatchItem key={row.index} title={row.title}>
-              <p className="text-sm">
-                {malKindLabel(row.kind)} · {malMatchLabel(row.match, review.skip)}
+              <p className="text-sm text-muted-foreground">
+                {malKindLabel(row.kind)}
+                {review.skip || row.target === review.target ? ' · ' + malMatchLabel(row.match, review.skip) : null}
               </p>
-              <p className="text-sm">
-                {m.library_mal_state_effect({
-                  effect: review.skip
-                    ? m.library_mal_match_skipped()
-                    : fields.includes('status')
-                      ? (review.state ?? m.library_mal_unsupported_status())
-                      : m.library_mal_state_kept(),
-                })}
-              </p>
-              <p className="text-sm">
-                {m.library_mal_retained_evidence({
-                  fields: row.retained.map((item) => item.field).join(', ') || m.library_mal_none(),
-                })}
-              </p>
-              <div className="space-y-2 rounded-md bg-muted/40 p-3">
-                <p className="text-sm">{m.library_mal_source_score({ value: malOriginalScoreLabel(row.score) })}</p>
-                {questionText ? (
-                  <p className="h-auto text-sm [overflow-wrap:anywhere]">{questionText}</p>
-                ) : (
-                  <p role="status">{m.library_mal_question_unavailable()}</p>
-                )}
-                <p className="text-sm">{m.library_mal_current_vote_label({ value: currentVote })}</p>
-              </div>
+              {!review.skip ? (
+                <ImportTarget target={review.target} context={row.title} titleFallback={titleFallback} />
+              ) : null}
+              {stateSelected ? (
+                <p className="text-sm font-medium">
+                  {m.library_mal_state_effect({
+                    effect: review.state
+                      ? malProposedState(review.state, row.role)
+                      : m.library_mal_unsupported_status(),
+                  })}
+                  {review.replace ? ' · ' + m.library_mal_replace_current() : null}
+                </p>
+              ) : null}
+              {labels?.selections.length ? (
+                <section className="space-y-1">
+                  <h4 className="text-sm font-medium">{m.library_mal_label_adoption()}</h4>
+                  <MalReviewedLabels review={labels} picked={draft?.pickedLabels} />
+                </section>
+              ) : null}
               {score ? (
                 <div className="space-y-2 border-t border-border pt-3">
                   <p className="font-medium">
@@ -134,6 +162,8 @@ export function MalConfirmPage({
                           : m.library_mal_score_adopt_units({ units: score.units ?? '' }),
                     })}
                   </p>
+                  {score.replaceCurrent ? <p className="text-sm">{m.library_mal_score_replace()}</p> : null}
+                  {scoreDetails}
                   {scoreAvailable && scoreKey ? (
                     <label className="h-auto flex items-center gap-3 whitespace-normal [overflow-wrap:anywhere]">
                       <NativeCheckbox
@@ -162,38 +192,79 @@ export function MalConfirmPage({
                     <p role="status">{m.library_mal_score_review_stale()}</p>
                   ) : null}
                 </div>
-              ) : (
-                <p className="text-sm">{m.library_mal_score_effect_none()}</p>
-              )}
-              <ImportTarget target={review.target} />
+              ) : null}
+              {!review.skip && (!stateSelected || !score) ? (
+                <p className="text-sm text-muted-foreground">
+                  {[!stateSelected && m.library_mal_state_kept(), !score && m.library_mal_score_effect_none()]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              ) : null}
+              <dl
+                className="grid gap-x-4 gap-y-1 border-t pt-3 text-sm sm:grid-cols-3 max-sm:[&>div]:grid max-sm:[&>div]:grid-cols-[2fr_3fr] max-sm:[&>div]:gap-2"
+                data-import-source-record={preview.recordId}
+              >
+                <ImportSourceFields preview={preview} />
+              </dl>
+              {stateSelected && target && !row.sourceAdmission && sourceAdmissionBlock(preview) ? (
+                <p className="flex items-start gap-2 text-sm font-medium">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  {preview.sourceCreated.kind === 'unsupported' || preview.sourceUpdated.kind === 'unsupported'
+                    ? m.library_mal_source_timestamp_blocked()
+                    : m.library_mal_source_blocked()}
+                </p>
+              ) : null}
               <ImportDetails>
-                <p className="break-all">{review.version}</p>
-              </ImportDetails>
-              <MalReviewedLabels review={review.labels} />
-              <ImportDetails title={m.library_mal_source_evidence_label()}>
-                <ImportSourceEvidence preview={row.sourcePreview ?? malSourcePreview(row)} />
+                <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                  <ImportSourceReference preview={preview} />
+                  <IdentifierDetail label={m.library_import_review_reference()} value={review.version} />
+                </dl>
+                <MalLabelReasons review={review.labels} />
+                <p className="text-sm">
+                  {m.library_mal_retained_evidence({
+                    fields: row.retained.map((item) => item.field).join(', ') || m.library_mal_none(),
+                  })}
+                </p>
+                {!score ? (
+                  <>
+                    {scoreDetails}
+                    <p className="text-sm">{m.library_mal_not_vote()}</p>
+                  </>
+                ) : null}
               </ImportDetails>
             </ImportBatchItem>
           );
         })}
       </ImportBatchList>
-      <p className="text-sm text-muted-foreground">{m.library_mal_not_vote()}</p>
       <ImportSourceChecks
         prefix="mal"
+        help={m.library_mal_source_help()}
         privacy={confirmPrivacy}
         timestamps={confirmTimestamps}
         disabled={busy}
         onPrivacy={(privacy) => onConfirmSource({ privacy })}
         onTimestamps={(timestamps) => onConfirmSource({ timestamps })}
       />
-      <div className="flex flex-wrap gap-3">
-        <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
-          {m.library_mal_return_review()}
+      {onShowRetry ? (
+        <ImportAction type="button" variant="outline" onClick={onShowRetry}>
+          <ArrowUp aria-hidden />
+          {m.library_mal_show_retry()}
         </ImportAction>
-        <ImportAction type="button" disabled={gated} onClick={() => onConfirm(new Set(scoreConsents))} aria-busy={busy}>
-          {busy ? m.library_mal_confirming() : m.library_mal_confirm()}
-        </ImportAction>
-      </div>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
+            {m.library_mal_return_review()}
+          </ImportAction>
+          <ImportAction
+            type="button"
+            disabled={gated}
+            onClick={() => onConfirm(new Set(scoreConsents))}
+            aria-busy={busy}
+          >
+            {busy ? m.library_mal_confirming() : m.library_mal_confirm()}
+          </ImportAction>
+        </div>
+      )}
     </section>
   );
 }

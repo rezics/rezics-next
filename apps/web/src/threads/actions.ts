@@ -9,6 +9,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { problemCode } from '../kernel/problem-code';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
+import { retryAfterSeconds } from '../kernel/retry-after.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, viewerCredential } from '../session/request.ts';
 import type { DraftMediaState } from './media-state';
@@ -28,6 +29,7 @@ import {
 import { forgetThreadSlug, rememberThreadSlug } from './thread-href';
 import { STANDARD_QUESTION_ID } from './review-vote';
 import { communityPollInput } from './community-poll-draft';
+import { publicationAuthor } from '../accounts/publishing/contract';
 import { isPublicationScopeId } from './publication-scope';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -169,6 +171,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   )
     throw new Error('Invalid community poll');
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
+  const author = publicationAuthor(input);
   const placeId = 'placeId' in input ? input.placeId : undefined;
   const subjectId = 'subjectId' in input ? input.subjectId : undefined;
   const question = 'question' in input;
@@ -189,6 +192,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   };
   if ('kind' in input && input.kind === 'review') {
     if (
+      author.publishingAs ||
       typeof subjectId !== 'string' ||
       question ||
       'subjectIds' in input ||
@@ -213,8 +217,14 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   )
     throw new Error('Invalid discussion draft');
   const subjectIds = discussionSubjectIds(input);
+  if (
+    author.publishingAs &&
+    (poll || visibility === 'draft' || question || subjectId || subjectIds.length || draft.mediaIds?.length)
+  )
+    throw new Error('Invalid delegated discussion');
   return {
     ...base,
+    ...author,
     ...(typeof subjectId === 'string' ? { subjectId } : {}),
     ...(subjectIds.length ? { subjectIds } : {}),
     ...(question ? { question: true as const } : {}),
@@ -222,15 +232,6 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     ...(visibility === undefined ? {} : { visibility }),
     ...(poll ? { poll } : {}),
   };
-}
-
-function parseRetryAfter(value: unknown): number | undefined {
-  if (typeof value !== 'string' || !value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(86400, Math.ceil(seconds));
-  const date = Date.parse(value);
-  if (!Number.isFinite(date)) return undefined;
-  return Math.min(86400, Math.max(0, Math.ceil((date - Date.now()) / 1000)));
 }
 
 function refusal(status: number, headers: HeadersInit | undefined, body?: unknown): WriteFailure {
@@ -246,7 +247,7 @@ function refusal(status: number, headers: HeadersInit | undefined, body?: unknow
   }
   if (status === 400 || status === 413 || status === 422) return { ok: false, reason: 'invalid' };
   if (status === 429) {
-    const retryAfter = parseRetryAfter(new Headers(headers).get('retry-after'));
+    const retryAfter = retryAfterSeconds(new Headers(headers).get('retry-after'), 86400);
     return { ok: false, reason: 'rate-limited', ...(retryAfter === undefined ? {} : { retryAfter }) };
   }
   return { ok: false, reason: 'unavailable' };
@@ -285,7 +286,9 @@ export const replyToThread = createServerFn({ method: 'POST' })
     )
       throw new Error('Invalid thread id');
     const parentId = replyParentId(input);
-    return { ...draft, threadId: input.threadId, ...(parentId === undefined ? {} : { parentId }) };
+    const author = publicationAuthor(input);
+    if (author.publishingAs && draft.mediaIds?.length) throw new Error('Invalid delegated reply');
+    return { ...draft, ...author, threadId: input.threadId, ...(parentId === undefined ? {} : { parentId }) };
   })
   .handler(async ({ data }): Promise<{ ok: true; post: CreatedPost } | WriteFailure> => {
     setResponseHeader('cache-control', 'private, no-store');

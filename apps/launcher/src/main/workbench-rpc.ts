@@ -2,7 +2,7 @@ import type { CloudContext } from './cloud-context';
 import type { ExtensionSource, ProviderSaveReview, WorkbenchDesktopApi } from '@rezics/launcher-contract';
 import type { Launcher, LoaderRequest } from '@rezics/launcher-core';
 import type { MarketplaceApi } from '../shared/marketplace';
-import { marketplaceRpc } from './marketplace';
+import { marketplaceRpc, writeClipboardText } from './marketplace';
 import type { DesktopRpcHandlers, PickOpenPath } from './rpc-types';
 import { optionalText, record, releaseReference, text } from './rpc-values';
 import { extensionEdit, invocation, loaderSelection, modRequest, providerSave } from './workbench-values';
@@ -18,6 +18,7 @@ export function workbenchRpc(
   changed: () => void,
   modsChanged: (instanceId: string) => void,
   authorize?: CloudContext['authorize'],
+  writeClipboard = writeClipboardText,
 ) {
   let extension: { source: ExtensionSource; revision: string } | undefined;
   let mods: { request: LoaderRequest; revision: string } | undefined;
@@ -39,7 +40,9 @@ export function workbenchRpc(
     return review;
   }
 
-  const market = marketplaceRpc(preview, () => generation);
+  // Status can change activation during review, install or reporting, even if that operation then fails.
+  workbench.onRevocation(changed);
+  const market = marketplaceRpc(preview, () => generation, undefined, writeClipboard);
   const handlers: Pick<DesktopRpcHandlers, keyof WorkbenchDesktopApi | keyof MarketplaceApi> = {
     ...market.handlers,
     async searchExtensionCatalogue(query, cursor) {
@@ -67,6 +70,14 @@ export function workbenchRpc(
     listWorkbenchExtensions: () => workbench.list(),
     listExtensionActivity: () => workbench.listActivity(),
     clearExtensionActivity: () => workbench.clearActivity(),
+    async copyExtensionDiagnostic(value) {
+      const { at, action, target, outcome } = record(value);
+      const entry = (await workbench.listActivity()).find(
+        (row) => row.at === at && row.action === action && row.target === target && row.outcome === outcome,
+      );
+      if (!entry) throw new Error('Refresh activity before copying a diagnostic.');
+      await writeClipboard(JSON.stringify(entry));
+    },
     async chooseWorkbenchExtension() {
       const epoch = generation;
       const file = await pick({

@@ -22,7 +22,9 @@ export function hosted() {
     !VAULT_ACCESS_ORIGIN &&
     !VAULT_ACCESS_SECRET &&
     !VAULT_SESSION_ORIGIN &&
-    !VAULT_SESSION_SECRET
+    !VAULT_SESSION_SECRET &&
+    !process.env.VAULT_RECOVERY_KEY &&
+    !process.env.VAULT_AUTHORITY_KEY
   ) {
     requireThat(VAULT_ISSUER, 503);
     return;

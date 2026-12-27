@@ -1,6 +1,7 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -53,6 +54,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
 };
 type Scenario =
   | 'Revisions'
+  | 'MatchingRevisions'
   | 'Comparison'
   | 'LongBlockComparison'
   | 'ConflictedDraft'
@@ -63,6 +65,9 @@ type Scenario =
   | 'WindowEdge'
   | 'Backlinks'
   | 'DeliberateFocus';
+const firstTitle = 'The promise at the end of the scene';
+const secondTitle = 'The promise and its cost';
+const revisionTitle = (id: string) => (id === revisionA ? firstTitle : secondTitle);
 const olderCursor = 'illustrative +/= exact older request';
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
   const original: KnowledgePrivateHead = {
@@ -71,7 +76,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     documentId,
     revisionId: revisionA,
     publicationId: null,
-    title: 'The promise at the end of the scene',
+    title: firstTitle,
     language: 'en',
     licence: 'CC-BY-SA-4.0',
     subjectIds: [knowledgeSubjectId],
@@ -97,7 +102,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
   const current: KnowledgePrivateHead = {
     ...original,
     revisionId: revisionB,
-    title: 'The promise and its cost',
+    title: scenario === 'MatchingRevisions' ? firstTitle : secondTitle,
     body: revisedBody,
   };
   const saved = (id: string): KnowledgeHistoryRevision => {
@@ -211,7 +216,10 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
               language: head.language,
               licence: head.licence,
               sha256: saved(head.revisionId).sha256,
-              createdAt: head.revisionId === revisionA ? '2026-11-01T09:00:00.000Z' : '2026-11-02T12:30:00.000Z',
+              createdAt:
+                scenario !== 'MatchingRevisions' && head.revisionId === revisionA
+                  ? '2026-11-01T09:00:00.000Z'
+                  : '2026-11-02T12:30:00.000Z',
             })),
             next,
           },
@@ -282,14 +290,14 @@ async function open(canvasElement: HTMLElement) {
 async function revisionControl(canvasElement: HTMLElement, side: string, id: string) {
   const canvas = within(canvasElement);
   const trigger = await canvas.findByRole('combobox', { name: side });
-  await expect(await canvas.findByText(id, { selector: '#knowledge-revisions ol > li > p' })).toBeVisible();
+  await expect(await canvas.findByRole('heading', { name: revisionTitle(id), level: 3 })).toBeVisible();
   await waitFor(() => expect(trigger).toBeEnabled());
   return trigger;
 }
 async function chooseRevision(canvasElement: HTMLElement, side: string, id: string) {
   const trigger = await revisionControl(canvasElement, side, id);
-  await selectSharedOption(trigger, new RegExp(id));
-  await expect(trigger).toHaveTextContent(id);
+  await chooseSelectOptionByName(trigger, new RegExp(revisionTitle(id)));
+  await expect(trigger).toHaveTextContent(revisionTitle(id));
 }
 
 async function compareRevisions(canvasElement: HTMLElement) {
@@ -305,6 +313,23 @@ export const Revisions: Story = {
   play: async ({ canvasElement }) => {
     await open(canvasElement);
     await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionA)).toBeVisible();
+  },
+};
+export const MatchingRevisions: Story = {
+  args: { scenario: 'MatchingRevisions' },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    for (const [side, id] of [
+      [m.knowledge_history_left(), revisionA],
+      [m.knowledge_history_right(), revisionB],
+    ] as const) {
+      const control = await canvas.findByRole('combobox', { name: side });
+      await waitFor(() => expect(control).toBeEnabled());
+      const label = shortenIdentifier(id, [revisionA, revisionB]);
+      await chooseSelectOptionByName(control, new RegExp(label));
+      await expect(control).toHaveTextContent(firstTitle);
+      await expect(control).toHaveTextContent(label);
+    }
   },
 };
 export const Comparison: Story = {
@@ -391,8 +416,9 @@ export const Unavailable: Story = {
   args: { scenario: 'Unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
-    await expect(await canvas.findByText(m.knowledge_history_unavailable())).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_history_page_unavailable())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.knowledge_private_retry() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_history_restart() })).toBeNull();
   },
 };
 
@@ -412,25 +438,49 @@ export const CrossPageComparisonReturn: Story = {
     canvas.getByRole('button', { name: m.knowledge_history_back() }).focus();
     await userEvent.keyboard('[Enter]');
     await expect(canvas.getByRole('button', { name: m.knowledge_history_compare() })).toHaveFocus();
-    await expect(canvas.getByRole('combobox', { name: m.knowledge_history_right() })).toHaveTextContent(revisionA);
+    await expect(canvas.getByRole('combobox', { name: m.knowledge_history_right() })).toHaveTextContent(firstTitle);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
-    await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionB)).toHaveTextContent(revisionB);
+    await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionB)).toHaveTextContent(
+      secondTitle,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
-    await expect(await revisionControl(canvasElement, m.knowledge_history_right(), revisionA)).toHaveTextContent(revisionA);
+    await expect(await revisionControl(canvasElement, m.knowledge_history_right(), revisionA)).toHaveTextContent(
+      firstTitle,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_return() }));
     await expect(title).toHaveValue('My retained cross-page draft');
   },
 };
+async function failLaterPage(canvasElement: HTMLElement) {
+  const canvas = await open(canvasElement);
+  await revisionControl(canvasElement, m.knowledge_history_left(), revisionB);
+  canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
+  await userEvent.keyboard('[Enter]');
+  await expect(await canvas.findByText(m.knowledge_history_page_unavailable())).toBeVisible();
+  const history = canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 });
+  await expect(history).toHaveFocus();
+  return { canvas, history };
+}
+
+export const FailedLaterPage: Story = {
+  args: { scenario: 'FailedExactRetry' },
+  play: async ({ canvasElement }) => {
+    const title = await within(canvasElement).findByLabelText(m.knowledge_private_document_title(), {
+      selector: 'input',
+    });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'The promise at the ferry');
+    const { canvas } = await failLaterPage(canvasElement);
+    await expect(canvas.getByRole('button', { name: m.knowledge_history_restart() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_retry() })).toBeEnabled();
+    await expect(title).toHaveValue('The promise at the ferry');
+  },
+};
+
 export const FailedExactRetry: Story = {
   args: { scenario: 'FailedExactRetry' },
   play: async ({ canvasElement }) => {
-    const canvas = await open(canvasElement);
-    await revisionControl(canvasElement, m.knowledge_history_left(), revisionB);
-    canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
-    await userEvent.keyboard('[Enter]');
-    await expect(await canvas.findByText(m.knowledge_history_unavailable())).toBeVisible();
-    const history = canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 });
-    await expect(history).toHaveFocus();
+    const { canvas, history } = await failLaterPage(canvasElement);
     canvas.getByRole('button', { name: m.knowledge_private_retry() }).focus();
     await userEvent.keyboard('[Enter]');
     await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionA)).toBeVisible();
@@ -484,7 +534,7 @@ export const ExactBacklinks: Story = {
     await userEvent.click(
       await canvas.findByRole('button', {
         name: m.knowledge_backlinks_heading(),
-        description: 'The promise at the end of the scene',
+        description: /The promise at the end of the scene/,
       }),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_backlinks_search() }));
@@ -494,17 +544,17 @@ export const ExactBacklinks: Story = {
     const repeated = 'Workshop notes on promises, consequences and the closing scene';
     const duplicates = canvas.getAllByRole('link', { name: repeated });
     await expect(duplicates).toHaveLength(2);
-    await expect(duplicates[0]).toHaveAccessibleDescription(/000000000076/);
-    await expect(duplicates[1]).toHaveAccessibleDescription(/000000000078/);
+    await expect(duplicates[0]).toHaveAccessibleDescription(/000076/);
+    await expect(duplicates[1]).toHaveAccessibleDescription(/000078/);
     const repairs = () => canvas.getAllByRole('link', { name: m.knowledge_reference_repair_action() });
     await expect(repairs()).toHaveLength(3);
     const selected = repairs()[1]!;
     const destination = selected.getAttribute('href');
     await expect(destination).toContain('/documents/0192f3a0-6c1e-7b2a-9d4e-000000000078?referenceRepair=');
-    await selectSharedOption(chooser, m.rwkbsource_copies());
+    await chooseSelectOptionByName(chooser, m.rwkbsource_copies());
     await expect(canvas.queryByRole('link', { name: 'The promise in the next scene' })).not.toBeInTheDocument();
     await expect(repairs()).toHaveLength(2);
-    await selectSharedOption(chooser, m.knowledge_reference_role_uses());
+    await chooseSelectOptionByName(chooser, m.knowledge_reference_role_uses());
     await expect(canvas.getAllByRole('link', { name: repeated })).toHaveLength(1);
     await expect(repairs()).toHaveLength(1);
     await expect(repairs()[0]).toHaveAttribute('href', destination);
@@ -519,7 +569,7 @@ export const ExactBacklinks: Story = {
     await expect(selected).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_return() }));
     await expect(chooser).toHaveFocus();
-    await selectSharedOption(chooser, m.rwkbsource_all());
+    await chooseSelectOptionByName(chooser, m.rwkbsource_all());
     await expect(repairs()).toHaveLength(3);
   },
 };

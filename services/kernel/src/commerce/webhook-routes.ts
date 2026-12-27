@@ -1,6 +1,6 @@
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { reserveIngressBody } from '../http/body.ts';
 import { t } from 'elysia';
-import type { createApp } from '../http/app.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { classifyStripeEvent, verifyStripeEvent, WebhookSignatureError } from './webhook.ts';
 import type { CommerceWork } from './work-contract.ts';
@@ -47,7 +47,7 @@ export function stripeWebhookRoutes(
     {
       parse: 'none',
       // This provider endpoint has no Access action and is excluded from its catalogue.
-      detail: { hide: true, 'x-exposure': 'public' },
+      detail: { hide: true, 'x-exposure': 'public', 'x-rate-limit': defineRateLimit({ family: 'provider', units: 1 }) },
       response: {
         200: t.Object({ received: t.Literal(true) }, { additionalProperties: false }),
         400: problemSchema('invalid_request', 'invalid_signature'),

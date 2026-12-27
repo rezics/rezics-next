@@ -1,3 +1,4 @@
+import { selectOptions } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -500,8 +501,8 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         terminal.page = { ...terminal.page, entries: [], next: null };
         await settle(index, terminal);
         expect(link(m.library_next_page())).toBeUndefined();
-        const visited = host.querySelector<HTMLSelectElement>('[data-shelf-pages] select');
-        expect(Array.from(visited!.options, (option) => option.value)).toEqual(['1', '2', '3']);
+        const visited = host.querySelector('[data-shelf-pages] [role="combobox"]');
+        expect((await selectOptions(visited)).map((option) => option.dataset.value)).toEqual(['1', '2', '3']);
         expect(windows.previous).toBe('next-C');
         display = { layout: 'grid', size: 'm' };
         await show(session('C', 'csrf-rotated-again'), true, true);

@@ -1,8 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
+import type { AssetCloseStage } from './public-filter-custody-contract.ts';
+import type { BookShelfFacet } from './book-keyword-pruning.ts';
 import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
-import type { DiscoveryConsumerQuery } from './discovery.ts';
+import type { DiscoveryConsumerQuery, DiscoveryEngineHit } from './discovery.ts';
+import type { SearchHit } from './query.ts';
 import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type { StockBookPageFinal } from './stock-book-rank-window.ts';
@@ -16,6 +19,8 @@ import type {
   PublicFilterConsumerUnavailable,
   PublicFilterQueriedObservation,
 } from './public-filter-consumer-contract.ts';
+
+export type TitleWorkCandidates = (ids: readonly string[]) => Promise<readonly (SearchHit | DiscoveryEngineHit)[]>;
 
 /** Fixed labels from the original capture. No consumer, key, observation or source payload is retained. */
 export type PublicFilterCaptureWitness =
@@ -98,6 +103,8 @@ export type PublicFilterCoveragePage = Readonly<{
     sealStockRank?: () => Promise<readonly import('./stock-book-rank-window.ts').StockBookRankMember[]>,
   ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
+  /** One keyed nomination per window on its original observation. Does not consume the ranked stream. */
+  titleWorkCandidates?: TitleWorkCandidates;
   query(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
@@ -105,6 +112,7 @@ export type PublicFilterCoveragePage = Readonly<{
   queryDiscovery(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
+    shelf?: BookShelfFacet,
   ): Promise<DiscoveryConsumerQuery>;
   /** Private mounted Book selection. Finish or refill must settle this first window before publication. */
   queryBookFirstWindow?(queried: PublicFilterQueriedObservation): Promise<DiscoveryConsumerQuery>;
@@ -128,7 +136,9 @@ export type PublicFilterCoveragePage = Readonly<{
   mayCloseObservationOnFailure?(): boolean;
   /** Release this finished page's reference while closing its exhausted observation.
    * A lazy page exposes the operation only after opening its native page. */
-  closeExhausted?: (() => Promise<void>) | undefined;
+  closeExhausted?: ((observe?: (stage: AssetCloseStage) => void) => Promise<void>) | undefined;
+  /** True only for the page's own freshly attached asset PIT after successful FINAL. */
+  ownsAssetPit?(queried: PublicFilterQueriedObservation): boolean;
   /** Translate native refusal without treating an unknown serving error as authority. */
   failure(error: unknown): PublicFilterConsumerUnavailable;
 }>;

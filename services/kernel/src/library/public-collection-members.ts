@@ -52,6 +52,46 @@ function disclosureOriginalsBound(keys: number): Bound {
   };
 }
 
+// The seal's original is the exact retained output key. Whole-query outputs also carry the
+// native Source operand that supported that key. Both survive independently of the private Source.
+export async function readPublicDisclosureRows(
+  pool: OwnerQueryDependencies['pool'],
+  deadline: number,
+  route: number,
+  collectionId: string,
+  page: { generation: string; rows: readonly PublicOutputOriginalKey[] },
+  work: NativeCollectionWork,
+) {
+  if (!page.rows.length) return page.rows;
+  const ids = page.rows.map(({ original }) => original);
+  const reservation = work.reserve(ordinaryPageWorkDimensions(disclosureOriginalsBound(ids.length)));
+  reservation.dispatch();
+  let complete = false;
+  try {
+    const { rows } = await withCollectionReadConnection(pool, deadline, (client) =>
+      client.query<{ subjectId: string; originalSubjectId: string | null }>(disclosureOriginalsSQL, [
+        route,
+        collectionId,
+        page.generation,
+        ids,
+      ]),
+    );
+    const originals = new Map(rows.map((row) => [row.subjectId, row.originalSubjectId]));
+    if (rows.length !== ids.length || originals.size !== ids.length) throw new ProblemError('dependency_unavailable');
+    const restored = page.rows.map(({ original, terminal }) => {
+      const sourceOriginal = originals.get(original);
+      if (!sourceOriginal) throw new ProblemError('dependency_unavailable');
+      originals.delete(original);
+      return { original: sourceOriginal, terminal };
+    });
+    complete = true;
+    return restored;
+  } finally {
+    // Only a one-to-one return proves both the complete header and every lateral member probe hit.
+    reservation.settle(complete ? { emptySeeks: 0 } : {});
+  }
+}
+
 /** The public branch pages only the selected, sealed output. Its original witnesses still require live disclosure. */
 export async function readPublicCollectionMembers(
   deps: OwnerQueryDependencies & { tokens: KeyRing },
@@ -144,32 +184,8 @@ export async function readPublicCollectionMembers(
   let after: PublicOutputOriginalKey | null = position
     ? { terminal: String(position.after[3]), original: lastOriginal }
     : null;
-  // The seal's original is the exact retained output key. Whole-query outputs also carry the
-  // native Source operand that supported that key. Both survive independently of the private Source.
-  const disclosureRows = async (page: Awaited<ReturnType<typeof seek>>) => {
-    if (!page.rows.length) return page.rows;
-    const ids = page.rows.map(({ original }) => original);
-    const reservation = work.reserve(ordinaryPageWorkDimensions(disclosureOriginalsBound(ids.length)));
-    reservation.dispatch();
-    try {
-      const { rows } = await withCollectionReadConnection(deps.pool, input.deadline, (client) =>
-        client.query<{ subjectId: string; originalSubjectId: string | null }>(disclosureOriginalsSQL, [
-          route,
-          input.collectionId,
-          page.generation,
-          ids,
-        ]),
-      );
-      const originals = new Map(rows.map((row) => [row.subjectId, row.originalSubjectId]));
-      return page.rows.map(({ original, terminal }) => {
-        const sourceOriginal = originals.get(original);
-        if (!sourceOriginal) throw new ProblemError('dependency_unavailable');
-        return { original: sourceOriginal, terminal };
-      });
-    } finally {
-      reservation.settle();
-    }
-  };
+  const disclosureRows = (page: Awaited<ReturnType<typeof seek>>) =>
+    readPublicDisclosureRows(deps.pool, input.deadline, route, input.collectionId, page, work);
   const mintTime = () =>
     withCollectionReadConnection(deps.pool, input.deadline, (client) => mintReadTime(client, clock));
   const at = await mintTime();

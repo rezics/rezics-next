@@ -1,7 +1,7 @@
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo } from 'react';
 import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
-import { browserObservation } from '../../session/observation';
+import { browserObservation } from '../../reader/lifetime/index';
 import { routeHistoryCoordinates } from '../../moderation/reporter-history/coordinates';
 import { reporterHistoryFocusFor } from '../../moderation/reporter-history/focus';
 import { prepareExposure } from '../../kernel/exposure';

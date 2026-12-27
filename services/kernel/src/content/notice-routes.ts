@@ -1,17 +1,15 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { withHeaders } from '@elysia/openapi';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import {
   acknowledgeNotice,
   assertCurrentInboxViewer,
@@ -45,7 +43,7 @@ const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, {
 const muteParams = t.Object({ accountId: t.String(), threadId: t.String() }, { additionalProperties: false });
 const muteState = t.Object({ muted: t.Boolean() }, { additionalProperties: false });
 const muteId = t.String({ format: 'uuid' });
-const inboxKind = t.Optional(t.Union([t.Literal('mention'), t.Literal('moderation_decision')]));
+const inboxKind = t.Optional(t.Union([t.Literal('reply'), t.Literal('mention'), t.Literal('moderation_decision')]));
 function mutePage() {
   return memoizedValue(mutePage, () =>
     t.Object(
@@ -152,6 +150,21 @@ function item() {
           state: t.Union([t.Literal('available'), t.Literal('withheld')]),
           threadId: t.Union([t.String(), t.Null()]),
           postId: t.Union([t.String(), t.Null()]),
+          publishedByDelegate: t.Optional(t.Literal(true)),
+          place: t.Optional(
+            t.Union([
+              t.Object({ kind: t.Literal('global') }, { additionalProperties: false }),
+              t.Object(
+                {
+                  kind: t.Literal('realm'),
+                  id: t.String(),
+                  title: t.String(),
+                  address: t.Union([t.String(), t.Null()]),
+                },
+                { additionalProperties: false },
+              ),
+            ]),
+          ),
           boardId: t.Union([t.String(), t.Null()]),
           threadTitle: t.Union([t.String(), t.Null()]),
           boardTitle: t.Union([t.String(), t.Null()]),
@@ -226,7 +239,7 @@ function requireViewer(actor: Actor, accountId: string): asserts actor is Accoun
 }
 
 /** Mounts the account-private notification API on the content kernel. */
-export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app
     .get(
       '/v1/accounts/:accountId/notification-mutes',
@@ -264,7 +277,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
       {
         params,
         body: strictContentSchema(t.Object({ muteId }, { additionalProperties: false })),
-        response: { 204: t.Void(), ...failures(), 429: problemSchema('rate_limited') },
+        response: { 204: t.Void(), ...failures() },
         detail: {
           operationId: 'notifications.clear_conversation_mute',
           'x-exposure': 'public',
@@ -305,7 +318,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
       {
         params: muteParams,
         body: strictContentSchema(muteState),
-        response: { 200: muteState, ...failures(), 429: problemSchema('rate_limited') },
+        response: { 200: muteState, ...failures() },
         detail: {
           operationId: 'notifications.set_conversation_mute',
           'x-exposure': 'public',
@@ -492,7 +505,6 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
           204: withHeaders(t.Void(), sessionHeader()),
           ...failures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           422: problemSchema('idempotency_conflict', 'too_many_events'),
         },
         detail: {
@@ -538,7 +550,6 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
           204: withHeaders(t.Void(), sessionHeader()),
           ...failures(),
           403: problemSchema('forbidden'),
-          429: problemSchema('rate_limited'),
           422: problemSchema('idempotency_conflict', 'too_many_events'),
         },
         detail: {

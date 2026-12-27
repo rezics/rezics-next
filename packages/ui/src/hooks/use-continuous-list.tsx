@@ -12,6 +12,7 @@ export function useContinuousList({
   onNext,
   rowAttribute,
   retiringKeys,
+  previous,
   automatic = false,
 }: {
   region: RefObject<HTMLElement | null>;
@@ -22,29 +23,53 @@ export function useContinuousList({
   onNext: ContinueList | undefined;
   rowAttribute: `data-${string}`;
   retiringKeys?: readonly string[] | undefined;
+  previous?: {
+    edge: RefObject<HTMLElement | null>;
+    enabled: boolean;
+    retiringKeys?: readonly string[] | undefined;
+    onPrevious: (beforeAutomaticCommit: () => boolean) => void;
+  };
 }) {
   const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  const compensated = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
     const saved = anchor.current;
     anchor.current = null;
-    if (!saved?.row.isConnected) return;
+    if (!saved) return;
+    const id = saved.row.getAttribute(rowAttribute);
+    const row = saved.row.isConnected
+      ? saved.row
+      : Array.from(region.current?.querySelectorAll<HTMLElement>(`[${rowAttribute}]`) ?? []).find(
+          (candidate) => candidate.getAttribute(rowAttribute) === id,
+        );
+    if (!row) return;
     // Compensate only for the displacement left by the browser's own scroll anchoring.
-    const delta = saved.row.getBoundingClientRect().top - saved.top;
-    if (Math.abs(delta) >= 0.5) saved.row.ownerDocument.defaultView?.scrollBy({ top: delta, behavior: 'instant' });
+    const delta = row.getBoundingClientRect().top - saved.top;
+    const view = row.ownerDocument.defaultView;
+    if (Math.abs(delta) >= 0.5) view?.scrollBy({ top: delta, behavior: 'instant' });
+    compensated.current = view?.scrollY;
   });
-  const nearEnd = useEffectEvent((signal: AbortSignal) => {
-    const control = edge.current;
+  const nearEnd = useEffectEvent((signal: AbortSignal, backwards = false) => {
+    const control = backwards ? previous?.edge.current : edge.current;
     const list = region.current;
-    if (!enabled || !control || !list || !next || !onNext || control.getAttribute('aria-disabled') === 'true') return;
+    if (!control || !list || control.getAttribute('aria-disabled') === 'true') return;
+    if (backwards ? !previous?.enabled : !enabled || !next || !onNext) return;
     const doc = control.ownerDocument;
     const height = doc.documentElement.clientHeight;
-    if (control.getBoundingClientRect().top > height + Math.min(720, height * 0.8)) return;
+    const near = () => {
+      const margin = Math.min(720, height * 0.8);
+      const rect = control.getBoundingClientRect();
+      return backwards ? rect.bottom >= -margin : rect.top <= height + margin;
+    };
+    if (!near()) return;
+    const retiring = backwards ? previous?.retiringKeys : retiringKeys;
     const rowSelector = `[${rowAttribute}]`;
     const canAdvance = (commit: boolean) => {
       if (
         signal.aborted ||
         doc.hidden ||
         !control.isConnected ||
+        (commit && !near()) ||
         control.closest('[inert]') ||
         doc.activeElement === control ||
         (!automatic &&
@@ -55,8 +80,8 @@ export function useContinuousList({
             list.querySelector(`${rowSelector} [aria-expanded="true"], ${rowSelector} [aria-busy="true"]`)))
       )
         return false;
-      if (!retiringKeys?.length) return true;
-      const ids = new Set(retiringKeys);
+      if (!backwards && !retiring?.length) return true;
+      const ids = new Set(retiring);
       const selection = doc.getSelection();
       const article = ':scope > [id][tabindex="-1"]';
       let visible: HTMLElement | undefined;
@@ -64,7 +89,7 @@ export function useContinuousList({
       for (const row of list.querySelectorAll<HTMLElement>(rowSelector)) {
         const rect = row.getBoundingClientRect();
         if (ids.has(row.getAttribute(rowAttribute)!)) {
-          if (rect.bottom > 0) return false;
+          if (backwards ? rect.top < height : rect.bottom > 0) return false;
           if (row.contains(doc.activeElement)) {
             // A fragment focuses a static article. Keep keyboard reading in view when that article rolls off.
             if (!automatic || row.querySelector(article) !== doc.activeElement) return false;
@@ -85,18 +110,23 @@ export function useContinuousList({
       return !!visible || automatic;
     };
     // A reader may have scrolled back, paused or begun interacting while the request was in flight.
-    if (canAdvance(false)) onNext(next, () => canAdvance(true));
+    if (!canAdvance(false)) return;
+    if (backwards) previous?.onPrevious(() => canAdvance(true));
+    else if (next) onNext?.(next, () => canAdvance(true));
   });
   useEffect(() => {
-    if (!enabled || !next) return;
+    if ((!enabled || !next) && !previous?.enabled) return;
     const view = region.current?.ownerDocument.defaultView;
     if (!view) return;
     const controller = new view.AbortController();
     let last = view.scrollY;
     const scroll = () => {
-      const down = view.scrollY > last;
+      const delta = view.scrollY - last;
       last = view.scrollY;
-      if (down) nearEnd(controller.signal);
+      const adjusted = compensated.current;
+      compensated.current = undefined;
+      if (!delta || last === adjusted) return;
+      nearEnd(controller.signal, delta < 0);
     };
     const check = () => nearEnd(controller.signal);
     const options = { signal: controller.signal };
@@ -118,7 +148,7 @@ export function useContinuousList({
       controller.abort();
       view.removeEventListener('scroll', scroll);
     };
-  }, [automatic, enabled, next, region, edge]);
+  }, [automatic, enabled, next, region, edge, previous?.enabled]);
 
   // Before changing presentation, keep the page containing the active or visible item.
   // Return its identity so the owner can discard other batches without another request.

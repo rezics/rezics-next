@@ -415,6 +415,7 @@ function DynamicCollectionPageLifetime({
         </p>
         {current.cursorRestarted ? <p role="status">{m.library_collections_cursor_reset()}</p> : null}
         <CollectionReadingToolbar
+          searchId={membersReady && current.publicMemberWindow ? current.id : undefined}
           value={layout ?? 'list'}
           href={(next) =>
             savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout: next, returnTo })

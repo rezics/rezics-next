@@ -29,7 +29,7 @@ const families: OwnerLeaf[] = [
   ...(['active', 'completed', 'abandoned'] as const).map((lifecycle) => ({
     owner: { session: { profileId: 'recipe.v2', lifecycle } },
   })),
-  { owner: { holding: { profileId: 'legacy-fixed-v1' } } },
+  { owner: { holding: { profileId: 'book.edition' } } },
   { owner: { holding: { profileId: 'game', platformId: label, status: 'owned' } } },
   { owner: { holding: { profileId: 'book.reading', kind: 'physical' } } },
   { owner: { holding: { profileId: 'book.reading', status: 'owned' } } },
@@ -200,7 +200,7 @@ test('owner parsing rejects unknown selectors, malformed operands and non-native
   cases.push([{ owner: { label: { id: label, name: 'Name' } } }, '/owner/label/name', 'unknown_field']);
   for (const [input, pointer, code] of cases) refuses(() => parseFilter(input), pointer, code);
   expect(
-    admit({ owner: { holding: { profileId: 'a'.repeat(64), kind: 'seed-tray.v2', status: 'legacy-unspecified' } } }),
+    admit({ owner: { holding: { profileId: 'a'.repeat(64), kind: 'seed-tray.v2', status: 'checked-out' } } }),
   ).toBeTruthy();
 });
 

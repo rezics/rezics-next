@@ -1,3 +1,4 @@
+import { claimCheckout, refreshCheckout } from './support/checkout-refresh.ts';
 import { expect, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
@@ -63,13 +64,14 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     const creditTerms = { ...terms, programmeId: newId(workRoute) };
     const sellerAccountId = seller.accountId;
     const configuration = { pool, access: system.access, clock: () => new Date() };
+    let providerTime: Date | undefined;
     const stripe = createStripePort({
       apiKey: 'sk_test_work_preorder',
       managedPayments: false,
       host: '127.0.0.1',
       port: fake.port,
       protocol: 'http',
-      clock: configuration.clock,
+      clock: () => providerTime ?? configuration.clock(),
     });
     const commands = createCommerceCommands({
       ...configuration,
@@ -296,11 +298,17 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     });
 
     fake.pay(session);
+    await expect(
+      disabled.beginCheckoutRefresh({ orderId: order.id, sessionId: session, workflowId: key() }),
+    ).rejects.toBeInstanceOf(GrantDeniedError);
+    const payment = await claimCheckout(commands, order.id, session, key());
+    providerTime = configuration.clock();
     const paid = await stripe.readCheckout(session);
-    await expect(commands.applyCheckoutSnapshot(structuredClone(paid), key())).resolves.toEqual({ changed: false });
+    await expect(commands.applyClaimedCheckoutSnapshot(structuredClone(paid), payment)).resolves.toEqual({
+      changed: false,
+    });
     expect(await readFirstPaid()).toBeNull();
-    const paymentKey = key();
-    const settlement = await commands.applyCheckoutSnapshot(paid, paymentKey);
+    const settlement = await commands.applyClaimedCheckoutSnapshot(paid, payment);
     expect(settlement).toMatchObject({ changed: true, replayed: false });
     if (!settlement.changed) throw new Error('Expected the original paid settlement command receipt');
     const firstPaid = { firstPaidAt: paid.observedAt, transactionId: settlement.transactionId };
@@ -329,17 +337,18 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     } finally {
       releaseOperationalTime(supportTime);
     }
-    expect(await commands.applyCheckoutSnapshot(paid, paymentKey)).toMatchObject({ changed: true, replayed: true });
-    expect(await commands.applyCheckoutSnapshot(paid, key())).toEqual({ changed: false });
+    expect(await commands.applyClaimedCheckoutSnapshot(paid, payment)).toMatchObject({ changed: true, replayed: true });
+    expect(await refreshCheckout(commands, order, stripe, key())).toEqual({ changed: false });
     // A paid order from before the disposition migration already has its immutable first-paid witness.
     await pool.query(
       'UPDATE commerce.purchase_order SET paid_disposition=NULL, paid_disposition_at=NULL WHERE (route,order_id)=($1,$2)',
       [route, order.id],
     );
     expect(await readPaidDisposition()).toEqual({ ...firstPaid, disposition: null });
-    expect(await commands.applyCheckoutSnapshot(paid, key())).toMatchObject({ changed: true });
+    expect(await refreshCheckout(commands, order, stripe, key())).toMatchObject({ changed: true });
     expect(await readPaidDisposition()).toEqual(confirmed);
-    expect(await commands.applyCheckoutSnapshot(paid, key())).toEqual({ changed: false });
+    expect(await refreshCheckout(commands, order, stripe, key())).toEqual({ changed: false });
+    providerTime = undefined;
     const replay = await purchase();
     expect(replay).toMatchObject({ id: order.id, settlement: 'paid', checkoutSessionId: session });
     expect(await readFirstPaid()).toEqual(firstPaid);
@@ -560,8 +569,9 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       code: 'benefit_already_owned',
     });
     fake.refundRemaining(session, 'remaining');
+    const refund = await claimCheckout(commands, order.id, session, key());
     const refunded = await stripe.readCheckout(session);
-    expect(await commands.applyCheckoutSnapshot(refunded, key())).toMatchObject({
+    expect(await commands.applyClaimedCheckoutSnapshot(refunded, refund)).toMatchObject({
       changed: true,
     });
     expect(await readOrder(pool, route, order.id)).toMatchObject({
@@ -630,8 +640,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     const sourceOrder = await checkout(checkoutDependencies, buyer, sourceOffer.id, sourceOffer.revision, key());
     if (!sourceOrder.checkoutSessionId) throw new Error('Chapter purchase did not bind a fake session');
     fake.pay(sourceOrder.checkoutSessionId);
-    const sourcePaid = await stripe.readCheckout(sourceOrder.checkoutSessionId);
-    expect(await commands.applyCheckoutSnapshot(sourcePaid, key())).toMatchObject({ changed: true });
+    expect(await refreshCheckout(commands, sourceOrder, stripe, key())).toMatchObject({ changed: true });
     const [purchasedChapter, chapterGrant] = await Promise.all([
       readOrder(pool, route, sourceOrder.id),
       readOrderEntitlement(pool, route, sourceOrder.id),

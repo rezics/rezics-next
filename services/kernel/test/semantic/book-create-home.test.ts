@@ -35,7 +35,7 @@ test('capture of a fresh original binds its native home on the first protected r
     const original = newId(route);
     const rollback = new Error('Stop after admission');
     await expect(
-      runIdentityTerminalCommand(db.pool, { partition }, async (tx) => {
+      runIdentityTerminalCommand(db.pool, { maintenance: true, partition }, async (tx) => {
         await admitIdentityTerminalCapture(tx, [newId(0x7220), original, original]);
         const { rows } = await tx.query('SELECT semantic.terminal_test_home() AS home');
         expect(rows).toEqual([{ home: partition }]);

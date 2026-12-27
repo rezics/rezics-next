@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
@@ -81,14 +82,8 @@ import { progressSessionAddress } from './progress-address';
 import { acceptsProgressCorrection, progressHistoryRecord } from './progress-history-restore';
 import { ProgressSessionWorkspace } from './progress-session-workspace';
 
-const buttonClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control',
-);
-const returnLink = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control px-0',
-);
+const buttonClass = cn(buttonVariants({ variant: 'outline' }), 'ui-control');
+const returnLink = cn(buttonVariants({ variant: 'link' }), 'ui-control px-0');
 
 const { Exposure } = exposure;
 const readDetail = async (data: ProgressDetailAddress, isCurrent: () => boolean) => {
@@ -428,6 +423,11 @@ export function CurrentProgressDetail({
           if (paths.changes.current !== undefined) admittedAddress.changes = paths.changes.current;
           if (paths.units.current !== undefined) admittedAddress.units = paths.units.current;
           const fresh = await readDetail(admittedAddress, current);
+          // A refused editor refresh retires the entire admitted visit, including its history and journal.
+          if (current() && (fresh.state === 'forbidden' || fresh.state === 'refused')) {
+            client.setQueryData<ProgressDetail>(queryKey, { ...fresh, address });
+            return { signedIn: false, idempotencyKey: '' };
+          }
           if (!current() || !matchingDetail(fresh, viewer, admittedAddress))
             return { signedIn: false, idempotencyKey: '' };
           return fresh.progress;
@@ -480,7 +480,15 @@ export function CurrentProgressDetail({
       <article className="max-w-4xl space-y-6">
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">
-          {query.isFetching && viewer && allowed ? m.library_progress_discovery_loading() : m.library_progress_unavailable()}
+          {query.isFetching && viewer && allowed
+            ? m.library_progress_discovery_loading()
+            : viewer &&
+                allowed &&
+                !query.isError &&
+                query.data?.state === 'forbidden' &&
+                sameAddress(query.data.address, address)
+              ? m.library_progress_discovery_forbidden()
+              : m.library_progress_unavailable()}
         </p>
         <Link to="/library/progress" search={{}} className={buttonClass}>
           {m.library_progress_return_to_progress()}
@@ -1776,7 +1784,9 @@ function SessionEditor({
               </>
             )}
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-              <Button className="ui-control" type="submit">{m.library_progress_record()}</Button>
+              <Button className="ui-control" type="submit">
+                {m.library_progress_record()}
+              </Button>
               {session.mode === 'cursor_position' ? (
                 <p className="text-sm text-muted-foreground">{m.library_progress_cursor_meaning()}</p>
               ) : null}
@@ -2409,7 +2419,9 @@ function ProgressRecordingMeaning({ session }: { session: ProgressSessionView })
         {m.library_progress_mode()}: <code className="break-all">{session.mode}</code>
         {measures.some((measure) => measure.unit === session.unit) ? null : (
           <span>
-            {' · '}{m.library_progress_unit()}: <code className="whitespace-pre-wrap break-all">{session.unit}</code>
+            {' · '}
+            {m.library_progress_unit()}:{' '}
+            <ResourceIdentifier full label={m.library_insights_unit_id()} value={session.unit} />
           </span>
         )}
       </p>
@@ -2420,8 +2432,12 @@ function ProgressRecordingMeaning({ session }: { session: ProgressSessionView })
       <ul className="space-y-4">
         {measures.map((measure) => (
           <li key={measure.unit} className="space-y-2">
-            <p className="font-medium">{measure.unitLabel || m.library_progress_unit_unspecified()}</p>
-            <p className="text-sm text-muted-foreground">{m.library_progress_unit_identity({ unit: measure.unit })}</p>
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
+              {measure.unitLabel !== measure.unit ? (
+                <bdi>{measure.unitLabel || m.library_progress_unit_unspecified()}</bdi>
+              ) : null}
+              <ResourceIdentifier full label={m.library_insights_unit_id()} value={measure.unit} />
+            </p>
             {measure.inputRules ? (
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 {measure.inputRules.min !== undefined ? (

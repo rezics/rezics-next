@@ -333,6 +333,7 @@ export async function propertySlotViews(
   properties: readonly string[],
   context: string,
   defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+  selections?: WeakMap<FactRow, 'inherit' | 'replace'>,
 ) {
   if (context === GLOBAL_CONTEXT) {
     const [views] = await globalPropertySlotViews(tx, [{ subject, properties }]);
@@ -345,7 +346,10 @@ export async function propertySlotViews(
   );
   return new Map<string, SlotView>(
     properties.map((property, index) => {
-      const { facts, resolution } = display[index]!;
+      const { facts, resolution, selection } = display[index]!;
+      // Keep the observed choice with the exact rows, including through merged holders.
+      // A Global adoption can itself be a replacement. Its mode says nothing about this Context.
+      if (selections && selection) for (const fact of facts) selections.set(fact, selection);
       return [property, resolution ? { facts, resolution } : { facts }] as const;
     }),
   );
@@ -444,7 +448,7 @@ export async function effectiveGlobalSlotFacts(
 }
 
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
-type SelectedSlotView = SlotView & { basis: Candidate[] | Adoption | null };
+type SelectedSlotView = SlotView & { basis: Candidate[] | Adoption | null; selection?: 'inherit' | 'replace' };
 
 type GlobalHeadRows = Awaited<ReturnType<typeof readGlobalHeads.run>>;
 type SlotAddresses = ReturnType<typeof globalSlotAddresses>;
@@ -472,7 +476,7 @@ export async function readListPagePacket<T extends import('pg').QueryResultRow>(
   values: [number[], string, number[], string[]],
   slots: readonly GlobalSlot[] | undefined,
   relations: readonly { route: number; id: string; property: string }[],
-  limit: 3 | 4,
+  limit: 1 | 3 | 4,
 ): Promise<{
   rows: T[];
   prepared?: ListPageHeads;
@@ -657,6 +661,7 @@ async function selectedSlotFactsBatch(
         continue;
       }
       if (head.operation === null) continue;
+      if (overlay && (mode === 'inherit' || mode === 'replace')) views[head.idx]!.selection = mode;
       if (head.operation !== 'expand') {
         compact.push(address);
         continue;
@@ -679,7 +684,9 @@ async function selectedSlotFactsBatch(
       }
       for (const [idx, history] of histories) {
         const current = compactSelection(history);
-        views[idx] = { basis: current, facts: current.map((row) => candidateFact(slots[idx]!.property, row)) };
+        const view = views[idx]!;
+        view.basis = current;
+        view.facts = current.map((row) => candidateFact(slots[idx]!.property, row));
       }
     }
     for (let start = 0; start < candidates.length; start += 256) {

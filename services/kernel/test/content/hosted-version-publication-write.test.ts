@@ -471,7 +471,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
       )
     ).rows[0]!;
     const draftId = pointers.head_revision_id;
-    const legacyPublicationId = newId(route);
+    const originalPublicationId = newId(route);
     const generationId = newId(route);
     const stablePartId = newId(route);
     const stableChildId = newId(route);
@@ -557,18 +557,18 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
         `INSERT INTO content.hosted_structure_revision
            (route,catalogue_id,revision_id,kind,source_revision_id,recorded_transaction_id,created_at)
          VALUES ($1,$2,$3,'publication',$4,$5,$6)`,
-        [route, catalogueId, legacyPublicationId, draftId, newId(route), new Date()],
+        [route, catalogueId, originalPublicationId, draftId, newId(route), new Date()],
       );
       await tx.query(
         `UPDATE content.hosted_catalogue SET publication_id=$3
          WHERE route=$1 AND catalogue_id=$2 AND head_revision_id=$4`,
-        [route, catalogueId, legacyPublicationId, draftId],
+        [route, catalogueId, originalPublicationId, draftId],
       );
       await tx.query(
         `INSERT INTO content.hosted_version_revision
          (route,catalogue_id,revision_id,revision_kind,generation_id,generation_kind,sequence)
          VALUES ($1,$2,$3,'publication',$4,'candidate',$5)`,
-        [route, catalogueId, legacyPublicationId, baseline.generationId, baseline.sequence.toString()],
+        [route, catalogueId, originalPublicationId, baseline.generationId, baseline.sequence.toString()],
       );
       return baseline;
     });
@@ -596,7 +596,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
         recordedAt: new Date().toISOString(),
         selection: nativeInsertionSelection({
           draftId,
-          publicationId: legacyPublicationId,
+          publicationId: originalPublicationId,
           partId: newPart,
           chapterId: newChapter,
           target: original,
@@ -666,7 +666,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
     const staleRevisionId = newId(route);
     await nativeFixture.native.pool.query(
       `UPDATE content.hosted_catalogue SET publication_id=$3 WHERE route=$1 AND catalogue_id=$2`,
-      [route, catalogueId, legacyPublicationId],
+      [route, catalogueId, originalPublicationId],
     );
     await expect(
       nativeFixture.transaction((tx) =>

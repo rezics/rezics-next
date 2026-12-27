@@ -20,7 +20,6 @@ classes:
     class_uri: schema:Chapter
     description: An independently addressable chapter, with optional links to published readings.
     slots:
-      - aboutPost
       - abstract
       - citation
       - alternateName
@@ -45,7 +44,6 @@ classes:
       - wd:Q47461344
     slots:
       - chapterEntry
-      - aboutPost
       - background
       - history
       - culturalImpact
@@ -70,7 +68,9 @@ classes:
       - genre
       - keywords
       - partOfSeries
+      - characterCount
       - wordCount
+      - chapterCount
       - workFormat
       - creativeWorkStatus
     annotations:
@@ -103,7 +103,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: author illustrator editor character genre keywords partOfSeries datePublished contributor inLanguage wordCount workFormat stylisticallyComparableTo distributedOn
+      facets: author illustrator editor character genre keywords partOfSeries datePublished contributor inLanguage characterCount wordCount chapterCount workFormat stylisticallyComparableTo distributedOn
       schema_org_type: https://schema.org/Book
   Edition:
     is_a: CreativeWork
@@ -113,7 +113,6 @@ classes:
       - wd:Q3331189
     slots:
       - chapterEntry
-      - aboutPost
       - background
       - history
       - culturalImpact
@@ -139,6 +138,9 @@ classes:
       - publisher
       - datePublished
       - numberOfPages
+      - characterCount
+      - wordCount
+      - chapterCount
       - distributionFormat
       - inLanguage
       - translator
@@ -173,158 +175,8 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: exampleOfWork author translator publisher datePublished numberOfPages contributor inLanguage illustrator director musicBy producer productionCompany screenwriter developer voiceActor distributedOn
+      facets: exampleOfWork author translator publisher datePublished numberOfPages characterCount wordCount chapterCount contributor inLanguage illustrator director musicBy producer productionCompany screenwriter developer voiceActor distributedOn
       schema_org_type: https://schema.org/Book
-  LegacyFixedProfile:
-    abstract: true
-    annotations:
-      library:
-        id: legacy-fixed-v1
-        entryStateSet:
-          id: legacy-five
-          states:
-            - { id: planned, role: planned }
-            - { id: in_progress, role: active }
-            - { id: completed, role: completed }
-            - { id: paused, role: paused }
-            - { id: dropped, role: dropped }
-        progress:
-          allowed:
-            - mode: scalar_amount
-              units:
-                - { id: page, minimum: '0', totalPolicy: optional, identity: { kind: none }, structure: { kind: none } }
-                - {
-                    id: chapter,
-                    minimum: '0',
-                    totalPolicy: optional,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: episode,
-                    minimum: '0',
-                    totalPolicy: optional,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: volume,
-                    minimum: '0',
-                    totalPolicy: optional,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: minute,
-                    minimum: '0',
-                    totalPolicy: optional,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: percent,
-                    dimension: percent,
-                    minimum: '0',
-                    maximum: '100',
-                    totalPolicy: optional,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-            - mode: cursor_position
-              units:
-                - {
-                    id: page,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: chapter,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: episode,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: volume,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: minute,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: percent,
-                    dimension: percent,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: none },
-                    structure: { kind: none },
-                  }
-            - mode: completed_units
-              units:
-                - {
-                    id: page,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: session_local },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: chapter,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: session_local },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: episode,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: session_local },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: volume,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: session_local },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: minute,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: session_local },
-                    structure: { kind: none },
-                  }
-                - {
-                    id: percent,
-                    dimension: percent,
-                    minimum: '0',
-                    totalPolicy: forbidden,
-                    identity: { kind: session_local },
-                    structure: { kind: none },
-                  }
-        copies:
-          kinds:
-            - id: legacy-unspecified
-              statuses: [{ id: ordered }, { id: owned }, { id: lent }, { id: disposed }]
-        importSources: []
 slots:
   chapterEntry:
     slot_uri: rezics:chapter
@@ -333,25 +185,59 @@ slots:
     multivalued: true
     annotations:
       datatype: wikibase-item
-      qualifiers: position listingPart
+      qualifiers: position listingPart chapterKind
       relation_group: membership
       inverse: rezics:chapterOf
       relation_order: position
       relation_slot_key: wdt:P642
       acyclic: true
+  chapterKind:
+    slot_uri: rezics:chapterKind
+    description: The chapter’s role at this placement in this table of contents.
+    range: Concept
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      inverse: none
+      relation_order: name
   hostedChapter:
     slot_uri: rezics:hostedChapter
     description: A canonical REZICS reader address for one publication, placement, revision and language.
     multivalued: true
     annotations:
       datatype: string
+      qualifiers: chapterPlacement
+  chapterPlacement:
+    slot_uri: rezics:chapterPlacement
+    description: The exact catalogue placement statement selected for this published occurrence.
+    pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    annotations:
+      datatype: string
+  characterCount:
+    slot_uri: rezics:characterCount
+    description: The number of characters in this work or edition. Estimates are welcome.
+    range: integer
+    minimum_value: 0
+    annotations:
+      datatype: quantity
+      units: '1'
+      exact: true
   wordCount:
     slot_uri: schema:wordCount
-    description: The exact number of words asserted for the book work, not characters or edition pages.
+    description: The number of words in this work or edition. Estimates are welcome.
     range: integer
     minimum_value: 0
     exact_mappings:
       - wd:P6570
+    annotations:
+      datatype: quantity
+      units: '1'
+      exact: true
+  chapterCount:
+    slot_uri: rezics:chapterCount
+    description: The number of chapters published so far for this work or edition. Estimates are welcome.
+    range: integer
+    minimum_value: 0
     annotations:
       datatype: quantity
       units: '1'

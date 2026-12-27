@@ -10,7 +10,7 @@ import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/presentation.ts'
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SummarySources } from './contract/summaries.ts';
 import releasePointer from './definitions-active.sql';
-import disclosure from './private-subject-disclosure.sql';
+import disclosure from './private-subject-query.ts';
 import eventKinds from './summary-position-events.sql';
 import type { SummaryReaderDependencies } from './subject-reading-application.ts';
 

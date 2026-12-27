@@ -7,7 +7,7 @@ import { SearchSort } from '../src/search/sort';
 import { ResultRow } from '../src/search/results';
 import { realmCatalogueSearchLoaderDeps } from '../src/search/search-params';
 import { realmSearchRequest } from '../src/search/search-request';
-import { parseLegacySearchPage } from '../src/search/discovery';
+import { parseCatalogueSearchPage } from '../src/search/discovery';
 
 const realm = '11111111-1111-4111-8111-111111111111';
 const subject = '22222222-2222-4222-8222-222222222222';
@@ -116,7 +116,7 @@ test('Realm Search requests retain the Realm and released predicates while trans
 });
 
 test('native Realm Search kind metadata is retained for the shared kind selector', () => {
-  const parsed = parseLegacySearchPage({
+  const parsed = parseCatalogueSearchPage({
     subjects: [],
     next: null,
     as_of: 'realm-search-cut',

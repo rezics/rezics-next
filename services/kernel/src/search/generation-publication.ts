@@ -1961,6 +1961,7 @@ export function createSearchGenerationPublication(
     context: PublicFilterConsumerContext,
     meter: Meter,
     checkingEnrollment = false,
+    inventoryEpoch?: number,
   ) {
     if (!ids.length) return;
     check(context);
@@ -1979,7 +1980,25 @@ export function createSearchGenerationPublication(
         if (job.phase === 'subject' && !job.fenced_pass && verified === 'writer-pending') {
           // Recover the original ordinary dispatch even during held enrollment.
           // The next turn verifies its current writer and engine evidence again.
-          if (await writerGuard.recoverRelayDispatch?.(partition, ids, context)) meter.resultWrites++;
+          if (await writerGuard.recoverRelayDispatch?.(partition, ids, context)) {
+            meter.resultWrites++;
+            if (inventoryEpoch !== undefined) return 'reopen' as const;
+          } else if (
+            inventoryEpoch !== undefined &&
+            !job.fence &&
+            writerGuard.recoverInventory &&
+            meter.inputKeys + 3 * ids.length + 2 <= PUBLIC_FILTER_PREPARATION_INPUT_LIMIT
+          ) {
+            // One bounded absence check, then reserve the Source and listing
+            // work for every key that could need an ordinary writer.
+            meter.inputKeys += 3 * ids.length + 2;
+            meter.dependencyPoints += ids.length + 2;
+            const restored = await writerGuard.recoverInventory(partition, ids, inventoryEpoch, position, context);
+            if (restored > 0) {
+              meter.resultWrites += restored;
+              return 'reopen' as const;
+            }
+          }
           throw new Pending('source_pending');
         }
         if (checkingEnrollment || job.fenced_pass) throw new Pending('source_pending');
@@ -2150,10 +2169,23 @@ export function createSearchGenerationPublication(
     validationHomes: number,
     beforeRewind?: () => Promise<unknown>,
   ) {
+    // The publisher's own fence commands move home zero. With the exact engine cut
+    // retained under the drained fence, an uninterrupted run proves no intervening
+    // owner change. A single other command breaks that run, including copy cleanup.
+    const ownGate =
+      job.home === 0 &&
+      job.family === 'subjects' &&
+      job.subscription_protocol === 0 &&
+      job.fenced_pass &&
+      job.phase === 'validate' &&
+      job.subject_fenced_cut !== null &&
+      job.fence !== null;
+    if (ownGate) {
+      if (validationHomes < 2) throw new Pending('dependency_unavailable');
+      meter.inputKeys++;
+      validationHomes--;
+    }
     const end = Math.min(4096, job.home + validationHomes);
-    // An empty Subject home without writer custody can be witnessed at its current position.
-    // The completed engine pass accounted for existing keys. Occupied homes and homes that
-    // may own an engine copy still replay on any change.
     const originalHomes = job.subscription_protocol === 1 && job.pass === '1';
     const query = `WITH homes AS (
          SELECT h.partition_no AS partition,h.epoch,h.position,h.account_revision,h.claim_revision,
@@ -2185,11 +2217,24 @@ export function createSearchGenerationPublication(
           WHERE $5::text IS NOT NULL
             ${originalHomes ? '' : 'AND h.job=$3 AND h.pass=$4 AND h.partition_no=homes.partition'}
             AND homes.epoch=homes.current_epoch AND homes.write_state='active'
-            AND homes.position<homes.current_position AND coalesce(s.visible,0)=0
-            AND NOT EXISTS (
-              SELECT 1 FROM search.identity_writer w
-              WHERE w.physical_target=$5 AND w.partition_no=homes.partition
-            )
+            AND homes.position<homes.current_position
+            AND ((coalesce(s.visible,0)=0 AND NOT EXISTS (
+                SELECT 1 FROM search.identity_writer w
+                WHERE w.physical_target=$5 AND w.partition_no=homes.partition
+              ))
+              ${
+                ownGate
+                  ? `OR (homes.partition=0 AND homes.account_revision=0 AND homes.claim_revision=0
+                  AND EXISTS (
+                    SELECT FROM search.identity_writer_gate g
+                    WHERE (g.partition_no,g.physical_target,g.incarnation,g.publication_job,g.publication_fence,
+                           g.publication_consumer,g.publication_home) = (0,$5,$6,$3,$7::uuid,$8::jsonb,4096)
+                      AND g.publication_after IS NULL AND g.owner_epoch=homes.epoch
+                      AND g.publication_gate_from<=homes.position
+                      AND g.publication_gate_through=homes.current_position
+                  ))`
+                  : ''
+              })
           ${
             originalHomes
               ? `ON CONFLICT (partition_no,job) DO UPDATE SET position=EXCLUDED.position
@@ -2205,7 +2250,14 @@ export function createSearchGenerationPublication(
               homes.current_position::text,homes.write_state,(refreshed.partition_no IS NOT NULL) AS refreshed
          FROM homes LEFT JOIN refreshed ON refreshed.partition_no=homes.partition
         ORDER BY homes.partition`;
-    const parameters = [job.home, end, job.job, job.pass, job.family === 'subjects' ? job.physical_target : null];
+    const parameters = [
+      job.home,
+      end,
+      job.job,
+      job.pass,
+      job.family === 'subjects' ? job.physical_target : null,
+      ...(ownGate ? [job.native_incarnation, job.fence, JSON.stringify(job.consumer)] : []),
+    ];
     const compared = await client.query<
       Home & {
         current_epoch: number | null;
@@ -2565,7 +2617,20 @@ export function createSearchGenerationPublication(
           keys = ids.map((id) => ({ owner: 'accounts', kind: 'account', id, route: routeOf(id)! }));
         }
         try {
-          await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+          const recovery = await reconcile(
+            job,
+            job.home,
+            ids,
+            keys,
+            BigInt(before.position),
+            context,
+            meter,
+            enrollment !== undefined,
+            enrollment === undefined ? before.epoch : undefined,
+          );
+          // The writer committed a new head. Reopen this home before retaining
+          // any cursor or using its current Source and engine evidence.
+          if (recovery === 'reopen') return rewindSubjectHome(job, before.partition, client, meter);
         } catch (error) {
           if (
             error instanceof WriterProofHomeAdvanced &&
@@ -2642,10 +2707,12 @@ export function createSearchGenerationPublication(
         await save(client, job, meter);
         return;
       }
-      const sources = (job.family === 'discovery' ? ['id', 'owner', 'kind'] : ['id']).map((field) => ({
+      // Group a Subject's physical keys by native home before comparing the
+      // full documents. ID order alone scatters a single page over many homes.
+      const sources = (job.family === 'discovery' ? ['id', 'owner', 'kind'] : ['partition', 'id']).map((field) => ({
         [field]: { terms: { field, missing_bucket: true } },
       }));
-      const readPage = async (size: number, withHits: boolean) => {
+      const fetchPage = async (size: number, withHits: boolean, firstHome?: number) => {
         let response: { status: number; body: unknown };
         try {
           response = await engine<unknown>(context, meter, 'POST', '/_search', {
@@ -2654,6 +2721,9 @@ export function createSearchGenerationPublication(
             size: 1,
             _source: false,
             track_total_hits: false,
+            ...(firstHome !== undefined && {
+              query: { range: { partition: { gte: firstHome, lt: firstHome + 8 } } },
+            }),
             pit: { id: job.pit, keep_alive: '5m' },
             aggs: {
               keys: {
@@ -2700,6 +2770,17 @@ export function createSearchGenerationPublication(
         meter.engineIteratorSteps++;
         return { buckets: page.buckets, after: next };
       };
+      const readPage = async (size: number, withHits: boolean) => {
+        const firstHome = job.engine_after?.partition;
+        if (job.family === 'subjects' && typeof firstHome === 'number' && Number.isSafeInteger(firstHome)) {
+          // Seek a small contiguous prefix on the same PIT. An exhausted range
+          // never proves global exhaustion. Retry the full suffix from exactly
+          // the retained cursor to cross sparse gaps or reach the end.
+          const nearby = await fetchPage(size, withHits, firstHome);
+          if (nearby.buckets.length && nearby.after !== undefined) return nearby;
+        }
+        return fetchPage(size, withHits);
+      };
       const page = await readPage(PAGE, true);
       const grouped = new Map<string, { partition: number; ids: string[]; keys: DiscoveryUnionKey[]; first: number }>();
       for (const [index, bucket] of page.buckets.entries()) {
@@ -2730,9 +2811,10 @@ export function createSearchGenerationPublication(
         } else {
           id = hit._id;
           const route = routeOf(id);
-          if (route === null || hit._source.id !== id || !same(bucket.key, { id })) throw new Pending('source_pending');
+          if (route === null || hit._source.id !== id) throw new Pending('source_pending');
           partition = partitionOf(route);
-          if (hit._source.partition !== partition) throw new Pending('source_pending');
+          if (hit._source.partition !== partition || !same(bucket.key, { partition, id }))
+            throw new Pending('source_pending');
         }
         const groupKey = `${partition}:${key?.owner ?? 'semantic'}`;
         const group = grouped.get(groupKey) ?? { partition, ids: [], keys: [], first: index };

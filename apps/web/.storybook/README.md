@@ -28,7 +28,7 @@ Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1` to exercise the We
 any child catalogues. Ordinary local review keeps all references enabled.
 
 For an isolated worktree dev server, its local `/mcp` connection and native docgen, follow
-[Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
+[Agent access](../../../docs/development/storybook/preview.md#agent-access). The web preview supplies missing connected-story
 query context while preserving page and per-story providers. Use the installed MCP documentation tools
 to check metadata readiness and select canonical component and story IDs.
 
@@ -148,7 +148,7 @@ keeps its own example because the reader cannot change the selection's status th
 
 The global **Collapse all** command folds every root (including `Zones`), nested folder and composed Storybook
 reference without changing the open story. Reopening a reference shows its folded roots. **Expand all** opens
-the references and their trees. The [Storybook patch](../../../patches/storybook@11.0.7.patch) handles both
+the references and their trees. The [Storybook patch](../../../patches/storybook@11.1.0.patch) handles both
 commands for the menu and keyboard shortcuts.
 
 Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the
@@ -156,7 +156,7 @@ feature that uses them, such as `Discover/Components/Discovery Card`. Browse gen
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
 
-[Account Web](../../auth/README.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
+[Account Web](../../auth/development.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
 security, connected applications, organizations, managed accounts and account lifecycle pages served by Auth.
 Web keeps its own account menu, settings, inbox and site navigation. Older Web manager and canvas links for
 the moved groups still open the matching Account Web story. Use the composed ID for new Web manager links.
@@ -170,7 +170,7 @@ installation. Its story can render the UI with fixtures for the host API. Use th
 actual filesystem, window and system integration.
 Find the Launcher installation review under `Launcher → Packages → Install Review`.
 Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
-[Vault](../../vault/README.md#explore-vault-in-storybook) owns the manager and simulated client in
+[Vault](../../vault/development.md#explore-vault-in-storybook) owns the manager and simulated client in
 `apps/vault/src/stories/`. Use fictional input only.
 [REZICS Browser](../../browser-extension/README.md#storybook) starts at **Workspace → New tab → Research Desk**.
 Use [New tab workspace](http://127.0.0.1:6006/?path=/story/browser_workspace-new-tab--research-desk) from Overview
@@ -199,7 +199,7 @@ under `Zones/Reader/Routed Pages`. Keep a source-specific denial as a hidden reg
 different source data or permissions. Review distinct configured sources under `Zones/Source Previews`.
 Use [scenario ownership](../../../docs/development/storybook.md#scenario-ownership) to decide which site,
 Subject or shared component should demonstrate a transition.
-[Browse index research](../../../docs/research/storybook-index-browse-codex.md).
+[Browse index research](../../../docs/research/engineering/storybook-browse.md).
 The interactive reader map lives under `Book/Reader/Interactive Map/Harbor Lights`.
 Discovery homes lead with an ordinary signed-in visit. Keep a separate Guest case for visitor actions.
 The Zones and Realms homes sit with Software in Discovery. Keep the public route, full catalogue and fallback cases together.
@@ -246,7 +246,7 @@ Zone both use the Web-specific adapter.
 
 Use tags for filters across folders, such as `interaction`. Record fixture provenance and gates in story guidance.
 A retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
-route in the normal sidebar. See the [catalogue research](../../../docs/research/storybook-catalogue-discovery-codex.md).
+route in the normal sidebar. See the [catalogue research](../../../docs/research/engineering/storybook-directory.md).
 [Storybook naming](https://storybook.js.org/docs/11/writing-stories/naming-components-and-hierarchy),
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
 
@@ -258,13 +258,17 @@ Search by export, example or package path. Open a name for the live example and 
 for its owner. In Web, filter **Shared components** by the same task to see the component in a product.
 For example, search for “pager” and compare Games with the account directory.
 
-Maintain the [task comparisons](../../../scripts/storybook/component-choices.ts) once for both guides.
+Maintain the [task comparisons](../../../scripts/storybook/component-choices.ts) once for both guides and
+`bun run guide`. Use `terms` for common task wording and `rule` for the owning Markdown section.
+For package controls give `caller` as a repository path. Use `caller: null` for a library example with
+no product caller. A matching directory makes the example discoverable through `guide --path` even
+for a new file. Keep the criteria in the linked rule.
 Use visible example IDs from each native index and the Web source for app-level components.
 For a UI hook whose example lives in Web, use `webExample` to keep its package source and open the
 real caller. For instance, `useContinuousList` opens the Home feed. If another UI story is the best
 example of a secondary export, record its exact ID in `shownIn` in the same choices file. Check that
 specific example, including any action needed to reveal the component.
-The [package inventory](../../../packages/ui/README.md#inventory-and-local-review) reads export targets
+The [package inventory](../../../packages/ui/docs/maintenance.md#inventory-and-local-review) reads export targets
 at UI startup and joins them to the served story index. Restart the UI preview after adding or renaming
 exports. Set the story's `component` when possible, and keep a companion file such as
 `src/components/layout-select.stories.tsx` for a generic implementation that lacks a component path.
@@ -357,7 +361,7 @@ its attached MDX and the data only this feature uses together. Web's catalogue e
 stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. The Launcher keeps stories
 beside the renderer or plugin that owns the view and shares temporary desktop responses in
 `apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
-`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../README.md#fixture-and-recording-workflow).
+`src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../docs/storybook.md#fixture-and-recording-workflow).
 
 Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. For example,
 `browse-zones.stories.tsx` and `zone-directory.stories.tsx` exercise different entry routes in the same folder. Keep ordinary states
@@ -387,7 +391,7 @@ Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
-and [page-story ledger](../../../docs/development/page-stories.md). Compare the resulting IDs and `importPath`
+and [page-story ledger](coverage/README.md). Compare the resulting IDs and `importPath`
 values in the built indexes.
 
 Web and Account Web each index their own `src` tree. The closed Achievement trial uses
@@ -408,10 +412,10 @@ Paraglide output. It uses recorded or fake responses only. The accessibility pro
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.
 
 Each catalogue publishes its v1 manifest and referenced service files. Follow the
-[component API ownership rules](../../../docs/development/storybook.md#component-api-ownership) when adding
+[component API ownership rules](../../../docs/development/storybook/publication.md#component-api-ownership) when adding
 a group for an existing component. Read the full manifest debugger locally
 at `/manifests/components.html` on the corresponding dev server or in that catalogue's raw build cache.
-[Publication checks](../../../docs/development/storybook.md#publication-transport) apply to cold and reused builds.
+[Publication checks](../../../docs/development/storybook/publication.md#publication-transport) apply to cold and reused builds.
 
 The deployment command prepares and validates a single static artifact before uploading it.
 
@@ -420,28 +424,26 @@ bun run --cwd apps/web storybook:deploy
 ```
 
 The independent smoke test opens a page deep link, a composed UI story, a Japanese dark-theme page and a page with
-its recorded cover image. It checks for browser errors and failed story images. Before Wrangler runs, deployment
-removes any leftover `apps/web/.cloudflare/output` directory.
+its recorded cover image. It checks for browser errors and failed story images.
 
 ## Publication and routing
 
-Each publication uploads a Worker version, assigns it 100 percent of traffic and checks that
-`https://storybook.rezics.com/build.json` reports the deployed commit. Manual publication applies the custom domain
-with `wrangler triggers deploy`. CI uses `--keep-routing` to publish to the existing domain. The Worker has version
-URLs disabled. Share review links on the custom domain.
+Each publication uploads `storybook-static` from the [catalogue Worker project](cloudflare.config.ts).
+It assigns the uploaded version 100 percent of traffic and checks that
+`https://storybook.rezics.com/build.json` reports the deployed commit. The CLI runs from `.storybook` to keep
+the catalogue independent of the Web server configuration. Local and CI releases preserve the existing domain.
+Share review links on the custom domain. Version preview URLs are disabled.
 
-To validate the local build and Wrangler config without publishing or changing the domain, run:
+To build and preview the upload without changing the active version or domain, run:
 
 ```sh
 bun run --cwd apps/web storybook:deploy --dry-run
 ```
 
-This runs Wrangler's local `deploy --dry-run` validation and prints that no version or domain changes will be made.
-
 ## Publishing after dev advances
 
 GitHub Actions publishes the review site on pushes to `dev`. See the
-[Storybook publication runbook](../../../docs/development/storybook.md#publication-transport) for CI credentials
+[Storybook publication runbook](../../../docs/development/storybook/publication.md#publication-transport) for CI credentials
 and manual deployment. Check the review site against a local checkout with:
 
 ```sh

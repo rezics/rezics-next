@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,6 +39,7 @@ export type Profile = {
   root: string;
   configRevision: string;
   accountPort: number;
+  dockerHost?: string;
 };
 export function profile(environment: Environment, root: string): Profile {
   const { domain, context, configRevision, accountPort = 3100 } = read(join(root, 'config.json'));
@@ -55,12 +56,14 @@ export function profile(environment: Environment, root: string): Profile {
     throw Error('Use separate production and staging domains');
   if (!Number.isSafeInteger(accountPort) || accountPort < 1024 || accountPort > 55535)
     throw Error('Expected a valid Account origin port');
+  if ((context === 'rezics-production') !== (environment === 'production'))
+    throw Error('Use separate production and staging contexts');
   return { environment, domain, context, root, configRevision, accountPort };
 }
 function project(p: Profile) {
   return 'rezics-' + p.environment;
 }
-const docker = (p: Profile) => ['docker', '--context', p.context];
+const docker = (p: Profile) => (p.dockerHost ? ['docker', '--host', p.dockerHost] : ['docker', '--context', p.context]);
 function image(c: Candidate) {
   return 'ghcr.io/' + repository + '/' + c.component + '@' + c.digest;
 }
@@ -156,7 +159,7 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         name === 'account-api'
           ? ['services/auth/scripts/production.ts', 'migrate']
           : ['scripts/migrations.ts', name === 'platform' ? 'platform' : 'main'];
-      run([...once, ...job], undefined, true);
+      run([...once, ...job]);
     },
     pull() {
       try {
@@ -263,12 +266,38 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
   writeFileSync(path, JSON.stringify(config));
   const secrets = join(dir, 'bindings.json');
   writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
-  const args = ['cf', 'deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
-  run([...args, '--dry-run'], dir, true);
+  const cf =
+    p.environment === 'production' ? cloudflare : (args: string[], cwd: string) => run(['node', cli, ...args], cwd);
+  const args = ['deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
+  cf([...args, '--dry-run'], dir);
   return {
     pull() {},
     activate() {
-      run(args, dir, true);
+      cf(args, dir);
     },
   };
+}
+
+const cli = join(import.meta.dir, '../../node_modules/.bin/cf');
+// Only the pinned cf process receives the operator's Cloudflare credentials.
+export function cloudflare(args: string[], cwd: string) {
+  const privateRoot = process.env.REZICS_SECRETS;
+  if (!privateRoot) throw Error('Missing production operator profile');
+  const token = read(join(privateRoot, 'rezics-token.json')).token;
+  const account = read(join(privateRoot, 'secret.json')).cloudflare.tunnel.accountId;
+  if (!token || !account) throw Error('Missing production Cloudflare identity');
+  const result = spawnSync('node', [cli, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 600000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      HOME: process.env.HOME,
+      PATH: process.env.PATH,
+      CLOUDFLARE_API_TOKEN: token,
+      CLOUDFLARE_ACCOUNT_ID: account,
+    },
+  });
+  if (result.status !== 0)
+    throw Error('Production Cloudflare command failed. Check operator access and the selected artifact.');
 }

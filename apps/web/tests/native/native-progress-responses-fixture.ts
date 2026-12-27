@@ -151,7 +151,7 @@ function sourceIdentity(): Source {
 
 /** Runs public native Progress APIs using the existing installed subjects and real Auth personas.
  * Book/Recipe support scalar progress. The only bundled completed-unit profile is abstract
- * LegacyFixedProfile: it is not a producer for a creatable subject, so later unit pages and
+ * An unconfigured type cannot start this mode, so later unit pages and
  * noncontiguous units stay explicitly unavailable. No profile or stored history is rewritten.
  */
 export async function createNativeProgressResponsesFixture(): Promise<NativeProgressResponsesFixture> {
@@ -342,7 +342,7 @@ export async function createNativeProgressResponsesFixture(): Promise<NativeProg
       unsupportedUnits: produced(unsupportedUnits),
       unsupportedProfile: produced(unsupportedProfile),
       noncontiguousUnits: unavailable(
-        'Installed producer accepting completed_units on a creatable subject; Book/Recipe are scalar-only and LegacyFixedProfile is abstract.',
+        'Installed producer accepting completed_units on a creatable subject; Book/Recipe are scalar-only.',
         unsupportedUnits,
       ),
       historicalUnit: unavailable(

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -8,6 +8,7 @@ import { currentShelfWorkContext } from '../shelf-work-context/context';
 import { ShelfWorkContextView } from '../shelf-work-context/view';
 import type { PersonalLibraryEntry } from '../entries-read';
 import type { ShelfRow } from '../shelf-rows';
+import type { RecordEdition } from './edition';
 import { ReceivedEntryDates } from './dates';
 import { ReceivedEntryProgress } from './progress';
 
@@ -42,16 +43,20 @@ function RowOutcome({ row, locale }: { row: ShelfRow; locale: string }) {
 
 export function ReceivedEntryRecord({
   row,
+  edition,
   locale,
   isCurrent,
   progressAdmitted,
   openProgress,
+  chapters,
 }: {
   row: ShelfRow;
+  edition: RecordEdition;
   locale: string;
   isCurrent: () => boolean;
   progressAdmitted: boolean;
   openProgress: () => void;
+  chapters?: ReactNode;
 }) {
   const stateId = useId();
   const contextId = useId();
@@ -60,7 +65,9 @@ export function ReceivedEntryRecord({
   const options = { locale: locale as Locale };
   const title = entry.subject ? displayLibraryTitle(entry.subject.label, locale) : null;
   const state = statePresentation(entry, locale);
-  const context = currentShelfWorkContext(entry, locale);
+  const context = edition ? null : currentShelfWorkContext(entry, locale);
+  const editionLink = m.library_entry_reading_open_edition({}, options);
+  const editionProgress = m.library_entry_reading_edition_progress({}, options);
   const workHref =
     entry.subject && title ? subjectHref({ id: entry.subject.id, label: title.text }, locale).href : null;
   if (!isCurrent()) return null;
@@ -92,13 +99,17 @@ export function ReceivedEntryRecord({
                 variant: 'outline',
                 className: 'ui-control',
               })}
-              aria-label={m.library_entry_reading_open_work_named({ title: title!.text }, options)}
+              aria-label={
+                edition
+                  ? editionLink + ' · ' + edition.name
+                  : m.library_entry_reading_open_work_named({ title: title!.text }, options)
+              }
               data-received-entry-work-destination=""
               onClick={(event) => {
                 if (!isCurrent()) event.preventDefault();
               }}
             >
-              {m.library_entry_reading_open_work({}, options)}
+              {edition ? editionLink : m.library_entry_reading_open_work({}, options)}
             </a>
           ) : (
             <p className="self-center text-sm text-muted-foreground">
@@ -108,14 +119,23 @@ export function ReceivedEntryRecord({
           {entry.subject && progressAdmitted ? (
             <Button
               type="button"
-              className="ui-control"
-              aria-label={m.library_entry_reading_open_progress_named({ title: title!.text }, options)}
+              className="ui-control h-auto max-w-full flex-wrap whitespace-normal wrap-anywhere"
+              aria-label={
+                edition
+                  ? [editionProgress, edition.actionClue, edition.actionClue ? edition.title : edition.name]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : m.library_entry_reading_open_progress_named({ title: title!.text }, options)
+              }
               data-received-entry-progress-destination=""
               onClick={() => {
                 if (isCurrent()) openProgress();
               }}
             >
-              {m.library_entry_reading_open_progress({}, options)}
+              {edition ? editionProgress : m.library_entry_reading_open_progress({}, options)}
+              {edition?.actionClue && (
+                <bdi className={edition.reference ? 'font-mono text-xs' : 'font-normal'}>{edition.actionClue}</bdi>
+              )}
             </Button>
           ) : (
             <p className="self-center text-sm text-muted-foreground">
@@ -124,16 +144,15 @@ export function ReceivedEntryRecord({
           )}
         </div>
       </section>
-      <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
-        <h3 id={contextId} className="font-medium">
-          {m.library_entry_reading_context_heading({}, options)}
-        </h3>
-        {context?.facts.length ? (
+      {chapters}
+      {context?.facts.length ? (
+        <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
+          <h3 id={contextId} className="font-medium">
+            {m.library_entry_reading_context_heading({}, options)}
+          </h3>
           <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.library_entry_reading_context_unavailable({}, options)}</p>
-        )}
-      </section>
+        </section>
+      ) : null}
       <ReceivedEntryDates entry={entry} locale={locale} isCurrent={isCurrent} />
     </article>
   );

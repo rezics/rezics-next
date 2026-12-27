@@ -60,7 +60,7 @@ import {
   type PreparedBookCardOpening,
 } from './book-card-opening.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
-import { isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
+import { bookRangeProperties, isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { defaultHomeDiscoveryPlan } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import {
@@ -111,6 +111,7 @@ import {
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
+import type { AssetCloseStage } from './public-filter-custody-contract.ts';
 import type { PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
 import { BookAnchorSelectionPending } from './source.ts';
 
@@ -121,6 +122,7 @@ export type DiscoveryServingObservation = Readonly<{
   witness?: PublicFilterCaptureWitness | undefined;
   homeCost?: ReturnType<ReturnType<typeof createHomeOrderBudget>['observedCost']>;
   remainingAtStartMs?: number;
+  closeStage?: AssetCloseStage;
   subjectHome?: SubjectHomePositionObservation;
   rankRole?: 'first' | 'borrow' | 'next';
   rankGroupSize?: number;
@@ -132,6 +134,7 @@ export type DiscoveryServingObservation = Readonly<{
     | 'presentation'
     | 'repair'
     | 'capability'
+    | 'asset_close'
     | 'final'
     | 'book_rank';
   result:
@@ -161,6 +164,8 @@ export type DiscoveryServingObservation = Readonly<{
     | 'list_facts_changed'
     | 'public_figures_changed'
     | 'finished'
+    | 'started'
+    | 'failed'
     | ProblemError['code']
     | DiscoverySubjectRefusal
     | BookRankEvent
@@ -259,6 +264,7 @@ async function enrichDiscoveryPage(
   principal: string,
   page: DiscoveryPage,
   context: DiscoveryReadContext,
+  bookCounts: readonly string[] | undefined,
   installBookPresentation?: DiscoveryReadWithBookPresentation['installBookPresentation'],
   bookListOpening?: BookListOpening,
 ): Promise<EnrichedDiscoveryPage> {
@@ -285,7 +291,7 @@ async function enrichDiscoveryPage(
           deadline: context.deadline,
         },
         originals,
-        { languages, workContext: true },
+        { languages, workContext: true, ...(bookCounts && { bookCounts }) },
       ));
   const observeFigures = () => observePublicFigureViews(config.pool, figureIds, context.deadline);
   let guestFigures: Awaited<ReturnType<typeof observeFigures>> | undefined;
@@ -668,6 +674,7 @@ export function createDefaultDiscoverySearch(
                 ? 'published_realm_reader_missing'
                 : 'capability_changed',
             );
+          else if (config.observeServing) observe('capability', 'failed', deadline - config.deadlineNow());
           throw error;
         }
       };
@@ -736,8 +743,9 @@ export function createDefaultDiscoverySearch(
         return {
           capture,
           query: async (queried, refill) => (await open(queried)).query(queried, refill),
-          async queryDiscovery(queried, refill) {
-            const result = await (await open(queried)).queryDiscovery(queried, refill);
+          titleWorkCandidates: async (ids) => (await open()).titleWorkCandidates?.(ids) ?? [],
+          async queryDiscovery(queried, refill, shelf) {
+            const result = await (await open(queried)).queryDiscovery(queried, refill, shelf);
             observe('query', 'reason' in result ? result.reason : result.status);
             return result;
           },
@@ -776,8 +784,37 @@ export function createDefaultDiscoverySearch(
             mountedBookDisclosure?.confirmed();
             observe('final', 'finished', remaining);
           },
+          ownsAssetPit: (queried) => opened?.ownsAssetPit?.(queried) === true,
           get closeExhausted() {
-            return opened?.closeExhausted?.bind(opened);
+            const close = opened?.closeExhausted?.bind(opened);
+            if (!close || book || !config.observeServing) return close;
+            return async () => {
+              let closeStage: AssetCloseStage = 'before';
+              const report = (result: 'started' | 'finished' | 'failed') => {
+                try {
+                  config.observeServing?.({
+                    generation,
+                    stage: 'asset_close',
+                    closeStage,
+                    result,
+                    remainingAtStartMs: nativeContext.deadline - config.deadlineNow(),
+                  });
+                } catch {
+                  // A diagnostic sink must never interrupt custody.
+                }
+              };
+              report('started');
+              try {
+                await close((stage) => {
+                  closeStage = stage;
+                  report('started');
+                });
+                report('finished');
+              } catch (error) {
+                report('failed');
+                throw error;
+              }
+            };
           },
           async dispose() {
             if (page) await (await page).dispose();
@@ -870,13 +907,15 @@ export function createDefaultDiscoverySearch(
                 actor: summaryContext.actor,
                 deadline,
               };
-              const options = { languages, workContext: true };
+              const bookCounts = bookRangeProperties(request);
+              const options = { languages, workContext: true, ...(bookCounts && { bookCounts }) };
               const nativeDeps = { ...deps, coLocatedHomes: true as const };
               const readStock = (
                 options: Pick<Parameters<typeof readBookPageSummaries>[2], 'observeBookSummaries' | 'retainClose'>,
               ) => readBookPageSummaries(deps, ids, { limit, languages, ...options });
               if (config.bookCardPublications) {
                 const prepared = await openPreparedBookCardPage({
+                  showBookCounts: bookCounts !== undefined,
                   deps: nativeDeps,
                   originals: ids,
                   limit,
@@ -961,7 +1000,9 @@ export function createDefaultDiscoverySearch(
               const home = defaultHomeDiscoveryPlan(registry);
               if (
                 !home ||
-                plan.sort !== 'name' ||
+                plan.feedIntroductions !== home.feedIntroductions ||
+                plan.sort !== home.sort ||
+                plan.descendingId !== home.descendingId ||
                 plan.text ||
                 request.realmId ||
                 request.kindPage ||
@@ -1264,6 +1305,7 @@ export function createDefaultDiscoverySearch(
                 principal,
                 page,
                 { ...context, descriptions: request.descriptions === true },
+                bookRangeProperties(request),
                 read.installBookPresentation,
                 stock,
               );

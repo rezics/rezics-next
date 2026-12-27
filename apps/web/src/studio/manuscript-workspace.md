@@ -22,6 +22,22 @@ the selected references. Studio keeps a reference in place even when its label i
 published chapter and translation uses the references saved with its own pinned version. Readers
 can open them after the chapter.
 
+## Link a public work to the opening
+
+Open **Book opening** → **Licence and optional references**. Search by name, link or Subject ID.
+For matching titles, compare the short identifiers and open the public entry to check your choice.
+
+If an entry is missing, choose **Add a public work**. The new tab starts with an empty public form.
+Only enter information you want to share on the collaborative Wiki. Return to the original tab,
+check the public name and choose **Link to draft**. You can also copy the Subject ID from the
+creation receipt and paste it in the search box. **Save draft** keeps the reference private
+until you publish the opening. Removing a reference leaves the public entry intact.
+
+If the public name is unavailable, retry the read. If someone saved a newer opening, keep a copy
+of any unsaved text before reloading. In the same Book workspace you can link the created entry
+to the newer draft. After leaving Studio or switching accounts, reopen your Book under its
+author account and use the receipt ID to find the existing entry.
+
 ## Chapter drafts and the outline
 
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
@@ -41,9 +57,24 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
+**Choice wording** lists each option in manuscript order, including those hidden on some paths.
+To follow a decision, return to **Write** and [play the draft](#play-an-unpublished-chapter).
+
+For a Gamebook, insert a [reader choice](book-structure.md#interactive-chapter-choices) with
+**Reader choice** or `/choice`. You can create a private destination while editing the choice.
+**Add to Book** places that destination at the end of the outline immediately. Save and place
+the chapter that contains the choice separately.
+[Conditional passage](book-structure.md#write-a-conditional-passage) lets you vary the next paragraph
+based on a remembered option, flag or counter. The chapter draft holds the text and rules together.
+
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
 chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
-to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit at outline anchors**.
+to compare the revision and digest before adding a new occurrence at the end of the outline. Reopen the Book to organize the updated outline or open **Edit outline**.
+
+When two chapters share a title, check their positions and open **Inspect version** to read the
+ending before choosing one for publication. In an outline edit, check the destination and the
+following entry before saving. **Technical details** shows the exact references for your edit.
+Selecting a short reference copies its full value.
 
 After signing in again to the same account, **Resume draft** checks current ownership.
 The editor still requires the same occurrence and outline revision. No draft changes are submitted.
@@ -81,11 +112,53 @@ After changing a placement, **Find last edited chapter** looks up that occurrenc
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
 Confirming removes just that occurrence from the draft. Earlier releases keep their original outlines.
 
+## Play an unpublished chapter
+
+Open a chapter from its placement in the table of contents. Choose **Play draft** →
+**Play from opening**. Studio uses the Book’s current Gamebook opening when that placement
+is still available, or the first accessible chapter. If Studio cannot reach the current
+release, choose **Retry the same operation** to check its opening again. To try a different opening, choose
+**Route inspector**, find the chapter and choose **Use as trial opening**. This changes only
+the trial in this editor.
+
+The [trial](book-structure.md#draft-trials-and-route-inspection) includes your current text, even
+before you save. Other placements keep the versions in the draft outline, including other uses
+of the same chapter. Studio marks unsaved edits and a saved version newer than the outline.
+Retry a failed read at the same decision. A missing destination points back to the choice that
+led there.
+
+- Open **Story state** to see which values changed, why options are hidden or disabled and
+  where a detour returns. Select a decision to open its source or choose **Rewind here** to
+  try the other option.
+- Choose **Back to editing** to return to your text. **Resume trial** uses the same versions and
+  decisions as before. **Replay after edits** runs the most recent route against the edited draft.
+  If a step no longer works, choose **Go to source**, repair it and replay again.
+- Choose **Record this route** to keep the path so far and stay in the trial. **Record and open
+  inspector** keeps it and opens the list for replay or removal. With a recorded route, choose
+  **Open route inspector** to view the list. Returning to the editor or rewinding also keeps
+  a completed sequence of decisions.
+  Trials and routes last only while this editor is open. Playing here never publishes the Book or
+  changes your reader progress.
+- **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
+  such as a lamp already in hand. Simulations leave the paused trial and its coverage alone.
+
+In **Route inspector**, choose **Search entire outline** to find a chapter by number, title or part.
+Compare repeated titles by their placement and part path. **Check incoming links** reads up to 20
+additional chapters at a time. Follow an outgoing destination to inspect that chapter, or select
+the option text to edit its source. **References** lists the conditions that read a value in this
+chapter or use a value it changes. Select a condition to reach its exact rule in an option or an
+alternative passage. An appendix can intentionally have no incoming choice.
+
+**Sample routes** replays recorded paths first and then tries a limited set of paths from the trial
+opening. Check the coverage and any limits shown alongside the results. A warning means the sample
+encountered a problem or missed an exit. You can replay the inputs and try a different path.
+[Publication checks](#opening-visibility-and-publication) run separately on the exact release.
+
 ## Reuse an earlier version
 
 Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
 finish any uploads and save your current edits first, or discard them when leaving the editor and reopen the
-document. A published opening must be withdrawn before it can be edited.
+document.
 
 Expand the comparison to see changes to the title, blocks, licence and Subject references since the
 selected version. A short excerpt locates the first change in visible text and omits spoilers.
@@ -119,25 +192,103 @@ After leaving, reopen the exact version and check again.
 **Book opening** edits the title, opening text, licence and optional Subject references.
 **Review visibility** shows the saved version and explains the effect of the choice. You can publish
 the opening before releasing a single chapter. In **Works**, open the published introduction in
-the [public reader](../books/reader/README.md#book-opening) and share that address. Readers can follow
-the references they have permission to see. Private chapter drafts stay in Studio.
+the [public reader](../books/reader/contents.md#book-opening). Readers can follow the references
+they have permission to see. Private chapter drafts stay in Studio.
 
-To change a published opening, withdraw it first. This suspends public access to the opening and chapters
-while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
-Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
-changing visibility to continue with Studio’s separate chapter release review.
+Choose **Share opening** after publication or when reopening the Book in Works. Check the public title
+and Book ID, then copy the link. Readers reach the current introduction and any available contents
+at that address, even before a catalogue entry exists. The separate chapter links retain their release.
 
-Open the Book by title. For a Book with a release, **Prepare and publish** opens with the working
-table of contents. Its numbered chapters refer to placements, even when two titles match. Choose
+**Full title lookup settings** loads the author's [discovery decision](../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
+on demand. Compare the exact published revision and title before offering consent. A changed
+decision requires a fresh read. Before turning off lookup and after the setting is confirmed off,
+explain that the link still works while the opening is public. Point authors to **Book opening** →
+**Hide entire book…** for the separate withdrawal review.
+**Check this title in Books** opens a separate catalogue search with only the published title
+and the Book type. Review the [reference](#link-a-public-work-to-the-opening) independently.
+
+Opening the dialog and choosing **Copy link** each check the same public opening revision anonymously.
+Use publication metadata when there is a release. Before the first release only the public opening
+point read is available. Return just the title to Studio. A changed or withheld opening retires the
+address. A clipboard failure leaves the checked address selectable. Listing Books performs no share reads.
+
+After publication, choose **Save draft** to correct a title, introduction or Subject reference privately.
+**Private opening update** marks a saved difference. Follow the [reader link](../books/reader/contents.md#book-opening)
+to check the public version. Readers keep the same introduction and chapters at their existing addresses.
+
+- **Review opening update** compares the published opening with the saved draft. Expand the comparison to
+  check the changed fields. When adding the first public references, compare the Subject IDs and
+  available public names above the changes. **Retry missing names** only reloads unavailable names
+  on that page. **Cancel** keeps the update private. **Publish updated opening** replaces the public
+  version. Full title lookup stays off while the opening has references, even if a name is unavailable.
+  The opening link still works even if catalogue search has no result. You keep control of the original.
+  The Wiki remains open to contributors and the references add no author credit.
+- **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
+  The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
+- **Hide entire book…** shows the published title and identifies the current release when available. A
+  different draft title appears separately. **Hide book and all releases** stops public access to the
+  opening and every chapter, including through older links. Your latest draft and releases stay saved.
+  Publishing again can restore access to eligible releases.
+
+If the published title is unavailable, check the opening link and revision. **Retry loading details**
+refreshes the review without submitting it. You can still hide the Book. If the saved opening changed,
+choose **Reload saved draft** and review the new version before deciding.
+
+If confirmation is interrupted, retry the same action to find out whether it succeeded. Once Studio has a
+receipt it can retry reading the result without repeating the write. If another editor changed the saved
+version, keep a copy of unsaved writing and reopen the Book to review its current state. Reopen after a
+publication change to refresh the chapter release controls.
+
+Open the Book by title. For an original Book with a current release, **Prepare and publish**
+offers **Review one chapter for publication** above the complete selection. A saved outline
+change also offers that review. Reopen the Book to replace the whole table of contents from
+the new outline. The previous checklist cannot include the new chapter.
+
+For a complete release, check the working table of contents. Its numbered chapters refer to
+placements, even when two titles match. Choose
 **Inspect version** to read the saved version used here. When an original chapter differs from the
 current release, **Compare versions** shows both texts at that placement. The latest private draft
-may differ from both. **Pinned version** shows the exact revision and digest. Inspection leaves
-the checkboxes unchanged.
+may differ from both. **Pinned version** shows the exact revision and digest.
+
+For repeated titles, a later chapter identifies the earlier placement with the same text, another
+version of the same source, or a different source. **Compare chapters** shows just the two different
+versions used in the table of contents. Inspection and comparison leave the checkboxes unchanged.
+In a partial review, a comparison with an excluded chapter uses the table of contents numbers and
+identifies the chapter outside this release.
 
 Select every chapter to include and choose **Review publication**. Studio checks the current release
 again. Review numbers follow the proposed reading order. When they differ, the table of contents
 number identifies the source placement. Removing a currently released placement from the next release
 requires confirmation. Cancel to change the selection.
+
+To publish a Gamebook, include the chapter where readers should start and every chapter reached
+by a choice. Choose the numbered placement under **Gamebook starting chapter**. You can use the
+same document twice and choose either placement. The starting chapter needs at least one choice.
+With all counters at zero, enough options must be visible and enabled to meet the first decision’s
+minimum. **Play starts here** marks the chosen placement in the list and in **Review publication**.
+
+A new Book starts in reading-only mode. The next review of a current Gamebook keeps its starting
+chapter visible even when you leave it out. Include it again, pick another selected chapter, or
+explicitly choose reading only to end play in the new release. Check the current starting chapter
+beside the confirmation. Earlier releases retain their own starting chapters and saved progress.
+Replacing or adding a single chapter preserves the current starting chapter.
+
+For a long Book, confirm the draft and publication versions in **Prepare the whole Book**. Enable
+**Let readers play this book** and choose the starting chapter from the draft pages before starting
+preparation. In a partial release, include that placement, every destination and their parent parts
+in the submitted pages. A preparation keeps its original entry when resumed. To change it, start
+a new preparation.
+
+If a choice prevents publication, check the indicated placement, destination and body language.
+For an omitted chapter in a direct release, include the indicated destination in the selection and
+review again. For a broken link or a translation with different rules, choose **Go to source** where
+available. Studio opens the affected chapter in a separate tab and focuses the indicated field.
+Saving a translation leaves the default chapter in place.
+
+Open [Translate](book-structure.md#translate-decisions-and-passages) in the target draft to bring
+over the source decisions, conditions and effects while keeping existing translations. Fill in
+missing alternatives, save and [attach the new version](book-structure.md#chapter-body-language-associations)
+in **Chapter body languages**. Prepare the release again. The previous release stays available.
 
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
 The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,
@@ -154,16 +305,22 @@ If you leave after preparing a release, reopen the same Book on this device. **R
 checks the saved stage again under your current account. You can also reopen the private preparation
 link. Publication still requires your confirmation.
 
-For a Book with a current release, select a draft chapter in publication review and choose
-**Compare with the current public chapter**. Studio compares that exact placement with the version
+For a single chapter, choose **Add a public chapter** or **Replace a public revision**.
+Find the placement in **Book outline**, using **Next outline page** as needed. Select it
+and choose **Reread this exact saved version**. A top-level addition starts at the end.
+Choose another public position if needed. Review every parent part of a nested chapter.
+A correction requires the matching public placement and retains its title, part and position.
+
+Choose **Compare published chapter**. Studio compares that exact placement with the version
 a signed-out reader could open at the time of the check. The same chapter can appear twice with
 different versions. If Studio cannot confirm the public version, refresh the outlines before deciding.
 
-In the single-chapter review, check the Book, public placement and saved text. **Pinned version**
+Choose **Review edit** and check the Book, public placement and saved text. **Pinned version**
 shows the exact source and digest. A newer private draft does not replace these words. Choose
 **Edit review** to return to the selection. If the reply is lost, stay here and retry the same
 operation. Once Studio confirms a snapshot, a failed outline read can be retried separately.
-Use the confirmed reader links to check the release in another tab. Expand **Reviewed public placement**
+After **Confirm this exact publication**, use **Read** with the chapter title to check that
+placement in another tab. Expand **Reviewed public placement**
 for the published snapshot ID and the previous public outline. The Book heading returns
 to Studio after publication.
 
@@ -171,9 +328,11 @@ In **Publication history**, open the Book history and inspect the dated release 
 Check reader access from the current release when an available chapter is present. Closing
 inspection returns to the selected row. An empty release records withdrawal.
 
-To take down just the current table of contents, choose the withdrawal review and confirm the
-displayed release. This keeps the opening visible. Existing links to earlier releases still require
-current access. You can review withdrawal even if an unavailable chapter prevents editing the whole outline.
+To take down just the current table of contents, choose **Withdraw current chapter release…**. Check the
+published name and [current release](book-history.md#author-book-withdrawal) before confirming. A different
+saved name belongs to the private draft. If the name is unavailable, check the Book and release IDs.
+The opening stays visible. Earlier links still require current access. Withdrawal is available even if an
+unavailable chapter prevents editing the whole outline.
 
 ## Permanent erasure
 

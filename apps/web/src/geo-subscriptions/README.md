@@ -8,14 +8,14 @@ The list includes active and paused conditions. Editing first reads the exact cu
 and delete submit the observed revision through the native account and platform gate. A transport failure keeps the
 same command and idempotency key for retry. A confirmed receipt triggers a current inventory read using the native
 session witness. Current Inbox visibility and the optional area-subscription preference follow the
-[Content notification contract](../../../../services/kernel/src/content/README.md#notifications).
+[Content notification contract](../../../../services/kernel/src/content/notifications-contract.md#notifications).
 
 The ordinary visit starts with saved conditions. **Follow this area** moves a matching saved area to the top
 so the reader can manage or resume it. For a new area, it opens the prefilled editor above the list.
 Retrying the initial inventory keeps the map prefill. After saving or cancelling, **New subscription** starts blank.
 Show the purpose of subscriptions during creation and on first use. Hide an empty saved list during creation.
 For a ready inventory, resolve the original and saved area names together through the current reader’s
-Geography placements. This optional read never blocks the form. Show the exact ID when a name is unavailable
+Geography placements. This optional read never blocks the form. Show a short copyable reference when a name is unavailable
 or shared by different saved areas. Never infer the name from a draft or accept one in the URL.
 
 Each saved area offers **View on map** with only that area ID. Keep the original return separate while editing
@@ -35,8 +35,8 @@ resume and deletion, show the action and saved condition beside retry. An accoun
 removes the inventory, drafts and confirmation.
 
 With a current Geography read grant, a blank area editor starts with name search across cities and
-administrative areas. A selection supplies the exact Subject ID for review. Searching for a replacement
-does not submit the previous ID. The explicit ID field also works without map admission. An admitted point cannot
+administrative areas. A place name, REZICS link or exact ID resolves to a map result for selection. Searching for a replacement
+clears the previous selection. A link or exact ID also works without map admission. An admitted point cannot
 stand in for a boundary. Offer a fixed radius for a point and copy the location only by explicit choice
 into empty coordinates. The native area operation requires an AdministrativeArea Polygon or MultiPolygon.
 Only the subscription operation can confirm that the boundary is approved and current. If it rejects an

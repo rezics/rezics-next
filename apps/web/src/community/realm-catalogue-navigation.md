@@ -21,7 +21,7 @@ and available rating options. Its embedded view uses the current Realm identity,
 a single 20-row window.
 
 Browse opens the localized Search page with the current Realm resource filter. The admitted home may supply
-the [standard search preset](../search/README.md#page-presets) alongside that scope. Search owns the draft,
+the [standard search preset](../search/header.md#page-presets) alongside that scope. Search owns the draft,
 submitted address, conditions, facets, rating controls and recovery. Browse and header submission leave the
 original history entry intact. Browser Back restores the Realm view, shelf cursor and section anchor.
 An empty scoped query opens all matching works. Native Search checks reader access when executing the
@@ -57,7 +57,7 @@ makes at most one additional batch request for author identities. The first page
 and each window admits up to twenty ordinary discussions. The route retains only the current window.
 
 Newest is the default. Hot, Active and Oldest use native order. The
-[shared discussion filters](../threads/README.md#publication-reading-and-return) apply to this Realm alone.
+[shared discussion filters](../threads/navigation.md#publication-reading-and-return) apply to this Realm alone.
 Changing the order or filters resets the opaque cursor. A sparse window offers the next page and an expired
 cursor requires an explicit restart with the same criteria. Reader replacement, departure and locale changes
 retire the old result. The Thread breadcrumb can return to the same list window and row. Browser Back restores
@@ -67,7 +67,7 @@ choice cancels restoration.
 A configured Realm offers **Categories** from Home and its discussions. The directory at
 `?view=categories` gives each category a purpose and up to three different names from the current Home
 publication window. It makes no shelf reads. A missing example says nothing about how many entries
-the category holds. The [native category contract](../../../../services/kernel/src/community/README.md#realm-home-publication-shelf)
+the category holds. The [native category contract](../../../../services/kernel/src/community/docs/publications.md#realm-home-publication-shelf)
 determines which published entries belong here.
 
 - **Characters** groups fictional characters. **Works** includes books, films, games and other released
@@ -87,10 +87,29 @@ determines which published entries belong here.
 narrow screen. It uses the independent Home preview, including disclosed reply counts. An empty, expired
 or unavailable category leaves those discussions usable. Neither list hydrates individual rows.
 
+## Reading an entry with its community
+
+The shelf uses the disclosed summary description to distinguish repeated titles. **Open entry**
+binds the row to the current Realm ID before leaving its named address. The discussion link keeps
+its own destination. Neither the place where a post appears nor the return link determines a fact.
+
+On the Subject and in Sources, show a community name and any active address only from the
+[current selected page](../../../../docs/catalogue/context.md). The current statement supplies
+its selection, language and references. A suppression can name a disclosed field without showing
+the hidden text. A missing statement cannot establish inheritance. **Check source** points at that
+value on a fresh Sources read. If it changed, the old locator cannot select another value.
+The exact synopsis and citation actions retain their separate Global admission.
+
+From the site reading of a work, **Compare community readings** opens the existing directory of
+communities that adopted this Subject. Only this visit adds a shortcut to each Works shelf.
+The destination must supply its own row. The [shelf return](realm-page-lifetime.md#selected-shelf-return)
+retains the first shelf independently of the new community. A denied read offers a voluntary
+site visit without naming a community or asserting why access changed.
+
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
-a fresh [Realm tag read](../../../../services/kernel/src/content/README.md#realm-discussion-tags).
+a fresh [Realm tag read](../../../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
 The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
 a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
 up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching
@@ -122,8 +141,10 @@ link in the discussion pane. A suggested Concept can have no visible opening her
 address contains only the localized Realm path, Tags view and selected Concept. It confers no
 access and starts from the first page.
 
-Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
-keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
+With a disclosed selection, **Switch tags** names the current Concept even if it is off the directory
+page. Each alternative link describes the switch alongside its minimum count. Choosing another `tag`
+preserves `tagCursor` and opens its first discussion page with an empty title filter. Choosing the
+current tag just focuses its discussions. Directory paging keeps the selection and `threadCursor`.
 Discussion paging preserves the directory window. After Next, each list can offer its own Previous link
 from a known later position. First covers the same action on page two. A direct address supplies no
 predecessor. Each movement rereads the requested window under the current reader.

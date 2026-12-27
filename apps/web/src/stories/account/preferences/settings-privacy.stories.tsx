@@ -14,7 +14,7 @@ import type {
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
 import { PatternStory } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Account/Preferences/Collection Privacy',
@@ -167,7 +167,7 @@ async function choosePrivate(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   const select = await view.findByRole('combobox', { name: m.settings_privacy_visibility_label() });
   await waitFor(() => expect(select).toBeEnabled());
-  await selectSharedOption(select, m.settings_privacy_private());
+  await chooseSelectOptionByName(select, m.settings_privacy_private());
   await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
   return view;
 }
@@ -236,7 +236,7 @@ export const RetryWithLaterDraft: Story = {
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
     await view.findByText(m.settings_privacy_uncertain_title());
-    await selectSharedOption(view.getByRole('combobox'), m.settings_privacy_unlisted());
+    await chooseSelectOptionByName(view.getByRole('combobox'), m.settings_privacy_unlisted());
     const original = m.rwcollectionprivacy_original({ visibility: m.settings_privacy_private() });
     const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_unlisted() });
     await view.findByText(original);
@@ -350,10 +350,10 @@ async function assertRowReadRefusal(canvasElement: HTMLElement, replay: boolean)
   const view = within(canvasElement);
   const select = await view.findByRole('combobox', { name: m.settings_privacy_visibility_label() });
   await waitFor(() => expect(select).toBeEnabled());
-  await selectSharedOption(select, m.settings_privacy_public());
+  await chooseSelectOptionByName(select, m.settings_privacy_public());
   await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
   await view.findByText(m.settings_privacy_uncertain_title());
-  await selectSharedOption(select, m.settings_privacy_unlisted());
+  await chooseSelectOptionByName(select, m.settings_privacy_unlisted());
   const original = m.rwcollectionprivacy_original({ visibility: m.settings_privacy_public() });
   const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_unlisted() });
   await view.findByText(original);
@@ -505,15 +505,15 @@ export const IndependentRecoveryDelays: Story = {
     // Establish the page delay while the window is clean. A pending row blocks replacement.
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_load_more() }));
     await view.findByText(m.settings_privacy_page_retry_wait());
-    await selectSharedOption(selects[0]!, m.settings_privacy_private());
+    await chooseSelectOptionByName(selects[0]!, m.settings_privacy_private());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
     await expect(view.getByRole('button', { name: m.settings_privacy_retry_original() })).toBeDisabled();
     await expect(view.getByRole('button', { name: m.settings_privacy_reload_row() })).toBeEnabled();
     await expect(selects[1]).toBeEnabled();
     await expect(view.getByRole('button', { name: m.settings_privacy_refresh_list() })).toBeDisabled();
-    await selectSharedOption(selects[1]!, m.settings_privacy_private());
+    await chooseSelectOptionByName(selects[1]!, m.settings_privacy_private());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
-    await selectSharedOption(selects[0]!, m.settings_privacy_unlisted());
+    await chooseSelectOptionByName(selects[0]!, m.settings_privacy_unlisted());
     const retries = view.getAllByRole('button', { name: m.settings_privacy_retry_original() });
     const reloads = view.getAllByRole('button', { name: m.settings_privacy_reload_row() });
     await expect(retries[1]).toBeDisabled();
@@ -542,7 +542,7 @@ export const ReplayReadbackRetryDelay: Story = {
   render: () => <RetryDelayExample scenario="readback" />,
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
-    await selectSharedOption(view.getByRole('combobox'), m.settings_privacy_unlisted());
+    await chooseSelectOptionByName(view.getByRole('combobox'), m.settings_privacy_unlisted());
     await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_retry_original() }));
     await view.findByText(m.settings_privacy_row_retry_wait());
     await expect(view.queryByRole('button', { name: m.settings_privacy_retry_original() })).toBeNull();
@@ -675,7 +675,7 @@ export const RestartProtectedWhileRowUnresolved: Story = {
     await view.findByText(m.settings_privacy_uncertain_title());
     await expect(refresh).toBeDisabled();
     await view.findByText(m.settings_privacy_refresh_blocked());
-    await selectSharedOption(select, m.settings_privacy_unlisted());
+    await chooseSelectOptionByName(select, m.settings_privacy_unlisted());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_retry_original() }));
     await view.findByText(m.settings_privacy_review_title());
     await expect(select).toHaveTextContent(m.settings_privacy_unlisted());
@@ -732,10 +732,10 @@ export const StandaloneInjectedOriginalRetry: Story = {
     const view = within(canvasElement);
     const select = await view.findByRole('combobox');
     await expect(select).toBeEnabled();
-    await selectSharedOption(select, m.settings_privacy_public());
+    await chooseSelectOptionByName(select, m.settings_privacy_public());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
     await view.findByText(m.settings_privacy_uncertain_title());
-    await selectSharedOption(select, m.settings_privacy_unlisted());
+    await chooseSelectOptionByName(select, m.settings_privacy_unlisted());
     await expect(view.getByLabelText('Standalone row writes')).toHaveTextContent('1');
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_retry_original() }));
     await view.findByText(m.settings_privacy_review_title());

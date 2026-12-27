@@ -1,8 +1,10 @@
 import { Type as t, type Static } from 'typebox';
-import { pickText } from '@rezics/composition';
+import { Value } from 'typebox/value';
+import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezics/composition';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
 import { parseFilter } from '@rezics/filter';
 import type { KernelClient, SubjectRead } from '../index.ts';
+import { readSubjectProposalStatus } from '../proposal-status.ts';
 import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
 
 const offset = t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }));
@@ -10,6 +12,15 @@ const term = t.String({ pattern: '^\\S(?:.*\\S)?$', maxLength: 250 });
 const curie = t.String({ pattern: '^[a-z][a-z0-9_]*:[A-Za-z0-9_.-]+$', maxLength: 256 });
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 32768 }));
 const identity = t.Object({ typeId: curie, language, label: term, description: t.Optional(term) }, closed);
+const proposalReceipt = t.Object(
+  {
+    subjectId: id,
+    candidate: id,
+    revision: t.Integer({ minimum: 1, maximum: 2147483647 }),
+    state: t.Literal('proposed'),
+  },
+  closed,
+);
 const confirmed = { key: id, permissionConfirmed: t.Literal(true) };
 const searchInput = t.Object(
   {
@@ -80,6 +91,78 @@ function statementPage(groups: SubjectRead['subject']['statements'], propertyId:
     skip = 0;
   }
   return page;
+}
+
+type Statement = SubjectRead['subject']['statements'][string][number];
+
+function statementPreview({ id, property, rank, value, qualifiers, references }: Statement) {
+  return {
+    id,
+    property,
+    rank,
+    ...(property.data_type === 'document' ? { documentOmitted: true } : { value }),
+    qualifiers: qualifiers.slice(0, 8),
+    qualifierCount: qualifiers.length,
+    references: references.slice(0, 4).map(({ parts }) => ({ parts: parts.slice(0, 8), partCount: parts.length })),
+    referenceCount: references.length,
+  };
+}
+
+async function proposalStatus(client: KernelClient, receipt: Static<typeof proposalReceipt>) {
+  const status = await readSubjectProposalStatus(client, receipt);
+  if (status.kind !== 'proposal-status') return { kind: 'unavailable' };
+  if (!status.selected) return { ...status, evidence: { kind: 'not-selected' } };
+
+  // A relation preview can omit a selected row. Only this viewer's exact current row can supply evidence.
+  const unavailable = { ...status, evidence: { kind: 'unavailable' } };
+  try {
+    const response = await client.subjects({ id: status.subjectId }).get({
+      query: { context: PAGE_GLOBAL_CONTEXT, includeViewerActions: false, includeDocuments: false },
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
+    if (response.status !== 200 || !response.data || response.data.selectedSynopsis) return unavailable;
+    const { subject } = response.data;
+    if (
+      subject.id !== status.subjectId ||
+      subject.context !== PAGE_GLOBAL_CONTEXT ||
+      !Number.isSafeInteger(subject.revision) ||
+      subject.revision < status.revision ||
+      !Object.hasOwn(subject.statements, status.property)
+    )
+      return unavailable;
+    const rows = subject.statements[status.property];
+    if (!Array.isArray(rows) || rows.length > 32) return unavailable;
+    // The native slot can retain deprecated alternatives. Rank the field before applying the spoiler gate.
+    const displayRank = rows.some((entry) => entry.rank === 'preferred') ? 'preferred' : 'normal';
+    const row = rows.find((entry) => entry.id === status.candidate);
+    if (
+      !row ||
+      row.property.id !== status.property ||
+      row.rezics.revision !== status.revision ||
+      row.rezics.release !== status.release ||
+      row.rank !== status.rank ||
+      row.rank !== displayRank ||
+      !publicRelatedWorkStatement(row) ||
+      !['string', 'external-id', 'url', 'wikibase-item'].includes(row.property.data_type) ||
+      row.value.type !== 'value' ||
+      typeof row.value.content !== 'string' ||
+      !row.value.content.trim()
+    )
+      return unavailable;
+    if (row.property.data_type === 'url') publicUrl(row.value.content);
+    if (row.property.data_type === 'wikibase-item') {
+      if (!Object.hasOwn(response.data.related, row.value.content)) return unavailable;
+      const related = response.data.related[row.value.content];
+      if (!related || !Object.values(related.labels).some((label) => typeof label === 'string' && label.trim()))
+        return unavailable;
+    }
+    return {
+      ...status,
+      evidence: { kind: 'current', subjectRevision: subject.revision, statement: statementPreview(row) },
+    };
+  } catch {
+    return unavailable;
+  }
 }
 
 function snak(property: string, content: string) {
@@ -174,24 +257,13 @@ export function subjectTools(context: AgentContext) {
           .kernel()
           .subjects({ id: subjectId })
           .get({ query: { language, includeViewerActions: false, includeDocuments: false } });
-        if (response.status !== 200 || response.error || response.data?.subject?.id !== subjectId)
+        const { subject } = result(response);
+        if (response.status !== 200 || subject?.id !== subjectId)
           throw new AgentError('Exact Subject unavailable. Search again.');
-        const { subject } = response.data;
         if ((offset && !revision) || (revision !== undefined && subject.revision !== revision))
           throw new AgentError('Repeat subject_inspect from the first page of the current revision.');
         const statements = statementPage(subject.statements, propertyId, offset);
-        const selected = statements.slice(0, 10).map(({ id, property, rank, value, qualifiers, references }) => ({
-          id,
-          property,
-          rank,
-          ...(property.data_type === 'document' ? { documentOmitted: true } : { value }),
-          qualifiers: qualifiers.slice(0, 8),
-          qualifierCount: qualifiers.length,
-          references: references
-            .slice(0, 4)
-            .map(({ parts }) => ({ parts: parts.slice(0, 8), partCount: parts.length })),
-          referenceCount: references.length,
-        }));
+        const selected = statements.slice(0, 10).map(statementPreview);
         return {
           id: subject.id,
           type: subject.type,
@@ -252,7 +324,7 @@ export function subjectTools(context: AgentContext) {
     ),
     tool(
       'subject_propose',
-      'Propose a cited string, external ID, URL or related Subject UUID on one existing Subject. Requires permission. Creates one candidate awaiting editorial review.',
+      'Propose a cited string, external ID, URL or related Subject UUID on one existing Subject. Requires permission. Keep the full receipt for subject_proposal_status.',
       t.Object(
         {
           ...confirmed,
@@ -270,12 +342,24 @@ export function subjectTools(context: AgentContext) {
           rank: 'normal' as const,
           references: [{ parts: [snak('schema:url', publicUrl(sourceUrl))] }],
         };
-        const { candidate, revision } = result(
-          await context.kernel().subjects({ id: subjectId }).candidates.post({ statement }, command(key)),
-        );
-        return { subjectId, candidate, revision, state: 'proposed' };
+        const response = await context
+          .kernel()
+          .subjects({ id: subjectId })
+          .candidates.post({ statement }, command(key));
+        const { candidate, revision } = result(response);
+        const receipt = { subjectId, candidate, revision, state: 'proposed' };
+        if (response.status !== 201 || !Value.Check(proposalReceipt, receipt))
+          throw new AgentError('Proposal receipt unavailable. Retry only with the original key and payload.');
+        return receipt;
       },
       'publish',
+    ),
+    tool(
+      'subject_proposal_status',
+      'Pass the saved subject_propose receipt unchanged. Check the current Global decision, selection and exact evidence visible to this reader. This does not check Search publication.',
+      proposalReceipt,
+      (receipt) => proposalStatus(context.kernel(), receipt),
+      'read',
     ),
   ];
 }

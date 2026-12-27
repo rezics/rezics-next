@@ -5,7 +5,7 @@ import { choice, closed, documentAttributes, wireRules } from './schema.ts';
 import { documentVersion, type DocumentProfile } from './types.ts';
 
 /** Manufacture recursive profile definitions only for consumers of the published schemas. */
-function wireSchema(profile: DocumentProfile): TSchema {
+function wireSchema(profile: DocumentProfile): Type.TCyclic {
   const rules = wireRules(profile);
   const definition = (name: string) => `${profile}_${name}`;
   const array = ({ allowed, minItems }: { allowed: readonly string[]; minItems: number }) =>

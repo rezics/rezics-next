@@ -23,15 +23,18 @@ test('a newly committed identity wake gets a bounded turn during effects backlog
   const oldestHome = 1000;
   const ordinaryHead = BATCH_ENVELOPES + 1;
   const worked: CloudEvent[] = [];
-  const effects = registerEffects([
-    {
-      name: consumer,
-      queue: 'governance',
-      types: [IDENTITY_EPOCH_ADMITTED],
-      run: async (event) => void worked.push(event),
-    },
-    { name: 'ordinary_admission', delivery: 'native', types: [ordinaryType], async admit() {} },
-  ]);
+  const effects = registerEffects(
+    [
+      {
+        name: consumer,
+        queue: 'governance',
+        types: [IDENTITY_EPOCH_ADMITTED],
+        run: async (event) => void worked.push(event),
+      },
+      { name: 'ordinary_admission', delivery: 'native', types: [ordinaryType], async admit() {} },
+    ],
+    pool,
+  );
 
   const readReceipt = async () => {
     const { rows } = await pool.query(

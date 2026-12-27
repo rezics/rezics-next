@@ -169,3 +169,45 @@ test('release memory stays bounded and an older failed flight cannot remove a ne
   await expect(old).rejects.toThrow('retired flight failed');
   expect(await cache.readRelease(origin, 'same-key', async () => 'unexpected replacement')).toBe('new-value');
 });
+
+test('an explicit pointer refresh waits out an older read and bypasses an unavailable cache', async () => {
+  const url = 'https://pointer.test/v1/definitions/active';
+  const first = Promise.withResolvers<Response>();
+  const storage = {
+    match: async () => Response.json('stale', { headers: { 'x-rezics-definition-stored-at': '1' } }),
+    delete: async () => {
+      throw new Error('optional cache unavailable');
+    },
+  } as unknown as Cache;
+  let reads = 0;
+  const cache = createDisplayDefinitionCache({
+    now: () => 1,
+    cache: () => (reads ? storage : undefined),
+    fetch: async () => (++reads === 1 ? first.promise : Response.json('current')),
+  });
+  const old = cache.read(url, 60_000, String);
+  const refresh = () => cache.read(url, 60_000, String, true);
+  const pending = Promise.all([refresh(), refresh()]);
+  first.resolve(Response.json('old'));
+  expect(await old).toBe('old');
+  expect(await pending).toEqual(['current', 'current']);
+  expect(await cache.read(url, 60_000, String)).toBe('current');
+  expect(reads).toBe(2);
+});
+
+test('reading a validated immutable release lets the request retain a slow or failed optional write', async () => {
+  const gate = Promise.withResolvers<void>();
+  let retained: Promise<void> | undefined;
+  const cache = createDisplayDefinitionCache({
+    now: () => 1,
+    cache: () => ({ match: async () => undefined, put: () => gate.promise }) as unknown as Cache,
+    fetch: async () => Response.json(validRelease('release-b')),
+    retainImmutableWrite: (write) => {
+      retained = write;
+    },
+  });
+  expect(await readRelease(cache, 'https://write.test', 'release-b')).toEqual(validRelease('release-b'));
+  expect(retained).toBeDefined();
+  gate.reject(new Error('storage unavailable'));
+  await retained;
+});

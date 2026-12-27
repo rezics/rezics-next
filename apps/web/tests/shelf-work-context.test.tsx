@@ -10,6 +10,8 @@ import {
   shelfExampleId,
 } from '../src/library/shelf-work-context/examples';
 import { ShelfWorkContextView } from '../src/library/shelf-work-context/view';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { shelfEditionPeers } from '../src/library/received-entry-reading/edition';
 import { ReceivedEntryReader } from '../src/library/received-entry-reading/view';
 import type { ShelfRow } from '../src/library/shelf-rows';
 import { shelfHref } from '../src/library/shelf-params';
@@ -20,11 +22,12 @@ import * as start from '../.storybook/react-start';
 const html = (entry: ReturnType<typeof shelfContextExamples>[number], locale = 'en', isCurrent = () => true) =>
   renderToStaticMarkup(createElement(ShelfWorkContextView, { entry, locale, isCurrent }));
 
-function readingHtml(entry: ReturnType<typeof shelfContextExamples>[number], locale = 'en') {
+function readingHtml(entry: ReturnType<typeof shelfContextExamples>[number], locale = 'en', peers?: readonly string[]) {
   const row: ShelfRow = { entry, conflict: false, failure: null };
   return renderToStaticMarkup(
     createElement(ReceivedEntryReader, {
       id: 'entry-reading-test',
+      peers,
       headingRef: createRef<HTMLHeadingElement>(),
       row,
       locale,
@@ -119,7 +122,8 @@ test('actual label shelf list, grid and table retain context, state and progress
       );
       expect(output.match(/data-slot="shelf-work-context"/g)).toHaveLength(3);
       expect(output).toContain('Director');
-      expect(output).toContain('In progress');
+      expect(output).toContain('Currently reading');
+      expect(output).toContain('Currently watching');
       expect(output).toContain('data-slot="tombstone"');
       expect(output).not.toContain(`/subjects/${entries[4]!.subjectId}/`);
       expect(output).not.toContain('href=""');
@@ -132,6 +136,28 @@ test('actual label shelf list, grid and table retain context, state and progress
     }
   } finally {
     admission.mockRestore();
+  }
+});
+
+test('same-title editions with matching ID ends keep distinct names on the record and its progress action', () => {
+  const example = shelfContextExamples('en')[3]!;
+  const ids = [shelfExampleId(1000100), shelfExampleId(2000100)];
+  const rows = ids.map((subjectId) => ({
+    entry: {
+      ...example,
+      subjectId,
+      subject: { ...example.subject!, id: subjectId, type: 'bf:Instance', types: ['bf:Instance'] },
+    },
+    conflict: false,
+    failure: null,
+  }));
+  const peers = shelfEditionPeers(rows, 'en');
+  for (const { entry } of rows) {
+    const reference = shortenIdentifier(entry.subjectId, ids);
+    const record = readingHtml(entry, 'en', peers.get(entry.subjectId));
+    expect(record.match(/<h2[^>]*>.*?<\/h2>/s)?.[0]).toContain(reference);
+    expect(record.match(/<button[^>]*data-received-entry-progress-destination[^>]*>/)?.[0]).toContain(reference);
+    expect(record).toContain('/en/subjects/' + entry.subjectId + '/');
   }
 });
 
@@ -162,13 +188,14 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     expect(output).toContain(`href="${work}"`);
     expect(output).toContain('data-received-entry-progress-destination');
     expect(output).toContain(m.library_entry_reading_state_heading({}, options));
+    expect(output.match(/data-entry-reading-exact-date=/g)).toHaveLength(1);
     expect(output).toContain(m.library_entry_reading_exact_value({}, options));
     expect(output).toContain('2042-06-07T08:09:10.000Z');
     expect(output).toContain('2043-07-08T09:10:11.000Z');
     expect(output).toContain(m.library_entry_reading_date_not_supplied({}, options));
     expect(output).toContain(m.library_entry_reading_date_empty({}, options));
-    expect(output).toContain('<bdi>0.50</bdi>');
-    expect(output).toContain(m.library_entry_reading_total_unknown({}, options));
+    expect(output.match(/0\.50/g)).toHaveLength(1);
+    expect(output).toContain('pages');
     expect(output).toContain(m.library_entry_reading_context_heading({}, options));
     expect(output).toContain(m.library_entry_reading_close({}, options));
   }
@@ -192,6 +219,31 @@ test('entry details show the amount but withhold the visual share when the unit 
   expect(readingHtml(entry, 'en')).toContain('role="progressbar"');
 });
 
+test('a cursor locator is shown once without implying a position or omitting the supplied total', () => {
+  const entry = shelfContextExamples('en')[0]!;
+  entry.activeProgressSession = {
+    mode: 'cursor_position',
+    unit: 'page',
+    amount: null,
+    total: '12',
+    position: null,
+    completedUnitCount: 0,
+    locator: 'Afterword',
+    unitLabel: 'pages',
+  };
+  const output = readingHtml(entry);
+  expect(output.match(/Afterword/g)).toHaveLength(1);
+  expect(output).toContain(m.library_entry_reading_total());
+  expect(output).toContain('pages');
+  expect(output).not.toContain('role="progressbar"');
+  entry.activeProgressSession.position = '0';
+  entry.activeProgressSession.locator = null;
+  const positioned = readingHtml(entry);
+  expect(positioned).toContain('0 / 12');
+  expect(positioned).toContain(m.library_progress_locator());
+  expect(positioned).toContain(m.library_entry_reading_value_unavailable());
+});
+
 test('an unavailable Subject keeps its state literal and has no Work or Progress destination', () => {
   const entry = shelfContextExamples('en')[4]!;
   entry.state = 'released-custom-state-id';
@@ -201,7 +253,7 @@ test('an unavailable Subject keeps its state literal and has no Work or Progress
   expect(output).toContain('released-custom-state-id');
   expect(output).toContain(m.library_entry_reading_state_unreleased());
   expect(output).toContain(m.library_subject_unavailable());
-  expect(output).toContain(m.library_entry_reading_context_unavailable());
+  expect(output).not.toContain(m.library_entry_reading_context_heading());
   expect(output).toContain(m.library_entry_reading_work_unavailable());
   expect(output).toContain(m.library_entry_reading_progress_destination_unavailable());
   expect(output).not.toContain('data-received-entry-work-destination');
@@ -236,8 +288,8 @@ test('an uncertain state action leaves the last received value as the reader sta
   );
   const record = output.slice(output.indexOf('data-received-entry-record'));
 
-  expect(record).toContain('In progress');
+  expect(record).toContain('Currently reading');
   expect(record).toContain(m.library_entry_reading_state_unknown());
   expect(record).toContain(m.library_entry_reading_last_received());
-  expect(record).not.toContain('Completed');
+  expect(record).not.toContain('>Read<');
 });

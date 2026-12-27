@@ -34,7 +34,7 @@ const { LibraryPresentationBoundary } = await import('../src/library/shelf-prefe
 const { DisplayControls } = await import('../src/library/entries-current');
 const { ShelfTypes } = await import('../src/library/shelf-types');
 const { shelfHref } = await import('../src/library/shelf-params');
-const { browserObservation } = await import('../src/session/observation');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { SHELF_TYPES_LIMIT } = await import('../src/library/shelf-types-read');
@@ -106,6 +106,7 @@ function routeDataContext() {
             data-cursor={presentation.search.cursor ?? ''}
           >
             <DisplayControls
+              inline
               locale="en"
               type={presentation.intent.type}
               state={presentation.intent.state}

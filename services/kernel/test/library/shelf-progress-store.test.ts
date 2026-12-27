@@ -1,3 +1,4 @@
+import { storedProfilePin } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { newId } from '../../src/route/route.ts';
 import { insertSession, updateSession } from '../../src/library/progress-store.ts';
@@ -26,6 +27,7 @@ test('session changes persist monotonic command time', async () => {
       total: null,
     },
     { transactionId: newId(route), time: '2026-10-27T00:00:01.000001Z' },
+    storedProfilePin,
   );
   const stamp = async () =>
     String(

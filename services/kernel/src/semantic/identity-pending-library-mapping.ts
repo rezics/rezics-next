@@ -10,7 +10,7 @@ import {
   type IdentityPendingEvidence,
   type IdentitySourceEvidence,
 } from './identity-core/mapping.ts';
-import type { IdentityChange } from './identity-epoch-contract.ts';
+import type { IdentityChange } from './identity-adapters/identity-epoch-contract.ts';
 import { pendingLibraryMappingSQL as sql } from './identity-pending-library-mapping-statements.ts';
 import {
   pendingLibraryMappingInputs,

@@ -210,6 +210,49 @@ test('due discovery schedules a legacy maintenance repair on workflows under the
   expect(await store.claim(id, revision, Date.now() + 30_000)).toBeNull();
 });
 
+test('settled Book facet work survives a repeat visit during delivery and a worker restart', async () => {
+  const owner = prefix();
+  const job = {
+    consumer: { ...repairJob().consumer, physicalTarget: subjectIndexName(owner, 1) },
+    job: `0:bootstrap:${encodeURIComponent(`0:${crypto.randomUUID()}`)}`,
+  };
+  const store = createPublicPreparationStore(pool, work, owner);
+  const retain = (input: PublicFilterConsumerJob = job) =>
+    store.retain({ kind: 'repair', key: JSON.stringify(input), job: input }, Date.now() + 86_400_000);
+  const id = track(await retain());
+  const first = (await read(owner, id))!;
+  const calls: (string | undefined)[] = [];
+  const current = preparation(owner, async (received, _context, property) => {
+    calls.push(property);
+    expect(received).toEqual(job);
+    if (!property) return { status: 'settled', job, cost, bookFacet: 'schema:keywords' };
+    const leased = await read(owner, id);
+    const { physicalTarget, ...consumer } = received.consumer;
+    expect(await retain({ job: received.job, consumer: { ...consumer, physicalTarget } })).toBe(id);
+    expect(await read(owner, id)).toEqual(leased);
+    return { status: 'progress', job, cost };
+  });
+  await current.run(id, first.revision);
+  await current.stop();
+  const waiting = (await read(owner, id))!;
+  expect(waiting.locator).toMatchObject({ bookFacet: 'schema:keywords', job });
+  expect(waiting.expires_at).toBe(first.expires_at);
+  expect(await retain()).toBe(id);
+  expect(await read(owner, id)).toEqual(waiting);
+  expect(calls).toEqual([undefined, 'schema:keywords']);
+  const restarted = preparation(owner, async (received, _context, property) => {
+    calls.push(property);
+    expect(received).toEqual(job);
+    return { status: 'settled', job, cost };
+  });
+  await restarted.run(id, first.revision);
+  expect(await read(owner, id)).toEqual(waiting);
+  await restarted.run(id, waiting.revision);
+  await restarted.stop();
+  expect(calls).toEqual([undefined, 'schema:keywords', 'schema:keywords']);
+  expect(await read(owner, id)).toBeNull();
+});
+
 test('a restarted repair backs off unchanged results and resumes bounded work immediately on progress', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);
@@ -235,6 +278,78 @@ test('a restarted repair backs off unchanged results and resumes bounded work im
   await resumed.stop();
   expect(pages).toBe(3);
   expect(await read(owner, id)).toBeNull();
+});
+
+test.each(['mixed', 'prepared'] as const)(
+  'verified %s repair keeps one lease until a retry needs its own revision',
+  async (kind) => {
+    const owner = prefix();
+    const store = createPublicPreparationStore(pool, work, owner);
+    const seed = repairJob();
+    const job =
+      kind === 'mixed'
+        ? { ...seed, consumer: { ...seed.consumer, physicalTarget: owner + 'discovery-g1' } }
+        : { ...seed, job: '0:bootstrap:0%3A' + crypto.randomUUID() };
+    const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+    const original = (await read(owner, id))!;
+    const revisions: string[] = [];
+    const worker = preparation(owner, async () => {
+      const lease = (await read(owner, id))!;
+      revisions.push(lease.revision);
+      expect(Number(lease.lease_until)).toBeGreaterThan(Date.now());
+      if (revisions.length === 5) return { status: 'unready', reason: 'source_pending', cost };
+      return { status: 'progress', job, cost, ...(kind === 'prepared' && { preparedAdvanced: true as const }) };
+    });
+    try {
+      await worker.run(id, original.revision);
+      const retry = (await read(owner, id))!;
+      expect(revisions).toHaveLength(5);
+      expect(new Set(revisions).size).toBe(1);
+      expect(retry.revision).not.toBe(revisions[0]!);
+      expect(retry.lease_until).toBe('0');
+      expect(retry.locator.retry).toEqual({ reason: 'source_pending', delayMs: 1000 });
+      await worker.run(id, original.revision);
+      expect(revisions).toHaveLength(5);
+    } finally {
+      await worker.stop();
+    }
+  },
+);
+
+test('a committed Type page holds the original lease for four turns and yields to a new delivery', async () => {
+  const owner = prefix();
+  const store = createPublicPreparationStore(pool, work, owner);
+  const seed = repairJob();
+  const job = {
+    consumer: { ...seed.consumer, physicalTarget: owner + 'subjects-g1' },
+    job: '0:' + crypto.randomUUID(),
+  };
+  const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+  const original = (await read(owner, id))!;
+  const revisions: string[] = [];
+  const worker = preparation(owner, async () => {
+    revisions.push((await read(owner, id))!.revision);
+    return { status: 'progress', job, typeFacetPage: true, cost };
+  });
+  try {
+    await worker.run(id, original.revision);
+  } finally {
+    await worker.stop();
+  }
+  expect(revisions).toHaveLength(4);
+  expect(new Set(revisions).size).toBe(1);
+  const next = (await read(owner, id))!;
+  expect(next.lease_until).toBe('0');
+  expect(next.revision).not.toBe(revisions[0]!);
+  const resumed = preparation(owner);
+  try {
+    await resumed.run(id, original.revision);
+    expect((await read(owner, id))!.revision).toBe(next.revision);
+    await resumed.run(id, next.revision);
+    expect(await read(owner, id)).toBeNull();
+  } finally {
+    await resumed.stop();
+  }
 });
 
 test('a retired physical generation ends the retained repair delivery', async () => {

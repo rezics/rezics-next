@@ -62,26 +62,6 @@ const profile: LibraryProfile = {
   },
   importSources: [],
 };
-const legacy: LibraryProfile = {
-  id: 'legacy-fixed-v1',
-  progress: {
-    allowed: [
-      {
-        mode: 'scalar_amount',
-        units: [
-          {
-            id: 'page',
-            labels: { en: 'Page' },
-            countForms: { en: { one: 'Page', other: 'Legacy pages' } },
-            identity: { kind: 'none' },
-            structure: { kind: 'none' },
-          },
-        ],
-      },
-    ],
-  },
-  importSources: [],
-};
 const currentPageWithoutForms: LibraryProfile = {
   id: 'current-page-without-forms',
   progress: {
@@ -112,7 +92,6 @@ const release = {
     'profile-test': profile,
     'current-page-without-forms': currentPageWithoutForms,
     empty: { id: 'empty', importSources: [] },
-    'legacy-fixed-v1': legacy,
   },
 } as never;
 
@@ -137,9 +116,9 @@ test('missing profiles and profiles without progress have no choices', () => {
   expect(progressFormChoices(release, 'Empty', 'en')).toBeUndefined();
 });
 
-test('session labels resolve the exact mode and unit from current profile then legacy', () => {
+test('session labels resolve the exact mode and unit only from the selected profile', () => {
   expect(progressPairLabel(release, 'Novel', 'scalar_amount', 'folio-x', 'en')).toBe('Folio');
-  expect(progressPairLabel(release, 'Novel', 'scalar_amount', 'page', 'en')).toBe('Page');
+  expect(progressPairLabel(release, 'Novel', 'scalar_amount', 'page', 'en')).toBeUndefined();
   expect(progressPairLabel(release, 'Novel', 'cursor_position', 'page', 'en')).toBeUndefined();
   expect(progressSessionProfile(release, 'Novel', 'scalar_amount', 'page', 'en')).not.toHaveProperty('inputRules');
 });
@@ -178,9 +157,6 @@ test('an arbitrary unit uses the grammatical count, and missing same-language fo
   expect(progressSessionProfile(release, 'Novel', 'scalar_amount', 'folio-x', 'zh-Hans')).not.toHaveProperty(
     'unitCountForms',
   );
-  expect(
-    progressDisplay(release, 'Novel', { mode: 'scalar_amount', unit: 'page', amount: '2', total: null }, 'en').text,
-  ).toBe('2 Legacy pages');
   expect(
     progressDisplay(release, 'CurrentPage', { mode: 'scalar_amount', unit: 'page', amount: '2', total: null }, 'en')
       .text,

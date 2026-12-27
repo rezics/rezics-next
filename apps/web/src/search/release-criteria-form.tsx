@@ -10,6 +10,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
+import { addressOrId } from '../subject/pasted-reference';
+import { searchSubjectChoices } from '../subject/choice-search';
 import { quantityUnitLabel } from '../subject/quantity-presentation';
 import { ConditionLanguages } from './language-preferences';
 import { calendarPrecision } from './condition-calendar';
@@ -30,6 +32,19 @@ import {
   type ReleaseSearchType,
 } from './release-search';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+
+type ReleaseChoices = Pick<SuggestionResult, 'subjects' | 'types'>;
+
+async function readReleaseChoices(text: string, locale: string, signal: AbortSignal): Promise<ReleaseChoices> {
+  if (!addressOrId(text)) return readHeaderSuggestions(loadGlobalHeaderSuggestions, text, locale, signal);
+  const [match] = await searchSubjectChoices(text, signal);
+  const type = match?.types[0];
+  if (!match || !type) return { subjects: [], types: {} };
+  return {
+    subjects: [{ id: match.id, labels: { [locale]: match.title }, type, summary: null }],
+    types: { [type]: { [locale]: match.typeLabel } },
+  };
+}
 
 const subjectFields = ['platform', 'developer', 'publisher'] as const;
 type SubjectField = (typeof subjectFields)[number];
@@ -162,7 +177,7 @@ function ReleaseSearchSubjectPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<SuggestionResult>();
+  const [suggestions, setSuggestions] = useState<ReleaseChoices>();
   const [suggestionQuery, setSuggestionQuery] = useState<string>();
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'unavailable'>('idle');
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -193,7 +208,7 @@ function ReleaseSearchSubjectPicker({
     const controller = new AbortController();
     request.current = controller;
     setStatus('loading');
-    void readHeaderSuggestions(loadGlobalHeaderSuggestions, text, locale, controller.signal)
+    void readReleaseChoices(text, locale, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
         setSuggestions(page);

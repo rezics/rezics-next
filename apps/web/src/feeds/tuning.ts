@@ -1,81 +1,93 @@
 import type { SidebarSettings } from '@rezics/client';
 import { parseTemplateJson } from '../templates/portable';
-
-export type Tuning = NonNullable<SidebarSettings['feedTuning']>[number];
-export type Signals = Pick<Tuning, 'more' | 'less' | 'keep' | 'variety'>;
-export type Candidate = { id: string; title: string; detail: string; group: string; label: string };
-export const defaults = (id: string): Tuning => ({ id, more: [], less: [], keep: [], variety: false, learning: 'off' });
-export function lessToday(rule: Tuning, now = Date.now()) {
-  return rule.pause && rule.pause.until > now ? rule.pause.phrases : [];
-}
-export const isTuned = (rule: Tuning) =>
-  Boolean(rule.more.length || rule.less.length || lessToday(rule).length || rule.variety || rule.learning !== 'off');
-
-const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase();
-export const terms = (s: string) => [
-  ...new Set(
-    s
-      .split(/[,，、;；\n]/u)
-      .map((word) => word.trim())
-      .filter(Boolean),
-  ),
-];
-export function validSignals(value: unknown): value is Signals {
-  if (!value || typeof value !== 'object') return false;
-  const { more, less, keep, variety } = value as Signals;
-  return (
-    typeof variety === 'boolean' &&
-    [more, less, keep].every(
-      (list) =>
-        Array.isArray(list) &&
-        list.length <= 8 &&
-        new Set(list).size === list.length &&
-        list.every(
-          (word) =>
-            typeof word === 'string' &&
-            word.isWellFormed() &&
-            word.length > 0 &&
-            word.trim() === word &&
-            Array.from(word).length <= 48 &&
-            !/[，、,;；\x00-\x1f\x7f]/u.test(word),
-        ),
-    )
-  );
-}
+import {
+  homeReservationOverlaps,
+  otherHomeTopics,
+  isTuned,
+  type Candidate,
+  type HomeTopics,
+  type Signals,
+  type Tuning,
+  terms,
+  validSignals,
+} from '@rezics/client/feed-tuning';
+export * from '@rezics/client/feed-tuning';
 
 // Portable recipes deliberately omit permissions, source selection, reading signals and account IDs.
-export function recipe({ more, less, keep, variety }: Signals) {
-  return JSON.stringify({ format: 'rezics-feed-v1', more, less, keep, variety });
+export function recipe({ more, less, keep, variety, allOf, anyOf, exclude, caps, weights }: Signals) {
+  return JSON.stringify({ format: 'rezics-feed-v1', more, less, keep, variety, allOf, anyOf, exclude, caps, weights });
 }
 export function readRecipe(text: string): Signals | undefined {
-  if (text.length > 8192) return;
+  if (text.length > 16_384) return;
   const parsed = parseTemplateJson(text);
   if (!validSignals(parsed) || !('format' in parsed) || parsed.format !== 'rezics-feed-v1') return;
-  const { more, less, keep, variety } = parsed;
-  return { more, less, keep, variety };
+  const { format, ...fields } = parsed;
+  if (
+    Object.keys(fields).some(
+      (key) => !['more', 'less', 'keep', 'variety', 'allOf', 'anyOf', 'exclude', 'caps', 'weights'].includes(key),
+    )
+  )
+    return;
+  return fields;
 }
 
 export function withTuning(settings: SidebarSettings, rule: Tuning): SidebarSettings {
-  const feedTuning = (settings.feedTuning ?? []).filter(({ id }) => id !== rule.id);
-  if (isTuned(rule) || rule.keep.length) feedTuning.push(rule);
+  const feedTuning = [...(settings.feedTuning ?? [])];
+  const index = feedTuning.findIndex(({ id }) => id === rule.id);
+  if (isTuned(rule) || rule.keep.length) {
+    if (index < 0) feedTuning.push(rule);
+    else feedTuning[index] = rule;
+  } else if (index >= 0) feedTuning.splice(index, 1);
   return { ...settings, feedTuning };
+}
+
+// A trial on another tab can both add a collision and mask one that returns on the next visit.
+export function reservationPreview(
+  items: readonly Candidate[],
+  draft: Tuning,
+  elsewhere: HomeTopics[],
+  settings: SidebarSettings,
+  source: string,
+) {
+  const active = homeReservationOverlaps(items, draft, elsewhere);
+  const saved = otherHomeTopics(settings, source);
+  if (source !== draft.id) {
+    const original = settings.feedTuning?.find((rule) => rule.id === source)?.homeOnly;
+    if (original?.length) saved.push({ id: source, phrases: original });
+  }
+  if (JSON.stringify(elsewhere) === JSON.stringify(saved))
+    return active.map((row) => ({ ...row, scope: 'both' as const }));
+  const account = homeReservationOverlaps(items, draft, saved);
+  const same = (row: (typeof active)[number]) => (other: (typeof active)[number]) =>
+    other.item === row.item && JSON.stringify(row.owners) === JSON.stringify(other.owners);
+  return [
+    ...active.map((row) => ({ ...row, scope: account.some(same(row)) ? ('both' as const) : ('session' as const) })),
+    ...account.filter((row) => !active.some(same(row))).map((row) => ({ ...row, scope: 'saved' as const })),
+  ];
 }
 
 // Recognize a small, inspectable phrase grammar offline. Leave free-form requests to the user's model.
 export function parseDirection(input: string): Signals | undefined {
+  if (input.length > 1000) return;
   const signals: Signals = { more: [], less: [], keep: [], variety: false };
   const patterns = [
     [
       'more',
-      /^(?:多看(?:点|點|一些)?|多推(?:荐|薦)?|more(?: of)?\s+|show me more\s+|prefer\s+|mehr\s+|más\s+|plus de\s+|もっと|더 많이\s*)[：: ]*(.+)$/iu,
+      /^(?:(?:(?:我)?(?:最近)?(?:想|希望)?(?:多看|看)(?:点|點|一些)?)|多推(?:荐|薦)?|more(?: of)?\s+|show me more\s+|prefer\s+|mehr\s+|más\s+|plus de\s+|もっと|더 많이\s*)[：: ]*(.+)$/iu,
     ],
     [
       'less',
       /^(?:少看(?:点|點|一些)?|少推(?:荐|薦)?|less(?: of)?\s+|fewer\s+|show me less\s+|weniger\s+|menos\s+|moins de\s+|少なめ|더 적게\s*)[：: ]*(.+)$/iu,
     ],
+    [
+      'exclude',
+      /^(?:(?:但|但是)?(?:不要(?:看)?|不想看|排除|不再[显顯]示)|(?:but )?(?:exclude|never show|hide|no)\s+)[：: ]*(.+)$/iu,
+    ],
+    ['anyOf', /^(?:任一|任意|any of\s+)[：: ]*(.+)$/iu],
+    ['allOf', /^(?:全部包含|必[须須]包含|all of\s+)[：: ]*(.+)$/iu],
     ['keep', /^(?:保留|留下|keep\s+|except\s+|behalten\s+|mantener\s+|garder\s+|残す|유지\s*)[：: ]*(.+)$/iu],
   ] as const;
-  let prior: 'more' | 'less' | 'keep' | undefined;
+  let prior: (typeof patterns)[number][0] | undefined;
   for (const part of input
     .split(/[,，；;。.!！\n]+/u)
     .map((part) => part.trim())
@@ -89,94 +101,39 @@ export function parseDirection(input: string): Signals | undefined {
       prior = undefined;
       continue;
     }
-    let phrase = part;
-    for (const [key, pattern] of patterns) {
-      const match = part.match(pattern);
-      if (match) {
-        prior = key;
-        phrase = match[1]!;
-        break;
-      }
+    const cap = part.match(
+      /^(.+?)\s*(?:最多(?:占|佔)?|上限|不超[过過]|at most|max)\s*(\d{1,2}\s*[%％]|[一二三四五六七八九两兩1-9]成)$/iu,
+    );
+    const reverse = part.match(/^(?:at most|max)\s+(\d{1,2}\s*%)\s+(.+)$/iu);
+    if (cap || reverse) {
+      const phrase = (cap?.[1] ?? reverse![2]!).trim();
+      const quantity = (cap?.[2] ?? reverse![1]!).replace(/[两兩]/u, '二');
+      const digit = '〇一二三四五六七八九'.indexOf(quantity[0]!);
+      const percent = quantity.endsWith('成')
+        ? (digit > 0 ? digit : Number(quantity[0])) * 10
+        : Number.parseInt(quantity, 10);
+      signals.caps = [...(signals.caps ?? []), { phrase, percent }];
+      prior = undefined;
+      continue;
     }
+    let phrase = part;
+    const keep = part.match(/^(.+?)(?:可以|仍然|[还還]是)?保留$/u);
+    if (keep) {
+      prior = 'keep';
+      phrase = keep[1]!;
+    }
+    if (!keep)
+      for (const [key, pattern] of patterns) {
+        const match = part.match(pattern);
+        if (match) {
+          prior = key;
+          phrase = match[1]!;
+          break;
+        }
+      }
     if (!prior) return;
-    signals[prior] = [...new Set([...signals[prior], ...terms(phrase)])];
+    const parts = phrase.split(/(?<=\S)(?:以及|和|与|與)(?=\S)|\s+and\s+/iu);
+    signals[prior] = [...new Set([...(signals[prior] ?? []), ...parts.flatMap(terms)])];
   }
   return input.trim() && validSignals(signals) ? signals : undefined;
-}
-
-function words(title: string) {
-  const words = new Set<string>();
-  for (const term of normalize(title.slice(0, 192)).match(/[\p{Script=Han}]+|[\p{L}\p{N}]{3,}/gu) ?? []) {
-    if (/\p{Script=Han}/u.test(term)) {
-      const letters = Array.from(term);
-      for (let i = 1; i < letters.length; i++) words.add(letters[i - 1]! + letters[i]!);
-    } else if (!['the', 'and', 'for', 'with', 'from', 'this', 'that'].includes(term)) words.add(term);
-  }
-  return [...words].slice(0, 12);
-}
-
-export type Interests = Map<string, number>;
-export function learn(interests: Interests, row: Candidate) {
-  for (const key of ['group:' + row.group, ...words(row.title)]) {
-    const weight = interests.get(key) ?? 0;
-    interests.delete(key);
-    interests.set(key, Math.min(3, weight + 1));
-  }
-  while (interests.size > 96) interests.delete(interests.keys().next().value!);
-}
-
-export function rank<T extends { id: string }>(
-  items: readonly T[],
-  describe: (item: T) => Candidate,
-  rule: Tuning,
-  interests?: Interests,
-  order?: readonly string[],
-): T[] {
-  // Each response retains its owners, membership, duplicate suppression and cursor. A model can
-  // permute only the reviewed prefix. A changed or absent item invalidates the entire permutation.
-  const positions = new Map(order?.map((id, index) => [id, index]));
-  const reviewed =
-    positions.size &&
-    positions.size === order?.length &&
-    positions.size <= items.length &&
-    items.slice(0, positions.size).every((item) => positions.has(item.id));
-  if (!isTuned(rule) && !reviewed) return [...items];
-  const groups = new Map<string, number>();
-  const counts = new Map<string, number>();
-  const previous = new Set<string>();
-  const less = [...rule.less, ...lessToday(rule)];
-  const scored = items.map((item, index) => {
-    const row = describe(item);
-    const text = normalize([row.title, row.label, row.detail].join(' '));
-    const hits = (list: string[]) => list.some((word) => text.includes(normalize(word)));
-    const down = hits(less) && !hits(rule.keep);
-    const topics = words(row.title);
-    const signals = rule.learning === 'off' ? undefined : interests;
-    const affinity = Math.min(
-      4,
-      (signals?.get('group:' + row.group) ?? 0) + topics.reduce((sum, term) => sum + (signals?.get(term) ?? 0), 0),
-    );
-    const score = down ? -12 : hits(rule.more) ? 12 : 0;
-    let penalty = 0;
-    if (rule.variety) {
-      const repeat = groups.get(row.group) ?? 0;
-      const similar = topics.some((key) => previous.has(key));
-      const common = topics.some((key) => (counts.get(key) ?? 0) >= 2);
-      penalty = Math.min(4, repeat) + (similar ? 3 : common ? 2 : 0);
-      groups.set(row.group, repeat + 1);
-      previous.clear();
-      for (const key of topics) {
-        previous.add(key);
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-    }
-    return { item, index, score: score + affinity - penalty };
-  });
-  return scored
-    .sort((a, b) => {
-      if (reviewed && (a.index < positions.size || b.index < positions.size))
-        return (positions.get(a.item.id) ?? positions.size) - (positions.get(b.item.id) ?? positions.size);
-      return b.score - a.score || a.index - b.index;
-    })
-    .map(({ item }) => item);
 }

@@ -1,0 +1,401 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { fromPlainText, serializeDocument } from '@rezics/document';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { useCallback, useRef } from 'react';
+import { expect, waitFor, within } from 'storybook/test';
+import release from '../../../kernel/recorded/definitions-release.json';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
+import { PageStory, type PageStoryContext, type PreparePageFixture } from '../../page';
+import { openResourceDetails } from '../../support/resource-details';
+import { openingDiscoveryCopy } from '../../../books/opening-discovery-copy';
+import { hostedOpeningHref } from '../../../books/reader/address';
+import { lanternBooks } from './book-namesakes';
+import { searchStoryResults } from './search-results-story';
+
+const independent = ['018f0000-0000-7000-8000-000000000031', '018f0000-0000-7000-8000-000000000032'];
+const openings = independent.map((catalogueId, i) => ({
+  catalogueId,
+  revisionId: '018f0000-0000-7000-8000-00000000004' + i,
+  title: 'The Lantern Ferry',
+}));
+const introductions = [
+  'At midnight, a child rows a paper ferry under the city bridges.',
+  'An engineer takes the last crossing to inspect a lighthouse with no keeper.',
+];
+const as_of = '2026-12-19T00:00:00Z';
+const scheme = { id: '018f0000-0000-7000-8000-000000000011', label: 'Themes' };
+const setting = { id: '018f0000-0000-7000-8000-000000000012', label: 'Settings' };
+const tags = [
+  { id: '018f0000-0000-7000-8000-000000000021', label: 'Journeys', schemes: [scheme] },
+  { id: '018f0000-0000-7000-8000-000000000022', label: 'Deserts', schemes: [scheme, setting] },
+  { id: '018f0000-0000-7000-8000-000000000023', label: 'Friendship', schemes: [scheme] },
+];
+
+/** A plain title finds two namesakes. Combined filters reach a terminal empty page. */
+function prepareBooks(changeDuringPreview = false) {
+  const release = prepareStoryServerRequests();
+  let unlisted: string | undefined;
+  const previous = globalThis.fetch;
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input instanceof Request ? input.clone() : input, init);
+    const url = new URL(request.url);
+    if (
+      url.origin === location.origin &&
+      url.pathname === '/api/search/suggestions' &&
+      url.searchParams.has('digest')
+    ) {
+      const concept = tags.find(({ id }) => id === url.searchParams.get('concept'));
+      if (concept) return Response.json({ status: 'ready', ...concept });
+      const query = url.searchParams.get('q')?.toLowerCase() ?? '';
+      const subjects = tags
+        .filter(({ label }) => label.toLowerCase().includes(query))
+        .map(({ id, label }) => ({
+          id,
+          type: 'skos:Concept',
+          labels: { en: label },
+          summary: null,
+        }));
+      return Response.json({ subjects, as_of, types: { 'skos:Concept': { en: 'Tag' } } });
+    }
+    if (url.origin === storyKernelOrigin) {
+      if (url.pathname === '/v1/hostedCatalogues/openings' && request.method === 'GET') {
+        const title = url.searchParams.get('title');
+        if (title !== 'The Lantern Ferry' || request.headers.has('authorization'))
+          return new Response(null, { status: 400 });
+        const cursor = url.searchParams.get('cursor');
+        if (cursor === 'later') return Response.json({ items: [], nextCursor: null });
+        return Response.json({
+          items: openings.filter((item) => item.catalogueId !== unlisted),
+          nextCursor: 'later',
+        });
+      }
+      const index = openings.findIndex(
+        ({ catalogueId }) => url.pathname === `/v1/hostedCatalogues/${catalogueId}/opening`,
+      );
+      if (index >= 0) {
+        if (request.method !== 'GET' || url.search || request.headers.has('authorization'))
+          return new Response(null, { status: 400 });
+        const item = openings[index]!;
+        // One author withdraws only the listing. The other republishes under the same title.
+        if (changeDuringPreview && index === 0) unlisted = item.catalogueId;
+        const revisionId =
+          changeDuringPreview && index === 1 ? '018f0000-0000-7000-8000-000000000099' : item.revisionId;
+        const body = fromPlainText(introductions[index]!, 'blocks', () => revisionId);
+        const bytes = new TextEncoder().encode(serializeDocument(body));
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Response.json({
+          ...item,
+          documentId: item.catalogueId,
+          revisionId,
+          body,
+          sha256: Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join(''),
+          licence: 'CC0-1.0',
+          subjectIds: [],
+        });
+      }
+      const item = [...tags, scheme, setting].find(({ id }) => url.pathname === '/v1/subjects/' + id);
+      if (item)
+        return Response.json({ subject: { id: item.id, labels: { en: item.label }, context: PAGE_GLOBAL_CONTEXT } });
+      if (url.pathname === '/v1/subjects:search' && request.method === 'POST') {
+        const body = await request.clone().json();
+        if (body.text === 'The Lantern Ferry' && !body.representation) {
+          return Response.json({
+            subjects: lanternBooks.map(({ id, type, labels, facts }) => ({
+              id,
+              type,
+              labels,
+              facts,
+              summary: {
+                id,
+                type,
+                types: [type],
+                creativeWork: true,
+                label: { language: 'en', value: labels.en },
+                cover: null,
+              },
+            })),
+            next: null,
+            as_of,
+          });
+        }
+        if (body.representation === 'discovery-v1') {
+          return Response.json({
+            as_of,
+            hits: [],
+            next: null,
+            kinds: { values: [], next: null },
+            applicability: { type: 'all', statement: 'all' },
+          });
+        }
+      }
+    }
+    return previous(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fetcher;
+  return () => {
+    if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    release();
+  };
+}
+
+const meta = {
+  title: 'Discover/Search/Book Criteria',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Open Length & tags or choose Edit search in Search options. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
+      },
+    },
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+function NamesakeResults({ prepare = prepareBooks }: { prepare?: PreparePageFixture }) {
+  return (
+    <PageStory
+      prepareSessionOnEntry
+      visitor="Signed Out"
+      path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
+      prepareFixture={prepare}
+    />
+  );
+}
+
+export const Namesakes: Story = {
+  render: () => <NamesakeResults />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    const options = page.getByText(m.search_context_about(), { selector: 'summary' });
+    const feed = await page.findByText(m.feeds_search_save(), { selector: 'a' });
+    await expect(feed).not.toBeVisible();
+    await userEvent.click(options);
+    await expect(feed).toBeVisible();
+    const href = feed.getAttribute('href')!;
+    const returnTo = new URL(href, location.origin).searchParams.get('return_to')!;
+    const search = new URL(returnTo, location.origin);
+    await expect(search.searchParams.get('q')).toBe('The Lantern Ferry');
+    await expect(search.searchParams.get('type')).toBe('schema:Book');
+    await expect(page.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
+    await expect(page.getByText(m.search_analysis())).toBeVisible();
+    await userEvent.click(options);
+  },
+};
+
+export const OriginalOpenings: Story = {
+  name: 'Original openings alongside same-title catalogue books',
+  render: () => <NamesakeResults />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    const locale = getLocale();
+    const copy = openingDiscoveryCopy[locale];
+    await userEvent.click(await page.findByRole('button', { name: copy.find }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const links = await dialog.findAllByRole('link', { name: (name) => name.startsWith(copy.read) });
+    await expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      independent.map((id) => hostedOpeningHref(id, locale)),
+    );
+    const previews = dialog.getAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
+    await userEvent.click(previews[0]!);
+    await expect(await dialog.findByText(introductions[0]!)).toBeVisible();
+    await userEvent.click(previews[1]!);
+    await expect(await dialog.findByText(introductions[1]!)).toBeVisible();
+    await expect(dialog.queryByText(introductions[0]!)).toBeNull();
+    await expect(links[0]!).toBeVisible();
+    await expect(links[1]!).toBeVisible();
+  },
+};
+
+const changingOpenings = () => prepareBooks(true);
+
+export const OriginalOpeningChanged: Story = {
+  render: () => <NamesakeResults prepare={changingOpenings} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    const copy = openingDiscoveryCopy[getLocale()];
+    await userEvent.click(await page.findByRole('button', { name: copy.find }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const previews = await dialog.findAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
+    await expect(previews).toHaveLength(2);
+    for (const preview of previews) {
+      await userEvent.click(preview);
+      await expect(await dialog.findByText(copy.previewFailed)).toBeVisible();
+      for (const text of introductions) await expect(dialog.queryByText(text)).toBeNull();
+    }
+    await expect(dialog.getAllByRole('link', { name: (name) => name.startsWith(copy.read) })).toHaveLength(2);
+  },
+};
+
+export const TitleAndTags: Story = {
+  render: () => (
+    <PageStory
+      prepareSessionOnEntry
+      visitor="Signed Out"
+      path="/search?q=Prince&type=schema%3ABook"
+      prepareFixture={prepareBooks}
+    />
+  ),
+};
+
+const visits = new WeakMap<HTMLDivElement, PageStoryContext>();
+const selected = new URLSearchParams({
+  q: 'Prince',
+  type: 'schema:Book',
+  language: 'en',
+  filter: JSON.stringify({ saved: 'book/before-2000' }),
+  'r.rezics:characterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '1000000' }),
+  'r.rezics:chapterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '100' }),
+  condition: JSON.stringify({
+    and: [
+      { statement: { property: 'schema:keywords', in: [tags[0]!.id], concept: { scheme: scheme.id } } },
+      { not: { statement: { property: 'schema:keywords', in: [tags[1]!.id], concept: { scheme: setting.id } } } },
+    ],
+  }),
+});
+
+export const CharacterRange: Story = {
+  render: () => {
+    const search = new URLSearchParams({
+      q: '渡口',
+      type: 'schema:Book',
+      'r.rezics:chapterCount': selected.get('r.rezics:chapterCount')!,
+      condition: selected.get('condition')!,
+    });
+    return (
+      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
+    );
+  },
+};
+
+function EmptyVisit() {
+  const host = useRef<HTMLDivElement>(null);
+  const onReady = useCallback((visit: PageStoryContext) => {
+    const element = host.current;
+    if (!element) return;
+    visits.set(element, visit);
+    return () => {
+      visits.delete(element);
+    };
+  }, []);
+  return (
+    <div ref={host} data-book-search-visit>
+      <PageStory
+        prepareSessionOnEntry
+        visitor="Signed Out"
+        prepareFixture={prepareBooks}
+        path={'/search?' + selected}
+        onReady={onReady}
+      />
+    </div>
+  );
+}
+
+export const ReviewBeforeChangingExclusion: Story = {
+  render: () => <EmptyVisit />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
+    const original = router.state.location.publicHref;
+    await userEvent.click(filters);
+    await userEvent.click(await page.findByRole('button', { name: m.search_book_add_tag() }));
+    await userEvent.type(await page.findByRole('textbox', { name: m.search_book_find_tag() }), 'Deserts');
+    const apply = filterApplicationCopy(getLocale()).apply;
+    await expect(page.getByRole('button', { name: apply })).toBeEnabled();
+    await userEvent.click(await page.findByRole('button', { name: 'Deserts' }));
+    const scheme = await page.findByRole('combobox', { name: m.condition_concept_scheme() });
+    await waitFor(() => expect(scheme).toBeEnabled());
+    await expect(page.getByRole('button', { name: m.search_book_exclude() })).toBeDisabled();
+    await userEvent.click(scheme);
+    await userEvent.click(await page.findByRole('option', { name: 'Settings' }));
+    const tag = 'Deserts';
+    const group = page.getByRole('group', { name: m.search_book_tag_question({ tag }) });
+    await expect(within(group).getByRole('button', { name: m.search_book_exclude(), pressed: true })).toBeEnabled();
+    await userEvent.click(page.getByRole('button', { name: m.search_book_finish_tag({ tag }) }));
+    await expect(group).toHaveFocus();
+    await expect(router.state.location.publicHref).toBe(original);
+    await userEvent.click(within(group).getByRole('button', { name: m.search_book_require() }));
+    await userEvent.click(page.getByRole('button', { name: apply }));
+    await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
+    const result = new URL(router.state.location.publicHref, location.origin).searchParams;
+    const [first, second] = JSON.parse(selected.get('condition')!).and;
+    await expect(JSON.parse(result.get('condition')!)).toEqual({ and: [first, second.not] });
+  },
+};
+
+export const RemoveOne: Story = {
+  render: () => <EmptyVisit />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: m.search_no_results() });
+    const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
+    const original = router.state.location.publicHref;
+    const excluded = m.search_book_tag_excluded({ tag: 'Deserts · Settings' });
+    await userEvent.click(await canvas.findByText(excluded));
+    await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
+    const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
+    for (const key of ['q', 'type', 'language', 'filter', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
+      await expect(remaining.get(key)).toBe(selected.get(key));
+    await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!).and[0]);
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await expect(await canvas.findByText(excluded)).toBeVisible();
+  },
+};
+
+export const RemoveNamedFilter: Story = {
+  render: () => <EmptyVisit />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const list = () => canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current });
+    const id = 'book/before-2000';
+    const name = release.release.filters[id].labels[getLocale()];
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+    const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
+    const original = router.state.location.publicHref;
+    const reference = within(list()).getByRole('link', { name: (text) => text.includes(id) && text.includes(name) });
+    await userEvent.click(reference);
+    await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
+    const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
+    await expect(remaining.has('filter')).toBe(false);
+    for (const key of ['q', 'type', 'language', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
+      await expect(remaining.get(key)).toBe(selected.get(key));
+    await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!));
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+
+    const scope = { collection: { id: '018f0000-0000-7000-8000-000000000031' } };
+    const expression = { or: [{ saved: id }, { type: { in: ['bf:Instance'] } }] };
+    const missing = 'book/retired';
+    const scoped = new URLSearchParams({
+      q: 'Prince',
+      filter: JSON.stringify({ and: [scope, expression] }),
+      condition: JSON.stringify({ saved: missing }),
+    });
+    await router.navigate({ href: `/${getLocale()}/search?${scoped}` });
+    await waitFor(() => expect(list()).toHaveTextContent(missing));
+    const group = within(list()).getByRole('link', { name: (text) => text.includes(m.search_constraint_expression()) });
+    await expect(group).toHaveTextContent(m.condition_or());
+    await expect(group).not.toHaveTextContent(name);
+    const after = new URL(group.getAttribute('href')!, location.origin).searchParams;
+    await expect(JSON.parse(after.get('filter')!)).toEqual(scope);
+    await expect(after.get('condition')).toBe(scoped.get('condition'));
+    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    const details = canvasElement.ownerDocument.querySelectorAll('[data-search-constraint-details] code');
+    await expect(Array.from(details, (element) => JSON.parse(element.textContent!))).toContainEqual({
+      filter: expression,
+    });
+    await userEvent.keyboard('{Escape}');
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+  },
+};

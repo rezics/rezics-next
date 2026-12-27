@@ -7,7 +7,8 @@ import {
   restartWorker,
   worker,
 } from '../community/community-driver.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
+import { createSubjectSourceKeyPages } from '../../src/semantic/subject-source-key-pages.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import {
   readIdentityEpochCutover,
@@ -52,6 +53,16 @@ test('default Community worker closes every native legacy home and then repairs 
       (SELECT remaining FROM semantic.identity_epoch_bootstrap_topology WHERE partition_no=0) remaining
   `);
   expect(closure).toEqual([{ homes: 4096, custody: 4096, remaining: 0 }]);
+  // Empty topology progress must not leave an erasure workflow behind at every home.
+  const empty = await queryCommunityDatabase<{ homes: number }>(`
+    SELECT count(DISTINCT o.partition_no)::integer AS homes
+    FROM core.outbox o
+    JOIN core.history_event_consumer h USING (partition_no,position,event_seq)
+    WHERE o.type='com.rezics.semantic.identity-epoch.progress.v1' AND o.event_count=1
+      AND h.consumer='semantic_erasure_locator' AND h.state='completed' AND h.coordinate_only
+      AND NOT EXISTS (SELECT FROM dbos.workflow_status j WHERE j.workflow_uuid=h.workflow_id)
+  `);
+  expect(empty).toEqual([{ homes: 4096 }]);
   const { system } = communityFixtureRuntime();
   expect((await installIdentityEpochBootstrap(system.database.pool)).mode).toBe('legacy');
   expect(await identityEpochStore().readMapping(system.database.pool, legacy)).toMatchObject({
@@ -59,6 +70,15 @@ test('default Community worker closes every native legacy home and then repairs 
     original: legacy,
     terminal: legacy,
   });
+  // A complete restore must be enumerable by publication even when the
+  // directory was built by bootstrap instead of the native birth command.
+  const keys = createSubjectSourceKeyPages(system.database.pool, system.routeKey, system.access);
+  const page = await keys.read(
+    { partition: home(legacy), after: null, inputLimit: 100 },
+    { deadline: Date.now() + 5000 },
+  );
+  expect(page.status).toBe('eligible');
+  if (page.status === 'eligible') expect(page.ids).toContain(legacy);
   expect(await identityEpochStore().readMapping(system.database.pool, fixture.subject.id)).toMatchObject({
     state: 'mapped',
     original: fixture.subject.id,
@@ -191,6 +211,58 @@ test('committed native absence and birth custody survive default worker restart 
   expect(born).toHaveLength(1);
   expect(BigInt(born[0]!.epoch)).toBeGreaterThan(0n);
 }, 180_000);
+
+test('restored self mappings need receiving custody and source ACK before they can serve readers', async () => {
+  const db = await identityEpochDatabase();
+  const writer = await db.admin.connect();
+  try {
+    await writer.query('BEGIN');
+    const first = await seedLegacyRoot({ admin: writer }, 0x6e30);
+    const changed = await seedLegacyRoot({ admin: writer }, 0x6e31);
+    await writer.query(
+      `WITH mapped AS (
+         INSERT INTO semantic.identity_epoch_mapping
+           (route,original,terminal,epoch,origin,recorded_transaction_id,control_partition,control_group,source_revision,owner_epoch)
+         SELECT s.route,s.subject_id,s.subject_id,1,'creation',s.recorded_transaction_id,p.partition_no,s.subject_id,1,p.epoch
+         FROM semantic.subject s JOIN core.partition p ON p.partition_no=s.route/16
+         WHERE s.subject_id IN ($1,$2) RETURNING *
+       )
+       INSERT INTO semantic.identity_epoch_home_gate(route,destination,original,terminal,epoch,recorded_transaction_id)
+       SELECT route,original,original,terminal,epoch,recorded_transaction_id FROM mapped`,
+      [first, changed],
+    );
+    await writer.query('COMMIT');
+    await writer.query('SELECT semantic.capture_identity_epoch_key($1,$2)', [0x6e31, changed]);
+    expect((await installIdentityEpochBootstrap(db.pool)).mode).toBe('legacy');
+    const store = identityEpochStore();
+    expect(await store.readMapping(db.pool, first)).toMatchObject({ state: 'unavailable' });
+    const page = await stepIdentityEpochBootstrap(db.pool, home(first));
+    expect(page.work.rows).toBe(2);
+    expect(await store.readMapping(db.pool, first)).toMatchObject({ state: 'mapped', terminal: first });
+    const received = await writer.query(
+      `SELECT o.original,d.captured_revision,o.source_generation,g.observed_count,g.ready
+       FROM semantic.identity_epoch_original o
+       JOIN semantic.identity_epoch_group g USING (partition_no,generation,terminal)
+       JOIN semantic.identity_epoch_dirty d ON d.original=o.original AND d.route BETWEEN $1*16 AND $1*16+15
+       WHERE o.partition_no=$1 AND o.closure_state='legacy' AND o.present`,
+      [home(first)],
+    );
+    expect(received.rows).toEqual([
+      {
+        original: first,
+        captured_revision: '1',
+        source_generation: String(page.generation),
+        observed_count: '1',
+        ready: false,
+      },
+    ]);
+    expect(await readIdentityEpochCutover(db.pool)).toEqual({ state: 'blocked' });
+  } finally {
+    await writer.query('ROLLBACK');
+    writer.release();
+    await db.close();
+  }
+}, 30_000);
 
 test('missing and rolled-back installation never assert native absence readiness', async () => {
   const db = await identityEpochDatabase();

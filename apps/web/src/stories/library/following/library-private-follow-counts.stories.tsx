@@ -21,7 +21,7 @@ import {
   type RealmCountStory,
 } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { PageStory, PatternStory, pageReady } from '../../page';
 
 const countsPath = '/library/follow-counts';
@@ -184,15 +184,16 @@ export const InvalidContext: Story = {
     const region = await within(canvasElement).findByRole('region', { name: m.library_follow_counts_target() });
     const view = within(region);
     await expect(view.getByRole('status')).toHaveTextContent(m.library_follow_counts_invalid_context());
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       view.getByRole('combobox', { name: m.library_follow_count_context_type_label() }),
       m.library_follow_count_context_collection(),
     );
-    const id = view.getByRole('textbox', { name: m.library_follow_count_context_id_label() });
+    await userEvent.click(view.getByText(m.library_follow_count_context_link()));
+    const id = view.getByRole('textbox', { name: m.library_follow_count_context_link() });
     await userEvent.type(id, 'bad-id');
     await expect(id).toBeInvalid();
     await userEvent.clear(id);
-    await userEvent.type(id, privateFollowCountsStoryTarget.targetId);
+    await userEvent.type(id, `/collections/${privateFollowCountsStoryTarget.targetId}`);
     await expect(id).toBeValid();
     const form = id.closest('form')!;
     await expect(form).toHaveAttribute('method', 'get');

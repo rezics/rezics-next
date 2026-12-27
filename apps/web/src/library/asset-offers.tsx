@@ -3,7 +3,7 @@ import { useContext, useId, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { economyHref } from '../economy/address';
 import { formatEconomyAmount } from '../economy/amount';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
 import { libraryOffers } from './asset-shelf';

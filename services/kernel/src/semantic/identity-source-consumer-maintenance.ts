@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { WorkClient } from '../work/client.ts';
 import type { KernelClock } from '../clock.ts';
-import type { NativeStepWork } from './identity-epoch-contract.ts';
+import type { NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import type { WorkDimensions, WorkAllowance } from '../library/contract/work-dimensions.ts';
 import {
   withCommandDispatchLifetime,

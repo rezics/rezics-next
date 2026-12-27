@@ -18,6 +18,12 @@ import { resolveLibraryProfilePin } from './profile.ts';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
 import entries from './followed-library-records.sql';
 
+const collections = { group: 'collections', clientAction: 'collection:read' } as const;
+export const followedRecordRequirements = {
+  'x-required-actions': ['follow:list', collections.clientAction],
+  'x-required-exposures': ['gate:personal_library', `gate:${collections.group}`],
+} as const;
+
 const followWindow = 20;
 const previewSize = 2;
 
@@ -57,7 +63,7 @@ function publicStates({ pool, deadline }: Context, subjectId: string, owners: st
 /** A preview in the viewer's existing Follow order. Empty has no population or activity meaning. */
 export async function readFollowedLibraryRecords(context: Context, subjectId: string, languages: readonly string[]) {
   const { pool, actor, deadline } = context;
-  if (!actor.scopes.includes('follow:list') || !actor.scopes.includes('collection:read'))
+  if (!followedRecordRequirements['x-required-actions'].every((action) => actor.scopes.includes(action)))
     throw new ProblemError('forbidden');
   if (routeOf(subjectId) === null) throw new ProblemError('invalid_request');
   await admitGroup({
@@ -66,8 +72,7 @@ export async function readFollowedLibraryRecords(context: Context, subjectId: st
     deadline,
     access: () => context.access,
     clock: context.clock ?? systemClock,
-    group: 'collections',
-    clientAction: 'collection:read',
+    ...collections,
   });
   const admitted = await admitPrivateFollowRead(pool, actor, deadline);
   const follows = createFollowCommands(context);
@@ -106,9 +111,7 @@ export async function readFollowedLibraryRecords(context: Context, subjectId: st
   const candidates = [...owners].flatMap(([id, target]) => {
     const row = observed.get(id)?.row;
     const pin = row && decodeLibraryProfilePin(row.profilePin);
-    return row && pin?.provenance === 'profile' && pin.acceptingType === work.type
-      ? [{ id, target, pin, state: row.state }]
-      : [];
+    return row && pin?.acceptingType === work.type ? [{ id, target, pin, state: row.state }] : [];
   });
   const readReleases = peekLibraryDomain()?.identityDisclosure?.readBaseReleases;
   if (!candidates.length || !readReleases) return [];

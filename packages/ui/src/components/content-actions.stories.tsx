@@ -5,7 +5,7 @@ import { waitForFocus } from '../test/focus.ts';
 import { dismissed, highlighted } from '../test/waits.ts';
 import { settled, withSurface } from '../stories/support.tsx';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentActions } from './content-actions.tsx';
+import { ContentActionMenu, ContentActions } from './content-actions.tsx';
 import type { ReportSubmission } from './report-dialog.tsx';
 
 const meta = {
@@ -142,6 +142,32 @@ const OwnerActionsDemo = () => {
     </div>
   );
 };
+
+function DiscussionCommands() {
+  const [pinned, setPinned] = useState(false);
+  const [watching, setWatching] = useState(true);
+  return (
+    <article className="flex max-w-md items-start gap-3">
+      <div className="min-w-0">
+        <h2 className="font-semibold">{subject}</h2>
+        <p role="status" className="text-sm text-muted-foreground">
+          {pinned && 'Pinned · '}
+          {watching ? 'Following replies' : 'Replies muted'}
+        </p>
+      </div>
+      <ContentActionMenu
+        title="More actions"
+        contentTitle={subject}
+        entries={[
+          { type: 'item', label: pinned ? 'Unpin' : 'Pin discussion', onSelect: () => setPinned(!pinned) },
+          { type: 'item', label: watching ? 'Mute replies' : 'Follow replies', onSelect: () => setWatching(!watching) },
+        ]}
+      />
+    </article>
+  );
+}
+
+export const CustomCommands: Story = { render: () => <DiscussionCommands /> };
 
 export const MenuKeyboard: Story = {
   args: {

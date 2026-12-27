@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
 import { newId } from '../../src/route/route.ts';
+import { checkHits } from '../../src/search/disclosure/check.ts';
+import type { IndexedSubject } from '../../src/search/source.ts';
+import { searchQuantityFacet } from '../../src/semantic/search-quantity.ts';
+import { createFakeSource } from './support/fake-source.ts';
 import type { FilterDocument } from '@rezics/filter';
 import {
   matchNativeConceptFilter,
@@ -103,6 +107,64 @@ test('exact exclusion and descendant inclusion share current Boolean interpretat
   });
   expect(f.reads).toEqual([false, true]);
   expect(f.validations).toEqual([0, 1]);
+});
+
+test('current Book counts support either polarity only while the holder has a value', async () => {
+  const source = createFakeSource();
+  const book: IndexedSubject = {
+    id: subject,
+    type: 'schema:Book',
+    visibility: 'visible',
+    redirect: null,
+    securityRevision: 1,
+    labels: [{ language: 'en', value: 'River' }],
+    aliases: [],
+    descriptions: [],
+    statements: [{ property, value: child, facet: { kind: 'item' } }],
+  };
+  const hit = { id: subject, partition: 0, securityRevision: 1, matched: [] };
+  // The Book has the child tag and a complete absence of the exact root tag.
+  const tags = [condition(true), { not: condition(false) }];
+  const typed = { type: { in: [book.type] } };
+  for (const [count, withConcepts] of [
+    ['schema:wordCount', false],
+    ['rezics:chapterCount', true],
+  ] as const) {
+    const range = withConcepts ? { type: 'quantity' as const, unit: '1', gte: '100' } : { unit: '1', gte: 100 };
+    const bound = { statement: { property: count, range } };
+    const read = async (criterion: FilterDocument) => {
+      const { reader, cut } = fixture();
+      const result = await checkHits(source, [hit], new Map(), {
+        filter: { and: [typed, criterion, ...(withConcepts ? tags : [])] },
+        currentText: async (row) => row.labels[0]?.value === 'River',
+        ...(withConcepts && { conceptFilter: { reader, resolveCut: () => cut } }),
+        includeOutcomes: true,
+      });
+      expect(result.relationRejected).toBeUndefined();
+      expect(result.outcomes).toEqual([result.passed.length === 1]);
+      return result.passed.length === 1;
+    };
+    const both = async () => [await read(bound), await read({ not: bound })];
+    source.put(book);
+    expect(await both()).toEqual([false, false]);
+    for (const value of ['+0', '+99', '+100']) {
+      source.put({
+        ...book,
+        statements: [
+          ...book.statements,
+          {
+            property: count,
+            value,
+            facet: searchQuantityFacet(value, '1', {}),
+          },
+        ],
+      });
+      expect(await both()).toEqual(value === '+100' ? [true, false] : [false, true]);
+    }
+    // Replay the same index nomination after the only supporting statement leaves the public projection.
+    source.put(book);
+    expect(await both()).toEqual([false, false]);
+  }
 });
 
 test('a rejected candidate mutation during later-leaf membership invalidates the entire Boolean result', async () => {

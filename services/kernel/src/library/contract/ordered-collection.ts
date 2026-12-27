@@ -1,0 +1,100 @@
+import type { CompleteCollectionPopulation } from './source.ts';
+import type { WorkAllowance, WorkDimensions, WorkReceipt } from './work-dimensions.ts';
+
+/** One currently eligible curated occurrence. The terminal is the result key.
+ * A consumer must not infer permission from a retained witness.
+ */
+export type CollectionWitness = Readonly<{ terminal: string; original: string; occurrence: string }>;
+
+export type CollectionSlice = Readonly<{
+  /** Each terminal settles once. The frontier can retain an undecided group across slices. */
+  witnesses: readonly CollectionWitness[];
+  /** Opaque Library progress. Only a null successor proves exhaustion. */
+  next: string | null;
+  work: WorkReceipt;
+}>;
+
+/** Only the exact request's opening observation can constrain subsequent disclosure. */
+export type OrderedCollectionReader = Readonly<{ basis: string; validUntil: number }>;
+
+/** A single request's authorized native read. The digest binds Library state, never a grant. */
+export type OrderedCollectionSource = Readonly<{
+  digest: string;
+  work: WorkReceipt;
+  advance(
+    after: string | null,
+    limit: number,
+    allowance: WorkAllowance,
+    reader: OrderedCollectionReader,
+  ): Promise<CollectionSlice>;
+  /** Include the original and terminal side of every reference, even excluded ones. */
+  affected(
+    ids: readonly string[],
+    allowance: WorkAllowance,
+  ): Promise<Readonly<{ affected: boolean; work: WorkReceipt }>>;
+  prove(
+    witnesses: readonly CollectionWitness[],
+    allowance: WorkAllowance,
+    reader: OrderedCollectionReader,
+  ): Promise<WorkReceipt>;
+}>;
+
+export type CollectionPopulation =
+  | Readonly<{ kind: 'direct'; population: CompleteCollectionPopulation }>
+  | Readonly<{ kind: 'ordered'; source: OrderedCollectionSource }>;
+
+/** Private order bytes compare ascending before the terminal UUID. No response fields are retained. */
+export type OrderedCollectionRow = CollectionWitness & Readonly<{ key: Uint8Array }>;
+
+export type OrderedCollectionRequest = Readonly<{
+  actor: import('./actors.ts').LibraryAccountActor;
+  collectionId: string;
+  source: OrderedCollectionSource;
+  reservationId: string;
+  deadline: number;
+  charge(work: WorkDimensions): void;
+  /** Canonical reader, predicate, order and release identity. Never raw query text or authority. */
+  basis: string;
+  /** Current native coverage, including excluded inputs. */
+  observation: string;
+  /** A continuation can only seek its original sealed episode. */
+  episode?: string;
+  after?: string;
+}>;
+
+export type OrderedCollectionRead = Readonly<{
+  kind: 'ready';
+  episode: string;
+  count: number;
+  watermark: string;
+  /** Advance only a proved prefix of native changes. No candidate, reader or LRU movement. */
+  validateThrough(watermark: string): Promise<void>;
+  retire(): Promise<void>;
+  /** Seek strictly after the identified row, or the first row when after is null. */
+  seek(after: string | null, limit: number, reader: OrderedCollectionReader): Promise<readonly OrderedCollectionRow[]>;
+  /** Recheck the exact committed seal and touch it only for a successful read. */
+  finish(watermark: string): Promise<void>;
+}>;
+
+export type OrderedCollectionClaim = Readonly<{
+  kind: 'building';
+  episode: string;
+  after: string | null;
+  watermark: string | null;
+  /** Advance only a proved prefix of native changes. No candidate, reader or LRU movement. */
+  validateThrough(watermark: string): Promise<void>;
+  retire(): Promise<void>;
+  /** Optional physical catalogue reader, independent of the caller's query. */
+  reader: string | null;
+  /** Only after all native checks. Atomically settle ordered rows, reader, frontier and seal. */
+  commit(
+    input: Readonly<{
+      rows: readonly OrderedCollectionRow[];
+      next: string | null;
+      watermark: string;
+      reader: string | null;
+    }>,
+  ): Promise<void>;
+}>;
+
+export type OrderedCollectionTurn = OrderedCollectionRead | OrderedCollectionClaim;

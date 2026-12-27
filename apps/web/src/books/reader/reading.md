@@ -1,0 +1,205 @@
+# Read across chapters and change presentation
+
+[Hosted Book reader](README.md)
+
+Keep the publication, exact chapter and chosen language stable as the reader
+changes layout. Verify scroll and focus separately. A [private checkpoint](progress.md)
+and the in-memory return to Contents serve different purposes.
+
+## Presentation
+
+A chapter or a published opening is a reading destination. The [shell](../../shell/README.md) keeps its session
+and appearance providers but omits its header, search, sidebar, drawer, phone tabs and their clearance.
+The chooser, Contents and the work remain browsing destinations. Android's hosted WebView uses this same
+boundary. Its packaged offline reader already mounts the reading surface directly.
+
+A chapter opens with a compact top bar, the publication and served language when supplied, and a centered
+chapter title. Show an identical title once. Keep the article in the shared multilingual renderer with its
+measured prose, wide blocks, sections, references and authored anchors. The first passage should be visible
+at 360 px. A live saved-list visit returns to Library. **Back to work** retains the admitted
+public return, including its window and row. Otherwise the arrow leads back to the publication chooser when
+available. A saved link with only a Subject ID leads to that work's overview, where the Subject route checks
+access. For a guest coming from the [public opening](contents.md#book-opening) in this tab, the arrow
+returns to **Book opening** on the same release when no other origin applies. Other visits return to Books.
+
+When the chapter heading scrolls away, **Chapter context** uses its existing space in the bar to identify the active
+chapter and, when space permits, the publication. Opening it discloses the full titles, served language when
+known, any confirmed earlier publication and the chapter path and expandable branches. Keep the root and
+nearest parent accessible and fold intermediate ancestors on phones or deep paths. **All contents** opens the
+publication root with the same language preference. On direct entry **Expand outline** reads its root in place.
+Use Enter, Space or direction-aware arrows on branch controls. Containers with a body keep separate Read and
+expand actions. Keep the current selection focusable and preserve the precise operands of More and Retry.
+
+**Tools** includes appearance, language, chapter search, named bookmarks and available publication
+actions. An online guest can sign in from here and return to this reading address. Native hosts expose
+their download list here while reading online.
+
+The single bottom row keeps **Contents**, a quiet chapter position indicator and its percentage together.
+**Contents** is the only navigation action there. It returns to the originating window and restores keyboard
+focus to the selected occurrence when present. Keep the host's canonical link for modified activation.
+A host without a link uses the same exact return through the reader. Chapter context stays in place
+when opened and lets readers inspect the publication path without leaving the text.
+For a chapter opened without a previous window, use the parent in the admitted publication revision's
+chapter metadata. Start on that part's first page. Preserve an explicit root continuation even if the
+selected chapter is nested.
+Embedded controls, text selection and input methods keep their arrow keys.
+
+The top bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
+and appears in Contents, on wide screens and in **Saved position** with **Open Library** and Clear.
+A confirmed passage save marks that same details button so the bar stays clear of the paragraph.
+One work holds one server checkpoint. Show the admitted version and language with the saved chapter, even
+when a newer publication repeats its title. Capture the passage before asking about replacement. Ask when the
+catalogue or publication changes, the same occurrence resolves to another body, the saved place is withheld,
+or a chapter-only save would lose a passage. Render no withheld metadata. Cancel leaves the saved place intact.
+Confirmation uses the original selection and observed revision. Keep the explicit device choice separate and
+ordinary saves in the same publication immediate.
+Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has
+one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting
+writes visible with the original request and last observation. Announce a confirmed save or clear once.
+Keep **Book discussion**, **Source post**, share and report after the chapter steps. Library progress appears there
+only for an available action or recovery. Starting a session is explicit.
+
+Opening a panel uses the bar's space and leaves reading controls mounted. Escape returns focus to the
+disclosure without erasing drafts. Closing Tools suspends chapter search and closes nested panels.
+Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
+bookmarks in the edition. Device bookmarks describe this book on this device.
+
+### Reading across a chapter break
+
+On the Web reader, keep scrolling down at the end or up at the beginning. A vertical wheel gesture or
+one-finger swipe at that edge asks for just the neighbour supplied by this chapter. Opening a short chapter,
+restoring a passage, changing text size and reaching the edge through ordinary document layout do not start
+another read. Keep the previous and next links for keyboard focus and for hosts that cannot join chapters.
+The downward cue is itself the next chapter link. Direction-aware arrow keys remain available inside the
+reading area. A known beginning needs no previous link. Mark the known end and report unknown directions
+without guessing a destination.
+
+[Continuous reading](continuous-reading.ts) keeps one active article and at most one incoming chapter.
+Require the exact frozen selection and language preference. Read through the same source and check its result
+before displaying any adjacent text. Leave the current article in place on failure and offer retry for an
+interruption. A refusal cannot fall through to another occurrence, a purchase or a different edition.
+Text selection, open panels and pending choices such as a bookmark draft or an unresolved checkpoint pause
+scroll turns. Keep the chapter's actions and saved position scoped to the active article. The neighbouring
+text is inert until activated. Its heading also opens the chapter directly.
+
+Crossing into that text changes the active title, Contents selection, tools and progress together. Preserve the
+visible part of the incoming text and any immersive phone view. Skip automatic checkpoint restoration on that
+crossing so backtracking can reach the end of the previous chapter. **Continue reading** can still return to
+the saved passage. Only an explicit save updates it.
+
+The installed reader replaces the current history entry on a scroll turn and admits the new canonical address
+through the usual route loader. The next mount may take over the body already being read in that same crossing
+only for the same target, frozen and current revisions, reader generation and locale. A second navigation,
+session retirement or leaving the reader cancels this handoff. No chapter enters history state, persisted
+storage, loader data or a reusable cache. Explicit links still navigate normally. Hosts with their own address
+controller opt in through `stageTurn` and `arrival`. The offline manifest supplies one exact chapter and
+does not establish adjacency.
+
+On touch, a center tap hides the top and bottom bars together. At short viewport heights both bars flow with
+the text. Keep exit, Save and Tools within reach when available. Open panels scroll within a bounded height.
+Display preferences govern typography only. A downloaded chapter keeps the position indicator without any
+online destination or chapter steps.
+
+Use **Installed Reader / Continue Reading** for a saved passage in a long book, and **Hosted Book Reader /
+Interrupted Scroll** and **Restricted Scroll** for the same two short chapters. In the latter pair the same
+body appears twice with different titles. Check the selected occurrence in Contents after crossing.
+
+Print, EPUB, native download and [interactive reading](../../narrata/README.md) use only their respective offers.
+Keep server-supplied links usable during initial rendering. A refused or retired reading drops the offered actions
+with the body. A saved offline chapter retains local appearance and find controls without online navigation.
+
+Preserve the originating window and the precise body through reflow. Check
+focus independently of scroll after resizing to 320 CSS pixels. Exercise the
+[installed journey](../../stories/book/reader/installed-reader.stories.tsx) through the chooser,
+two chapters, Contents and the selected chapter again. A withdrawn version
+must expose no body or tools.
+
+### EPUB delivery
+
+The [reader action](epub-download.tsx) keeps a direct download link. An ordinary click starts a
+dedicated [worker](epub.worker.ts) that requests the authorized text publication, renders XHTML and
+compresses the EPUB locally. A retired visit cancels the worker. If local delivery fails the user
+can retry through the direct link. External readers and OPDS receive an EPUB by default.
+
+[Export admission](epub.server.ts) requires the configured author, current release, optional Edition
+association and that author's CC0 chapters. Both representations use the same checks, including a
+closing read before delivery. Only this author may receive the Text snapshots as export inputs.
+A reader's right to a finished file alone cannot enable source delivery. Printing keeps its separate
+pinned chapter, disclosure checks and print-specific treatment of hidden passages.
+
+One complete outline may contain up to eight chapters, read two at a time in publication order.
+Each source is limited to 256 KiB. The [shared packager](../../../../../packages/document/src/epub-publication.ts)
+checks the 4 MiB stored archive budget including headers, even when the browser compresses the file.
+OPDS verifies renderability and size without writing a ZIP. One server isolate may reuse one set of
+rendered files or its archive for up to a minute, only under the same renderer, offer and exact outline
+including chapter digests and language selections. Each request still verifies the bodies and rights.
+Responses remain private and uncached. See [where to generate files](../../../../../docs/architecture.md#where-to-generate-files).
+
+### Chapter contents and publication selection
+
+Book Overview opens a readable saved chapter through **Continue reading** or the first unambiguous chapter
+through **Read**. On Overview and in an expanded Edition, [Continue reading](saved-chapter-link.tsx)
+shows the chapter title and any known body language from that Subject’s saved release. Keep the
+Edition’s own details with the action. A matching title or language cannot identify a different
+Edition’s save. A resolved canonical language never adds a selector to the saved address.
+
+When the reader needs to choose a publication or part, **Contents** selects Read online
+in the book’s Contents tab. A plain Book with an empty native outline shows its hosted list directly. Where both formats are
+available, Parts and Web switch between them.
+
+The work route accepts `?open=read` by itself. Resolve it only on activation, including a native
+new tab. [The destination](reading-destination.ts) uses the same checkpoint and publication selection
+as Overview, replaces the intent in history and keeps the private redirect out of shared caches.
+If a checkpoint read fails, require a choice before starting a different chapter. Without an available
+reading option, show the work. Plain `/contents#book-contents` locates the regular Contents selector.
+Use `#book-contents-chapters` for the online chooser. A shared work address carries neither private
+position nor the intent.
+
+The reader outline and the Subject Contents tab share [ChapterContentsList](chapter-contents-list.tsx).
+In the Subject tab, opening a part reveals its children beneath its title. Parents and siblings stay visible.
+Several parts can stay open. The disclosure keeps focus on its trigger. Enter and Space toggle it. The forward
+and back arrow keys expand and collapse it according to text direction. Closing a part cancels its outstanding
+reads and removes its descendants. A closed part makes no child requests.
+
+Each hosted list in the Subject tab starts with up to eight entries. [Show more](contents-disclosure.tsx)
+reveals up to eight more in order, using already loaded rows first. A step reads at most one continuation.
+**Show less** returns just that list to its first eight entries. A failed continuation leaves readable rows
+in place for retry. An access refusal or changed publication retires those rows. Each chapter and publication
+retains the cursor of its original native page, even when a batch spans two pages.
+
+| Priority | Reader task and production caller                                                             | Current contract and coverage                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | Find a chapter in `BookOutlineView` at `/books/$id/read`                                      | Keep the reader's selected occurrence, local windows, exact continuation and requester focus. [Hosted Book Reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) use the same reader.                                                                                                                                                                                                       |
+| 1        | Browse Web chapters or expand Chapters under a published volume using `HostedSubjectContents` | `BookContentsFormats` routes Book, BookSeries and Manga to this component. Literary and Manga volume rows also reach it through `VolumeContents`. Each request reads up to 20 rows for batches of eight. Depth stays bounded at 16. [The Meridian Register](../../stories/book/works/the-meridian-register.stories.tsx) covers a 1,000-chapter series, an inline published volume and its standalone Book page. |
+| 2        | Choose a hosted publication from the reader route or inline on a Subject                      | [BookPublicationsList](book-publications-list.tsx) renders both discovery windows in source order. The reader route supplies canonical links and an exact chooser return. Inline choices expose their pressed state and load one root branch. A sole publication on an exhaustive first page opens Contents automatically in either host. Empty and sparse discovery windows still follow the supplied cursor.                   |
+| Retain   | Select a chapter language or reopen a saved position                                          | The reader's bounded language selector and exact Library checkpoint own separate actions. Changing language mints an exact body address. Resuming uses the saved publication, occurrence, body and private block position.                                                                                                                                                                                      |
+| Retain   | Discover a bibliographic edition or open a purchased fixed document                           | The [literary catalogue](../../features/catalogue/literary-reader/README.md) owns semantic Editions windows and comparison. [ContentEditionReader](../../content-editions/edition-view.tsx) serves the exact protected document and Commerce return from `/editions/$id`. Its [Storybook states](../../stories/content/editions/content-edition.stories.tsx) use the same reader.                               |
+
+Inline chapter links carry the immutable publication, occurrence, exact source revision and digest plus the originating
+branch parent and cursor. A chapter shared across a series and a volume keeps two occurrence IDs. The volume's
+standalone and nested Contents callers use the same volume placement. The reader's Contents action returns to the
+exact branch window. Browser Back returns to the Subject page. For an explicit Back to work link, the book’s
+primary action, `BookContentsFormats` and `VolumeContents` supply the admitted public visit address as `workReturn`.
+An admitted online reader visit validates the address through the existing Subject
+return grammar and retains the originating locale, cursor and row focus across interface language changes. That
+address travels independently of `returnParent`, `returnCursor` and chooser return. The Subject route checks access
+again on return. An invalid work return is discarded and the exact chapter can still open. Studio supplies exact
+public release links from its publication surface. The reader owns its outline and uses the installed Library checkpoint port.
+
+[ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline
+and standalone publication chooser. The route supplies links with exact continuation addresses. The reader outline keeps
+its requesting-row focus marker. The controls wrap and use a 44-pixel minimum target height on narrow screens.
+
+## Reading display preferences
+
+Book-owned appearance controls change only scoped CSS, retaining the shared renderer and exact admitted
+Document object. Text defaults to 18 px serif and supports 12–32 px. Line width, serif/sans, paragraph
+indent, CJK spacing and line breaking are explicit local choices. A versioned, bounded, validated browser value
+contains display fields only. Storage denial keeps the visit usable and reports that choices cannot persist.
+SSR starts with defaults; the client restores once. No account preference, body, position, identity, native request
+or theme store is added. Theme remains the shared Shell Appearance control.
+
+The frozen body supplies language and direction. Interface locale is independent.
+Use the [language selector](contents.md#chapter-body-languages) to switch published
+alternatives. Compare moved chapter links and private checkpoint metadata through
+the [author and reader journey](../../studio/README.md#hosted-book-author-to-reader-witness).

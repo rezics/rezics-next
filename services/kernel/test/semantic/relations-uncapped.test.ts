@@ -265,7 +265,7 @@ async function appendFacts(facts: Fact[]): Promise<void> {
   const route = routeOf(work)!;
   const partition = partitionOf(route);
   const nextRevision = ++revision;
-  await runCommand(pool, { partition }, async (tx, { transactionId }) => {
+  await runCommand(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
     await tx.query(
       `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
        VALUES ($1,$2,$3,'adopt',$4,$5)`,

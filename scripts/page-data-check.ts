@@ -2128,6 +2128,7 @@ export function parseArgs(argv: readonly string[]): {
   baseUrl: string;
   kernel: string;
   manifest: string;
+  seedArtifactPath?: string;
   databaseUrl?: string;
   memberToken?: string;
   memberStorageState?: string;
@@ -2150,6 +2151,7 @@ export function parseArgs(argv: readonly string[]): {
     baseUrl: values['base-url'],
     kernel: values.kernel,
     manifest: values.manifest ?? DEFAULT_MANIFEST,
+    ...(values['seed-artifact'] ? { seedArtifactPath: values['seed-artifact'] } : {}),
     ...(values['database-url'] ? { databaseUrl: values['database-url'] } : {}),
     ...(values['member-token'] ? { memberToken: values['member-token'] } : {}),
     ...(values['storage-state'] ? { memberStorageState: values['storage-state'] } : {}),
@@ -2162,7 +2164,7 @@ async function main(argv: readonly string[]): Promise<number> {
   try {
     const args = parseArgs(argv);
     const manifestPath = isAbsolute(args.manifest) ? args.manifest : resolve(args.manifest);
-    const seedArtifactPath = DEFAULT_SEED_ARTIFACT;
+    const seedArtifactPath = args.seedArtifactPath ? resolve(args.seedArtifactPath) : DEFAULT_SEED_ARTIFACT;
     const seedArtifact = loadSeedArtifact(seedArtifactPath);
     const databaseUrl =
       args.databaseUrl ?? process.env.DATABASE_URL ?? envFileValue(DEFAULT_KERNEL_ENV, 'DATABASE_URL');

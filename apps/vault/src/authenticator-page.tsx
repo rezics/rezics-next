@@ -1,20 +1,23 @@
+import { vaultChoices, choiceLabels, folderNames } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clock3, Eye, EyeOff, FolderPlus, GitMerge, Plus, ArrowLeft, ShieldCheck } from 'lucide-react';
-import type { Content, Entry, View } from '@rezics/vault';
+import type { Content, Entry, Scope, View } from '@rezics/vault';
 import { initials } from '@rezics/ui/avatar-initials';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { AuthenticatorCode } from './authenticator-code';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderChoices, folderPath, hasCode, inFolder } from './folders';
+import { folderPath, itemFolder, organization } from '@rezics/vault/view';
+import { hasCode, inFolder } from './folders';
+import { LabelEditor } from './organization';
 import { searchIndex, useItemList } from './item-list';
 import { codes, items, kinds, text } from './messages';
 import { group, writable, type Groups } from './model';
 import { useClient } from './ui';
 
-type Account = { view: View; groups: Groups; row: Entry };
+type Account = { view: View; groups: Groups; row: Entry; path: string };
 const codeKey = (view: View, revision: string) => view.directory.id + '/' + view.directory.epoch + '/' + revision;
 const identity = ({ view, row }: Account) => codeKey(view, row.id);
 
@@ -24,32 +27,47 @@ function focusAccount(button: HTMLButtonElement) {
 }
 
 function folderFilters(vaults: View[], scope: string) {
-  const folders = new Map<string, { label: string; vault: string; id: string }>();
+  const folders = new Map<string, { label: string; vault: string; id: string; mode: Scope }>();
+  const names = choiceLabels(
+    vaults,
+    (view) => view.directory.id,
+    (view) => view.name,
+  );
   for (const view of vaults) {
     const vault = view.directory.id;
     if (scope && scope !== vault) continue;
-    const prefix = !scope && vaults.length > 1 ? view.name + ' / ' : '';
-    for (const [id, path] of folderChoices(group(view.heads), '')) {
-      folders.set(vault + '/' + id, { label: prefix + path, vault, id });
-    }
+    const prefix = !scope && vaults.length > 1 ? names.get(vault) + ' / ' : '';
+    for (const mode of ['personal', 'shared'] as const)
+      for (const [id, path] of folderNames(organization(view, mode))) {
+        folders.set(vault + '/' + mode + '/' + id, {
+          label: prefix + (mode === 'shared' ? 'Shared / ' : '') + path,
+          vault,
+          id,
+          mode,
+        });
+      }
   }
   return folders;
 }
 
 function accounts(vaults: View[], scope: string, folder: string) {
-  const [vault, parent] = folder.split('/');
+  const [vault, mode, parent] = folder.split('/');
   const results: (Account & { words: string })[] = [];
   for (const view of vaults) {
     if (scope && scope !== view.directory.id) continue;
     const groups = group(view.heads);
-    const words = searchIndex(groups);
+    const personal = organization(view);
+    const shared = organization(view, 'shared');
+    const org = mode === 'shared' ? shared : personal;
+    const words = searchIndex(groups, personal, shared);
     for (const row of view.heads) {
-      const { value } = row;
+      const location = itemFolder(org, row);
       if (!hasCode(row)) continue;
       if (folder === 'none') {
-        if (value.folder) continue;
-      } else if (folder && (vault !== view.directory.id || !parent || !inFolder(groups, row, parent))) continue;
-      results.push({ view, groups, row, words: view.name.toLocaleLowerCase() + ' ' + words(row) });
+        if (location) continue;
+      } else if (folder && (vault !== view.directory.id || !parent || !inFolder(org, row, parent))) continue;
+      const path = [view.name, ...folderPath(org, location).map((f) => f.title)].join(' / ');
+      results.push({ view, groups, row, path, words: view.name.toLocaleLowerCase() + ' ' + words(row) });
     }
   }
   return results.sort(
@@ -123,17 +141,18 @@ function AccountList({
   hidden: boolean;
   open: (account: Account) => void;
 }) {
-  const { values, retry } = useCodeValues(hidden ? [] : visible);
+  const { values, retry } = useCodeValues(
+    hidden ? [] : visible.filter(({ groups, row }) => groups.get(row.item)?.length === 1),
+  );
   return (
     <ul className="vault-accounts">
       {visible.map((account) => {
-        const { view, groups, row } = account;
-        const { title, username, url, folder, kind } = row.value;
+        const { view, groups, row, path } = account;
+        const { title, username, url, kind } = row.value;
         const versions = groups.get(row.item)!;
         const conflict = versions.length > 1;
         const key = identity(account);
         const content = values.get(key);
-        const path = [view.name, ...folderPath(groups, folder).map((e) => e.value.title)].join(' / ');
         const name = [title, username || url, path, conflict ? items.version(versions.indexOf(row) + 1) : '']
           .filter(Boolean)
           .join(' · ');
@@ -156,7 +175,11 @@ function AccountList({
               </span>
               <ChevronRight className="size-4 text-muted-foreground" />
             </Button>
-            {hidden ? (
+            {conflict ? (
+              <p className="flex min-h-14 items-center px-1.5 text-sm text-muted-foreground">
+                Open to review conflicting versions.
+              </p>
+            ) : hidden ? (
               <p className="flex h-14 items-center gap-3 px-1.5 text-muted-foreground">
                 <EyeOff className="size-4" />
                 {codes.hidden}
@@ -239,13 +262,18 @@ export function AuthenticatorPage({
   useEffect(() => {
     if (editor && (!editing || !writable(editing, profile, editor.draft.item))) setEditor(undefined);
   }, [editor, editing, profile]);
-  function create(kind: 'folder' | 'totp') {
+  const [folderEdit, editFolder] = useState<'new' | 'existing'>();
+  const folderView = vaults.find((v) => v.directory.id === (target || preferred)) ?? vaults[0];
+  const folderMode = location?.mode ?? 'personal';
+  const canOrganize = folderView && (folderMode === 'personal' || writable(folderView, profile));
+  function create() {
     if (!destination) return;
     setEditor({
       vault: destination.directory.id,
       draft: {
         item: crypto.randomUUID(),
-        value: { kind, title: '', folder: location?.id },
+        value: { kind: 'totp', title: '' },
+        initialFolder: location && { scope: location.mode, id: location.id },
         parents: [],
       },
     });
@@ -303,7 +331,7 @@ export function AuthenticatorPage({
                 {hidden ? <Eye /> : <EyeOff />}
               </Button>
               {destination && (
-                <Button className="ui-control max-[360px]:px-2" onClick={() => create('totp')}>
+                <Button className="ui-control max-[360px]:px-2" onClick={create}>
                   <Plus className="max-[360px]:hidden" />
                   {codes.add}
                 </Button>
@@ -313,54 +341,45 @@ export function AuthenticatorPage({
               {list.input(codes.search, codes.hint)}
               <div className="flex min-w-0 gap-2 md:max-w-[50%]">
                 {vaults.length > 1 && (
-                  <NativeSelect
+                  <ChoiceField
                     aria-label={codes.filter}
-                    className="min-w-0 flex-1 md:w-40 md:flex-initial"
+                    className="flex-1 md:w-40 md:flex-initial"
                     value={activeScope}
-                    onChange={(event) => {
-                      if (event.target.value) selectVault(event.target.value);
-                      setScope(event.target.value);
+                    items={[{ value: '', label: codes.all }, ...vaultChoices(vaults)]}
+                    onValueChange={(id) => {
+                      if (id) selectVault(id);
+                      setScope(id);
                       setFolder('');
                       list.first();
                     }}
-                  >
-                    <option value="">{codes.all}</option>
-                    {vaults.map((v) => (
-                      <option key={v.directory.id} value={v.directory.id}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  />
                 )}
                 {(folders.size > 0 || activeFolder || destination) && (
-                  <NativeSelect
+                  <ChoiceField
                     aria-label={codes.folder}
-                    className="min-w-0 flex-1 md:w-48 md:flex-initial"
+                    className="flex-1 md:w-48 md:flex-initial"
                     value={activeFolder}
-                    onChange={(event) => {
-                      const folder = folders.get(event.target.value);
+                    items={[
+                      { value: '', label: codes.folders },
+                      { value: 'none', label: items.noFolder },
+                      ...[...folders].map(([value, folder]) => ({ value, label: folder.label })),
+                    ]}
+                    onValueChange={(id) => {
+                      const folder = folders.get(id);
                       if (folder) selectVault(folder.vault);
-                      setFolder(event.target.value);
+                      setFolder(id);
                       list.first();
                     }}
-                  >
-                    <option value="">{codes.folders}</option>
-                    <option value="none">{items.noFolder}</option>
-                    {[...folders].map(([id, folder]) => (
-                      <option key={id} value={id}>
-                        {folder.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  />
                 )}
-                {destination && (
+                {canOrganize && (
                   <Button
                     variant="ghost"
                     size="icon"
                     className="ui-touch-target shrink-0"
                     title={items.newFolder}
                     aria-label={items.newFolder}
-                    onClick={() => create('folder')}
+                    onClick={() => editFolder('new')}
                   >
                     <FolderPlus />
                   </Button>
@@ -375,7 +394,8 @@ export function AuthenticatorPage({
               <Button
                 variant="link"
                 className="h-auto max-w-full px-2 py-0 text-xs"
-                onClick={() => select({ vault: location.vault, item: location.id })}
+                disabled={!canOrganize}
+                onClick={() => editFolder('existing')}
               >
                 <span className="truncate">{location.label}</span>
                 <ChevronRight />
@@ -418,6 +438,25 @@ export function AuthenticatorPage({
           )}
         </div>
       )}
+      {folderView && folderEdit && canOrganize && (
+        <LabelEditor
+          view={folderView}
+          scope={folderMode}
+          kind="folder"
+          label={
+            folderEdit === 'existing' && location
+              ? organization(folderView, folderMode).labels.get(location.id)
+              : undefined
+          }
+          parent={folderEdit === 'new' ? location?.id : undefined}
+          close={() => editFolder(undefined)}
+          done={(id) => {
+            editFolder(undefined);
+            setFolder(id ? folderView.directory.id + '/' + folderMode + '/' + id : '');
+            list.update('');
+          }}
+        />
+      )}
       {editing && editor && writable(editing, profile, editor.draft.item) && (
         <Editor
           view={editing}
@@ -448,14 +487,9 @@ export function AuthenticatorPage({
             }
             selectVault(editor.vault);
             const nextScope = activeScope ? editor.vault : '';
-            if (editor.draft.value.kind === 'folder') {
-              setScope(nextScope);
-              setFolder(editor.vault + '/' + item);
-              list.update('');
-              return;
-            }
-            const saved = latest.find((v) => v.directory.id === editor.vault)?.heads.find((row) => row.item === item);
-            const savedFolder = saved?.value.folder ? editor.vault + '/' + saved.value.folder : 'none';
+            const saved = latest.find((v) => v.directory.id === editor.vault);
+            const parent = saved && organization(saved, folderMode).places.get(item)?.folder;
+            const savedFolder = parent ? editor.vault + '/' + folderMode + '/' + parent : 'none';
             const nextFolder = activeFolder === savedFolder ? activeFolder : '';
             setFolder(nextFolder);
             const rows = accounts(latest, nextScope, nextFolder);

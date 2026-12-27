@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createCopyCommands } from '../../src/library/copies.ts';
@@ -154,17 +155,17 @@ async function prepareGrowth(route: number, kind: Kind, page: boolean) {
 function libraryInsert(kind: Kind): string {
   if (kind === 'session')
     return `INSERT INTO library.progress_session
-      (route, session_id, account_id, subject_id, mode, unit, state, revision, started_at, transaction_id, completed_unit_count)
-      SELECT route, row_id, account_id, subject_id, 'scalar_amount', 'page', 'active', 1, at, row_id, 0 FROM source`;
+      (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, state, revision, started_at, transaction_id, completed_unit_count)
+      SELECT ${storedProfilePinSql},route, row_id, account_id, subject_id, 'scalar_amount', 'page', 'active', 1, at, row_id, 0 FROM source`;
   if (kind === 'entry')
     return `INSERT INTO library.entry
-      (route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at, transaction_id)
-      SELECT route, account_id, subject_id, NULL, 'planned', 1, at, at, row_id FROM source`;
+      (library_profile_pin,route, account_id, subject_id, requested_subject_id, state, revision, created_at, updated_at, transaction_id)
+      SELECT ${storedProfilePinSql},route, account_id, subject_id, NULL, 'planned', 1, at, at, row_id FROM source`;
   if (kind === 'copy')
     return `INSERT INTO library.copy
-      (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note,
+      (kind,library_profile_pin,kind_profile_pin,status_profile_pin,route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note,
        revision, created_at, updated_at, transaction_id)
-      SELECT route, row_id, account_id, subject_id, 'owned', NULL, NULL, NULL, NULL, NULL, 1, at, at, row_id FROM source`;
+      SELECT 'physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},route, row_id, account_id, subject_id, 'owned', NULL, NULL, NULL, NULL, NULL, 1, at, at, row_id FROM source`;
   if (kind === 'loan')
     return `INSERT INTO library.copy_loan
       (route, loan_id, account_id, copy_id, direction, counterparty_kind, counterparty_name,

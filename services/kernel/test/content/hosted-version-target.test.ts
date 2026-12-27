@@ -5,8 +5,6 @@ import { orderHostedPlacements } from '../../src/content/hosted-chapters-tree.ts
 import {
   assertHostedRepin,
   assertHostedVersionIdentity,
-  hostedBuilderTarget,
-  hostedBuilderTargetColumns,
   hostedSourceColumns,
   hostedVersionBinding,
 } from '../../src/content/hosted-version-target.ts';
@@ -29,8 +27,6 @@ test('an author can order original chapters and explicitly reused Posts without 
   const ordered = orderHostedPlacements(catalogueId, [chapter(post, 2), chapter(source), chapter(crossHome, 1)]);
   expect(ordered.map((item) => item.target)).toEqual([source, crossHome, post]);
   for (const target of [source, post, crossHome]) {
-    const row = { kind: 'chapter' as const, title: 'Chapter', ...hostedBuilderTargetColumns(catalogueId, target) };
-    expect(hostedBuilderTarget(catalogueId, row)).toEqual(target);
     const binding = { kind: 'chapter' as const, ...hostedSourceColumns(target) };
     const value = JSON.parse(JSON.stringify(chapter(target)));
     assertHostedVersionIdentity(catalogueId, binding, value);
@@ -72,17 +68,5 @@ test('whole drafts and stored pins reject a foreign book, its opening, mixed sou
   ]) {
     expect(() => orderHostedPlacements(catalogueId, [chapter(target)])).toThrow(InvalidHostedStructureError);
     expect(() => hostedVersionBinding(catalogueId, chapter(target))).toThrow(InvalidHostedStructureError);
-    expect(() => hostedBuilderTargetColumns(catalogueId, target)).toThrow(InvalidHostedStructureError);
   }
-  const row = { kind: 'chapter' as const, title: 'Chapter', ...hostedBuilderTargetColumns(catalogueId, source) };
-  for (const patch of [
-    { target_post_id: post.postId },
-    { target_revision_id: null },
-    { target_sha256: null },
-    { target_document_id: null },
-  ])
-    expect(() => hostedBuilderTarget(catalogueId, { ...row, ...patch })).toThrow(InvalidHostedStructureError);
-  expect(
-    hostedBuilderTarget(catalogueId, { ...row, title: null, ...hostedBuilderTargetColumns(catalogueId, null) }),
-  ).toBeNull();
 });

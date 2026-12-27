@@ -2,7 +2,7 @@ import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from '../personal-list-import/cleanup';
 import { ImportPageReadRecovery } from '../personal-list-import/page-navigation';
-import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
+import { RetainedUploadDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
 import { useEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
@@ -103,8 +103,11 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
   const resultsFocus = useRef<HTMLDivElement>(null);
   const cancelledFocus = useRef<HTMLDivElement>(null);
   const removedFocus = useRef<HTMLDivElement>(null);
+  const recoveryFocus = useRef<HTMLParagraphElement>(null);
+  const applyUnknown = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'apply';
   useEffect(() => watchStageFocusMovement(stageFocus.current), []);
   useEffect(() => {
+    if (applyUnknown && snap.busy) return;
     const target =
       visibleStage === 'upload' || visibleStage === 'cleanup'
         ? uploadFocus.current
@@ -124,8 +127,9 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
       visibleStage,
       target,
       () => visit.current() && !!journey.current?.live(),
+      applyUnknown ? recoveryFocus.current : null,
     );
-  }, [visibleStage]);
+  }, [visibleStage, applyUnknown, snap.busy, snap.notice]);
   const labelPending = Object.values(labelPanels).some((panel) => panel.busy || panel.command !== null);
   const locked =
     snap.busy || snap.notice?.kind === 'unknown' || snap.cleanupPending || labelPending || inspectCancelled;
@@ -168,7 +172,13 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
       <PageHeading>{m.library_bangumi_title()}</PageHeading>
       <ImportJourney stage={visibleStage} allowSourceChange={!locked && !snap.uploadId} />
       {noticeText(snap.notice) ? (
-        <p role="status" aria-live="polite">
+        <p
+          role="status"
+          aria-live="polite"
+          ref={recoveryFocus}
+          tabIndex={applyUnknown ? -1 : undefined}
+          className="scroll-mt-20"
+        >
           {snap.cleanupPending && snap.notice?.kind === 'not-found'
             ? m.library_import_cleanup_missing()
             : noticeText(snap.notice)}
@@ -271,7 +281,13 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
         </div>
       ) : null}
       {snap.stage === 'results' ? (
-        <div ref={resultsFocus} tabIndex={-1} role="region" aria-label={m.library_import_results()}>
+        <div
+          ref={resultsFocus}
+          className="scroll-mt-20"
+          tabIndex={-1}
+          role="region"
+          aria-label={m.library_import_results()}
+        >
           <BangumiResultPage
             outcomes={snap.outcomes}
             uploadId={snap.uploadId}
@@ -337,12 +353,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
           </ImportAction>
         </div>
       ) : null}
-      {snap.uploadId && snap.stage !== 'removed' ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <p className="break-all">{snap.uploadId}</p>
-        </ImportDetails>
-      ) : null}
+      {snap.uploadId && snap.stage !== 'removed' ? <RetainedUploadDetails value={snap.uploadId} /> : null}
       {snap.uploadId && snap.stage === 'upload' ? (
         <ImportAction
           type="button"

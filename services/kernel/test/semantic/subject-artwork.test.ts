@@ -1,21 +1,22 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { artworkChoices, coverChoice, type ArtworkChoice } from '../../src/semantic/subject-artwork.ts';
+import { artworkChoices, coverChoices, type ArtworkChoice } from '../../src/semantic/subject-artwork.ts';
 import { createSharedSummaryCoverFixture } from './support/shared-summary-cover-fixture.ts';
 
 function image(media: string, role?: string, rank: ArtworkChoice['statement']['rank'] = 'normal'): ArtworkChoice {
   return {
     id: media,
-    property: 'schema:image',
+    property: role === 'gallery' ? 'rezics:galleryImage' : 'schema:image',
     statement: {
       rank,
       value: { type: 'value', content: media },
-      qualifiers: role ? [{ property: 'rezics:imageRole', value: { type: 'value', content: role } }] : [],
+      qualifiers:
+        role && role !== 'gallery' ? [{ property: 'rezics:imageRole', value: { type: 'value', content: role } }] : [],
     },
   };
 }
 
-test('artwork keeps the cover separate, excludes spoilers and reserves space for each role', () => {
+test('a long gallery cannot displace the adopted role crops or expose a spoiler', () => {
   const ordinary = image('ordinary');
   const spoiler = image('spoiler', 'cover', 'preferred');
   spoiler.statement.qualifiers!.push({
@@ -31,35 +32,45 @@ test('artwork keeps the cover separate, excludes spoilers and reserves space for
     image('face', 'icon'),
     image('wide', 'banner'),
   ];
-  expect(coverChoice(input)).toBe(ordinary);
-  const choices = artworkChoices(bundledRelease, 'schema:Book', input);
-  expect(choices.map(({ role }) => role)).toEqual([
-    'avatar',
-    'cover',
-    'gallery',
-    'icon',
-    'banner',
-    'gallery',
-    'gallery',
+  expect(coverChoices(input)).toEqual([ordinary]);
+  const choices = artworkChoices(bundledRelease, 'schema:VideoGame', input);
+  expect(choices.map(({ media }) => media)).toEqual([
+    'face',
+    'face',
+    'wide',
+    'ordinary',
+    '0',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
   ]);
-  expect(choices.map(({ media }) => media)).toEqual(['face', 'ordinary', '0', 'face', 'wide', '1', '2']);
   const late = image('lantern', 'gallery');
   late.id = 'last-statement';
   const long = [...input, late];
-  const pinned = artworkChoices(bundledRelease, 'schema:Book', long, { statement: late.id });
-  expect(pinned[0]?.media).toBe('lantern');
-  expect(pinned.length).toBeLessThanOrEqual(7);
-  expect(artworkChoices(bundledRelease, 'schema:Book', long, { media: 'lantern' }).map((item) => item.id)).toEqual([
-    late.id,
+  const pinned = artworkChoices(bundledRelease, 'schema:VideoGame', long, { statement: late.id });
+  expect(pinned.filter((item) => item.role === 'gallery').map((item) => item.media)).toEqual([
+    'lantern',
+    '0',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
   ]);
+  expect(artworkChoices(bundledRelease, 'schema:VideoGame', long, { media: 'lantern' }).map((item) => item.id)).toEqual(
+    [late.id],
+  );
   expect(
-    artworkChoices(bundledRelease, 'schema:Book', long, { statement: spoiler.id }).some(
+    artworkChoices(bundledRelease, 'schema:VideoGame', long, { statement: spoiler.id }).some(
       (item) => item.id === spoiler.id,
     ),
   ).toBeFalse();
-  expect(artworkChoices(bundledRelease, 'schema:Book', long, { media: 'spoiler' })).toEqual([]);
+  expect(artworkChoices(bundledRelease, 'schema:VideoGame', long, { media: 'spoiler' })).toEqual([]);
   const intentional = image('new', 'cover');
-  expect(coverChoice([...input, intentional])).toBe(intentional);
+  expect(coverChoices([...input, intentional])).toEqual([ordinary, intentional]);
 });
 
 test('only selected Subject images can be reused in cited role proposals, and withdrawal removes all crops', async () => {
@@ -72,6 +83,7 @@ test('only selected Subject images can be reused in cited role proposals, and wi
       ...part('schema:image', media),
       qualifiers: [
         part('rezics:imageRole', 'avatar'),
+        part('rezics:imageAspectRatio', '1:1'),
         part('rezics:imageFocusX', '20'),
         part('rezics:imageFocusY', '35'),
         part('rezics:imageZoom', '175'),
@@ -100,18 +112,51 @@ test('only selected Subject images can be reused in cited role proposals, and wi
     const proposed = await f.editorRequest(path, { statement });
     expect(proposed.status).toBe(201);
     const avatar = (await proposed.json()).candidate;
+    const crop = async (ratio: string, x: string) => {
+      const response = await f.editorRequest(path, {
+        statement: {
+          ...statement,
+          qualifiers: [
+            part('rezics:imageRole', 'cover'),
+            part('rezics:imageAspectRatio', ratio),
+            part('rezics:imageFocusX', x),
+          ],
+        },
+      });
+      expect(response.status).toBe(201);
+      return (await response.json()).candidate;
+    };
+    const portrait = await crop('5:7', '28');
+    const wide = await crop('16:9', '76');
     expect((await read()).artwork).toHaveLength(1);
     await f.select(id, 'schema:image', [
       { candidate, rank: 'normal' },
       { candidate: avatar, rank: 'preferred' },
+      { candidate: wide, rank: 'normal' },
+      { candidate: portrait, rank: 'normal' },
     ]);
     const before = await read();
     expect(before.original).toBe(id);
     expect(before.summary.cover.media).toBe(media);
-    expect(before.artwork).toEqual([
-      { role: 'avatar', cover: { ...before.summary.cover, focalPoint: { x: 0.2, y: 0.35 } }, zoom: 175 },
-      { role: 'cover', cover: before.summary.cover },
-    ]);
+    expect(before.summary.cover).toMatchObject({ statement: portrait, aspectRatio: 5 / 7, focalPoint: { x: 0.28 } });
+    expect(before.artwork).toHaveLength(4);
+    expect(before.artwork).toContainEqual(
+      expect.objectContaining({
+        role: 'avatar',
+        cover: expect.objectContaining({
+          statement: avatar,
+          aspectRatio: 1,
+          focalPoint: { x: 0.2, y: 0.35 },
+          zoom: 175,
+        }),
+      }),
+    );
+    expect((await f.shared([id], [], undefined, 16 / 9)).get(id)?.cover).toMatchObject({
+      media,
+      statement: wide,
+      aspectRatio: 16 / 9,
+      focalPoint: { x: 0.76 },
+    });
     expect((await f.takeDown(record, 'cover')).status).toBe(200);
     const exact = await f.editorRequest(uri + '&artworkStatement=' + candidate);
     expect((await exact.json()).previews[0].artwork).toEqual([]);

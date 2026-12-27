@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import { importPlatforms, parseInstallSource, type InstallSource } from '@rezics/launcher-contract';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -77,19 +79,131 @@ export function InstanceNameField({ id, value, change, disabled }: InstanceField
   );
 }
 
-export function InstanceSubjectField({ id, value, change, disabled }: InstanceFieldProps) {
+export function InstanceSubjectField({
+  id,
+  value,
+  change,
+  disabled,
+  search,
+}: InstanceFieldProps & { search: DesktopApi['searchInstallGames'] }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<PlatformChoice[]>();
+  const [selection, select] = useState<PlatformChoice>();
+  const action = useAction();
+  const offline = useOfflineMode();
+  const peers = identityPeers(
+    results ?? [],
+    (item) => item.id,
+    (item) => [item.title],
+  );
+  const locked = disabled || action.pending;
+  const title = selection?.id === value ? selection.title : undefined;
+  const find = () => {
+    if (!query.trim() || locked || offline) return;
+    void action.run(async () => setResults(await search(query.trim())));
+  };
   return (
-    <Field data-disabled={disabled || undefined}>
-      <FieldLabel htmlFor={id}>REZICS Subject ID (optional)</FieldLabel>
-      <Input
-        id={id}
-        name="subjectId"
-        value={value}
-        maxLength={36}
-        spellCheck={false}
-        disabled={disabled}
-        onChange={(event) => change(event.target.value)}
-      />
+    <Field data-disabled={locked || undefined}>
+      <FieldLabel htmlFor={id}>REZICS game (optional)</FieldLabel>
+      {value && (
+        <div className="row-item row-content">
+          <div className="row-text">
+            <strong>{title ?? 'Linked catalogue entry'}</strong>
+            {!title && <Identifier label="Catalogue game" value={value} />}
+          </div>
+          <div className="actions">
+            {!title && !offline && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={locked}
+                onClick={() =>
+                  void action.run(async () => {
+                    const match = (await search(value)).find((item) => item.id === value.toLowerCase());
+                    if (!match) throw new Error('This entry is unavailable. Your link is unchanged.');
+                    select({ ...match, id: value });
+                  })
+                }
+              >
+                Look up title
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={locked}
+              onClick={() => {
+                select(undefined);
+                change('');
+              }}
+            >
+              Remove link
+            </Button>
+          </div>
+        </div>
+      )}
+      {offline ? (
+        <p className="muted">Go online to find a game in the catalogue.</p>
+      ) : (
+        <>
+          <div className="actions">
+            <Input
+              id={id}
+              type="search"
+              className="min-w-0 flex-1"
+              placeholder="Game title, REZICS link or ID"
+              value={query}
+              maxLength={2048}
+              autoComplete="off"
+              disabled={locked}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setResults(undefined);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  find();
+                }
+              }}
+            />
+            <Button type="button" variant="outline" disabled={locked || !query.trim()} onClick={find}>
+              Find game
+            </Button>
+          </div>
+          <p className="muted">Search the public catalogue. Only a game you choose will be linked.</p>
+          <Failure error={action.error} />
+          {action.pending && <Pending>Finding games…</Pending>}
+          {results && !results.length && <p role="status">No matching games.</p>}
+          {results?.map((item) => (
+            <div key={item.id} className="row-item row-content">
+              <strong className="wrap-anywhere">
+                <bdi>{item.title}</bdi>{' '}
+                {peers.has(item.id) && <Identifier value={item.id} peers={peers.get(item.id)} label="Catalogue game" />}
+              </strong>
+              <Button
+                type="button"
+                disabled={locked}
+                size="sm"
+                variant="outline"
+                aria-label={
+                  'Link ' +
+                  item.title +
+                  (peers.has(item.id) ? ' ' + shortenIdentifier(item.id, peers.get(item.id)) : '')
+                }
+                onClick={() => {
+                  change(item.id);
+                  select(item);
+                  setQuery('');
+                  setResults(undefined);
+                }}
+              >
+                Link game
+              </Button>
+            </div>
+          ))}
+        </>
+      )}
     </Field>
   );
 }
@@ -144,7 +258,7 @@ export function InstallSourceField({
 }) {
   const id = useId();
   const offline = useOfflineMode();
-  const selected = value?.platform === 'custom' ? 'other' : value?.platform ?? 'unknown';
+  const selected = value?.platform === 'custom' ? 'other' : (value?.platform ?? 'unknown');
   return (
     <Field data-disabled={disabled || undefined}>
       <FieldLabel htmlFor={id}>Installed from</FieldLabel>
@@ -174,7 +288,6 @@ export function InstallSourceField({
             <strong className="wrap-anywhere">
               <bdi>{value.title}</bdi>
             </strong>
-            <span className="muted wrap-anywhere">{value.platformId}</span>
           </div>
           <Button type="button" variant="outline" disabled={disabled} onClick={() => change({ platform: 'other' })}>
             Clear platform

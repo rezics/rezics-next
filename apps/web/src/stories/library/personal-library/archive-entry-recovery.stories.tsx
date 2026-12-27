@@ -22,7 +22,7 @@ const meta = {
   id: 'pages-library-archive-recovery',
   parameters: {
     layout: 'fullscreen',
-    admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'],
+    admitted: ['personal_library', 'library_portability', 'library_export.create', 'reading_progress', 'collections'],
   },
 } satisfies Meta;
 export default meta;
@@ -73,6 +73,23 @@ const subjectId = '00000000-0000-4000-8000-000000000042';
 const labelId = '00000000-0000-4000-8000-000000000043';
 const sessionId = '00000000-0000-4000-8000-000000000044';
 const incarnationId = '00000000-0000-4000-8000-000000000045';
+const keptAnnotation = {
+  ordinal: 11,
+  kind: 'annotation',
+  subjectId: '00000000-0000-4000-8000-000000000046',
+  incarnationId: '00000000-0000-4000-8000-000000000047',
+  fields: { note: 'preserve', priority: 'preserve' },
+} satisfies ArchiveReviewItem;
+function keepsAnnotation(choice: ArchiveReviewItem) {
+  return (
+    choice.kind === 'annotation' &&
+    choice.ordinal === keptAnnotation.ordinal &&
+    choice.subjectId === keptAnnotation.subjectId &&
+    choice.incarnationId === keptAnnotation.incarnationId &&
+    choice.fields.note === 'preserve' &&
+    choice.fields.priority === 'preserve'
+  );
+}
 const archivedNote = 'Compare the two maps after chapter six.';
 const localNote = 'Check the handwritten key on the endpaper.';
 const book = 'The Atlas of Borrowed Days';
@@ -170,6 +187,15 @@ function EntryStory({ stage }: { stage: EntryStage }) {
       status.coverage = status.coverage.filter((section) => section.section === 'annotations');
       rows.splice(0, rows.length, { ...rows[1]!, ordinal: 0 });
     }
+    if (stage === 'complete') {
+      status.rows++;
+      status.coverage.find(({ section }) => section === 'annotations')!.rows++;
+      rows.splice(3, 0, {
+        ...rows[1]!,
+        ordinal: keptAnnotation.ordinal,
+        evidence: { subjectId: keptAnnotation.subjectId, note: 'Look up the earlier edition.', priority: 3 },
+      });
+    }
     const port: ArchiveRecoveryPort = {
       upload: async (archive, key) => {
         if (stage === 'upload-unknown') {
@@ -231,7 +257,7 @@ function EntryStory({ stage }: { stage: EntryStage }) {
             row.review = { current: { revision: 3, state: 'active' } };
             continue;
           }
-          row.status = choice.kind === 'label' ? 'create' : 'mapped';
+          row.status = choice.kind === 'label' ? 'create' : keepsAnnotation(choice) ? 'already_equal' : 'mapped';
           row.review =
             choice.kind === 'label'
               ? { mode: 'create', name: 'Weekend reading' }
@@ -302,6 +328,12 @@ function EntryStory({ stage }: { stage: EntryStage }) {
                     },
                   },
                 };
+              const unchanged = {
+                ordinal,
+                status: 'unchanged',
+                result: { outcome: 'unchanged', fields: { note: 'preserved', priority: 'preserved' } },
+              } as const;
+              if (keepsAnnotation(choice)) return unchanged;
               if (
                 choice.kind !== 'annotation' ||
                 choice.subjectId !== subjectId ||
@@ -313,12 +345,7 @@ function EntryStory({ stage }: { stage: EntryStage }) {
               savedPriority =
                 choice.fields.priority === 'clear' ? null : choice.fields.priority === 'set' ? 3 : savedPriority;
               const changed = savedNote !== localNote || savedPriority !== 9;
-              if (!changed)
-                return {
-                  ordinal,
-                  status: 'unchanged',
-                  result: { outcome: 'unchanged', fields: { note: 'preserved', priority: 'preserved' } },
-                };
+              if (!changed) return unchanged;
               return {
                 ordinal,
                 status: 'accepted',
@@ -445,6 +472,7 @@ function EntryStory({ stage }: { stage: EntryStage }) {
         sessionId,
         fields: { startDate: 'preserve', finishDate: 'preserve', reflection: 'set', assessment: 'preserve' },
       });
+      if (stage === 'complete') mounted.choose(keptAnnotation);
       if (stage === 'review') mounted.inspect(mounted.snapshot().state!.page!.rows[3]!);
       await mounted.preflight();
       await mounted.review();
@@ -519,17 +547,13 @@ export const SparseContinuation: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_next() }));
     const select = await canvas.findByRole('button', { name: m.library_archive_entry_select({ ordinal: 5 }) });
     const mapping = within(select.closest('article')!);
-    await userEvent.click(mapping.getByText(m.library_archive_compare_ids()));
-    const subject = mapping.getByLabelText(m.library_archive_entry_subject_id());
-    const incarnation = mapping.getByLabelText(m.library_archive_personal_incarnation());
-    await userEvent.type(subject, subjectId);
-    await userEvent.type(incarnation, incarnationId);
+    await userEvent.click(mapping.getByRole('button', { name: m.library_archive_compare_lookup() }));
+    const found = await mapping.findByText(new RegExp(book));
     await userEvent.click(canvas.getByRole('button', { name: `3. ${m.library_archive_review_step()}` }));
-    await expect(subject).not.toBeVisible();
+    await expect(found).not.toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_edit() }));
-    await expect(subject).toBeVisible();
-    await expect(subject).toHaveValue(subjectId);
-    await expect(incarnation).toHaveValue(incarnationId);
+    await expect(found).toBeVisible();
+    await expect(select).toBeEnabled();
     await userEvent.click(select);
     await expect(canvas.getByText(m.rwimportsteps_selected())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_selected({ count: 1 }) }));
@@ -567,7 +591,9 @@ export const CompletedResult: Story = {
   render: () => <EntryStory stage="complete" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(m.rwimportsteps_complete())).toBeVisible();
+    const results = within(await canvas.findByRole('region', { name: m.library_archive_results_step() }));
+    await expect(await results.findByText(m.library_archive_compare_result())).toBeVisible();
+    await expect(canvas.queryByText(m.rwimportsteps_complete())).toBeNull();
     await expect(canvas.queryByText(m.library_archive_recovery_complete_title())).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_archive_progress_open_session() })).toHaveAttribute(
       'href',
@@ -575,9 +601,34 @@ export const CompletedResult: Story = {
     );
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_edit() }));
     const records = within(canvas.getByRole('region', { name: m.library_archive_entry_records() }));
+    await expect(canvas.getByText(m.rwimportsteps_complete())).toBeVisible();
     await expect(records.getByText(m.library_archive_entry_edit_help())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: `4. ${m.library_archive_results_step()}` }));
-    await expect(canvas.getByRole('link', { name: m.library_archive_progress_open_session() })).toBeVisible();
+    await expect(canvas.queryByText(m.rwimportsteps_complete())).toBeNull();
+    const annotation = m.library_archive_present_annotations() + ' · ' + m.library_archive_present_item({ number: 5 });
+    const journal = m.library_archive_present_journals() + ' · ' + m.library_archive_present_item({ number: 8 });
+    const note = within(results.getByRole('article', { name: annotation }));
+    const diary = within(results.getByRole('article', { name: journal }));
+    const restored = m.library_archive_receipt_restored({ count: 1 });
+    await expect(note.getByText(restored + ' · ' + m.library_archive_receipt_cleared({ count: 1 }))).toBeVisible();
+    await expect(note.getByText(m.library_archive_compare_cleared())).toBeVisible();
+    await expect(
+      note.getByRole('button', { name: m.library_archive_entry_read_current() }),
+    ).toHaveAccessibleDescription(annotation);
+    await expect(diary.getByText(restored + ' · ' + m.library_archive_receipt_kept({ count: 3 }))).toBeVisible();
+    await expect(
+      diary.getByRole('link', { name: m.library_archive_progress_open_session() }),
+    ).toHaveAccessibleDescription(journal);
+    const kept = within(
+      results.getByRole('article', {
+        name:
+          m.library_archive_present_annotations() +
+          ' · ' +
+          m.library_archive_present_item({ number: keptAnnotation.ordinal }),
+      }),
+    );
+    await expect(kept.getByText(m.library_archive_receipt_kept({ count: 2 }))).toBeVisible();
+    await expect(kept.queryByRole('button', { name: m.library_archive_entry_read_current() })).toBeNull();
   },
 };
 
@@ -587,7 +638,8 @@ export const MatchPrivateNote: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_archive_compare_lookup() }));
     await expect(await canvas.findByText(new RegExp(book))).toBeVisible();
-    await expect(canvas.getByLabelText(m.library_archive_personal_incarnation())).toHaveValue(incarnationId);
+    await expect(canvas.getByRole('button', { name: m.library_archive_entry_select({ ordinal: 0 }) })).toBeEnabled();
+    await expect(canvas.queryByDisplayValue(incarnationId)).toBeNull();
     await expect(canvas.getByRole('combobox', { name: m.library_archive_personal_priority() })).toHaveTextContent(
       m.library_archive_entry_preserve(),
     );
@@ -629,6 +681,11 @@ export const RestorePrivateNote: Story = {
     await press(m.library_archive_entry_read_current());
     await expect(await results.findByRole('alert')).toHaveTextContent(m.library_archive_compare_failed());
     await expect(results.queryByText(archivedNote)).toBeNull();
+    await expect(
+      results.getByText(
+        m.library_archive_receipt_restored({ count: 1 }) + ' · ' + m.library_archive_receipt_kept({ count: 1 }),
+      ),
+    ).toBeVisible();
     await press(m.library_archive_entry_read_current());
     await expect(await results.findByText(archivedNote)).toBeVisible();
     await expect(results.getByText('9')).toBeVisible();

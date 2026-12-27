@@ -17,6 +17,10 @@ on an instance’s **Overview**. REZICS sign-in and Minecraft authorization are 
   the default when none is selected. A new Microsoft sign-in keeps an explicitly selected offline
   player. **Settings → Instance account** can pin a different player to a particular instance.
   Select **Default** to follow the global choice again.
+- **Choose player** replaces Play on a prepared instance when Launcher confirms the player is
+  missing. With no default, choose a player on Overview. If the player pinned to the instance
+  was removed, choose another in **Settings → Instance account** or explicitly select **Default**.
+  If no players remain, add one on Overview first. Use **Play** when ready.
 - **Playing now** identifies the launched process. Changing the default leaves that session alone.
   **Edit player** changes an offline name or owner while retaining the same player ID. Removing and
   recreating a name creates a new identity. Some worlds and mods associate progress with a player
@@ -63,7 +67,9 @@ and [Secret Portal](https://github.com/chromium/chromium/blob/156.0.8078.109/com
 If the keyring is locked or the protected file cannot be read, local players remain available.
 Unlock the keyring and reopen Accounts to retry. A new Microsoft sign-in completed while the store
 is inaccessible stays in memory until Launcher closes. Restart after unlocking to use the original
-profiles again. Launcher preserves the unreadable file. If storage fails during a protected update
+profiles again. Launcher preserves the unreadable file. It also keeps unsupported account records
+and stores belonging to a different Microsoft application untouched. Only a version 2 store with unique
+profile IDs and a matching client ID can be updated. If storage fails during a protected update
 or the file has changed, the update fails and the previous account selection remains in memory.
 
 ## Recover an unreadable offline profile list
@@ -78,7 +84,7 @@ launching. A Microsoft sign-in completed during this error does not become the d
 
 ## Host commands
 
-Use a [running desktop or terminal host](../../apps/launcher/README.md#headless-launcher-host) with
+Use a [running desktop or terminal host](../../apps/launcher/host.md) with
 the same data folder. Read `minecraft-accounts` for player IDs, account kinds, the default, the current
 session and authorization status. The following commands use JSON files or a single JSON value on stdin.
 

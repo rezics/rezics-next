@@ -75,7 +75,8 @@ async function fixture(offset: number, lifetime = 300) {
         partition: partitionOf(resource.route),
         clock,
         deadline: request.deadline,
-        basis: { actorAccountId: id, clientId: candidate.clientId, requestedBy: candidate.requestedBy },
+        principal: { kind: 'account', id: id },
+        basis: { clientId: candidate.clientId, requestedBy: candidate.requestedBy },
         authorization: await accessCommandAuthorization(
           access,
           candidate,
@@ -84,7 +85,7 @@ async function fixture(offset: number, lifetime = 300) {
           request,
           () => new Error('Denied'),
         ),
-        receipt: { actorAccountId: id, kind: 'wall-time-test', key: randomUUID(), digest: Buffer.alloc(32) },
+        receipt: { kind: 'wall-time-test', key: randomUUID(), digest: Buffer.alloc(32) },
       },
       async () => ({ value: true, events: [{ type: 'com.rezics.test.admission.v1', data: {} }] }),
     );

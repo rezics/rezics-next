@@ -110,7 +110,7 @@ test('read_reports problems are read effects regardless of method', async () => 
     const response = problemResponse(new ProblemError('not_found'), {
       method,
       id: randomUUID(),
-      action: 'moderation:read_reports',
+      readOnly: true,
     });
     expect(await response.json()).toMatchObject({ effect_status: 'not_applicable', code: 'not_found' });
   }

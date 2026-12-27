@@ -7,7 +7,7 @@ import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import type { CopyItem } from './copies-read';
 import { useLoanHolding } from './loan-holding';
 import {
@@ -43,6 +43,7 @@ export function LoanControls({
   onCreated,
   onInvalidHolding,
   exactRefresh,
+  editorScopeId,
 }: {
   inspectedCopy?: CopyItem;
   item?: LoanItem;
@@ -56,6 +57,7 @@ export function LoanControls({
   onInvalidHolding?: (item: LoanItem) => void;
   onCreated?: ((open: true) => void) | undefined;
   exactRefresh?: { label: string; receiptHelp: string };
+  editorScopeId?: string | undefined;
 }) {
   const [machine, setMachine] = useState(() => new LoanCommandIntent(originating, dispatchLoan));
   const state = useSyncExternalStore(machine.subscribe, machine.snapshot, machine.snapshot);
@@ -368,7 +370,7 @@ export function LoanControls({
       {operation ? (
         <form
           data-slot="loan-command-form"
-          className="min-w-0 max-w-2xl scroll-my-20 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
+          className="min-w-0 max-w-2xl scroll-my-20 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere] [[data-slot=bottom-sheet-body]_&]:scroll-my-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (!canEdit || needsRefresh || checking || !machine.current() || (operation === 'extend' && !day)) return;
@@ -396,7 +398,9 @@ export function LoanControls({
           <h4
             ref={formHeading}
             tabIndex={-1}
-            aria-describedby={loan || copy ? `${id}-command-ids` : undefined}
+            aria-describedby={
+              [loan || copy ? `${id}-command-ids` : null, editorScopeId].filter(Boolean).join(' ') || undefined
+            }
             className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {label}
@@ -418,20 +422,18 @@ export function LoanControls({
             <>
               <SelectedCopyIdentity copy={copy} id={`${id}-command-ids`} />
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <label className="min-w-0 space-y-1">
-                  <span>{m.library_loans_direction()}</span>
-                  <NativeSelect
-                    className="w-full"
-                    value={direction}
-                    disabled={!canEdit}
-                    onChange={(event) => {
-                      if (machine.current()) setDirection(event.currentTarget.value as 'lent' | 'borrowed');
-                    }}
-                  >
-                    <NativeSelectOption value="lent">{m.library_loans_lent()}</NativeSelectOption>
-                    <NativeSelectOption value="borrowed">{m.library_loans_borrowed()}</NativeSelectOption>
-                  </NativeSelect>
-                </label>
+                <ChoiceField<'lent' | 'borrowed'>
+                  label={m.library_loans_direction()}
+                  value={direction}
+                  disabled={!canEdit}
+                  onValueChange={(value) => {
+                    if (machine.current()) setDirection(value);
+                  }}
+                  items={[
+                    { value: 'lent', label: m.library_loans_lent() },
+                    { value: 'borrowed', label: m.library_loans_borrowed() },
+                  ]}
+                />
                 <label className="min-w-0 space-y-1">
                   <span>{m.library_loans_counterparty()}</span>
                   <Input
@@ -515,6 +517,7 @@ export function LoanControls({
             {state.phase === 'idle' ? (
               <Button
                 type="submit"
+                aria-describedby={editorScopeId}
                 variant={operation === 'void' ? 'destructive' : 'default'}
                 className="ui-control"
                 disabled={

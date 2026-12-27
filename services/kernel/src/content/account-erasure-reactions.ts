@@ -14,7 +14,7 @@ const first = '00000000-0000-0000-0000-000000000000';
 const pageSize = 50;
 
 async function eraseReportCopy(pool: Pool, accountId: string, reportRoute: number, reportId: string): Promise<void> {
-  await runCommand(pool, { partition: partitionOf(reportRoute) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(reportRoute) }, async (tx) => {
     const changed = await eraseReport.run(tx, { route: reportRoute, report_id: reportId, actor_id: accountId });
     if (!changed) return noEffect(null);
     return {
@@ -39,7 +39,7 @@ export async function eraseAccountReportItem(
 ): Promise<void> {
   await eraseReportCopy(deps.pool, accountId, reportRoute, reportId);
   const home = route(accountId);
-  await runCommand(deps.pool, { partition: partitionOf(home) }, async (tx) => {
+  await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) => {
     const removed = await removeLocators.run(tx, { route: home, actor_id: accountId, report_ids: [reportId] });
     if (!removed.length) return noEffect(null);
     return {
@@ -73,62 +73,66 @@ export async function eraseAccountReactionsPage(
   if (cursor?.after !== null && cursor?.after !== undefined) route(cursor.after);
   const parameters = { route: home, actor_id: accountId, after: cursor?.after ?? first };
   if (!cursor || cursor.phase === 'reactions') {
-    const result = await runCommand(deps.pool, { partition: partitionOf(home) }, async (tx, command) => {
-      const page = await reactions.run(tx, parameters);
-      if (page.length)
-        await tx.query(
-          'UPDATE content.account_erasure_progress SET content_found=true WHERE route=$1 AND account_id=$2',
-          [home, accountId],
-        );
-      const events: CommandEvent[] = [];
-      for (const reaction of page) {
-        const [changed] = await clear.run(tx, {
-          route: home,
-          actor_id: accountId,
-          target_kind: reaction.target_kind,
-          is_vote: reaction.is_vote,
-          audience: 'private',
-          like_only: false,
-          target_route: reaction.target_route,
-          target_id: reaction.target_id,
-          kind: null,
-          at: authoritativeTimeValue(command.time),
-        });
-        if (changed)
-          events.push({
-            type: 'com.rezics.content.reaction.changed.v1',
-            subject: reaction.target_id,
-            data: {
-              actorId: accountId,
-              targetKind: reaction.target_kind,
-              targetId: reaction.target_id,
-              previousKind: changed.previous_kind,
-              kind: null,
-            },
-          });
-      }
-      let removedLikedVersion = false;
-      if (page.length < pageSize) {
-        const removed = await deleteLikedVersion.run(tx, { route: home, actor_id: accountId });
-        removedLikedVersion = removed !== null;
-        if (removedLikedVersion)
+    const result = await runCommand(
+      deps.pool,
+      { maintenance: true, partition: partitionOf(home) },
+      async (tx, command) => {
+        const page = await reactions.run(tx, parameters);
+        if (page.length)
           await tx.query(
             'UPDATE content.account_erasure_progress SET content_found=true WHERE route=$1 AND account_id=$2',
             [home, accountId],
           );
-      }
-      const value = {
-        next:
-          page.length === pageSize
-            ? { phase: 'reactions' as const, after: page.at(-1)!.target_id }
-            : { phase: 'reports' as const, after: null },
-        found: page.length,
-      };
-      return events.length ? { value, events } : noEffect(value);
-    });
+        const events: CommandEvent[] = [];
+        for (const reaction of page) {
+          const [changed] = await clear.run(tx, {
+            route: home,
+            actor_id: accountId,
+            target_kind: reaction.target_kind,
+            is_vote: reaction.is_vote,
+            audience: 'private',
+            like_only: false,
+            target_route: reaction.target_route,
+            target_id: reaction.target_id,
+            kind: null,
+            at: authoritativeTimeValue(command.time),
+          });
+          if (changed)
+            events.push({
+              type: 'com.rezics.content.reaction.changed.v1',
+              subject: reaction.target_id,
+              data: {
+                actorId: accountId,
+                targetKind: reaction.target_kind,
+                targetId: reaction.target_id,
+                previousKind: changed.previous_kind,
+                kind: null,
+              },
+            });
+        }
+        let removedLikedVersion = false;
+        if (page.length < pageSize) {
+          const removed = await deleteLikedVersion.run(tx, { route: home, actor_id: accountId });
+          removedLikedVersion = removed !== null;
+          if (removedLikedVersion)
+            await tx.query(
+              'UPDATE content.account_erasure_progress SET content_found=true WHERE route=$1 AND account_id=$2',
+              [home, accountId],
+            );
+        }
+        const value = {
+          next:
+            page.length === pageSize
+              ? { phase: 'reactions' as const, after: page.at(-1)!.target_id }
+              : { phase: 'reports' as const, after: null },
+          found: page.length,
+        };
+        return events.length ? { value, events } : noEffect(value);
+      },
+    );
     return result.value;
   }
-  const { value: page } = await runCommand(deps.pool, { partition: partitionOf(home) }, async (tx) =>
+  const { value: page } = await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) =>
     noEffect(await reports.run(tx, parameters)),
   );
   if (page.length) await noteAccountErasureFound(deps, accountId, 'content');
@@ -136,7 +140,7 @@ export async function eraseAccountReactionsPage(
     await eraseReportCopy(deps.pool, accountId, report.report_route, report.report_id);
   }
   if (page.length)
-    await runCommand(deps.pool, { partition: partitionOf(home) }, async (tx) => {
+    await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) => {
       const removed = await removeLocators.run(tx, {
         route: home,
         actor_id: accountId,

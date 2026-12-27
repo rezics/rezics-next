@@ -61,6 +61,12 @@ repair commands.
 
 #### Web release handoff
 
+The package path and alternatives for an unavailable release list published versions. When versions match,
+each choice shows a short release reference and uses the same reference in its link name. Copying the
+reference gives the exact release ID. The selected release page names the game and version first. Open
+the comparison below the downloads to check or copy the full release ID and each platform and architecture’s
+SHA-256 checksum.
+
 On the existing exact Web release page, a signed-in account with the explicit Global Context grant
 `gate:launcher_release_handoff` can prepare a Launcher link and then choose **Open in Launcher**. The browser
 passes the exact Subject, package and release IDs to the installed app. A short-lived Kernel ticket binds
@@ -94,7 +100,7 @@ identifies that exact package and release. For a missing requirement, review a r
 versions are published. A catalogue outage is reported separately from an unavailable release.
 The CLI also lists installed
 Overlay panels in order and uses the listed revision to enable, disable or remove the selected release.
-[REZICS package commands](../../apps/launcher/README.md#rezics-packages-and-overlay-extensions-without-a-window)
+[REZICS package commands](../../apps/launcher/packages.md#rezics-packages-and-overlay-extensions)
 
 The Modrinth version picker previews the requested release and required managed changes before it downloads
 any JARs. It shows new installs, version replacements, re-enables and reinstalls. Confirming checks the same
@@ -125,7 +131,7 @@ free space, the review shows that state and the usual filesystem checks apply at
 
 The Host CLI can browse those releases, review and apply the same install and state plans, or import,
 repair and remove managed mods. A command that changes mods refreshes the open desktop Mods panel
-for the affected instance. [Minecraft mod commands](../../apps/launcher/README.md#minecraft-mods-without-a-window)
+for the affected instance. [Minecraft mod commands](../../apps/launcher/minecraft.md#review-and-install-mods)
 
 The Mods panel shows missing, damaged and unavailable files managed by Launcher. Before starting a modded
 instance, Launcher checks enabled managed JARs and links a detected problem to Mods in the launch report.

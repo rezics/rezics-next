@@ -90,12 +90,8 @@ function findReadingNode(content: readonly ReadingNode[], matches: (node: Readin
 
 /** Rearrange only leaves already requested by the mounted composition. */
 export function bookOverviewParts(document: PageDocument, edition: boolean) {
-  const similarNode = findReadingNode(
-    document.content,
-    (node) => node.type === 'OutgoingRelations' && node.props.property === 'rezics:bangumiRelatedTo',
-  );
   return {
-    similarNode,
+    relatedNode: findReadingNode(document.content, (node) => node.type === 'RelatedWorks'),
     authorNode: findReadingNode(
       document.content,
       (node) => node.type === 'Credits' && node.props.property === 'schema:author',
@@ -115,20 +111,17 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
       (node) =>
         node.type === 'OutgoingRelations' &&
         node.props.property !== 'schema:exampleOfWork' &&
-        (edition || node.props.property !== 'rezics:sideStoryOf') &&
-        node.props.id !== similarNode,
+        (edition || node.props.property !== 'rezics:sideStoryOf'),
     ),
   };
 }
 
 export function BookPublication({
-  words,
   forms,
   published,
   edition,
   locale,
 }: {
-  words: string | undefined;
   forms: string[];
   published: ReactNode;
   edition: boolean;
@@ -137,12 +130,11 @@ export function BookPublication({
   const reading = useContext(BookReadActionContext);
   const o = { locale: locale as never };
   const formats = new Set(forms);
-  if (reading) formats.add(m.book_contents_web({}, o));
-  const parts = [...formats];
-  if (words !== undefined) parts.unshift(m.book_overview_words({ count: words }, o));
+  // A hosted chapter also makes a paperback readable. It does not change the edition’s format.
+  if (reading && !edition) formats.add(m.book_contents_web({}, o));
   return (
     <WorkPublication
-      parts={parts}
+      parts={[...formats]}
       published={published}
       dateLabel={edition ? m.book_overview_published({}, o) : m.book_overview_first_published({}, o)}
       slot="book-publication"

@@ -5,7 +5,6 @@ export const HOSTED_PUBLICATION_STAGING_BATCH_LIMIT = 1024;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 export type HostedPublicationStagingMode = 'whole' | 'selection';
-export type HostedPublicationStagingSourceKind = 'snapshot' | 'prefix' | 'ordered';
 export type HostedPublicationStagingState =
   | 'collecting'
   | 'building'
@@ -21,6 +20,7 @@ export type HostedPublicationStagingLocator = Readonly<{
 }>;
 export type BeginHostedPublicationStaging = HostedPublicationStagingLocator &
   Readonly<{
+    gamebookEntryId?: string;
     expectedHeadRevisionId: string;
     expectedPublicationId: string | null;
     mode: HostedPublicationStagingMode;
@@ -34,6 +34,7 @@ export type AppendHostedPublicationSelection = HostedPublicationStagingLocator &
 export type HostedPublicationStagingCheckpoint = Readonly<{
   locator: HostedPublicationStagingLocator;
   state: HostedPublicationStagingState;
+  gamebookEntryId?: string;
   mode: HostedPublicationStagingMode;
   /** Optional only for checkpoints persisted before the binding fields were added. */
   sourceRevisionId?: string;
@@ -77,7 +78,6 @@ export type HostedPublicationStagedCandidate = Readonly<{
   occurrenceId: string;
   parentId: string | null;
   position: string;
-  sourceSegment: 'snapshot' | 'base' | 'append' | 'ordered';
   kind: 'part' | 'chapter';
   title: string | null;
   target: HostedChapterTarget | null;
@@ -113,13 +113,6 @@ export class HostedPublicationStagingExpiredError extends Error {
   constructor() {
     super('Hosted publication staging has expired');
     this.name = 'HostedPublicationStagingExpiredError';
-  }
-}
-
-export class HostedPublicationStagingCheckpointUnavailableError extends Error {
-  constructor() {
-    super('Hosted publication step checkpoint is unavailable; read current progress before continuing');
-    this.name = 'HostedPublicationStagingCheckpointUnavailableError';
   }
 }
 

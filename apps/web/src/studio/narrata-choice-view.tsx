@@ -1,391 +1,634 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { DocumentSnapshot, JsonValue } from '@rezics/document';
+import { Copy, ArrowDown, ArrowUp, GitBranch, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { documentVersion, type DocumentSnapshot } from '@rezics/document';
+import type { EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
+import {
+  choiceBlock,
+  choiceLimits,
+  isChoice,
+  readChoice,
+  type Choice,
+  type ChoiceOption,
+  type Outcome,
+} from '@rezics/narrata';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import {
-  chapterChoiceAnchors,
-  chapterChoiceMarkers,
-  savedChoiceMatches,
-  type NarrataChoice,
-  type NarrataChoiceCommand,
-  type NarrataChoiceContext,
-  type NarrataChoiceOption,
-  type NarrataChoicePort,
-  type NarrataChoiceSource,
+  choiceAnchors,
+  choiceValue,
+  destinationLabel,
+  newChoice,
+  newOption,
+  type chapterDestinations,
 } from './narrata-choice';
-import { narrataChoiceCopy } from './narrata-choice-copy';
+import { choiceCopy } from './narrata-choice-copy';
+import { ChapterDestination, ChapterTransition, useChoiceDestinations } from './narrata-destination';
+import { RuleVocabulary, OptionRules } from './narrata-rules';
+import { authorCopy } from './narrata-author-copy';
+import type { DraftSource } from './narrata-draft';
+import type { HostedOwnerViewer } from './hosted-contract';
+import { independentChoice } from './narrata-translation';
+import { TryChoice } from './narrata-trial-entry';
+import { NewDestination } from './narrata-new-destination';
 
-type OptionFields = {
-  key: string;
-  id: string | undefined;
-  label: string;
-  destinationId: string;
-  visibleIf: string;
-  enabledIf: string;
-  effects: string;
-};
-type ChoiceForm = {
-  markerId: string;
-  choicePointId: string | undefined;
-  afterBlockId: string;
-  needsPlacement: boolean;
-  options: readonly OptionFields[];
-};
-
-function optionFields(option?: NarrataChoiceOption): OptionFields {
-  return {
-    key: option?.id ?? crypto.randomUUID(),
-    id: option?.id,
-    label: option?.label ?? '',
-    destinationId: option?.destinationId ?? '',
-    visibleIf: option?.visibleIf == null ? '' : JSON.stringify(option.visibleIf),
-    enabledIf: option?.enabledIf == null ? '' : JSON.stringify(option.enabledIf),
-    effects: option?.effects?.length ? JSON.stringify(option.effects) : '',
-  };
-}
-
-function optionValues(options: readonly OptionFields[], source: NarrataChoiceSource): NarrataChoiceOption[] | null {
-  const available = new Set(source.destinations.map(({ id }) => id));
-  try {
-    return options.map(({ id, label, destinationId, visibleIf, enabledIf, effects }) => {
-      if (!label.trim() || !available.has(destinationId)) throw new Error();
-      const show = visibleIf.trim() ? (JSON.parse(visibleIf) as JsonValue) : undefined;
-      const enable = enabledIf.trim() ? (JSON.parse(enabledIf) as JsonValue) : undefined;
-      const assignments: unknown = effects.trim() ? JSON.parse(effects) : undefined;
-      if (assignments !== undefined && !Array.isArray(assignments)) throw new Error();
-      return {
-        ...(id ? { id } : {}),
-        label: label.trim(),
-        destinationId,
-        ...(show !== undefined ? { visibleIf: show } : {}),
-        ...(enable !== undefined ? { enabledIf: enable } : {}),
-        ...(assignments !== undefined ? { effects: assignments } : {}),
-      };
-    });
-  } catch {
-    return null;
-  }
-}
-
-type Props = {
-  body: DocumentSnapshot;
-  context: NarrataChoiceContext;
-  disabled: boolean;
+export type ChoiceHost = {
+  occurrenceId?: string | undefined;
+  viewer?: HostedOwnerViewer | undefined;
+  csrfToken?: string | undefined;
+  acceptAppend?: (expected: string, next: string) => boolean;
+  documentId?: () => string | undefined;
+  draft?: () => DraftSource;
+  source: ReturnType<typeof chapterDestinations>;
   locale: Locale;
-  port: NarrataChoicePort;
-  isCurrent: (reviewed: DocumentSnapshot) => boolean;
-  place: (
-    reviewed: DocumentSnapshot,
-    choice: NarrataChoice,
-    afterBlockId: string | undefined,
-    fallback: string,
-  ) => boolean;
+  language: string;
+  current: () => boolean;
+  body: () => DocumentSnapshot | null;
 };
 
-export function NarrataChoiceEditor({ body, context, disabled, locale, port, isCurrent, place }: Props) {
-  const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const pending = useRef<AbortController | null>(null);
-  const retry = useRef<NarrataChoiceCommand | null>(null);
-  const live = useRef({ body, isCurrent, place });
-  live.current = { body, isCurrent, place };
-  const copy = narrataChoiceCopy(locale);
-  const [open, setOpen] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [source, setSource] = useState<NarrataChoiceSource | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [form, setForm] = useState<ChoiceForm | null>(null);
-  const [saving, setSaving] = useState(false);
-  const needsPlacement = open && form?.needsPlacement === true;
-  const markers = useMemo(() => (open ? chapterChoiceMarkers(body) : new Map<string, string>()), [body, open]);
-  const anchors = useMemo(() => (needsPlacement ? chapterChoiceAnchors(body) : []), [body, needsPlacement]);
+type Target =
+  | { kind: 'edit'; controls: EditorExtensionControls; markerId: string; initial: Choice }
+  | { kind: 'insert'; tools: EditorExtensionTools };
 
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    void port
-      .load(context, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        if (result.ok) setSource(result.value);
-        else setLoadError(result.error.message);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoadError(copy.unavailable);
-      });
-    return () => controller.abort();
-  }, [attempt, context, copy, open, port]);
-
-  useEffect(() => () => pending.current?.abort(), []);
-
-  function toggle(next: boolean) {
-    if (pending.current || (next && disabled)) return;
-    retry.current = null;
-    setForm(null);
-    setSource(null);
-    setLoadError(null);
-    setError(null);
-    if (next) setNotice(null);
-    setOpen(next);
+function changeOutcome(current: Outcome, kind: Outcome['kind']): Outcome {
+  if (kind === 'goto' || kind === 'call') {
+    return { kind, occurrenceId: 'occurrenceId' in current ? current.occurrenceId : '' };
   }
+  return { kind };
+}
 
-  function start(choice?: NarrataChoice) {
-    setError(null);
-    retry.current = null;
-    setForm({
-      markerId: choice?.markerId ?? crypto.randomUUID(),
-      choicePointId: choice?.id,
-      afterBlockId: '',
-      needsPlacement: !choice || markers.get(choice.markerId) !== choice.id,
-      options: choice?.options.length ? choice.options.map(optionFields) : [optionFields()],
+export function StoryPlacement({
+  locale,
+  placement,
+  after,
+  change,
+}: {
+  locale: Locale;
+  placement: NonNullable<ReturnType<typeof choiceAnchors>>;
+  after: string;
+  change: (value: string) => void;
+}) {
+  const copy = choiceCopy[locale];
+  return (
+    <ChoiceField
+      label={copy.after}
+      value={after}
+      onValueChange={change}
+      wrap
+      items={[
+        { value: '', label: copy.start },
+        ...placement.anchors.map((anchor) => ({
+          value: anchor.id,
+          label:
+            anchor.position.toLocaleString(locale) +
+            '. ' +
+            (anchor.text || (anchor.blank ? authorCopy[locale].blankParagraph : authorCopy[locale].noText)),
+        })),
+      ]}
+    />
+  );
+}
+
+function ChoiceDialog({
+  host,
+  target,
+  close,
+  focus,
+}: {
+  host: ChoiceHost;
+  target: Target;
+  close: (copyId?: string) => void;
+  focus: () => HTMLElement | false;
+}) {
+  const { locale, language, source, current } = host;
+  const copy = choiceCopy[locale];
+  const id = useId();
+  const [insert] = useState(() =>
+    target.kind === 'insert' ? target.tools.prepareInsertion({ rootCaret: true }) : null,
+  );
+  const [placement] = useState(() => {
+    if (target.kind === 'insert') return null;
+    const snapshot = target.controls.snapshot();
+    return snapshot && choiceAnchors(snapshot, target.markerId);
+  });
+  const [after, setAfter] = useState(placement?.after ?? '');
+  const [choice, setChoice] = useState(() => (target.kind === 'edit' ? target.initial : newChoice()));
+  const [error, setError] = useState<string>();
+  const [adding, add] = useState<{ option: string; existing: boolean }>();
+  const [added, announce] = useState<string>();
+  const [writing, busy] = useState(false);
+  const words = authorCopy[locale];
+  const options = choice.options;
+  const multiple = (choice.max ?? 1) > 1;
+  const branching = options.some((option) => option.outcome.kind !== 'continue');
+  const destinations = useChoiceDestinations(
+    source,
+    options.some(({ outcome }) => 'occurrenceId' in outcome),
+    current,
+  );
+  const message = useRef<HTMLParagraphElement>(null);
+  const selectLabel = (optionId: string) => {
+    requestAnimationFrame(() => document.getElementById(id + optionId)?.focus());
+  };
+
+  function setOptions(next: ChoiceOption[]) {
+    setError(undefined);
+    setChoice({
+      ...choice,
+      options: next,
+      ...(multiple ? { min: Math.min(choice.min ?? 1, next.length), max: Math.min(choice.max!, next.length) } : {}),
     });
   }
 
-  function change(next: ChoiceForm) {
-    retry.current = null;
-    setError(null);
-    setForm(next);
+  function fail(text: string) {
+    setError(text);
+    requestAnimationFrame(() => message.current?.focus());
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!form || !source || pending.current || disabled || !isCurrent(body)) return;
-    const options = optionValues(form.options, source);
-    if (!options || (form.afterBlockId && !anchors.some((anchor) => anchor.id === form.afterBlockId))) {
-      setError(copy.invalid);
-      return;
-    }
-    if (
-      form.needsPlacement &&
-      ((body.doc.content ?? []).some((block) => block.attrs?.id === form.markerId) ||
-        [...markers.values()].some((pointId) => pointId === form.choicePointId))
-    ) {
-      setError(copy.changed);
-      return;
-    }
-    const reviewed = body;
-    const command = retry.current ?? {
-      context,
-      markerId: form.markerId,
-      expectedAuthorRevision: source.revision,
-      commandId: crypto.randomUUID(),
-      ...(form.choicePointId ? { choicePointId: form.choicePointId } : {}),
-      ...(form.afterBlockId ? { afterBlockId: form.afterBlockId } : {}),
-      options,
-    };
-    const request = new AbortController();
-    retry.current = command;
-    pending.current = request;
-    setSaving(true);
-    setError(null);
-    try {
-      const result = await port.save(command, request.signal);
-      if (request.signal.aborted) return;
-      if (!result.ok) {
-        if (result.error.kind !== 'uncertain') retry.current = null;
-        setError(result.error.message);
-        return;
-      }
-      if (!savedChoiceMatches(command, result.value.choice)) {
-        setError(copy.unavailable);
-        return;
-      }
-      retry.current = null;
-      const current = live.current;
-      const applied =
-        form.needsPlacement &&
-        current.body === reviewed &&
-        current.isCurrent(reviewed) &&
-        current.place(
-          reviewed,
-          result.value.choice,
-          command.afterBlockId,
-          narrataChoiceCopy(context.language).fallback,
+  function apply(duplicate = false) {
+    if (adding || writing) return;
+    const body = host.body();
+    if (!current() || !body) return fail(copy.changed);
+    const next = choiceValue(choice);
+    for (const option of next.options) {
+      const { outcome } = option;
+      if (!('occurrenceId' in outcome) || destinations.chapters.some((c) => c.id === outcome.occurrenceId)) continue;
+      const original = target.kind === 'edit' && target.initial.options.find((item) => item.id === option.id)?.outcome;
+      if (
+        !original ||
+        !('occurrenceId' in original) ||
+        original.occurrenceId !== outcome.occurrenceId ||
+        !(destinations.more || destinations.failed || destinations.pending)
+      ) {
+        const detail = document.getElementById(id + option.id + '-outcome');
+        detail?.setAttribute('open', '');
+        setError(copy.missing);
+        requestAnimationFrame(() =>
+          (
+            detail?.querySelector<HTMLElement>('[data-option-target]:enabled') ??
+            detail?.querySelector<HTMLElement>('[data-outcome]:enabled') ??
+            detail?.querySelector('summary')
+          )?.focus(),
         );
-      setNotice(form.needsPlacement ? (applied ? copy.inserted : copy.staged) : copy.saved);
-      setOpen(false);
-    } catch {
-      if (!request.signal.aborted) setError(copy.unavailable);
-    } finally {
-      pending.current = null;
-      if (!request.signal.aborted) setSaving(false);
+        return;
+      }
     }
+    if (!isChoice(next)) return fail(copy.invalid);
+    const fallback = next.options.map((option) => option.label).join(' / ');
+    if (target.kind === 'insert') {
+      if ((body.doc.content ?? []).filter(readChoice).length >= choiceLimits.points) return fail(copy.limit);
+      if (
+        !insert?.({
+          version: documentVersion,
+          profile: 'blocks',
+          doc: { type: 'doc', content: [choiceBlock(crypto.randomUUID(), next, fallback)] },
+        })
+      )
+        return fail(copy.changed);
+    } else if (duplicate) {
+      if ((body.doc.content ?? []).filter(readChoice).length >= choiceLimits.points) return fail(copy.limit);
+      const copyId = target.controls.duplicate(independentChoice(next), fallback);
+      if (!copyId) return fail(copy.changed);
+      return close(copyId);
+    } else if (!target.controls.update(next, fallback, after === placement?.after ? undefined : after || null)) {
+      return fail(copy.changed);
+    }
+    close();
   }
 
+  const remove = () => {
+    if (target.kind !== 'edit' || !current() || !host.body() || !target.controls.remove()) return fail(copy.changed);
+    close();
+  };
   return (
-    <>
-      <div className="studio-action-row">
-        <Button className="ui-control" ref={trigger} type="button" variant="outline" onClick={() => toggle(true)} disabled={disabled}>
-          {copy.title}
-        </Button>
-        {notice ? <p role="status">{notice}</p> : null}
-      </div>
-      <ResponsiveDialog
-        open={open}
-        onOpenChange={toggle}
-        title={copy.title}
-        description={copy.description}
-        closeLabel={copy.close}
-        finalFocus={() => trigger.current ?? false}
-      >
-        {!source && !loadError ? <p role="status">{copy.loading}</p> : null}
-        {loadError ? (
-          <div className="studio-stack">
-            <p role="alert">{loadError}</p>
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setLoadError(null);
-                setAttempt(attempt + 1);
-              }}
-            >
-              {copy.retry}
-            </Button>
-          </div>
-        ) : null}
-        {source && !form ? (
-          <div className="studio-stack">
-            {source.choices.length ? (
-              <ul className="studio-stack">
-                {source.choices.map((choice) => (
-                  <li key={choice.id} className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="min-w-0 wrap-anywhere">
-                      {choice.options.map((option) => option.label).join(' / ')}
-                    </span>
-                    <Button className="ui-control-sm" size="sm" type="button" variant="outline" onClick={() => start(choice)} disabled={disabled}>
-                      {markers.get(choice.markerId) === choice.id ? copy.editChoice : copy.placeChoice}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{copy.empty}</p>
-            )}
-            <Button className="ui-control" type="button" onClick={() => start()} disabled={disabled || !source.destinations.length}>
-              {copy.addChoice}
-            </Button>
-          </div>
-        ) : null}
-        {source && form ? (
-          <form className="studio-stack" onSubmit={save}>
-            <fieldset className="studio-stack min-w-0" disabled={saving || disabled || retry.current !== null}>
-              {form.needsPlacement ? (
-                <div className="studio-stack">
-                  <label htmlFor={`${id}-position`}>{copy.position}</label>
-                  <NativeSelect
-                    id={`${id}-position`}
-                    className="w-full"
-                    value={form.afterBlockId}
-                    onChange={(event) => change({ ...form, afterBlockId: event.target.value })}
-                  >
-                    <NativeSelectOption value="">{copy.chapterEnd}</NativeSelectOption>
-                    {anchors.map((anchor) => (
-                      <NativeSelectOption key={anchor.id} value={anchor.id}>
-                        {copy.block} {anchor.position}
-                        {anchor.label ? ` — ${anchor.label}` : ''}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </div>
-              ) : null}
-              {form.options.map((option, index) => {
-                const optionId = `${id}-${option.key}`;
-                const update = (values: Partial<OptionFields>) =>
-                  change({
-                    ...form,
-                    options: form.options.map((item) => (item === option ? { ...item, ...values } : item)),
-                  });
-                return (
-                  <fieldset key={option.key} className="studio-stack min-w-0 border-b border-border pb-3">
-                    <legend className="text-sm font-medium">
-                      {copy.option} {index + 1}
-                    </legend>
-                    <label htmlFor={`${optionId}-label`}>{copy.optionLabel}</label>
-                    <Input
-                      id={`${optionId}-label`}
-                      lang={context.language}
-                      value={option.label}
+    <ResponsiveDialog
+      open
+      title={target.kind === 'edit' ? copy.edit : copy.insert}
+      description={target.kind === 'insert' && !insert ? copy.caret : copy.help}
+      closeLabel={m.editor_cancel({}, { locale })}
+      className="sm:max-w-2xl"
+      finalFocus={focus}
+      onOpenChange={(open) => {
+        if (!open && !writing) close();
+      }}
+    >
+      {target.kind === 'insert' && !insert ? null : (
+        <RuleVocabulary host={host}>
+          <form
+            className="grid min-w-0 gap-2 text-sm [&_:is(input,textarea,summary,button)]:scroll-mb-24"
+            data-private-writing
+            inert={writing}
+            aria-busy={writing}
+            onSubmit={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              apply();
+            }}
+            onInvalidCapture={(event) => {
+              const field = event.target as HTMLElement;
+              let parent = field.closest('details');
+              while (parent) {
+                parent.open = true;
+                parent = parent.parentElement?.closest('details') ?? null;
+              }
+              requestAnimationFrame(() => {
+                if (document.activeElement === field) field.scrollIntoView({ block: 'center' });
+              });
+            }}
+          >
+            {options.map((option, index) => {
+              const update = (patch: Partial<ChoiceOption>) =>
+                setOptions(options.map((item) => (item === option ? { ...option, ...patch } : item)));
+              const move = (direction: -1 | 1) => {
+                const next = [...options];
+                next.splice(index, 1);
+                next.splice(index + direction, 0, option);
+                setOptions(next);
+                selectLabel(option.id);
+              };
+              const { outcome } = option;
+              const destination =
+                'occurrenceId' in outcome &&
+                destinations.chapters.find((chapter) => chapter.id === outcome.occurrenceId);
+              return (
+                <fieldset data-option-row={option.id} key={option.id} className="grid min-w-0 border-b pb-1">
+                  <legend className="sr-only">
+                    {copy.option} {index + 1}
+                  </legend>
+                  <div className="flex min-w-0 items-center gap-1">
+                    <label htmlFor={id + option.id} className="me-1 tabular-nums">
+                      <span className="sr-only">{copy.option} </span>
+                      {index + 1}
+                    </label>
+                    <Textarea
+                      rows={1}
+                      className="max-h-28 min-h-9 min-w-0 py-2 pointer-coarse:min-h-11"
                       required
+                      id={id + option.id}
+                      lang={language}
+                      placeholder={copy.label}
+                      maxLength={choiceLimits.label}
+                      value={option.label}
                       onChange={(event) => update({ label: event.target.value })}
                     />
-                    <label htmlFor={`${optionId}-destination`}>{copy.destination}</label>
-                    <NativeSelect
-                      id={`${optionId}-destination`}
-                      className="w-full"
-                      value={option.destinationId}
-                      required
-                      onChange={(event) => update({ destinationId: event.target.value })}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="ui-touch-target"
+                      aria-label={m.editor_preferences_move_up({}, { locale })}
+                      disabled={!index}
+                      onClick={() => move(-1)}
                     >
-                      <NativeSelectOption value="">{copy.selectDestination}</NativeSelectOption>
-                      {source.destinations.map(({ id, label }) => (
-                        <NativeSelectOption key={id} value={id}>
-                          {label}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                    <details>
-                      <summary className="cursor-pointer">{copy.advanced}</summary>
-                      <div className="studio-stack mt-2">
-                        <label htmlFor={`${optionId}-visible`}>{copy.visibleIf}</label>
-                        <Textarea
-                          id={`${optionId}-visible`}
-                          value={option.visibleIf}
-                          onChange={(event) => update({ visibleIf: event.target.value })}
-                        />
-                        <label htmlFor={`${optionId}-enabled`}>{copy.enabledIf}</label>
-                        <Textarea
-                          id={`${optionId}-enabled`}
-                          value={option.enabledIf}
-                          onChange={(event) => update({ enabledIf: event.target.value })}
-                        />
-                        <label htmlFor={`${optionId}-effects`}>{copy.effects}</label>
-                        <Textarea
-                          id={`${optionId}-effects`}
-                          value={option.effects}
-                          onChange={(event) => update({ effects: event.target.value })}
-                        />
-                      </div>
-                    </details>
-                    {form.options.length > 1 ? (
-                      <Button
-                        className="ui-control-sm"
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => change({ ...form, options: form.options.filter((item) => item !== option) })}
-                      >
-                        {copy.removeOption}
-                      </Button>
-                    ) : null}
-                  </fieldset>
-                );
-              })}
+                      <ArrowUp aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="ui-touch-target"
+                      aria-label={m.editor_preferences_move_down({}, { locale })}
+                      disabled={index === options.length - 1}
+                      onClick={() => move(1)}
+                    >
+                      <ArrowDown aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="ui-touch-target"
+                      aria-label={copy.removeOption}
+                      disabled={options.length === 1 || adding?.option === option.id}
+                      onClick={() => {
+                        setOptions(options.filter((item) => item !== option));
+                        selectLabel((options[index + 1] ?? options[index - 1])!.id);
+                      }}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </div>
+                  <NativeDisclosure
+                    id={id + option.id + '-outcome'}
+                    label={
+                      <span className="min-w-0 text-start wrap-anywhere">
+                        {copy[outcome.kind]}
+                        {destination ? (
+                          <span className="font-normal text-muted-foreground"> · {destinationLabel(destination)}</span>
+                        ) : null}
+                        {'occurrenceId' in outcome && !destination && !destinations.pending ? (
+                          <span className="text-muted-foreground">
+                            {' '}
+                            ·{' '}
+                            {outcome.occurrenceId
+                              ? destinations.failed
+                                ? copy.failed
+                                : destinations.more
+                                  ? copy.unknown
+                                  : copy.missing
+                              : copy.destination}
+                          </span>
+                        ) : null}
+                      </span>
+                    }
+                  >
+                    <div className="grid min-w-0 gap-2">
+                      <ChoiceField
+                        data-outcome
+                        label={copy.outcome}
+                        value={outcome.kind}
+                        disabled={multiple || adding?.option === option.id}
+                        onValueChange={(kind) => update({ outcome: changeOutcome(outcome, kind) })}
+                        items={(['continue', 'goto', 'call', 'return', 'end'] as const).map((value) => ({
+                          value,
+                          label: copy[value],
+                        }))}
+                      />
+                      {'occurrenceId' in outcome ? (
+                        <>
+                          <ChapterDestination
+                            key={added}
+                            locale={locale}
+                            destinations={destinations}
+                            value={outcome.occurrenceId}
+                            onChange={(occurrenceId) => update({ outcome: { ...outcome, occurrenceId } })}
+                          />
+                          {added && added === outcome.occurrenceId ? <p role="status">{words.created}</p> : null}
+                          {adding?.option === option.id ? (
+                            <NewDestination
+                              host={host}
+                              pending={writing}
+                              busy={busy}
+                              existing={adding.existing}
+                              cancel={() => add(undefined)}
+                              added={(receipt) => {
+                                source.append(receipt);
+                                update({ outcome: { ...outcome, occurrenceId: receipt.occurrenceId } });
+                                announce(receipt.occurrenceId);
+                                add(undefined);
+                                requestAnimationFrame(() =>
+                                  document
+                                    .getElementById(id + option.id + '-outcome')
+                                    ?.querySelector<HTMLElement>('[data-option-target]')
+                                    ?.focus(),
+                                );
+                              }}
+                            />
+                          ) : !adding && host.viewer && host.csrfToken && 'native' in source.outline ? (
+                            <div className="flex flex-wrap items-center gap-x-4">
+                              <Button
+                                type="button"
+                                className="ui-control-sm px-0"
+                                variant="link"
+                                size="sm"
+                                onClick={() => add({ option: option.id, existing: false })}
+                              >
+                                <Plus aria-hidden />
+                                {words.create}
+                              </Button>
+                              <Button
+                                type="button"
+                                className="ui-control-sm px-0"
+                                variant="link"
+                                size="sm"
+                                onClick={() => add({ option: option.id, existing: true })}
+                              >
+                                {words.draft}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
+                      <OptionRules option={option} update={update} />
+                    </div>
+                  </NativeDisclosure>
+                </fieldset>
+              );
+            })}
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="button"
                 variant="outline"
-                className="ui-control justify-self-start"
-                onClick={() => change({ ...form, options: [...form.options, optionFields()] })}
+                size="sm"
+                className="ui-control-sm"
+                disabled={options.length >= choiceLimits.options}
+                onClick={() => {
+                  const option = newOption();
+                  setOptions([...options, option]);
+                  selectLabel(option.id);
+                }}
               >
+                <Plus aria-hidden />
                 {copy.addOption}
               </Button>
-            </fieldset>
-            <div className="studio-action-row">
-              <Button className="ui-control" type="submit" disabled={saving || disabled}>
-                {saving ? copy.saving : retry.current ? copy.retry : copy.save}
-              </Button>
+              {options.length > 1 ? (
+                <label className="ui-touch-target flex items-center gap-2">
+                  <Checkbox
+                    disabled={branching}
+                    checked={multiple}
+                    onCheckedChange={(value) => setChoice({ ...choice, min: 1, max: value ? options.length : 1 })}
+                  />
+                  {copy.multiple}
+                </label>
+              ) : null}
             </div>
-            {error ? <p role="alert">{error}</p> : null}
+            {multiple || (options.length > 1 && branching) ? (
+              <p className="text-muted-foreground">{copy.range}</p>
+            ) : null}
+            {multiple ? (
+              <div className="grid grid-cols-2 gap-3">
+                {(['min', 'max'] as const).map((field) => (
+                  <ChoiceField
+                    key={field}
+                    label={copy[field]}
+                    value={String(choice[field] ?? 1)}
+                    onValueChange={(value) => setChoice({ ...choice, [field]: Number(value) })}
+                    items={options.map((_, index) => ({
+                      value: String(index + 1),
+                      label: index + 1,
+                      disabled: field === 'max' ? index + 1 < Math.max(choice.min ?? 1, 2) : index + 1 > choice.max!,
+                    }))}
+                  />
+                ))}
+              </div>
+            ) : null}
+            {placement ? (
+              <StoryPlacement locale={locale} placement={placement} after={after} change={setAfter} />
+            ) : null}
+            {!adding && target.kind === 'edit' ? <CopyControl locale={locale} duplicate={() => apply(true)} /> : null}
+            {!adding ? (
+              <div className="sticky -bottom-4 z-10 -mb-4 grid min-w-0 gap-2 border-t bg-background pt-2 pb-4 sm:-bottom-6 sm:-mb-6 sm:pb-6">
+                {error ? (
+                  <p role="alert" tabIndex={-1} ref={message} className="text-destructive">
+                    {error}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {target.kind === 'edit' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ui-control me-auto text-destructive"
+                      onClick={remove}
+                    >
+                      <Trash2 aria-hidden />
+                      {copy.remove}
+                    </Button>
+                  ) : null}
+                  <Button type="submit" className="ui-control">
+                    {m.editor_apply({}, { locale })}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </form>
-        ) : null}
-      </ResponsiveDialog>
+        </RuleVocabulary>
+      )}
+    </ResponsiveDialog>
+  );
+}
+
+export function CopyControl({ locale, duplicate }: { locale: Locale; duplicate: () => void }) {
+  const copy = authorCopy[locale];
+  return (
+    <div className="flex flex-wrap items-center gap-x-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="ui-control-sm"
+        onClick={(event) => {
+          if (event.currentTarget.form?.reportValidity()) duplicate();
+        }}
+      >
+        <Copy aria-hidden />
+        {copy.duplicate}
+      </Button>
+      <span className="text-xs text-muted-foreground">{copy.copyHelp}</span>
+    </div>
+  );
+}
+
+export function ChoiceInsert({ host, tools }: { host: ChoiceHost; tools: EditorExtensionTools }) {
+  const [open, setOpen] = useState(false);
+  const copy = choiceCopy[host.locale];
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="ui-control-sm"
+        aria-haspopup="dialog"
+        title={copy.insert + ' · /choice'}
+        onClick={() => setOpen(true)}
+      >
+        <GitBranch aria-hidden />
+        {copy.title}
+      </Button>
+      {open || tools.shortcut === '/choice' ? (
+        <ChoiceDialog
+          key={tools.request}
+          target={{ kind: 'insert', tools }}
+          host={host}
+          focus={() => false}
+          close={() => {
+            setOpen(false);
+            tools.dismiss();
+          }}
+        />
+      ) : null}
     </>
+  );
+}
+
+export function ChoiceInChapter({
+  host,
+  choice,
+  controls,
+  markerId,
+}: {
+  host: ChoiceHost;
+  choice: Choice;
+  controls: EditorExtensionControls;
+  markerId: string;
+}) {
+  const [editor, setEditor] = useState<HTMLElement | null>(null);
+  const focus = () =>
+    editor?.querySelector<HTMLButtonElement>(`[data-block-id="${CSS.escape(markerId)}"] [data-choice-edit]`) ??
+    editor ??
+    false;
+  const copy = choiceCopy[host.locale];
+  return (
+    <div className="min-w-0 border-s-2 border-foreground/30 ps-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="inline-flex items-center gap-2 font-medium">
+          <GitBranch aria-hidden className="size-4" />
+          {copy.title}
+          {(choice.max ?? 1) > 1 ? ' · ' + (choice.min ?? 1) + '–' + choice.max : null}
+        </span>
+        {controls.editable ? (
+          <div className="flex flex-wrap gap-1">
+            <TryChoice markerId={markerId} />
+            <Button
+              type="button"
+              data-choice-edit
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm"
+              aria-haspopup="dialog"
+              onClick={(event) => setEditor(event.currentTarget.closest<HTMLElement>('[contenteditable="true"]'))}
+            >
+              <Pencil aria-hidden />
+              {copy.edit}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <div className="grid gap-1 py-1">
+        {choice.options.map(({ id, label, outcome }) => (
+          <div key={id} className="grid min-w-0 gap-x-3 wrap-anywhere sm:grid-cols-2 sm:items-baseline">
+            <span lang={host.language}>{label}</span>
+            <span className="text-xs text-muted-foreground sm:text-end">
+              <ChapterTransition source={host.source} outcome={outcome} locale={host.locale} />
+            </span>
+          </div>
+        ))}
+      </div>
+      {editor && controls.editable ? (
+        <ChoiceDialog
+          host={host}
+          target={{ kind: 'edit', controls, markerId, initial: choice }}
+          close={(copyId) => {
+            setEditor(null);
+            if (copyId) {
+              requestAnimationFrame(() =>
+                editor
+                  .querySelector<HTMLButtonElement>(`[data-block-id="${CSS.escape(copyId)}"] [data-choice-edit]`)
+                  ?.focus(),
+              );
+              return;
+            }
+            // Moving the choice can replace its node view and its original trigger.
+            requestAnimationFrame(() => {
+              if (
+                !host.current() ||
+                !editor.isConnected ||
+                editor.ownerDocument.activeElement !== editor.ownerDocument.body
+              )
+                return;
+              const target = focus();
+              if (target) target.focus();
+            });
+          }}
+          focus={focus}
+        />
+      ) : null}
+    </div>
   );
 }

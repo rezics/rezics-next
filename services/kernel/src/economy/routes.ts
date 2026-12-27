@@ -11,7 +11,7 @@ import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, type Admission, type JobContext } from '../http/request.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { WALLET_BALANCE_PAGE_LIMIT, type EconomyResult, type EconomyWalletPort } from './contract.ts';
 
 export type EconomyScope = {
@@ -87,7 +87,6 @@ function failures() {
     404: problemSchema('not_found'),
     409: problemSchema('conflict'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
     503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
   };
 }

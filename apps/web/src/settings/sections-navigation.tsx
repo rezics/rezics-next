@@ -5,11 +5,13 @@ import {
   BookOpen,
   CircleUserRound,
   Eye,
+  Library,
   LockKeyhole,
   Monitor,
   Radio,
   Search,
   ShieldCheck,
+  UsersRound,
 } from 'lucide-react';
 import { useId, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ListRow } from '@rezics/ui/list-row';
@@ -21,6 +23,7 @@ import type { DraftKind, SettingsNavigationDrafts } from './reading-navigation';
 
 const destinations = {
   reading: { group: 'preferences', icon: BookOpen },
+  shelf: { group: 'preferences', icon: Library },
   display: { group: 'preferences', icon: Monitor },
   search: { group: 'preferences', icon: Search },
   notifications: { group: 'updates', icon: Bell },
@@ -29,6 +32,7 @@ const destinations = {
   'public-activity': { group: 'visibility', icon: Eye },
   privacy: { group: 'visibility', icon: LockKeyhole },
   account: { group: 'account', icon: ShieldCheck },
+  publishing: { group: 'account', icon: UsersRound },
   verification: { group: 'account', icon: BadgeCheck },
 } as const;
 
@@ -54,19 +58,17 @@ export function settingsSections({
   verification: boolean;
   readingState?: 'closed' | 'preparing' | 'unavailable' | undefined;
 }): SettingsSection[] {
+  const status =
+    readingState === 'closed'
+      ? m.settings_closed_title()
+      : readingState === 'preparing'
+        ? m.settings_preparing_title()
+        : readingState === 'unavailable'
+          ? m.settings_unavailable_title()
+          : undefined;
   return [
-    {
-      id: 'reading',
-      label: m.settings_reading_heading(),
-      status:
-        readingState === 'closed'
-          ? m.settings_closed_title()
-          : readingState === 'preparing'
-            ? m.settings_preparing_title()
-            : readingState === 'unavailable'
-              ? m.settings_unavailable_title()
-              : undefined,
-    },
+    { id: 'reading', label: m.settings_reading_heading(), status },
+    { id: 'shelf', label: m.settings_shelf_heading(), status },
     { id: 'display', label: m.settings_display_heading() },
     { id: 'search', label: m.settings_search_heading() },
     ...(notifications ? [{ id: 'notifications' as const, label: m.settings_notifications_heading() }] : []),
@@ -75,6 +77,7 @@ export function settingsSections({
     { id: 'public-activity', label: m.settings_public_activity_heading() },
     ...(collections || recordDefaults ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }] : []),
     { id: 'account', label: m.settings_account_heading() },
+    { id: 'publishing', label: m.publishing_heading() },
     ...(verification ? [{ id: 'verification' as const, label: m.settings_verification_heading() }] : []),
   ];
 }
@@ -99,7 +102,6 @@ export function selectedSettingsSection(sections: readonly SettingsSection[], ha
 }
 
 function draftSection(kind: DraftKind): SectionId {
-  if (kind === 'shelf') return 'display';
   return kind === 'collection-privacy' || kind === 'record-defaults' ? 'privacy' : kind;
 }
 
@@ -175,7 +177,7 @@ export function SettingsReviewLinks({
           onClick={(event) => onSelect(id, event)}
           className="inline-flex ui-control min-w-0 items-center rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {id === 'display' ? m.settings_shelf_heading() : label}
+          {label}
         </a>
       ))}
     </div>

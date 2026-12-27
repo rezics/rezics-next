@@ -5,7 +5,10 @@ import type { PublicFilterSource } from '../../src/semantic/public-filter-source
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { createDiscoverySearch, createRetainedDiscoverySearch } from '../../src/search/discovery-service.ts';
 import type { DiscoveryKey, DiscoveryReadContext } from '../../src/search/discovery.ts';
-import type { PublicDiscoveryConsumerOperations } from '../../src/search/public-filter-consumer-contract.ts';
+import type {
+  PublicDiscoveryConsumerOperations,
+  PublicFilterQueriedObservation,
+} from '../../src/search/public-filter-consumer-contract.ts';
 import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
 import { admitDiscoveryPage, discoveryHttpPage } from '../../src/search/discovery-http.ts';
 import type { MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
@@ -31,7 +34,12 @@ const cost = {
   frontierWrites: 0,
 };
 
-function fixture(withCandidate = false, bookPit = false, readBooks: SubjectSource['read'] = unused) {
+function fixture(
+  withCandidate = false,
+  bookPit = false,
+  readBooks: SubjectSource['read'] = unused,
+  assetPit?: 'owned' | 'foreign' | 'refused',
+) {
   const calls: string[] = [];
   const finalDispositions: ('close-exhausted' | 'keep-cursor' | undefined)[] = [];
   const readActors: Array<DiscoveryReadContext['actor']> = [];
@@ -46,9 +54,10 @@ function fixture(withCandidate = false, bookPit = false, readBooks: SubjectSourc
   };
   const queried = {
     consumer,
-    snapshot: bookPit
-      ? { kind: 'pit' as const, observation: 'observation', pit: 'book-pit' }
-      : { kind: 'prepared' as const, observation: 'observation', build: 'build', generation: 1n },
+    snapshot:
+      bookPit || assetPit
+        ? { kind: 'pit' as const, observation: 'observation', pit: assetPit ? 'asset-pit' : 'book-pit' }
+        : { kind: 'prepared' as const, observation: 'observation', build: 'build', generation: 1n },
   };
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
@@ -86,7 +95,16 @@ function fixture(withCandidate = false, bookPit = false, readBooks: SubjectSourc
           start: { observation: 'start' },
           result: {
             hits: withCandidate
-              ? [{ key, index: 'unit', sourcePosition: '7', revision: '3', matched: [], sort: [] }]
+              ? [
+                  {
+                    key,
+                    index: 'unit',
+                    sourcePosition: '7',
+                    revision: '3',
+                    matched: [],
+                    sort: [id, key.kind, 'accounts:' + id],
+                  },
+                ]
               : [],
           },
           window: { positions: withCandidate ? [0] : [], examined: withCandidate ? 1 : 0, exhausted: !mayContinue },
@@ -101,10 +119,12 @@ function fixture(withCandidate = false, bookPit = false, readBooks: SubjectSourc
         calls.push('final');
         if (refuseFinal) throw new Error('Changed original cut');
       },
-      ...(bookPit && {
+      ...(assetPit && { ownsAssetPit: (q: PublicFilterQueriedObservation) => assetPit !== 'foreign' && q === queried }),
+      ...((bookPit || assetPit) && {
         async closeExhausted() {
           calls.push('close-exhausted');
           disposed = true;
+          if (assetPit === 'refused') throw new Error('Unconfirmed physical close');
         },
       }),
       async dispose() {
@@ -347,6 +367,47 @@ test('completed public search composes the retained native operation', async () 
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
   expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'dispose', 'close-observation']);
   expect(f.finalDispositions).toEqual([undefined]);
+});
+
+test('an exhausted asset PIT needs both a successful FINAL and the original page use', async () => {
+  const px = 'https://rezics.com/vocab/pixel';
+  const exact = (property: string, value: string, unit = '1') =>
+    ({ statement: { property, range: { type: 'quantity', unit, gte: value, lte: value } } }) as const;
+  const sheet: MixedDiscoveryRequest = {
+    representation: 'discovery-v1',
+    sort: 'name',
+    filter: {
+      and: [
+        { type: { in: ['rezics:CreativeAsset', 'rezics:AssetVersion'] } },
+        { statement: { property: 'rezics:assetKind', in: ['sprite'] } },
+        exact('rezics:pixelWidth', '192', px),
+        exact('rezics:pixelHeight', '96', px),
+        exact('rezics:spriteColumns', '4'),
+        exact('rezics:spriteRows', '2'),
+      ],
+    },
+    limit: 10,
+  };
+  for (const path of ['owned', 'foreign', 'final', 'refused'] as const) {
+    const f = fixture(false, false, unused, path === 'final' ? 'owned' : path);
+    if (path === 'final') f.refuseFinal();
+    const result = createDiscoverySearch(f.config)('anonymous', sheet, f.context);
+    if (path === 'final' || path === 'refused') await expect(result).rejects.toMatchObject({ code: 'index_not_ready' });
+    else expect((await result).next).toBeNull();
+    expect(f.calls.slice(f.calls.indexOf('final'))).toEqual(
+      path === 'foreign' || path === 'final' ? ['final', 'dispose', 'close-observation'] : ['final', 'close-exhausted'],
+    );
+    expect(f.finalDispositions).toEqual([undefined]);
+  }
+});
+
+test('an outgoing cursor retains the asset PIT even if the page offers a combined close', async () => {
+  // Use the unit owner to produce a real signed continuation. The page double supplies the capability.
+  const f = fixture(true, false, unused, 'owned');
+  f.keepContinuation();
+  const page = await createDiscoverySearch(f.config)('anonymous', f.request, f.context);
+  expect(page.next).toBeString();
+  expect(f.calls.slice(f.calls.indexOf('final'))).toEqual(['final', 'dispose']);
 });
 
 test('an exhausted Book releases its page reference while it closes the exact PIT', async () => {
@@ -602,3 +663,38 @@ test('mixed Discovery carries its generation-bound current text checker into cur
   expect(f.calls).toContain('text-check-bound');
   expect(f.calls).not.toContain('text-check-missing');
 });
+
+for (const recent of [true, false])
+  test(
+    recent
+      ? 'recent Home objects pass ordinary owner disclosure and consume only the bounded Discovery window'
+      : 'a Subject-only Home advances past stale non-Subject candidates without sending them to Content',
+    async () => {
+      const f = fixture(true);
+      f.keepContinuation();
+      const read = await createRetainedDiscoverySearch(f.config)(`account:${id}`, f.request, {
+        ...f.context,
+        actor: {
+          kind: 'account',
+          accountId: id,
+          clientId: 'home',
+          authnEpoch: 0,
+          requestedBy: null,
+          scopes: ['subject:search'],
+        },
+        feedWindow: { candidateLimit: 3, ...(recent && { recentObjects: new Set(['accounts:' + id]) }) },
+        ...(!recent && { feedIntroductions: { scope: 'subjects' as const, select: unused } }),
+      });
+      try {
+        const page = await read.search();
+        expect(page.hits).toEqual([]);
+        expect(page.next).toBeTruthy();
+        expect(f.calls.filter((call) => call === 'query')).toHaveLength(3);
+        expect(f.calls).toContain('hydrate');
+        await read.finish();
+      } finally {
+        await read.close();
+      }
+      expect(f.calls.slice(-3)).toEqual(['final', 'dispose', 'close-observation']);
+    },
+  );

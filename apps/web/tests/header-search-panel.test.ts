@@ -53,8 +53,8 @@ test('the localized phone trigger names its visible query or scope and exposes s
       const check = (label: string, keyboardShortcut = true) => {
         const document = renderedDocument(present(state, { locale, keyboardShortcut }));
         const trigger = document.querySelector('button[aria-controls][aria-expanded]')!;
-        expect(trigger.querySelector('span')?.textContent).toBe(label);
-        expect(trigger.getAttribute('aria-label')).toBe(label);
+        expect(trigger.textContent).toBe(label);
+        expect(trigger.hasAttribute('aria-label')).toBe(false);
         expect(trigger.hasAttribute('aria-labelledby')).toBe(false);
         expect(trigger.getAttribute('aria-keyshortcuts')).toBe(keyboardShortcut ? 'Control+k Meta+k' : null);
         if (keyboardShortcut) {
@@ -439,7 +439,6 @@ test('global empty search loads one Realm section and requests only explicit pag
           locale: 'zh-Hans',
           region: { activeCount: 2, open() {} },
           loadRealmDiscovery: load,
-          discovery: { popularRealms: [{ id: 'legacy', name: 'Legacy card', description: '', href: '/invented' }] },
         }),
       ),
     );
@@ -459,8 +458,6 @@ test('global empty search loads one Realm section and requests only explicit pag
     button.textContent?.includes(m.search_filters({}, options)),
   );
   expect(filters?.disabled).toBe(false);
-  expect(visible.querySelector('a[href="/invented"]')).toBeNull();
-  expect(visible.body.textContent).not.toContain('Legacy card');
   for (const hidden of [
     initialHeaderSearchState(),
     reduceHeaderSearchState(expanded, { type: 'escape' }),

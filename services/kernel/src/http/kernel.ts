@@ -2,14 +2,11 @@ import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { zoneImageAccess } from '../zones/adapters/presentation-media.ts';
-import {
-  contentHttpDeclaration,
-  mountContentHttp,
-  prepareContentHttpValidators,
-  type ContentHttpRoutes,
-} from '../content/http.ts';
+import { contentHttpDeclaration, prepareContentHttpValidators, type ContentHttpRoutes } from '../content/http.ts';
 import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
 import { createOperationCatalogue } from '@rezics/operations';
+import { mountedOperations } from './operation-adapter.ts';
+import { declaredActions } from './request.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { type CommunityHttpDeclaration } from '../community/http-declaration.ts';
@@ -19,7 +16,7 @@ import type { ResourceReader } from '../resource/reader.ts';
 import { builtinCollectionId } from '../library/index.ts';
 import { readFollowedAccounts } from '../library/followed-accounts.ts';
 import { createRealmCategoryFollowTargetAdapter } from '../library/domain.ts';
-import type { Elysia } from 'elysia';
+import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
 import { ProblemError } from './problem.ts';
 import { parseExposure } from '../access/gates/declaration.ts';
 import {
@@ -110,13 +107,15 @@ import { createContentShelfTitleSource, type ContentShelfTitleInputs } from '../
 import { composeNativeContentShelfTitleInputs } from '../composition/content.ts';
 import type { ShelfTypeDigest } from '../library/shelf-type-keys.ts';
 import { createShelfMaintenanceOps } from '../library/shelf-maintenance-runtime.ts';
-import { readViewerPersonalActionsPage, type ViewerPersonalActionsReader } from '../library/viewer-personal-actions.ts';
+import {
+  compilePersonalActionBindings,
+  readViewerPersonalActionsPage,
+  type ViewerPersonalActionsReader,
+} from '../library/viewer-personal-actions.ts';
 import { profileRoutes } from '../presentation/http/profiles.ts';
 import type { Access, AccessConfig, AccessRealmRoleReader, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { createWorkClient, type WorkClient } from '../work/client.ts';
-import { bindExecutionContract } from '../command/execution-contract.ts';
-import { workExecutionPort } from '../work/selected-runtime.ts';
+import type { WorkClient } from '../work/client.ts';
 import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
 import type { searchRoutes } from '../search/http/routes.ts';
@@ -126,6 +125,8 @@ import { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { DefinitionImportRoutes, SubjectReadingApplication } from '../semantic/index.ts';
 import { contextRoutes } from '../semantic/http/contexts.ts';
 import { bulkRoutes } from '../semantic/http/bulk.ts';
+import { chapterDiscoveryRoutes } from '../semantic/http/chapter-discovery.ts';
+import { chapterKindRoutes } from '../semantic/http/chapter-kinds.ts';
 import { sourceRecordRoutes } from '../semantic/http/source-records.ts';
 import type { subjectRoutes } from '../semantic/http/subjects.ts';
 import { providerReviewQueueRoutes } from '../semantic/http/provider-review-queue.ts';
@@ -151,7 +152,6 @@ import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
-import { historyExecutionPort } from '../history/application/index.ts';
 import { realmAwareContentAccess } from '../resource/content-access.ts';
 import { prepareKernel } from './kernel-context.ts';
 export { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
@@ -265,6 +265,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   const {
     clock,
     sourceClock,
+    workClient,
     tokens,
     contentRuntime,
     communityAmbient,
@@ -275,17 +276,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   const declared = contentHttpDeclaration();
   const operationCatalogue = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...declared.operations]);
   const communityDeclaration = createCommunityDeclaration(communityAmbient);
-  const bindKernelExecution = (client: WorkClient) =>
-    bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
-  let opened: Promise<WorkClient> | undefined;
-  const workClient = (): Promise<WorkClient> => {
-    if (dependencies.workClient) return Promise.resolve(bindKernelExecution(dependencies.workClient));
-    const url = dependencies.pool.options.connectionString;
-    if (!url) return Promise.reject(new Error('Work client requires the pool connection string'));
-    opened ??= createWorkClient(url, dependencies.pool).then(bindKernelExecution);
-    return opened;
-  };
-  const subjects = host.subjects(prepareJsonBodies);
+  const app = host.subjects(prepareJsonBodies);
   let publication: SubjectPagePublication | undefined;
   let subjectPageFeed: SubjectPageFeed;
   function resolvePublication(): SubjectPagePublication {
@@ -293,7 +284,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     const publicationConfig = {
       pool: dependencies.pool,
       access: resolveAccess({
-        actions: actionCatalogue(subjects),
+        actions: actionCatalogue(app),
         realmRoleReader,
       }),
       clock: sourceClock,
@@ -307,40 +298,49 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     });
     return publication;
   }
-  subjectPageRoutes(subjects, {
+  subjectPageRoutes(app, {
     pool: dependencies.pool,
     feed: () => {
       resolvePublication();
       return subjectPageFeed;
     },
   });
-  sourceRecordRoutes(subjects, {
+  const chapters = {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    tokens,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  };
+  chapterDiscoveryRoutes(app, chapters);
+  chapterKindRoutes(app, chapters);
+  sourceRecordRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  providerReviewQueueRoutes(subjects, {
+  providerReviewQueueRoutes(app, {
     pool: dependencies.pool,
     tokens,
     routeKey: dependencies.routeKey,
     workClient,
-    access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  withdrawnProposalRoutes(subjects as unknown as ReturnType<typeof createApp>, {
+  withdrawnProposalRoutes(app, {
     pool: dependencies.pool,
     tokens,
     routeKey: dependencies.routeKey,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const batched = bulkRoutes(subjects, {
+  bulkRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(batched), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const app = definitionRoutes(batched as unknown as ReturnType<typeof subjectRoutes>, {
+  definitionRoutes(app, {
     tokens,
     catalogue: () =>
       createNativeDefinitionCatalogue({
@@ -379,7 +379,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const commercial = commerceRoutes(app, {
+  commerceRoutes(app, {
     moneyPolicy: dependencies.moneyPolicy ?? readCommerceMoneyPolicy(process.env),
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
@@ -389,7 +389,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ...(dependencies.content?.readConsent === undefined ? {} : { readConsent: dependencies.content.readConsent }),
     ...(dependencies.commerce === undefined ? {} : { commerce: dependencies.commerce }),
   });
-  buyerPaymentMethodRoutes(app as unknown as ReturnType<typeof createApp>, {
+  buyerPaymentMethodRoutes(app, {
     pool: dependencies.pool,
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
@@ -411,14 +411,14 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       ...geoAccess,
       ...geoSubscriptionSources({ ...geoAccess, spatial }),
     });
-  geoRoutes(app as unknown as ReturnType<typeof createApp>, geo && composeGeoReader({ ...geoAccess, ...geo }));
-  placeRoutes(app as unknown as ReturnType<typeof createApp>, gazetteer?.places);
-  geoSubscriptionRoutes(app as unknown as Parameters<typeof geoSubscriptionRoutes>[0], () => {
+  geoRoutes(app, geo && composeGeoReader({ ...geoAccess, ...geo }));
+  placeRoutes(app, gazetteer?.places);
+  geoSubscriptionRoutes(app, () => {
     if (!subscriptions) throw new ProblemError('dependency_unavailable');
     return subscriptions.commands();
   });
   let spatialAnnotations: SpatialAnnotations | undefined;
-  spatialAnnotationRoutes(app as unknown as ReturnType<typeof createApp>, {
+  spatialAnnotationRoutes(app, {
     spatialAnnotations: () => {
       const access = geoAccess.access();
       return (spatialAnnotations ??= createSpatialAnnotations({
@@ -436,59 +436,58 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       }));
     },
   });
-  economyRoutes(app as unknown as ReturnType<typeof createApp>, {
+  economyRoutes(app, {
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
   });
   // Auth derives the inventory scope from the default mount, including before a book is configured.
   const inventory = { pool: dependencies.pool, cursorKeys: tokens, clock, inventory: dependencies.economyInventory };
-  inventoryBalanceRoutes(app as unknown as ReturnType<typeof createApp>, inventory);
+  inventoryBalanceRoutes(app, inventory);
   if (dependencies.economyInventory?.itemHomeId || dependencies.describeEconomyInventory)
-    inventoryItemRoutes(app as unknown as ReturnType<typeof createApp>, inventory);
-  economySpotRoutes(app as unknown as ReturnType<typeof createApp>, {
+    inventoryItemRoutes(app, inventory);
+  economySpotRoutes(app, {
     pool: dependencies.pool,
     cursorKeys: tokens,
     clock,
     ...(dependencies.economySpot === undefined ? {} : { spot: dependencies.economySpot }),
   });
-  economyMarketRoutes(app as unknown as ReturnType<typeof createApp>, {
+  economyMarketRoutes(app, {
     pool: dependencies.pool,
     cursorKeys: tokens,
     clock,
     ...(dependencies.economyMarket === undefined ? {} : { market: dependencies.economyMarket }),
   });
   if (dependencies.economyAuction !== undefined || dependencies.describeEconomyAuction)
-    economyAuctionRoutes(app as unknown as ReturnType<typeof createApp>, {
+    economyAuctionRoutes(app, {
       pool: dependencies.pool,
       cursorKeys: tokens,
       clock,
       ...(dependencies.economyAuction === undefined ? {} : { auction: dependencies.economyAuction }),
     });
-  if (dependencies.economyMarketRepair !== undefined)
-    economyMarketRepairRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.economyMarketRepair);
+  if (dependencies.economyMarketRepair !== undefined) economyMarketRepairRoutes(app, dependencies.economyMarketRepair);
   if (dependencies.assetWorkspace !== undefined || dependencies.describeAssetWorkspace)
-    workspaceRoutes(app as unknown as ReturnType<typeof createApp>, {
+    workspaceRoutes(app, {
       pool: dependencies.pool,
       ...(dependencies.assetWorkspace ? { workspace: dependencies.assetWorkspace } : {}),
     });
   if (dependencies.assetShop !== undefined || dependencies.describeAssetShop)
-    assetShopRoutes(app as unknown as ReturnType<typeof createApp>, {
+    assetShopRoutes(app, {
       pool: dependencies.pool,
       ...(dependencies.assetShop ? { shop: dependencies.assetShop } : {}),
     });
   if (dependencies.economyTestFunding !== undefined)
-    economyTestFundingRoutes(app as unknown as ReturnType<typeof createApp>, {
+    economyTestFundingRoutes(app, {
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
-  messagingRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.pool, tokens);
-  messagingDeliveryRoutes(app as unknown as ReturnType<typeof createApp>, {
+  messagingRoutes(app, dependencies.pool, tokens);
+  messagingDeliveryRoutes(app, {
     pool: dependencies.pool,
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   let achievementProfilePublication: ReturnType<typeof createNativeAchievementProfilePublicationReader> | undefined;
-  achievementRoutes(app as unknown as ReturnType<typeof createApp>, {
+  achievementRoutes(app, {
     pool: dependencies.pool,
     ...(dependencies.achievementNode === undefined ? {} : { node: dependencies.achievementNode }),
     readProfilePublication(locator, context) {
@@ -512,32 +511,30 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   });
   if (dependencies.economyPrediction !== undefined)
-    economyPredictionRoutes(app as unknown as ReturnType<typeof createApp>, {
+    economyPredictionRoutes(app, {
       pool: dependencies.pool,
       prediction: dependencies.economyPrediction,
     });
-  checkInRoutes(app as unknown as ReturnType<typeof createApp>, {
+  checkInRoutes(app, {
     pool: dependencies.pool,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  contributionProgressRoutes(app as unknown as ReturnType<typeof createApp>, {
+  contributionProgressRoutes(app, {
     pool: dependencies.pool,
     trialView: dependencies.contributionTrialView ?? (() => null),
   });
-  let progress: ReturnType<typeof progressRoutes>;
-  progress = progressRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
+  progressRoutes(app, {
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
     clock,
     operations: operationCatalogue,
-    access: () => resolveAccess({ actions: actionCatalogue(progress), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  let yearlyGoals: ReturnType<typeof yearlyCompletionGoalRoutes>;
-  yearlyGoals = yearlyCompletionGoalRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
+  yearlyCompletionGoalRoutes(app, {
     pool: dependencies.pool,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(yearlyGoals), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   let journalCommands: ReturnType<typeof createSessionCommands> | undefined;
   const deferredJournalCommands = new Proxy({} as ReturnType<typeof createSessionCommands>, {
@@ -546,30 +543,30 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         pool: dependencies.pool,
         tokens,
         clock,
-        access: resolveAccess({ actions: actionCatalogue(progress), realmRoleReader }),
+        access: resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
       }));
       const value = Reflect.get(commands, property, commands);
       return typeof value === 'function' ? value.bind(commands) : value;
     },
   });
-  const readingInsights = readingInsightsRoutes(progress as unknown as ReturnType<typeof definitionRoutes>, {
+  readingInsightsRoutes(app, {
     pool: dependencies.pool,
   });
-  const diary = diaryRoutes(readingInsights as unknown as ReturnType<typeof definitionRoutes>, {
+  diaryRoutes(app, {
     tokens,
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,
-    access: () => resolveAccess({ actions: actionCatalogue(diary), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const continued = continueRoutes(diary as unknown as ReturnType<typeof definitionRoutes>, {
+  continueRoutes(app, {
     tokens,
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,
     operations: operationCatalogue,
     ...(dependencies.search ? { search: dependencies.search } : {}),
-    access: () => resolveAccess({ actions: actionCatalogue(continued), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   let viewerResources: Map<string, ViewerActionResource> | undefined;
   let viewerBindings: ViewerActionBindings | undefined;
@@ -584,16 +581,17 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       clock,
     };
   };
+  const personalRuntime = () => ({ ...viewerActionRuntime(), bindings: personalBindings });
   const viewerPersonalActions: ViewerPersonalActionsReader = (actor, rows, questionId, deadline, bookCompletion) =>
     readViewerPersonalActionsPage(
-      { pool: dependencies.pool, viewerActionRuntime },
+      { pool: dependencies.pool, viewerActionRuntime: personalRuntime, coLocatedHomes: true },
       actor,
       rows,
       questionId,
       deadline,
       bookCompletion,
     );
-  const feed = feedRoutes(continued as unknown as ReturnType<typeof definitionRoutes>, {
+  feedRoutes(app, {
     tokens,
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -604,35 +602,34 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ...(dependencies.search ? { search: dependencies.search } : {}),
     ...(dependencies.feedDiscovery ? { feedDiscovery: dependencies.feedDiscovery } : {}),
     ...(dependencies.discovery ? { discovery: dependencies.discovery } : {}),
-    access: () => resolveAccess({ actions: actionCatalogue(feed), realmRoleReader }),
-    contentAccess: () => realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(feed), realmRoleReader })),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+    contentAccess: () => realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(app), realmRoleReader })),
     viewerPersonalActions,
     viewerActionRuntime,
   });
-  const contextual = contextRoutes(feed as unknown as ReturnType<typeof definitionRoutes>, {
+  contextRoutes(app, {
     tokens,
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     clock,
     access: () =>
       resolveAccess({
-        actions: actionCatalogue(contextual),
+        actions: actionCatalogue(app),
         realmRoleReader,
       }),
   });
-  const searched = host.search(contextual);
+  host.search(app);
   const anonymousVerifier = dependencies.reports?.anonymousVerifier ?? dependencies.content?.anonymousVerifier;
   const cursorNow = dependencies.content?.cursorNow ?? (() => clock().getTime());
   const contentAmbient = contentRuntime.ambient;
   let contentAccess: Access | undefined;
   let realmParticipation: RealmParticipationCheck | undefined;
-  let content: ReturnType<typeof mountContentHttp>['content'];
   const checkRealmParticipation: RealmParticipationCheck = (client, input, time) => {
     realmParticipation ??= communityDeclaration.createParticipation({
       pool: dependencies.pool,
       clock,
       access: resolveAccess({
-        actions: actionCatalogue(content),
+        actions: actionCatalogue(app),
         realmRoleReader,
       }),
     });
@@ -648,7 +645,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   const zoneTarget = createResourceZoneTarget(resourceDependencies);
-  const readResources: ResourceReader = createNativeResourceReader(resourceDependencies, zoneTarget, () => contentDependencies);
+  const readResources: ResourceReader = createNativeResourceReader(
+    resourceDependencies,
+    zoneTarget,
+    () => contentDependencies,
+  );
   const contentDependencies = {
     readFollowedAccounts,
     readResources,
@@ -656,10 +657,10 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ...createModerationDirectoryReaders({
       pool: dependencies.pool,
       clock,
-      access: () => resolveAccess({ actions: actionCatalogue(content), realmRoleReader }),
+      access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     }),
     get editionPublisherAccess() {
-      return resolveAccess({ actions: actionCatalogue(content), realmRoleReader });
+      return resolveAccess({ actions: actionCatalogue(app), realmRoleReader });
     },
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -690,84 +691,77 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     realmParticipation: checkRealmParticipation,
     get access() {
       if (!contentAccess)
-        contentAccess = realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(content), realmRoleReader }));
+        contentAccess = realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(app), realmRoleReader }));
       return contentAccess;
     },
   };
   host.bindReading(() => contentDependencies.access);
-  let hostedReading: ReturnType<typeof hostedReadingRoutes>;
-  hostedReading = hostedReadingRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
+  hostedReadingRoutes(app, {
     pool: dependencies.pool,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(hostedReading), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const mounted = declared.mount(
-    searched as unknown as Parameters<typeof mountContentHttp>[0],
-    app as unknown as Parameters<typeof mountContentHttp>[1],
-    {
-      content: contentDependencies,
-      notice: {
-        pool: dependencies.pool,
-        tokens,
-        routeKey: dependencies.routeKey,
-        get access() {
-          return contentDependencies.access;
-        },
-        clock,
-        ...(subscriptions ? { geoNoticeDisclosure: subscriptions.disclose } : {}),
+  declared.mount(app, {
+    content: contentDependencies,
+    notice: {
+      pool: dependencies.pool,
+      tokens,
+      routeKey: dependencies.routeKey,
+      get access() {
+        return contentDependencies.access;
       },
-      media: {
-        pool: dependencies.pool,
-        tokens,
-        clock,
-        deadlineNow: communityAmbient.deadlineNow,
-        routeKey: dependencies.routeKey,
-        realmParticipation: checkRealmParticipation,
-        zoneImages: zoneImageAccess,
-        get access() {
-          return resolveAccess({
-            actions: actionCatalogue(granted),
-            realmRoleReader,
-          });
-        },
+      clock,
+      ...(subscriptions ? { geoNoticeDisclosure: subscriptions.disclose } : {}),
+    },
+    media: {
+      pool: dependencies.pool,
+      tokens,
+      clock,
+      deadlineNow: communityAmbient.deadlineNow,
+      routeKey: dependencies.routeKey,
+      realmParticipation: checkRealmParticipation,
+      zoneImages: zoneImageAccess,
+      get access() {
+        return resolveAccess({
+          actions: actionCatalogue(app),
+          realmRoleReader,
+        });
       },
     },
-  );
-  content = mounted.content;
-  const media = mounted.media;
-  const granted = accessRoutes(media as unknown as ReturnType<typeof definitionRoutes>, {
+  });
+  accessRoutes(app, {
     pool: dependencies.pool,
     clock,
     tokens,
-    access: () => resolveAccess({ actions: actionCatalogue(granted), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     realmRoleReader,
     grantResources: () => {
       if (!viewerResources) throw new ProblemError('dependency_unavailable');
       return viewerResources;
     },
   });
-  const exposed = exposureRoutes(granted as unknown as ReturnType<typeof definitionRoutes>, {
+  exposureRoutes(app, {
     pool: dependencies.pool,
     clock,
     cursorKeys: tokens,
-    access: () => resolveAccess({ actions: actionCatalogue(exposed), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const community = communityHttp.routes(exposed as unknown as ReturnType<typeof definitionRoutes>, {
+  communityHttp.routes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(community), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     tokens,
     workClient,
   });
-  profileContributionSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
+  profileContributionSearchRoutes(app, {
     pool: dependencies.pool,
     tokens,
     clock,
     contentAccess: () => contentDependencies.access,
   });
-  recentSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
+  recentSearchRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     tokens,
@@ -781,20 +775,20 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       createContentShelfTitleSource(
         composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, host.composedAccess),
       ));
-  const personal = personalLibraryRoutes(community as unknown as ReturnType<typeof definitionRoutes>, {
+  personalLibraryRoutes(app, {
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
     ...(dependencies.loanHttpWork === undefined ? {} : { loanHttpWork: dependencies.loanHttpWork }),
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     followTargets: [
       createRealmCategoryFollowTargetAdapter(async (actor, id, deadline) => {
         const category = await readRealmCategoryById(dependencies.pool, id, deadline);
         if (!category) return null;
         const realm = await readRealm(
-          { pool: dependencies.pool, access: resolveAccess({ actions: actionCatalogue(community), realmRoleReader }) },
+          { pool: dependencies.pool, access: resolveAccess({ actions: actionCatalogue(app), realmRoleReader }) },
           actor,
           category.realmId,
           { deadline },
@@ -829,7 +823,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
     ...(shelfTitleSource === undefined ? {} : { titleSource: shelfTitleSource }),
     shelves: () => {
-      const access = resolveAccess({ actions: actionCatalogue(personal), realmRoleReader });
+      const access = resolveAccess({ actions: actionCatalogue(app), realmRoleReader });
       return createDefaultShelfReads({
         pool: dependencies.pool,
         tokens,
@@ -848,80 +842,80 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       });
     },
   });
-  libraryExportRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+  libraryExportRoutes(app, {
     readResources,
     pool: dependencies.pool,
     tokens,
     clock,
     workClient,
-    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  libraryArchiveMergeRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+  libraryArchiveMergeRoutes(app, {
     pool: dependencies.pool,
     tokens,
     clock,
     workClient,
     ...(journalCommands === undefined ? {} : { journalCommands }),
-    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  passageNotebookRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+  passageNotebookRoutes(app, {
     pool: dependencies.pool,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  copyArchiveRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+  copyArchiveRoutes(app, {
     pool: dependencies.pool,
     tokens,
     routeKey: dependencies.routeKey,
     clock,
     workClient,
-    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  libraryArchiveCollectionRecoveryRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+  libraryArchiveCollectionRecoveryRoutes(app, {
     readResources,
     pool: dependencies.pool,
     tokens,
     routeKey: dependencies.routeKey,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const bangumi = bangumiImportRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+  bangumiImportRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(bangumi), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const mal = malImportRoutes(bangumi as unknown as ReturnType<typeof definitionRoutes>, {
+  malImportRoutes(app, {
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
     clock,
     journal: deferredJournalCommands,
-    access: () => resolveAccess({ actions: actionCatalogue(mal), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const aniList = aniListImportRoutes(mal as unknown as ReturnType<typeof definitionRoutes>, {
+  aniListImportRoutes(app, {
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(aniList), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const vndbImports = vndbImportRoutes(aniList as unknown as ReturnType<typeof definitionRoutes>, {
+  vndbImportRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(vndbImports), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
   });
-  const goodreadsImports = goodreadsImportRoutes(vndbImports as unknown as ReturnType<typeof definitionRoutes>, {
+  goodreadsImportRoutes(app, {
     pool: dependencies.pool,
     tokens,
     clock,
     now: () => clock().getTime(),
-    access: () => resolveAccess({ actions: actionCatalogue(goodreadsImports), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     normalizeIsbn: goodreadsRowIsbn,
     match: (access) =>
       createGoodreadsCatalogueReader({
@@ -933,15 +927,15 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
   });
-  const labels = personalLabelRoutes(goodreadsImports as unknown as ReturnType<typeof definitionRoutes>, {
+  personalLabelRoutes(app, {
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(labels), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   // Collection FULL facts use this server route key and the admitted route job deadline.
-  const collections = collectionRoutes(labels as unknown as ReturnType<typeof definitionRoutes>, {
+  collectionRoutes(app, {
     readFavorites: (actor, options, deadline) => listFavorites(contentDependencies, actor, options, deadline),
     readResources,
     pool: dependencies.pool,
@@ -953,29 +947,28 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ...(dependencies.search ? { search: dependencies.search } : {}),
     access: () =>
       resolveAccess({
-        actions: actionCatalogue(collections),
+        actions: actionCatalogue(app),
         realmRoleReader,
       }),
   });
-  const pins = pinRoutes(collections as unknown as ReturnType<typeof definitionRoutes>, {
+  pinRoutes(app, {
     pool: dependencies.pool,
     tokens,
     clock,
-    access: () => resolveAccess({ actions: actionCatalogue(pins), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   const rating = createRatingModule({
     pool: dependencies.pool,
     capabilities: dependencies.rating ?? createNativeRatingCapabilities({ clock }),
   });
-  let sourceStatistics: RatingHttpApp;
-  sourceStatistics = rating.mount(pins as unknown as Parameters<typeof rating.mount>[0], {
+  rating.mount(app, {
     routeKey: dependencies.routeKey,
     tokens,
     clock,
     deadlineNow: communityAmbient.deadlineNow,
-    access: () => resolveAccess({ actions: actionCatalogue(sourceStatistics), realmRoleReader }),
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const zones = zoneRoutes(sourceStatistics, {
+  const zones = zoneRoutes(app, {
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
     ...(dependencies.search ? { search: dependencies.search } : {}),
@@ -985,7 +978,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   const mountedViewerResources = host.viewerResources(declared.permissions);
   viewerResources = mountedViewerResources;
-  launcherDistributionRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  launcherDistributionRoutes(app, {
     pool: dependencies.pool,
     clock,
     tokens,
@@ -1011,8 +1004,8 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       if (ids.some((id) => !read.summaries.get(id))) throw new ProblemError('not_found');
     },
   };
-  atlasRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
-  pathRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  atlasRoutes(app, publicationReaders);
+  pathRoutes(app, {
     pool: dependencies.pool,
     clock,
     tokens,
@@ -1022,8 +1015,8 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       return resourceDependencies.access;
     },
   });
-  templateRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
-  privateFileRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  templateRoutes(app, publicationReaders);
+  privateFileRoutes(app, {
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,
@@ -1034,9 +1027,9 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
   };
-  applicationDataRoutes(zones as unknown as ReturnType<typeof createApp>, applicationData);
-  atlasExplorationRoutes(zones as unknown as ReturnType<typeof createApp>, applicationData);
-  footprintRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  applicationDataRoutes(app, applicationData);
+  atlasExplorationRoutes(app, applicationData);
+  footprintRoutes(app, {
     pool: dependencies.pool,
     clock,
     tokens,
@@ -1054,8 +1047,8 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         ids,
       ),
   });
-  for (const module of dependencies.modules ?? []) module(zones as unknown as ReturnType<typeof createApp>);
-  viewerActionsRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  for (const module of dependencies.modules ?? []) module(app);
+  viewerActionsRoutes(app, {
     pool: dependencies.pool,
     clock,
     resources: mountedViewerResources,
@@ -1069,35 +1062,17 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   // All mounts are complete: share one view across native catalogue validation.
   const routes = zones.routes;
   declareKernelWriteRates(zones, routes);
-  const actions = actionCatalogue({ routes }, new Map([...communityHttp.actions, ...declared.actions]));
+  const operations = mountedOperations(zones, routes, operationCatalogue);
+  const actions = declaredActions(operations, new Map([...communityHttp.actions, ...declared.actions]));
   viewerBindings = compileViewerActionBindings(routes, actions);
+  const personalBindings = compilePersonalActionBindings(viewerBindings, operations);
   viewerGuestSecurity = compileGuestSecurity(routes);
-  const parameterNames = new Map<string, { name: string; method: string; path: string }>();
   for (const route of routes) {
-    const segments = route.path.split('/');
-    for (const [position, segment] of segments.entries()) {
-      if (segment.startsWith(':')) {
-        const name = segment.slice(1);
-        const key = JSON.stringify(
-          segments.slice(0, position).map((prefixSegment) => (prefixSegment.startsWith(':') ? ':' : prefixSegment)),
-        );
-        const first = parameterNames.get(key);
-        if (first && first.name !== name) {
-          throw new Error(
-            `${first.method.toUpperCase()} ${first.path} and ${route.method.toUpperCase()} ${route.path}: inconsistent path parameter name at position ${position}`,
-          );
-        }
-        if (!first)
-          parameterNames.set(key, {
-            name,
-            method: route.method,
-            path: route.path,
-          });
-      }
-    }
     if (route.hooks.detail?.hide === true) continue;
     try {
       parseExposure(route.hooks.detail);
+      const required = operations.get(route.hooks.detail?.operationId ?? '')?.requiredExposures;
+      for (const exposure of required ?? []) parseExposure({ 'x-exposure': exposure });
     } catch (cause) {
       throw new Error(`${route.method.toUpperCase()} ${route.path}: invalid x-exposure declaration`, { cause });
     }
@@ -1121,16 +1096,10 @@ export function createKernel(dependencies: KernelDependencies): Kernel {
   return kernel;
 }
 
-// The module inherits definition routes. Keep their existing schemas only once: intersecting
-// another copy expands their response unions beyond the compiler's representable type size.
-// `platform` is only Zone hold/releaseHold/purge; exposure stays on exposureRoutes.
-type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
-  '~Routes': {
-    v1: Pick<ReturnType<typeof zoneRoutes>['~Routes']['v1'], 'zones' | 'platform'>;
-  };
-};
-
-type KernelComposition = ZoneComposition &
+// Every domain mounts on the same request context. Compose its wire routes once.
+type KernelComposition = ReturnType<typeof zoneRoutes> &
+  ReturnType<typeof subjectRoutes> &
+  ReturnType<typeof definitionRoutes> &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof atlasRoutes> &
   ReturnType<typeof pathRoutes> &
@@ -1163,6 +1132,8 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof exposureRoutes> &
   ReturnType<typeof subjectPageRoutes> &
   ReturnType<typeof bulkRoutes> &
+  ReturnType<typeof chapterDiscoveryRoutes> &
+  ReturnType<typeof chapterKindRoutes> &
   ReturnType<typeof sourceRecordRoutes> &
   ReturnType<typeof profileRoutes> &
   ReturnType<typeof accessRoutes> &
@@ -1202,24 +1173,12 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof withdrawnProposalRoutes>;
 export type Kernel = KernelComposition;
 
-// Every route module inherits the same definition routes. Reuse their method types
-// once: intersecting all inherited response unions can exceed TypeScript's union limit.
-type ClientRoutes<Routes, Base> = {
-  [Key in keyof Routes]: Key extends keyof Base
-    ? Base[Key] extends { body: unknown; response: unknown }
-      ? Base[Key]
-      : ClientRoutes<Routes[Key], Base[Key]>
-    : Routes[Key];
-};
-
-/** createKernel guarantees one parameter name for each route position. */
+/* Eden consumes only the public route tree. Keep native decorations and request state on Kernel. */
 export type ClientKernel = Elysia<
   KernelComposition['~Prefix'],
   'local',
-  KernelComposition['~Singleton'],
-  KernelComposition['~Definitions'],
-  KernelComposition['~Metadata'],
-  ClientRoutes<KernelComposition['~Routes'], ReturnType<typeof definitionRoutes>['~Routes']> & DefinitionImportRoutes,
-  KernelComposition['~Ephemeral'],
-  KernelComposition['~Volatile']
+  DefaultSingleton,
+  { typebox: {}; error: [] },
+  DefaultMetadata,
+  KernelComposition['~Routes'] & DefinitionImportRoutes
 >;

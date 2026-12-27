@@ -4,7 +4,7 @@ import { Pool } from 'pg';
 import { createApp } from '../../src/http/app.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
 import { ProblemError } from '../../src/http/problem.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { MountedRouteCatalogue, mountedRouteCatalogue, type MountedRoute } from '../../src/http/request.ts';
 import { createWriteRateStage } from '../../src/access/write-rate-stage.ts';
 import type { WriteRateFamily, WriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -88,11 +88,15 @@ for (const action of ['media:read_reservation', 'moderation:read_reports']) {
   });
 }
 
-test('validated read and list families include bounded suffixes and exact custom POST methods', async () => {
+test('custom reads declare their semantics independently of the action', async () => {
   const { app, spend } = fixture();
-  const actions = ['probe:read', 'probe:list', 'probe:read_one_more', 'probe:list_reports'];
+  const actions = ['probe:read', 'probe:manage'];
   for (const [index, action] of actions.entries()) {
-    app.post(customMethod(`/probes/${index}/:id`, 'inspect'), { detail: detail(action) }, () => action);
+    app.post(
+      customMethod(`/probes/${index}/:id`, 'inspect'),
+      { detail: { ...detail(action), 'x-read-only': true } },
+      () => action,
+    );
   }
   for (const [index, action] of actions.entries()) {
     const response = await app.handle(send(`/probes/${index}/one:inspect`, 'POST', {}));
@@ -107,6 +111,8 @@ test('missing, malformed and unknown mutation metadata fail closed despite spoof
   let effects = 0;
   const invalid = [
     'probe:mutate',
+    'probe:read',
+    'probe:list',
     'probe:readwrite',
     'probe:reader',
     'probe:readdress',

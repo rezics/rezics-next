@@ -5,7 +5,12 @@ import {
   type PathNamespace,
   type PathTarget,
 } from '@rezics/operations/paths';
-import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { jsonArrayParameter } from '../database/json.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
@@ -183,9 +188,8 @@ export async function writePath(
       clock: config.clock,
       deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: operation,
         key,
         digest: requestDigest(operation, actor, input),

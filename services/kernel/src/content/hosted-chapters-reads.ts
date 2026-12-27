@@ -5,9 +5,10 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
+import { readManuscriptEstimate } from './hosted-manuscript-estimate.ts';
 import { prepareManuscriptOpening, readManuscriptChapterSources } from './manuscript-disclosure.ts';
 import { validateHostedTarget } from './hosted-target.ts';
-import { RevisionPreconditionError } from './commands.ts';
+import { RevisionPreconditionError } from './command-errors.ts';
 import {
   discloseHostedTargetMetadata,
   hostedTargetKey,
@@ -23,9 +24,11 @@ import {
   type HostedPostConsents,
 } from './hosted-book-revision-disclosure.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
-import { hostedCatalogue } from './hosted-chapters-store.ts';
-import { readHostedDraftPointSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
-import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
+import { hostedCatalogue, type HostedCatalogueRow } from './hosted-chapters-store.ts';
+import { prepareHostedDirectPublication } from './hosted-direct-publication.ts';
+import { InvalidGamebookError } from './hosted-gamebook.ts';
+import { readHostedRevisionSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
+import type { HostedPublicationPointReads } from './hosted-publication-point.ts';
 import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
@@ -43,6 +46,7 @@ import {
   InvalidHostedCursorError,
   type HostedChapterTarget,
   type HostedDependencies,
+  type HostedPublishInput,
   type HostedReadSelection,
   type HostedChildrenInput,
   type HostedNavigationInput,
@@ -60,7 +64,7 @@ function identity(catalogueId: string, revisionId?: string): number {
   return route;
 }
 
-type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1' }>;
+type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1'; includeEstimates?: '1' }>;
 
 export function selectHostedCatalogue(
   deps: HostedDependencies,
@@ -72,11 +76,15 @@ export function selectHostedCatalogue(
   return prepareCatalogue(deps, catalogueId, selection, context, requireRevise ? 'revise' : 'read');
 }
 
+// A new reading selection can depend on a Subject from one published
+// opening. Keep that observation through the retained final Access check.
+type ResolutionContext = ReadContext & Readonly<{ expectedOpeningRevisionId?: string }>;
+
 async function prepareCatalogue(
   deps: HostedDependencies,
   catalogueId: string,
   selection: HostedReadSelection,
-  context: ReadContext,
+  context: ResolutionContext,
   purpose: 'read' | 'revise' | 'description' | { occurrenceId: string },
   requireCurrentPublication = false,
 ) {
@@ -105,32 +113,36 @@ async function prepareCatalogue(
       kind: revision.revisionKind,
       sourceRevisionId: revision.sourceRevisionId,
     };
+    const gamebookEntryId = revision.gamebookEntryId;
     // A published Post is already disclosed. Select its immutable release and exact point together.
     // Drafts and non-public Posts still require the separate authority round before a placement probe.
-    if (!published || view.kind !== 'publication' || typeof purpose === 'string') return { view };
+    if (!published || view.kind !== 'publication' || typeof purpose === 'string') return { view, gamebookEntryId };
     if (routeOf(purpose.occurrenceId) !== route) throw new InvalidHostedStructureError('Invalid occurrence');
     const { generationId, generationKind, sequence } = revision.snapshot;
     const versioned = await snapshotForDescriptor(client, catalogueId, generationId, generationKind, sequence);
     const point = await readVersionedHostedPlacement(client, versioned, purpose.occurrenceId);
     if (!point) throw new ContentNotFoundError();
-    return { view, point };
+    return { view, point, gamebookEntryId };
   });
   if (selected.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
   const { view, point } = selected.value;
   const privateRead = purpose === 'revise' || view.kind === 'structure';
   const opening = post ?? (await prepareManuscriptOpening(deps, catalogueId, context, privateRead));
   if (!post && opening.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
-  const revise =
-    post && privateRead
-      ? await accessCheck(
-          deps.access,
-          context.actor,
-          'post:revise',
-          { route, id: catalogueId },
-          { pool: deps.pool, deadline: context.deadline },
-        )
-      : null;
-  const finish = async (verify?: (client: AccessClient) => Promise<void>) => {
+  if (context.expectedOpeningRevisionId !== undefined && context.expectedOpeningRevisionId !== opening.value.revisionId)
+    throw new ContentNotFoundError();
+  const finish = async (verify?: (client: AccessClient, row: HostedCatalogueRow) => Promise<void>) => {
+    // Recheck the same Post opening with current revision permission after any chapter work.
+    const revise =
+      post && privateRead
+        ? await accessCheck(
+            deps.access,
+            context.actor,
+            'post:revise',
+            { route, id: catalogueId },
+            { pool: deps.pool, deadline: context.deadline },
+          )
+        : null;
     let publicationChanged = false;
     const result = await opening.current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();
@@ -140,7 +152,7 @@ async function prepareCatalogue(
         if (!row.publication_id) throw new ContentNotFoundError();
         publicationChanged = true;
       }
-      await verify?.(client);
+      await verify?.(client, row);
     });
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     // Report a changed public head only after the retained opening still admits this viewer.
@@ -197,7 +209,9 @@ async function prepareCatalogue(
   if (!point && !description) await finish();
   return {
     route,
+    original: catalogue.thread_id === null,
     epoch: initial.anchor.epoch,
+    gamebookEntryId: selected.value.gamebookEntryId,
     view,
     finish,
     consents,
@@ -207,12 +221,39 @@ async function prepareCatalogue(
   };
 }
 
+/** Return diagnostics only while the writer can still open this exact draft.
+ * Successful review does not mint a publication grant or reserve the heads. */
+export async function reviewHostedGamebook(
+  deps: HostedDependencies,
+  catalogueId: string,
+  input: HostedPublishInput & { gamebookEntryId: string },
+  context: ReadContext,
+) {
+  const { expectedRevisionId, expectedPublicationId } = input;
+  const selection = await selectHostedCatalogue(deps, catalogueId, { kind: 'structure' }, context, true);
+  if (selection.view.revisionId !== expectedRevisionId) throw new RevisionPreconditionError();
+  let issue: InvalidGamebookError | undefined;
+  try {
+    await prepareHostedDirectPublication(deps, catalogueId, input, context);
+  } catch (error) {
+    if (!(error instanceof InvalidGamebookError)) throw error;
+    issue = error;
+  }
+  let stale = false;
+  const { anchor } = await selection.finish(async (_client, row) => {
+    stale = row.head_revision_id !== expectedRevisionId || row.publication_id !== expectedPublicationId;
+  });
+  if (stale) throw new RevisionPreconditionError();
+  if (issue) throw issue;
+  return { anchor, value: { catalogueId, revisionId: expectedRevisionId } };
+}
+
 async function selectResolutionPoint(
   deps: HostedDependencies,
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection,
-  context: ReadContext,
+  context: ResolutionContext,
 ) {
   const selected = await prepareCatalogue(deps, catalogueId, selection, context, { occurrenceId });
   const found =
@@ -268,10 +309,19 @@ export async function readHostedCatalogue(
     routeOf(releaseAuthor) !== null &&
     selection.includeTitle === '1' &&
     selected.view.kind === 'publication';
+  const estimatesRequested =
+    selection.includeEstimates === '1' &&
+    selected.original &&
+    selection.revisionId === undefined &&
+    selected.view.kind === 'publication';
+  let estimates: Awaited<ReturnType<typeof readManuscriptEstimate>>;
   let releasedAt: string | undefined;
   const final = await selected.finish(
-    stampRequested
+    stampRequested || estimatesRequested
       ? async (client) => {
+          if (estimatesRequested)
+            estimates = await readManuscriptEstimate(client, catalogueId, selected.view.revisionId);
+          if (!stampRequested) return;
           const stamp = await client.query<{ released_at: string }>(
             `SELECT to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS released_at
              FROM content.hosted_catalogue c
@@ -299,7 +349,12 @@ export async function readHostedCatalogue(
       : null;
   const currentReleaseAt = title !== null && final.opening.authorId === releaseAuthor ? releasedAt : undefined;
   return {
-    value: { ...selected.view, ...(title === null ? {} : { title }) },
+    value: {
+      ...selected.view,
+      ...(title === null ? {} : { title }),
+      ...(selected.gamebookEntryId ? { gamebookEntryId: selected.gamebookEntryId } : {}),
+      ...(estimates === undefined ? {} : { estimates }),
+    },
     anchors: [final.anchor],
     ...(title !== null && !('documentKind' in final.opening) ? { openingRevisionId: final.opening.revisionId } : {}),
     ...(currentReleaseAt ? { currentReleaseAt } : {}),
@@ -315,7 +370,7 @@ async function placementAt(
 ) {
   if (routeOf(occurrenceId) !== routeOf(catalogueId)) throw new InvalidHostedStructureError('Invalid occurrence');
   return snapshot(deps, catalogueId, context, async (client) => {
-    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, revisionId);
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, revisionId);
     if (!versioned) throw new ContentNotFoundError();
     return readVersionedHostedPlacement(client, versioned, occurrenceId);
   });
@@ -340,7 +395,7 @@ export async function readHostedPublicationPartPath(
   };
   checkRoute(firstPartId);
   const found = await snapshot(deps, catalogueId, context, async (client) => {
-    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, selected.view.revisionId);
     if (!versioned) throw new ContentNotFoundError();
     return collectHostedPartPath(firstPartId, (id) => {
       checkRoute(id);
@@ -367,21 +422,19 @@ export async function readHostedOccurrenceSelection(
 }
 
 /** Snapshot-bound readers for one publication point command. Each lookup names
- * only its expected immutable version and requested occurrence; compatibility
- * manifests are deliberately not expanded into an ordered candidate here. */
+ * only its expected immutable version and requested occurrence. */
 export function hostedPublicationPointSelectionReads(
   deps: HostedDependencies,
   catalogueId: string,
   context: ReadContext,
-): HostedPointSelectionReads {
-  const snapshots = new Map<string, Promise<HostedVersionSnapshot>>();
+): HostedPublicationPointReads {
+  const snapshots = new Map<string, Promise<HostedVersionSnapshot & { gamebookEntryId: string | null }>>();
   const version = (revisionId: string, kind: 'structure' | 'publication') => {
     const key = `${kind}:${revisionId}`;
     let found = snapshots.get(key);
     if (!found) {
       found = snapshot(deps, catalogueId, context, async (client) => {
         const resolved = await resolveHostedVersionRevision(client, catalogueId, revisionId);
-        if (resolved.kind === 'compatibility') throw new RevisionPreconditionError();
         if (resolved.kind === 'missing' || resolved.revisionKind !== kind) throw new ContentNotFoundError();
         const selected = await readHostedVersionSnapshot(
           client,
@@ -390,7 +443,7 @@ export function hostedPublicationPointSelectionReads(
           resolved.snapshot.sequence,
         );
         if (!selected) throw new ContentNotFoundError();
-        return selected;
+        return { ...selected, gamebookEntryId: resolved.gamebookEntryId };
       }).then((result) => result.value);
       snapshots.set(key, found);
     }
@@ -405,6 +458,7 @@ export function hostedPublicationPointSelectionReads(
     ).value;
   };
   return {
+    publicationSnapshot: (id) => version(id, 'publication'),
     draftPoint: (revisionId, occurrenceId) => point(revisionId, occurrenceId, 'structure'),
     publicationPoint: (publicationId, occurrenceId) => point(publicationId, occurrenceId, 'publication'),
   };
@@ -415,7 +469,7 @@ export async function resolveHostedOccurrence(
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection & HostedBodyLanguageQuery,
-  context: ReadContext,
+  context: ResolutionContext,
 ) {
   const {
     selected,
@@ -516,7 +570,7 @@ export async function resolveHostedOccurrenceMetadata(
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection & HostedBodyLanguageQuery,
-  context: ReadContext,
+  context: ResolutionContext,
 ) {
   const {
     selected,
@@ -640,8 +694,8 @@ async function page(
   if (cursor && cursor.epoch !== selected.epoch) throw new InvalidHostedCursorError();
   const issuedAt = cursor?.issuedAt ?? deps.clock().getTime();
   const mapped = await snapshot(deps, catalogueId, context, async (client) => {
-    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
-    if (!versioned) return null;
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, selected.view.revisionId);
+    if (!versioned) throw new ContentNotFoundError();
     return pageVersionedHostedPlacements(client, versioned, {
       mode: query.mode,
       parentId: query.parentId,
@@ -651,46 +705,43 @@ async function page(
     });
   });
   if (mapped.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
-  if (mapped.value) {
-    if (
-      cursor &&
-      (cursor.origin !== mapped.value.origin ||
-        (query.mode === 'previous' ? cursor.after >= mapped.value.origin : cursor.after <= mapped.value.origin))
-    )
-      throw new InvalidHostedCursorError();
-    const disclosed = await disclosePage(
-      deps,
-      catalogueId,
-      selected.view,
-      mapped.value.placements,
-      context,
-      [mapped.anchor],
-      input,
-      selected.consents,
-    );
-    const lastAfter = mapped.value.lastAfter;
-    const nextCursor =
-      mapped.value.hasMore && lastAfter !== null
-        ? writeHostedCursor(deps, binding, {
-            revisionId: selected.view.revisionId,
-            after: lastAfter,
-            origin: mapped.value.origin,
-            issuedAt,
-            epoch: selected.epoch,
-          })
-        : null;
-    const final = await selected.finishOccurrences(disclosed.items);
-    disclosed.anchors.push(...final.anchors);
-    const { originChapter } = mapped.value;
-    const value: HostedPageView = {
-      ...selected.view,
-      items: final.items,
-      ...(originChapter === undefined ? {} : { originChapter }),
-      nextCursor,
-    };
-    return { value, anchors: disclosed.anchors };
-  }
-  throw new ContentNotFoundError();
+  if (
+    cursor &&
+    (cursor.origin !== mapped.value.origin ||
+      (query.mode === 'previous' ? cursor.after >= mapped.value.origin : cursor.after <= mapped.value.origin))
+  )
+    throw new InvalidHostedCursorError();
+  const disclosed = await disclosePage(
+    deps,
+    catalogueId,
+    selected.view,
+    mapped.value.placements,
+    context,
+    [mapped.anchor],
+    input,
+    selected.consents,
+  );
+  const lastAfter = mapped.value.lastAfter;
+  const nextCursor =
+    mapped.value.hasMore && lastAfter !== null
+      ? writeHostedCursor(deps, binding, {
+          revisionId: selected.view.revisionId,
+          after: lastAfter,
+          origin: mapped.value.origin,
+          issuedAt,
+          epoch: selected.epoch,
+        })
+      : null;
+  const final = await selected.finishOccurrences(disclosed.items);
+  disclosed.anchors.push(...final.anchors);
+  const { originChapter } = mapped.value;
+  const value: HostedPageView = {
+    ...selected.view,
+    items: final.items,
+    ...(originChapter === undefined ? {} : { originChapter }),
+    nextCursor,
+  };
+  return { value, anchors: disclosed.anchors };
 }
 
 const HOSTED_PAGE_DISCLOSURE_CONCURRENCY = 4;

@@ -2,8 +2,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
 import { LAUNCHER_RELEASE_HANDOFF_GATE } from '../access/gates/catalogue.ts';
-import type { createApp } from '../http/app.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
 import { routeOf } from '../route/route.ts';
@@ -108,6 +107,7 @@ export function launcherDistributionRoutes(
     413: problemSchema('content_too_large'),
   };
   const handoffDetail = {
+    'x-read-only': true,
     'x-action': 'launcher:read',
     'x-private-response': true,
   };
@@ -120,14 +120,7 @@ export function launcherDistributionRoutes(
     409: problemSchema('conflict'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'rate_limit_unavailable',
-    ),
+    503: problemSchema('overloaded', 'deadline_exceeded', 'partition_unavailable', 'transaction_retry_exhausted'),
   };
   const reports = '/v1/launcher/reports';
   return app

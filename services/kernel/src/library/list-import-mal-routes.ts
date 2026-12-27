@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -6,15 +7,15 @@ import type { KernelClock } from '../clock.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod } from '../http/custom-method.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { createSessionCommands } from './sessions.ts';
 import { createMalImport, MAL_DATE_LIMITS } from './list-import-mal.ts';
+import { malPage, malApplication, malDateApplication } from './list-import-mal-http.ts';
+import { metadataView, metadataOutcome } from './list-import-metadata-http.ts';
 import { MAL_LIMITS } from './list-import-mal-parser.ts';
 import { MAL_LABEL_LIMITS } from './list-import-mal-tags.ts';
 
@@ -93,10 +94,10 @@ function failures() {
 const detail = (name: string) => ({
   operationId: `library_mal.${name}`,
   'x-action': 'library_entry:update',
+  'x-required-actions': ENTRY_REVIEW_ACTIONS,
   'x-exposure': 'gate:library_portability',
   'x-authority-anchor': 'own-account',
   'x-authority-resource-types': Object.keys(bundledRelease.types),
-  'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
   security: [{ bearerAuth: [] }],
 });
 const result = t.Object({ id }, closed);
@@ -105,7 +106,7 @@ type Applied = Awaited<ReturnType<ReturnType<typeof createMalImport>['apply']>>;
 type DateApplied = Awaited<ReturnType<ReturnType<typeof createMalImport>['applyDates']>>;
 
 export function malImportRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: {
     pool: Pool;
     access: () => Access;
@@ -137,7 +138,7 @@ export function malImportRoutes(
         headers: headers(),
         body: t.Object({ xml: t.String({ maxLength: MAL_LIMITS.bytes }) }, closed),
         response: { 200: result, ...failures() },
-        detail: { ...detail('preview'), 'x-body-limit': MAL_LIMITS.wireBytes },
+        detail: { ...writeDetail('preview'), 'x-body-limit': MAL_LIMITS.wireBytes },
       },
       async ({ actor, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -155,7 +156,7 @@ export function malImportRoutes(
       {
         params,
         query: t.Object({ after: t.Optional(t.Integer({ minimum: 0, maximum: MAL_LIMITS.rows })) }, closed),
-        response: { 200: t.Unsafe<Page>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Page>(malPage), ...failures() },
         detail: detail('page'),
       },
       async ({ actor, params, query, job, admission, set }) =>
@@ -209,7 +210,7 @@ export function malImportRoutes(
           closed,
         ),
         response: { 200: result, ...failures() },
-        detail: detail('review'),
+        detail: writeDetail('review'),
       },
       async ({ actor, params, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -243,8 +244,8 @@ export function malImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<Applied>(t.Any()), ...failures() },
-        detail: detail('apply'),
+        response: { 200: t.Unsafe<Applied>(malApplication), ...failures() },
+        detail: writeDetail('apply'),
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
         safe(async () => {
@@ -265,7 +266,7 @@ export function malImportRoutes(
           200: t.Object({ id, reviewToken: t.String({ minLength: 1, maxLength: 128 }) }, closed),
           ...failures(),
         },
-        detail: { ...detail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
+        detail: { ...writeDetail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       async ({ actor, params, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -289,7 +290,7 @@ export function malImportRoutes(
         params: t.Object({ id, row: row() }, closed),
         query: t.Object({ reviewToken: t.String({ minLength: 1, maxLength: 128 }) }, closed),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['metadata']>>>(t.Any()),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['metadata']>>>(metadataView),
           ...failures(),
         },
         detail: detail('metadata'),
@@ -331,10 +332,10 @@ export function malImportRoutes(
           closed,
         ),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['applyMetadata']>>>(t.Any()),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['applyMetadata']>>>(metadataOutcome),
           ...failures(),
         },
-        detail: { ...detail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
+        detail: { ...writeDetail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
         safe(async () => {
@@ -368,7 +369,7 @@ export function malImportRoutes(
           closed,
         ),
         response: { 200: result, ...failures() },
-        detail: { ...detail('dates_review'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
+        detail: { ...writeDetail('dates_review'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
       },
       async ({ actor, params, body, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -405,8 +406,8 @@ export function malImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<DateApplied>(t.Any()), ...failures() },
-        detail: { ...detail('dates_apply'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
+        response: { 200: t.Unsafe<DateApplied>(malDateApplication), ...failures() },
+        detail: { ...writeDetail('dates_apply'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
         safe(async () => {
@@ -426,7 +427,7 @@ export function malImportRoutes(
         headers: headers(),
         body: t.Object({}, closed),
         response: { 200: result, ...failures() },
-        detail: detail('cancel'),
+        detail: writeDetail('cancel'),
       },
       async ({ actor, params, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -444,7 +445,7 @@ export function malImportRoutes(
         params,
         headers: headers(),
         response: { 200: result, ...failures() },
-        detail: detail('delete'),
+        detail: writeDetail('delete'),
       },
       async ({ actor, params, headers, job, admission, session, set }) =>
         safe(async () => {
@@ -456,4 +457,8 @@ export function malImportRoutes(
           return command.value;
         }),
     );
+}
+
+function writeDetail(operation: string) {
+  return { ...detail(operation), 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) };
 }

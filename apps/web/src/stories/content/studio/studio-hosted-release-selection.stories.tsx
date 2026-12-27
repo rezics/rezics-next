@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
@@ -49,6 +50,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
   let inputVersion = scenario === 'resume' ? 1 : 0;
   let stageState: ReleaseProgress['stage']['state'] = 'collecting';
   let lost = false;
+  let gamebookEntryId: string | undefined;
   const receipts = new Map<string, ReleaseProgress>();
   const progress = (stageId: string): ReleaseProgress => ({
     catalogueId: id(1),
@@ -56,6 +58,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
     stage: {
       locator: { catalogueId: id(1), stageId },
       mode: 'selection',
+      ...(gamebookEntryId ? { gamebookEntryId } : {}),
       state: stageState,
       sourceRevisionId: id(4),
       expectedHeadRevisionId: id(4),
@@ -119,6 +122,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
         const retained = receipts.get(input.idempotencyKey);
         if (retained) return { ok: true, value: retained };
         if (input.kind === 'start') {
+          gamebookEntryId = input.body.gamebookEntryId;
           inputCount = 0;
           inputVersion = 0;
           stageState = 'collecting';
@@ -201,6 +205,10 @@ const meta = {
 } satisfies Meta<typeof StoryFrame>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const GamebookAcrossPages: Story = {
+  args: { scenario: 'two-pages' },
+  tags: ['!interaction'],
+};
 export const TwoPagesThenFreeze: Story = {
   parameters: { __id: 'content-studio-private-selected-book-release--two-pages-then-freeze-desktop' },
   args: { scenario: 'two-pages' },
@@ -218,7 +226,7 @@ export const TwoPagesThenFreeze: Story = {
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
     await expect(await canvas.findByText(selection.frozen)).toBeVisible();
-    await expect(canvas.getByText(id(5), { exact: true })).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
     await expect(canvas.queryByRole('checkbox')).toBeNull();
   },
 };
@@ -238,7 +246,7 @@ export const LostBatchThenFreeze: Story = {
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
     await expect(await canvas.findByText(selection.frozen)).toBeVisible();
-    await expect(canvas.getByText(id(5), { exact: true })).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
   },
 };
 

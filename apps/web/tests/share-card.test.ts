@@ -48,7 +48,7 @@ async function prepareRenderer() {
       .arrayBuffer()
       .then(WebAssembly.compile),
     Bun.file(
-      new URL(import.meta.resolve('@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff')),
+      new URL(import.meta.resolve('@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff2')),
     ).arrayBuffer(),
   ]);
   const render = createShareCardRenderer({ layout, raster });
@@ -194,7 +194,7 @@ test('public Works offer PNG or a browser poster layout and recheck disclosure f
 
 test('mixed-script cards use distinct Han glyphs when the Latin face has no matching characters', async () => {
   const han = await Bun.file(
-    new URL(import.meta.resolve('@fontsource/noto-serif-sc/files/noto-serif-sc-chinese-simplified-400-normal.woff')),
+    new URL(import.meta.resolve('@fontsource/noto-serif-sc/files/noto-serif-sc-chinese-simplified-400-normal.woff2')),
   ).arrayBuffer();
   const raster = await renderer();
   const images = [];

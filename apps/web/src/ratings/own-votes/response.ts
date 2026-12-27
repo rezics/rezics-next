@@ -19,6 +19,9 @@ const cover = Type.Union([
           closed,
         ),
       ),
+      statement: Type.Optional(uuid),
+      aspectRatio: Type.Optional(Type.Number({ minimum: 1 / 64, maximum: 64 })),
+      zoom: Type.Optional(Type.Integer({ minimum: 100, maximum: 300 })),
       focalPoint: Type.Union([Type.Object({ x: Type.Number(), y: Type.Number() }, closed), Type.Null()]),
       credit: Type.Object(
         {
@@ -40,6 +43,7 @@ const subject = Type.Object(
     type: Type.String(),
     types: Type.Array(Type.String()),
     label: Type.Union([Type.Object({ value: Type.String(), language: Type.String() }, closed), Type.Null()]),
+    description: Type.Optional(Type.Object({ value: Type.String(), language: Type.String() }, closed)),
     creativeWork: Type.Boolean(),
     cover,
   },
@@ -105,6 +109,7 @@ const entry = Type.Object(
     subject,
     subjectHref: Type.String(),
     question,
+    realmTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 1024 })),
     own: vote,
     actions,
   },
@@ -124,6 +129,7 @@ const page = Type.Object(
 export function decodeOwnVotesPage(value: unknown): OwnVotesPage | null {
   if (!Value.Check(page, value)) return null;
   const accepted = value as OwnVotesPage;
+  if (accepted.votes.some((row) => row.realmTitle !== undefined && !row.question.realmId)) return null;
   return { viewer: accepted.viewer, votes: accepted.votes, next: accepted.next };
 }
 

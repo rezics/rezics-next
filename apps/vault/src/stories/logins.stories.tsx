@@ -28,8 +28,40 @@ export const LockProfile: Story = {
   },
 };
 export const PausedProfile: Story = {
-  name: 'Another account signed in',
+  name: 'Check the paired account while sync is paused',
   args: { page: 'logins', scenario: 'pausedProfile' },
+};
+
+export const PausedProfileSettings: Story = {
+  name: 'Find sync settings without locking Vault',
+  args: PausedProfile.args,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Vault profile · Personal' }));
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const profile = within(sheet);
+    const settings = profile.getByRole('button', { name: 'Open sync settings' });
+    await expect(profile.getByText('Paired account').parentElement).toHaveTextContent(
+      'sample-personal@example.invalid',
+    );
+    await expect(profile.getByText(/clears unsaved edits in all Vault tabs/)).toBeInTheDocument();
+    settings.focus();
+    await userEvent.keyboard('{Enter}');
+    const sync = await canvas.findByRole('region', { name: 'Sync and devices' });
+    await expect(sync).toHaveTextContent('sample-personal@example.invalid');
+    await expect(sync).toHaveTextContent('Account changed · sync paused');
+    await expect(canvas.getByRole('button', { name: 'Vault profile · Personal' })).toBeVisible();
+  },
+};
+
+export const MissingPairing: Story = {
+  name: 'Sync paused without a paired account identifier',
+  args: { page: 'logins', scenario: 'missingPairing' },
+};
+
+export const OfflineProfile: Story = {
+  name: 'Paired profile while offline',
+  args: { page: 'logins', scenario: 'offlineProfile' },
 };
 
 export const PausedSave: Story = {
@@ -199,7 +231,14 @@ export const SignUp: Story = {
     const { canvas, userEvent } = context;
     const { body, editor } = await generate(context);
     await userEvent.click(editor.getByRole('button', { name: 'Save' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Review sign-up' }));
+    const signup = await canvas.findByRole('button', { name: 'Review sign-up' });
+    await expect(signup).toHaveAccessibleDescription(
+      /https:\/\/mail\.example\.invalid.*saved locally.*reader@example\.invalid.*submit.*yourself/i,
+    );
+    await expect(canvas.getByRole('button', { name: 'Choose a login (3)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Add another login' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Fill sign-up form' })).toBeNull();
+    await userEvent.click(signup);
     const review = within(await body.findByRole('dialog', { name: 'Review sign-up' }));
     await expect(review.getByText('reader@example.invalid')).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();
@@ -295,7 +334,8 @@ export const RejectedPassword: Story = {
     await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
     const editor = within(await body.findByRole('dialog', { name: 'Update password' }));
     await userEvent.click(editor.getByText(/Generator options/));
-    await userEvent.selectOptions(editor.getByRole('combobox', { name: 'Length' }), '16');
+    await userEvent.click(editor.getByRole('combobox', { name: 'Length' }));
+    await userEvent.click(await body.findByRole('option', { name: '16' }));
     const symbols = editor.getByLabelText('Allowed symbols');
     await userEvent.clear(symbols);
     await userEvent.type(symbols, '!@');
@@ -330,7 +370,7 @@ export const RecoverLogin: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: 'Review trash (26)' }));
     const picker = within(await body.findByRole('dialog'));
-    const deleted = await picker.findAllByRole('button', { name: /mina@example.invalid.*Archive.*Item ID/ });
+    const deleted = await picker.findAllByRole('button', { name: /mina@example.invalid.*Archive/ });
     await userEvent.click(deleted[1]!);
     await expect(picker.getByText(/Existing logins will be kept/)).toBeVisible();
     await userEvent.click(picker.getByRole('button', { name: 'Restore login' }));
@@ -362,8 +402,8 @@ export const RecoverPassword: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: /Studio mail.*mina@example.invalid/ }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Recover password' }));
     const history = within(await body.findByRole('dialog', { name: 'Recover password' }));
-    const older = await history.findByRole('button', { name: /2 versions ago/ });
-    await expect(history.getAllByRole('listitem')).toHaveLength(2);
+    const older = await history.findByRole('button', { name: /Previous password/ });
+    await expect(history.getAllByRole('listitem')).toHaveLength(1);
     await expect(history.queryByRole('button', { name: 'Restore password' })).toBeNull();
     await userEvent.click(older);
     const confirmation = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
@@ -383,8 +423,8 @@ export const SiteRecovery: Story = {
     await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
     await userEvent.click(await body.findByRole('button', { name: 'Recover password' }));
     const list = within(await body.findByRole('dialog', { name: 'Recover password' }));
-    const previous = await list.findByRole('button', { name: /2 versions ago/ });
-    await expect(list.getAllByRole('listitem')).toHaveLength(2);
+    const previous = await list.findByRole('button', { name: /Previous password/ });
+    await expect(list.getAllByRole('listitem')).toHaveLength(1);
     await userEvent.click(previous);
     canvasElement.querySelector('[data-site-fixture]')!.dispatchEvent(new Event('expire'));
     const review = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
@@ -395,9 +435,14 @@ export const SiteRecovery: Story = {
   },
 };
 
+export const SameNameVaults: Story = {
+  name: 'Choose between identical accounts in same-name vaults',
+  render: () => <Website scenario="identicalAccounts" />,
+};
+
 export const UpdatedLogin: Story = {
   name: 'Return to the updated login in two identically named vaults',
-  render: () => <Website scenario="identicalAccounts" />,
+  render: SameNameVaults.render!,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
@@ -411,8 +456,10 @@ export const UpdatedLogin: Story = {
     await userEvent.click(update.getByRole('button', { name: 'Save password' }));
     await userEvent.click(await body.findByRole('button', { name: 'Review updated login' }));
     const review = within(await body.findByRole('dialog', { name: 'Review login' }));
-    await waitFor(() => expect(review.getByText(/^000001f6-/)).toBeVisible());
-    await expect(review.getByText(/^00000262-/)).toBeVisible();
+    await waitFor(() =>
+      expect(review.getByRole('button', { name: /Copy reference .*Vault .*000001f6/ })).toBeVisible(),
+    );
+    await expect(review.getByRole('button', { name: /Copy reference .*Item ID .*00000262/ })).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill login' })).toBeEnabled();
   },
 };

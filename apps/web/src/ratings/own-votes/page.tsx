@@ -76,7 +76,7 @@ export function CurrentViewerOwnVotesPage({
         !pending ||
         pending.authorityKey !== origin.coordinateAuthority ||
         pending.cursor !== origin.cursor ||
-        !origin.isAdmittedRead(candidate)
+        !origin.isPageResult(candidate)
       )
         return;
       if (candidate.state === 'ready') coordinates.admit(origin.cursor);
@@ -182,7 +182,7 @@ export function CurrentViewerOwnVotesPage({
             candidate.dataset.ownVoteTarget === outcome.pair.targetId &&
             candidate.dataset.ownVoteQuestion === outcome.pair.questionId,
         );
-        row?.querySelector<HTMLButtonElement>('button')?.focus();
+        row?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus();
       } else heading.current?.focus();
     },
   });
@@ -205,7 +205,9 @@ export function CurrentViewerOwnVotesPage({
       cursor={origin.cursor}
       locale={origin.locale}
       isCurrent={origin.isCurrent}
-      onRefresh={returnVisit.refresh}
+      failedCheck={origin.failedCheck}
+      retrying={origin.retrying}
+      onRefresh={origin.failedCheck ? origin.retryCheck : returnVisit.refresh}
       onUpdatePage={origin.updatePage}
       headingRef={heading}
       execute={executeOwnVoteIntent}
@@ -236,6 +238,8 @@ export function OwnVotesWorkspace({
   locale,
   isCurrent,
   onRefresh,
+  failedCheck,
+  retrying = false,
   onUpdatePage,
   headingRef,
   execute,
@@ -258,6 +262,8 @@ export function OwnVotesWorkspace({
   locale: string;
   isCurrent: () => boolean;
   onRefresh: () => Promise<unknown>;
+  failedCheck?: 'session' | 'access' | null;
+  retrying?: boolean;
   onUpdatePage: (update: (page: OwnVotesPage) => OwnVotesPage) => void;
   headingRef: Ref<HTMLHeadingElement>;
   execute: Execute;
@@ -280,7 +286,6 @@ export function OwnVotesWorkspace({
   const intentRef = useRef<OwnVoteIntent | null>(null);
   const [feedback, setFeedback] = useState<OwnVoteFeedback | null>(null);
   const [busy, setBusy] = useState(false);
-  const [awaitingCommand, setAwaitingCommand] = useState(false);
   const [retired, setRetired] = useState(false);
   const attempt = useRef(0);
   const selection = useRef<{ entry: OwnVoteEntry; active: boolean } | null>(null);
@@ -316,7 +321,9 @@ export function OwnVotesWorkspace({
   const activeEntry = selectedPair ? (index.get(selectedPair) ?? null) : null;
   useEffect(() => {
     if (selectedPair && selection.current?.active)
-      workspace.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button')?.focus();
+      workspace.current
+        ?.querySelector<HTMLButtonElement>('[data-selected="true"] button[aria-pressed="true"]')
+        ?.focus();
   }, [selectedPair]);
   useLayoutEffect(() => {
     const status = removalStatus.current;
@@ -339,11 +346,8 @@ export function OwnVotesWorkspace({
     clearIntent();
   }
   const observation = selection.current;
-  const unresolved =
-    feedback?.kind === 'uncertain' ||
-    feedback?.kind === 'review-pending' ||
-    feedback?.kind === 'review-failed' ||
-    (awaitingCommand && feedback?.kind === 'review-missing');
+  const unresolved = feedback?.kind === 'uncertain';
+  const conflict = feedback?.kind === 'conflict';
   const draftUnits =
     activeEntry && draft !== '' ? voteDisplayScale(activeEntry.question).units(Number(draft)) : Number.NaN;
   const dirty =
@@ -362,7 +366,6 @@ export function OwnVotesWorkspace({
     attempt.current += 1;
     intentRef.current = null;
     setIntent(null);
-    setAwaitingCommand(false);
     setBusy(false);
   }
 
@@ -378,7 +381,6 @@ export function OwnVotesWorkspace({
     setDraft('');
     setIntent(null);
     setFeedback(null);
-    setAwaitingCommand(false);
     setBusy(false);
   }
 
@@ -464,7 +466,7 @@ export function OwnVotesWorkspace({
     const currentAttempt = ++attempt.current;
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
     setBusy(true);
-    setFeedback({ kind: active.method === 'PUT' ? 'saving' : 'clearing' });
+    if (!unresolved) setFeedback({ kind: active.method === 'PUT' ? 'saving' : 'clearing' });
     try {
       const result = await execute({ data: active });
       if (!ownsResult()) return;
@@ -505,8 +507,12 @@ export function OwnVotesWorkspace({
           removeAfterAcknowledgement(active, beforeRemoval);
           return;
         }
-        setAwaitingCommand(false);
         setFeedback({ kind: 'readback-unavailable' });
+        return;
+      }
+      if (result.kind === 'conflict' && !unresolved) {
+        // Keep the pair for an explicit read, never for replay of a refused clear.
+        setFeedback({ kind: 'conflict' });
         return;
       }
       if (result.kind === 'rejected') {
@@ -515,23 +521,20 @@ export function OwnVotesWorkspace({
         setFeedback({ kind: 'rejected' });
         return;
       }
-      setAwaitingCommand(true);
-      setFeedback({ kind: 'uncertain' });
+      setFeedback({ kind: 'uncertain', body: active.body, reading: { kind: 'idle' } });
     } catch {
       if (!ownsResult()) return;
       setBusy(false);
-      setAwaitingCommand(true);
-      setFeedback({ kind: 'uncertain' });
+      setFeedback({ kind: 'uncertain', body: active.body, reading: { kind: 'idle' } });
     }
   }
 
   function startIntent(method: 'PUT' | 'DELETE', units?: number, clearTrigger?: HTMLElement) {
-    if (!activeEntry || !selectedCurrent() || locked || !originPageContains(activeEntry)) return;
+    if (!activeEntry || !selectedCurrent() || locked || conflict || !originPageContains(activeEntry)) return;
     try {
       const next = createOwnVoteIntent(page!.viewer.accountId, activeEntry, method, units, undefined, draftAudience);
       intentRef.current = next;
       setIntent(next);
-      setAwaitingCommand(true);
       void send(next, selectedFocus(clearTrigger));
     } catch {
       setFeedback({ kind: 'rejected' });
@@ -554,10 +557,14 @@ export function OwnVotesWorkspace({
       return;
     const currentAttempt = ++attempt.current;
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
-    const wasUncertain = awaitingCommand;
     const beforeRemoval = selectedFocus();
     setBusy(true);
-    setFeedback({ kind: 'reviewing' });
+    if (!conflict) setFeedback(unresolved ? { ...feedback, reading: { kind: 'loading' } } : { kind: 'reviewing' });
+    const failed = () => {
+      if (conflict) setFeedback({ kind: 'conflict', failed: true });
+      else
+        setFeedback(unresolved ? { ...feedback, reading: { kind: 'unavailable' } } : { kind: 'readback-unavailable' });
+    };
     try {
       const result = await review({ data: { intent: active, after: 'REVIEW' } });
       if (!ownsResult()) return;
@@ -565,7 +572,7 @@ export function OwnVotesWorkspace({
       if (result.kind === 'current' && matchesVoteObservation(activeEntry, result)) {
         // Retain the unresolved intent until its replay settles, even if the current row moved to another tab.
         if (audience && result.audience !== audience) {
-          if (!wasUncertain) {
+          if (!unresolved) {
             removeAfterAcknowledgement(active, beforeRemoval, {
               kind: 'review-current',
               value: voteDisplayScale(activeEntry.question).value(result.units),
@@ -573,24 +580,24 @@ export function OwnVotesWorkspace({
             return;
           }
         } else replaceFromReadback(result, active);
-        if (!wasUncertain) {
+        if (!unresolved) {
           setFeedback({ kind: 'review-current', value: voteDisplayScale(activeEntry.question).value(result.units) });
           clearIntent();
         } else {
-          setFeedback({ kind: 'review-pending', value: voteDisplayScale(activeEntry.question).value(result.units) });
+          setFeedback({ ...feedback, reading: { kind: 'ready', units: result.units, audience: result.audience } });
         }
         return;
       }
       if (result.kind === 'missing' || result.kind === 'cleared') {
-        if (wasUncertain) setFeedback({ kind: 'review-missing' });
-        else removeAfterAcknowledgement(active, beforeRemoval);
+        if (unresolved) setFeedback({ ...feedback, reading: { kind: 'ready', units: null } });
+        else removeAfterAcknowledgement(active, beforeRemoval, conflict ? { kind: 'review-missing' } : undefined);
         return;
       }
-      setFeedback({ kind: wasUncertain ? 'review-failed' : 'readback-unavailable' });
+      failed();
     } catch {
       if (!ownsResult()) return;
       setBusy(false);
-      setFeedback({ kind: awaitingCommand ? 'review-failed' : 'readback-unavailable' });
+      failed();
     }
   }
 
@@ -601,7 +608,7 @@ export function OwnVotesWorkspace({
         ? m.library_my_ratings_review_current({ value: new Intl.NumberFormat(locale).format(feedback.value) })
         : feedback?.kind === 'cleared'
           ? m.library_my_ratings_cleared()
-          : feedback?.kind === 'review-missing' && !awaitingCommand
+          : feedback?.kind === 'review-missing'
             ? m.library_my_ratings_review_missing()
             : null;
   const message = (() => {
@@ -614,6 +621,8 @@ export function OwnVotesWorkspace({
       case 'preparing':
         return returnPending ? m.library_my_ratings_return_refreshing() : m.library_my_ratings_preparing();
       case 'unavailable':
+        if (failedCheck === 'session') return m.session_check_unavailable();
+        if (failedCheck === 'access') return m.library_my_ratings_access_unavailable();
         return m.library_my_ratings_unavailable();
       case 'invalid-cursor':
         return m.library_my_ratings_invalid_cursor();
@@ -672,8 +681,8 @@ export function OwnVotesWorkspace({
         >
           <p>{message}</p>
           {visibleState === 'unavailable' ? (
-            <Button className="ui-control" onClick={() => void onRefresh()}>
-              {m.library_my_ratings_retry_page()}
+            <Button className="ui-control" disabled={retrying} aria-busy={retrying} onClick={() => void onRefresh()}>
+              {failedCheck ? m.subject_view_retry() : m.library_my_ratings_retry_page()}
             </Button>
           ) : null}
           {visibleState === 'invalid-cursor' && firstAvailable ? (
@@ -712,11 +721,13 @@ export function OwnVotesWorkspace({
               disabled={locked}
               onSelect={select}
               onVisit={(entry) => onDeparturePair?.(entry)}
-              selectedEditor={
+              selectedEditor={(references, describedBy) =>
                 activeEntry && selectedCurrent() ? (
                   <OwnVoteEditor
                     key={votePairKey(activeEntry)}
                     entry={activeEntry}
+                    references={references}
+                    describedBy={describedBy}
                     locale={locale}
                     editing={editing}
                     dirty={dirty}
@@ -727,9 +738,7 @@ export function OwnVotesWorkspace({
                     busy={busy}
                     feedback={feedback}
                     canRetry={
-                      awaitingCommand &&
-                      !!intent &&
-                      isAdmittedVoteAction(activeEntry, activeEntry.actions, intent.method)
+                      unresolved && !!intent && isAdmittedVoteAction(activeEntry, activeEntry.actions, intent.method)
                     }
                     onEdit={() => {
                       setDraft(String(voteDisplayScale(activeEntry.question).value(activeEntry.own.units)));
@@ -747,7 +756,7 @@ export function OwnVotesWorkspace({
                     onClear={(trigger) => startIntent('DELETE', undefined, trigger)}
                     onRetry={() => {
                       const active = intentRef.current;
-                      if (active && awaitingCommand) void send(active, selectedFocus());
+                      if (active && unresolved) void send(active, selectedFocus());
                     }}
                     onReview={() => void reviewOriginal()}
                   />

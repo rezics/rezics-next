@@ -10,7 +10,7 @@ JOIN core.operational_work_episode AS e
 JOIN core.partition AS p ON p.partition_no = o.partition_no AND p.write_state = 'active'
 JOIN core.history_family_domain AS d ON d.singleton AND d.generation = o.source_generation
 WHERE h.route = :route::integer AND h.owner_account_id = :owner_account_id::uuid
-  AND h.collection_id = :collection_id::uuid AND h.episode_id = :episode_id::uuid AND h.state = 'live'
+  AND h.collection_id = :collection_id::uuid AND h.episode_id = :episode_id::uuid AND h.mode = 'queued' AND h.state = 'live'
   AND h.original_transaction_id = o.transaction_id AND h.original_epoch = o.source_epoch AND p.epoch = o.source_epoch
   AND h.original_generation = o.source_generation AND h.original_position = o.source_position
   AND o.operation_mode = 'request' AND o.operation_accounts = jsonb_build_array(h.owner_account_id::text)

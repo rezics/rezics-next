@@ -1,12 +1,17 @@
+import type { SidebarSettings } from '@rezics/client';
 import { pickZoneName, type CompositionNode } from '@rezics/composition';
 import { useContext } from 'react';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { OverviewContext, type Section } from '../features/pages/overview';
 import { isRecord, pageText } from '../features/pages/shared';
 import { interestLabel } from '../feeds/interest-label';
-import { BookInterests } from '../feeds/topic-books';
+import { pinnedBookPlans } from '../feeds/book-pins';
+import { BookInterests } from '../feeds/book-discovery';
+import { useRouter } from '@tanstack/react-router';
+import { useSession } from '../session/query';
+import { websiteSignInHref } from '../session/return-target';
 import { TopicAction } from '../feeds/topic-editor';
-import { interestKey, matchingInterests, type Interest, type TopicZone } from '../feeds/topics';
+import { interestKey, matchingInterests, visibleInterests, type Interest, type TopicZone } from '../feeds/topics';
 import { SidebarContext } from '../shell/sidebar-controls';
 import type { ReceivedZonePage } from './receive';
 import { appliesBookFilters, type ZoneVisit } from './visit';
@@ -69,12 +74,17 @@ function sourceFor({ visit, page, nodes }: Source, node: string, slot: Section |
     node,
     ...(parent && route === visit.target.route ? { group: parent.props.id } : {}),
   };
-  return { zone, revision: page.zone.revision, available };
+  return { zone, revision: page.zone.revision, available, listTitle: pageText(props.title, visit.locale).text };
 }
 
-/** Bound the whole Zone visit to one set of suggestions. Prefer a list carrying the newest matching
- * interests, preserving page order on ties. An unfiltered list cannot stand in for a narrower visit. */
-function preferredSource(context: Source, sections: Map<string, Section>, interests: Interest[]) {
+/** Bound the whole Zone visit to one set of suggestions. Prefer the earliest applicable pin, then the newest
+ * matching interest, preserving page order on ties. An unfiltered list cannot stand in for a narrower visit. */
+function preferredSource(
+  context: Source,
+  sections: Map<string, Section>,
+  interests: Interest[],
+  settings?: SidebarSettings,
+) {
   let best: ReturnType<typeof sourceFor>;
   let rank = Infinity;
   const priorities = interests.map(interestKey);
@@ -83,7 +93,11 @@ function preferredSource(context: Source, sections: Map<string, Section>, intere
     const candidate = sourceFor(context, node, sections.get(node));
     if (!candidate) continue;
     const first = matchingInterests(interests, candidate.available)[0];
-    const priority = first ? priorities.indexOf(interestKey(first)) : priorities.length;
+    const pins = settings?.bookShelfPins ?? [];
+    const id = settings && pins.length ? pinnedBookPlans(settings, candidate)[0]?.pin?.id : undefined;
+    const priority = id
+      ? pins.indexOf(id)
+      : pins.length + (first ? priorities.indexOf(interestKey(first)) : priorities.length);
     if (priority >= rank) continue;
     best = candidate;
     rank = priority;
@@ -95,9 +109,18 @@ function preferredSource(context: Source, sections: Map<string, Section>, intere
 export function ZoneBookInterests({ context, node }: { context: Source; node: string }) {
   const overview = useContext(OverviewContext);
   const { enabled, pending, failed, settings } = useContext(SidebarContext);
-  if (!enabled || pending || failed || !overview || !context.page.classifications?.length || context.visit.cursor)
+  const router = useRouter({ warn: false });
+  const guest = useSession().state === 'signed-out';
+  if (
+    (!enabled && !guest) ||
+    pending ||
+    failed ||
+    !overview ||
+    !context.page.classifications?.length ||
+    context.visit.cursor
+  )
     return null;
-  const { page, visit, nodes } = context;
+  const { page, visit } = context;
   const filters = visit.selection?.filters;
   if (filters?.length) {
     // Saving a hand-picked list never enrolls its terms in account-wide discovery.
@@ -115,14 +138,21 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
     if (!host) return null;
     const terms = host.available.filter((choice) => selected.some((term) => interestKey(term) === interestKey(choice)));
     if (terms.length !== selected.length) return null;
-    const source = [
-      pickZoneName(page.zone, visit.locale).text,
-      pageText(nodes.get(node)?.props.title, visit.locale).text,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    return <TopicAction topic={{ zone: host.zone, terms }} source={source} />;
+    const source = [pickZoneName(page.zone, visit.locale).text, host.listTitle].filter(Boolean).join(' · ');
+    return (
+      <TopicAction
+        topic={{ zone: host.zone, terms }}
+        source={source}
+        listTitle={host.listTitle}
+        signInHref={guest && router ? websiteSignInHref(router.state.location.publicHref) : undefined}
+      />
+    );
   }
-  const host = preferredSource(context, overview.sections, settings.interests ?? []);
+  const host = preferredSource(
+    context,
+    overview.sections,
+    guest ? [] : visibleInterests(settings.interests ?? [], settings.hiddenBookInterests ?? []),
+    guest ? undefined : settings,
+  );
   return host?.zone.node === node ? <BookInterests host={host} /> : null;
 }

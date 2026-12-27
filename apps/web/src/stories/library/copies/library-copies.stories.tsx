@@ -1,3 +1,6 @@
+import { currentList } from '../current-list';
+import { chooseSelectValue } from '../../support/select-option';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -136,6 +139,8 @@ export const OneCopy: Story = {
 const otherCopy = recording.copies[1]!;
 const otherViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 
+const otherArcade = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000828', name: holdingPlatforms[0].name };
+
 function preparePlatformInventory() {
   const release = prepareInventory('platforms');
   const original = globalThis.fetch;
@@ -148,7 +153,7 @@ function preparePlatformInventory() {
       return original(input, init);
     const query = url.searchParams.get('q')?.toLowerCase() ?? '';
     return Response.json({
-      subjects: holdingPlatforms
+      subjects: [...holdingPlatforms, otherArcade]
         .filter(({ name }) => name.toLowerCase().includes(query))
         .map(({ id, name }) => ({
           id,
@@ -187,44 +192,58 @@ export const PlatformInventory: Story = {
     await ready(context);
     const canvas = within(context.canvasElement);
     const [game, book, secondGame, order] = platformCopies;
-    const item = (copy: typeof game) => m.library_copy_item_id() + ' · ' + copy.externalItemId;
+    const item = (copy: typeof game) =>
+      context.canvasElement.querySelector<HTMLElement>(`[data-copy-row="${copy.id}"]`);
     const form = () => within(canvas.getByRole('form', { name: m.library_copy_filters_active() }));
-    const first = (await canvas.findByText(item(game))).closest('li');
-    if (!first) throw new globalThis.Error('Missing game copy');
+    await waitFor(() => expect(item(game)).toBeVisible());
+    const first = item(game)!;
     expect(first).toHaveTextContent(game.subject.label);
-    expect((await canvas.findByText(item(book))).closest('li')).toHaveTextContent(book.subject.label);
-    expect(canvas.queryByText(item(secondGame))).toBeNull();
+    expect(first).toHaveTextContent(game.platformLabel);
+    expect(first).not.toHaveTextContent(game.externalItemId);
+    expect(item(book)).toHaveTextContent(book.subject.label);
+    expect(item(secondGame)).toBeNull();
     expect(canvas.queryByText(game.platformAccount)).toBeNull();
 
     await userEvent.click(within(first).getByRole('button', { pressed: false }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_copy_compare_open() }));
     const review = within(canvas.getByRole('region', { name: m.library_copy_compare_heading() }));
     expect(review.getByText(game.platformAccount)).toBeVisible();
+    expect(review.getByText(game.externalItemId)).toBeVisible();
     expect(review.getByRole('link', { name: game.subject.label }).getAttribute('href')).not.toContain(game.platformId);
     await userEvent.click(review.getByRole('button', { name: m.library_copy_compare_close() }));
 
     await userEvent.click(form().getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
-    expect(await canvas.findByText(item(secondGame))).toBeVisible();
-    expect(canvas.getByText(item(game))).toBeVisible();
-    expect(canvas.queryByText(item(order))).toBeNull();
+    await waitFor(() => expect(item(secondGame)).toBeVisible());
+    expect(item(game)).toBeVisible();
+    expect(item(order)).toBeNull();
     expect(canvas.queryByText(game.platformAccount)).toBeNull();
 
-    const picker = form().getByRole('combobox', { name: m.library_copy_platform() });
-    await userEvent.type(picker, 'Lantern');
+    const picker = () => form().getByRole('combobox', { name: m.library_copy_platform() });
+    await userEvent.type(picker(), 'Juniper');
+    const matches = await within(context.canvasElement.ownerDocument.body).findAllByRole('option', {
+      name: /Juniper Arcade/,
+    });
+    await expect(matches).toHaveLength(2);
+    await userEvent.click(matches[1]!);
+    await expect(form().getByText(shortenIdentifier(otherArcade.id))).toBeVisible();
+    await expect(context.canvasElement.querySelector('input[name="platformId"]')).toHaveValue(otherArcade.id);
+    await userEvent.click(form().getByRole('button', { name: m.collection_workbench_clear_selection() }));
+    await expect(form().queryByText(shortenIdentifier(otherArcade.id))).toBeNull();
+    await userEvent.type(picker(), 'Lantern');
     const option = await within(context.canvasElement.ownerDocument.body).findByRole('option', {
       name: /Lantern Quay/,
     });
     await userEvent.click(option);
     await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
-    await waitFor(() => expect(canvas.queryByText(item(game))).toBeNull());
-    expect(await canvas.findByText(item(secondGame))).toBeVisible();
-    expect(canvas.queryByText(item(order))).toBeNull();
-    expect(canvas.queryByText(item(book))).toBeNull();
+    await waitFor(() => expect(item(game)).toBeNull());
+    await waitFor(() => expect(item(secondGame)).toBeVisible());
+    expect(item(order)).toBeNull();
+    expect(item(book)).toBeNull();
 
     await userEvent.click(canvas.getByRole('link', { name: m.library_copy_filter_reset() }));
-    expect(await canvas.findByText(item(order))).toBeVisible();
-    for (const copy of platformCopies) expect(canvas.getByText(item(copy))).toBeVisible();
+    await waitFor(() => expect(item(order)).toBeVisible());
+    for (const copy of platformCopies) expect(item(copy)).toBeVisible();
   },
 };
 
@@ -265,7 +284,10 @@ export const ExactCopyOwner: Story = {
   async play(context) {
     await libraryHeadingReady(context, m.library_copy_exact_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    expect(await main.findByText(exactCopy.id, { exact: true })).toBeVisible();
+    const label = await main.findByText(m.library_copy_compare_identifiers(), { selector: 'summary' });
+    await userEvent.click(label);
+    expect(main.getByText(exactCopy.id, { exact: true })).toBeVisible();
+    await userEvent.click(label);
     const location = within(main.getByRole('group', { name: m.library_copy_location() }));
     expect(location.getByText(exactCopy.location, { exact: true })).toBeVisible();
     expect(main.getByText(exactCopy.note, { exact: true })).toBeVisible();
@@ -315,6 +337,31 @@ export const LongContent: Story = {
   },
 };
 
+const inventory = currentList('copies-current');
+const prepareOneCopy = () => prepareInventory('one');
+export const InventoryRefused: Story = {
+  name: 'Member cannot read any copies',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies']}
+      prepareFixture={prepareOneCopy}
+      onReady={inventory.onReady}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const note = await canvas.findByText(recording.copies[0]!.note);
+    setCopiesStoryMode('denied-list');
+    await inventory.reread();
+    await expect(await canvas.findByText(m.library_copy_inventory_forbidden())).toBeVisible();
+    await expect(note).not.toBeInTheDocument();
+    await expect(canvas.queryByText(m.library_copy_empty())).toBeNull();
+    await expect(canvas.queryByText(recording.copies[0]!.note)).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_copy_more_actions() })).toBeNull();
+  },
+};
+
 export const Unavailable: Story = {
   name: 'Unavailable',
   render: () => <CopiesStory mode="unavailable" />,
@@ -356,7 +403,7 @@ function HistoricView({ mode, list = false }: { mode: HistoricMode; list?: boole
     return {
       ...original,
       subject: null,
-      kind: mode === 'unknown' ? 'legacy-unspecified' : 'print',
+      kind: mode === 'unknown' ? 'retired-format' : 'print',
       status: 'shelf',
       idempotencyKey: '10203040-5060-4070-8090-102030405060',
       meaning: mode === 'unknown' ? 'unknown' : mode === 'unavailable' ? 'unavailable' : 'known',
@@ -419,15 +466,15 @@ export const KnownHistoricalLabels: Story = {
     await view.findByRole('combobox', { name: m.library_copy_new_status() });
   },
 };
-export const UnknownLegacy: Story = {
-  name: 'Unknown legacy meaning (bounded view)',
+export const UnknownFormat: Story = {
+  name: 'Unknown historical meaning (bounded view)',
   render: () => <HistoricView mode="unknown" list />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: m.library_copy_heading() });
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();
     const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
-    await expect(details.getByText('legacy-unspecified')).toBeVisible();
+    await expect(details.getByText('retired-format')).toBeVisible();
     await expect(details.getByText(m.library_copy_meaning_unknown())).toBeVisible();
     await closeHistory(canvasElement);
     expect(canvas.queryByText('Renamed at current head')).not.toBeInTheDocument();
@@ -501,7 +548,7 @@ export const ExactCapturedStatusEdit: Story = {
   async play() {
     const view = within(document.body);
     const status = await view.findByRole('combobox', { name: m.library_copy_new_status() });
-    await userEvent.selectOptions(status, 'loan');
+    await chooseSelectValue(status, 'loan');
     await userEvent.click(view.getByRole('button', { name: m.library_copy_save() }));
     await view.findByText('loan', { exact: true });
     // The write response has no accepted presentation: retain raw status until another explicit inspect.

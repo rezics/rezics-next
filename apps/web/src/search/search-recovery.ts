@@ -1,13 +1,17 @@
 import { diagnoseText, readTextDiagnostic, type TextDiagnostic } from '../../../../packages/search-text/src/index.ts';
-import type { KernelClient } from '@rezics/client';
+import type { SearchPageRequest } from './search-request';
 import { isPlatformClosedError } from '../kernel/platform-closed';
-import { parseDiscoveryPage, parseLegacySearchPage, type DiscoveryState, type LegacySearchPage } from './discovery';
+import {
+  parseDiscoveryPage,
+  parseCatalogueSearchPage,
+  type DiscoveryState,
+  type CatalogueSearchPage,
+} from './discovery';
 import { facetProblem, type FacetState } from './refinement/request';
 import type { SearchPageData } from './search-query-contract';
 import type { SearchLoaderDeps } from './search-params';
 import { parseRetryAfterDeadline } from '../kernel/retry-after';
 
-type Request = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
 export type SearchWireResponse = {
   status: number;
   data?: unknown;
@@ -16,6 +20,8 @@ export type SearchWireResponse = {
 };
 export type SearchRecoveryState =
   | { status: 'ready' }
+  | { status: 'collection-preparing'; retryAt: number; delay: number }
+  | { status: 'collection-order-unsupported'; collectionId: string }
   | { status: 'sparse' | 'exhausted'; asOf?: string }
   | {
       status:
@@ -36,7 +42,7 @@ export type SearchRecoveryState =
 export type SearchOutcome = {
   recovery: SearchRecoveryState;
   discovery?: DiscoveryState;
-  result?: LegacySearchPage;
+  result?: CatalogueSearchPage;
   bookDisclosureChecked?: true;
   facetPreview?: unknown;
 };
@@ -65,6 +71,7 @@ export function suggestionFailureFromSearchRecovery(
     case 'invalid':
     case 'invalid-cursor':
       return 'invalid';
+    case 'collection-preparing':
     case 'index-not-ready':
     case 'source-not-ready':
       return 'preparing';
@@ -144,10 +151,10 @@ export function retainSearchRetryAt<T extends { retryAt?: number }>(current: T |
 
 /** Exactly one existing SDK request per read. A restart always needs an explicit reader action. */
 export async function readSearchOutcome(
-  request: Request,
-  send: (request: Request) => Promise<SearchWireResponse>,
+  request: SearchPageRequest,
+  send: (request: SearchPageRequest) => Promise<SearchWireResponse>,
   signal?: AbortSignal,
-  responseFormat: 'request' | 'subjects' = 'request',
+  collectionPage = false,
 ): Promise<SearchOutcome> {
   const submittedText = request.text;
   try {
@@ -155,7 +162,20 @@ export async function readSearchOutcome(
     const response = await send(request);
     signal?.throwIfAborted();
     if (response.error || response.status !== 200) {
-      const recovery = searchRecoveryFromResponse(response, Date.now(), request.cursor);
+      const now = Date.now();
+      const recovery = searchRecoveryFromResponse(response, now, request.cursor);
+      const headers = response.response?.headers;
+      if (
+        collectionPage &&
+        recovery.status === 'index-not-ready' &&
+        recovery.retryAt !== undefined &&
+        headers?.get('search-preparation') === 'collection' &&
+        /^\d+$/.test(headers.get('retry-after') ?? '')
+      ) {
+        // Even an explicit zero cannot turn a fast series of checkpoints into a busy loop.
+        const delay = Math.max(1000, recovery.retryAt - now);
+        return { recovery: { status: 'collection-preparing', retryAt: now + delay, delay } };
+      }
       const raw = response.error ?? response.data;
       const body = raw && typeof raw === 'object' && 'value' in raw ? raw.value : raw;
       const diagnostic = readTextDiagnostic(
@@ -179,7 +199,7 @@ export async function readSearchOutcome(
     const { facetPreview, ...unwrapped } = wrapped ?? {};
     const pageBody = wrapped ? unwrapped : rawPage;
     const preview = wrapped ? { facetPreview } : {};
-    if (responseFormat === 'request' && request.representation === 'discovery-v1') {
+    if (request.representation === 'discovery-v1') {
       const page = parseDiscoveryPage(pageBody);
       if (page && request.cursor && page.hits.length === 0 && page.next === null)
         return { recovery: { status: 'exhausted', asOf: page.as_of } };
@@ -199,7 +219,7 @@ export async function readSearchOutcome(
         };
       }
     } else {
-      const result = parseLegacySearchPage(pageBody);
+      const result = parseCatalogueSearchPage(pageBody);
       if (result && request.cursor && result.subjects.length === 0 && result.next === null)
         return { recovery: { status: 'exhausted', asOf: result.as_of } };
       if (result && result.subjects.length === 0 && result.next !== null)

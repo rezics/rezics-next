@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../src/http/app.ts';
@@ -11,7 +12,6 @@ import {
 } from '../../src/library/shelf-maintenance-ops-contract.ts';
 import { admitShelfRead } from '../../src/library/shelf-admission.ts';
 import { type ShelfEntry, type ShelfReads, type ShelfSummary } from '../../src/library/shelf-contract.ts';
-import type { definitionRoutes } from '../../src/semantic/http/definitions.ts';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
 import { type Actor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -126,7 +126,7 @@ const reads: ShelfReads = {
 };
 function mount(shelves?: () => ShelfReads) {
   const base = createApp({ pool: db.pool, tokens: testTokens(), clock, access });
-  return personalLibraryRoutes(base as unknown as ReturnType<typeof definitionRoutes>, {
+  return personalLibraryRoutes(base, {
     routeKey: new Uint8Array(32).fill(1),
     pool: db.pool,
     tokens: testTokens(),
@@ -303,7 +303,7 @@ test('shelf port transport keeps old entries and rejects closed queries and unau
     [secondId, '2026-01-03T00:00:00Z'],
   ])
     await db.admin.query(
-      `INSERT INTO library.entry(route, account_id, subject_id, state, revision, created_at, updated_at, transaction_id) VALUES ($1,$2,$3,'in_progress',2,'2026-01-01T00:00:00Z',$4,$5)`,
+      `INSERT INTO library.entry(library_profile_pin,route, account_id, subject_id, state, revision, created_at, updated_at, transaction_id) VALUES (${storedProfilePinSql},$1,$2,$3,'in_progress',2,'2026-01-01T00:00:00Z',$4,$5)`,
       [routeOf(accounts.owner), accounts.owner, id, updated, randomUUID()],
     );
   await progress(false);
@@ -452,8 +452,8 @@ test('The default native personal Library composes real maintenance and current 
       [route, subjectId, `sha256:${'0'.repeat(64)}`],
     );
     await db.admin.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,finished_at,transaction_id)
-       VALUES ($1,$2,$3,$4,1,$5,$6,$7,$3)`,
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,finished_at,transaction_id)
+       VALUES (${storedProfilePinSql},$1,$2,$3,$4,1,$5,$6,$7,$3)`,
       [
         route,
         populated,

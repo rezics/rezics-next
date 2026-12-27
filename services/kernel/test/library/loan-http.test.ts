@@ -328,9 +328,9 @@ test('maximum mounted open page retains its sentinel and rejects continuation af
   // receive the mounted operation, including its current-source presentation.
   await native.pool.query(
     `INSERT INTO library.copy
-    (route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id,kind,library_profile_pin)
+    (route,copy_id,account_id,subject_id,status,revision,created_at,updated_at,transaction_id,kind,library_profile_pin,kind_profile_pin,status_profile_pin)
     SELECT c.route,p.id,c.account_id,c.subject_id,c.status,c.revision,c.created_at,c.updated_at,c.transaction_id,
-           c.kind,c.library_profile_pin
+           c.kind,c.library_profile_pin,c.kind_profile_pin,c.status_profile_pin
       FROM library.copy c CROSS JOIN unnest($3::uuid[]) p(id)
      WHERE c.route=$1 AND c.copy_id=$2`,
     [route, copy.id, copies],

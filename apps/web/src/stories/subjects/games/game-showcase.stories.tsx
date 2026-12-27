@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { captureProject, readProject } from '@rezics/distribution/project';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { modelFile } from '../../catalogue/changes-and-corrections/asset-intake-files';
+import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
+import { beaconSheet } from './local-sprite';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -13,6 +17,7 @@ import {
   gameSubjectMap,
   gameAddon,
   gamePackages,
+  gameContents,
   gameAddOns,
   gameRelated,
   gameReleases,
@@ -21,6 +26,9 @@ import {
   gameId,
   lanternVersion,
   quayPackRelease,
+  projectKit,
+  projectKitV1,
+  projectKitV2,
 } from '../../../kernel/fixtures/game-showcase';
 import {
   gameReviewTitles,
@@ -59,6 +67,7 @@ function GameShowcase({
     | 'short'
     | 'lantern'
     | 'kit'
+    | 'projectKit'
     | 'effect'
     | 'chime'
     | 'sprite'
@@ -88,6 +97,7 @@ function GameShowcase({
     short: gameRelated[0]!.id,
     lantern: lanternVersion.id,
     kit: quayPackRelease.id,
+    projectKit: projectKit.id,
     effect: gameId(403),
     chime: gameId(410),
     sprite: gameId(411),
@@ -121,9 +131,11 @@ function GameShowcase({
       {...(signedIn ? { accountId: accounts.accounts[0]!.id } : {})}
       credentialMode={signedIn ? 'session' : 'anonymous'}
       path={
-        entry === 'release' && view === 'overview'
-          ? subjectUrlForView(address, 'release')
-          : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
+        state === 'covers'
+          ? address.href + '/edit?property=schema:image'
+          : entry === 'release' && view === 'overview'
+            ? subjectUrlForView(address, 'release')
+            : subjectUrlForView(address, view) + (media ? '#media-' + media : '')
       }
       audienceFixture={state === 'rich' ? 'game' : undefined}
       ratingsFixture={state === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
@@ -170,8 +182,10 @@ export const Main: Story = {
     const header = heading.closest<HTMLElement>('[data-game-lead]')!;
     const lead = within(header);
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
-    const statuses = await lead.findByRole('list', { name: m.work_audience_following() });
-    await expect(within(statuses).getByRole('link', { name: /Haruka Aizawa/ })).toBeVisible();
+    const statuses = await lead.findByRole('list', { name: m.work_audience_public() });
+    await expect(
+      within(statuses).getByRole('button', { name: m.work_audience_playing({ count: '25' }) }),
+    ).toBeVisible();
     await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
     await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
@@ -254,31 +268,60 @@ export const AdditionalContent: Story = {
     const page = within(canvasElement);
     const name = m.game_additional_content();
     await page.findByRole('list', { name }, { timeout: 15_000 });
-    const last = gameSummary(gameAddOns.at(-1)!.id, getLocale());
+    const last = gameAddOns.at(-1)!;
     const link = await page.findByRole('link', { name });
     await expect(link).toHaveAttribute('href', expect.stringContaining('/contents#game-additional-content'));
     await userEvent.click(link);
     await page.findByRole('link', { name: m.game_create_addon() }, { timeout: 15000 });
-    for (let i = 0; i < 2; i++) {
-      const group = within(page.getByRole('region', { name }));
-      await userEvent.click(await group.findByRole('button', { name: m.work_parts_more() }));
-    }
-    const item = await page.findByRole('link', { name: last.label.value });
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    const jump = await page.findByRole('link', { name: m.game_access_title() });
+    await expect(jump).toBeVisible();
+    const group = () => within(page.getByRole('region', { name }));
+    // A separately fetched relation page can carry the fallback label for the same Subject.
+    const findAddon = (id: string) => {
+      const labels = [gameSummary(id, getLocale()).label.value, gameSummary(id).label.value];
+      return group().findByRole('link', { name: (label) => labels.includes(label) }, { timeout: 15000 });
+    };
+    await userEvent.click(await group().findByRole('button', { name: m.work_parts_more() }));
+    await findAddon(gameAddOns[20]!.id);
+    await userEvent.click(group().getByRole('button', { name: m.work_parts_more() }));
+    const item = await findAddon(last.id);
     const target = new URL(item.getAttribute('href')!, document.baseURI);
-    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: last.label.value }, getLocale()).href);
+    await expect(target.pathname).toBe(subjectHref({ id: last.id, label: item.textContent! }, getLocale()).href);
     await expect(target.searchParams.get('via')).toContain('/contents#game-item-addon-' + last.id);
     await expect(item).not.toHaveAttribute('target');
+    await userEvent.click(jump);
+    const channels = page.getByRole('heading', { name: m.game_access_title() });
+    await expect(channels).toHaveFocus();
+    await userEvent.click(within(channels.parentElement!).getByRole('link', { name: m.subject_contents() }));
+    await expect(jump).toHaveFocus();
+    await expect(await findAddon(last.id)).toHaveAttribute('href', target.pathname + target.search);
+    const act = gameSummary(gameContents[1]!.id, getLocale());
+    const arc = page.getByRole('link', { name: act.label.value });
+    const via = new URL(arc.getAttribute('href')!, document.baseURI).searchParams.get('via');
+    await expect(via).toContain('/contents#game-item-arc-' + act.id);
+    await userEvent.click(arc);
+    const back = await page.findByRole('link', { name: m.recording_reader_return() }, { timeout: 15000 });
+    await expect(back).toHaveAttribute('href', via);
+    await userEvent.click(back);
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    await waitFor(() => expect(page.getByRole('link', { name: act.label.value })).toHaveFocus(), { timeout: 15000 });
+    await expect(await findAddon(last.id)).toHaveAttribute('href', target.pathname + target.search);
   },
 };
 export const ReviewExcerpt: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
+    // Wait for the Overview introduction before keeping references to its review controls.
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
+      timeout: 15_000,
+    });
     const heading = await within(canvasElement).findByRole('link', { name: gameReviewTitles[0]! }, { timeout: 15_000 });
     const row = heading.closest('article')!;
     const content = within(row);
     await expect(row.querySelector('details[open]')).toBeNull();
-    const preview = row.querySelector('[data-slot="subject-review-excerpt"]');
-    const more = content.getByText(m.disclosure_show_more(), { exact: true });
+    const preview = row.querySelector('[data-slot="content-preview-disclosure"] [data-disclosure-preview]');
+    const more = content.getByText(m.home_card_expand(), { exact: true });
     const toggle = more.closest('summary')!;
     const ending = () =>
       within(toggle.closest('details')!).getByText(/The route clues are occasionally too easy to miss/);
@@ -286,15 +329,9 @@ export const ReviewExcerpt: Story = {
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
     await userEvent.click(more);
-    const collapse = await content.findByRole('button', { name: m.disclosure_show_less() });
+    const collapse = await content.findByText(m.disclosure_show_less(), { exact: true });
     await expect(collapse).toBeVisible();
-    await expect(content.queryByText(m.disclosure_show_less())).toBeNull();
-    await userEvent.hover(collapse);
-    const page = within(canvasElement.ownerDocument.body);
-    await expect(
-      await page.findByText(m.disclosure_show_less(), { selector: '[data-slot="tooltip-content"]' }),
-    ).toBeVisible();
-    await userEvent.unhover(collapse);
+    await expect(collapse.closest('summary')).toBe(toggle);
     await expect(preview).not.toBeVisible();
     await expect(ending()).toBeVisible();
     await userEvent.click(collapse);
@@ -303,7 +340,11 @@ export const ReviewExcerpt: Story = {
     await expect(preview).toBeVisible();
     await expect(ending()).not.toBeVisible();
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
-    await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
+    const reviewer = within(profile).getByRole('link');
+    await expect(reviewer).toHaveAccessibleName(expect.stringContaining(harbourShowcaseReviewer.displayName));
+    await expect(reviewer).toHaveAccessibleName(
+      expect.stringContaining(m.subject_review_profile_reviews({ count: '27' })),
+    );
     profile.scrollIntoView({ block: 'center' });
     await expect(
       await within(profile).findByRole('button', {
@@ -402,15 +443,119 @@ export const ReusableLantern: Story = {
     docs: {
       description: {
         story:
-          'Inspect the exact asset version, its gallery and its declared licence. Follow the model, game element and visual effect links. The publisher and its external destinations are fictional.',
+          'Compare versions 1.2 and 1.1. Files and reuse links to the separate GLB record and lists the published glTF location. Preview local file starts with an empty picker. All external destinations are fictional.',
       },
     },
+  },
+};
+
+export const RecordedScene: Story = {
+  ...ReusableLantern,
+  name: 'Check recorded triangles against a local scene',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'North Quay lantern 1.2 records 30,048 triangles. The separate local tide file has a 30,048-triangle mesh placed twice. Its default scene has 60,096 triangles. The file comes from the local intake example.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: m.asset_tool_preview() }, { timeout: 15_000 }));
+    const dialog = within(await body.findByRole('dialog', { name: m.asset_tool_model() }));
+    await expect(dialog.queryByText(m.asset_search_triangles())).toBeNull();
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), modelFile());
+    const scene = await dialog.findByText(
+      (60_096).toLocaleString(getLocale()),
+      { selector: 'dd' },
+      { timeout: 15_000 },
+    );
+    const pair = within(scene.closest('dl')!);
+    await expect(pair.getByText('1.2')).toBeVisible();
+    await expect(pair.getByText((30_048).toLocaleString(getLocale()), { selector: 'dd' })).toBeVisible();
+    await expect(pair.getByText(m.asset_model_scene_triangles())).toBeVisible();
+    await expect(dialog.getByText(m.asset_model_scene_reference())).toBeVisible();
+    scene.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const RecoverLocalModel: Story = {
+  name: 'Recover a second local model and return to the version',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'lantern' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const [lighthouse, sailboat] = localModels();
+    const preview = await page.findByRole('button', { name: m.asset_tool_preview() }, { timeout: 15_000 });
+    await userEvent.click(preview);
+    const dialog = within(await body.findByRole('dialog', { name: m.asset_tool_model() }));
+    await expect(dialog.queryByText(m.asset_tool_sample())).toBeNull();
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), lighthouse);
+    const measurements = await dialog.findByText('192', { selector: 'dd' }, { timeout: 15_000 });
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_compare_visual() }));
+    const first = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' A' }));
+    const second = within(dialog.getByRole('region', { name: m.asset_tool_visual() + ' B' }));
+    const picker = second.getByLabelText(m.asset_tool_file());
+    await expect(second.queryByText(m.asset_tool_sample())).toBeNull();
+    await userEvent.upload(picker, incompleteModel());
+    await expect(await second.findByRole('alert')).toHaveTextContent(m.asset_model_invalid());
+    await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(picker, sailboat);
+    await expect(await second.findByText('48', { selector: 'dd' }, { timeout: 15_000 })).toBeVisible();
+    await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(picker, modelFile());
+    await second.findByText((60_096).toLocaleString(getLocale()), { selector: 'dd' }, { timeout: 15_000 });
+    await expect(second.queryByText(m.asset_search_triangles())).toBeNull();
+    await expect(first.getByText(m.asset_search_triangles())).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_single() }));
+    await expect(dialog.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), modelFile(true));
+    await expect(await dialog.findByRole('alert')).toHaveTextContent(m.asset_model_external());
+    await expect(dialog.queryByText(m.asset_search_triangles())).toBeNull();
+    await expect(measurements).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_clear() }));
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_reset() }));
+    await dialog.findByRole('heading', { name: m.asset_tool_sample() });
+    await expect(dialog.queryByText(m.asset_search_triangles())).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(preview).toHaveFocus());
   },
 };
 
 export const GlassGlow: Story = { name: 'Particle settings and interactive preview', args: { entry: 'effect' } };
 export const LanternChime: Story = { name: 'Sound effect and waveform', args: { entry: 'chime' } };
 export const LanternMoth: Story = { name: 'Sprite sheet with timing', args: { entry: 'sprite' } };
+
+export const LocalSpriteLoop: Story = {
+  name: 'Loop six cells and inspect the spare artwork',
+  args: { entry: 'sprite' },
+  play: async ({ canvasElement }) => {
+    const preview = await within(canvasElement).findByRole(
+      'button',
+      { name: m.asset_tool_preview() },
+      { timeout: 15_000 },
+    );
+    await userEvent.click(preview);
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.asset_tool_image() }),
+    );
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), beaconSheet());
+    const count = await dialog.findByRole('spinbutton', { name: m.asset_media_length() }, { timeout: 15_000 });
+    await expect(count).toHaveValue(8);
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_media_first({ count: 6 }) }));
+    await expect(count).toHaveValue(6);
+    const slider = dialog.getByRole('slider');
+    slider.focus();
+    await userEvent.keyboard('{End}');
+    await expect(slider).toHaveAttribute('aria-valuenow', '8');
+    await expect(dialog.getByText(m.asset_media_outside())).toBeVisible();
+    await expect(dialog.getByRole('button', { name: m.asset_media_cell_png() })).toBeEnabled();
+  },
+};
+
 export const FestivalMod: Story = { name: 'Mod with competing runtime versions', args: { entry: 'mod' } };
 export const LanternDLC: Story = { name: 'DLC with a store listing', args: { entry: 'dlc' } };
 export const SignalSkill: Story = { name: 'Skill, character and item', args: { entry: 'skill' } };
@@ -425,6 +570,186 @@ export const LightingKit: Story = {
         story: 'Open the model shipped in this kit or inspect the runtime dependency and its required game.',
       },
     },
+  },
+};
+
+export const LightingKitProject: Story = {
+  name: 'Check a lighting kit update against your project',
+  args: { entry: 'projectKit' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. Review credits for one snapshot, check a line and reopen its downloaded credit sheet. The catalogue and files are fictional.',
+      },
+    },
+  },
+};
+
+async function localDownload(button: HTMLElement, suffix: string) {
+  const document = button.ownerDocument;
+  let download: Promise<File> | undefined;
+  const capture = (event: MouseEvent) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith(suffix)) return;
+    event.preventDefault();
+    if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
+    download = fetch(link.href).then(async (response) => {
+      const blob = await response.blob();
+      return new File([blob], link.download, { type: blob.type });
+    });
+  };
+  document.addEventListener('click', capture, true);
+  try {
+    await userEvent.click(button);
+    if (!download) throw new Error('Missing project download.');
+    return await download;
+  } finally {
+    document.removeEventListener('click', capture, true);
+  }
+}
+
+export const LightingKitUpdate: Story = {
+  name: 'Retain the previous lighting kit through an incompatible update',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'projectKit' },
+  play: async ({ canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const summary = await within(canvasElement).findByText(
+      m.package_plan_title(),
+      { selector: 'summary' },
+      { timeout: 15_000 },
+    );
+    const plan = within(summary.closest('details')!);
+    const resolve = () => userEvent.click(plan.getByRole('button', { name: m.package_plan_run() }));
+    const pin = async (release: typeof projectKitV1) => {
+      await userEvent.click(plan.getByRole('combobox', { name: projectKit.labels.en! }));
+      await userEvent.click(await within(document.body).findByRole('option', { name: release.labels.en! }));
+    };
+    const snapshot = async () =>
+      localDownload(await plan.findByRole('button', { name: m.package_project_save() }), '.project.json');
+
+    await userEvent.click(summary);
+    await resolve();
+    await userEvent.click(await plan.findByRole('checkbox', { name: 'Beacon runtime' }));
+    const runtime = plan.getByRole('textbox', { name: /Beacon runtime/ });
+    await userEvent.type(runtime, '1.4.3');
+    await pin(projectKitV1);
+    await resolve();
+    const first = await snapshot();
+    const picker = plan.getByLabelText(m.package_project_open());
+    await userEvent.upload(picker, first);
+    await expect(await plan.findByText(m.package_project_same())).toBeVisible();
+
+    const edited = (await first.text()).replace('lens.png', 'unreviewed.png');
+    await userEvent.upload(picker, new File([edited], first.name, { type: 'application/json' }));
+    await expect(await plan.findByRole('alert')).toHaveTextContent(m.package_project_invalid());
+    await expect(plan.getByText(m.package_project_same())).toBeVisible();
+    await pin(projectKitV2);
+    await resolve();
+    await expect(await plan.findByText(m.package_plan_version())).toBeVisible();
+    await expect(plan.getByText(m.package_project_installed({ version: '1.4.3' }))).toBeVisible();
+    await expect(plan.queryByRole('button', { name: m.package_project_save() })).toBeNull();
+    await expect(plan.getByText(projectKitV1.labels.en!, { selector: 'summary bdi' })).toBeVisible();
+    await userEvent.clear(runtime);
+    await userEvent.type(runtime, '2.0');
+    await resolve();
+    await expect(await plan.findByText(m.package_project_credits())).toBeVisible();
+    await expect(plan.getAllByText('lens.png')).toHaveLength(2);
+    await expect(plan.getByText('b1c4…6ef668')).toBeVisible();
+    await expect(plan.getByText('f872…5931b8')).toBeVisible();
+    await expect(plan.getByText('CC-BY-SA-4.0')).toBeVisible();
+    const second = await snapshot();
+    await expect(second.name).not.toBe(first.name);
+    await expect(plan.getByRole('button', { name: m.package_plan_save() })).toBeVisible();
+  },
+};
+
+export const LightingKitCredits: Story = {
+  name: 'Review credits after only the lens licence changes',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'projectKit' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const summary = await within(canvasElement).findByText(
+      m.package_plan_title(),
+      { selector: 'summary' },
+      { timeout: 15_000 },
+    );
+    const plan = within(summary.closest('details')!);
+    const resolve = () => userEvent.click(plan.getByRole('button', { name: m.package_plan_run() }));
+    await userEvent.click(summary);
+    await resolve();
+    await userEvent.click(await plan.findByRole('checkbox', { name: 'Beacon runtime' }));
+    await userEvent.type(plan.getByRole('textbox', { name: /Beacon runtime/ }), '2.0');
+    await resolve();
+    const file = await localDownload(
+      await plan.findByRole('button', { name: m.package_project_save() }),
+      '.project.json',
+    );
+    const current = await readProject(JSON.parse(await file.text()));
+    const catalogue = structuredClone(current.catalogue!);
+    const texture = catalogue.nodes.find((node) => node.id === gameId(438))!;
+    texture.rights.names = ['CC-BY-4.0'];
+    const earlier = await captureProject({ catalogue });
+    await userEvent.upload(
+      plan.getByLabelText(m.package_project_open()),
+      new File([JSON.stringify(earlier)], 'earlier.project.json', { type: 'application/json' }),
+    );
+
+    const review = async (name: string) => {
+      await userEvent.click(await plan.findByRole('button', { name }));
+      const dialog = within(await page.findByRole('dialog', { name: m.package_credit_title() }));
+      const line = await dialog.findByRole('textbox', { name: m.package_credit_line({ item: texture.label }) });
+      const include = within(line.closest('li')!).getByRole('checkbox');
+      const picker = dialog.getByLabelText(m.package_credit_open());
+      const save = () => localDownload(dialog.getByRole('button', { name: m.package_credit_save() }), '.credits.json');
+      return { dialog, line, include, picker, save };
+    };
+    const previous = await review(m.package_credit_previous());
+    const oldLine = 'Lens by Quay Studio';
+    await userEvent.type(previous.line, oldLine);
+    await userEvent.click(previous.include);
+    const sheet = await previous.save();
+    await userEvent.upload(previous.picker, sheet);
+    await userEvent.click(await previous.dialog.findByRole('button', { name: m.package_credit_keep() }));
+    await expect(previous.line).toHaveValue(oldLine);
+    await expect(previous.include).toBeChecked();
+    await userEvent.upload(previous.picker, sheet);
+    await userEvent.click(await previous.dialog.findByRole('button', { name: m.package_credit_replace() }));
+    await expect(previous.line).toHaveValue(oldLine);
+    await expect(previous.include).not.toBeChecked();
+    await userEvent.click(previous.dialog.getByRole('button', { name: m.package_credit_close() }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+
+    const next = await review(m.package_credit_proposed());
+    await expect(next.line).toHaveValue('');
+    const newLine = 'Lens by Quay Studio, revised';
+    await userEvent.type(next.line, newLine);
+    await userEvent.upload(next.picker, sheet);
+    await expect(await next.dialog.findByRole('alert')).toHaveTextContent(m.package_credit_mismatch());
+    await expect(next.line).toHaveValue(newLine);
+    await expect(next.dialog.getByText(m.package_credit_runtime())).toBeVisible();
+    await userEvent.click(next.include);
+    await expect(JSON.parse(await (await next.save()).text())).toEqual({
+      project: current.sha256,
+      credits: [{ ref: 'subject:' + texture.id, line: newLine }],
+    });
+    await userEvent.click(next.dialog.getByText(m.package_credit_preview()));
+    const preview = next.dialog.getByText(newLine, { selector: 'pre', exact: false });
+    await expect(preview).toHaveAttribute('lang', getLocale());
+    const draft = await localDownload(
+      next.dialog.getByRole('button', { name: m.package_credit_draft() }),
+      '.credits.txt',
+    );
+    const text = await draft.text();
+    await expect(text).toBe(preview.textContent);
+    await expect(text.split('\n', 2)).toEqual([m.package_credit_draft_title(), m.package_credit_draft_warning()]);
+    await expect(text).toContain('CC-BY-SA-4.0\n' + newLine);
+    await expect(text).toContain(
+      ['lens.png', m.package_credit_draft_terms(), m.package_credit_draft_attribution()].join('\n'),
+    );
+    await expect(text).not.toContain('Beacon runtime');
   },
 };
 
@@ -443,7 +768,26 @@ export const Credits: Story = {
     await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
   },
 };
-export const Contents: Story = { name: 'All content and channels', args: { view: 'contents' } };
+export const Contents: Story = {
+  name: 'All content and channels',
+  args: { view: 'contents' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('heading', { name: m.game_quests_and_levels() }, { timeout: 15000 });
+    await page.findByRole('list', { name: m.game_additional_content() }, { timeout: 15000 });
+  },
+};
+export const ContentsWithoutChannels: Story = {
+  name: 'Contents without a usable external link',
+  args: { entry: 'visitor', state: 'invalid-channels', view: 'contents' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('list', { name: m.game_additional_content() }, { timeout: 15000 });
+    await expect(page.getByRole('heading', { name: m.arc_reader_title() })).toBeVisible();
+    await expect(page.queryByRole('link', { name: m.game_access_title() })).toBeNull();
+    await expect(page.queryByRole('heading', { name: m.game_access_title() })).toBeNull();
+  },
+};
 export const PlayChannels: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
@@ -477,7 +821,52 @@ export const Releases: Story = {
 };
 export const VideoWork: Story = { args: { entry: 'trailer' } };
 export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
-export const IndependentArtwork: Story = { args: { entry: 'artwork' } };
+export const IndependentArtwork: Story = {
+  name: 'Independent illustration and its component model',
+  args: { entry: 'artwork' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check the illustration’s own versions first. It has no reported licence or visible versions. Follow the lantern component to find its two versions and separate terms.',
+      },
+    },
+  },
+};
+export const ComponentVersionScope: Story = {
+  name: 'Follow a component before comparing its versions',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'artwork' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const label = (id: string) => gameSummary(id, getLocale()).label.value;
+    const wait = { timeout: 15_000 };
+    const artwork = await page.findByRole('button', { name: m.asset_versions_art() }, wait);
+    await userEvent.click(artwork);
+    const sheet = within(await body.findByRole('dialog', { name: m.asset_versions_art() }));
+    await expect(await sheet.findByText(m.asset_versions_unlisted(), {}, wait)).toBeVisible();
+    await expect(sheet.getByText(label(gameId(933)))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(artwork).toHaveFocus());
+
+    const lead = within(canvasElement.querySelector<HTMLElement>('[data-slot="asset-lead"]')!);
+    await userEvent.click(lead.getByRole('link', { name: label(lanternVersion.id) }));
+    const model = await page.findByRole('button', { name: m.asset_versions_model() }, wait);
+    await userEvent.click(model);
+    const comparison = within(await body.findByRole('dialog', { name: m.asset_versions_model() }));
+    await expect(await comparison.findByRole('link', { name: label(gameId(414)) }, wait)).toBeVisible();
+    await expect(comparison.getByText(label(lanternVersion.id))).toHaveAttribute('aria-current', 'page');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(model).toHaveFocus());
+
+    await userEvent.click(page.getByRole('button', { name: m.subject_asset_reuse() }));
+    const evidence = within(page.getByRole('region', { name: m.subject_asset_reuse() }));
+    await waitFor(() => expect(evidence.getByRole('heading')).toHaveFocus());
+    await expect(evidence.getByRole('link', { name: label(gameId(415)) })).toBeVisible();
+  },
+};
+
 export const GalleryArtwork: Story = {
   args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
 };
@@ -493,12 +882,63 @@ export const MissingSharedMedia: Story = {
   args: { entry: 'visitor', view: 'gallery', media: gameId(99999) },
 };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
+export const CoverCrops: Story = {
+  name: 'Choose artwork for different frames',
+  args: { state: 'covers' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The landscape and square covers use one file. Propose another value, choose the landscape file and crop to 4:3. Cite the catalogue and compare with both existing frames. Switching files resets the crop position and zoom while keeping the citation and aspect ratio.',
+      },
+    },
+  },
+};
+export const ChangeCoverFile: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { state: 'covers' },
+  play: async ({ canvas }) => {
+    const square = await canvas.findByRole('button', { name: /1:1/ }, { timeout: 15_000 });
+    await userEvent.click(square);
+    await userEvent.click(await canvas.findByRole('button', { name: '4:3' }));
+    const portrait = await canvas.findByRole('button', {
+      name: (name) => name.startsWith(m.subject_artwork_choose_image({ index: 2 })),
+    });
+    await userEvent.click(portrait);
+    const before = canvas.getByRole('region', { name: m.facts_review_current() });
+    const after = canvas.getByRole('region', { name: m.facts_review_proposed() });
+    await expect(before).toHaveTextContent('1:1');
+    await expect(before).toHaveTextContent('120');
+    await expect(after).toHaveTextContent('4:3');
+    await expect(after).toHaveTextContent(m.subject_gallery_entry({ kind: m.subject_gallery_image(), index: 2 }));
+    await expect(canvas.getAllByRole('slider').map((control) => control.getAttribute('aria-valuenow'))).toEqual([
+      '50',
+      '50',
+      '100',
+    ]);
+    await expect(within(after).getByRole('link', { name: gameSource })).toHaveAttribute('href', gameSource);
+  },
+};
 export const GalleryCorrection: Story = {
   name: 'Correct a late screenshot after a preview failure',
   args: {
     view: 'gallery',
     state: 'gallery-correction',
     media: gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']!.at(-1)!.id,
+  },
+  play: async ({ args, canvas }) => {
+    const name = m.subject_artwork_alt({ property: m.subject_gallery_screenshot(), title: gameGallery.at(-1)!.title });
+    await waitFor(
+      async () => {
+        const gallery = within(canvas.getByRole('region', { name: m.subject_gallery() }));
+        const image = gallery.getByRole<HTMLImageElement>('img', { name });
+        await image.decode();
+        await expect(image).toBeVisible();
+        const link = gallery.getByRole<HTMLAnchorElement>('link', { name: m.correction_title() });
+        await expect(new URL(link.href).searchParams.get('statement')).toBe(args.media);
+      },
+      { timeout: 15_000 },
+    );
   },
   parameters: {
     docs: {

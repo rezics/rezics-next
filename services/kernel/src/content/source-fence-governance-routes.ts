@@ -4,10 +4,9 @@ import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { GrantDeniedError } from '../access/contract/index.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
@@ -106,7 +105,6 @@ export function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourceFenceRo
         404: problemSchema('not_found'),
         413: problemSchema('content_too_large'),
         422: problemSchema('idempotency_conflict', 'too_many_events'),
-        429: problemSchema('rate_limited'),
         500: problemSchema('internal_error'),
         503: problemSchema(
           'overloaded',
@@ -114,7 +112,6 @@ export function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourceFenceRo
           'partition_unavailable',
           'transaction_retry_exhausted',
           'dependency_unavailable',
-          'rate_limit_unavailable',
         ),
       },
       detail: {

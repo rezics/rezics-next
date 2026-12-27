@@ -16,7 +16,7 @@ import { joinQuestionRealm } from './question-realm-browser.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native Book review');
-const evidencePath = resolve(import.meta.dir, '../../../../.temp/goal/web/book-review-native-host/evidence.json');
+const evidencePath = resolve(import.meta.dir, '../../../../.temp/web-walk/book-review-native-host/evidence.json');
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
@@ -443,7 +443,9 @@ nativeTest(
         await browserExpect(
           reviewer.locator(`[id="post-${opening.postId}"]`).getByText(body, { exact: true }),
         ).toBeVisible();
-        const fromThread = await reviewer.locator('[data-content-item-link="thread-subject-return"]').getAttribute('href');
+        const fromThread = await reviewer
+          .locator('[data-content-item-link="thread-subject-return"]')
+          .getAttribute('href');
         if (!fromThread) throw new Error('The exact Thread omitted its filtered Subject return link');
         const subjectReturn = new URL(fromThread, filtered);
         expect(subjectReturn.origin).toBe(overview.origin);

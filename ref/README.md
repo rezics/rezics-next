@@ -35,3 +35,5 @@ This library is research and design evidence; production behavior remains in the
 - Web Library: [Recognizing a private upload](web/media-inventory.md).
 
 - [Component composition](web/component-composition.md) (GOV.UK, USWDS, GitHub Primer, Shopify and Storybook).
+
+- [Product handbook navigation](handbook/navigation.md) (GitHub Docs and Cloudflare Docs).

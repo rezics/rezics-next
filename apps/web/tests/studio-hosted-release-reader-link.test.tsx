@@ -255,15 +255,21 @@ test('chapter links use the selected published body and its language only for th
 });
 
 test('an original Book links the exact admitted manuscript in a mixed release and withholds invalid manifests', async () => {
-  const owner = {
+  const draft = {
     catalogueId,
     threadId: null,
     documentRevisionId: id(9),
     createdAt: '2026-11-13T01:02:03Z',
     title: 'The harbour',
-    visibility: 'published',
+    visibility: 'draft',
     headRevisionId: structureId,
     publicationId: releaseId,
+  } as const;
+  const owner = {
+    ...draft,
+    visibility: 'published',
+    publishedRevisionId: draft.documentRevisionId,
+    openingChanged: false,
   } as const;
   const selected = { catalogueId, documentId: id(7), revisionId: id(8), sha256: 'a'.repeat(64) };
   const post = { postId: id(7), revisionId: id(8), sha256: selected.sha256 };
@@ -289,7 +295,7 @@ test('an original Book links the exact admitted manuscript in a mixed release an
     renderToStaticMarkup(
       <HostedReleaseReaderLink binding={binding} selected={selected} publication={record} locale="en" />,
     );
-  await binding.confirm({ ...owner, visibility: 'draft' }, publication, signal);
+  await binding.confirm(draft, publication, signal);
   expect(render(publication)).toBe('');
   expect(admitted).toEqual([]);
   await binding.confirm(owner, publication, signal);

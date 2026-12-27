@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject, type MouseEvent } from 're
 import { useRouter } from '@tanstack/react-router';
 import type { Item, OverviewValue } from '../../pages/overview';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { captureSeriesVolume } from '../../../search/search-window/result-return';
 import { cn } from '@rezics/ui/utils';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
 import { literaryFocusId } from '../literary-visit/navigation';
@@ -12,18 +13,26 @@ import { literaryStyle } from './style';
 import { formatCount } from '../../count';
 import type { ViewTab } from '../../pages/views';
 
-export function useRelatedBookOpen(reader: string | null | undefined) {
+export function useRelatedBookOpen(
+  reader: string | null | undefined,
+  scope: 'book-relations' | 'book-directory' | 'series-overview' = 'book-relations',
+) {
   const router = useRouter({ warn: false });
   return (event: MouseEvent<HTMLElement>) => {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
-    const key = link?.closest('[role="listitem"],li')?.id;
+    const key = link?.closest('[role="listitem"],li,[data-slot="book-related-works"] h2')?.id;
     if (!router || !link || !key) return;
-    rememberHistoryReturnFocus(router, 'book-relations', event, reader ?? undefined, { link, key });
+    const remembered = rememberHistoryReturnFocus(router, scope, event, reader ?? undefined, { link, key });
+    if (remembered && scope === 'series-overview') captureSeriesVolume(router, link);
   };
 }
 
 /** A title may be shared by several works. Restore the disclosed statement and target together. */
-export function relatedBookVisit(value: OverviewValue, item: Item) {
+export function relatedBookVisit(
+  value: OverviewValue,
+  item: Pick<Item, 'statement' | 'gated' | 'label' | 'id'>,
+  directory?: { node: string; cursor?: string | undefined },
+) {
   if (!value.subject || !item.statement || item.gated || !item.label.text) return;
   const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
   const focus = `related:${item.statement}:${item.id}`;
@@ -31,7 +40,8 @@ export function relatedBookVisit(value: OverviewValue, item: Item) {
     id: value.subject,
     label: value.subjectLabel ?? '',
     locale: value.locale,
-    view: 'overview',
+    view: directory ? 'relations' : 'overview',
+    ...(directory?.cursor ? { continuation: { node: directory.node, cursor: directory.cursor } } : {}),
     realm,
     context: value.context,
     focus,
@@ -42,9 +52,33 @@ export function relatedBookVisit(value: OverviewValue, item: Item) {
   };
 }
 
+/** The introduction and biography can arrive after the shelf. Hold the return position only until fresh input. */
+function keepOverviewPosition(section: HTMLElement) {
+  const target = document.activeElement;
+  const main = section.closest('main');
+  if (!main || !target || !section.contains(target) || typeof ResizeObserver === 'undefined') return;
+  const top = target.getBoundingClientRect().top;
+  const input = new AbortController();
+  const observer = new ResizeObserver(() => {
+    if (document.activeElement !== target || !target.isConnected) return stop();
+    const delta = target.getBoundingClientRect().top - top;
+    if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
+  });
+  function stop() {
+    observer.disconnect();
+    input.abort();
+  }
+  observer.observe(main);
+  for (const type of ['keydown', 'pointerdown', 'wheel'])
+    document.addEventListener(type, stop, { capture: true, passive: true, signal: input.signal });
+  target.addEventListener('blur', stop, { signal: input.signal });
+  return stop;
+}
+
 /** Restore only a current disclosed link from this reading. */
 export function LiteraryOverviewFocus({
   restoreCredit,
+  returnToReading,
   preferencesPending,
   series,
   reader,
@@ -59,6 +93,7 @@ export function LiteraryOverviewFocus({
   locale: string;
   context?: SelectedContext | null | undefined;
   source: object;
+  returnToReading: boolean;
   preferencesPending: boolean;
   series: boolean;
   reader: string | undefined;
@@ -66,22 +101,24 @@ export function LiteraryOverviewFocus({
 }) {
   const visit = useLiteraryVisitLocation();
   const heading = useRef<HTMLSpanElement>(null);
+  const returnedEdition = useRef<string | undefined>(undefined);
   const requestedFocus = !visit.invalid ? visit.focus : undefined;
   const contextMatches = !visit.hasContext || visit.context === context?.id;
   const router = useRouter({ warn: false });
   // The first personal preferences can replace a conservative preview. Wait for its durable links.
   const [missingFocus, setMissingFocus] = useState(false);
   useEffect(() => {
+    if (!returnToReading) returnedEdition.current = undefined;
     if (series || requestedFocus?.startsWith('related:') || !requestedFocus) {
       if (preferencesPending) return;
+      let release: (() => void) | undefined;
       const frame = requestAnimationFrame(() => {
-        const section = heading.current
-          ?.closest('main')
-          ?.querySelector<HTMLElement>(
-            series
-              ? '[data-slot="literary-series-preview"]'
-              : '[data-slot="reading-overview-sections"] [data-slot="relation-groups"]',
-          );
+        const main = heading.current?.closest('main');
+        const section = main?.querySelector<HTMLElement>(
+          series
+            ? '[data-slot="literary-series-preview"]'
+            : '[data-slot="reading-overview-sections"] :is([data-slot="book-related-works"],[data-slot="relation-groups"])',
+        );
         // A Back step takes precedence over an older explicit return in this history entry.
         const findLink = (id: string) => {
           const row = document.getElementById(id);
@@ -92,25 +129,36 @@ export function LiteraryOverviewFocus({
         if (
           section &&
           router &&
-          restoreHistoryReturnFocus(
-            router,
-            series ? 'series-overview' : 'book-relations',
-            section,
-            reader,
-            series ? undefined : findLink,
-          )
-        )
+          restoreHistoryReturnFocus(router, series ? 'series-overview' : 'book-relations', section, reader, findLink)
+        ) {
+          release = keepOverviewPosition(section);
           return;
+        }
         if (!requestedFocus) {
           setMissingFocus(false);
+          if (!returnToReading || returnedEdition.current === subject || !contextMatches || visit.invalid) return;
+          returnedEdition.current = subject;
+          if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;
+          // A private reading action may still be loading. Orient once and never chase it after the reader moves.
+          const action = main?.querySelector<HTMLAnchorElement>('a[data-book-action="read"]');
+          const target = action?.getClientRects().length
+            ? action
+            : main?.querySelector<HTMLElement>('h1#subject-heading');
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'center', behavior: 'instant' });
           return;
         }
         const link = contextMatches ? findLink(literaryFocusId(requestedFocus)) : undefined;
         setMissingFocus(!link);
-        if (document.activeElement === document.body || document.activeElement?.id === 'main-content')
+        if (document.activeElement === document.body || document.activeElement?.id === 'main-content') {
           (link ?? heading.current)?.focus();
+          if (section && link) release = keepOverviewPosition(section);
+        }
       });
-      return () => cancelAnimationFrame(frame);
+      return () => {
+        cancelAnimationFrame(frame);
+        release?.();
+      };
     }
     const id = literaryFocusId(requestedFocus);
     const row = contextMatches ? document.getElementById(id) : null;
@@ -127,7 +175,19 @@ export function LiteraryOverviewFocus({
     }
     setMissingFocus(!target);
     if (document.activeElement === document.body) (target ?? heading.current)?.focus();
-  }, [requestedFocus, contextMatches, subject, source, restoreCredit, series, preferencesPending, router, reader]);
+  }, [
+    requestedFocus,
+    returnToReading,
+    contextMatches,
+    visit.invalid,
+    subject,
+    source,
+    restoreCredit,
+    series,
+    preferencesPending,
+    router,
+    reader,
+  ]);
   const o = { locale: locale as never };
   return (
     <>

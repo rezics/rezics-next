@@ -1,3 +1,4 @@
+import { characterChaptersHref } from '../catalogue/character-work-visit/chapter-link';
 import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
 import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
@@ -14,7 +15,7 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, relatedWorkProperties, type SelectedContext } from '@rezics/composition';
 import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -90,7 +91,7 @@ import { countFromLinks, hasMore, sumCounts, type Count } from '../count';
 import { useSession } from '../../session/query';
 import { subjectHref } from '../../subject/subject-href';
 import { synopsisVisitHref } from './subject-summary-reading/visit';
-import { summaryReadingFragment, summaryReadingReturn } from './subject-visit-navigation';
+import { summaryReadingFragment, summaryReadingReturn, withSubjectVisitReturn } from './subject-visit-navigation';
 import {
   selectedSummary,
   synopsisChoices,
@@ -179,8 +180,6 @@ export type OverviewValue = {
    * node, which then renders nothing itself, and the subject's tags.
    */
   about?: { statements: string; facts: ReactNode; tags: ReactNode; bookDetails?: boolean };
-  /** Currently disclosed Global classification associations on this Subject read. */
-  classifications?: import('./subject-classification-assessment').DisclosedClassificationAssociation[];
   /** How each relation property reads on this page, from the definition release; absent properties have no label. */
   relations: Record<string, RelationDefinition>;
   /** Native admission for this page's exact released relation directions. */
@@ -711,6 +710,41 @@ function LinkSection(
         <CoverList
           items={character && more && href ? listed.items.slice(0, 6) : listed.items}
           returnTo={character ? character + '#subject-heading' : undefined}
+          {...(value.subjectType === 'wd:Q95074' && !forward && props.property === 'schema:character'
+            ? {
+                itemVisit: (item: Item) => {
+                  if (
+                    item.gated ||
+                    !item.statement ||
+                    !value.subject ||
+                    item.credit?.statement.value.content !== value.subject
+                  )
+                    return;
+                  const work = relationTargetHref({ id: item.id, label: item.label.text }, value.locale, value.context);
+                  const chapters = characterChaptersHref(
+                    work,
+                    item.type ?? item.summary?.type,
+                    value.subject,
+                    value.realm,
+                  );
+                  if (!chapters) return;
+                  return {
+                    details: (
+                      <value.link
+                        href={withSubjectVisitReturn(
+                          chapters,
+                          character ? character + '#subject-heading' : (value.currentHref ?? ''),
+                          value.locale,
+                        )}
+                        className="ui-touch-target flex items-center justify-center px-2 text-center text-xs font-medium underline underline-offset-4 wrap-anywhere"
+                      >
+                        {m.book_chapter_search_appearances({}, { locale: value.locale as never })}
+                      </value.link>
+                    ),
+                  };
+                },
+              }
+            : {})}
           value={value}
           label={text.text || title}
           preview={props.paged !== true}
@@ -851,6 +885,8 @@ export function RelationGroups(props: Record<string, unknown>) {
           }),
         );
         const count = sumCounts(groupParts.get(group) ?? []);
+        const discovery =
+          literary && members.every((entry) => relatedWorkProperties.some((id) => id === entry.property));
         const groupHref =
           groups.length > 1 && members.length === 1 && members[0]!.more
             ? viewHref(value, 'relations', members[0]!.property)
@@ -891,7 +927,8 @@ export function RelationGroups(props: Record<string, unknown>) {
               items={items}
               value={value}
               label={groups.length > 1 ? GROUP_TITLES[group](options) : groupTitle}
-              compactRows={literary && items.length <= 3}
+              compactRows={literary && !discovery && items.length <= 3}
+              discovery={discovery ? {} : undefined}
               {...(literary && value.subjectType === 'schema:Book'
                 ? { itemVisit: (item: Item) => relatedBookVisit(value, item) }
                 : {})}
@@ -1439,13 +1476,17 @@ function SummaryContent({
         )));
   const missing = !!selectedChoice && !selectedDocument && !selectedUnavailable && !failed && !legacyUnavailable;
   const selectorUnavailable = choiceSet.kind === 'unavailable';
-  const description = selectedDocument
-    ? undefined
-    : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
+  // Detail headers already show the localized identity term alongside the title.
+  const description =
+    selectedDocument || literary
+      ? undefined
+      : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
   const descriptionText = description?.text;
   // A single fallback is the introduction. If versions compete, explain
   // why the particular choice has no text. A retryable document keeps its own recovery.
-  const descriptionOnly = descriptionText && candidateChoices.length === 1;
+  const descriptionOnly =
+    candidateChoices.length === 1 &&
+    (descriptionText || (literary && Object.values(read.subject.descriptions).some(Boolean)));
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1691,8 +1732,8 @@ function SummaryContent({
 }
 
 /**
- * About: the summary, or the description when there is no summary, then the key facts and the tags. A summary above
- * the reader's spoiler level waits behind a reveal.
+ * Standalone About sections without a synopsis can use the short description as a fallback.
+ * A synopsis above the reader's spoiler level waits behind a reveal.
  */
 export function Summary(props: Record<string, unknown>) {
   const state = useOverview(props.id);

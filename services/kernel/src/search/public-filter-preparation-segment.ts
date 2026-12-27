@@ -26,7 +26,7 @@ export type PublicFilterPreparationSegmentFrontier = Readonly<{
   after: readonly (string | number | null)[] | undefined;
   rawExhausted: boolean;
   populationVerified?: boolean;
-  state: 'missing' | 'building' | 'complete' | 'legacy' | 'erasing';
+  state: 'missing' | 'building' | 'complete' | 'legacy' | 'erasing' | 'facet';
 }>;
 
 export type PreparedSegmentQuery = <Row extends QueryResultRow = QueryResultRow>(
@@ -126,6 +126,7 @@ export async function readSegmentWindow(
   key: PublicFilterPreparationSegmentKey,
   afterOutputOrdinal: number,
   size: number,
+  titleWorks?: readonly string[],
 ) {
   return query<{
     segment_state: PublicFilterPreparationSegmentFrontier['state'];
@@ -135,7 +136,15 @@ export async function readSegmentWindow(
     raw_ordinal: number | null;
     output_ordinal: number | null;
     payload: PublicFilterPreparationSegmentEntry['payload'] | null;
-  }>(readSql, [key.partition, key.registration, key.build, key.generation.toString(), afterOutputOrdinal, size]);
+  }>(readSql, [
+    key.partition,
+    key.registration,
+    key.build,
+    key.generation.toString(),
+    afterOutputOrdinal,
+    size,
+    titleWorks ?? null,
+  ]);
 }
 
 export async function readSegmentReplay(

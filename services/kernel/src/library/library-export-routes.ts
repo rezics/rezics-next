@@ -4,56 +4,24 @@ import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
-import { createLibraryExport, exportAuthorityTypes, type LibraryExportDependencies } from './library-export.ts';
-import { exportSections } from './library-export-format.ts';
+import {
+  createLibraryExport,
+  exportAuthorityTypes,
+  libraryExportActions,
+  libraryExportGroups,
+  type LibraryExportDependencies,
+} from './library-export.ts';
+import { finalManifest, manifestFields } from './library-export-schema.ts';
 
 const closed = { additionalProperties: false } as const;
 const params = t.Object({ id: t.String({ format: 'uuid' }) }, closed);
 const text = t.String();
 const nullable = t.Union([text, t.Null()]);
-const sections = t.Tuple([
-  t.Literal('entries'),
-  t.Literal('labels'),
-  t.Literal('assignments'),
-  t.Literal('sessions'),
-  t.Literal('holdings'),
-  t.Literal('collections'),
-  t.Literal('collectionPins'),
-  t.Literal('bangumiUploads'),
-  t.Literal('bangumiEvidence'),
-  t.Literal('malImports'),
-  t.Literal('units'),
-  t.Literal('history'),
-  t.Literal('occurrences'),
-  t.Literal('malEvidence'),
-  t.Literal('annotations'),
-  t.Literal('provenance'),
-  t.Literal('journals'),
-  t.Literal('vndbUploads'),
-  t.Literal('vndbEvidence'),
-  t.Literal('anilistUploads'),
-  t.Literal('anilistEvidence'),
-  t.Literal('hostedReading'),
-]);
-const manifestFields = {
-  format: t.Literal('https://rezics.com/formats/library-export'),
-  version: t.Literal(1),
-  coverage: t.Literal('private-library-owner-facts-v1'),
-  exportId: text,
-  capturedAt: text,
-  expiresAt: text,
-  privacy: t.Literal('private'),
-  completeness: t.Literal('supported-native-facts'),
-  sections,
-  omissions: t.Record(text, text),
-  fullExport: t.Literal(false),
-};
 const state = t.Union([
   t.Literal('collecting'),
   t.Literal('ready'),
@@ -63,12 +31,6 @@ const state = t.Union([
   t.Literal('limit'),
 ]);
 const statusSchema = t.Object({ ...manifestFields, state, first: nullable }, closed);
-const sectionTotal = t.Object({ rows: t.Integer({ minimum: 0 }), recordBytes: t.Integer({ minimum: 0 }) }, closed);
-function sectionTotals() {
-  return memoizedValue(sectionTotals, () =>
-    t.Object(Object.fromEntries(exportSections.map((section) => [section, sectionTotal])), closed),
-  );
-}
 const year = t.Integer({ minimum: 1, maximum: 9999 });
 const month = t.Integer({ minimum: 1, maximum: 12 });
 const day = t.Integer({ minimum: 1, maximum: 31 });
@@ -224,63 +186,52 @@ const anilistEvidenceRecord = t.Object(
   { section: t.Literal('anilistEvidence'), upload_id: text, ordinal: t.Integer({ minimum: 0 }), evidence: t.Unknown() },
   closed,
 );
-const hostedReadingFields = {
-  section: t.Literal('hostedReading'),
-  subject_id: text,
-  subject_id_reference: t.Object({ id: text, href: text }, closed),
-  catalogue_id: text,
-  publication_revision_id: text,
-  occurrence_id: text,
-  target_revision_id: hostedReadingId,
-  target_sha256: hostedReadingDigest,
-  bodyLanguage: t.Optional(nullable),
-  document_block_id: nullable,
-  document_offset: t.Union([t.Integer({ minimum: 0, maximum: 2097152 }), t.Null()]),
-  revision: text,
-  changed_at: text,
-};
-const hostedReadingRecord = t.Union([
-  t.Object({ ...hostedReadingFields, target_post_id: hostedReadingId }, closed),
-  t.Object({ ...hostedReadingFields, target_document_id: hostedReadingId }, closed),
-]);
-const exportRecord = t.Union([
-  nativeRecord,
-  t.Object(
-    {
-      section: t.Literal('occurrences'),
-      member_id: text,
-      collection_id: text,
-      target: collectionTargetSchema(),
-      subject_id: nullable,
-      subject_id_reference: t.Optional(t.Object({ id: text, href: text }, closed)),
-      note: nullable,
-      ordinal_key: text,
-      member_revision: text,
-      added_at: text,
-    },
-    closed,
-  ),
-  hostedReadingRecord,
-  annotationRecord,
-  provenanceRecord,
-  journalRecord,
-  vndbUploadRecord,
-  anilistUploadRecord,
-  vndbEvidenceRecord,
-  anilistEvidenceRecord,
-]);
-function finalManifest() {
-  return memoizedValue(finalManifest, () =>
+function exportRecord() {
+  const hostedReadingFields = {
+    section: t.Literal('hostedReading'),
+    subject_id: text,
+    subject_id_reference: t.Object({ id: text, href: text }, closed),
+    catalogue_id: text,
+    publication_revision_id: text,
+    occurrence_id: text,
+    target_revision_id: hostedReadingId,
+    target_sha256: hostedReadingDigest,
+    bodyLanguage: t.Optional(nullable),
+    document_block_id: nullable,
+    document_offset: t.Union([t.Integer({ minimum: 0, maximum: 2097152 }), t.Null()]),
+    revision: text,
+    changed_at: text,
+  };
+  const hostedReadingRecord = t.Union([
+    t.Object({ ...hostedReadingFields, target_post_id: hostedReadingId }, closed),
+    t.Object({ ...hostedReadingFields, target_document_id: hostedReadingId }, closed),
+  ]);
+  return t.Union([
+    nativeRecord,
     t.Object(
       {
-        ...manifestFields,
-        rows: t.Integer({ minimum: 0 }),
-        recordBytes: t.Integer({ minimum: 0 }),
-        sectionTotals: sectionTotals(),
+        section: t.Literal('occurrences'),
+        member_id: text,
+        collection_id: text,
+        target: collectionTargetSchema(),
+        subject_id: nullable,
+        subject_id_reference: t.Optional(t.Object({ id: text, href: text }, closed)),
+        note: nullable,
+        ordinal_key: text,
+        member_revision: text,
+        added_at: text,
       },
       closed,
     ),
-  );
+    hostedReadingRecord,
+    annotationRecord,
+    provenanceRecord,
+    journalRecord,
+    vndbUploadRecord,
+    anilistUploadRecord,
+    vndbEvidenceRecord,
+    anilistEvidenceRecord,
+  ]);
 }
 function pageSchema() {
   return memoizedValue(pageSchema, () =>
@@ -288,7 +239,7 @@ function pageSchema() {
       {
         exportId: text,
         state,
-        records: t.Array(exportRecord, { maxItems: 16 }),
+        records: t.Array(exportRecord(), { maxItems: 16 }),
         next: nullable,
         manifest: t.Union([finalManifest(), t.Null()]),
       },
@@ -344,7 +295,9 @@ function requestSignal(request: Request, signal?: AbortSignal) {
 function detail(operationId: string, write = false) {
   return {
     operationId,
-    'x-action': 'library_entry:list',
+    'x-action': libraryExportActions[0],
+    'x-required-actions': libraryExportActions,
+    'x-required-exposures': ['gate:library_portability', ...libraryExportGroups.map(([group]) => `gate:${group}`)],
     'x-exposure': 'gate:library_portability',
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': exportAuthorityTypes(),
@@ -354,7 +307,7 @@ function detail(operationId: string, write = false) {
 }
 
 export function libraryExportRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<LibraryExportDependencies, 'access'> & { access: () => Access },
 ) {
   const service = () => createLibraryExport({ ...deps, access: deps.access() });

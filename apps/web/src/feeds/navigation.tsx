@@ -1,23 +1,83 @@
+import type { SidebarSettings } from '@rezics/client';
 import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
+import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
-import { ArrowDown, ArrowUp, ListPlus, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ListPlus, Plus, X } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { FeedStream } from '../features/pages/home-feed-read';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { browserSessionOwner } from '../session/browser-state';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../shell/history-return-focus';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { move } from '../shell/sidebar-model';
-import { feedPath, feedsFor, homeFeedTabLink } from './model';
+import { feedPath, feedsFor, homeFeedTabLink, sourceLabel, type SourceKind } from './model';
 
 const defaults = ['home', 'following'];
-type Tab = { id: string; title: string; stream?: FeedStream };
-export type SelectHomeFeed = (stream: FeedStream, tabId?: string) => void;
+type Tab = { id: string; title: string; stream?: FeedStream; sources?: SourceKind[]; suffix?: string };
+export type NewMix = { focus: string | undefined; reviewed: boolean };
+export type SelectHomeFeed = (stream: FeedStream, tabId?: string, created?: NewMix) => void;
 
-const tabClass =
-  'relative ui-control max-w-48 px-2 text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary sm:px-3';
+const tabStyle =
+  'relative ui-control min-w-0 snap-start text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary';
+
+export function homeTabNames(settings: SidebarSettings, locale: string, draft?: Pick<Tab, 'id' | 'title'>) {
+  const options = { locale: locale as Locale };
+  const mixes: Tab[] = [...(settings.feedMixes ?? [])];
+  if (draft?.title && draft.id !== 'home') {
+    const index = mixes.findIndex((mix) => mix.id === draft.id);
+    mixes[index < 0 ? mixes.length : index] = draft;
+  }
+  const tabs: Tab[] = [
+    { id: 'home', title: m.feeds_tabs_for_you({}, options), stream: 'home' },
+    { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
+    ...mixes,
+    ...(settings.topicFeeds ?? []),
+    ...(settings.zoneFeeds ?? []),
+    ...(settings.searchFeeds ?? []),
+    ...feedsFor(settings),
+  ];
+  // Equal names are allowed, including a personal feed named after a built-in stream.
+  const names = new Map<string, number>();
+  for (const tab of tabs) names.set(tab.title, (names.get(tab.title) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return tabs.map((tab): Tab => {
+    if (names.get(tab.title) === 1) return tab;
+    if (defaults.includes(tab.id)) {
+      seen.set(tab.title, 1);
+      return tab;
+    }
+    let position = (seen.get(tab.title) ?? 0) + 1;
+    // An authored name can already contain the next suffix.
+    let suffix = ' · ' + position.toLocaleString(locale);
+    while (names.has(tab.title + suffix)) suffix = ' · ' + (++position).toLocaleString(locale);
+    seen.set(tab.title, position);
+    return { ...tab, title: tab.title + suffix, suffix };
+  });
+}
+
+function plainTitle(tab: Tab) {
+  return tab.suffix ? tab.title.slice(0, -tab.suffix.length) : tab.title;
+}
+
+function tabOwner() {
+  return String(browserSessionOwner.getSnapshot().revision);
+}
+
+// Browser focus can leave just a fraction of the last tab inside a snapping strip.
+function revealTab(rail: HTMLElement, tab: HTMLElement) {
+  const track = rail.getBoundingClientRect();
+  const item = tab.getBoundingClientRect();
+  if (item.left < track.left - 1 || item.right > track.right + 1)
+    rail.scrollBy?.({ left: item.left - track.left - (track.width - item.width) / 2 });
+}
 
 export function FeedNavigation({
   locale,
@@ -33,34 +93,60 @@ export function FeedNavigation({
   pendingStream?: FeedStream | undefined;
 }) {
   const options = { locale: locale as Locale };
-  const { settings, failed, retry, save } = useContext(SidebarContext);
+  const { settings, pending, failed, retry, save } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
-  const tabs: Tab[] = [
-    { id: 'home', title: m.feeds_tabs_for_you({}, options), stream: 'home' },
-    { id: 'following', title: m.home_feed_following({}, options), stream: 'following' },
-    ...(settings.feedMixes ?? []),
-    ...(settings.topicFeeds ?? []),
-    ...feedsFor(settings),
-  ];
-  // Equal names are allowed, including a personal feed named after a built-in stream.
-  const seen = new Map<string, number>();
-  const names = tabs.map((tab) => {
-    const position = (seen.get(tab.title) ?? 0) + 1;
-    seen.set(tab.title, position);
-    return position === 1 ? tab : { ...tab, title: tab.title + ' · ' + position.toLocaleString(locale) };
-  });
+  const names = homeTabNames(settings, locale);
   const ids = settings.feedTabs ?? defaults;
+  // A deep link or Back may reopen a hidden mix. Keep its identity visible just for that visit.
+  const shown = onSelect && !ids.includes(active) ? [...ids, active] : ids;
+  const byId = new Map(names.map((tab) => [tab.id, tab]));
+  const tabs = shown.map((id) => byId.get(id)).filter((tab) => !!tab);
+  const chooser = tabs.some((tab) => !defaults.includes(tab.id));
+  const tabClass = cn(
+    tabStyle,
+    chooser
+      ? 'grow basis-full gap-0 px-1 @min-[10rem]:basis-1/2 @min-[18rem]:basis-1/3 @min-[28rem]:basis-1/4 @min-[40rem]:basis-1/5 @min-[56rem]:basis-1/6'
+      : 'max-w-48 px-2 sm:px-3',
+  );
   const bar = useRef<HTMLDivElement>(null);
-  const order = ids.join(',');
+  const order = tabs.map((tab) => tab.id).join(',');
   useLayoutEffect(() => {
     const rail = bar.current;
     const selected = rail?.querySelector<HTMLElement>('[data-active]');
     if (!rail || !selected) return;
-    const track = rail.getBoundingClientRect();
-    const item = selected.getBoundingClientRect();
-    if (item.left < track.left || item.right > track.right)
-      rail.scrollBy?.({ left: item.left - track.left - (track.width - item.width) / 2 });
+    revealTab(rail, selected);
+    if (typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(() => revealTab(rail, rail.querySelector<HTMLElement>(':focus') ?? selected));
+    resize.observe(rail);
+    return () => resize.disconnect();
   }, [active, order]);
+
+  useLayoutEffect(() => {
+    const nav = bar.current?.parentElement;
+    if (!router || !nav || pending) return;
+    restoreHistoryReturnFocus(
+      router,
+      'home-tabs',
+      nav,
+      tabOwner(),
+      (key) => nav.querySelector<HTMLElement>(key === 'all' ? '[data-all-tabs]' : '[data-active]') ?? undefined,
+    );
+  }, [router, pending, active, order]);
+
+  function choice(tab: Tab) {
+    if (!tab.suffix) return tab.title;
+    const title = plainTitle(tab) + tab.suffix.replaceAll(' ', '\u00a0');
+    return sourceName(tab) + ' · ' + title;
+  }
+
+  function sourceName(tab: Tab) {
+    if (tab.stream) return byId.get(tab.stream)!.title;
+    if (tab.sources?.length === 1) return sourceLabel(tab.sources[0]!);
+    if (settings.searchFeeds?.some(({ id }) => id === tab.id)) return m.search_heading({}, options);
+    if (settings.zoneFeeds?.some(({ id }) => id === tab.id)) return m.following_kind_zone({}, options);
+    if (settings.topicFeeds?.some(({ id }) => id === tab.id)) return m.feeds_topic_feeds({}, options);
+    return m.feeds_activity({}, options);
+  }
 
   function open(tab: Tab) {
     if (tab.stream && onSelect) return onSelect(tab.stream, tab.id);
@@ -69,21 +155,31 @@ export function FeedNavigation({
     else window.location.assign(href);
   }
 
-  // A deep link or Back may reopen a hidden mix. Keep its identity visible just for that visit.
-  const shown = onSelect && !ids.includes(active) ? [...ids, active] : ids;
+  const blocked = (tab: Tab) => !!(tab.stream && onSelect && busy && (!pendingStream || pendingStream === tab.stream));
   return (
-    <nav aria-label={m.nav_home({}, options)} className="flex min-w-0 max-w-full flex-[1_1_16rem] items-center gap-1">
+    <nav
+      aria-label={m.nav_home({}, options)}
+      className={cn('flex min-w-0 max-w-full flex-1 items-center gap-1', chooser ? 'basis-[22rem]' : 'basis-64')}
+    >
       <div
         ref={bar}
-        className="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]"
+        onFocus={(event) => revealTab(event.currentTarget, event.target)}
+        className={cn(
+          'flex min-w-0 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:thin]',
+          chooser ? '@container flex-1 snap-x snap-mandatory' : 'gap-1',
+        )}
       >
-        {shown.map((id) => {
-          const tab = names.find((candidate) => candidate.id === id);
-          if (!tab) return null;
+        {tabs.map((tab) => {
+          const { id, suffix } = tab;
           const selected = active === id;
           const stream = tab.stream;
-          const title = <bdi className="truncate">{tab.title}</bdi>;
-          const disabled = busy && (!pendingStream || pendingStream === tab.stream);
+          const title = (
+            <>
+              <bdi className="truncate">{plainTitle(tab)}</bdi>
+              {suffix && <span className="shrink-0 whitespace-pre tabular-nums">{suffix}</span>}
+            </>
+          );
+          const disabled = blocked(tab);
           return stream && onSelect ? (
             <Button
               key={id}
@@ -93,7 +189,11 @@ export function FeedNavigation({
               title={tab.title}
               aria-pressed={selected}
               aria-disabled={disabled}
-              onClick={() => !disabled && onSelect(stream, id)}
+              onClick={() => {
+                if (disabled) return;
+                if (!selected && router) rememberHistoryReturnTarget(router, 'home-tabs', 'active', tabOwner());
+                onSelect(stream, id);
+              }}
             >
               {title}
             </Button>
@@ -104,6 +204,10 @@ export function FeedNavigation({
               data-active={selected || undefined}
               aria-current={selected ? 'page' : undefined}
               title={tab.title}
+              data-history-return-key="active"
+              onClick={(event) => {
+                if (!selected && router) rememberHistoryReturnFocus(router, 'home-tabs', event, tabOwner());
+              }}
               {...(tab.stream
                 ? homeFeedTabLink(locale, id)
                 : { path: feedPath(id), href: `/${locale}${feedPath(id)}` })}
@@ -113,6 +217,28 @@ export function FeedNavigation({
           );
         })}
       </div>
+      {chooser && (
+        <Menu
+          closeOnNavigation
+          title={m.feeds_tabs_all({}, options)}
+          trigger={
+            <Button variant="ghost" className="ui-control gap-1 px-1" data-all-tabs>
+              {m.feeds_tabs_all({}, options)} <ChevronDown aria-hidden />
+            </Button>
+          }
+          entries={tabs.map((tab) => ({
+            type: 'item',
+            label: choice(tab),
+            current: tab.id === active,
+            disabled: blocked(tab),
+            onSelect: () => {
+              if (tab.id === active || blocked(tab)) return;
+              if (router) rememberHistoryReturnTarget(router, 'home-tabs', 'all', tabOwner());
+              open(tab);
+            },
+          }))}
+        />
+      )}
       {failed ? (
         <Button variant="ghost" size="sm" onClick={retry}>
           {m.library_follow_retry()}
@@ -122,8 +248,7 @@ export function FeedNavigation({
           tabs={names}
           ids={ids}
           afterSave={(next) => {
-            if ((onSelect || ids.includes(active)) && !next.includes(active))
-              open(tabs.find((tab) => tab.id === next[0])!);
+            if ((onSelect || ids.includes(active)) && !next.includes(active)) open(byId.get(next[0]!)!);
           }}
         />
       ) : null}

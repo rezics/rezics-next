@@ -13,8 +13,13 @@ Decision: activity retry admits one in-flight refresh synchronously, including t
 the disabled button. It releases that slot after settlement; only the originating reader may update its pending UI.
 
 When activity is current, put **Refresh discussion** in the opening menu if no continuation or readable reply is available.
-The opening and unavailable rows do not count as readable replies. Recovery for failed activity and participation stays beside the affected action. A visitor can recheck the same page after replies
-arrive or disappear, preserving the original cursor and selected post without scanning ahead.
+The opening and unavailable rows do not count as readable replies. If only the count is missing, show
+**Refresh reply count** with the count notice. Participation problems retain their separate explanation
+and the discussion refresh. Both recheck the same page, preserving the original cursor and selected post.
+
+When a page ends with just the opening, describe what is visible on that page. Only a first page with
+a current, exact public count of zero and no continuation can state that there are no public replies.
+A lower bound, retired count or search with no matches cannot establish this.
 
 Activity uses the reader's exact query key, the shared browser observation/cache subscription and a retiring address
 lease. Fetching, invalidation, replacement and session changes retire displayed advice without retiring readable bodies
@@ -44,9 +49,4 @@ Content supplies authoritative reply count and last conversation activity throug
 loaded reply length and first-post edit time cannot substitute for them. Home remains the sole feed assembler.
 Board, thread and Subject readers consume exact installed count-kind, cohort, contribution-time and freshness fields
 in their existing bounded page, preserving exact, lower-bound, zero and withheld meanings. Optional consumer fields
-and internal factories do not establish usable schema or transport. Readiness requires delivered generated types
-and reached native outcomes, followed by inspection of the existing interface; this adds no frontend owner.
-
-The [core-page audit](../../../../../docs/research/page-needs-api-render-audit.md) supplies supporting source evidence.
-Installed typing, prepared examples and this source contract do not establish native, rendered, accessibility or
-publication acceptance.
+Verify these fields in the generated response and the native result before checking what the reader sees.

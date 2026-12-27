@@ -3,7 +3,7 @@ import { currentCommand, noEffect, runCommand, type CommandTransaction } from '.
 import { partitionOf, routeOf } from '../route/route.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { withReadTransaction } from './read.ts';
@@ -178,7 +178,7 @@ async function recordIdentityMappingPointControlProof(
   const pin = names(input);
   const outcome = await runCommand(
     pool,
-    { partition: input.controlPartition, deadline: Date.now() + 5000 },
+    { maintenance: true, partition: input.controlPartition, deadline: Date.now() + 5000 },
     async (tx, { transactionId }) => {
       const command = currentCommand(tx);
       if (
@@ -296,7 +296,7 @@ async function depositIdentityMappingPointCustody(
   const pin = depositPin(home, committed);
   const outcome = await runCommand(
     pool,
-    { partition: home, deadline: Date.now() + 5000 },
+    { maintenance: true, partition: home, deadline: Date.now() + 5000 },
     async (tx, { transactionId }) => {
       const command = currentCommand(tx);
       if (command.basis !== null || command.partition !== home || command.transactionId !== transactionId)

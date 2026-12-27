@@ -47,29 +47,33 @@ export async function prepareCommunityPollBallotErasure(
   const route = pollRoute(accountId);
   pollRoute(threadId);
   const writeUntil = new Date(deadline).toISOString();
-  const { value } = await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
-    if (await lockErasureFence(tx, accountId)) return noEffect(false);
-    const { rows } = await tx.query<{ started: boolean }>(
-      'SELECT EXISTS(SELECT 1 FROM access.erasure WHERE route=$1 AND account_id=$2) AS started',
-      [route, accountId],
-    );
-    if (rows[0]?.started !== false) return noEffect(false);
-    await tx.query(
-      `INSERT INTO content.community_poll_ballot_locator(route,account_id,thread_id,write_until)
+  const { value } = await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(route), deadline },
+    async (tx) => {
+      if (await lockErasureFence(tx, accountId)) return noEffect(false);
+      const { rows } = await tx.query<{ started: boolean }>(
+        'SELECT EXISTS(SELECT 1 FROM access.erasure WHERE route=$1 AND account_id=$2) AS started',
+        [route, accountId],
+      );
+      if (rows[0]?.started !== false) return noEffect(false);
+      await tx.query(
+        `INSERT INTO content.community_poll_ballot_locator(route,account_id,thread_id,write_until)
        VALUES ($1,$2,$3,$4)
        ON CONFLICT (route,account_id,thread_id) DO UPDATE SET write_until=EXCLUDED.write_until
        WHERE content.community_poll_ballot_locator.write_until IS NULL
          OR content.community_poll_ballot_locator.write_until < EXCLUDED.write_until`,
-      [route, accountId, threadId, writeUntil],
-    );
-    return noEffect(true);
-  });
+        [route, accountId, threadId, writeUntil],
+      );
+      return noEffect(true);
+    },
+  );
   return value;
 }
 
 async function erasePollCopy(pool: Pool, accountId: string, threadId: string): Promise<void> {
   const route = pollRoute(threadId);
-  await runCommand(pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     await eraseCommunityPollBallot(tx, route, threadId, accountId);
     return noEffect(null);
   });
@@ -81,7 +85,7 @@ async function erasePollCopy(pool: Pool, accountId: string, threadId: string): P
 export async function eraseCommunityPollBallotsPage(pool: Pool, accountId: string) {
   const route = pollRoute(accountId);
   const partition = partitionOf(route);
-  const { value: page } = await runCommand(pool, { partition }, async (tx) => {
+  const { value: page } = await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     if (!(await lockErasureFence(tx, accountId)))
       throw new Error('Community poll ballot erasure requires a closed fence');
     const result = await tx.query<{ id: string; wait_ms: number }>(
@@ -99,7 +103,7 @@ export async function eraseCommunityPollBallotsPage(pool: Pool, accountId: strin
   if (ready.length === 0) return { more: true, delayMs: Math.min(...page.map(({ wait_ms }) => wait_ms)) };
   await noteAccountErasureFound({ pool }, accountId, 'content');
   for (const { id } of ready) await erasePollCopy(pool, accountId, id);
-  await runCommand(pool, { partition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     await tx.query(
       `DELETE FROM content.community_poll_ballot_locator
        WHERE route=$1 AND account_id=$2 AND thread_id=ANY($3::uuid[])`,
@@ -152,7 +156,7 @@ export function createCommunityPollBallotLocatorEffect(pool: Pool): Effect {
       if (!present) return;
       const route = pollRoute(accountId);
       const late = { accountId, participant: 'content', locator: `poll-ballot:${threadId}` } as const;
-      const result = await runCommand(pool, { partition: partitionOf(route) }, async (tx) => {
+      const result = await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
         if (await lockErasureFence(tx, accountId)) {
           const { rows } = await tx.query<{ covered: boolean }>(
             `SELECT EXISTS(SELECT 1 FROM content.community_poll_ballot_locator

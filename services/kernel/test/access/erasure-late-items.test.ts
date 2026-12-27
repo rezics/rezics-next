@@ -61,18 +61,26 @@ const record = (
   participant = 'content',
   partition = partitionOf(routeOf(accountId)!),
 ) =>
-  runCommand(db.pool, { partition, basis }, async (tx) => {
-    // A participant's fence is held by this same home command transaction.
-    await tx.query('SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
-      routeOf(accountId),
-      accountId,
-    ]);
-    await recordLateErasureItem(tx, { accountId, participant, locator });
-    return {
-      value: null,
-      events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
-    };
-  });
+  runCommand(
+    db.pool,
+    {
+      partition,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx) => {
+      // A participant's fence is held by this same home command transaction.
+      await tx.query('SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE', [
+        routeOf(accountId),
+        accountId,
+      ]);
+      await recordLateErasureItem(tx, { accountId, participant, locator });
+      return {
+        value: null,
+        events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+      };
+    },
+  );
 const resolve = (accountId: string, locator: string, participant = 'content') =>
   resolveLateErasureItem({ pool: db.pool }, { accountId, participant, locator });
 
@@ -98,19 +106,27 @@ beforeAll(async () => {
                 await record(hold.accountId, locator);
                 hold.located.release();
                 await within(hold.purge.reached, 'copy purge barrier');
-                await runCommand(db.pool, { partition: partitionOf(routeOf(locator)!), basis }, async (tx) => {
-                  await tx.query('DELETE FROM public.erasure_test_copy WHERE id=$1', [locator]);
-                  return {
-                    value: null,
-                    events: [
-                      {
-                        type: 'com.rezics.access.account-updated.v1',
-                        subject: hold.accountId,
-                        data: { accountId: hold.accountId },
-                      },
-                    ],
-                  };
-                });
+                await runCommand(
+                  db.pool,
+                  {
+                    partition: partitionOf(routeOf(locator)!),
+                    principal: { kind: 'account', id: basis.actorAccountId },
+                    basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+                  },
+                  async (tx) => {
+                    await tx.query('DELETE FROM public.erasure_test_copy WHERE id=$1', [locator]);
+                    return {
+                      value: null,
+                      events: [
+                        {
+                          type: 'com.rezics.access.account-updated.v1',
+                          subject: hold.accountId,
+                          data: { accountId: hold.accountId },
+                        },
+                      ],
+                    };
+                  },
+                );
                 await resolve(hold.accountId, locator);
               },
             },
@@ -168,10 +184,18 @@ test('a locator transaction records late work atomically; acknowledgement waits 
   const accountId = await account();
   const locator = newId(0x7361);
   await expect(
-    runCommand(db.pool, { partition: partitionOf(routeOf(accountId)!), basis }, async (tx) => {
-      await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
-      throw new Error('rollback locator transaction');
-    }),
+    runCommand(
+      db.pool,
+      {
+        partition: partitionOf(routeOf(accountId)!),
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+      },
+      async (tx) => {
+        await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
+        throw new Error('rollback locator transaction');
+      },
+    ),
   ).rejects.toThrow('rollback locator transaction');
   expect((await status(accountId))?.outstanding.lateItems).toBe(false);
   await record(accountId, locator);
@@ -231,37 +255,53 @@ test('the undelivered frontier and a held locator effect block durable completio
   const locator = newId(0x7361);
   const hold = { accountId, located: barrier(), purge: barrier() };
   holds.set(locator, hold);
-  const copied = await runCommand(db.pool, { partition: partitionOf(routeOf(locator)!), basis }, async (tx) => {
-    await tx.query('INSERT INTO public.erasure_test_copy VALUES($1,$2)', [locator, 'private payload']);
-    return { value: locator, events: [{ type: CREATED, data: { id: locator } }] };
-  });
+  const copied = await runCommand(
+    db.pool,
+    {
+      partition: partitionOf(routeOf(locator)!),
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx) => {
+      await tx.query('INSERT INTO public.erasure_test_copy VALUES($1,$2)', [locator, 'private payload']);
+      return { value: locator, events: [{ type: CREATED, data: { id: locator } }] };
+    },
+  );
   // The relay is held by the test: no delivery call occurs until every participant acknowledges.
-  await runCommand(db.pool, { partition: partitionOf(routeOf(accountId)!), basis }, async (tx) => {
-    await tx.query("UPDATE access.account SET state='deleted' WHERE route=$1 AND account_id=$2", [
-      routeOf(accountId),
-      accountId,
-    ]);
-    await tx.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,clock_timestamp())', [
-      routeOf(accountId),
-      accountId,
-    ]);
-    return {
-      value: null,
-      events: [
-        {
-          type: 'com.rezics.access.account-tombstoned.v1',
-          subject: accountId,
-          data: {
-            accountId,
-            receiptId: newId(0x7351),
-            minimumAuthnEpoch: '2',
-            kind: 'tombstone',
-            priorOperatorAccountId: null,
+  await runCommand(
+    db.pool,
+    {
+      partition: partitionOf(routeOf(accountId)!),
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx) => {
+      await tx.query("UPDATE access.account SET state='deleted' WHERE route=$1 AND account_id=$2", [
+        routeOf(accountId),
+        accountId,
+      ]);
+      await tx.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,clock_timestamp())', [
+        routeOf(accountId),
+        accountId,
+      ]);
+      return {
+        value: null,
+        events: [
+          {
+            type: 'com.rezics.access.account-tombstoned.v1',
+            subject: accountId,
+            data: {
+              accountId,
+              receiptId: newId(0x7351),
+              minimumAuthnEpoch: '2',
+              kind: 'tombstone',
+              priorOperatorAccountId: null,
+            },
           },
-        },
-      ],
-    };
-  });
+        ],
+      };
+    },
+  );
   await acknowledgeAll(accountId);
   expect((await advance(accountId)).value).toBe(false);
   expect(await status(accountId)).toMatchObject({
@@ -349,10 +389,18 @@ test('the frontier finds non-zero priority pending work and ignores unrelated fa
      SELECT $2,$3,workflow_until+1 FROM access.erasure WHERE account_id=$1`,
     [accountId, `later:${accountId}`, locatorEffect],
   );
-  await runCommand(db.pool, { partition: partitionOf(routeOf(accountId)!), basis }, async (tx) => {
-    await resolveLocatorWork(tx, pendingId);
-    return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
-  });
+  await runCommand(
+    db.pool,
+    {
+      partition: partitionOf(routeOf(accountId)!),
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (tx) => {
+      await resolveLocatorWork(tx, pendingId);
+      return { value: null, events: [{ type: 'com.rezics.access.account-updated.v1', data: { accountId } }] };
+    },
+  );
   expect((await advance(accountId)).value).toBe(true);
   expect((await status(accountId))?.state).toBe('complete');
   await client.cancelWorkflow(`slow:${accountId}`);

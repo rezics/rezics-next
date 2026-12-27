@@ -344,9 +344,7 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(
       commandDetails.getByText(m.settings_verification_diagnostic_code({ code: 'dependency_unavailable' })),
     ).toBeVisible();
-    await expect(
-      commandDetails.getByText(m.settings_verification_diagnostic_request({ requestId: 'verification-send' })),
-    ).toBeVisible();
+    await expect(commandDetails.getByRole('button', { name: /verification-send/ })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     const originalSummary = view.getByText(m.settings_verification_original());
     await expectComfortableAction(originalSummary);

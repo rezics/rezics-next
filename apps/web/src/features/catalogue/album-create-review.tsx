@@ -11,7 +11,9 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ReadingDate } from '../pages/reading-date';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { albumFieldLabel, type AlbumRow } from './album-create-guidance';
-import { creditLabel, targetPeers } from './credit-fields';
+import { reviewedTargetReading } from './draft-target-reading';
+import { StatementReadingProvider, useStatementReading } from './statement-reading';
+import { creditLabel, TargetDistinction } from './credit-fields';
 import { useLayoutEffect, useRef } from 'react';
 
 export function albumCreateFingerprint(
@@ -40,6 +42,7 @@ export function AlbumCreateReview({
 }) {
   const o = { locale: locale as never };
   const review = useRef<HTMLElement>(null);
+  const reading = useStatementReading();
   useLayoutEffect(() => {
     review.current?.focus({ preventScroll: true });
     review.current?.scrollIntoView?.({ block: 'start' });
@@ -65,16 +68,6 @@ export function AlbumCreateReview({
             const name = pickText(release.properties[id]?.labels ?? {}, locale);
             const label = albumFieldLabel(id, locale);
             const title = label || name.text || id;
-            const related = Object.fromEntries(
-              Object.values(row.picked ?? {}).map((target) => [
-                target.id,
-                { labels: { [locale]: target.title }, ...(target.types[0] ? { type: target.types[0] } : {}) },
-              ]),
-            );
-            const chosen =
-              row.statement.value.type === 'value' && typeof row.statement.value.content === 'string'
-                ? row.picked?.[row.statement.value.content]
-                : undefined;
             const detailId = 'album-review-' + row.id;
             return (
               <ContentItemFrame
@@ -90,17 +83,16 @@ export function AlbumCreateReview({
                   {title}
                 </ContentItemHeading>
                 <div id={detailId} className="min-w-0 col-start-1 sm:col-start-2">
-                  <StatementSummary
-                    labelled
-                    groupedDetails
-                    qualifierLabel={(property) => creditLabel(property, locale)}
-                    statement={creationStatement(row.statement, release)}
-                    read={{ release, source: null, public: { related, subject: { type: item.type } } }}
-                    locale={locale}
-                  />
-                  {chosen && targetPeers(chosen).length > 0 && (
-                    <ResourceIdentifier value={chosen.id} peers={targetPeers(chosen)} locale={locale} />
-                  )}
+                  <StatementReadingProvider port={reviewedTargetReading(reading, row.picked, locale)}>
+                    <StatementSummary
+                      labelled
+                      groupedDetails
+                      qualifierLabel={(property) => creditLabel(property, locale)}
+                      statement={creationStatement(row.statement, release)}
+                      read={{ release, source: null, public: { related: {}, subject: { type: item.type } } }}
+                      locale={locale}
+                    />
+                  </StatementReadingProvider>
                 </div>
                 <div className="col-start-2 row-start-1 row-span-2 sm:col-start-3">
                   <CreateReviewEdit
@@ -117,7 +109,7 @@ export function AlbumCreateReview({
       <NativeDisclosure label={m.catalogue_creation_technical_details({}, o)}>
         <p>
           {m.people_profile_review_type({}, o)} · {pickText(release.types[albumType]?.labels ?? {}, locale).text} ·{' '}
-          <code>{item.type}</code>
+          <ResourceIdentifier value={item.type} label={m.people_profile_review_type({}, o)} locale={locale} full />
         </p>
         {rows.map(({ id, statement }) => (
           <StatementTechnicalDetails
@@ -152,14 +144,14 @@ export function SubmittedAlbumFacts({
     if (!artist?.title) return [];
     const role = statement.qualifiers?.find((part) => part.property.id === 'wdt:P3831');
     const roleId = role?.value.type === 'value' ? role.value.content : null;
-    const label = typeof roleId === 'string' ? row?.picked?.[roleId]?.title : undefined;
+    const pickedRole = typeof roleId === 'string' ? row.picked?.[roleId] : undefined;
     return [
       <dd key={row.id}>
-        <bdi>{artist.title}</bdi>
-        {label && (
+        <bdi>{artist.title}</bdi> <TargetDistinction target={artist} locale={locale} />
+        {pickedRole?.title && (
           <>
             {' '}
-            · <bdi>{label}</bdi>
+            · <bdi>{pickedRole.title}</bdi> <TargetDistinction target={pickedRole} locale={locale} />
           </>
         )}
       </dd>,

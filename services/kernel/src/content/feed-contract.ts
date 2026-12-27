@@ -1,5 +1,4 @@
 import { memoizedValue } from '../memoized.ts';
-import type { FeedPostPhoto } from './contract/feed.ts';
 import { DocumentImagePresentationSchema } from './schemas.ts';
 import { READING_PAGE_DOCUMENT_MEDIA_LIMIT } from './contract/reading-page.ts';
 import { FeedViewerPersonalActionsSchema } from './feed-viewer-schema.ts';
@@ -21,12 +20,16 @@ import { REACTION_KINDS } from './events.ts';
 import type { ReactionCountFreshness, ViewerReactionKind } from './reads.ts';
 import type { ReactionTarget } from './reactions.ts';
 import { FeedParentContextSchema, FeedReviewContextSchema } from './feed-context-schema.ts';
-import type { FeedParentContext, FeedReviewContext } from './model.ts';
+import type { FeedParentContext } from './model.ts';
 import {
   FEED_PAGE_LIMIT,
+  FEED_PROSE_LIMIT,
+  FEED_SUBJECT_MENTION_LIMIT,
   type FeedCollectionDiscoverySummary,
+  type FeedContentSummary,
   type FeedFollowingCollectionSummary,
   type FeedItem,
+  type PublishedFeedItem,
   type FeedPage,
 } from './contract/index.ts';
 
@@ -34,7 +37,7 @@ const closed = { additionalProperties: false } as const;
 const nullable = t.Union([t.String(), t.Null()]);
 const uuid = t.String({ format: 'uuid' });
 export const FeedSelectionIdSchema = t.String({ format: 'uuid' });
-export type FeedSelection = { realmId?: string; ratingQuestionId?: string };
+export type { FeedSelection } from './contract/feed.ts';
 
 export const FeedKindSchema = t.String({ minLength: 1, maxLength: 256 });
 
@@ -180,23 +183,65 @@ export const FeedSubjectReactionsSchema = t.Object(
   closed,
 );
 export type FeedSubjectReactions = Static<typeof FeedSubjectReactionsSchema>;
-function feedSubjectSummary() {
-  return memoizedValue(feedSubjectSummary, () =>
-    t.Object({ ...SubjectSummarySchema.properties, subjectReactions: t.Optional(FeedSubjectReactionsSchema) }, closed),
+const prose = t.String({ minLength: 1, maxLength: FEED_PROSE_LIMIT });
+const postRevision = t.Object({ postId: uuid, revisionId: uuid }, closed);
+const subjectMentions = t.Optional(
+  t.Array(
+    t.Object(
+      { subjectId: uuid, offset: t.Integer({ minimum: 0, maximum: FEED_PROSE_LIMIT * 2 - 1 }), label: prose },
+      closed,
+    ),
+    { minItems: 1, maxItems: FEED_SUBJECT_MENTION_LIMIT },
+  ),
+);
+const contentProse = {
+  excerpt: t.Optional(prose),
+  revision: t.Optional(postRevision),
+  truncated: t.Optional(t.Literal(true)),
+  subjectMentions,
+};
+function introduction() {
+  return memoizedValue(introduction, () =>
+    t.Object(
+      {
+        language: t.String(),
+        text: t.Optional(prose),
+        revision: postRevision,
+        truncated: t.Optional(t.Literal(true)),
+        subjectMentions,
+        photos: feedPhotos(),
+      },
+      closed,
+    ),
   );
 }
 
-export type FeedContentSummary = {
-  photos?: readonly FeedPostPhoto[];
-  author?: FeedAuthor;
-  excerpt?: string;
-  reviewContext?: FeedReviewContext;
-  conversationActivity?: FeedConversationActivity;
-  reactionTarget?: FeedReactionTarget;
-  reactions?: FeedReactionCounts;
-  viewerReaction?: ViewerReactionKind | null;
-  reactionAdvice?: FeedReactionAdvice;
-};
+function feedSubjectSummary() {
+  return memoizedValue(feedSubjectSummary, () =>
+    t.Object(
+      {
+        ...SubjectSummarySchema.properties,
+        subjectReactions: t.Optional(FeedSubjectReactionsSchema),
+        authors: t.Optional(
+          t.Array(
+            t.Object(
+              {
+                id: uuid,
+                label: t.Object({ value: t.String(), language: t.String() }, closed),
+              },
+              closed,
+            ),
+            { minItems: 1, maxItems: 3 },
+          ),
+        ),
+        about: t.Optional(introduction()),
+      },
+      closed,
+    ),
+  );
+}
+
+export type { FeedContentSummary };
 export type FeedConversationActivity =
   | Readonly<{
       state: 'current';
@@ -239,7 +284,8 @@ function contentSummaryFields() {
   return memoizedValue(contentSummaryFields, () => ({
     photos: feedPhotos(),
     author: t.Optional(FeedAuthorSchema),
-    excerpt: t.Optional(t.String({ maxLength: 160 })),
+    publishedByDelegate: t.Optional(t.Literal(true)),
+    ...contentProse,
     reviewContext: t.Optional(FeedReviewContextSchema),
     conversationActivity: t.Optional(conversationActivity),
     reactionTarget: t.Optional(reactionTarget),
@@ -250,12 +296,13 @@ function contentSummaryFields() {
 }
 function threadSummary() {
   return memoizedValue(threadSummary, () =>
-    t.Unsafe<Pick<ThreadView, 'id' | 'kind' | 'title' | 'createdAt'> & FeedContentSummaryFields>(
+    t.Unsafe<Pick<ThreadView, 'id' | 'kind' | 'question' | 'title' | 'createdAt'> & FeedContentSummaryFields>(
       t.Object(
         {
           ...contentSummaryFields(),
           id: uuid,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+          question: t.Optional(t.Literal(true)),
           title: nullable,
           createdAt: t.String(),
         },
@@ -308,6 +355,9 @@ function discoveryReviewSummary() {
         Pick<
           FeedContentSummaryFields,
           | 'photos'
+          | 'revision'
+          | 'truncated'
+          | 'subjectMentions'
           | 'reactionTarget'
           | 'reactions'
           | 'viewerReaction'
@@ -322,7 +372,7 @@ function discoveryReviewSummary() {
           kind: t.Literal('review'),
           title: nullable,
           author: t.Optional(t.Object({ displayName: nullable, handle: nullable }, closed)),
-          excerpt: t.Optional(t.String({ maxLength: 640 })),
+          ...contentProse,
           photos: feedPhotos(),
           subject: t.Optional(t.Union([t.Object({ id: uuid, title: nullable }, closed), t.Null()])),
           reviewContext: t.Optional(FeedReviewContextSchema),
@@ -384,14 +434,14 @@ const semanticKey = t.Object(
 );
 export function FeedItemSchema() {
   return memoizedValue(FeedItemSchema, () =>
-    t.Unsafe<FeedItem>(
+    t.Unsafe<PublishedFeedItem>(
       t.Union([
         t.Object(
           {
             ...common,
             source: t.Literal('discovery'),
             key: semanticKey,
-            summary: feedSubjectSummary(),
+            summary: t.Object({ ...feedSubjectSummary().properties, about: introduction() }, closed),
             destination: destination('subject'),
           },
           closed,
@@ -528,6 +578,7 @@ export function FeedPageSchema() {
             ]),
           ),
           next: nullable,
+          replay: t.Optional(t.String({ minLength: 1, maxLength: 32768 })),
           asOf: t.String({ format: 'date-time' }),
           reactionsAsOf: t.Optional(t.Union([reactionFreshness, t.Null()])),
           sources: t.Object(

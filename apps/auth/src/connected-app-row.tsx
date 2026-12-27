@@ -193,12 +193,12 @@ export function ConnectedAppRow({
           </NativeDisclosureSummary>
           <div className="grid gap-3 pb-5 wrap-anywhere">
             <p>
-              <ClientIdentifier id={row.client_id} />
+              <ClientIdentifier id={row.client_id} peers={peers} />
             </p>
             {row.granted.length ? (
               <>
                 {isDeveloperClientId(row.client_id) ? <p>{sharingMessages().connection}</p> : null}
-                <ConnectedPermissions scopes={row.granted} label={label} />
+                <ConnectedPermissions granted scopes={row.granted} label={label} />
                 <PermissionLimits />
               </>
             ) : null}

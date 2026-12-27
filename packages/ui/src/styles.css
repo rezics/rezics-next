@@ -147,6 +147,7 @@
   --color-foreground: var(--foreground);
 
   --color-destination: var(--destination);
+  --color-identifier: var(--identifier);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
@@ -448,6 +449,7 @@
   --popover-foreground: oklch(0.145 0 0);
 
   --destination: oklch(0.465 0.16 258);
+  --identifier: oklch(0.46 0.075 195);
   --primary: oklch(0.205 0 0);
 
   --primary-foreground: oklch(0.985 0 0);
@@ -667,7 +669,6 @@
     :where(
       [data-slot='input'],
       [data-slot='input-group'],
-      [data-slot='native-select'],
       [data-slot='select-trigger'],
       [data-slot='select-item']
     ) {
@@ -764,6 +765,19 @@
     overflow-wrap: anywhere;
   }
 
+  /* Base UI omits the visible overlay for nested dialogs. Stack the child portal
+     as a unit so its dismissal backdrop also sits above the parent's controls. */
+  [data-slot='dialog-portal'] > [data-slot='dialog-content'] {
+    &[data-nested-dialog-open]:has(~ [data-slot='dialog-portal']) {
+      opacity: 0.25;
+    }
+
+    & ~ [data-slot='dialog-portal']:has(> [data-slot='dialog-content'][data-nested]) {
+      position: relative;
+      z-index: 50;
+    }
+  }
+
   [data-slot='sheet-content'] {
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
@@ -805,6 +819,7 @@
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
     --destination: oklch(0.79 0.11 252);
+    --identifier: oklch(0.78 0.085 190);
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
     --secondary: oklch(0.269 0 0);

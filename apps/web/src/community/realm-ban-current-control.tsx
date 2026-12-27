@@ -2,6 +2,8 @@ import { type Ref, useImperativeHandle, useId, useLayoutEffect, useRef, useState
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { parseRealmBanTarget, type ResolveBanTarget } from './realm-ban-target';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import {
@@ -27,7 +29,9 @@ import {
 export function RealmBanCurrentControl({
   realmId,
   inspect,
+  resolve,
   inspectAccount,
+  onObservation,
   peers = [],
   cursor,
   gate,
@@ -36,7 +40,9 @@ export function RealmBanCurrentControl({
 }: {
   realmId: string;
   inspect: InspectRealmBanCurrent;
+  resolve?: ResolveBanTarget;
   inspectAccount?: Ref<(accountId: string) => void>;
+  onObservation?: (observation: RealmBanCurrentObservation) => void;
   peers?: readonly string[];
   cursor?: string | undefined;
   gate: RealmBanLifetime;
@@ -58,6 +64,11 @@ export function RealmBanCurrentControl({
   const trigger = useRef<HTMLButtonElement | null>(null);
   const sequence = useRef(0);
   const draftNow = useRef('');
+  const lookup = useRef<AbortController | null>(null);
+  const valid = Boolean(
+    currentBanAccountKey(draft) ||
+    (resolve && draft && typeof window !== 'undefined' && parseRealmBanTarget(draft, window.location.origin)),
+  );
   const selectedNow = useRef<RealmBanCurrentInput | null>(null);
   const active = useRef(false);
   const working = useRef(false);
@@ -67,6 +78,7 @@ export function RealmBanCurrentControl({
     active.current = true;
     return () => {
       active.current = false;
+      lookup.current?.abort();
       sequence.current++;
     };
   }, []);
@@ -76,6 +88,7 @@ export function RealmBanCurrentControl({
     JSON.stringify([gate.id, draft, selection]),
     undefined,
     () => {
+      lookup.current?.abort();
       sequence.current++;
     },
     'realm-ban',
@@ -87,21 +100,18 @@ export function RealmBanCurrentControl({
     const key = currentBanAccountKey(accountId);
     if (!disclosure || !key) return;
     disclosure.open = true;
-    draftNow.current = key;
-    setDraft(key);
+    draftNow.current = '';
+    setDraft('');
     selectedNow.current = null;
     void review(key);
   });
 
-  async function review(accountId: string) {
+  async function review(value: string) {
     if (!gate.current() || disabled || working.current || active.current === false) return;
     working.current = true;
     const current = ++sequence.current;
     const ticket = gate.ticket();
     const owns = () => active.current && gate.owns(ticket) && sequence.current === current;
-    const input = selectedNow.current ?? Object.freeze({ realmId, accountId, ...(cursor ? { cursor } : {}) });
-    selectedNow.current = input;
-    setSelection(input);
     setResult(null);
     setConfirmation(null);
     setPending(true);
@@ -109,11 +119,27 @@ export function RealmBanCurrentControl({
     try {
       await Promise.resolve();
       if (!owns()) return;
+      let accountId = selectedNow.current?.accountId ?? currentBanAccountKey(value);
+      if (!accountId && resolve) {
+        const handle = parseRealmBanTarget(value, window.location.origin);
+        if (!handle) throw new Error('Invalid account');
+        const request = new AbortController();
+        lookup.current = request;
+        const resolved = await resolve(handle, request.signal);
+        if (!owns() || request.signal.aborted) return;
+        if (resolved.state === 'ready' && resolved.target.lookupHandle === handle)
+          accountId = currentBanAccountKey(resolved.target.account.id);
+      }
+      if (!accountId) throw new Error('Account unavailable');
+      const input = selectedNow.current ?? Object.freeze({ realmId, accountId, ...(cursor ? { cursor } : {}) });
+      selectedNow.current = input;
+      setSelection(input);
       next = admitRealmBanCurrent(input, await inspect(input));
     } catch {
       next = { state: 'unavailable' };
     }
     if (!owns()) return;
+    if (next.state === 'current' || next.state === 'absent') onObservation?.(next);
     setResult(next);
     working.current = false;
     setPending(false);
@@ -133,18 +159,18 @@ export function RealmBanCurrentControl({
         <FieldLabel htmlFor={`${id}-account`}>{m.realm_bans_inspect_account()}</FieldLabel>
         <Input
           ref={field}
+          name="inspect-account"
           dir="ltr"
-          className="font-mono text-sm"
+          className="text-sm"
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             event.preventDefault();
-            const key = currentBanAccountKey(draft);
-            if (key && !event.repeat) void review(key);
+            if ((valid || selection) && !event.repeat) void review(draft);
           }}
           id={`${id}-account`}
           autoComplete="off"
           spellCheck={false}
-          maxLength={36}
+          maxLength={2048}
           value={draft}
           disabled={disabled || pending}
           onChange={(event) => {
@@ -164,11 +190,8 @@ export function RealmBanCurrentControl({
           type="button"
           variant="outline"
           className={realmBanActionClass}
-          disabled={disabled || pending || !currentBanAccountKey(draft)}
-          onClick={() => {
-            const key = currentBanAccountKey(draft);
-            if (key) void review(key);
-          }}
+          disabled={disabled || pending || (!selection && !valid)}
+          onClick={() => void review(draft)}
         >
           {selection ? m.realm_bans_inspect_retry() : m.realm_bans_inspect_action()}
         </Button>
@@ -196,7 +219,7 @@ export function RealmBanCurrentControl({
       </div>
       {selection && result?.state !== 'current' && result?.state !== 'absent' ? (
         <p className="text-sm [overflow-wrap:anywhere]">
-          <bdi>{selection.accountId}</bdi>
+          <ResourceIdentifier value={selection.accountId} label={m.realm_bans_details_account()} peers={peers} />
         </p>
       ) : null}
       {pending || result ? (

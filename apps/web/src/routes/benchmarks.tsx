@@ -11,7 +11,17 @@ import { pageHeadContext } from '../shell/head-context';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 
 const id = v.pipe(v.string(), v.uuid());
+const reports = v.literal('reports');
 const address = v.union([
+  v.strictObject({ view: reports, id, against: v.exactOptional(id) }),
+  v.strictObject({ view: reports, subjectId: v.exactOptional(id), baseline: v.exactOptional(id) }),
+  v.strictObject({ view: reports, releaseId: id }),
+  v.strictObject({
+    view: reports,
+    publish: v.literal('1'),
+    subjectId: v.exactOptional(id),
+    releaseId: v.exactOptional(id),
+  }),
   v.strictObject({
     compare: v.pipe(
       v.string(),
@@ -42,6 +52,11 @@ function Workspace() {
   return (
     <AuthoringDepartureBoundary
       key={JSON.stringify([getLocale(), session.state, session.subject, search])}
+      navigationMessages={{
+        title: m.benchmark_leave_title(),
+        unsaved: m.benchmark_leave_unsaved(),
+        pending: m.benchmark_leave_pending(),
+      }}
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search])}
     >
       <Benchmarks search={search} session={session} />

@@ -32,6 +32,25 @@ const search = async () => [
     cover: null,
   },
 ];
+const similar = async () => [
+  {
+    id: '00000000-0000-4000-8000-000000000099',
+    title: 'Observatory season',
+    types: ['schema:TVSeason'],
+    typeLabel: 'Season',
+    year: 1998,
+    cover: null,
+  },
+  { id: parent, title: 'Observatory season', types: ['schema:TVSeason'], typeLabel: 'Season', year: 2016, cover: null },
+  {
+    id: '00000000-0000-4000-9000-000000000302',
+    title: 'Aya Mori',
+    types: ['schema:Person'],
+    typeLabel: 'Person',
+    cover: null,
+  },
+  { id: person, title: 'Aya Mori', types: ['schema:Person'], typeLabel: 'Person', cover: null },
+];
 const row = (property: string, content: ScreenRow['statement']['value']): ScreenRow => ({
   key: crypto.randomUUID(),
   statement: { property: { id: property }, value: content, qualifiers: [], references: [], rank: 'normal' },
@@ -101,11 +120,13 @@ type Run = {
 const runs = new WeakMap<HTMLElement, Run>();
 function Journey({
   scenario = 'ready',
+  namesakes = false,
   retirement = false,
   stale = false,
   long = false,
 }: {
   scenario?: ScreenScenario;
+  namesakes?: boolean;
   retirement?: boolean;
   stale?: boolean;
   long?: boolean;
@@ -175,7 +196,7 @@ function Journey({
           locale={locale}
           session={scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
           transport={transport}
-          search={search}
+          search={namesakes ? similar : search}
           onNavigate={(href) => run.navigations.push(href)}
         />
       </CandidateReaderBoundary>
@@ -187,7 +208,7 @@ function Family({
   scenario = 'ready',
   rtl = false,
 }: {
-  mode?: 'journey' | 'independent' | 'long' | 'missing' | 'disabled' | 'retirement' | 'stale';
+  mode?: 'journey' | 'namesakes' | 'independent' | 'long' | 'missing' | 'disabled' | 'retirement' | 'stale';
   scenario?: ScreenScenario;
   rtl?: boolean;
 }) {
@@ -211,6 +232,7 @@ function Family({
       ) : (
         <Journey
           scenario={scenario}
+          namesakes={mode === 'namesakes'}
           retirement={mode === 'retirement'}
           stale={mode === 'stale'}
           long={mode === 'long'}
@@ -278,7 +300,7 @@ async function page(canvasElement: HTMLElement) {
   await expect(canvasElement.querySelectorAll('[data-screen-family]')).toHaveLength(1);
   return canvas;
 }
-async function fill(canvasElement: HTMLElement, long = false) {
+async function fill(canvasElement: HTMLElement, long = false, namesakes = false) {
   const canvas = within(canvasElement);
   const name = (property: string) => (long ? longName(property) : field(property));
   await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Episode');
@@ -313,11 +335,11 @@ async function fill(canvasElement: HTMLElement, long = false) {
       );
       const body = within(canvasElement.ownerDocument.body);
       await expect(body.queryByRole('option', { name: /Wrong target/ })).not.toBeInTheDocument();
-      await userEvent.click(
-        await body.findByRole('option', {
-          name: property === 'schema:director' ? /Aya Mori/ : /Observatory season/,
-        }),
-      );
+      const options = await body.findAllByRole('option', {
+        name: property === 'schema:director' ? /Aya Mori/ : /Observatory season/,
+      });
+      await expect(options).toHaveLength(namesakes ? 2 : 1);
+      await userEvent.click(options.at(-1)!);
       if (property === 'schema:director') {
         await chooseSelectValue(
           section.getByRole('combobox', { name: m.correction_add_qualifier() }),
@@ -456,6 +478,26 @@ export const Disabled: Story = {
   args: { mode: 'disabled' },
   play: async ({ canvasElement }) => {
     for (const control of canvasElement.querySelectorAll('input, select, button')) await expect(control).toBeDisabled();
+  },
+};
+export const NamesakeReview: Story = {
+  args: { mode: 'namesakes' },
+  play: async ({ canvasElement }) => {
+    await page(canvasElement);
+    const canvas = await fill(canvasElement, false, true);
+    const director = factSection(canvas, field('schema:director'));
+    const reference = director.querySelector('[data-slot="entity-picker"] button code')!.textContent!;
+    await expect(reference).toContain('8');
+    await expect(reference).not.toBe(person);
+    const season = factSection(canvas, field('schema:isPartOf'));
+    await expect(season).toHaveTextContent('2016');
+    await expect(season.querySelector('[data-slot="entity-picker"] button code')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
+    const review = await canvas.findByRole('region', { name: m.screen_profile_review_title() });
+    await expect(review).toHaveTextContent('2016');
+    await expect(review).not.toHaveTextContent('1998');
+    await expect(within(review).getByText(reference, { selector: 'button code' })).toBeVisible();
+    await expect(runFor(canvasElement).commands).toHaveLength(0);
   },
 };
 export const CompleteCreation: Story = {

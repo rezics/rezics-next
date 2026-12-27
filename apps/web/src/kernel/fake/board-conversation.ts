@@ -447,6 +447,7 @@ function largeThreadReply(index: number): AvailablePost {
       previous === null ? largeConversationThread.firstPost.id : id(1000 + replyIndexStart + previous),
     ),
     boardId: largeConversationBoardId,
+    ...(index === 7 ? { publishedByDelegate: true as const } : {}),
     authorId: [discussionAuthors.mira, discussionAuthors.jonas, discussionAuthors.mira, discussionAuthors.ana][
       index % 4
     ]!.id,
@@ -454,6 +455,10 @@ function largeThreadReply(index: number): AvailablePost {
     createdAt: new Date(Date.UTC(2026, 10, 30, 12) + (index + 1) * 60_000).toISOString(),
   };
 }
+
+export const savedDiscussionPostId = largeThreadReply(22).id;
+const expiredOffset = Math.ceil(largeThreadReplyCount / conversationPageSize) * conversationPageSize;
+export const expiredDiscussionCursor = `replies/${expiredOffset}+=`;
 
 function pageOffset(cursor: string | null, prefix: 'board' | 'replies', total: number) {
   if (cursor === null) return 0;
@@ -531,6 +536,41 @@ function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer
   return { ...item, reactions, viewerReaction: viewer ? (readers.get(viewer) ?? null) : null };
 }
 let concluded = false;
+let discussionFailure: 'title' | 'challenge' | undefined;
+
+export function interruptDiscussionTitle() {
+  discussionFailure = 'title';
+}
+
+export function challengeDiscussionRead() {
+  discussionFailure = 'challenge';
+}
+
+function discussionChallenge(request: Request, threadId: string | undefined) {
+  if (
+    discussionFailure !== 'challenge' ||
+    threadId !== largeConversationThread.id ||
+    !request.headers.has('authorization')
+  )
+    return;
+  return {
+    status: 401,
+    code: 'invalid_credentials',
+    headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"', 'Content-Type': 'application/problem+json' },
+  };
+}
+
+let continuationInterrupted = false;
+export function interruptReplyContinuation() {
+  continuationInterrupted = true;
+}
+
+let countInterrupted = false;
+export function interruptReplyCount() {
+  countInterrupted = true;
+  return resetConversationExamples;
+}
+
 let replyAccess: 'interrupted' | 'denied' | undefined;
 
 export function prepareReplyAccess(state: 'interrupted' | 'denied') {
@@ -553,6 +593,9 @@ export function resetConversationExamples() {
   votes.clear();
   follows.clear();
   concluded = false;
+  discussionFailure = undefined;
+  continuationInterrupted = false;
+  countInterrupted = false;
   replyAccess = undefined;
 }
 
@@ -571,6 +614,12 @@ function publicQuestionReplies(value: Thread): AvailablePost[] {
       reply.visibility === 'published' &&
       !(concealed && reply.id === concealed.postId && reply.revisionId === concealed.revisionId),
   );
+}
+
+export function publicAcceptedAnswer(threadId: string) {
+  const thread = questionThreads.find((thread) => thread.id === threadId);
+  const reply = thread && selectedQuestionReply(thread);
+  return reply && answerReference(reply);
 }
 
 function selectedQuestionReply(value: Thread): AvailablePost | undefined {
@@ -658,6 +707,10 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
               ? createdAt
               : null,
         };
+  if (countInterrupted && value.id === conversationUntitled.id && viewerId === discussionReaderId) {
+    countInterrupted = false;
+    page.conversationActivity = { state: 'unavailable', retryable: true };
+  }
   prepareDiscussionControls(
     page,
     viewerId,
@@ -767,7 +820,7 @@ export function prepareDiscussionPosition(scenario: PositionScenario) {
   position = {
     state:
       scenario === 'saved'
-        ? { state: 'saved', postId: largeThreadReply(22).id }
+        ? { state: 'saved', postId: savedDiscussionPostId }
         : { state: scenario === 'missing' ? 'restart' : 'none' },
     uncertain: scenario === 'uncertain',
   };
@@ -902,6 +955,8 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
     story: ({ match, request }) => {
+      const challenge = discussionChallenge(request, match?.[1]);
+      if (challenge) return challenge;
       const question = questionThreads.find(({ id }) => id === match?.[1]);
       if (question) {
         const postId = match?.[2];
@@ -996,8 +1051,20 @@ export const routes: FakeRoute[] = [
       const value = suppliedThread(match?.[1]);
       if (match?.[1] === missingDiscussionId) return { status: 404, code: 'not_found' };
       if (!value) return;
+      if (!match?.[2] || match[2] === '/reading-page') {
+        const challenge = discussionChallenge(request, value.id);
+        if (challenge) return challenge;
+      }
+      if (value.id === largeConversationThread.id && !match?.[2] && discussionFailure === 'title') {
+        discussionFailure = undefined;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       if (match?.[2] === '/reading-page') {
         const page = readingPage(value, request);
+        if (continuationInterrupted && value.id === largeConversationThread.id && page?.query.cursor) {
+          continuationInterrupted = false;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         return page ? { status: 200, __responseBody: page } : { status: 400, code: 'invalid_cursor' };
       }
       if (match?.[2] === '/reaction') return { status: 200, kind: null };

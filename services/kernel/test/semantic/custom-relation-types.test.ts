@@ -22,6 +22,7 @@ import {
   verifiedBaseRelease,
 } from '../../src/semantic/definition-release-read.ts';
 import { contextRelationRepair, linkProjection } from '../../src/semantic/links.ts';
+import { openCollectionBarrier, readCollectionChanges } from '../../src/semantic/collection-changes.ts';
 import { readSubject } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -396,6 +397,13 @@ test('a Context without an extension reads the active release unchanged', async 
   expect(repeatedReleaseReads).toEqual([]);
 });
 
+async function statementResetAfter() {
+  const input = { pool, deadline: Date.now() + 10_000, charge() {} };
+  const { stamp } = await openCollectionBarrier(input);
+  if (!stamp) throw new Error('Expected an idle Collection barrier');
+  return async () => (await readCollectionChanges({ ...input, statements: true, after: stamp, limit: 1 })).reset;
+}
+
 test("a community Context's custom relation type shows in Global only after Global adopts the term and the statements", async () => {
   // Global does not know the term.
   const unknown = await relations(mentor, mentorOf, null);
@@ -421,7 +429,9 @@ test("a community Context's custom relation type shows in Global only after Glob
   const unlisted = await publish(GLOBAL_CONTEXT, extensionOf(GLOBAL_CONTEXT, { [`${prefix}:enemyOf`]: term() }));
   expect(unlisted.status).toBe(400);
   expect((await call('GET', `/v1/contexts/${GLOBAL_CONTEXT}/definitions`)).head).toBe(0);
+  const reset = await statementResetAfter();
   const adopted = await install(GLOBAL_CONTEXT, extensionOf(GLOBAL_CONTEXT, { [mentorOf]: terms[mentorOf]! }), null);
+  expect(await reset()).toBeTrue();
   expect(adopted.head).toBe(1);
   // Activation is already visible to Global reads. No writer has stored this derived body.
   const selected = (await effectiveRelease(pool))!;
@@ -530,6 +540,10 @@ test('a mounted write keeps fact meaning and the exact base across release evict
   expect(reloaded).toEqual({ digest: layered.digest, release: layered.release, baseDigest });
   expect(reloaded!.release).not.toBe(layered.release);
   expect(hasVerifiedReleaseDigest(reloaded!.release, layered.digest)).toBeTrue();
+  expect((await readReleaseLayer(pool, held.digest, { composed: 'global' }))?.baseDigest).toBe(baseDigest);
+  await expect(readReleaseLayer(pool, layered.digest, { composed: 'global' })).rejects.toMatchObject({
+    code: 'unsupported_query',
+  });
   expect(hasVerifiedReleaseDigest(layered.release, layered.digest)).toBeTrue();
 
   // Facts created in the initial revision have an implicit Global accept at head one.
@@ -585,6 +599,7 @@ test('a custom relation type without a meaning, domain or range is refused', asy
 });
 
 test('a custom relation type keeps its meaning for its lifetime', async () => {
+  const reset = await statementResetAfter();
   const mine = (await call('POST', '/v1/contexts', { labels: { en: 'Lifetime' } })).context.id;
   await grantDefinitions(mine);
   const named = termPrefix(mine);
@@ -595,6 +610,9 @@ test('a custom relation type keeps its meaning for its lifetime', async () => {
     relation: { group: 'association', inverse, inverseLabels: { en: 'student of' }, acyclic: true },
   });
   const installed = await install(mine, extensionOf(mine, { [key]: original }), null);
+  // This fresh namespace forces a new composite registration.
+  expect((await effectiveRelease(pool, mine, true))?.release.properties[key]).toBeDefined();
+  expect(await reset()).toBeFalse();
   expect(installed.head).toBe(1);
   const refused = async (change: Partial<TermDefinition>, ...pointers: string[]) => {
     const published = await publish(mine, extensionOf(mine, { [key]: { ...original, ...change } }));

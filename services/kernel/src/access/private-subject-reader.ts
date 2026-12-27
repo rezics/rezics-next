@@ -4,8 +4,8 @@ import type { Access, AccountActor } from '../request/access.ts';
 import { privateSubjectBearer } from './factory.ts';
 import { nativePolicyCatalogueForAccess } from './policy-core.ts';
 
-/** Native bearer and ordinary ReadDecisions policy. The batched SQL proves standing, an empty complete
- * membership inverse and exact local denials. Only a visible Subject supplies the public floor.
+/** Native bearer and ordinary ReadDecisions policy. The caller proves standing, a complete inverse,
+ * every applicable role and exact local denials. Only a visible Subject supplies the public floor.
  */
 export function privateSubjectReader(access: Access, actor: AccountActor, pool: Pool) {
   const reader = privateSubjectBearer(access, actor, pool);

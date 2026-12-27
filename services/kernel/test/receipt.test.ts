@@ -14,6 +14,7 @@ afterAll(async () => {
 });
 
 const actor = '019a1b2c-3d4e-7f00-8a00-beef00000001';
+const owner = { maintenance: true, principal: { kind: 'account', id: actor } } as const;
 const event: CommandEvent = { type: 'com.rezics.test.happened.v1', data: {} };
 const digest = (text: string) => createHash('sha256').update(text).digest();
 async function position(partition: number): Promise<bigint> {
@@ -29,30 +30,34 @@ async function envelopes(partition: number): Promise<number> {
 }
 
 test('a receipt replays the committed outcome without running the command again', async () => {
-  const receipt = { actorAccountId: actor, kind: 'test.create', key: randomUUID(), digest: digest('one') };
+  const receipt = { kind: 'test.create', key: randomUUID(), digest: digest('one') };
   let runs = 0;
   const body = async () => {
     runs++;
     return { value: { created: runs, label: '書' }, events: [event] };
   };
-  const first = await runCommand(pool, { partition: 20, receipt }, body);
+  const first = await runCommand(pool, { ...owner, partition: 20, receipt }, body);
   expect(first).toMatchObject({ value: { created: 1, label: '書' }, partition: 20, epoch: 1, replayed: false });
   const before = await position(20);
   expect(first.position).toBe(before);
-  const again = await runCommand(pool, { partition: 20, receipt: { ...receipt, digest: digest('one') } }, body);
+  const again = await runCommand(
+    pool,
+    { ...owner, partition: 20, receipt: { ...receipt, digest: digest('one') } },
+    body,
+  );
   expect(again).toEqual({ ...first, replayed: true });
   expect(runs).toBe(1);
   expect(await position(20)).toBe(before);
 });
 
 test('a reused key with a different request is refused and writes nothing', async () => {
-  const receipt = { actorAccountId: actor, kind: 'test.create', key: randomUUID(), digest: digest('two') };
-  await runCommand(pool, { partition: 21, receipt }, async () => ({ value: 1, events: [event] }));
+  const receipt = { kind: 'test.create', key: randomUUID(), digest: digest('two') };
+  await runCommand(pool, { ...owner, partition: 21, receipt }, async () => ({ value: 1, events: [event] }));
   const before = await position(21);
   let ran = false;
   const error = await runCommand(
     pool,
-    { partition: 21, receipt: { ...receipt, digest: digest('changed') } },
+    { ...owner, partition: 21, receipt: { ...receipt, digest: digest('changed') } },
     async () => {
       ran = true;
       return { value: 2, events: [event] };
@@ -64,7 +69,7 @@ test('a reused key with a different request is refused and writes nothing', asyn
   expect(await position(21)).toBe(before);
   const otherKind = await runCommand(
     pool,
-    { partition: 21, receipt: { ...receipt, kind: 'test.other' } },
+    { ...owner, partition: 21, receipt: { ...receipt, kind: 'test.other' } },
     async () => ({
       value: 3,
       events: [event],
@@ -74,15 +79,15 @@ test('a reused key with a different request is refused and writes nothing', asyn
 });
 
 test('concurrent duplicates commit once and the other replays it', async () => {
-  const receipt = { actorAccountId: actor, kind: 'test.create', key: randomUUID(), digest: digest('three') };
+  const receipt = { kind: 'test.create', key: randomUUID(), digest: digest('three') };
   const before = await envelopes(22);
   const body = async (tx: { query: (sql: string) => Promise<unknown> }) => {
     await tx.query('SELECT pg_sleep(0.05)');
     return { value: { at: Date.now() }, events: [event] };
   };
   const results = await Promise.all([
-    runCommand(pool, { partition: 22, receipt }, body),
-    runCommand(pool, { partition: 22, receipt }, body),
+    runCommand(pool, { ...owner, partition: 22, receipt }, body),
+    runCommand(pool, { ...owner, partition: 22, receipt }, body),
   ]);
   expect(results.map((result) => result.replayed).sort()).toEqual([false, true]);
   expect(results[1]!.value).toEqual(results[0]!.value);
@@ -94,10 +99,18 @@ test('concurrent duplicates commit once and the other replays it', async () => {
 test('the write basis records who wrote the command, at which position, under its transaction id', async () => {
   const basis = { actorAccountId: actor, clientId: 'web', requestedBy: `urn:rezics:request:${actor}:${randomUUID()}` };
   let seen = '';
-  const written = await runCommand(pool, { partition: 23, basis }, async (_tx, context) => {
-    seen = context.transactionId;
-    return { value: null, events: [event] };
-  });
+  const written = await runCommand(
+    pool,
+    {
+      partition: 23,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    },
+    async (_tx, context) => {
+      seen = context.transactionId;
+      return { value: null, events: [event] };
+    },
+  );
   expect(written.transactionId).toBe(seen);
   expect(written.transactionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   const { rows } = await admin.query(
@@ -116,7 +129,10 @@ test('the write basis records who wrote the command, at which position, under it
       dated: true,
     },
   ]);
-  const unrecorded = await runCommand(pool, { partition: 23 }, async () => ({ value: null, events: [event] }));
+  const unrecorded = await runCommand(pool, { maintenance: true, partition: 23 }, async () => ({
+    value: null,
+    events: [event],
+  }));
   const { rows: none } = await admin.query(
     'SELECT 1 FROM editorial.write_basis WHERE partition_no = 23 AND position = $1',
     [String(unrecorded.position)],

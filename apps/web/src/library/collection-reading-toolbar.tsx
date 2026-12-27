@@ -5,6 +5,9 @@ import { PageOrderSelect } from '../features/page-order-select';
 import type { CollectionPageOrder } from './collection-page-order';
 import { LayoutSelect } from '@rezics/ui/layout-select';
 import { useRouter } from '@tanstack/react-router';
+import { useAdvancedSearch } from '../search/advanced-admission';
+import { searchResourceScopeAction } from '../search/advanced-scope';
+import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { CollectionLayout } from './collection-presentation';
 
@@ -14,15 +17,18 @@ export function CollectionReadingToolbar({
   onValueChange,
   order,
   toolbarRef,
+  searchId,
   children,
 }: {
   toolbarRef?: Ref<HTMLDivElement>;
+  searchId?: string | undefined;
   children?: ReactNode;
   order?: { value: CollectionPageOrder; change: (next: CollectionPageOrder) => void } | undefined;
   value: CollectionLayout;
   href: (layout: CollectionLayout) => string;
   onValueChange?: ((layout: CollectionLayout) => void) | undefined;
 }) {
+  const searchAdmitted = useAdvancedSearch();
   const router = useRouter({ warn: false });
   const options = [
     { value: 'list', label: m.library_layout_list() },
@@ -39,6 +45,17 @@ export function CollectionReadingToolbar({
       data-slot="collection-toolbar"
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-y border-border py-1 sm:gap-x-2 sm:py-2 max-sm:[&_[role=combobox]]:px-2"
     >
+      {searchAdmitted && searchId && (
+        <a
+          className={buttonVariants({
+            variant: 'outline',
+            className: 'ui-control max-w-full h-auto whitespace-normal',
+          })}
+          href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
+        >
+          {m.search_collection_all()}
+        </a>
+      )}
       {children}
       {order ? (
         <PageOrderSelect

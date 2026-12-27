@@ -3,7 +3,13 @@ import { searchCardProperties } from '@rezics/filter';
 import { orderAssetFilters } from '../features/catalogue/asset-specifications';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
-import { bookCatalogueSearchRequest, isFilteredBookSearch, realmSearchRequest } from './search-request';
+import { assetScope } from './asset-scope';
+import {
+  bookCatalogueSearchRequest,
+  isFilteredBookSearch,
+  realmSearchRequest,
+  type SearchPageRequest,
+} from './search-request';
 import {
   applicableRefinementProperties,
   conditionFacets,
@@ -30,6 +36,7 @@ import {
   type SearchOutcome,
   type SearchRecoveryState,
 } from './search-recovery';
+import { collectionBlocksApply, collectionOrRealmRating, mixedKinds } from './search-scope-restart';
 import { hasResultSearchIntent } from './search-intent';
 import {
   RESOURCE_LANGUAGE_PROPERTY,
@@ -76,13 +83,16 @@ export function requestParams(data: SearchRequestParams): SearchLoaderDeps {
 }
 
 function selectedFacetValueLabels(
-  facets: Record<string, string[]>,
+  page: SearchPageData,
   result: FacetState | undefined,
   locale: string,
 ): SearchPageData['selectedFacetLabels'] {
+  const selected: Record<string, string[]> = Object.assign(Object.create(null), page.selectedFacets);
+  for (const { property, value } of conditionFacets(page.condition))
+    selected[property] = [...(selected[property] ?? []), value];
   const admitted = result?.status === 'ready' ? result.page.facets : [];
   return Object.fromEntries(
-    Object.entries(facets).map(([property, values]) => {
+    Object.entries(selected).map(([property, values]) => {
       const nativeFacet = admitted.find((facet) => facet.property === property);
       return [
         property,
@@ -109,15 +119,41 @@ function selectedFacetValueLabels(
   );
 }
 
+export type SearchFacetRetry =
+  | { initial: Extract<FacetState, { status: 'ready' }> }
+  | { labels: SearchPageData['selectedFacetLabels'] };
+
+/** A smaller panel can name its own selected values without replacing the failed page of options. */
+export function searchFacetRetry(
+  page: SearchPageData,
+  request: RequestedFacet[],
+  response: Extract<FacetState, { status: 'ready' }>,
+  locale: string,
+): SearchFacetRetry | undefined {
+  const initial = page.refinement?.initial;
+  const expected = page.refinement?.deferred ?? page.refinement?.failedRequest;
+  if (!initial || initial.status === 'ready' || !expected || request.some((entry) => entry.cursor !== undefined))
+    return;
+  if (
+    expected.length === request.length &&
+    expected.every(
+      ({ property, size }, index) => property === request[index]?.property && size === request[index]?.size,
+    )
+  )
+    return { initial: response };
+  const labels = selectedFacetValueLabels(page, response, locale);
+  for (const property of Object.keys(labels)) {
+    if (!response.page.facets.some((facet) => facet.property === property)) delete labels[property];
+  }
+  if (Object.keys(labels).length) return { labels };
+}
+
 /** The initial options have the same presentation whether Search awaited them or the page received them later. */
 export function applySearchFacetState(
   page: SearchPageData,
   result: FacetState | undefined,
   locale: string,
 ): SearchPageData {
-  const selected: Record<string, string[]> = Object.assign(Object.create(null), page.selectedFacets);
-  for (const { property, value } of conditionFacets(page.condition))
-    selected[property] = [...(selected[property] ?? []), value];
   return {
     ...page,
     ...(page.refinement && result ? { refinement: { ...page.refinement, initial: result } } : {}),
@@ -128,7 +164,7 @@ export function applySearchFacetState(
       page.facetsAvailable,
       page.refinementApplicability?.statement,
     ),
-    selectedFacetLabels: selectedFacetValueLabels(selected, result, locale),
+    selectedFacetLabels: selectedFacetValueLabels(page, result, locale),
     facetIndexNotReady: result?.status === 'preparing',
   };
 }
@@ -169,9 +205,7 @@ async function readSearch(
     (queryState.sort === 'rating' && queryState.ratingPopulation !== undefined);
   let client: KernelClient | undefined;
   const kernel = () => (client ??= adapters.createClient(data.locale));
-  const sendSearch = async (
-    request: NonNullable<Parameters<ReturnType<typeof kernel>['subjects']['$search']['post']>[0]>,
-  ) =>
+  const sendSearch = async (request: SearchPageRequest) =>
     kernel().subjects.$search.post(data.panel ? { ...request, limit: data.panel === 'editor' ? 1 : 3 } : request, {
       ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
       fetch: { signal, cache: 'no-store' },
@@ -187,22 +221,21 @@ async function readSearch(
   }
   const body = refinementRequests?.search;
   const filteredBookRequest =
-    body &&
-    data.representation !== 'subjects-v1' &&
-    reader === undefined &&
-    data.reader === undefined &&
-    isFilteredBookSearch(queryState)
+    body && reader === undefined && data.reader === undefined && isFilteredBookSearch(queryState)
       ? data.bookFamilyRecovery && queryState.cursor === undefined && data.kindCursor === undefined
         ? { ...body, emptyRecovery: false as const }
         : body
       : undefined;
   // Preview uses the same producer and predicate, with no facet batch, continuation or recovery expansion.
   if (data.panel === 'preview') {
-    if (!hasSearch || queryState.cursor || (data.sort === 'rating' && data.ratingPopulation))
-      return searchUnavailablePage(queryState);
+    const recovery = unsupportedOrder(queryState);
+    if (recovery) return { ...searchUnavailablePage(queryState), recovery };
+    if (!hasSearch || queryState.cursor) return searchUnavailablePage(queryState);
     const request =
       bookRequest ??
-      (data.resourceScope?.kind === 'realm' || data.geo ? realmSearchRequest(queryState, languages) : body);
+      (data.resourceScope || collectionOrRealmRating(queryState) || data.geo
+        ? realmSearchRequest(queryState, languages)
+        : body);
     if (!request) return searchUnavailablePage(queryState);
     const outcome = await readSearchOutcome(request, sendSearch, signal);
     const page = { ...searchUnavailablePage(queryState), recovery: outcome.recovery };
@@ -222,9 +255,7 @@ async function readSearch(
     }
   })();
   const earlyOutcome =
-    earlyRequest && hasSearch
-      ? await readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
-      : undefined;
+    earlyRequest && hasSearch ? await readSearchOutcome(earlyRequest, sendSearch, signal) : undefined;
   const assembly = {
     adapters,
     data,
@@ -266,6 +297,17 @@ async function readSearch(
   return assemblePage(assembly, await definitions, earlyOutcome);
 }
 
+/** A Realm discussion scope can only use name order. A rating population never selects that scope. */
+function unsupportedOrder(state: SearchLoaderDeps): SearchRecoveryState | undefined {
+  if (state.resourceScope?.kind === 'collection' && collectionBlocksApply(state))
+    return { status: 'collection-order-unsupported', collectionId: state.resourceScope.id };
+  if (
+    state.sort === 'rating' &&
+    (state.resourceScope?.kind === 'realm' || state.geo || (state.ratingPopulation && mixedKinds(state)))
+  )
+    return { status: 'invalid', problem: { code: 'unsupported_query' } };
+}
+
 async function assemblePage(
   {
     adapters,
@@ -297,7 +339,8 @@ async function assemblePage(
 ): Promise<SearchPageData> {
   const { signal, reader } = context;
   const type = data.type;
-  const realmCatalogue = queryState.resourceScope?.kind === 'realm';
+  const resourceCatalogue = !!queryState.resourceScope;
+  const nativeCatalogue = resourceCatalogue || collectionOrRealmRating(queryState) || !!data.geo;
   const requiresCurrentReader = searchRequiresCurrentReader(queryState);
   const knownType = release && allowedType(release, type) ? type : undefined;
   const selectedSemanticKinds =
@@ -326,7 +369,16 @@ async function assemblePage(
   const orderedFacets = roster
     .filter((entry) => entry.mode === 'values' || entry.mode === 'types')
     .sort((left, right) => priority(left.property) - priority(right.property));
-  const keepType = requiresCurrentReader || Boolean(data.facetValues.type?.length);
+  // The standalone picker gets both alternatives from the release. Embedded consumers at the same
+  // address still use native Type values. Keep the Type predicate in Discovery and every facet query.
+  const releasedAssetPicker =
+    data.standalone === true &&
+    data.panel === undefined &&
+    reader === undefined &&
+    data.reader === undefined &&
+    assetScope(queryState)?.length === 2 &&
+    refinedTypes?.length === 2;
+  const keepType = requiresCurrentReader || (Boolean(data.facetValues.type?.length) && !releasedAssetPicker);
   const facetQuery = (() => {
     if (!body || !orderedFacets.length || data.geo) return;
     try {
@@ -335,41 +387,37 @@ async function assemblePage(
       return;
     }
   })();
-  const facetPreview =
-    facetQuery && (data.representation !== 'subjects-v1' || realmCatalogue)
-      ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
-      : undefined;
-  const realmRatingUnavailable = data.sort === 'rating' && data.ratingPopulation !== undefined;
+  const facetPreview = facetQuery
+    ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
+    : undefined;
+  const orderRecovery = unsupportedOrder(queryState);
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
     ? (async () => {
-        // No installed Content complete-order adapter exists yet. Never ask Global Search and relabel it.
-        if (realmRatingUnavailable) return { recovery: { status: 'unavailable' } as SearchRecoveryState };
+        if (orderRecovery) return { recovery: orderRecovery };
         if (earlyOutcome) {
           signal.throwIfAborted();
           return earlyOutcome;
         }
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
         const preview = facetPreview ? { facetPreview } : {};
-        if (realmCatalogue || data.geo) {
+        if (nativeCatalogue) {
           const request = {
             ...realmSearchRequest(queryState, adapters.requestLanguages(data.locale)),
             ...(properties.length ? { properties } : {}),
-            ...preview,
+            ...(collectionOrRealmRating(queryState) ? {} : preview),
           };
-          return readSearchOutcome(request, sendSearch, signal, 'subjects');
+          return readSearchOutcome(
+            request,
+            sendSearch,
+            signal,
+            !data.panel && queryState.resourceScope?.kind === 'collection' && !!reader?.authorization,
+          );
         }
-        if (filteredBookRequest) return readSearchOutcome({ ...filteredBookRequest, ...preview }, sendSearch, signal);
-        const request = {
-          ...body,
-          ...(!hasSearch || !properties.length ? {} : { properties }),
-          ...(!hasSearch ? { limit: 1 } : {}),
-        };
-        if (data.representation !== 'subjects-v1') {
-          return readSearchOutcome({ ...request, ...preview }, sendSearch, signal);
-        }
-        const { representation: _representation, kindPage: _metadata, kindCountLeaf: _counts, ...legacy } = request;
-        return readSearchOutcome(legacy, sendSearch, signal);
+        // Discovery supplies each hit's current card facts. Sending the page's year hints as an
+        // explicit property list would opt out of holder counts, even for an ordinary title.
+        const request = filteredBookRequest ?? body;
+        return readSearchOutcome({ ...request, ...(!hasSearch ? { limit: 1 } : {}), ...preview }, sendSearch, signal);
       })()
     : Promise.resolve(undefined);
 
@@ -383,7 +431,9 @@ async function assemblePage(
   const applicability =
     discovery?.status === 'ready'
       ? discovery.page.applicability
-      : (bookCatalogue || realmCatalogue || data.geo) && outcome?.recovery.status === 'ready'
+      : ((bookCatalogue || nativeCatalogue) && outcome?.recovery.status === 'ready') ||
+          (queryState.resourceScope?.kind === 'collection' &&
+            (outcome?.recovery.status === 'collection-order-unsupported' || outcome?.recovery.status === 'invalid'))
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)
         : undefined;
   const requestedFacets = applicableRefinementProperties(orderedFacets, applicability)
@@ -391,6 +441,7 @@ async function assemblePage(
     .map(({ property }) => ({ property, size: 10 }));
   let facetResult: FacetState | undefined;
   let deferred: RequestedFacet[] | undefined;
+  let failedRequest: RequestedFacet[] | undefined;
   const canDefer =
     data.deferBookFacets === true &&
     reader === undefined &&
@@ -403,11 +454,10 @@ async function assemblePage(
     outcome.bookDisclosureChecked === true;
   if (
     facetQuery &&
-    (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) &&
+    (discovery?.status === 'ready' || (resourceCatalogue && result !== undefined)) &&
     requestedFacets.length
   ) {
-    // The type picker uses released definitions. Native type options only back an existing type facet selection.
-    // Keep the current admission request and the same remaining properties in the bounded public batch.
+    // Match the preview after applicability and truncation. Keep a sole Type request for admission.
     const options =
       !keepType && requestedFacets.length > 1
         ? requestedFacets.filter(({ property }) => property !== 'type')
@@ -445,13 +495,20 @@ async function assemblePage(
       if (signal.aborted) throw error;
       facetResult = { status: 'invalid', code: error instanceof Error ? error.name : 'invalid_facet_request' };
     }
+    if (facetResult && facetResult.status !== 'ready') failedRequest = options;
   }
-  const recovery = !outcome
+  const recovery: SearchRecoveryState | undefined = !outcome
     ? undefined
-    : ['session', 'closed', 'denied'].includes(outcome.recovery.status)
-      ? outcome.recovery
-      : (facetSearchInvalidation(facetResult, requiresCurrentReader ? 'personal' : 'public-anonymous') ??
-        outcome.recovery);
+    : data.resourceScope?.kind === 'collection' &&
+        outcome.recovery.status === 'invalid' &&
+        outcome.recovery.problem?.code === 'unsupported_query' &&
+        !outcome.recovery.textError &&
+        !outcome.recovery.problem.errors?.some(({ pointer }) => pointer.startsWith('/text'))
+      ? { status: 'collection-order-unsupported', collectionId: data.resourceScope.id }
+      : ['session', 'closed', 'denied'].includes(outcome.recovery.status)
+        ? outcome.recovery
+        : (facetSearchInvalidation(facetResult, requiresCurrentReader ? 'personal' : 'public-anonymous') ??
+          outcome.recovery);
   const problem = recovery && 'problem' in recovery ? recovery.problem : undefined;
   const typeChoices = discovery?.status === 'ready' ? discovery.page.kinds.values : [];
   const hitTypes: Record<string, Record<string, string>> = {};
@@ -490,6 +547,7 @@ async function assemblePage(
             }),
             properties: roster,
             ...(deferred ? { deferred } : {}),
+            ...(failedRequest ? { failedRequest } : {}),
           },
         }
       : {}),
@@ -503,7 +561,6 @@ async function assemblePage(
     staleCursorRestarted: false,
     sort: data.sort ?? 'relevance',
     ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
-    ...(realmRatingUnavailable ? { ratingReadiness: { status: 'unavailable' as const } } : {}),
   };
   return searchPageForRecovery(
     applySearchFacetState(data.panel === 'editor' ? panelPage(page, 0) : page, facetResult, data.locale),

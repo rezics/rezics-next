@@ -231,6 +231,10 @@ test('independent publication creation, local corrections, immutable recovery an
     await associations(1);
     const profile = publicationProfiles(first.fixture.release, first.fixture.work.subject.type, 'en')[0]!;
     expect(scope().getByRole('heading', { name: first.fixture.work.subject.labels.en, level: 2 })).toBeDefined();
+    expect(article().querySelector('[data-slot="correction-subject"]')?.textContent).toContain(
+      'Antoine de Saint-Exupéry',
+    );
+    expect(workSection().textContent).toContain('Antoine de Saint-Exupéry');
     expect(scope().getByRole('heading', { name: profile.label, level: 2 }).closest('legend')).not.toBeNull();
     const description = article().querySelector('[id$="-profile-description"]')!;
     expect(description.getAttribute('lang')).toBe(profile.descriptionLang);
@@ -298,6 +302,13 @@ test('independent publication creation, local corrections, immutable recovery an
     await add('schema:numberOfPages');
     await replace(input(m.correction_amount()), '+240');
     await chooseSelect(scope().getByRole('combobox', { name: m.correction_unit() }), m.correction_unitless());
+    await add('rezics:chapterCount');
+    const chapters = factSection('rezics:chapterCount');
+    const chapterAmount = within(chapters).getByRole('textbox', { name: m.correction_amount() });
+    expect(chapterAmount.getAttribute('inputmode')).toBe('numeric');
+    expect(within(chapters).queryByRole('combobox', { name: m.correction_unit() })).toBeNull();
+    await replace(chapterAmount, '0');
+    await replace(urlIn(chapters), 'https://publisher.example/chapters');
     await replace(urlIn(workSection()), 'https://publisher.example/work');
     await replace(urlIn(factSection('schema:isbn')), 'https://publisher.example/isbn');
     await create();
@@ -311,6 +322,7 @@ test('independent publication creation, local corrections, immutable recovery an
       'schema:isbn',
       'schema:datePublished',
       'schema:numberOfPages',
+      'rezics:chapterCount',
     ]);
     expect(original.item.statements['schema:exampleOfWork']![0]!.value).toEqual({
       type: 'value',
@@ -328,6 +340,14 @@ test('independent publication creation, local corrections, immutable recovery an
       type: 'value',
       content: { amount: '+240', unit: '1' },
     });
+    expect(original.item.statements['rezics:chapterCount']).toMatchObject([
+      {
+        value: { type: 'value', content: { amount: '+0', unit: '1' } },
+        references: [
+          { parts: [{ property: { id: 'schema:url' }, value: { content: 'https://publisher.example/chapters' } }] },
+        ],
+      },
+    ]);
     expect(original.item.statements['schema:exampleOfWork']![0]!.references).toEqual([
       {
         parts: [
@@ -728,6 +748,11 @@ test('independent publication creation, local corrections, immutable recovery an
     await review();
     const wholeReview = await scope().findByRole('heading', { name: m.publication_review() });
     expect(document.activeElement).toBe(wholeReview);
+    const parent = scope()
+      .getByRole('heading', { name: new RegExp(m.publication_work_link()) })
+      .closest('section');
+    expect(parent?.textContent).toContain('Antoine de Saint-Exupéry');
+    expect(parent?.querySelector('a')?.getAttribute('href')).toContain(journey.fixture.work.subject.id);
     expect(article().textContent).toContain('別版');
     expect(article().textContent).toContain('https://publisher.example/work');
     expect(article().textContent).toContain('https://publisher.example/isbn');
@@ -882,9 +907,15 @@ test('independent publication creation, local corrections, immutable recovery an
 
     const fallback = tracked();
     fallback.fixture.work.subject.labels = {};
+    fallback.fixture.work.subject.descriptions = {};
+    fallback.fixture.work.related = {};
     await mount(fallback);
     await scope().findByRole('textbox', { name: m.catalogue_create_label() });
     expect(scope().getByRole('heading', { name: m.subject_value_unlabelled(), level: 2 })).toBeDefined();
+    expect(article().textContent).not.toContain('Antoine de Saint-Exupéry');
+    expect(scope().getByRole('link', { name: m.library_entry_reading_open_work() }).getAttribute('href')).toContain(
+      fallback.fixture.work.subject.id,
+    );
     expect(scope().getByRole('link', { name: m.subject_value_unlabelled() }).getAttribute('href')).toBe(
       subjectHref({ id: fallback.fixture.work.subject.id, label: '' }, 'en').href,
     );
@@ -1166,6 +1197,7 @@ test('publication creation uses Global Context eligibility independently of the 
     delete handoff.chooseWork;
     await mount(handoff);
     await settled();
+    expect(scope().getByText(/Antoine de Saint-Exupéry/)).toBeDefined();
     expect(signInReturn()).toBe(selectedHref);
     expect(handoff.commands).toEqual([]);
 
@@ -1186,6 +1218,11 @@ test('publication creation uses Global Context eligibility independently of the 
     await act(async () => user.click(reviewButton()));
     await scope().findByRole('heading', { name: m.publication_review() });
     expect(scope().getByText(editedIsbn)).toBeDefined();
+    const linkedWork = scope()
+      .getByRole('heading', { name: new RegExp(m.publication_work_link()) })
+      .closest('section');
+    expect(linkedWork?.textContent).toContain('Antoine de Saint-Exupéry');
+    expect(linkedWork?.querySelector('a')?.getAttribute('href')).toContain(selected.work);
     expect(handoff.commands).toEqual([]);
     await act(async () => user.click(scope().getByRole('button', { name: m.publication_submit() })));
     await scope().findByRole('link', { name: m.catalogue_create_open() });
@@ -1197,8 +1234,15 @@ test('publication creation uses Global Context eligibility independently of the 
 
     const unsupportedHandoff = make(allowedCreateAuthority, 'empty');
     unsupportedHandoff.initialIsbn = isbn;
+    unsupportedHandoff.fixture.work.related = {};
+    unsupportedHandoff.fixture.work.subject.descriptions = {};
+    unsupportedHandoff.fixture.work.summary = null;
     await mount(unsupportedHandoff);
     await scope().findByText(m.publication_empty());
+    expect(scope().queryByText(/Antoine de Saint-Exupéry/)).toBeNull();
+    const inspect = scope().getByRole('link', { name: m.library_entry_reading_open_work() });
+    expect(inspect.getAttribute('href')).toContain(unsupportedHandoff.fixture.work.subject.id);
+    expect(inspect.getAttribute('target')).toBe('_blank');
     expect(scope().getByRole('link', { name: m.publication_change_work() }).getAttribute('href')).toBe(zeroHref);
     expect(canvas.queryByRole('textbox', { name: m.catalogue_create_label() })).toBeNull();
     expect(unsupportedHandoff.commands).toEqual([]);

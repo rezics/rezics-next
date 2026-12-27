@@ -132,7 +132,7 @@ test('managed account sections pair each identity with its exact private referen
       if (label === m.managed_holders_title() || label === m.managed_operated_title())
         expect(section.querySelector('h4')?.textContent).toBe(m.settings_managed_detail_identity_unavailable());
       const disclosure = await openResourceDetails(section, m.lifecycle_identity_details());
-      expect(disclosure.querySelector('dd')?.textContent).toBe(id);
+      expect(disclosure.querySelector('button code')?.textContent).toBe(id);
       await closeResourceDetails(disclosure);
     }
     expect(host.querySelector('a')?.getAttribute('href')).toBe(backHref);
@@ -258,7 +258,9 @@ test('nameless supplied identities remain distinct from unavailable identities',
   try {
     const region = host.querySelector(`[aria-label="${m.managed_target_title()}"]`)!;
     expect(region.textContent).toContain(m.managed_unnamed());
-    expect(region.querySelector('dd')?.textContent).toBe(target);
+    const disclosure = await openResourceDetails(region, m.lifecycle_identity_details());
+    expect(disclosure.querySelector('button code')?.textContent).toBe(target);
+    await closeResourceDetails(disclosure);
     expect(region.textContent).not.toContain(m.settings_managed_detail_identity_unavailable());
   } finally {
     await close();

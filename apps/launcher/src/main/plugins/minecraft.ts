@@ -1,5 +1,6 @@
 import {
   minecraftReleaseIdPattern,
+  parseMinecraftDownloadSource,
   sameMinecraftSelection,
   type LauncherApi,
   type MinecraftCustomJava,
@@ -368,6 +369,8 @@ export function minecraftDesktop(
       return true;
     },
     prepareMinecraft: (id) => core.prepareMinecraft(text(id)),
+    readMinecraftDownloadSource: () => core.readMinecraftDownloadSource(),
+    setMinecraftDownloadSource: (source) => core.setMinecraftDownloadSource(parseMinecraftDownloadSource(source)),
     startMinecraftPreparation: (id, mode) => core.startMinecraftPreparation(text(id), minecraftPreparationMode(mode)),
     readMinecraftInPlaceUpgradeBlocker: (id, version) =>
       core.readMinecraftInPlaceUpgradeBlocker(text(id), text(version)),

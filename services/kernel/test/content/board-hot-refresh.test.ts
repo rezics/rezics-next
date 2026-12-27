@@ -77,7 +77,7 @@ function sourcePost(
 
 async function appendReaction(targetId: string, kind: 'upvote' | 'downvote'): Promise<void> {
   const actorId = newId(sourceRoute);
-  await runCommand(db.pool, { partition: partitionOf(sourceRoute) }, async () => ({
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async () => ({
     value: null,
     events: [
       {

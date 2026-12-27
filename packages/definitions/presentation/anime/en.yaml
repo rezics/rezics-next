@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to watch'
+      in_progress: 'Currently watching'
+      completed: 'Watched'
       paused: 'Paused'
       dropped: 'Dropped'
     units:
@@ -56,9 +56,9 @@ libraryProfiles:
         owned: 'Owned'
   anime.season:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to watch'
+      in_progress: 'Currently watching'
+      completed: 'Watched'
       paused: 'Paused'
       dropped: 'Dropped'
     units:
@@ -79,9 +79,9 @@ libraryProfiles:
         owned: 'Owned'
   anime.episode:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to watch'
+      in_progress: 'Currently watching'
+      completed: 'Watched'
       paused: 'Paused'
       dropped: 'Dropped'
     units:
@@ -102,9 +102,9 @@ libraryProfiles:
         owned: 'Owned'
   anime.film:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to watch'
+      in_progress: 'Currently watching'
+      completed: 'Watched'
       paused: 'Paused'
       dropped: 'Dropped'
     units:

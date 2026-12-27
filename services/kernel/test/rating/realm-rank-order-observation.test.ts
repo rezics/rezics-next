@@ -74,6 +74,37 @@ test('native rank primitives reobserve selected publication, prior and authority
       code: 'search_restart_required',
     });
 
+    const scope = await source.observeFigureScope(actor, input, context());
+    expect(scope.priorEpoch).toBe(caption.priorEpoch);
+    expect(scope.priorGeneration).not.toBe(caption.priorGeneration);
+    const batch = () => source.proveFigureBatch(actor, request, scope, context());
+    expect((await batch()).figures[0]).toMatchObject({ scored: false, figure: { mean: 0, score: null } });
+
+    // SQL must compare the publication instant before pg truncates it to milliseconds.
+    await fixture.database.admin.query(
+      `UPDATE rating.realm_rank SET as_of=as_of+interval '1 microsecond'
+       WHERE partition_no=$1 AND question_id=$2 AND population_id=$3 AND subject_id=$4`,
+      [partition, input.questionId, input.realmId, request.subjectIds[0]],
+    );
+    await expect(batch()).rejects.toMatchObject({ code: 'index_not_ready' });
+
+    // Removal and restoration each advance lifecycle while preserving the head.
+    // An empty finite set isolates selection evidence from the invalid figure above.
+    const capture = () =>
+      source.withFigureScope(actor, input, context(), async ({ read, basis, durableBasis }) => {
+        await read([]);
+        await read([]);
+        return { basis, durableBasis };
+      });
+    const before = await capture();
+    await fixture.database.admin.query(
+      `UPDATE community.realm SET lifecycle_version=lifecycle_version+2 WHERE route=$1 AND realm_id=$2`,
+      [routeOf(input.realmId), input.realmId],
+    );
+    const restored = await capture();
+    expect(restored.basis).not.toBe(before.basis);
+    expect(restored.durableBasis).not.toBe(before.durableBasis);
+
     const questionId = newId(routeOf(input.realmId)!);
     await fixture.database.admin.query(
       `INSERT INTO rating.question(id,owner_id,revision,label,grain,minimum_units,maximum_units,step_units,realm_id,meaning)

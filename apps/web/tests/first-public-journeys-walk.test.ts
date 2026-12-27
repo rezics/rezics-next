@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { FIRST_PUBLIC_JOURNEY_PATHS } from '../scripts/first-public-journeys-paths.ts';
-import { capabilitiesTableMarkdown } from '../scripts/first-public-journeys-table.ts';
+import { journeyReportMarkdown } from '../scripts/first-public-journeys-table.ts';
 
-test('the first-public journey walk names each of the 17 Goal paths once', () => {
+test('the first-public journey walk names each of the 17 paths once', () => {
   expect(FIRST_PUBLIC_JOURNEY_PATHS).toHaveLength(17);
   expect(FIRST_PUBLIC_JOURNEY_PATHS.map((path) => path.id)).toEqual(
     Array.from({ length: 17 }, (_, index) => `P${String(index + 1).padStart(2, '0')}`),
@@ -14,7 +14,7 @@ test('the first-public journey walk names each of the 17 Goal paths once', () =>
 });
 
 test('the walk table writer names every path once with the observed result', () => {
-  const markdown = capabilitiesTableMarkdown('abc123def0', 'fd920c9cdb', [
+  const markdown = journeyReportMarkdown('abc123def0', 'fd920c9cdb', [
     {
       id: 'P01',
       status: 'FAIL-unreached',
@@ -30,29 +30,40 @@ test('the walk table writer names every path once with the observed result', () 
   for (const path of FIRST_PUBLIC_JOURNEY_PATHS) expect(markdown).toContain(`| ${path.id} |`);
 });
 
-test('candidate source results cannot pass current-dev rows', () => {
-  const candidate = capabilitiesTableMarkdown(
+test('current-dev observations exclude candidates and superseded commits', () => {
+  const candidate = journeyReportMarkdown(
     'candidate-commit',
     'integrated-commit',
-    [{ id: 'P01', status: 'PASS', persona: 'signed-in', elapsedMs: 400 }],
+    [{ id: 'P01', status: 'OBSERVED', persona: 'signed-in', elapsedMs: 400 }],
     { devRevision: 'integrated-commit' },
   );
-  expect(candidate).toContain('Hourly: **0/17**');
+  expect(candidate).toContain('Observed **0/17**');
   expect(candidate).toContain('| FAIL |');
-  expect(candidate).toContain('candidate source candidate- cannot pass current-dev rows');
+  expect(candidate).toContain('candidate source candidate- is outside current dev');
 
-  const integrated = capabilitiesTableMarkdown(
+  const integrated = journeyReportMarkdown(
     'integrated-commit',
     'integrated-commit',
-    [{ id: 'P01', status: 'PASS', persona: 'signed-in', elapsedMs: 400 }],
+    [{ id: 'P01', status: 'OBSERVED', persona: 'signed-in', elapsedMs: 400 }],
     { devRevision: 'integrated-commit' },
   );
-  expect(integrated).toContain('Hourly: **1/17**');
-  expect(integrated).toContain('| PASS |');
+  expect(integrated).toContain('Observed **1/17**');
+  expect(integrated).toContain('| OBSERVED |');
+  expect(integrated).toContain('16 paths unobserved');
+  expect(integrated).not.toContain('All 17 paths passed');
+
+  const superseded = journeyReportMarkdown(
+    'old-commit',
+    'old-commit',
+    [{ id: 'P01', status: 'OBSERVED', persona: 'signed-in', elapsedMs: 400 }],
+    { devRevision: 'new-commit' },
+  );
+  expect(superseded).toContain('Observed **0/17**');
+  expect(superseded).toContain('integrated dev is new-commit');
 });
 
 test('walk results distinguish seed and hydration failures from the anonymous paths that ran', () => {
-  const markdown = capabilitiesTableMarkdown(
+  const markdown = journeyReportMarkdown(
     'abc123def0',
     'fd920c9cdb',
     [{ id: 'P02', status: 'FAIL-unreached', persona: 'anonymous', elapsedMs: 1200, firstWrong: 'save unreached' }],

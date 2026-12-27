@@ -1,0 +1,178 @@
+# Prepare and activate a Book release
+
+[Studio](README.md)
+
+[Content](../../../../services/kernel/src/content/hosted-preparation.md#prepared-book-publication)
+owns what becomes readable. Review the selected occurrences, versions, translations
+and source permissions together. A prepared candidate still requires activation.
+Use [history and readback](book-history.md) to verify what readers can open.
+
+## One chapter or a complete release
+
+The [single-chapter review](outline-editing.md#review-and-publish-one-exact-chapter) opens from a saved original placement, a current
+release in **Prepare and publish** or the bounded recovery view of a nonempty release.
+`points=publish` carries the Book and expected owner viewer. It starts the same fresh visit
+as **Edit outline** → **Review one chapter for publication**. A checklist, draft placement
+or confirmation never selects a chapter on arrival.
+
+The full selection compares the proposed versions with the observed public placements beside
+the review action. Confirmation uses the reviewed target and matching release. A single affected
+placement includes its public title. The summary counts omitted placements and changed document
+versions only. Check the complete review for order, titles, languages and the Gamebook entry.
+An inline append retires the pre-append checklist until the Book is reopened. Unresolved commands
+keep their recovery controls.
+
+## Book release selection
+
+Book and part checkboxes share one atomic current-outline chapter selection operation. A mixed checkbox
+selects all descendant chapters; a checked checkbox clears them. Empty parts and an empty Book stay unchecked and
+disabled. Individual chapter selection remains available. Localized counts describe each part and the whole Book;
+one reverse-preorder pass derives checked and mixed states without per-row outline scans.
+
+The controller resolves current admitted chapter occurrences through the outline's child index, preserves selection
+outside the chosen subtree, and emits once only when selection changes. Unknown or removed occurrences and empty
+subtrees are no-ops; malformed outlines throw before any selection update. No-op clicks retain exact review, while
+real changes retire it once. Selection never writes a draft or publication. Exact pinned targets, preorder, draft
+revision and the current release remain unchanged; explicit review, publication CAS, withdrawal and repair retain
+authority. Selection is unavailable without publication permission, during a command or after visit retirement.
+
+## Shared release review language
+
+The Book picker shows selected and total chapters while the author is choosing. During review, the frozen
+outline replaces the picker. Each selected placement carries its own exact version and any distinct saved
+title. Cancelling returns to the selection. Withdrawal shows the current release and its consequences,
+and refreshing a withdrawal requests another withdrawal review.
+
+When the author selects a Gamebook entry, **Review publication** sends just the selected
+occurrence IDs, their required ancestors, the starting chapter and both revision pointers for a
+[private check](../../../../services/kernel/src/content/hosted-publication.md#gamebook-releases).
+The author can include an omitted destination or open the mismatched translation before
+confirming publication. A timeout leaves no pending command. After editing, attach the saved
+version and review again. Entering whole-Book preparation reads the current owner and pins.
+
+Book and article release review uses distinct `studio_release_*` messages in all eight launch locales,
+locale-selected plural chapter/article counts and complete messages around exact revisions and expiry timestamps.
+Visible copy and accessible names share the mounted locale. Existing withdrawal and account approval messages,
+review/confirm/withdraw lifecycle, user content, pinned outline, exact versions, current/empty meaning and unavailable
+states retain their contracts. Shared controls and semantic publish/cancel messages remain in use.
+
+## Permission to reuse a saved Post
+
+The Post author can grant permission for one saved version and one Book. The draft outline, a saved
+language alternative and the publication review all allow the author to check that permission.
+Opening the permission controls for a verified Post asks Content for one exact disclosure. The lookup
+does not run for outline rows. Retry an unknown result with **Check existing permission** before changing rights.
+Only a confirmed active permission enables **Revoke this permission**. An unsuccessful
+lookup leaves the status unknown. Checking never issues permission or publishes either resource.
+
+The thread, Post, revision, digest and Book stay fixed for a deliberate command. An uncertain reply
+allows retry of the same command with its original key and CSRF binding. Source, account, session or visit
+replacement clears receipts and fences late replies. Raw receipts and command keys stay out of the UI,
+navigation addresses and storage. The [source Post](../../../../services/kernel/src/content/hosted-source-access.md#private-to-public-boundary)
+owns lookup, issue and revoke.
+
+Issue does not publish the source or Book, retry publication or confer client-side source authority. Native Post
+admission decides issue/revoke and exposes denial independently of native Book publication and current Access.
+Generic failures leave permission state unknown. HTTP receipt validation binds the Book, expected issued/revoked
+state and, for revoke, the exact receipt ID. Whole-release preparation is unchanged.
+
+## Private Book release preparation
+
+Book Studio freezes the admitted catalogue, exact draft and known release (including proven absence) at
+explicit review, prepares the whole draft or an explicit selection in bounded interruptible steps, and seals only
+native candidate readiness.
+The existing release stays current. Resume changes in place to “Pause after this step” so a keyboard user can
+pause while an advance is waiting for its reply. The issued step settles and the loop stops before sending another.
+If the author moves focus while waiting, the phase update preserves that choice.
+An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
+the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.
+
+On a device with local storage, Studio remembers the last sealed stage ID for the account, authentication
+epoch and Book. **Resume preparation** reopens that stage through the ordinary private route. The server
+checks the signed-in owner and current progress again. The ID alone provides no authority and can never
+trigger a command. An activation receipt or a terminal stage clears the matching hint. If storage is
+unavailable, the private stage link still works.
+
+On `/studio`, a direct `window.history.replaceState` notifies Router subscribers and can start a progress read
+before Start reaches the server. The mounted visit writes its own `stageId` through the in-page history owner.
+The URL and live browser history both receive the locator. The same entry retains its navigation key, reviewed
+command and exact retry key while waiting for the original reply. Leaving the entry, reloading, switching stages or replacing the admitted Book
+or session retires the visit and its pending command. A visit entered with a stage locator reads native progress
+under current admission. Activation remains a separate outcome.
+
+### Selected release preparation
+
+Selected release preparation uses the same lifecycle with one exact draft outline window and one pending
+page batch. Each batch keeps its routed ID, idempotency key and exact operands until acknowledged; an unknown append
+must resolve before navigation, new choices or freeze. Only native counts describe retained input, including duplicate
+settlement. Input must be nonempty and explicitly frozen before building; withdrawal remains the separate action.
+Ancestors must be selected explicitly, and native incomplete, missing-ancestor and stale-source results require fresh
+review and a new stage. Account, source, draft and visit replacement retire the window and discard late replies.
+Collecting progress returns only the stage's immutable source revision, expected draft and expected release
+IDs. After reload, Studio reads the current owned Book, compares both current pointers, then opens one bounded outline
+page at the retained source revision. A changed pointer requires fresh review; native append checks both pointers,
+while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
+progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
+
+After reload, the acknowledged count and the current draft page show what can be continued. Checkboxes only
+represent unsent choices on that page. Technical details hold input and stage identifiers, placement and parent
+addresses and the source document. Available chapter choices show the pinned default body revision and its
+declared language from that outline page.
+Adding an occurrence submits its default body and all associated language alternatives together.
+
+## Prepared Book release activation
+
+Ordinary Studio continues from a sealed preparation through Content's mounted generated activation
+operations. `hosted-release-activation-actions.ts` binds the existing injectable consumer; `routes/studio.tsx` passes
+that transport to `HostedReleasePreparationEntry.activation`. Point publication stays independent.
+One visit retains the exact catalogue, stage, source,
+sealed candidate generation and previous release.
+Each explicit check advances one native page of at most 20 targets; pause retains the candidate, and a native restart
+uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
+The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
+
+Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
+page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
+the returned source revision and publication before showing added, changed or removed chapter-language targets.
+Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
+order. A details-only change requires matching source kind, source IDs, revision and digest.
+Show the change, language, titles and default or alternative role first. Technical details provide the exact
+occurrence, source IDs, revisions and digests for both sides. Unavailable entries carry no language or body
+metadata. A page can contain no changes and still have a continuation.
+Comparison reads never advance the authority pass or send an activation command. If the opening is private,
+the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
+A Book started from a Post keeps the article publication flow.
+
+An ambiguous command retains its original body, idempotency key, viewer comparison and CSRF credential in memory for
+exact replay. Reading a current publication cannot settle that command. Once activation is acknowledged, current
+owner publication and exact native publication metadata are reread before the existing anonymous exact-reader
+admission can offer the shared reader link. The sealed candidate supplies nonempty chapter evidence for that exact
+generation. Readback retry does not resend activation or discard its receipt. A changed current release, private
+opening, absent public admission or empty candidate offers no link. Session, credential, source, catalogue, stage,
+candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
+The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
+
+Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-preparation.md#release-candidate-disposition-and-acceptance)
+and the producer mounted by `hosted-chapters-routes.ts`. The generated stage at
+`client.hostedCatalogues({ id }).publicationPreparations({ stageId })` supplies `$startActivation`,
+`$advanceActivation` and `$activate`. Each posts the strict empty body `{}` with the retained idempotency key and
+current private admission; catalogue and stage remain path operands. The server function admits the HTTP envelope,
+keeps its response private/no-store and leaves native authorization and receipt replay to Content. The existing
+activation boundary binds the returned progress to the retained stage and candidate generation. No owner read
+precedes an exact command retry. Existing owner/publication reads and anonymous exact-reader admission run only in
+their separate readback flow. Web adds no handwritten Client method or replacement progress DTO.
+
+## Check a real release
+
+1. Review [Post consent](../../tests/studio-hosted-source-consent.test.tsx) and
+   [selection](../../tests/studio-hosted-release-selection.test.tsx) across two pages.
+   Lose a batch reply and recover the same stage after reload.
+2. In [preparation](../../tests/studio-hosted-release-preparation.test.tsx), hold Start
+   open across a history notification. Try pause, keyboard departure, a changed
+   stage and a same-key retry.
+3. Exercise [activation](../../tests/studio-hosted-release-activation.test.tsx) through
+   the [native adapter](hosted-release-activation-native.ts). Reject mismatched catalogue,
+   stage, generation or inconsistent counts. Compare observations with actual receipts.
+4. The [mounted author journey](README.md#hosted-book-author-to-reader-witness)
+   must activate a sealed candidate, match the acknowledged publication to the current
+   owner read and reach its exact public reader. Isolated operations leave that result open.

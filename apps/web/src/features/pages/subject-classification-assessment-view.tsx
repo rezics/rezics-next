@@ -1,78 +1,70 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail } from '../../resource-identifier';
+import {
+  ClassificationAnswer,
+  classificationCountStatus,
+  ClassificationFields,
+  ConfirmClassificationWithdrawal,
+} from '../../ratings/classification-ballot';
+import { AssociationDetails } from '../../ratings/association-details';
+import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../../ratings/own-votes/departure';
+import { classificationSearch, OWN_CLASSIFICATIONS_PATH } from '../../ratings/own-classifications/inventory';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useId, useMemo, useState, type ReactNode } from 'react';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { MetaLine } from '@rezics/ui/meta-line';
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { typeExtends } from '@rezics/definitions/contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meaning';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { valueExplanationHref } from '../catalogue/value-explanation';
-import { OverviewContext } from './overview-context';
+import { bestRank, fieldLabel, pageText, type Stmt } from './shared';
+import type { WorkTagReadingProps, WorkTagAssessment } from './semantic-render-port';
+import { useClassificationAssessmentVisit, type ClassificationReader } from './subject-classification-assessment-live';
 import {
   canEditClassification,
-  retryableClassificationCommand,
-  type ClassificationAssessmentSession,
   type ClassificationAssessmentSnapshot,
 } from './subject-classification-assessment-controller';
+import { captureClassificationCommand, type ClassificationCommand } from './subject-classification-assessment-commands';
 import {
-  captureClassificationCommand,
-  type ClassificationCommand,
-  type ClassificationCommandOutcome,
-} from './subject-classification-assessment-commands';
-import {
-  CLASSIFICATION_ASSESSMENT_PROVIDERS,
+  bindDisclosedClassificationAssociation,
+  classificationAssociationKey,
+  classificationProperty,
   publicAggregateProjection,
+  sameClassificationAssociation,
   type ClassificationAggregate,
   type ClassificationAssociationIdentity,
   type ClassificationOwnOutcome,
   type DisclosedClassificationAssociation,
 } from './subject-classification-assessment';
-import { providerStatisticLabel, type Statistic } from './subject-ratings';
-import { sourceObservationHref } from '../catalogue/source-observation/contract';
+
+export const ClassificationReaderContext = createContext<
+  | (ClassificationReader & {
+      title?: string;
+      fallback?: WorkTagReadingProps | undefined;
+    })
+  | null
+>(null);
 
 const actionClass =
   'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
-const headingClass =
-  'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';
-const summaryClass =
-  'ui-touch-target min-h-8 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-
-export const ClassificationAssessmentContext = createContext<ClassificationAssessmentSnapshot | null>(null);
-export const ClassificationAssessmentSelectionContext = createContext<DisclosedClassificationAssociation[] | null>(
-  null,
-);
-export const ClassificationAssessmentHandlerContext = createContext<ClassificationAssessmentHandlers | null>(null);
-export const ClassificationAssessmentChromeContext = createContext<{
-  csrfToken: string | null;
-  returnTo: string;
-  title: string;
-} | null>(null);
-
-export type ClassificationAssessmentHandlers = {
-  onSelect: (identity: ClassificationAssociationIdentity | null) => void;
-  onCommand: (command: ClassificationCommand) => void;
-  onRetry: () => void;
-};
-
 function localeOptions(locale: string) {
   return { locale: locales.find((item) => item === locale) ?? 'en' };
 }
 
-function ownStatusText(own: ClassificationOwnOutcome, locale: string): string {
+function ownStatusText(own: ClassificationOwnOutcome, locale: string, snapshot = false): string {
   const options = localeOptions(locale);
   if (own.kind === 'preparing') return m.subject_classification_assessment_preparing({}, options);
   if (own.kind === 'signed-out') return m.subject_classification_assessment_signed_out({}, options);
   if (own.kind === 'absent') return m.subject_classification_assessment_absent({}, options);
-  if (own.kind === 'pending') return m.subject_classification_assessment_pending({}, options);
-  if (own.kind === 'denied') return m.subject_classification_assessment_denied({}, options);
-  if (own.kind === 'concealed') return m.subject_classification_assessment_denied({}, options);
+  if (own.kind === 'pending')
+    return classificationCountStatus(own.value.hasBallot ? 'pending' : 'withdrawing', snapshot, options.locale);
+  if (own.kind === 'denied' || own.kind === 'concealed') return m.subject_classification_assessment_denied({}, options);
   if (own.kind === 'unavailable') return m.subject_classification_assessment_unavailable({}, options);
   if (own.kind === 'conflict') return m.subject_classification_assessment_conflict({}, options);
   if (own.kind === 'stale') return m.subject_classification_assessment_stale({}, options);
-  if (own.value.assessment === 'oppose') return m.subject_classification_assessment_own_oppose({}, options);
-  return m.subject_classification_assessment_own_support({}, options);
+  return '';
 }
 
 function AggregateResult({
@@ -85,12 +77,9 @@ function AggregateResult({
   const options = localeOptions(locale);
   const number = (value: number, digits = 0) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
-  if (aggregate.kind === 'preparing')
-    return <p role="status">{m.subject_classification_assessment_preparing({}, options)}</p>;
-  if (aggregate.kind === 'denied' || aggregate.kind === 'concealed')
-    return <p role="status">{m.subject_classification_assessment_denied({}, options)}</p>;
+  if (aggregate.kind === 'preparing' || aggregate.kind === 'denied' || aggregate.kind === 'concealed') return null;
   if (aggregate.kind === 'unavailable' || aggregate.kind === 'stale')
-    return <p role="status">{m.subject_classification_assessment_unavailable({}, options)}</p>;
+    return <p role="status">{m.subject_classification_assessment_community_unavailable({}, options)}</p>;
   const value = publicAggregateProjection(aggregate.value);
   if (value.state === 'suppressed')
     return (
@@ -100,8 +89,12 @@ function AggregateResult({
     );
   const published = value as Extract<ClassificationAggregate, { state: 'published' }>;
   return (
-    <div data-slot="classification-aggregate" data-state="published" className="space-y-1 text-sm">
-      <p>{m.subject_classification_assessment_published({}, options)}</p>
+    <div
+      data-slot="classification-aggregate"
+      data-state="published"
+      className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground tabular-nums"
+    >
+      <p className="w-full font-medium text-foreground">{m.subject_classification_assessment_published({}, options)}</p>
       {published.supportFraction !== null && (
         <p>
           {m.subject_classification_assessment_support_fraction(
@@ -120,384 +113,6 @@ function AggregateResult({
         )}
       </p>
     </div>
-  );
-}
-
-function ClassificationSourceReports({
-  statistics,
-  locale,
-  sourcesHref,
-}: {
-  statistics: Statistic[];
-  locale: string;
-  sourcesHref: string;
-}) {
-  const options = localeOptions(locale);
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
-  const date = (value: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return Number.isFinite(parsed.getTime())
-      ? new Intl.DateTimeFormat(locale, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }).format(
-          parsed,
-        )
-      : value;
-  };
-  const rows = CLASSIFICATION_ASSESSMENT_PROVIDERS.flatMap((provider) => {
-    const item = statistics.find((row) => row.source === provider);
-    return item ? [item] : [];
-  });
-  if (rows.length === 0) return null;
-  return (
-    <div data-slot="classification-source-reports" className="space-y-3 text-sm">
-      {rows.map((item) => (
-        <p
-          key={item.source}
-          data-slot="classification-source-report"
-          data-provider={item.source}
-          className="min-w-0 break-words"
-        >
-          <MetaLine
-            items={[
-              <span className="font-medium">{providerStatisticLabel(item.source)}</span>,
-              <strong className="tabular-nums">
-                {number(item.mean, 2)} ({number(item.scale.min)}–{number(item.scale.max)})
-              </strong>,
-              m.subject_ratings_imported({ count: number(item.count), date: date(item.asOf) }, options),
-              item.sourceRecordId
-                ? (() => {
-                    const href = sourceObservationHref(sourcesHref, item.source, item.observation?.digest);
-                    return (
-                      <a
-                        className="inline-flex max-w-full items-center text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        href={href ?? sourcesHref}
-                      >
-                        {m.subject_classification_source_record({ record: item.sourceRecordId }, options)}
-                      </a>
-                    );
-                  })()
-                : null,
-              item.sourceAlias && item.sourceAlias !== item.source
-                ? m.subject_classification_source_alias({ alias: item.sourceAlias }, options)
-                : null,
-              item.observation
-                ? m.subject_classification_source_unversioned({ digest: item.observation.digest.slice(0, 12) }, options)
-                : null,
-              item.licence ? m.rating_import_licence({ licence: item.licence }, options) : null,
-              item.attribution ? m.rating_import_attribution({ attribution: item.attribution }, options) : null,
-            ]}
-          />
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function AssessmentEditor({
-  snapshot,
-  locale,
-  returnTo,
-  csrfToken,
-  onCommand,
-  onRetry,
-}: {
-  snapshot: ClassificationAssessmentSnapshot;
-  locale: string;
-  returnTo: string;
-  csrfToken: string | null;
-  onCommand: (command: ClassificationCommand) => void;
-  onRetry: () => void;
-}) {
-  const options = localeOptions(locale);
-  const formId = useId();
-  const own = snapshot.own;
-  const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
-  const [assessment, setAssessment] = useState<NonNullable<typeof current>['assessment']>(
-    current?.assessment ?? 'support',
-  );
-  const [falsePositive, setFalsePositive] = useState(current?.falsePositive ?? false);
-  const retry = retryableClassificationCommand(snapshot);
-  const editable = canEditClassification(snapshot) && csrfToken !== null && snapshot.reader !== null;
-  const uncertain = snapshot.command?.kind === 'uncertain';
-
-  if (snapshot.session === 'signed-out')
-    return (
-      <a
-        className={`inline-flex items-center text-sm font-medium text-primary underline underline-offset-4 ${actionClass}`}
-        href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
-      >
-        {m.account_sign_in({}, options)}
-      </a>
-    );
-  if (snapshot.session !== 'signed-in')
-    return <p role="status">{m.subject_classification_assessment_preparing({}, options)}</p>;
-  if (own.kind === 'denied' || own.kind === 'concealed')
-    return <p role="status">{m.subject_classification_assessment_denied({}, options)}</p>;
-  if (own.kind === 'unavailable')
-    return <p role="status">{m.subject_classification_assessment_unavailable({}, options)}</p>;
-  if (own.kind === 'conflict' || own.kind === 'stale') return <p role="status">{ownStatusText(own, locale)}</p>;
-
-  const submit = (operands: ClassificationCommand['operands']) => {
-    if (!snapshot.identity || !snapshot.reader || !csrfToken || !editable) return;
-    onCommand(
-      captureClassificationCommand({
-        identity: snapshot.identity,
-        expectedReader: snapshot.reader,
-        csrfToken,
-        operands,
-      }),
-    );
-  };
-
-  return (
-    <form
-      id={formId}
-      className="min-w-0 space-y-3"
-      data-slot="classification-assessment-editor"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (uncertain && retry) {
-          onRetry();
-          return;
-        }
-        if (assessment) submit({ kind: 'set', assessment, falsePositive });
-      }}
-    >
-      <fieldset className="min-w-0 space-y-4" disabled={!editable || uncertain}>
-        <legend className="text-sm font-medium">{m.subject_classification_assessment_select({}, options)}</legend>
-        <div className="flex flex-wrap gap-5">
-          <label className={`inline-flex items-center gap-2 ${actionClass}`}>
-            <input
-              type="radio"
-              name="assessment"
-              value="support"
-              checked={assessment === 'support'}
-              onChange={() => setAssessment('support')}
-            />
-            {m.subject_classification_assessment_support({}, options)}
-          </label>
-          <label className={`inline-flex items-center gap-2 ${actionClass}`}>
-            <input
-              type="radio"
-              name="assessment"
-              value="oppose"
-              checked={assessment === 'oppose'}
-              onChange={() => setAssessment('oppose')}
-            />
-            {m.subject_classification_assessment_oppose({}, options)}
-          </label>
-        </div>
-        <label className={`inline-flex items-center gap-2 ${actionClass}`}>
-          <input
-            type="checkbox"
-            name="falsePositive"
-            checked={falsePositive}
-            onChange={(event) => setFalsePositive(event.currentTarget.checked)}
-          />
-          {m.subject_classification_assessment_lie({}, options)}
-        </label>
-      </fieldset>
-      <p role="status" className="text-sm text-muted-foreground">
-        {ownStatusText(own, locale)}
-        {current?.falsePositive ? ` ${m.subject_classification_assessment_own_lie({}, options)}` : ''}
-      </p>
-      {uncertain && <p role="status">{m.subject_classification_assessment_uncertain({}, options)}</p>}
-      <div className="flex flex-wrap gap-5">
-        {uncertain && retry ? (
-          <Button type="button" className={actionClass} onClick={onRetry}>
-            {m.subject_classification_assessment_retry({}, options)}
-          </Button>
-        ) : (
-          <>
-            <Button type="submit" className={actionClass} disabled={!editable || !assessment}>
-              {current?.hasBallot
-                ? m.subject_classification_assessment_change({}, options)
-                : m.subject_classification_assessment_support({}, options)}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClass}
-              disabled={!editable || !current?.hasBallot}
-              onClick={() => submit({ kind: 'withdraw' })}
-            >
-              {m.subject_classification_assessment_withdraw({}, options)}
-            </Button>
-          </>
-        )}
-      </div>
-    </form>
-  );
-}
-
-export function ClassificationAssessmentView({
-  snapshot,
-  associations,
-  locale,
-  title,
-  returnTo,
-  csrfToken,
-  statistics = [],
-  sourcesHref,
-  onSelect,
-  onCommand,
-  onRetry,
-}: {
-  snapshot: ClassificationAssessmentSnapshot;
-  associations: DisclosedClassificationAssociation[];
-  locale: string;
-  title: string;
-  returnTo: string;
-  csrfToken: string | null;
-  statistics?: Statistic[];
-  sourcesHref: string;
-  onSelect: (identity: ClassificationAssociationIdentity | null) => void;
-  onCommand: (command: ClassificationCommand) => void;
-  onRetry: () => void;
-}) {
-  const options = localeOptions(locale);
-  const selected = snapshot.identity
-    ? associations.find(
-        (item) =>
-          item.associationId === snapshot.identity?.associationId &&
-          item.subjectId === snapshot.identity.subjectId &&
-          item.property === snapshot.identity.property &&
-          item.targetId === snapshot.identity.targetId &&
-          item.contextId === snapshot.identity.contextId &&
-          item.qualifiersKey === snapshot.identity.qualifiersKey,
-      )
-    : undefined;
-  const realm = snapshot.identity && snapshot.identity.contextId !== PAGE_GLOBAL_CONTEXT;
-
-  return (
-    <section
-      data-slot="classification-assessment"
-      aria-labelledby="classification-assessment-title"
-      className={sectionClass}
-    >
-      <h2 id="classification-assessment-title" className={headingClass}>
-        {m.subject_classification_assessment({}, options)}
-      </h2>
-      {associations.length === 0 ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.subject_classification_assessment_empty({}, options)}
-        </p>
-      ) : (
-        <ul className="grid min-w-0 gap-4">
-          {associations.map((item) => {
-            const active =
-              selected?.associationId === item.associationId && selected.qualifiersKey === item.qualifiersKey;
-            return (
-              <li key={`${item.associationId}:${item.qualifiersKey}`}>
-                <Button
-                  type="button"
-                  variant={active ? 'default' : 'outline'}
-                  aria-pressed={active}
-                  className={actionClass}
-                  onClick={() => onSelect(active ? null : item)}
-                >
-                  {item.propertyLabel}: {item.targetLabel}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {realm && <p role="status">{m.subject_classification_assessment_realm({}, options)}</p>}
-      {selected && !realm && (
-        <ContentItemFrame as="div" className="min-w-0 space-y-3 wrap-anywhere py-3 sm:py-4">
-          <ContentItemHeading level={3} className="text-[17px] leading-snug font-semibold sm:text-lg">
-            {selected.propertyLabel}
-          </ContentItemHeading>
-          <p className="text-sm">{selected.targetLabel}</p>
-          <details data-slot="classification-assessment-provenance" className="text-sm">
-            <DisclosureSummary className={summaryClass}>
-              {m.subject_classification_assessment_provenance({}, options)}
-            </DisclosureSummary>
-            <div className="mt-3 space-y-2 text-muted-foreground">
-              <p>{selected.property}</p>
-              <p>{selected.associationId}</p>
-              {selected.release && <p>{selected.release}</p>}
-              {selected.revision !== undefined && <p>{String(selected.revision)}</p>}
-              <div className="flex flex-wrap gap-5">
-                <a
-                  className={`inline-flex items-center text-primary underline underline-offset-4 ${actionClass}`}
-                  href={selected.inspectHref}
-                >
-                  {m.subject_classification_assessment_inspect({}, options)}
-                </a>
-                <a
-                  className={`inline-flex items-center text-primary underline underline-offset-4 ${actionClass}`}
-                  href={selected.changesHref}
-                >
-                  {m.subject_classification_assessment_changes({}, options)}
-                </a>
-              </div>
-            </div>
-          </details>
-          <AssessmentEditor
-            snapshot={snapshot}
-            locale={locale}
-            returnTo={returnTo}
-            csrfToken={csrfToken}
-            onCommand={onCommand}
-            onRetry={onRetry}
-          />
-          <AggregateResult aggregate={snapshot.aggregate} locale={locale} />
-          <ClassificationSourceReports statistics={statistics} locale={locale} sourcesHref={sourcesHref} />
-        </ContentItemFrame>
-      )}
-    </section>
-  );
-}
-
-export function ClassificationAssessmentSection({
-  locale,
-  title,
-  returnTo,
-  csrfToken,
-  statistics,
-  sourcesHref,
-  session,
-  handlers,
-}: {
-  locale: string;
-  title: string;
-  returnTo: string;
-  csrfToken: string | null;
-  statistics?: Statistic[];
-  sourcesHref: string;
-  session: ClassificationAssessmentSession;
-  handlers: ClassificationAssessmentHandlers;
-}) {
-  const snapshot = useContext(ClassificationAssessmentContext);
-  const page = useContext(OverviewContext);
-  const associations = useContext(ClassificationAssessmentSelectionContext) ?? page?.classifications ?? [];
-  const view = snapshot ?? {
-    visit: 'idle',
-    identity: null,
-    reader: null,
-    session,
-    own: session === 'signed-out' ? { kind: 'signed-out' as const } : { kind: 'preparing' as const },
-    aggregate: { kind: 'preparing' as const },
-    command: null,
-    cost: { nativeCalls: 0, valuesProcessed: 0, bytesRetained: 0 },
-  };
-  return (
-    <ClassificationAssessmentView
-      snapshot={view}
-      associations={associations}
-      locale={locale}
-      title={title}
-      returnTo={returnTo}
-      csrfToken={csrfToken}
-      {...(statistics ? { statistics } : {})}
-      sourcesHref={sourcesHref}
-      onSelect={handlers.onSelect}
-      onCommand={handlers.onCommand}
-      onRetry={handlers.onRetry}
-    />
   );
 }
 
@@ -522,31 +137,506 @@ export function classificationChangesHref(subjectId: string, title: string, loca
   return catalogueEntries.changes({ id: subjectId, title, locale }).href;
 }
 
-export function ClassificationAssessmentProviders({
-  associations,
-  snapshot,
-  handlers,
-  chrome,
-  children,
-}: {
-  associations?: DisclosedClassificationAssociation[] | null;
-  snapshot: ClassificationAssessmentSnapshot | null;
-  handlers?: ClassificationAssessmentHandlers;
-  chrome?: { csrfToken: string | null; returnTo: string; title: string };
-  children: ReactNode;
-}) {
-  const associationValue = useMemo(() => associations ?? null, [associations]);
+function conceptMeaning(
+  reader: ClassificationReader,
+  target: { targetId: string; targetLabel: string },
+  locale: string,
+  spoilerThreshold: number,
+  contextual = false,
+) {
+  if (reader.session !== 'signed-out' && (reader.session !== 'signed-in' || !reader.reader)) return;
   return (
-    <ClassificationAssessmentSelectionContext.Provider value={associationValue}>
-      <ClassificationAssessmentHandlerContext.Provider value={handlers ?? null}>
-        <ClassificationAssessmentChromeContext.Provider value={chrome ?? null}>
-          <ClassificationAssessmentContext.Provider value={snapshot}>
-            {children}
-          </ClassificationAssessmentContext.Provider>
-        </ClassificationAssessmentChromeContext.Provider>
-      </ClassificationAssessmentHandlerContext.Provider>
-    </ClassificationAssessmentSelectionContext.Provider>
+    <ConceptMeaningDialog
+      key={reader.reader}
+      label={target.targetLabel}
+      request={{ id: target.targetId, locale, expectedReader: reader.reader, spoilerThreshold }}
+      read={reader.meaning}
+      contextual={contextual}
+    />
   );
 }
 
-export type { ClassificationCommandOutcome };
+type DetailProps = {
+  association: DisclosedClassificationAssociation;
+  spoilerThreshold?: number;
+  locale: string;
+  returnTo: string;
+  reader: ClassificationReader;
+  movement: OwnVotesDepartureRef;
+  close: () => void;
+};
+
+type Result = {
+  snapshot: ClassificationAssessmentSnapshot;
+  busy: boolean;
+  onCommand: (command: ClassificationCommand) => void;
+  onRetry: () => void;
+};
+
+function Ballot({
+  snapshot,
+  busy,
+  reader,
+  locale,
+  movement,
+  onCommand,
+  onRetry,
+}: Result & Pick<DetailProps, 'reader' | 'locale' | 'movement'>) {
+  const o = localeOptions(locale);
+  const own = snapshot.own;
+  const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
+  const [choice, setChoice] = useState(current?.assessment ?? null);
+  const [flag, setFlag] = useState(current?.falsePositive ?? false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const withdraw = useRef<HTMLButtonElement>(null);
+  const uncertain = snapshot.command?.kind === 'uncertain';
+  const dirty = !!current && (choice !== current.assessment || flag !== current.falsePositive);
+  const owner = useRef({});
+  const live = useRef(true);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      movement.current = null;
+    };
+  }, [movement]);
+  if (!dirty && !busy && !uncertain) movement.current = null;
+  if (!current) return null;
+  const previous = busy || uncertain;
+  const saved = (
+    <>
+      {current.hasBallot && (
+        <ClassificationAnswer kind={previous ? 'loaded' : 'saved'} value={current} locale={o.locale} />
+      )}
+      {(own.kind === 'pending' || (!current.hasBallot && !dirty && !previous)) && (
+        <p className="text-muted-foreground">{ownStatusText(own, locale, previous)}</p>
+      )}
+    </>
+  );
+  if (!snapshot.identity || !snapshot.reader || !reader.csrfToken)
+    return (
+      <div role="status">
+        {saved}
+        <p>{m.own_classifications_commands_unavailable({}, o)}</p>
+      </div>
+    );
+
+  const draft = { assessment: choice, falsePositive: flag };
+  const original = snapshot.command?.command.operands;
+  const attempted = original ? (original.kind === 'set' ? original : null) : withdrawing ? null : draft;
+  const locked = busy || uncertain || !canEditClassification(snapshot);
+  function send(operands: ClassificationCommand['operands']) {
+    if (locked || !snapshot.identity || !snapshot.reader || !reader.csrfToken) return;
+    onCommand(
+      captureClassificationCommand({
+        identity: snapshot.identity,
+        expectedReader: snapshot.reader,
+        csrfToken: reader.csrfToken,
+        operands,
+      }),
+    );
+  }
+
+  const cancelWithdrawal = () => {
+    setWithdrawing(false);
+    requestAnimationFrame(() => withdraw.current?.focus({ preventScroll: true }));
+  };
+
+  return (
+    <form
+      data-slot="classification-assessment-editor"
+      className="min-w-0 space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && choice && !withdrawing) send({ kind: 'set', assessment: choice, falsePositive: flag });
+      }}
+    >
+      {(dirty || busy || uncertain) && (
+        <OwnVotesDeparture
+          owner={owner.current}
+          dirty={dirty}
+          locked={busy || uncertain}
+          isCurrent={() => live.current}
+          confirmMovement={movement}
+        />
+      )}
+      {saved}
+      {busy || uncertain ? (
+        <>
+          <ClassificationAnswer kind="request" value={attempted} locale={o.locale} />
+          <p role="status">
+            {busy
+              ? m.subject_classification_assessment_sending({}, o)
+              : m.subject_classification_assessment_uncertain({}, o)}
+          </p>
+          {uncertain && (
+            <Button type="button" className={actionClass} disabled={busy} onClick={onRetry}>
+              {m.subject_classification_assessment_retry({}, o)}
+            </Button>
+          )}
+        </>
+      ) : withdrawing ? (
+        <ConfirmClassificationWithdrawal
+          locale={o.locale}
+          cancel={cancelWithdrawal}
+          confirm={() => send({ kind: 'withdraw' })}
+        />
+      ) : (
+        <>
+          <ClassificationFields
+            saved={current}
+            value={draft}
+            locale={o.locale}
+            disabled={locked}
+            onVote={setChoice}
+            onFlag={setFlag}
+            onDiscard={() => {
+              setChoice(current.assessment);
+              setFlag(current.falsePositive);
+            }}
+          />
+          {!dirty && current.hasBallot && (
+            <Button
+              ref={withdraw}
+              type="button"
+              variant="outline"
+              className={actionClass}
+              disabled={locked}
+              onClick={() => setWithdrawing(true)}
+            >
+              {m.subject_classification_assessment_withdraw({}, o)}
+            </Button>
+          )}
+        </>
+      )}
+    </form>
+  );
+}
+
+export function ClassificationAssessmentView(props: DetailProps & Result) {
+  const { association, reader, locale, returnTo, snapshot, onRetry, close } = props;
+  const o = localeOptions(locale);
+  const own = snapshot.own;
+  const concealed = own.kind === 'concealed' || snapshot.aggregate.kind === 'concealed';
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  // The submitted form is replaced by read-back. Keep keyboard focus in this row unless the reader moved it.
+  useLayoutEffect(() => {
+    if (!returning.current || props.busy) return;
+    returning.current = false;
+    if (document.activeElement === document.body) closeButton.current?.focus({ preventScroll: true });
+  }, [props.busy, snapshot]);
+  const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
+  if (
+    !sameClassificationAssociation(snapshot.identity, association) ||
+    reader.reader !== snapshot.reader ||
+    reader.session !== snapshot.session ||
+    association.contextId !== PAGE_GLOBAL_CONTEXT
+  )
+    return null;
+  return (
+    <section
+      data-slot="classification-assessment"
+      aria-label={association.targetLabel}
+      className="my-2 min-w-0 space-y-3 border-s-2 border-primary ps-4 text-sm wrap-anywhere sm:ps-5"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
+          event.stopPropagation();
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h3 className="font-semibold">{m.subject_classification_assessment_select({}, o)}</h3>
+        <Button ref={closeButton} type="button" className={actionClass} variant="ghost" onClick={close}>
+          {m.own_classifications_close({}, o)}
+        </Button>
+      </div>
+      {concealed ? (
+        <p role="status">{m.subject_classification_assessment_denied({}, o)}</p>
+      ) : (
+        <>
+          {conceptMeaning(reader, association, locale, props.spoilerThreshold ?? 0)}
+          {reader.session === 'signed-out' ? (
+            <a
+              className={`inline-flex items-center text-primary underline ${actionClass}`}
+              href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
+            >
+              {m.subject_classification_assessment_signed_out({}, o)}
+            </a>
+          ) : current ? (
+            <Ballot
+              key={current.revision}
+              {...props}
+              onCommand={(command) => {
+                returning.current = true;
+                props.onCommand(command);
+              }}
+              onRetry={() => {
+                returning.current = true;
+                onRetry();
+              }}
+            />
+          ) : (
+            <div role="status">
+              {ownStatusText(own, locale)}
+              {reader.reader && (own.kind === 'unavailable' || own.kind === 'conflict' || own.kind === 'stale') && (
+                <Button className={actionClass} type="button" variant="link" onClick={onRetry}>
+                  {m.own_classifications_readback({}, o)}
+                </Button>
+              )}
+            </div>
+          )}
+          <AggregateResult aggregate={snapshot.aggregate} locale={locale} />
+          {reader.inventory && current?.hasBallot && (
+            <a
+              className={`inline-flex items-center text-primary underline ${actionClass}`}
+              href={`/${locale}${OWN_CLASSIFICATIONS_PATH}?${new URLSearchParams(classificationSearch({ cursor: null, selected: association }))}`}
+            >
+              {m.own_classifications_title({}, o)}
+            </a>
+          )}
+          <details data-slot="classification-assessment-provenance">
+            <DisclosureSummary className="ui-control cursor-pointer font-medium">
+              {m.subject_classification_assessment_provenance({}, o)}
+            </DisclosureSummary>
+            <div className="flex flex-wrap gap-x-5">
+              <a
+                className={`inline-flex items-center text-primary underline ${actionClass}`}
+                href={association.inspectHref}
+              >
+                {m.subject_classification_statement({}, o)}
+              </a>
+              <a
+                className={`inline-flex items-center text-primary underline ${actionClass}`}
+                href={association.changesHref}
+              >
+                {m.subject_classification_assessment_changes({}, o)}
+              </a>
+            </div>
+            <dl className="grid min-w-0 gap-x-6 gap-y-3 py-2 text-muted-foreground sm:grid-cols-2">
+              <IdentifierDetail
+                label={m.own_classifications_concept({}, o)}
+                value={association.targetId}
+                locale={locale}
+              />
+              <AssociationDetails association={association} locale={locale} />
+            </dl>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+function SelectedAssessment(props: DetailProps & { identity: ClassificationAssociationIdentity }) {
+  const visit = useClassificationAssessmentVisit(props.identity, props.locale, props.reader);
+  return <ClassificationAssessmentView {...props} {...visit} />;
+}
+
+/** Selection belongs to one reader and one supplied read, even for a replacement with identical labels. */
+export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): WorkTagAssessment | undefined {
+  const reader = useContext(ClassificationReaderContext);
+  const movement = useRef<OwnVotesDepartureRef['current']>(null);
+  const id = useId();
+  const scope = useMemo(
+    () => ({}),
+    [
+      props?.subject,
+      props?.related,
+      props?.definitions,
+      props?.locale,
+      props?.spoilerThreshold,
+      props?.currentHref,
+      props?.previewHref,
+      props?.realm,
+      reader?.reader,
+      reader?.session,
+      reader?.csrfToken,
+      reader?.transport,
+      reader?.meaning,
+    ],
+  );
+  const [selection, select] = useState<{
+    scope: object;
+    identity: ClassificationAssociationIdentity;
+    opener: HTMLButtonElement;
+  }>();
+  if (selection && selection.scope !== scope) select(undefined);
+  if (
+    !props ||
+    !reader ||
+    props.previewHref ||
+    props.realm ||
+    props.subject.context !== PAGE_GLOBAL_CONTEXT ||
+    !props.definitions
+  )
+    return;
+  const { subject, related, definitions, locale, spoilerThreshold } = props;
+  const options = localeOptions(locale);
+  const title = pageText(subject.labels, locale).text;
+  const active = selection?.scope === scope ? selection : undefined;
+  const move = async (action: () => void) => {
+    const guard = movement.current;
+    if (
+      guard &&
+      !(await guard.confirm({
+        kind: 'selection',
+        returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      }))
+    )
+      return;
+    select(undefined);
+    action();
+  };
+  const close = () =>
+    void move(() => {
+      if (active?.opener.isConnected) active.opener.focus({ preventScroll: true });
+    });
+  return {
+    move,
+    row(statement, label, returnTo) {
+      const property = statement.property.id;
+      if (!classificationProperty(definitions, subject.type, property)) return;
+      const bound = bindDisclosedClassificationAssociation({
+        subjectId: subject.id,
+        contextId: subject.context,
+        statement,
+        related,
+        spoilerThreshold,
+      });
+      if ('kind' in bound) return;
+      const expanded = sameClassificationAssociation(active?.identity, bound);
+      const name = m.subject_classification_assessment_action({}, options);
+      const inspectHref = classificationInspectHref(bound, title, locale);
+      return {
+        meaning: conceptMeaning(
+          reader,
+          { targetId: bound.targetId, targetLabel: label },
+          locale,
+          spoilerThreshold,
+          true,
+        ),
+        inspectHref,
+        trigger: (
+          <Button
+            type="button"
+            size="sm"
+            variant={expanded ? 'secondary' : 'ghost'}
+            className="ui-control-sm shrink-0 text-sm"
+            aria-expanded={expanded}
+            aria-controls={expanded ? id : undefined}
+            aria-label={`${name} · ${label}`}
+            onKeyDown={(event) => {
+              if (expanded && event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                event.stopPropagation();
+                close();
+              }
+            }}
+            onClick={(event) => {
+              const opener = event.currentTarget;
+              if (expanded) close();
+              else void move(() => select({ scope, identity: bound, opener }));
+            }}
+          >
+            {name}
+          </Button>
+        ),
+        detail: expanded && (
+          <div id={id} className="w-full min-w-0">
+            <SelectedAssessment
+              key={classificationAssociationKey(bound)}
+              identity={bound}
+              spoilerThreshold={spoilerThreshold}
+              reader={reader}
+              locale={locale}
+              returnTo={returnTo}
+              association={{
+                ...bound,
+                propertyLabel: fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text,
+                targetLabel: label,
+                inspectHref,
+                changesHref: classificationChangesHref(subject.id, title, locale),
+              }}
+              movement={movement}
+              close={close}
+            />
+          </div>
+        ),
+      };
+    },
+  };
+}
+
+/** Non-work Subjects have no work tag reader. Keep their assessment entry with the rating evidence. */
+export function ClassificationAssessmentSection({ subject, locale }: { subject: string; locale: string }) {
+  const props = useContext(ClassificationReaderContext)?.fallback;
+  const assessment = useWorkTagAssessment(props);
+  if (
+    !assessment ||
+    !props?.definitions ||
+    subject !== props.subject.id ||
+    typeExtends(props.definitions, props.subject.type, 'schema:CreativeWork')
+  )
+    return null;
+  const definitions = props.definitions;
+  const rows = Object.entries(props.subject.statements).flatMap(([property, items]) => {
+    if (!classificationProperty(definitions, props.subject.type, property)) return [];
+    const propertyLabel = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
+    const statements = (items ?? []) as unknown as Stmt[];
+    return (props.subject.relationCounts ? statements : bestRank(statements)).flatMap((statement) => {
+      if (
+        statement.property.id !== property ||
+        statement.value.type !== 'value' ||
+        typeof statement.value.content !== 'string'
+      )
+        return [];
+      const target = pageText(props.related[statement.value.content]?.labels, locale).text;
+      if (!propertyLabel.trim() || !target.trim()) return [];
+      const label = `${propertyLabel} · ${target}`;
+      const binding = bindDisclosedClassificationAssociation({
+        subjectId: subject,
+        contextId: props.subject.context,
+        statement,
+        related: props.related,
+        spoilerThreshold: props.spoilerThreshold,
+      });
+      if ('kind' in binding) return [];
+      return [{ statement, label }];
+    });
+  });
+  if (!rows.length) return null;
+  const peers = identityPeers(
+    rows,
+    (item) => item.statement.id,
+    (item) => [item.label],
+  );
+  return (
+    <section className="min-w-0 space-y-2">
+      <h3 className="font-semibold">{m.subject_classification_assessment({}, localeOptions(locale))}</h3>
+      <ul className="divide-y">
+        {rows.map(({ statement, label }) => {
+          const name = peers.has(statement.id)
+            ? label +
+              ' · ' +
+              m.subject_classification_association({}, localeOptions(locale)) +
+              ' ' +
+              shortenIdentifier(statement.id, peers.get(statement.id))
+            : label;
+          const controls = assessment.row(statement, name, props.currentHref ?? '');
+          return (
+            controls && (
+              <li key={statement.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 py-1">
+                <span className="min-w-0 wrap-anywhere">{name}</span>
+                {controls.trigger}
+                {controls.detail}
+              </li>
+            )
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

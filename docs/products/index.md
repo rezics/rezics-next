@@ -1,68 +1,64 @@
 ---
 title: "REZICS product guide"
-description: "Find the right place to discover, keep, create, use or trade something in REZICS."
+description: "Find a work, compare evidence, publish a chapter or choose an application."
 ---
 
-Start with the thing you want to do. A reader who owns a print book can keep
-notes, discuss a passage and follow its author even when REZICS cannot provide
-the text. A creator who publishes a mod can describe the release, offer a licence
-and issue individual copies. Each step has its own home.
+Discover works, compare evidence and publish your own writing.
+REZICS is in development. Books and hosted novels lead the first release.
 
-REZICS is in development. The first public release focuses on books and hosted novels.
-A first-release target describes planned availability. Some tools run locally and
-others require a separate invitation. The economic products use private test access.
+[How REZICS works](../README.md) · [Engineering reference](../reference.md)
 
-## Where does my copy belong?
+## Explore a product
 
-| I want to… | Open |
-| --- | --- |
-| Identify a work or software release | [Catalogue](knowledge/catalogue.md) |
-| Record that I own it on another platform | [Library](personal/library.md) |
-| See which exact copies I hold and can sell | [Inventory](economy/inventory.md) |
-| Check whether my purchase still gives me access | [Orders and entitlements](economy/orders.md) |
-| Find files installed on this computer | [Launcher](applications/launcher.md) |
-| Check what I received for a sale | [Wallet](economy/wallet.md) |
+- **[Books](guides/books.md)** Find a translation, compare editions, read a serial or publish a chapter.
+- **[Benchmarks](knowledge/benchmarks.md)** Compare reported scores and trace each result to its source.
+- **[Music and screen](guides/music-and-screen.md)** Trace a soundtrack credit from a scene to a recording.
+- **[Games and software](guides/games.md)** Pick a release, check a mod’s requirements and manage installations.
+- **[Research and writing](guides/research.md)** Follow a source, compare answers and publish a finding.
+- **[Communities](guides/communities.md)** Follow a project, organize its discussions or build an encyclopedia.
+- **[Trading and publishing assets](guides/trade.md)** Trace a licence, a purchase and creator earnings with private test access.
 
-## Find and understand
+## Index & Analytics
 
-- [Catalogue](knowledge/catalogue.md), [Wiki](knowledge/wiki.md) and [Sources and imports](knowledge/sources.md) connect an identity to the evidence behind it.
-- [Search](knowledge/search.md) locates a work. [Zones](knowledge/zones.md) organize discovery for an audience.
-- [Geo](knowledge/geo.md) and [Atlas](knowledge/atlas.md) place information on maps.
-- Use [Benchmarks](knowledge/benchmarks.md) to compare model releases and judgments.
+The [Catalogue](knowledge/catalogue.md) connects works, people and places. Use
+[Search](knowledge/search.md) to find the right entry, then [compare the evidence](knowledge/analytics.md).
+An edition can have a known translator even if nobody has uploaded a single page.
+A model can have several published scores even if the authors never shared their answers.
 
-## Keep a personal history
-
-- [Library](personal/library.md), [Collections](personal/collections.md) and [Saved items and pins](personal/saved.md) organize what you want to revisit.
-- [Progress and Continue](personal/progress.md) keeps your place. [Footprints](personal/footprints.md) records time spent.
-- [Knowledge workspaces](personal/knowledge.md) and [Conversations](personal/conversations.md) preserve your research and its sources.
-- [Check-ins and achievements](personal/achievements.md) record participation and recognition.
-
-## Join a community
-
-- [Feeds](community/feeds.md), [Follows](community/follows.md) and [Notifications](community/notifications.md) help you catch up.
-- [Realms](community/realms.md) host communities. Join [Posts and discussions](community/posts.md), share [Tier lists and maps](community/boards.md) or write [Ratings and reviews](community/reviews.md).
-- [Messaging](community/messaging.md) keeps conversations within their membership. [Reports and appeals](community/moderation.md) explain how to raise a concern.
-
-## Create and publish
-
-- [Studio](creation/studio.md) and [Creation templates](creation/templates.md) help you prepare work. [Book publishing](creation/publishing.md) brings a selected version to readers.
-- [Creative assets](creation/assets.md) describe reusable work. [Package distribution](creation/distribution.md) helps select compatible releases.
-
-## Manage assets and transactions
-
-- [Inventory](economy/inventory.md) shows controlled assets. [Wallet](economy/wallet.md) shows balances and statements.
-- [Shop](economy/shop.md), [Subscriptions](economy/subscriptions.md) and [Orders and entitlements](economy/orders.md) cover obtaining and using a release.
-- [Market](economy/market.md) handles individual items. [Exchange](economy/exchange.md) matches spot orders. Explore [Prediction markets](economy/predictions.md) in a private experiment.
-- Use [Creator sales](economy/creator-sales.md) to follow a release from offer to statement.
+[Check a source](knowledge/sources.md) · [Correct a fact in the Wiki](knowledge/wiki.md) ·
+[Explore places on Earth](knowledge/geo.md) · [Follow a story map](knowledge/atlas.md)
 
 ## Choose an application
 
-- [Web, Desktop and Mobile](applications/web.md) open the main experience. [Reader](applications/reader.md) and [Editor](applications/editor.md) support reading and writing.
-- [Launcher](applications/launcher.md) organizes games and tools. [Overlay](applications/overlay.md) opens over a supported game.
-- [REZICS Browser](applications/browser.md) organizes research. [Connect](applications/connect.md) brings in external sources. [Scripts](applications/scripts.md) manages site customizations.
-- [Vault](applications/vault.md) stores personal and shared credentials.
+Start on the [main website](applications/web.md) for discovery, discussion, reading and publishing.
+[Desktop](applications/desktop.md) and [Mobile](applications/mobile.md) open the same site with device features.
 
-## Manage access and integrations
+- Organize research with [REZICS Browser](applications/browser.md), import an exchange with [Connect](applications/connect.md) or manage [Scripts](applications/scripts.md).
+- Open a local file in [Local Editor](applications/local-editor.md), manage games in [Launcher](applications/launcher.md) or bring up the [Overlay](applications/overlay.md).
+- Keep credentials in [Vault](applications/vault.md). You can start offline without a site account.
 
-- [Accounts and profiles](platform/accounts.md), [Organizations](platform/organizations.md) and [Agents](platform/agents.md) distinguish identities and responsibilities.
-- [Paths](platform/paths.md) name resources. The [Developer platform](platform/developers.md) connects tools to REZICS.
+## Make REZICS your own
+
+Choose the people and communities you want to [follow](community/follows.md).
+Use [Feeds](personal/feeds.md) to give a group of authors a place in your sidebar,
+put a favorite search first on Home or keep a topic just for one reading feed.
+You can change the arrangement without changing who you follow.
+
+## Where does my copy belong?
+
+| What do you want to know? | Open |
+| --- | --- |
+| Which edition is this? | [Catalogue](knowledge/catalogue.md) |
+| What do I own, want or remember? | [Library](personal/library.md) |
+| Where did I leave off? | [Continue](personal/progress.md) |
+| Which exact copy can I sell? | [Inventory](economy/inventory.md) |
+| Does a purchase still give me access? | [Orders and entitlements](economy/orders.md) |
+| Which files are on this computer? | [Launcher](applications/launcher.md) |
+| What did I receive for a sale? | [Wallet](economy/wallet.md) |
+
+## Accounts and connected tools
+
+Manage [account access](platform/accounts.md), your [profile](platform/profiles.md) or an
+[organization](platform/organizations.md). Connect [agents](platform/agents.md), identify
+[automated accounts](platform/automated-accounts.md) and build integrations with the
+[developer platform](platform/developers.md).

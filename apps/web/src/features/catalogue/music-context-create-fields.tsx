@@ -1,3 +1,4 @@
+import { fallbackFieldName } from './field-name';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -6,7 +7,7 @@ import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { GameInitialFactRemove, GameStatementFields } from './game-profile-fields';
-import { InitialFieldChoice, initialFieldName } from './initial-field-choice';
+import { InitialFieldChoice } from './initial-field-choice';
 import { ReferenceReusePanel } from './reference-reuse-view';
 import { PartValue, type StatementFieldsRead } from './statement-editor-view';
 import { emptyCreationStatement, type StatementInput } from './statement-editor';
@@ -142,7 +143,7 @@ export function MusicContextCreateFields({
                 className="min-w-0 max-w-full whitespace-normal break-words font-sans text-base font-semibold"
                 lang={name.lang ?? undefined}
               >
-                {name.text || initialFieldName(property, locale)}
+                {name.text || fallbackFieldName(property, locale)}
               </ContentItemHeading>
               {!propertyAdmitted ? (
                 <div id={`${holderId}-fact`} className="min-w-0 space-y-3">

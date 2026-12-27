@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { readNativeSpoilerLevel } from '@rezics/filter';
+import type { ArtworkRole } from '@rezics/composition/display';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { m } from '../paraglide/messages.js';
 import { getLocale, isLocale } from '../paraglide/runtime.js';
@@ -9,12 +10,12 @@ import { browserSessionOwner, cachedBrowserSession } from '../reader/lifetime/in
 export type SubjectPreviewRecord = {
   id: string;
   title: string;
+  unlabelled?: true;
   types: readonly string[];
   cover: CoverSummary | null;
   artwork: readonly {
-    role: 'avatar' | 'cover' | 'icon' | 'logo' | 'banner' | 'background' | 'gallery';
-    cover: CoverSummary;
-    zoom?: number;
+    role: ArtworkRole;
+    cover: CoverSummary & { statement: string };
   }[];
   typeLabel?: string;
   description?: string;
@@ -83,6 +84,7 @@ const readPreviews = createServerFn({ method: 'GET', strict: false })
       record: {
         id: summary.id,
         title: summary.label?.value || m.subject_value_unlabelled({}, { locale: data.locale as never }),
+        ...(!summary.label?.value.trim() ? { unlabelled: true as const } : {}),
         types: summary.types,
         cover: summary.cover,
         artwork,

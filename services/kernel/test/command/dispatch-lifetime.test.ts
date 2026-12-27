@@ -105,7 +105,9 @@ function ownerFixture(statements = COMMAND_DISPATCH_ALLOWANCE.total.work.stateme
     ownerContext.run(original, () => withCommandDispatchLifetime(pool, deadline, owner, callback));
   const run = <T>(body: (tx: CommandTransaction) => Promise<T>) =>
     scope(() =>
-      withSingleCommandAttempt(() => runCommand(pool, { partition, deadline }, async (tx) => noEffect(await body(tx)))),
+      withSingleCommandAttempt(() =>
+        runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => noEffect(await body(tx))),
+      ),
     );
   return {
     original,
@@ -235,10 +237,15 @@ test('wrong Pool, changed deadline, actor and receipt profiles refuse without ch
       partition,
       deadline: f.deadline,
       ...(changed === 'deadline' ? { deadline: f.deadline + 1 } : {}),
-      ...(changed === 'actor' ? { basis: { actorAccountId: randomUUID(), clientId: 'test', requestedBy: null } } : {}),
-      ...(changed === 'receipt'
-        ? { receipt: { actorAccountId: randomUUID(), kind: 'test', key: 'x', digest: new Uint8Array(32) } }
-        : {}),
+      ...(changed === 'actor'
+        ? { principal: { kind: 'account' as const, id: randomUUID() }, basis: { clientId: 'test', requestedBy: null } }
+        : changed === 'receipt'
+          ? {
+              maintenance: true as const,
+              principal: { kind: 'account' as const, id: randomUUID() },
+              receipt: { kind: 'test', key: 'x', digest: new Uint8Array(32) },
+            }
+          : { maintenance: true as const }),
       ...(changed === 'clock' ? { clock: () => new Date() } : {}),
       ...(changed === 'authorization'
         ? {
@@ -293,7 +300,7 @@ test('expired or replaced owner and changed input after reservation refuse befor
   });
   await expect(replaced.run(async () => 1)).rejects.toBeInstanceOf(CommandDispatchLifetimeError);
   const changed = ownerFixture();
-  const options = { partition, deadline: changed.deadline };
+  const options = { maintenance: true as const, partition, deadline: changed.deadline };
   changed.afterReserve(() => {
     options.deadline++;
   });
@@ -307,7 +314,9 @@ test('a late owner callback result and a swallowed failed command cannot manufac
   const late = ownerFixture();
   await expect(
     late.scope(async () => {
-      const answer = await runCommand(pool, { partition, deadline: late.deadline }, async () => noEffect(1));
+      const answer = await runCommand(pool, { maintenance: true, partition, deadline: late.deadline }, async () =>
+        noEffect(1),
+      );
       late.revoke();
       await Promise.resolve();
       return answer;
@@ -317,7 +326,7 @@ test('a late owner callback result and a swallowed failed command cannot manufac
   await expect(
     swallowed.scope(async () => {
       await failed(
-        runCommand(pool, { partition, deadline: swallowed.deadline }, async () => {
+        runCommand(pool, { maintenance: true, partition, deadline: swallowed.deadline }, async () => {
           throw new Error('failed');
         }),
       );
@@ -395,7 +404,7 @@ test('revocation after the real no-effect fence refuses finalization and COMMIT'
   const observer = observe();
   // Learn the actual mapped SQL from a native ordinary attempt, not a replacement
   // executor or a hand-written copy of its fence.
-  await runCommand(pool, { partition }, async () => noEffect(0));
+  await runCommand(pool, { maintenance: true, partition }, async () => noEffect(0));
   const fence = observer.records.find((record) => record.statement.includes('FOR SHARE OF p'))!.statement;
   const offset = observer.records.length;
   const f = ownerFixture();
@@ -445,7 +454,7 @@ test('a returned callback closes an in-flight descendant and waits only for its 
   const scope = failed(
     f.scope(async () => {
       child = failed(
-        runCommand(pool, { partition, deadline: f.deadline }, async (tx) => {
+        runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async (tx) => {
           await tx.query(bodySQL);
           return noEffect(1);
         }),
@@ -507,24 +516,24 @@ test('one association cannot be nested, reused, adopted concurrently or replayed
     );
     const hold = barrier();
     const entered = barrier();
-    const first = runCommand(pool, { partition, deadline: f.deadline }, async () => {
+    const first = runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => {
       entered.release();
       await hold.waiting;
       return noEffect(1);
     });
     await entered.waiting;
-    await expect(runCommand(pool, { partition, deadline: f.deadline }, async () => noEffect(2))).rejects.toBeInstanceOf(
-      CommandDispatchLifetimeError,
-    );
+    await expect(
+      runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => noEffect(2)),
+    ).rejects.toBeInstanceOf(CommandDispatchLifetimeError);
     hold.release();
     await first;
-    await expect(runCommand(pool, { partition, deadline: f.deadline }, async () => noEffect(3))).rejects.toBeInstanceOf(
-      CommandDispatchLifetimeError,
-    );
+    await expect(
+      runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => noEffect(3)),
+    ).rejects.toBeInstanceOf(CommandDispatchLifetimeError);
     const resume = barrier();
     const pending = (async () => {
       await resume.waiting;
-      return runCommand(pool, { partition, deadline: f.deadline }, async () => noEffect(4));
+      return runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => noEffect(4));
     })();
     // Attach a handler now so the intended rejection is never unhandled.
     const answer = failed(pending);
@@ -551,7 +560,7 @@ test('independent callbacks cannot overlap on the same selected original', async
   await entered.waiting;
   try {
     await expect(
-      f.scope(() => runCommand(pool, { partition, deadline: f.deadline }, async () => noEffect(2))),
+      f.scope(() => runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => noEffect(2))),
     ).rejects.toBeInstanceOf(CommandDispatchLifetimeError);
   } finally {
     hold.release();
@@ -613,7 +622,7 @@ test('event, callback and native source profiles refuse before the final setting
   const f = ownerFixture();
   await expect(
     f.scope(() =>
-      runCommand(pool, { partition, deadline: f.deadline }, async () => ({
+      runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => ({
         value: 1,
         events: [{ type: 'com.rezics.test.happened.v1', data: {} }],
       })),
@@ -653,14 +662,16 @@ test('empty native fence remains one keyed seek and a single attempt with paid r
 });
 
 test('ordinary commands retain native context, authorization-before-receipt, denied replay and no-effect event prohibition', async () => {
+  const principal = { kind: 'account' as const, id: randomUUID() };
   const receipt = {
-    actorAccountId: randomUUID(),
     kind: 'test.dispatch.ordinary',
     key: randomUUID(),
     digest: new Uint8Array(32),
   };
   let authorized = 0;
   const options = {
+    maintenance: true as const,
+    principal,
     partition,
     receipt,
     authorization: {
@@ -700,11 +711,11 @@ test('ordinary commands retain native context, authorization-before-receipt, den
     ),
   ).rejects.toThrow('denied');
   expect(texts(observer).some((sql) => sql.includes('FROM core.receipt'))).toBe(false);
-  await expect(runCommand(pool, { partition }, async () => ({ value: 1, events: [] }))).rejects.toThrow(
-    'at least one event',
-  );
   await expect(
-    runCommand(pool, { partition }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition }, async () => ({ value: 1, events: [] })),
+  ).rejects.toThrow('at least one event');
+  await expect(
+    runCommand(pool, { maintenance: true, partition }, async (tx) => {
       registerCommandCallback(tx, () => {});
       return noEffect(0);
     }),
@@ -738,13 +749,13 @@ for (const code of ['40001', '40P01']) {
       },
       denied: () => new Error('denied'),
     };
+    const principal = { kind: 'account' as const, id: randomUUID() };
     const receipt = {
-      actorAccountId: randomUUID(),
       kind: 'test.dispatch.commit-abort',
       key: randomUUID(),
       digest: new Uint8Array(32),
     };
-    const options = { partition, deadline, receipt, authorization };
+    const options = { maintenance: true as const, principal, partition, deadline, receipt, authorization };
     const result = await runCommand(pool, options, async (tx) => {
       transactions.push(currentCommand(tx).transactionId);
       expect(currentCommandResources(tx).deadline).toBe(deadline);
@@ -767,7 +778,7 @@ for (const code of ['40001', '40P01']) {
         await admin.query(
           `SELECT transaction_id FROM core.receipt
       WHERE partition_no=$1 AND principal_id=$2 AND command_kind=$3`,
-          [partition, receipt.actorAccountId, receipt.kind],
+          [partition, principal.id, receipt.kind],
         )
       ).rows,
     ).toEqual([{ transaction_id: result.transactionId }]);
@@ -785,7 +796,7 @@ test('ordinary COMMIT reports the native deferred integrity rejection and rolls 
   const id = randomUUID();
   let bodies = 0;
   const failure = await failed(
-    runCommand(pool, { partition, deadline: Date.now() + 30_000 }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition, deadline: Date.now() + 30_000 }, async (tx) => {
       bodies++;
       await tx.query('INSERT INTO public.dispatch_commit_abort_probe VALUES($1,$2)', [id, '23514']);
       return noEffect(id);
@@ -813,7 +824,7 @@ for (const source of ['client error', 'forged integrity fields', 'earlier server
     const id = randomUUID();
     let bodies = 0;
     const failure = await failed(
-      runCommand(pool, { partition, deadline: Date.now() + 30_000 }, async (tx) => {
+      runCommand(pool, { maintenance: true, partition, deadline: Date.now() + 30_000 }, async (tx) => {
         bodies++;
         await tx.query('INSERT INTO public.dispatch_lifetime_probe VALUES($1)', [id]);
         return noEffect(id);
@@ -853,7 +864,7 @@ test('a subsequent server error on the same backend cannot undo its acknowledged
   });
   try {
     const failure = await failed(
-      runCommand(isolated, { partition, deadline: Date.now() + 30_000 }, async (tx) => {
+      runCommand(isolated, { maintenance: true, partition, deadline: Date.now() + 30_000 }, async (tx) => {
         await tx.query('INSERT INTO public.dispatch_lifetime_probe VALUES($1)', [id]);
         sent = true;
         return noEffect(id);
@@ -873,9 +884,10 @@ test('a subsequent server error on the same backend cannot undo its acknowledged
 // Literal derivation assertions are authored alongside native outcomes, not physical proof.
 test('a failed checkout exit preserves only a confirmed command effect or receipt', async () => {
   const options = {
+    maintenance: true as const,
+    principal: { kind: 'account' as const, id: randomUUID() },
     partition,
     receipt: {
-      actorAccountId: randomUUID(),
       kind: 'test.checkout.exit',
       key: randomUUID(),
       digest: new Uint8Array(32),
@@ -903,7 +915,9 @@ test('a failed checkout exit preserves only a confirmed command effect or receip
     );
   const preflight = () => preflightCommandReceipt(pool, options);
   expect(await exitFailure(preflight)).toBe(deadline);
-  expect(await exitFailure(() => runCommand(pool, { partition }, async () => noEffect(1)))).toBe(deadline);
+  expect(await exitFailure(() => runCommand(pool, { maintenance: true, partition }, async () => noEffect(1)))).toBe(
+    deadline,
+  );
   for (const operation of [() => runCommand(pool, options, async () => noEffect(1)), preflight]) {
     const error = await exitFailure(operation);
     expect(error).toBeInstanceOf(AppliedCommandResponseError);
@@ -919,7 +933,7 @@ test('ordinary lost COMMIT response stays uncertain without retry after the real
   const id = randomUUID();
   let bodies = 0;
   const failure = await failed(
-    runCommand(pool, { partition, deadline: Date.now() + 30_000 }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition, deadline: Date.now() + 30_000 }, async (tx) => {
       bodies++;
       await tx.query('INSERT INTO public.dispatch_lifetime_probe VALUES($1)', [id]);
       return noEffect(id);

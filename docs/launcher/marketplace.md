@@ -13,12 +13,15 @@ then confirm installation for this Launcher profile. Use **Check game support** 
 and select a layout for that instance. Built-in support stays available independently.
 
 An installed ID leads to its actual local record, even if a different source supplied it. **Manage**
-opens the existing controls for disabled, paused or blocked extensions too. Disabling restores the default
-view while retaining the layout preference. Re-enable the provider to reuse the choice. **Restore default**
-clears it. Removing a package removes its settings and contributions while keeping game files and saves.
+opens the existing controls for disabled, paused or blocked extensions too. **Enable** and **Disable**
+apply to all compatible game installations in this Launcher profile. Each installation keeps its own
+view choices. Disabling a provider shows the default view wherever its layout was selected. Enabling
+it again restores those choices once the provider is active. To clear just the current panel's choice,
+use **Restore default**. Removing a package removes its settings and contributions while keeping game files and saves.
 
 Type a name, extension ID, publisher, executable, file suffix, command or target in **Search extensions**.
 Words can match different fields. The filters apply to included examples and installed extensions.
+Search for `JavaScript`, `WebAssembly` or `wasm` to find scripted commands and loaders by runtime.
 Search also includes declared dependency IDs, version ranges and GitHub hints. For Minecraft ZIP
 resource providers, use **Resources** and search by mod ID, folder or format. Select **Favorites** to
 find starred items or **Clear filters** to return to the full list.
@@ -28,6 +31,8 @@ searchable. Missing favorites have a separate list.
 **Show all examples** expands the [included catalogue](../../examples/launcher/extensions).
 The desktop bundles the reviewed source examples with the application.
 
+- Review **Fabric mod guide** for an offline [WebAssembly command](extension-sdk.md#webassembly-providers).
+  Expand **Code · WebAssembly** to check the target and command ID before installing.
 - Try **Local shelves** to add layouts to Library without writing scripts.
 - Search for `.pak` to compare two loader implementations. **Starlight** supplies the
   `example.starlight/game` target for **Starlight Loader** and **Starlight folders**.
@@ -135,21 +140,27 @@ The package ID is the manifest ID. Each release points to one GitHub asset.
    blockers, then install or cancel. Confirmation repeats verification and checks publication again
    after downloading. An unavailable, withdrawn, revoked or changed listing stops a new installation.
 3. For a listed installation, open **REZICS releases** again to review a replacement. Check changes
-   to the publisher, permissions and affected extensions. **Check GitHub directly** uses the independent
-   GitHub route. A direct update has no REZICS proof. Each saved copy retains its own source and proof
-   in the local profile. [Review rollback](extension-trust.md#updating-and-rolling-back) works offline.
+   to the publisher, permissions and affected extensions. **Check GitHub directly** becomes **Look for
+   a replacement on GitHub** when the installed file is revoked. A direct update has no REZICS proof.
+   Each saved copy retains its own source and proof in the local profile.
+   [Review rollback](extension-trust.md#updating-and-rolling-back) works offline.
 
-**Check REZICS status** and **Check rollback status** send only the selected package ID and tag to
-REZICS. A result describes that signed version at the last check. Withdrawal removes a release from
-discovery. Revocation also shows the reason. Disable or remove a revoked extension and avoid restoring
-a revoked backup. Neither action by a curator changes local files, enabled preferences or independent
-distribution. Losing connectivity leaves the local profile usable.
+Use **Check installed** or **Check saved** to check the indicated release on REZICS. Each sends only
+the selected package ID and tag. Neither check restores a file or changes the enabled preference.
+To replace the installed version and its settings, choose **Review rollback** beside the saved copy
+and confirm **Roll back**. A revoked copy cannot be restored.
 
-Choose **Report release** on a version or installed copy, describe the problem on one line and choose
-**Send report**. Reporting requires a connected REZICS account with `launcher:report`. Only submission
-uses the device credential. REZICS receives the account, exact release reference and message. Keep
-private information out of the report. A successful submission returns a report ID. Changing accounts
-discards an open draft. No report is queued in offline mode.
+Withdrawal removes the listing from discovery and leaves installed copies usable. A verified
+revocation blocks the matching file in this profile, including copies from GitHub or disk. The installed
+card shows the reason when available. [Recover from a revocation](extension-trust.md#revoked-files)
+by reviewing a different release or a usable backup. Offline profiles keep the decisions they have
+already received. Launcher never polls for new decisions in the background.
+
+Choose **Report release** in the version list or **Report** beside the installed or saved copy.
+Describe the problem on one line and choose **Send report**. Reporting requires a connected REZICS
+account with `launcher:report`. Only submission uses the device credential. REZICS receives the account,
+exact release reference and message. Keep private information out of the report. A successful submission
+returns a report ID. Changing accounts discards an open draft. No report is queued in offline mode.
 
 ## Acceptance
 
@@ -167,8 +178,12 @@ discards an open draft. No report is queued in offline mode.
 5. With a signed fixture, search by title prefix and open a specific release. Change the repository ID
    or a signed permission and confirm review fails. Revoke the release during confirmation and verify
    the installed copy survives. Install a different signed update and restore its predecessor offline.
-6. Check a revoked version, read its reason and disable the local copy. Submit a fixture report with
-   an approved account. Confirm a switched account cannot submit the first account's draft.
+6. Check a withdrawn release and run its installed command. Revoke that release, check again and read
+   the reason. Restart offline and confirm the command and its required dependents remain blocked.
+   Remove it and confirm opening the same file locally fails. Check a revoked backup separately and
+   confirm the clean current release stays available without a rollback action.
+7. Submit a fixture report with an approved account. Confirm a switched account cannot submit the
+   first account's draft.
 
 For deterministic checks from the repository root, run
 

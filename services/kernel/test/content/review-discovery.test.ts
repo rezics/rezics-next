@@ -71,24 +71,28 @@ async function invalidate(outcome: Pick<CommandOutcome<unknown>, 'partition' | '
 }
 
 async function subjectGate(subject: string, visibility: 'hidden' | 'visible', pool = fixture.pool) {
-  return runCommand(pool, { partition: partitionOf(routeOf(subject)!), deadline: Date.now() + 30_000 }, async (tx) => {
-    const changed = (
-      await tx.query(
-        'UPDATE semantic.subject SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2 RETURNING security_revision::integer AS revision',
-        [routeOf(subject), subject, visibility],
-      )
-    ).rows[0]!;
-    return {
-      value: null,
-      events: [
-        {
-          type: 'com.rezics.subject.revised.v1',
-          subject,
-          data: { id: subject, revision: changed.revision, kind: 'identity' },
-        },
-      ],
-    };
-  });
+  return runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(routeOf(subject)!), deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const changed = (
+        await tx.query(
+          'UPDATE semantic.subject SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2 RETURNING security_revision::integer AS revision',
+          [routeOf(subject), subject, visibility],
+        )
+      ).rows[0]!;
+      return {
+        value: null,
+        events: [
+          {
+            type: 'com.rezics.subject.revised.v1',
+            subject,
+            data: { id: subject, revision: changed.revision, kind: 'identity' },
+          },
+        ],
+      };
+    },
+  );
 }
 
 test('public review discovery refreshes the same thread and omits protected or removed reviews', async () => {
@@ -401,10 +405,14 @@ test('the empty Review readiness page captures its opening cut in the candidate 
     try {
       await Promise.race([barrier.entered, pending]);
       const id = newId(0);
-      await runCommand(fixture.reader, { partition: 0, deadline: Date.now() + 10_000 }, async () => ({
-        value: null,
-        events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
-      }));
+      await runCommand(
+        fixture.reader,
+        { maintenance: true, partition: 0, deadline: Date.now() + 10_000 },
+        async () => ({
+          value: null,
+          events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
+        }),
+      );
     } finally {
       barrier.release();
     }
@@ -435,10 +443,14 @@ test('a changed Review home leaves the other native empty positions usable', asy
     try {
       await barrier.entered;
       const id = newId(changing * 16);
-      await runCommand(fixture.reader, { partition: changing, deadline: Date.now() + 10_000 }, async () => ({
-        value: null,
-        events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
-      }));
+      await runCommand(
+        fixture.reader,
+        { maintenance: true, partition: changing, deadline: Date.now() + 10_000 },
+        async () => ({
+          value: null,
+          events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
+        }),
+      );
     } finally {
       barrier.release();
     }

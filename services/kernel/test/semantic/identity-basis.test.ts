@@ -8,7 +8,7 @@ import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId } from '../../src/route/route.ts';
 import { readIdentityBasis, readIdentityHome } from '../../src/semantic/identity-basis.ts';
-import { readIdentityMappings } from '../../src/semantic/identity-epoch-read.ts';
+import { readIdentityMappings } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { bindSearchIdentityCursorRequest } from '../../src/search/canonical-keyset-admit.ts';
 import { decodeSearchCursor, encodeSearchCursor } from '../../src/search/cursor.ts';
 import { createIdentityMappingFixture } from './support/identity-epoch-mapping.ts';

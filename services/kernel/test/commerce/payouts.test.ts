@@ -1,3 +1,4 @@
+import { applyFixtureCheckout, claimCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { PoolClient, QueryConfig } from 'pg';
@@ -239,7 +240,8 @@ function snapshot(o: Order, transactions: StripeTransaction[], tax = 200): Check
   };
 }
 async function settle(o: Order, transactions: StripeTransaction[], tax = 200, requestKey = key()) {
-  return createCommerceCommands({ clock: () => new Date(), pool, access }).applyCheckoutSnapshot(
+  return applyFixtureCheckout(
+    createCommerceCommands({ clock: () => new Date(), pool, access }),
     snapshot(o, transactions, tax),
     requestKey,
   );
@@ -425,7 +427,7 @@ test('a later refund goes to its recording UTC month even when the original stat
   const refund = transaction('refund', -100);
   const updated = snapshot(o, [charge, refund]);
   updated.refunds = [{ id: 're_refund', status: 'succeeded', amountMinor: 100 }];
-  await createCommerceCommands({ clock: () => new Date(), pool, access }).applyCheckoutSnapshot(updated, key());
+  await applyFixtureCheckout(createCommerceCommands({ clock: () => new Date(), pool, access }), updated, key());
   await effect(o.id);
   const all = await statements();
   expect(all).toHaveLength(2);
@@ -676,6 +678,8 @@ test('Exact repeated immutable movement produces one buyer transaction and one c
     payouts.recordTransactions(o.id, [charge.id], key()),
     payouts.recordTransactions(o.id, [charge.id], key()),
   ]);
+  const commands = createCommerceCommands({ clock: () => new Date(), pool, access });
+  const claim = await claimCheckout(commands, o.id, o.checkoutSessionId!, key());
   const before = await financialRows();
   expect(before[0]).toMatchObject({
     transactions: [expect.objectContaining({ balance_transaction_id: charge.id })],
@@ -687,7 +691,7 @@ test('Exact repeated immutable movement produces one buyer transaction and one c
     ...charge,
     feeDetails: [...charge.feeDetails].reverse().map((fee) => ({ ...fee, description: 'updated' })),
   };
-  expect(await settle(o, [replay])).toMatchObject({ changed: false });
+  expect(await commands.applyClaimedCheckoutSnapshot(snapshot(o, [replay]), claim)).toMatchObject({ changed: false });
   expect(await payouts.recordTransactions(o.id, [charge.id], key())).toEqual({ changed: false });
   expect(await financialRows()).toEqual(before);
 });
@@ -697,6 +701,8 @@ test('Conflicting economics or source association for a retained movement ID can
   const charge = transaction('charge', 1200, 50);
   await settle(o, [charge]);
   await payouts.recordTransactions(o.id, [charge.id], key());
+  const commands = createCommerceCommands({ clock: () => new Date(), pool, access });
+  const claim = await claimCheckout(commands, o.id, o.checkoutSessionId!, key());
   const before = await financialRows();
   for (const change of [
     { amountMinor: 1201, netMinor: 1151 },
@@ -704,13 +710,18 @@ test('Conflicting economics or source association for a retained movement ID can
     { sourceId: 'ch_other' },
     { feeDetails: [{ type: 'withheld_tax', amountMinor: 50, description: null }] },
   ]) {
-    await expect(settle(o, [{ ...charge, ...change }])).rejects.toBeInstanceOf(MovementIntegrityError);
+    await expect(
+      commands.applyClaimedCheckoutSnapshot(snapshot(o, [{ ...charge, ...change }]), claim),
+    ).rejects.toBeInstanceOf(MovementIntegrityError);
     expect(await financialRows()).toEqual(before);
   }
   const other = await order();
   await settle(other, []);
+  const association = await claimCheckout(commands, other.id, other.checkoutSessionId!, key());
   const beforeAssociation = await financialRows();
-  await expect(settle(other, [charge])).rejects.toBeInstanceOf(MovementIntegrityError);
+  await expect(commands.applyClaimedCheckoutSnapshot(snapshot(other, [charge]), association)).rejects.toBeInstanceOf(
+    MovementIntegrityError,
+  );
   await expect(payouts.recordTransactions(other.id, [charge.id], key())).rejects.toBeInstanceOf(MovementIntegrityError);
   expect(await financialRows()).toEqual(beforeAssociation);
 });
@@ -719,20 +730,25 @@ test('concurrent conflicting buyer deliveries retain exactly the winning movemen
   const o = await order();
   const charge = transaction('charge', 1200, 50);
   const conflicting = { ...charge, amountMinor: 1300, netMinor: 1250 };
-  const results = await Promise.allSettled([settle(o, [charge]), settle(o, [conflicting])]);
-  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-  const failure = results.find((result) => result.status === 'rejected');
-  expect(failure?.status === 'rejected' && failure.reason).toBeInstanceOf(MovementIntegrityError);
-  const winner = results[0]!.status === 'fulfilled' ? charge : conflicting;
+  const commands = createCommerceCommands({ clock: () => new Date(), pool, access });
+  const older = await claimCheckout(commands, o.id, o.checkoutSessionId!, key());
+  const newer = await claimCheckout(commands, o.id, o.checkoutSessionId!, key());
+  const [late, current] = await Promise.all([
+    commands.applyClaimedCheckoutSnapshot(snapshot(o, [conflicting]), older),
+    commands.applyClaimedCheckoutSnapshot(snapshot(o, [charge]), newer),
+  ]);
+  expect(late).toEqual({ changed: false, superseded: true });
+  expect(current).toMatchObject({ changed: true });
+  await expect(settle(o, [conflicting])).rejects.toBeInstanceOf(MovementIntegrityError);
   await Promise.all([
     payouts.recordTransactions(o.id, [charge.id], key()),
     payouts.recordTransactions(o.id, [charge.id], key()),
   ]);
   const rows = await financialRows();
   expect(rows[0]).toMatchObject({
-    transactions: [expect.objectContaining({ amount_minor: winner.amountMinor })],
-    lines: [expect.objectContaining({ gross_minor: winner.amountMinor })],
-    statements: [expect.objectContaining({ net_receipts_minor: winner.netMinor - 200 })],
+    transactions: [expect.objectContaining({ amount_minor: charge.amountMinor })],
+    lines: [expect.objectContaining({ gross_minor: charge.amountMinor })],
+    statements: [expect.objectContaining({ net_receipts_minor: charge.netMinor - 200 })],
   });
 });
 

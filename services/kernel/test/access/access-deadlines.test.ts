@@ -4,7 +4,7 @@ import { deadlineClient, withDeadlineClientOrigin } from '../../src/access/deadl
 import { runCommand } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { cappedDeadlineFor, deadlineFor, withRequestDeadline } from '../../src/request/deadline.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -103,7 +103,7 @@ test('an expired command deadline returns 503 before applying its body', async (
     '/expired',
     { detail },
     async () => {
-      await runCommand(pool, { partition: 0, deadline: Date.now() - 1 }, async () => {
+      await runCommand(pool, { maintenance: true, partition: 0, deadline: Date.now() - 1 }, async () => {
         applied = true;
         return { value: true, events: [] };
       });

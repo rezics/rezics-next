@@ -1,8 +1,14 @@
 import { hasPublicBookSearchShape } from './request.ts';
 import type { PublicFilterDependencyKey } from '../semantic/index.ts';
-import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
+import type {
+  PublicCanonicalCaptureInput,
+  PublicFilterConsumerCaptureInput,
+  PublicFilterQueriedObservation,
+} from './public-filter-consumer-contract.ts';
+import type { CustodyRetainedDefinition } from './public-filter-custody-contract.ts';
 import type { compileFilter } from './filter.ts';
 import type { FilterRelease } from '@rezics/filter';
+import { admitFacets, codeFacet } from './facets.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 
 /** One dependency closure for the canonical compiler and the native Source binding. */
@@ -36,8 +42,59 @@ export function publicFilterCaptureDependencies(
   ];
 }
 
+/** Type is also a dependency of ordinary hits. Only the explicit facet marker binds this purpose. */
+export function isTypeFacetCapture(input: PublicCanonicalCaptureInput) {
+  return (
+    'typeFacet' in input &&
+    input.typeFacet === true &&
+    !('representation' in input) &&
+    !('purpose' in input) &&
+    !('scope' in input) &&
+    !('facetPopulation' in input) &&
+    input.bookTypeList === undefined &&
+    input.catalogueCoverage === undefined &&
+    input.catalogueNameSort === undefined &&
+    input.catalogueProperties === undefined &&
+    input.sort === 'id' &&
+    input.size === 1 &&
+    input.after === undefined &&
+    input.pageSize === undefined &&
+    input.rating === undefined &&
+    input.ratingPhase === undefined
+  );
+}
+
+/** The retained purpose and exact prepared Subject binding must agree at repair and settlement. */
+export function isPreparedTypeFacet(definition: CustodyRetainedDefinition, queried: PublicFilterQueriedObservation) {
+  return (
+    isTypeFacetCapture(definition.capture) &&
+    queried.snapshot.kind === 'prepared' &&
+    /subjects-g[1-9][0-9]*$/.test(queried.consumer.physicalTarget) &&
+    definition.readDefinition === queried.consumer.readDefinition &&
+    definition.dependencyKeys.some((key) => key.kind === 'type')
+  );
+}
+
 /** Only an unfiltered ID population can enroll the complete native catalogue. */
 export function validateCatalogueCoverage(input: PublicFilterConsumerCaptureInput, release: FilterRelease): void {
+  if ('typeFacet' in input && !isTypeFacetCapture(input)) throw new TypeError('Invalid Type facet capture');
+  if (input.facetPopulation !== undefined) {
+    const property = input.facetPopulation;
+    if (
+      typeof property !== 'string' ||
+      property === 'type' ||
+      input.sort !== (codeFacet(release, property) ? 'id' : 'name') ||
+      input.size !== 1 ||
+      input.after !== undefined ||
+      input.pageSize !== undefined ||
+      input.bookTypeList !== undefined ||
+      input.catalogueCoverage !== undefined ||
+      !Array.isArray(input.overflowProperties) ||
+      !input.overflowProperties.includes(property)
+    )
+      throw new TypeError('A prepared facet requires its exact released property and dependencies');
+    admitFacets([{ property, size: 1 }], input.filterDocument, release);
+  }
   if (
     input.catalogueProperties !== undefined &&
     (input.catalogueCoverage !== true ||

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -13,6 +15,7 @@ import {
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { SavedChapterExit } from '../../library/hosted-checkpoint-return';
+import type { PassageExit } from '../../library/passage-directory-return';
 import { websiteSignInHref } from '../../session/return-target';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
@@ -20,9 +23,11 @@ import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, BookOpen, GitBranch, Printer } from 'lucide-react';
+import { ArrowLeft, BookOpen, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
+import { GamebookContents } from '../../narrata/contents/tabs';
+import { chapterRecordFragment, editionReadingFragment } from './book-link';
 import { BookPublicationsList, PublicationHeading } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
@@ -44,6 +49,7 @@ import {
   hostedBookLanguageSearch,
   hostedBookSearch,
   hostedBookSubjectHref,
+  hostedOpeningHref,
   type HostedBookSearch,
 } from './address';
 import { checkpointBody } from './checkpoint-api';
@@ -54,6 +60,7 @@ import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen, type PassageOrigin } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
+import { contentsEstimate } from './estimates';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import { sameBookAddress, type BookChapterPage, type BookPage } from './source';
 import type { ChapterTurn } from './continuous-reading';
@@ -61,6 +68,10 @@ import type { ReaderPassagePosition } from './checkpoint-position';
 import type { BookReaderFocus, BookReaderNavigation } from './reader-state';
 import type { HostedBookReaderProps } from './hosted-book-reader';
 import type { HostedBookVisit } from './visit';
+
+const GamebookRoutePanel = lazy(async () => ({
+  default: (await import('../../narrata/route-panel')).GamebookRoutePanel,
+}));
 
 export { readHostedBookVisit } from './native-visit';
 export {
@@ -120,6 +131,8 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
   const passage = createPassageReopen();
   // One ordinary in-book activation. Shared and new-tab opening links carry no return state.
   let opening: { href: string; origin: OpeningOrigin } | undefined;
+  let releaseFromOpening: string | undefined;
+  let chaptersSelected = false;
   let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
   let focusScope: string | undefined;
@@ -157,15 +170,22 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     crossing,
     catalogues,
     passage,
+    chaptersSelected: () => chaptersSelected,
+    selectChapters(selected: boolean) {
+      chaptersSelected = selected;
+    },
     stageOpening(href: string, origin: OpeningOrigin) {
       opening = { href, origin };
     },
     openingFor(href: string) {
       return opening?.href === href ? opening.origin : undefined;
     },
-    observeOpening(href: string) {
+    observeOpening(href: string, release?: string, fromOpening = false) {
       if (opening?.href !== href) opening = undefined;
+      if (fromOpening) releaseFromOpening = release;
+      else if (release !== releaseFromOpening) releaseFromOpening = undefined;
     },
+    cameFromOpening: (release: string) => release === releaseFromOpening,
     stagePassage(owner: string, address: DevicePassageAddress, href: string, origin?: PassageOrigin) {
       cancelFocus();
       const focusOwner = document.activeElement;
@@ -183,6 +203,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
       const languageChanged = scope !== null && !sameBookLanguagePreference(scope.preference, preference);
       scope = { identity, preference };
       if (replaced || languageChanged) {
+        chaptersSelected = false;
         contents.retire();
         if (replaced) cancelFocus();
         return contents.generation();
@@ -190,7 +211,9 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     },
     retireReading() {
       crossing.clear();
+      releaseFromOpening = undefined;
       passage.cancel();
+      chaptersSelected = false;
       contents.retire();
       scope = null;
       if (pendingFocus && !pendingChooserOpen) cancelFocus();
@@ -199,7 +222,9 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     retire() {
       crossing.clear();
       opening = undefined;
+      releaseFromOpening = undefined;
       passage.cancel();
+      chaptersSelected = false;
       contents.retire();
       catalogues.retire();
       scope = null;
@@ -263,9 +288,17 @@ export function hostedBookNavigationForRouter(
     publicRevision = revision;
   });
   if (typeof window !== 'undefined') window.addEventListener('pagehide', navigation.retire);
-  const stopRoute = router.subscribe('onBeforeLoad', ({ toLocation }) => {
+  const stopRoute = router.subscribe('onBeforeLoad', ({ fromLocation, toLocation }) => {
     navigation.crossing.observe(toLocation.publicHref);
-    navigation.observeOpening(toLocation.publicHref);
+    const release = 'release' in toLocation.search ? toLocation.search.release : undefined;
+    navigation.observeOpening(
+      toLocation.publicHref,
+      typeof release === 'string' ? release : undefined,
+      fromLocation?.pathname === toLocation.pathname &&
+        'view' in fromLocation.search &&
+        fromLocation.search.view === 'opening' &&
+        !('openingRevision' in fromLocation.search),
+    );
     if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref, toLocation.state.__TSR_key);
     if (toLocation.pathname === path) return;
     if (/\/books\/[^/]+\/read\/?$/.test(toLocation.pathname)) {
@@ -284,7 +317,7 @@ export function hostedBookNavigationForRouter(
 }
 
 export type HostedBookVisitViewProps = {
-  savedExit?: SavedChapterExit | undefined;
+  savedExit?: SavedChapterExit | PassageExit | undefined;
   visit: HostedBookVisit;
   responseVersion?: number;
   chapterDownloads?: ReactNode;
@@ -420,7 +453,7 @@ export function HostedBookVisitView({
   const catalogueReturn = chooser ? null : bookCatalogueReturn(location?.search ?? {});
   const openingOrigin =
     visit.state === 'opening' && !visit.openingRevision
-      ? coordinates.openingFor(hostedBookHref(visit.catalogueId, locale, { view: 'opening' }))
+      ? coordinates.openingFor(hostedOpeningHref(visit.catalogueId, locale))
       : undefined;
   const catalogueScope = chooser ?? catalogueReturn ?? openingOrigin?.chooser;
   const catalogueIdentity = catalogueScope
@@ -473,7 +506,8 @@ export function HostedBookVisitView({
   const open = useCallback<BookReaderNavigation>(
     (address, contentsReturn, focus) => {
       const changesRelease =
-        visit.state === 'ready' && address.publication.releaseRevisionId !== visit.address.publication.releaseRevisionId;
+        visit.state === 'ready' &&
+        address.publication.releaseRevisionId !== visit.address.publication.releaseRevisionId;
       coordinates.captureFocus(focus, false, changesRelease ? headScope : undefined);
       const href = withBookCatalogueReturn(
         hostedBookAddressHref(
@@ -509,6 +543,14 @@ export function HostedBookVisitView({
       />
     );
   const options = { locale };
+  const workExitLabel =
+    workReturn && /^\/[^/]+\/subjects\/[^/]+\/[^/]+\/editions(?:[?#]|$)/.test(workReturn)
+      ? m.literary_edition_compare_change({}, options)
+      : workReturn?.endsWith(editionReadingFragment)
+        ? m.book_reader_back_to_edition({}, options)
+        : workReturn?.endsWith(chapterRecordFragment)
+          ? m.book_reader_back_to_chapter({}, options)
+          : m.publication_back({}, options);
   const linkClass =
     'ui-control inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
@@ -547,7 +589,7 @@ export function HostedBookVisitView({
           href={workReturn ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(chooser.subjectId)}`}
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          {m.publication_back({}, options)}
+          {workExitLabel}
         </a>
         <PublicationHeading
           key={page ? catalogueIdentity : null}
@@ -667,7 +709,7 @@ export function HostedBookVisitView({
   const workReturnLink = workHref ? (
     <a className={linkClass} href={workHref}>
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-      <span className={exitLabel}>{m.publication_back({}, options)}</span>
+      <span className={exitLabel}>{workExitLabel}</span>
     </a>
   ) : null;
   const openingGeneration = session.snapshot();
@@ -675,7 +717,16 @@ export function HostedBookVisitView({
     savedExit && hostedBookSessionSubject(visit) ? (
       <a
         className={linkClass}
-        href={localizeHref(savedExit.preview ? '/library' : '/library/continue', { locale })}
+        href={localizeHref(
+          savedExit.preview === 'passages'
+            ? '/library/continue#account-bookmarks'
+            : savedExit.preview === 'books'
+              ? '/books'
+              : savedExit.preview
+                ? '/library'
+                : '/library/continue',
+          { locale },
+        )}
         onClick={(event) => {
           if (!ordinaryActivation(event)) return;
           event.preventDefault();
@@ -684,7 +735,13 @@ export function HostedBookVisitView({
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
         <span className={exitLabel}>
-          {savedExit.preview ? m.library_hosted_return_shelf({}, options) : m.library_hosted_return({}, options)}
+          {savedExit.preview === 'passages'
+            ? m.library_passage_back({}, options)
+            : savedExit.preview === 'books'
+              ? m.books_discovery_return({}, options)
+              : savedExit.preview
+                ? m.library_hosted_return_shelf({}, options)
+                : m.library_hosted_return({}, options)}
         </span>
       </a>
     ) : null;
@@ -798,20 +855,89 @@ export function HostedBookVisitView({
   const viewer = visit.admission.viewer;
   // Only reading preferences and independent discovery returns cross releases.
   const bookId = visit.address.publication.id;
+  const release = visit.address.publication.releaseRevisionId;
+  const gamebook =
+    visit.address.kind === 'contents' && release && visit.gamebookEntryId && visit.narrataPlayHref
+      ? {
+          catalogueId: bookId,
+          release,
+          gamebookEntryId: visit.gamebookEntryId,
+          playHref: visit.narrataPlayHref,
+          readerOrigin: {
+            ...hostedBookSearch(visit.address),
+            subject: catalogueReturn?.subjectId ?? subjectId,
+            workReturn,
+            ...(catalogueReturn && {
+              catalogueReturn: '1' as const,
+              catalogueCursor: catalogueReturn.cursor ?? undefined,
+            }),
+          },
+          locale,
+          preference,
+        }
+      : null;
   const { language, preferred } = hostedBookSearch(visit.address);
   const contentsHref = (release?: string) =>
     withBookCatalogueReturn(
-      hostedBookHref(bookId, locale, { view: 'contents', release, language, preferred, subject: subjectId, workReturn }),
+      hostedBookHref(bookId, locale, {
+        view: 'contents',
+        release,
+        language,
+        preferred,
+        subject: subjectId,
+        workReturn,
+      }),
       catalogueReturn,
     );
   const currentContentsHref = contentsHref();
-  const openingHref = visit.hasPublicOpening ? hostedBookHref(bookId, locale, { view: 'opening' }) : null;
+  const openingHref = visit.hasPublicOpening ? hostedOpeningHref(bookId, locale) : null;
+  const returnToOpening =
+    viewer.kind === 'anonymous' &&
+    !savedExit &&
+    !subjectId &&
+    !workHref &&
+    !catalogueReturn &&
+    !visit.gamebookEntryId &&
+    !!openingHref &&
+    !!release &&
+    visit.address.kind === 'chapter' &&
+    coordinates.cameFromOpening(release);
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
-  const action = cn(
-    buttonVariants({ variant: 'ghost' }),
-    'ui-control gap-2 px-2 text-start',
-  );
+  const action = cn(buttonVariants({ variant: 'ghost' }), 'ui-control gap-2 px-2 text-start');
+  const openingLink = (leave: (href: string) => void) =>
+    openingHref ? (
+      <a
+        className={returnToOpening ? linkClass : action}
+        href={openingHref}
+        onClick={(event) => {
+          if (!ordinaryActivation(event)) return;
+          event.preventDefault();
+          if (session.snapshot() !== openingGeneration) return;
+          leave(openingHref);
+          coordinates.stageOpening(openingHref, {
+            generation: openingGeneration,
+            chooser: catalogueReturn,
+            chapterHref:
+              visit.address.kind === 'chapter'
+                ? withBookCatalogueReturn(
+                    hostedBookAddressHref(visit.address, locale, visit.contentsReturn, subjectId, workReturn),
+                    catalogueReturn,
+                  )
+                : undefined,
+            contentsHref,
+          });
+          navigate(openingHref);
+        }}
+      >
+        {returnToOpening ? (
+          <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+        ) : (
+          <BookOpen aria-hidden="true" className="size-4 shrink-0" />
+        )}
+        <span className={returnToOpening ? exitLabel : undefined}>{m.arc_reader_book_opening({}, options)}</span>
+      </a>
+    ) : null;
   const publicationActions = (leave: (href: string) => void) => (
     <div
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
@@ -819,43 +945,10 @@ export function HostedBookVisitView({
     >
       {savedExit && workHref ? (
         <a className={action} href={workHref}>
-          {m.publication_back({}, options)}
+          {workExitLabel}
         </a>
       ) : null}
-      {openingHref ? (
-        <a
-          className={action}
-          href={openingHref}
-          onClick={(event) => {
-            if (!ordinaryActivation(event)) return;
-            event.preventDefault();
-            if (session.snapshot() !== openingGeneration) return;
-            leave(openingHref);
-            coordinates.stageOpening(openingHref, {
-              generation: openingGeneration,
-              chooser: catalogueReturn,
-              chapterHref:
-                visit.address.kind === 'chapter'
-                  ? withBookCatalogueReturn(
-                      hostedBookAddressHref(visit.address, locale, visit.contentsReturn, subjectId, workReturn),
-                      catalogueReturn,
-                    )
-                  : undefined,
-              contentsHref,
-            });
-            navigate(openingHref);
-          }}
-        >
-          <BookOpen aria-hidden="true" className="size-4 shrink-0" />
-          {m.arc_reader_book_opening({}, options)}
-        </a>
-      ) : null}
-      {visit.narrataPlayHref ? (
-        <a className={cn(action, 'bg-secondary text-secondary-foreground')} href={visit.narrataPlayHref}>
-          <GitBranch aria-hidden="true" className="size-4 shrink-0" />
-          {narrataPlayLabel(locale)}
-        </a>
-      ) : null}
+      {!returnToOpening && openingLink(leave)}
       {viewer.kind === 'anonymous' && visit.address.kind === 'chapter' && location && (
         <a className={action} href={websiteSignInHref(hostedBookHref(bookId, locale, location.search))}>
           {m.account_sign_in({}, options)}
@@ -888,13 +981,11 @@ export function HostedBookVisitView({
         exit={
           savedReturnLink ??
           (workReturnLink || catalogueReturnLink ? (
-            <nav
-              aria-label={
-                catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
-              }
-            >
+            <nav aria-label={catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : workExitLabel}>
               {workReturnLink ?? catalogueReturnLink}
             </nav>
+          ) : returnToOpening ? (
+            openingLink
           ) : visit.address.kind === 'chapter' ? (
             <a className={linkClass} href={localizeHref('/books', { locale })}>
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
@@ -904,6 +995,29 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        contentsNote={visit.estimates && contentsEstimate(visit.estimates, locale)}
+        interactiveReading={
+          visit.narrataPlayHref ? { href: visit.narrataPlayHref, label: narrataPlayLabel(locale) } : undefined
+        }
+        renderContents={
+          gamebook
+            ? (address, chapters) => (
+                <GamebookContents
+                  address={address}
+                  locale={locale}
+                  returnToChapters={coordinates.chaptersSelected()}
+                  onChapters={coordinates.selectChapters}
+                  route={
+                    <Suspense fallback={<p role="status">{m.book_reader_loading({}, options)}</p>}>
+                      <GamebookRoutePanel {...gamebook} />
+                    </Suspense>
+                  }
+                >
+                  {chapters}
+                </GamebookContents>
+              )
+            : undefined
+        }
         renderRecovery={renderRecovery}
         currentPublicationLink={
           <a
@@ -916,7 +1030,9 @@ export function HostedBookVisitView({
               navigate(currentContentsHref);
             }}
           >
-            {visit.address.kind === 'chapter' ? m.book_reader_contents({}, options) : m.knowledge_current_open({}, options)}
+            {visit.address.kind === 'chapter'
+              ? m.book_reader_contents({}, options)
+              : m.knowledge_current_open({}, options)}
           </a>
         }
         renderCurrentChapter={(page, isCurrent) => (
@@ -1014,7 +1130,10 @@ export function HostedBookVisitView({
                         locale={locale}
                         position={position}
                         isCurrent={isCurrent}
-                        take={(back) => coordinates.passage.take(passageOwner, page, back)}
+                        take={(back) =>
+                          coordinates.passage.take(passageOwner, page, back) ??
+                          (savedExit?.preview === 'passages' ? savedExit.take(page) : undefined)
+                        }
                         returnTo={({ address, href }) => {
                           coordinates.stagePassage(passageOwner, address, href);
                           navigate(href);

@@ -5,21 +5,15 @@ import { recentBrowserHref, recentHistoryDestination } from './recent-replay';
 import { languageDisplayName } from './language-display-name';
 import { locales } from '../paraglide/runtime.js';
 import { CurrentTrendingSearches } from './trending-section';
-import { ChevronRight, Clock, UserRound, X } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { ChevronRight, Clock, UserRound } from 'lucide-react';
+import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { RecentEntry, RecentHistory } from './recent-history';
 import { SearchRealmDiscoverySection, type SearchRealmDiscoveryLoader } from './realm-discovery-section';
 import { useHistoryRemovalFocus } from './history-removal-focus';
+import { HistoryRow } from './history-row';
 import { useHistoryRetryFocus } from './history-retry-focus';
 
-export type SearchRealmDiscovery = { id: string; name: string; description: string; href: string; avatar?: string };
-/** Legacy caller shape retained for compatibility. Realm arrays cannot establish native discovery authority. */
-export type SearchDiscovery = {
-  popularRealms?: readonly SearchRealmDiscovery[];
-  trendingQueries?: readonly string[];
-  trendingRealms?: readonly SearchRealmDiscovery[];
-};
 const rowClass = cn(
   buttonVariants({ variant: 'ghost' }),
   'h-auto min-w-0 flex-1 justify-start gap-3 rounded-xl px-3 py-1 whitespace-normal text-start',
@@ -42,17 +36,14 @@ export function RecentPanel({
   history?: RecentHistory | undefined;
   recent?: React.ReactNode;
   onSelect?: ((entry: RecentEntry) => void) | undefined;
-  discovery?: SearchDiscovery | undefined;
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   onQuery?: ((query: string) => void) | undefined;
 }) {
   const [shown, setShown] = useState(expanded);
   const entries = history?.entries ?? [];
   const visibleEntries = entries.slice(0, 5);
-  const [announcement, setAnnouncement] = useState('');
-  const announce = useCallback((message: string) => setAnnouncement(message), []);
   const focusCandidates = entries.slice(0, 6);
-  const focus = useHistoryRemovalFocus(entries, focusCandidates, announce, history?.owner);
+  const focus = useHistoryRemovalFocus(entries, focusCandidates, history?.owner);
   const retry = useHistoryRetryFocus(
     focus.regionRef,
     history?.owner,
@@ -123,7 +114,17 @@ export function RecentPanel({
                 const Tag = scoped && destination ? 'a' : 'button';
                 const href = scoped && destination ? recentBrowserHref(language, destination) : undefined;
                 return (
-                  <li key={entry.id} className="flex items-center gap-1">
+                  <HistoryRow
+                    key={entry.id}
+                    id={entry.id}
+                    name={name}
+                    context={context}
+                    headerLocale={language}
+                    onRemove={(source, message) => {
+                      focus.requestRemove(entry.id, index, source, message);
+                      history?.remove(entry.id);
+                    }}
+                  >
                     <Tag
                       type={Tag === 'button' ? 'button' : undefined}
                       href={href}
@@ -171,30 +172,7 @@ export function RecentPanel({
                         ) : null}
                       </span>
                     </Tag>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="ui-touch-target"
-                      aria-label={m.header_search_remove_recent(
-                        { name: context ? `${name} · ${context}` : name },
-                        options,
-                      )}
-                      data-history-action=""
-                      data-history-id={entry.id}
-                      onClick={(event) => {
-                        focus.requestRemove(
-                          entry.id,
-                          index,
-                          event.currentTarget,
-                          m.search_history_management_removed({ name }, options),
-                        );
-                        history?.remove(entry.id);
-                      }}
-                    >
-                      <X aria-hidden="true" />
-                    </Button>
-                  </li>
+                  </HistoryRow>
                 );
               })}
             </ul>
@@ -202,7 +180,7 @@ export function RecentPanel({
             <p className="px-3 py-4 text-sm text-muted-foreground">{m.header_search_recent_empty({}, options)}</p>
           )}
           <p className="sr-only" role="status" aria-live="polite">
-            {announcement}
+            {focus.announcement}
           </p>
         </section>
       )}

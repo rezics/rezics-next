@@ -27,16 +27,6 @@ const unitWords: Record<string, readonly string[]> = {
 const copyKindWords: Record<string, readonly string[]> = {
   physical: ['Physisch', 'Physical', 'Físico', 'Physique', '物理', '실물', '实体', '實體'],
   digital: ['Digital', 'Digital', 'Digital', 'Numérique', 'デジタル', '디지털', '数字', '數位'],
-  'legacy-unspecified': [
-    'Nicht näher bestimmt',
-    'Unspecified',
-    'Sin especificar',
-    'Non précisé',
-    '未指定',
-    '미지정',
-    '未指定',
-    '未指定',
-  ],
 };
 const copyStatusWords: Record<string, readonly string[]> = {
   ordered: ['Bestellt', 'Ordered', 'Pedido', 'Commandé', '注文済み', '주문함', '已订购', '已訂購'],
@@ -46,7 +36,7 @@ const copyStatusWords: Record<string, readonly string[]> = {
 };
 
 export const MODES = ['scalar_amount', 'cursor_position', 'completed_units'] as const;
-export const LEGACY_UNITS = ['page', 'chapter', 'episode', 'volume', 'minute', 'percent'] as const;
+const fixtureUnits = ['page', 'chapter', 'episode', 'volume', 'minute', 'percent'] as const;
 export function unitData(
   id: string,
   mode: string = 'scalar_amount',
@@ -79,12 +69,10 @@ export function libraryProfile(id = 'fixture.reading', unit = 'page'): ProfileDa
     importSources: [],
   };
 }
-export function legacyProfile(): ProfileData {
-  const p = libraryProfile('legacy-fixed-v1');
-  p.progress.allowed = MODES.map((mode) => ({ mode, units: LEGACY_UNITS.map((id) => unitData(id, mode)) }));
-  p.copies.kinds = [
-    { id: 'legacy-unspecified', statuses: ['ordered', 'owned', 'lent', 'disposed'].map((id) => ({ id })) },
-  ];
+export function multiModeProfile(): ProfileData {
+  const p = libraryProfile('fixture.tracking');
+  p.progress.allowed = MODES.map((mode) => ({ mode, units: fixtureUnits.map((id) => unitData(id, mode)) }));
+  p.copies.kinds = [{ id: 'physical', statuses: ['ordered', 'owned', 'lent', 'disposed'].map((id) => ({ id })) }];
   return p;
 }
 /** Mode then unit disambiguates the same unit's presentation in different modes. */
@@ -181,9 +169,8 @@ export function fixture(profile: unknown = libraryProfile(), child?: unknown) {
     },
     Sibling: { class_uri: 'ex:Sibling', is_a: 'Parent' },
     Person: { class_uri: 'ex:Person' },
-    LegacyData: { abstract: true, annotations: { library: legacyProfile() } },
   };
-  const profiles = [classes.Root!.annotations.library, profile, child, legacyProfile()].filter(
+  const profiles = [classes.Root!.annotations.library, profile, child].filter(
     (p): p is ProfileData => !!p && typeof p === 'object',
   );
   return {

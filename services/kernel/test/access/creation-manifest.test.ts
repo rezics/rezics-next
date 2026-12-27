@@ -125,14 +125,13 @@ async function execute(
     {
       partition: options.partition ?? partitionOf(declared[0]!.resource.route),
       deadline: context.deadline,
+      principal: { kind: 'account', id: f.actor },
       basis: {
-        actorAccountId: f.actor,
         clientId: options.clientId ?? context.actor.clientId,
         requestedBy: context.actor.requestedBy,
       },
       authorization: options.wrap?.(authorization) ?? authorization,
       receipt: {
-        actorAccountId: f.actor,
         kind: 'fixture.manifest',
         key: options.key ?? Bun.randomUUIDv7(),
         digest: Buffer.alloc(32),

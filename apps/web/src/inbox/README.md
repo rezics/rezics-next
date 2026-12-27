@@ -26,7 +26,8 @@ filter. Next follows the single native continuation. A direct visit to an opaque
 Keep at most eight previous addresses and the current page number during a visit to a source, detail or setting.
 This private same-tab trail contains no rows and never enters the URL. Every jump requests a fresh page.
 
-In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
+Explain once beside the achievement heading that Unread and paging apply only to notifications.
+The achievement list belongs to the current viewer. Each title opens the saved proof for that key, version and proof ID.
 Keep the definition, contribution references and exact times on the proof page. The link to all achievements
 remains available on an admitted empty notice list. Denied and failed reads expose neither notices nor links.
 A departure to proof or inventory retains the same viewer-bound Inbox filter and cursor as a notice return.
@@ -42,6 +43,9 @@ admitted thread-post destination.
 
 Unread-count returns are private, `no-store` and scoped to the immutable current viewer. Concurrent count consumers
 for that viewer episode share one coalesced native count query, independently of page and acknowledgement custody.
+On return from a notice or its source, refresh a previously ready summary alongside the list, even within its
+normal cache lifetime. A new arrival can be outside this window and a withdrawn reply can disappear.
+Use the shared count read and keep its retry deadline. A confirmed read in Unread already updates the count.
 
 Reading the page or opening a destination does not acknowledge notices. A chosen unread notice has an explicit
 keyboard-reachable action which acknowledges only that notice. Use the native page action only when admitted.
@@ -59,7 +63,11 @@ waits stay independent. A failed or zero summary does not hide the loaded page o
 
 Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
 compact relative time and full accessible event time. Add a visible UTC time to distinguish same-day updates
-with the same title, event and actor label. Show the kind when it adds information to the actor and
+with the same title, event and actor label. For replies show the current Global or Realm source.
+Use the same Realm address as the discussion. Without an address, shorten the Realm ID among visible
+places and show the full reference in Details. Use a short discussion reference for ambiguous sources
+and a short post reference for same-second ties within one discussion. Keep references out of routing.
+Show the kind when it adds information to the actor and
 summary. For a generic reply, mention or watch event, lead with the admitted discussion title and
 pair the localized event with the actor. Keep specific owner summaries as headings. Show the unread dot
 beside the avatar and the group unread count beside the conversation title. A named system source needs
@@ -74,7 +82,8 @@ and cursor for Back. A failed read retries only that notice. The detail uses the
 boundary, keeps the original idempotency key after an unknown result and retires the callback when the detail closes
 or the viewer or credential changes. Opening a detail or its destination leaves the unread state alone.
 A same-tab visit from Details to its source or preference stays in the router for fresh admission on Back.
-An already-read detail says Read. If a confirmed detail acknowledgement removes the notice from Unread,
+The detail shows one current status. Only a confirmed write can replace Unread with Marked as read.
+If a confirmed detail acknowledgement removes the notice from Unread,
 announce the confirmation on return. Absence alone cannot establish that it was read.
 
 Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
@@ -84,7 +93,7 @@ After fresh admission, return focus to that link without selecting a row or repo
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. The list and Details offer the same private discussion mute for an admitted discussion action. The point read
 runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
-only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/README.md#muted-discussions).
+only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/notifications.md#muted-discussions).
 Back from a row reopens the control and checks the discussion again if still admitted. Back to Details
 reads the exact notice again. Expanding the control there checks the current choice.
 Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
@@ -106,7 +115,8 @@ and individual acknowledgements stay inside the group. Returning from any member
 the unread action or, on a read notice, the admitted source link. The account unread summary continues to
 use its own native observation.
 
-On All, including filtered results, First unread and Next unread follow the displayed order on the current page.
+First unread starts on All. Next unread follows displayed order on the current page in either selection,
+including filtered results. Highlight the returned unread row for touch users.
 They reveal only the selected conversation, focus its notice and leave filters, acknowledgement and paging
 alone. The end message describes this page only. After keyboard acknowledgement, focus stays with the
 surviving row unless the reader moved elsewhere. An exact detail visit can reuse the private return receipt
@@ -116,8 +126,9 @@ retires the receipt. Direct visits keep the address-based Back link.
 
 On the Unread list, a focused Mark as read or row retry button keeps keyboard focus while pending. When the
 confirmed notice leaves the refreshed page, focus moves to the first surviving Mark as read button that was
-visible after it in the list. If the original conversation group dissolves or no visible successor remains,
-focus returns to the Inbox heading. This handoff uses only the loaded rows and preserves disclosure state.
+visible after it in the list, then the preceding visible unread action or the heading. Match the notice
+ID after a group dissolves. A confirmed read in Details can also resume at its captured neighbour.
+Touch activation highlights the next row without moving keyboard focus. Keep closed groups closed.
 Moving focus, using the pointer or leaving the current viewer or page cancels the handoff. Command and refresh
 failures keep their existing recovery controls. A second acknowledgement requires another activation.
 
@@ -148,10 +159,13 @@ labels, coalesces one count per viewer episode, and records installed `thread_wa
 
 Back reads the original selection and opaque cursor again. Store the departed row’s viewport top only in the
 existing private same-tab receipt. After the fresh window admits the same notice, keep focus on its current
-action, reveal the conversation and restore the row’s position in one layout pass. Show the return message
+action, reveal the conversation and restore the row’s position. Compensate once for layout movement
+before paint if the scroll offset and focus are still owned by that return. Show the return message
 after the action in that row so it cannot push the list down. A changed viewport can require revealing the
 control instead. Keyboard, pointer, wheel or focus input during the return takes precedence over restoration.
-Do not retain a DOM node or replay the previous response.
+Do not retain a DOM node or replay the previous response. The originating post history entry
+alone shows Back to inbox or Back to notification. Keep this return out of the public discussion URL.
+A changed session or a different entry cannot borrow it.
 
 If the notice is absent from the fresh window, Inbox
 announces the changed result at the heading and offers a deliberate first-page refresh. This also covers an
@@ -188,14 +202,14 @@ observation fails; the page offers a current read, not another command. Sequenti
 callbacks; the browser growth check varies unrelated notice population and visits independently at 64, 512 and 4,096
 while checking request, retained-row and materialized-byte bounds, including discarded candidates outside the 20-row
 window. Nested native disclosure and acknowledgement examined-work stay with Content
-([current inbox disclosure](../../../../services/kernel/src/content/README.md#cost-current-inbox-disclosure),
-[notification inbox projection](../../../../services/kernel/src/content/README.md#cost-notification-inbox-projection),
+([current inbox disclosure](../../../../services/kernel/src/content/inbox-contract.md#cost-current-inbox-disclosure),
+[notification inbox projection](../../../../services/kernel/src/content/notifications-contract.md#cost-notification-inbox-projection),
 [growth-notice-inbox](../../../../services/kernel/test/content/growth-notice-inbox.test.ts)
 list/disclosure/unread cases); composed Inbox work keeps the original command and read counts in diagnostic output and
 names Content's constant-row / logarithmic-block / 80-candidate list and 201-key unread window. Native database and
 Access history growth are owned by Content, not inferred from browser requests.
 
-Account integration follows Settings' [composed capability contract](../settings/README.md#composed-account-capabilities).
+Account integration follows Settings' [composed capability contract](../settings/account-safety.md#composed-account-capabilities).
 Inbox does not import Accounts Profile pages or request implementations. Its notification account identity remains the
 immutable current viewer, independent of a managed Profile selection; account navigation never acknowledges a notice.
 The existing Inbox runtime, browser and growth walks remain their sole evidence owners.
@@ -203,7 +217,8 @@ The existing Inbox runtime, browser and growth walks remain their sole evidence 
 ## Content capability boundary
 
 Inbox owns `InboxContentPort` in `ports/content.ts`: native actor and destination presentation inputs, localized thread
-destination construction, sign-in prompt and Content media-failure projection. The `/inbox` route supplies
+destination construction, the shared Realm reference, sign-in prompt and Content media-failure projection.
+The `/inbox` route supplies
 `inboxContent` from `adapters/presentation.tsx`; server read and unread-count entrypoints bind the matching
 `adapters/content.ts` implementation. Inbox page, detail and actor presenters consume required capabilities and do not
 import `media/kernel`, `threads/write-prompts`, `threads/thread-href` or Content upload behavior. The presentation
@@ -244,13 +259,13 @@ focus while the command is pending and suppresses repeat activation. On confirma
 the admitted destination, or to Back to Inbox with the original filters and cursor when the notice has no
 destination. The handoff requires the same button to still hold focus in the current detail. Pointer activation
 and moving focus while waiting leave the reader in control. Following the link takes a separate activation.
-[Interaction research](../../../../docs/research/inbox-notice-continuation-astra.md)
+[Interaction research](../../../../docs/research/communities/notifications.md)
 
 ## Scanning and filtering notices
 
 Inbox owns one notification list. All and Unread form a connected group with exactly one active choice.
-Activating the selected choice leaves it selected. Narrow either selection to Mention or Moderation.
-Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/README.md#notifications)
+Activating the selected choice leaves it selected. Narrow either selection to Reply, Mention or Moderation.
+Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/inbox-contract.md)
 across the full Inbox so an older outcome remains findable even after it has been read.
 Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
@@ -258,7 +273,7 @@ detail with the pending address. A failed filter replacement drops those rows. A
 
 The title opens only the admitted destination. Mark as read and Options sit beside the notice. Both controls
 are named and described by the notice. Keep all ordinary reading space available for the title and context.
-Options reveals the reason for delivery, then Details and any relevant settings. In Details, pair the summary
+Options reveals the reason for delivery, then Notification details and any relevant settings. In Details, pair the summary
 with its current context. Name the destination from the admitted action, including report status when the
 underlying content is withheld.
 A grouped discussion exposes its title and loaded unread state on the disclosure itself. The row preference
@@ -266,7 +281,7 @@ link names the exact Settings switch in its accessible label. In Details, the sw
 Keep admitted discussion controls separate. Expanding Options does not read mute state. Returning from
 Settings reopens the group and Options before restoring focus.
 
-The [December 2 notification review](../../../../docs/research/inbox-notice-continuation-astra.md) distinguishes
+The [December 2 notification review](../../../../docs/research/communities/notifications.md) distinguishes
 GitHub's read and done actions and records Master UI's keyboard continuation at phone and desktop widths.
 Keep explicit acknowledgement and the next visible action in REZICS. Exercise the routed Mixed and Keyboard
 Return examples and the delayed Unread test. Check a withheld target and a report that can still open its status.

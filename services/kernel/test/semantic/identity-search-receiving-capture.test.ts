@@ -427,7 +427,8 @@ test('delivery uses only the current native source commit and retains the origin
     f.pool,
     {
       partition: value.partition,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account', id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     },
     async (command) => {
       const current = currentCommand(command);

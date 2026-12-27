@@ -19,7 +19,9 @@ import {
 import { RECORDED_SELECTED_SYNOPSIS_CITATION } from '../../../kernel/recorded/selected-synopsis';
 import { bookSource, editionSpecs } from '../../../kernel/fixtures/book-showcase';
 import { BookStory } from '../../support/book-showcase-story';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
+import { musicSubjects } from '../../../kernel/fake/music-showcase';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -64,7 +66,7 @@ function SourcesStoryPage({
   const selection = exact
     ? { ...recordedSelectedSynopsisSelection, locale, context: fixture.read.subject.context }
     : undefined;
-  const via = selection ? `/en/subjects/${fixture.id}/work${summaryReadingFragment(selection)}` : undefined;
+  const via = selection ? `/${locale}/subjects/${fixture.id}/work${summaryReadingFragment(selection)}` : undefined;
   const initial: SourcesResult = ['denied', 'invalid', 'conflict', 'unavailable'].includes(scenario)
     ? { kind: scenario as 'denied' | 'invalid' | 'conflict' | 'unavailable' }
     : { kind: 'ready', page: explainSubjectSources(fixture.read, locale, sourceDefinitions) };
@@ -139,6 +141,55 @@ export const EditionEvidence: Story = {
   },
 };
 
+export const RecordingCoverage: Story = {
+  play: async ({ canvas }) => {
+    await canvas.findByRole('region', { name: m.sources_coverage_mode() }, { timeout: 15000 });
+  },
+  render: () => {
+    const { id, labels } = musicSubjects.recording;
+    return (
+      <PageStory
+        visitor="Signed Out"
+        credentialMode="anonymous"
+        audienceFixture="music"
+        path={subjectViewHref({ id, label: labels.en! }, getLocale(), 'sources', '#coverage')}
+      />
+    );
+  },
+};
+
+export const SoleReferenceReturn: Story = {
+  ...RecordingCoverage,
+  tags: ['!dev'],
+  play: async ({ canvas, userEvent }) => {
+    const coverage = await canvas.findByRole('region', { name: m.sources_coverage_mode() }, { timeout: 15000 });
+    const booklet = within(coverage).getByRole('row', { name: /Harbour Sessions · liner notes/ });
+    const only = within(booklet).getByRole('button', { name: m.sources_coverage_only() + ' · 1' });
+    only.focus();
+    await userEvent.keyboard('{Enter}');
+    const inspect = within(coverage).getByRole('button', { name: m.sources_view_fact() });
+    expect(inspect).toHaveAccessibleDescription(/Mina Kato/);
+    // An expanded detail row must not narrow the reference columns to one third of the phone.
+    expect(booklet.getBoundingClientRect().width).toBeGreaterThanOrEqual(coverage.clientWidth - 2);
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const fact = canvas
+      .getAllByRole('heading', { name: 'Mina Kato' })
+      .find((heading) => heading === document.activeElement);
+    expect(fact).toBeDefined();
+    const citations = fact!.closest('[data-slot="source-statement"]')!.querySelectorAll('ol > li');
+    expect(citations).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: m.sources_coverage_return() }));
+    expect(inspect).toHaveFocus();
+    await userEvent.click(within(booklet).getByRole('button', { name: m.sources_coverage_values() + ' · 2' }));
+    expect(within(coverage).getAllByRole('button', { name: m.sources_view_fact() })).toHaveLength(2);
+    await userEvent.click(within(coverage).getByRole('button', { name: m.wikievidence_none() + ' · 1' }));
+    expect(within(coverage).getByRole('button', { name: m.sources_view_fact() })).toHaveAccessibleDescription(
+      /The Harbour Ensemble/,
+    );
+  },
+};
+
 export const SelectedFacts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -159,6 +210,25 @@ export const SelectedFacts: Story = {
   },
 };
 export const NoCitations: Story = { args: { scenario: 'no-citations' } };
+export const ReadSynopsis: Story = {
+  render: () => <BookStory member={false} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByText(m.subject_sources(), { selector: '#subject-sources-title a' }, { timeout: 15000 }),
+    );
+    const facts = await canvas.findByText(m.sources_by_fact(), {}, { timeout: 15000 });
+    await userEvent.click(facts);
+    const link = await canvas.findByRole('link', { name: m.sources_read_synopsis() });
+    const destination = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(destination.hash).toBe('#subject-summary-reading');
+    await expect(destination.searchParams.get('via')).toBe(
+      canvas.getByRole('link', { name: m.subject_synopsis_return() }).getAttribute('href'),
+    );
+    await expect(link.closest('[data-slot="source-statement"]')).toBeTruthy();
+    link.focus();
+  },
+};
 export const ExactSynopsisCitations: Story = {
   args: { exact: 'matched' },
   play: async ({ canvasElement }) => {
@@ -168,6 +238,11 @@ export const ExactSynopsisCitations: Story = {
       canvasElement.querySelector(`[data-slot="source-statement"] a[href="${RECORDED_SELECTED_SYNOPSIS_CITATION}"]`),
     ).toBeVisible();
     expect(canvasElement.querySelector(`[data-slot="source-statement"] a[href="${citationUrl}"]`)).toBeNull();
+    const synopsis = canvas.getByRole('link', { name: m.sources_read_synopsis() });
+    expect(synopsis.getAttribute('href')).toMatch(/#subject-summary-reading$/);
+    expect(synopsis.getAttribute('href')).toBe(
+      canvas.getByRole('link', { name: m.subject_synopsis_return() }).getAttribute('href'),
+    );
   },
 };
 export const ExactSynopsisEmptyCitations: Story = {

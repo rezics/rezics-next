@@ -16,7 +16,7 @@ import {
   type ConditionMetadata,
 } from '../src/search/condition-editor-model';
 import { discoverySearchHref, searchFormFields, searchLoaderDeps } from '../src/search/search-params';
-import { discoveryRequest, readSearchPage } from '../src/search/search-request';
+import { discoveryRequest, readSearchPage, realmSearchRequest } from '../src/search/search-request';
 import { readDiscovery } from '../src/search/discovery';
 import { facetProblem } from '../src/search/refinement/request';
 import {
@@ -224,10 +224,10 @@ test('item operands show stable native identities through entity controls while 
   expect(html).toContain('data-condition-entity-property="ex:related"');
   expect(html).toContain('data-condition-entity-property="ex:language"');
   expect(html).toContain(`data-condition-pointer="${CONDITION_POINTER}/statement/in/chooser"`);
-  expect(html).toContain(`value="${itemId}"`);
-  expect(html).toContain(`value="${itemIdTwo}"`);
-  expect(html).toContain(`value="${qualifierId}"`);
-  expect(html).toContain(`value="${qualifierIdTwo}"`);
+  for (const id of [itemId, itemIdTwo, qualifierId, qualifierIdTwo]) {
+    expect(html).toContain(id);
+    expect(html).not.toContain(`value="${id}"`);
+  }
   expect(html).not.toContain('datalist');
 
   const condition: FilterDocument = {
@@ -431,7 +431,7 @@ test('shared admission enforces all grammar ceilings, byte bounds and invalid ra
   expect(missing).toContain('Add conditions');
 });
 
-test('language, sort and current-bound restart retain the entire tree and opaque filter while dropping only the old result cursor; legacy mode stays explicit', async () => {
+test('language, sort and restart retain the filter tree while dropping only the old result cursor', async () => {
   const changed = conditionSearchState({ ...state, filter: JSON.stringify({ saved: 'books/long' }) }, tree, ['fr']);
   const url = new URL(discoverySearchHref('en', { ...changed, sort: 'rating' }), 'https://example.test');
   expect(url.searchParams.has('cursor')).toBe(false);
@@ -448,9 +448,9 @@ test('language, sort and current-bound restart retain the entire tree and opaque
   expect(response.restarted).toBe(true);
   const { cursor: _cursor, ...first } = request;
   expect(calls).toEqual([request, first]);
-  const { representation: _representation, kindPage: _page, kindCountLeaf: _counts, ...legacy } = request;
-  const read = await readSearchPage(legacy, async (body) => {
-    expect(body).toEqual(legacy);
+  const catalogue = realmSearchRequest({ ...changed, cursor: state.cursor }, ['en']);
+  const read = await readSearchPage(catalogue, async (body) => {
+    expect(body).toEqual(catalogue);
     return { status: 422, error: { code: 'unsupported_query' } };
   });
   expect(read.response.status).toBe(422);

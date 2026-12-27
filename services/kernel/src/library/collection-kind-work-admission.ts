@@ -9,7 +9,7 @@ import {
 } from '../command/operational.ts';
 import { commandTime } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
 import type { CollectionSourceObservation } from './collection-source.ts';
 import type { WorkAllowance } from './contract/work-dimensions.ts';

@@ -27,12 +27,12 @@ import { LastLaunchFailure } from '../launch-diagnostics';
 import { MinecraftMods } from './mods';
 import { MinecraftAccountsPage, MinecraftModTargets, MinecraftModResources } from './collection';
 import type { DesktopApi } from '../../shared/desktop';
-import { MinecraftAccount, type MinecraftAccountApi } from './account';
+import { MinecraftAccount, MinecraftLaunchSetup, type MinecraftAccountApi } from './account';
 import { MinecraftFolderImport } from './folder';
 import { MinecraftContentPanel } from './content';
 import { MinecraftPacks, PackImport, type PackImportApi } from './packs';
 import type { LaunchProfileApi } from './launch-profiles';
-import { MinecraftPreparationPanel } from './preparation';
+import { MinecraftPreparationPanel, type ReadPreparationApi } from './preparation';
 import { MinecraftVersionPage } from './upgrade';
 import { MinecraftSettingsPanel } from './settings';
 import './journey.css';
@@ -49,7 +49,7 @@ function CreateMinecraftInstance({
 }: {
   api: PackImportApi &
     MinecraftCatalogueApi &
-    Pick<DesktopApi, 'createMinecraft'> &
+    Pick<DesktopApi, 'createMinecraft' | 'searchInstallGames'> &
     Partial<Pick<DesktopApi, 'chooseMinecraftJava'>>;
   done: (instance: Instance) => void;
   cancel: () => void;
@@ -201,6 +201,7 @@ function CreateMinecraftInstance({
           </p>
           <NativeDisclosure label={subjectId.trim() ? 'REZICS Subject selected' : 'Link a REZICS Subject (optional)'}>
             <InstanceSubjectField
+              search={api.searchInstallGames}
               id={fields + '-subject'}
               value={subjectId}
               change={setSubjectId}
@@ -245,7 +246,8 @@ function CreateMinecraftInstance({
 
 type MinecraftOverviewApi = MinecraftAccountApi &
   LaunchProfileApi &
-  Pick<DesktopApi, 'startMinecraftPreparation' | 'readMinecraftPreparation' | 'cancelMinecraftPreparation'>;
+  ReadPreparationApi &
+  Pick<DesktopApi, 'startMinecraftPreparation'>;
 
 function MinecraftOverview({
   api,
@@ -296,6 +298,7 @@ export const minecraftFrontend = {
   },
   instance: {
     LaunchRecovery: LastLaunchFailure,
+    LaunchSetup: MinecraftLaunchSetup,
     Icon: Blocks,
     canLaunch: (instance: Instance) => instance.minecraft?.prepared === true,
     metadata(instance: Instance) {

@@ -1,6 +1,8 @@
+import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { isDeepStrictEqual } from 'node:util';
 import {
   parseDiscoveryFilter,
+  relationFacetProperty,
   admitDiscoveryFilter,
   type DiscoveryFilterDocument,
   type FilterDocument,
@@ -13,6 +15,7 @@ import type {
   DiscoveryOwnerRegistry,
   DiscoveryConsumerCaptureInput,
 } from './discovery.ts';
+import { assetEnrollmentCodes } from './asset-enrollment.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
 import { compileText } from './text.ts';
 import { compileCreditedText } from './credit-search-query.ts';
@@ -180,6 +183,8 @@ function deriveDiscoveryCapture(
     input.representation !== 'discovery-v1' ||
     input.comparator !== 'mixed-public-v1' ||
     !['id', 'name', 'relevance'].includes(input.sort) ||
+    (input.descendingId !== undefined && (input.descendingId !== true || input.sort !== 'id')) ||
+    (input.feedIntroductions !== undefined && !['subjects', 'mixed'].includes(input.feedIntroductions)) ||
     !Number.isInteger(input.size) ||
     input.size < 1 ||
     input.size > 200 ||
@@ -198,7 +203,17 @@ function deriveDiscoveryCapture(
     : undefined;
   const compiled = filterDocument ? compileDiscoveryFilter(filterDocument, registry, release) : undefined;
   const text = input.text ? compileRequestText(input) : undefined;
-  const filter = compiled?.query ?? discoveryPopulation(registry);
+  let filter = compiled?.query ?? discoveryPopulation(registry);
+  if (input.feedIntroductions) {
+    const subject = { term: { owner: 'semantic' } };
+    // The existing keyword field contains the selected Global monolingual value.
+    // Only narrow the candidate set here. Content resolves language, revision and visibility.
+    const placed = { prefix: { statements: `${ABOUT_POST}=/posts/` } };
+    filter = and([
+      filter,
+      input.feedIntroductions === 'subjects' ? and([subject, placed]) : or([not(subject), placed]),
+    ]);
+  }
   if (
     (input.query !== undefined && !isDeepStrictEqual(input.query, text?.query)) ||
     (input.filter !== undefined && !isDeepStrictEqual(input.filter, filter))
@@ -215,6 +230,8 @@ function deriveDiscoveryCapture(
     }
   }
   if (filterDocument) visit(filterDocument);
+  const codes = assetEnrollmentCodes(input, release);
+  for (const property of codes) properties.add(property);
   const capture = {
     ...input,
     filterDocument,
@@ -222,7 +239,7 @@ function deriveDiscoveryCapture(
     ...(text ? { query: text.query } : {}),
     overflowProperties: [...properties],
   };
-  return { capture, text };
+  return { capture, text, codes };
 }
 
 /** Native consumer and custody derive identical dependencies from the immutable mixed root.
@@ -247,6 +264,9 @@ export function compileDiscoveryConsumerCapture(
     { kind: 'order', order: input.sort },
     { kind: 'order', order: 'id' },
   ];
+  // The shared background enrollment must cover Home's placement predicate without applying it to Book searches.
+  if (input.feedIntroductions || input.populationCoverage === 'intrinsic-v2')
+    keys.push({ kind: 'property', property: ABOUT_POST });
   const kinds = new Set<string>();
   function visit(node: DiscoveryFilterDocument, dependencies: boolean): void {
     if ('and' in node) node.and.forEach((child) => visit(child, dependencies));
@@ -271,6 +291,8 @@ export function compileDiscoveryConsumerCapture(
       input.representation !== 'discovery-v1' ||
       input.comparator !== 'mixed-public-v1' ||
       !['id', 'name', 'relevance'].includes(input.sort) ||
+      (input.descendingId !== undefined && (input.descendingId !== true || input.sort !== 'id')) ||
+      (input.feedIntroductions !== undefined && !['subjects', 'mixed'].includes(input.feedIntroductions)) ||
       !Number.isInteger(input.size) ||
       input.size < 1 ||
       input.size > 200 ||
@@ -289,17 +311,26 @@ export function compileDiscoveryConsumerCapture(
   const compiled = registry ? deriveDiscoveryCapture(input, registry, meaning.release) : undefined;
   const plan = compiled?.capture ?? input;
   if (registry && plan.filterDocument) visit(plan.filterDocument, true);
-  if (input.text !== undefined)
+  for (const property of compiled?.codes ?? assetEnrollmentCodes(plan, meaning.release))
+    keys.push({ kind: 'property', property });
+  // Each About scope enrolls its whole descending Home population once.
+  // Cover the three focus inputs without retaining a visitor's phrases.
+  const homePopulation =
+    input.feedIntroductions !== undefined &&
+    input.descendingId === true &&
+    input.filterDocument === undefined &&
+    input.after === undefined;
+  if (input.text !== undefined || homePopulation)
     keys.push(
       { kind: 'field', field: 'labels' },
       { kind: 'field', field: 'aliases' },
       { kind: 'field', field: 'descriptions' },
     );
-  // The worker captures the complete mixed source stream. Enroll name order on
-  // that population once. Each visitor still compiles and executes its own root.
+  // The worker covers the complete mixed source stream. Name order and genre
+  // are publication dependencies, never extra predicates on the ranked Book query.
   if (input.populationCoverage !== undefined) {
     if (
-      input.populationCoverage !== 'intrinsic-v1' ||
+      input.populationCoverage !== 'intrinsic-v2' ||
       input.sort !== 'relevance' ||
       input.text === undefined ||
       input.textField !== undefined ||
@@ -308,6 +339,11 @@ export function compileDiscoveryConsumerCapture(
     )
       throw new TypeError('Invalid mixed population coverage');
     keys.push({ kind: 'order', order: 'name' }, { kind: 'field', field: 'name_sort' });
+    if (
+      meaning.release.properties['schema:genre']?.datatype === 'wikibase-item' &&
+      relationFacetProperty(meaning.release, 'schema:genre')
+    )
+      keys.push({ kind: 'property', property: 'schema:genre' });
   }
   const credited = input.textField === 'credited_creator';
   // Credit names and creator statements decide credited matches, so their releases must invalidate the capture.

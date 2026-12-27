@@ -2,7 +2,7 @@ import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { websiteSignInHref } from '../../session/return-target';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Link2, ChevronDown, ChevronRight, ArrowUp } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -27,7 +27,7 @@ import {
   type ChangesTransport,
   type RevisionRow,
 } from './subject-changes';
-import { ChangeExplanation } from './subject-changes-explanation';
+import { ChangeExplanation, termFieldLabels } from './subject-changes-explanation';
 export { ChangeExplanation };
 
 type FocusResult =
@@ -67,8 +67,22 @@ const actionClassName =
 const currentLinkClassName =
   'relative z-10 inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
-function Failure({ failure, locale }: { failure: ChangesFailure; locale: string }) {
+function Failure({
+  failure,
+  locale,
+  scope,
+}: {
+  failure: ChangesFailure;
+  locale: string;
+  scope: 'list' | 'more' | 'detail';
+}) {
   const o = { locale: locale as never };
+  const unavailable =
+    scope === 'detail'
+      ? m.changes_detail_unavailable
+      : scope === 'more'
+        ? m.changes_more_unavailable
+        : m.changes_unavailable;
   return (
     <p role="alert">
       {failure.kind === 'missing'
@@ -81,17 +95,23 @@ function Failure({ failure, locale }: { failure: ChangesFailure; locale: string 
               ? m.changes_conflict({}, o)
               : failure.kind === 'preparing'
                 ? m.changes_preparing({}, o)
-                : m.changes_unavailable({}, o)}
+                : unavailable({}, o)}
     </p>
   );
 }
 type EventFilter = 'all' | 'adoptions' | 'proposals' | 'reviews';
 
-function revisionKind(kind: string, locale: string) {
+function revisionLabel({ kind, terms }: RevisionRow, locale: string, separator = ' / ') {
   const o = { locale: locale as never };
   switch (kind) {
     case 'terms':
-      return m.changes_terms_kind({}, o);
+      if (!terms?.length) return m.changes_terms_kind({}, o);
+      return terms
+        .map((entry) => {
+          const { field, languages } = termFieldLabels(entry, locale, true);
+          return field + ' · ' + languages;
+        })
+        .join(separator);
     case 'propose':
       return m.changes_proposal({}, o);
     case 'accept':
@@ -255,27 +275,25 @@ export function SubjectChangesPage({
   const permalink = !exact ? revisionHref : undefined;
   const listTop = useRef<HTMLDivElement>(null);
   const jump = revisions.length >= 10 && (
-    <NativeSelect
+    <ChoiceField
       aria-label={m.changes_jump({}, o)}
-      className="max-w-full"
+      className="w-60"
       value=""
       disabled={busy}
-      onChange={(event) => {
-        const target = event.currentTarget.ownerDocument.getElementById(listId + '-' + event.currentTarget.value);
+      onValueChange={(value) => {
+        const target = listTop.current?.ownerDocument.getElementById(listId + '-' + value);
         if (!target) return;
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: 'center' });
       }}
-    >
-      <NativeSelectOption value="" disabled>
-        {m.changes_jump({}, o)}
-      </NativeSelectOption>
-      {revisions.map((row) => (
-        <NativeSelectOption key={row.revision} value={row.revision}>
-          {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionKind(row.kind, locale)}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      items={[
+        { value: '', label: m.changes_jump({}, o), disabled: true },
+        ...revisions.map((row) => ({
+          value: String(row.revision),
+          label: m.changes_revision({ revision: String(row.revision) }, o) + ' · ' + revisionLabel(row, locale),
+        })),
+      ]}
+    />
   );
   const reading =
     detail?.summary.kind === 'candidate' || detail?.summary.kind === 'decision' ? detail.summary.reading : undefined;
@@ -313,6 +331,16 @@ export function SubjectChangesPage({
         )}
     </p>
   );
+  const listFailure = state.failure && (
+    <div className="space-y-3" tabIndex={-1} data-changes-focus="failure">
+      <Failure failure={state.failure} locale={locale} scope={page ? 'more' : 'list'} />
+      {state.failure.kind !== 'missing' && onRetry && (
+        <Button variant="outline" className={actionClassName} disabled={busy} onClick={onRetry}>
+          {m.changes_retry({}, o)}
+        </Button>
+      )}
+    </div>
+  );
   if (relationSelection)
     return (
       <section ref={rootRef} aria-busy={busy}>
@@ -325,21 +353,12 @@ export function SubjectChangesPage({
           onMoreHistory={(_, event) => onMore?.(event)}
           revisionLabel={(row) => (
             <>
-              {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionKind(row.kind, locale)}
+              {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionLabel(row, locale)}
             </>
           )}
         >
           {busy && <p role="status">{m.changes_loading({}, o)}</p>}
-          {state.failure && (
-            <div className="space-y-3" tabIndex={-1} data-changes-focus="failure">
-              <Failure failure={state.failure} locale={locale} />
-              {state.failure.kind !== 'missing' && onRetry && (
-                <Button variant="outline" className={actionClassName} disabled={busy} onClick={onRetry}>
-                  {m.changes_retry({}, o)}
-                </Button>
-              )}
-            </div>
-          )}
+          {listFailure}
           {page && !busy && !state.failure && !page.revisions.length && (
             <p className="text-muted-foreground">
               {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
@@ -372,7 +391,7 @@ export function SubjectChangesPage({
         {showSelection && state.loading === 'detail' && <p role="status">{m.changes_detail_loading({}, o)}</p>}
         {detailState && detailState.kind !== 'ready' && (
           <div className="space-y-3" tabIndex={-1} data-changes-focus="detail-failure">
-            <Failure failure={detailState} locale={locale} />
+            <Failure failure={detailState} locale={locale} scope="detail" />
             {onDetailRetry && (
               <Button variant="outline" className={actionClassName} disabled={busy} onClick={onDetailRetry}>
                 {m.changes_retry_detail({}, o)}
@@ -386,6 +405,7 @@ export function SubjectChangesPage({
             revision={detail.revision}
             locale={locale}
             pageHref={page?.href}
+            onReload={busy ? undefined : onDetailRetry}
             decisionHref={
               page && reading?.decision && reading.decision.revision !== selected
                 ? subjectRevisionHref(page, locale, { id: page.id, revision: reading.decision.revision })
@@ -474,16 +494,7 @@ export function SubjectChangesPage({
           )}
         </div>
       )}
-      {state.failure && (
-        <div className="space-y-3" tabIndex={-1} data-changes-focus="failure">
-          <Failure failure={state.failure} locale={locale} />
-          {state.failure.kind !== 'missing' && onRetry && (
-            <Button variant="outline" className={actionClassName} disabled={busy} onClick={onRetry}>
-              {m.changes_retry({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
+      {(!page || exact) && listFailure}
       {page && exact && showSelection && explanation}
       {page && !exact && (
         <div className="min-w-0">
@@ -536,7 +547,7 @@ export function SubjectChangesPage({
                     <Button
                       id={listId + '-' + row.revision}
                       variant={selected === row.revision ? 'secondary' : 'ghost'}
-                      className={`${actionClassName} w-full justify-start py-2 text-start ${selected === row.revision ? '' : 'md:col-span-2'}`}
+                      className={`${actionClassName} h-auto w-full justify-start py-2 text-start ${selected === row.revision ? '' : 'md:col-span-2'}`}
                       aria-controls={selected === row.revision ? `${explanationHeadingId}-panel` : undefined}
                       aria-pressed={selected === row.revision}
                       disabled={busy || !onSelect}
@@ -546,8 +557,8 @@ export function SubjectChangesPage({
                         <span className="min-w-0 basis-24 font-normal text-muted-foreground tabular-nums">
                           {m.changes_revision({ revision: String(row.revision) }, o)}
                         </span>
-                        <span className="min-w-0 flex-1 text-sm font-medium whitespace-normal">
-                          {revisionKind(row.kind, locale)}
+                        <span className="min-w-0 flex-1 text-sm font-medium whitespace-pre-line wrap-anywhere">
+                          {revisionLabel(row, locale, '\n')}
                         </span>
                         {selected === row.revision ? (
                           <ChevronDown aria-hidden className="ms-auto size-4 self-center" />
@@ -578,8 +589,9 @@ export function SubjectChangesPage({
               ))}
             </ol>
             {batch && !batchInList && batchBoundary}
+            {listFailure}
             <div className="flex flex-wrap items-center gap-2">
-              {page.next !== null && onMore && (
+              {!state.failure && page.next !== null && onMore && (
                 <Button variant="outline" className={actionClassName} disabled={busy} onClick={onMore}>
                   {m.changes_more({}, o)}
                 </Button>
@@ -590,7 +602,7 @@ export function SubjectChangesPage({
                   className={actionClassName}
                   disabled={busy}
                   onClick={() => {
-                    listTop.current?.querySelector<HTMLElement>('select,h2')?.focus({ preventScroll: true });
+                    listTop.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
                     listTop.current?.scrollIntoView({ block: 'start' });
                   }}
                 >

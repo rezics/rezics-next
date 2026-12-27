@@ -215,11 +215,7 @@ test('Specialist corrections lead with human identity and retain exact optional 
           const details = await openResourceDetails(host, m.specialist_identity_reference({}, o));
           const code = [...details.querySelectorAll('code')];
           const exact = code.find((node) => node.textContent === id);
-          expect(exact?.hidden).toBe(true);
-          await act(async () => {
-            await user.click(within(details).getByTitle(m.resource_id_inspect({}, o)));
-          });
-          expect(exact?.hidden).toBe(false);
+          expect(exact?.closest('button')?.getAttribute('aria-label')).toContain(m.resource_id_copy({}, o));
           expect(code.map((node) => node.textContent)).toContain(type);
           expect(details.textContent).toContain(m.specialist_identity_subject_id({}, o));
           expect(details.textContent).toContain(m.specialist_identity_type({}, o));

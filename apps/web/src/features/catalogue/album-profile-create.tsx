@@ -1,6 +1,11 @@
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
-import { ResourceIdentifier } from '../../resource-identifier';
-import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
+import {
+  creditLabel,
+  distinguishTargets,
+  TargetDistinction,
+  roleFirst,
+  type ScopedTargetSearch,
+} from './credit-fields';
 import { ReadingDate } from '../pages/reading-date';
 import { firstStatementControl } from './statement-focus';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
@@ -611,7 +616,6 @@ function AlbumProfileCreateLive({
                     term={term}
                     locale={locale}
                     additional={index > 0}
-                    optionalLabel={index === 0 ? m.album_other_names({}, o) : undefined}
                     lookup={index === 0 ? <CatalogueNameLookup locale={locale} name={term.label} /> : null}
                     control={(field) => `${termsId}-${field}-${term.id}`}
                     onChange={(field, value) => updateTerm(term.id, field, value)}
@@ -1144,7 +1148,7 @@ function AlbumInitialField({
         )}
         {chosen && (
           <p>
-            <bdi>{chosen.title}</bdi>
+            <bdi>{chosen.title}</bdi> <TargetDistinction target={chosen} locale={locale} />
           </p>
         )}
         <p role="status">{metadataReady ? m.correction_stale({}, o) : m.correction_preserved({}, o)}</p>
@@ -1336,9 +1340,6 @@ function AlbumInitialField({
               />
             )}
           </div>
-          {chosen && targetPeers(chosen).length > 0 && (
-            <ResourceIdentifier value={chosen.id} peers={targetPeers(chosen)} locale={locale} />
-          )}
           {definition?.datatype === 'url' && statement.value.type === 'value' && (
             <p
               dir="ltr"

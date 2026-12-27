@@ -204,6 +204,34 @@ async function useCanonical<T extends { work: CanonicalWork }>(
   });
   return settled.result;
 }
+export async function requireCanonicalGeneration(
+  pool: Pool,
+  metadata: NativeCollectionMetadata,
+  deadline: number,
+  l: CollectionSourceLedger,
+  semanticObservations?: LibrarySemanticObservationCapability,
+) {
+  // Liked has a separate Content source/version contract. Treating it as the Everything fact union would
+  // produce an incorrect empty page, so keep it unavailable until that source is bound here.
+  if (metadata.authority === 'private_builtin' && metadata.builtinKind === 'liked')
+    throw new ProblemError('dependency_unavailable');
+  // The private canonical producer below cannot certify a public/frozen output capture.
+  if (metadata.authority !== 'curated' && metadata.authority !== 'private_builtin')
+    throw new ProblemError('dependency_unavailable');
+  const result = await useCanonical(l, () =>
+    readCanonicalSourceState(pool, {
+      route: metadata.route,
+      collectionId: metadata.collectionId,
+      deadline,
+      ...(semanticObservations ? { semanticObservations } : {}),
+      allowance: canonicalAllowance(l.allowance()),
+    }),
+  );
+  if (result.state !== 'ready') throw new ProblemError('dependency_unavailable');
+  if (result.basis.sourceFence !== nativeSourceFence(metadata)) throw new ProblemError('stale_cursor');
+  return result;
+}
+
 function observation(metadata: NativeCollectionMetadata, basis: CanonicalBasis): CollectionSourceObservation {
   return {
     route: metadata.route,
@@ -309,25 +337,7 @@ function createCollectionSourceRuntime(
     return current.binding;
   }
   async function ready(input: CollectionSourceContext, metadata: NativeCollectionMetadata, l: CollectionSourceLedger) {
-    // Liked has a separate Content source/version contract. Treating it as the Everything fact union would
-    // produce an incorrect empty page, so keep it unavailable until that source is bound here.
-    if (metadata.authority === 'private_builtin' && metadata.builtinKind === 'liked')
-      throw new ProblemError('dependency_unavailable');
-    // The private canonical producer below cannot certify a public/frozen output capture.
-    if (metadata.authority !== 'curated' && metadata.authority !== 'private_builtin')
-      throw new ProblemError('dependency_unavailable');
-    const result = await useCanonical(l, () =>
-      readCanonicalSourceState(dependencies.pool, {
-        route: metadata.route,
-        collectionId: metadata.collectionId,
-        deadline: input.deadline,
-        semanticObservations: semanticObservations(),
-        allowance: canonicalAllowance(l.allowance()),
-      }),
-    );
-    if (result.state !== 'ready') throw new ProblemError('dependency_unavailable');
-    if (result.basis.sourceFence !== nativeSourceFence(metadata)) throw new ProblemError('stale_cursor');
-    return result;
+    return requireCanonicalGeneration(dependencies.pool, metadata, input.deadline, l, semanticObservations());
   }
   async function revalidate(
     input: CollectionSourceCall,

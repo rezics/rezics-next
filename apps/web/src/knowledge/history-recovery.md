@@ -1,0 +1,135 @@
+# Review history and recover a private document
+
+[Knowledge](README.md)
+
+Use a saved revision to compare writing or trace a reference. Use the lifecycle
+record to decide whether editing or recovery is available. The
+[native contract](../../../../docs/knowledge/objects.md#native-first-loop-contract)
+owns the saved object and its identity.
+
+## Revision history navigation
+
+If the history check or operation is unavailable, return to the open document. No history page has been
+requested yet. A denied history operation stays out of the workspace.
+
+Choose revisions by title and saved time. When both match, the choices include a distinct short code.
+Keep the selected labels and exact left and right revision IDs across page changes. One replacing metadata
+page and a bounded set of successful request coordinates share twenty opaque cursor slots across previous
+requests, the current request and native continuation. At the retained edge, Previous stops and the writer can
+go to the first history page. The parent editor retains the draft and uncertain save intent throughout
+history actions.
+
+Each explicit traversal or Retry performs one read through `history.ts`. Previous rereads the last retained request
+cursor. More uses the admitted native continuation, including on sparse pages. Only a successful read commits its
+coordinates. Failure conceals the former page. A temporary failure offers the same request again. On a later
+page the writer can also go to the first history page. A stale request allows only the first page.
+Oldest previous coordinates are dropped to keep at most twenty prior entries and twenty
+opaque cursors in total, each with the existing 4096-character admission cap. No previous page bodies are cached.
+
+Comparison reads one oriented exact pair, including selections made on different pages. Back restores the supplying
+page and its selections without another read. Return to draft and retirement discard pages, comparisons, selections,
+coordinates and deferred focus. After a failed page read, Return to draft goes directly to the same writing
+field or preview. Current native status, credentials, exposure and locale remain authoritative. Late results
+cannot redisclose a retired page or move focus. Pointer navigation does not request deferred focus. Keyboard requests are
+cancelled by pointer use, focus movement, unrelated keys, departure or a superseding action, and land on the visibly
+focused heading or returning control only while their action remains current.
+
+### Exact revision backlinks
+
+A saved history row lets the owner find current saved documents that cite or copy that exact revision. Start with
+the current notebook or explicitly select one from the existing owned notebook inventory. The saved row supplies the
+revision ID and immutable digest. One explicit action reads at most twenty matches from the native operation. A sparse
+page keeps More, a failed read can retry the same cursor, and stale pagination restarts with the same target and notebook.
+The selected history row, source notebook, matches and cursor live within the editor visit and clear on owner, exposure,
+address or locale replacement. The draft stays in the existing editor throughout.
+
+Each result shows the reference role or copy provenance and identifies the matched saved source revision in its details.
+The source link opens the source document's current editor and obtains fresh access through the ordinary private route.
+No source document body is fetched while browsing backlinks. The mounted history regression and generated-client wire
+test cover exact operands, bounded traversal, draft retention and retirement. The Kernel scenario covers cross-notebook
+citation and copy, independent historical selections, scoped continuation, unauthorized reads and source trash.
+
+Each reference result offers a repair link when the current owner can revise. The link carries a visit token.
+The exact source revision, digest, reference ID and backlink target stay in an in-memory handoff bound to the
+current session, exposure observation and locale. The repair view verifies the saved edge and compares its target
+with a newly inspected exact replacement. Paste a same-site document or citation link, or choose the
+latest public version. Exact links retain their revision, digest, passage and publication checks. Manual
+coordinates remain available.
+
+Compare the cited locations before saving. The current passage comes from the selected reference in the
+verified source. A document link or an empty target block ID cites the whole document, even if the original
+block ID still exists in the new revision. The review calls out that change beside Save revision. To cite a
+passage, edit the replacement and supply its exact link or block ID. Review shows the visible text of a
+verified paragraph, heading or code block when available.
+
+Saving rereads the replacement and the current source, then sends the existing conditional revision command
+with only the selected manifest target changed. The body, role, source anchor and other references stay intact.
+A changed source or HTTP 412 requires selecting the reference again from Backlinks. An uncertain command
+retries the original key and payload. The receipt identifies the reference by its number in that saved version
+and shows the chosen scope. Open source document returns to the current private document.
+
+## Private document lifecycle
+
+The private document URL reads native lifecycle metadata before opening the existing editor. The signed-in viewer
+supplies the account coordinate; a document ID supplies neither ownership nor publication authority. Lifecycle
+metadata, command reviews and credentials belong to one session/exposure/address/locale visit and are never cached
+in browser storage or a shared query.
+
+Require saved edits and explicit confirmation for subtree trash and restore.
+The [lifecycle contract](../../../../docs/knowledge/access.md#access-and-lifecycle)
+and [native owner](../../../../services/kernel/src/content/knowledge-contract.md#trash-and-restore-lifecycle)
+define the operation. See the [routes](../../../../services/kernel/src/content/knowledge-routes.ts)
+and [schemas](../../../../services/kernel/src/content/knowledge-schemas.ts) for the wire format.
+
+Lifecycle mutations compare both the observed notebook structure revision and lifecycle generation. They reuse the
+private editor's session-bound encrypted credential, CSRF header and native idempotency key. Retrying an uncertain
+operation preserves the complete reviewed intent, including its original key and credential. A definite conflict
+discards that intent and rereads the lifecycle before another review. Permission or session loss retires the visit.
+The lifecycle controls use the shared Web operation-admission hook with the exact native lifecycle, trash and
+restore operation names. Its viewer-bound exposure query preserves independent decisions and fails closed for
+unknown, denied and unavailable outcomes; native authorization remains authoritative.
+
+Trash conceals the selected document and its primary descendants. Leaf restore can finish synchronously; subtree
+restore can acknowledge `complete: false` with reason `restoring`. Native lifecycle state remains `trashed` with
+non-null `restoreProgress` until the durable traversal finishes. The adapter admits `processedDocuments` and
+`pendingPlacements` as canonical nonnegative decimal strings and displays them without number conversion. These are
+counts of work already processed and placements still pending, not a total or percentage. Missing/malformed counts
+or progress on an active response are invalid HTTP input: reads become unavailable and mutation outcomes uncertain.
+
+Each mounted lifecycle effect generation owns its reads, commands, completion flags and retained review.
+Address, viewer, CSRF/session credential observation, operations or read-admission replacement immediately hides the
+former metadata and intent and starts a fresh read. The parent session/exposure/locale owner still retires its
+mounted editor. Late former completions cannot release a current read or command, retire the current visit, or
+reopen editing. A former unresolved command remains unknown for its original document and is never retried against
+the replacement; exact retries are retained only within the same live visit. Focused controller fixtures cover late
+completion, replacement reads, current refresh and review/credential retirement; existing acceptance stays intact.
+
+Reload reads the same owner metadata and recovers progress without submitting a command. The progress panel has an
+explicit refresh control; neither it nor the controller starts polling, performs background writes, traverses a
+subtree or starts another restore while progress exists. Acknowledged commands reread lifecycle once through the
+existing flow. Receipts never optimistically open the editor; failed refreshes keep it closed. The route does not
+provide a trash inventory.
+
+Trashed and restoring documents render metadata and their native restore deadline at the same private URL, without
+the title, body, history, transfer or publication controls. Expired windows disable new restore reviews; a late
+request can still receive the native not-found response. Exact retries remain possible after local expiry because
+only native authorization and retention determine whether an earlier receipt can be recovered. Restore never
+implies a publication selection. After a fresh active lifecycle read, the existing editor reads the private head
+again before exposing editing. Creation keeps its acknowledgement visible while the same lifecycle check runs, then
+reads the new private head. Returning to the notebook rereads its outline with the existing navigation flow.
+
+Unsaved edits and other pending authoring operations prevent lifecycle review. Confirmation locks editing and
+other mutations. Document actions stay open through confirmation and unresolved commands so the writer can
+cancel a review or retry the exact request. During subtree recovery the restore receipt can still name the action,
+but only refresh is available. Pending or uncertain lifecycle commands join the existing departure protection.
+Cancelling an unsubmitted review keeps the draft. Refresh cannot interrupt a reviewed or unresolved command.
+
+## Check recovery
+
+- [History](../../tests/knowledge-history.test.tsx) needs a comparison across pages,
+  sparse continuation, exact retry and deliberate keyboard return.
+- [Lifecycle](../../tests/knowledge-lifecycle.test.tsx) needs reload during subtree
+  restoration, large decimal counts, a fresh head without republication, unsaved
+  edits, expiry and conflicts. Distinguish absent progress from an unfinished restore.
+- [Replace the visit](../../tests/knowledge-lifecycle-current.test.tsx) before completion.
+  Confirm an old result cannot affect the next document or unlock its controls.

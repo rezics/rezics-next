@@ -650,7 +650,7 @@ test('mounted phone, following and Subject readers publish query changes after s
   const { withPageVisitHost } = await import('./helpers/subject-render');
   const SubjectPage = withPageVisitHost(SubjectPageContent);
   const { default: recorded } = await import('../src/kernel/recorded/subject-page.json');
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { currentInboxViewer } = await import('../src/inbox/inbox-viewer');
   const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =

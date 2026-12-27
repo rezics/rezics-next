@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as v from 'valibot';
@@ -29,6 +30,7 @@ import { releaseCopy } from '../src/studio/hosted-release-preparation-copy';
 import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
+const { openResourceDetails, closeResourceDetails } = await import('./support/resource-details');
 const { createRoot } = await import('react-dom/client');
 const { getByRole, queryByRole, within } = await import('@testing-library/dom');
 const { HostedReleaseActivationView } = await import('../src/studio/hosted-release-activation-view');
@@ -57,6 +59,8 @@ const original: HostedOwnedBook = {
     catalogueId: id(1),
     threadId: null,
     documentRevisionId: id(3),
+    publishedRevisionId: id(3),
+    openingChanged: false,
     headRevisionId: id(4),
     publicationId: id(5),
     title: 'Night ferry',
@@ -289,7 +293,8 @@ test('the preparation composition checks one page per action, pauses, and requir
     expect(f.calls.map((call) => call.kind)).toEqual(['start', 'advance', 'advance']);
     expect(f.operations.readOwn).not.toHaveBeenCalled();
     expect(f.operations.admitPublic).not.toHaveBeenCalled();
-    expect(container.textContent).toContain(id(5));
+    expect(container.textContent).toContain(shortenIdentifier(id(5)));
+    expect(container.textContent).not.toContain(id(5));
     await click(container, copy.activate);
     expect(f.calls.at(-1)!.kind).toBe('activate');
     expect(container.textContent).toContain(copy.activated);
@@ -776,11 +781,16 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     expect(added!.queryByText(copy.before)).toBeNull();
     expect(replaced!.getByText(copy.replaced)).toBeDefined();
     expect(replaced!.getByText('en')).toBeDefined();
-    expect(replaced!.getByText(id(73))).toBeDefined();
-    expect(replaced!.getByText(id(74))).toBeDefined();
+    expect(replaced!.queryByText(id(73))).toBeNull();
+    const replacement = await openResourceDetails(report.getAllByRole('listitem')[1]!, 'Technical details');
+    expect(within(replacement).getByText(id(73))).toBeDefined();
+    expect(within(replacement).getByText(id(74))).toBeDefined();
+    await closeResourceDetails(replacement);
     expect(removed!.getByText(copy.removed)).toBeDefined();
     expect(removed!.getByText('fr')).toBeDefined();
-    expect(removed!.getByText(id(75))).toBeDefined();
+    const removal = await openResourceDetails(report.getAllByRole('listitem')[2]!, 'Technical details');
+    expect(within(removal).getByText(id(75))).toBeDefined();
+    await closeResourceDetails(removal);
     expect(removed!.queryByText(copy.after)).toBeNull();
     expect(unavailable!.getByText(copy.unavailable)).toBeDefined();
     expect(unavailable!.queryByText(id(82))).toBeNull();
@@ -873,16 +883,23 @@ test('mixed release comparison keeps native order and distinguishes exact source
       const copy = comparisonCopy.en;
       const report = within(getByRole(container, 'region', { name: copy.heading }));
       const [title, bytes, mixed] = report.getAllByRole('listitem').map((row) => within(row));
-      expect(title!.getByText(id(86))).toBeDefined();
       expect(title!.getByText(copy.details)).toBeDefined();
-      expect(title!.getAllByText(copy.documentId)).toHaveLength(2);
-      expect(title!.queryByText('Post ID')).toBeNull();
+      const rows = report.getAllByRole('listitem');
+      const titleDetails = await openResourceDetails(rows[0]!, 'Technical details');
+      expect(within(titleDetails).getByText(id(86))).toBeDefined();
+      expect(within(titleDetails).getAllByText(copy.documentId)).toHaveLength(2);
+      expect(within(titleDetails).queryByText('Post ID')).toBeNull();
+      await closeResourceDetails(titleDetails);
       expect(bytes!.getByText(copy.replaced)).toBeDefined();
-      expect(bytes!.getByText('b'.repeat(64))).toBeDefined();
+      const changedBytes = await openResourceDetails(rows[1]!, 'Technical details');
+      expect(within(changedBytes).getByText('b'.repeat(64))).toBeDefined();
+      await closeResourceDetails(changedBytes);
       expect(mixed!.getByText(copy.replaced)).toBeDefined();
-      expect(mixed!.getByText(copy.documentId)).toBeDefined();
-      expect(mixed!.getByText('Post ID')).toBeDefined();
-      expect(mixed!.getAllByText(id(71))).toHaveLength(2);
+      const mixedDetails = await openResourceDetails(rows[2]!, 'Technical details');
+      expect(within(mixedDetails).getByText(copy.documentId)).toBeDefined();
+      expect(within(mixedDetails).getByText('Post ID')).toBeDefined();
+      expect(within(mixedDetails).getAllByText(id(71))).toHaveLength(2);
+      await closeResourceDetails(mixedDetails);
       expect(f.calls).toHaveLength(0);
     });
   } finally {
@@ -922,7 +939,11 @@ test('original activation requires a separate command and current owner before a
     expect(f.calls.map(({ kind }) => kind)).toEqual(['start', 'advance', 'advance']);
     expect(f.visit.readerLink.snapshot()).toBeNull();
     await f.visit.activate();
-    expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(60) });
+    expect(f.visit.readerLink.snapshot()).toEqual({
+      catalogueId: id(1),
+      releaseRevisionId: id(60),
+      openingRevisionId: id(3),
+    });
     expect(f.operations.readOwn).toHaveBeenCalledWith(id(10), id(1), expect.any(AbortSignal), original.viewer);
     f.current({ ...original, viewer: { ...original.viewer, authnEpoch: 3 } });
     await f.visit.readPublication();

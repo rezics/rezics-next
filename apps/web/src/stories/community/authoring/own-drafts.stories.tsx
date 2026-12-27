@@ -354,7 +354,7 @@ export const FindAndResume: Story = {
     await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
     await userEvent.clear(restored);
     await userEvent.type(restored, 'translation say why');
-    await expect(view.getByText(m.rwdraftfind_no_match())).toBeVisible();
+    await expect(view.getByText(m.rwdraftfind_no_match({ total: 3 }))).toBeVisible();
     await expect(view.queryByText(m.own_drafts_empty())).not.toBeInTheDocument();
     await expect(view.queryByRole('listitem')).not.toBeInTheDocument();
     await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear() }));
@@ -375,10 +375,10 @@ export const EmptyTerminalReturn: Story = {
     const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'fox');
     await userEvent.click(await view.findByRole('button', { name: m.own_drafts_continue() }));
-    await expect(view.findByText(m.own_drafts_empty())).resolves.toBeVisible();
+    await expect(view.findByText(m.own_drafts_empty_page())).resolves.toBeVisible();
     await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
     await expect(view.findByRole('button', { name: m.own_drafts_previous() })).resolves.toBeVisible();
-    await expect(view.findByRole('button', { name: m.own_drafts_restart() })).resolves.toBeVisible();
+    await expect(view.findByRole('button', { name: m.own_drafts_first_page() })).resolves.toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous() }));
     await expect(await view.findByRole('searchbox', search)).toHaveValue('');
   },
@@ -400,8 +400,9 @@ export const SelectedUnavailable: Story = {
     await expect(view.queryByRole('article')).not.toBeInTheDocument();
     await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
-    await expect(await view.findByRole('searchbox', search)).toHaveValue('');
-    await expect(view.getAllByRole('listitem')).toHaveLength(2);
+    await expect(await view.findByRole('searchbox', search)).toHaveValue('fox');
+    await expect(view.getByText(m.rwdraftfind_no_match({ total: 2 }))).toBeVisible();
+    await expect(view.queryByRole('listitem')).toBeNull();
     await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
     await expect(view.getByRole('heading', { name: m.own_drafts_title() })).toHaveFocus();
     await expect(view.queryByText(m.own_drafts_unavailable())).not.toBeInTheDocument();
@@ -433,8 +434,11 @@ export const Selected: Story = { play: selectDraft };
 const inspectSubjectByKeyboard: NonNullable<Story['play']> = async (context) => {
   await selectDraft(context);
   const view = within(context.canvasElement);
+  const summary = view.getByText(m.own_drafts_edit_context());
+  summary.focus();
+  await userEvent.keyboard('{Enter}');
   const link = await view.findByRole('link', {
-    name: `${m.own_drafts_inspect_subject()}: ${subjectId}`,
+    name: (name) => name.includes(m.own_drafts_inspect_subject()),
   });
   await expect(link).toHaveAttribute('href', subjectHref({ id: subjectId, label: '' }, getLocale()).href);
   await expect(link).toHaveAttribute('target', '_blank');

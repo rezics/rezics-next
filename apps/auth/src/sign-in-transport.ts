@@ -7,6 +7,7 @@ import {
   signInResponseBytes,
   type SignInProfile,
   type SignInOptions,
+  type SignInPath,
   type SignInProof,
 } from '@rezics/auth-contract';
 import type { AuthPostResult } from './api';
@@ -27,12 +28,11 @@ const challengeBytes = JSON.stringify({ status: 'second_factor_required', challe
 
 /** One deadline owns dispatch and bounded acknowledgement. Never retries possibly applied authentication. */
 async function receive<T>(
-  path: string,
+  path: SignInPath,
   body: unknown,
   bytes: number,
   parse: (v: unknown) => T | null,
   primary?: SignInChallenge['primary'],
-  factorCompletion = false,
   isCurrent: () => boolean = () => true,
 ): Promise<AuthPostResult<T> | ChallengeResponse> {
   try {
@@ -95,17 +95,7 @@ async function receive<T>(
             challenge: { id: value.challenge_id, primary },
           };
       } else {
-        let code = parseSignInError(value, response.status);
-        if (
-          factorCompletion &&
-          response.status === 401 &&
-          value &&
-          typeof value === 'object' &&
-          Object.keys(value).length === 1 &&
-          'error' in value &&
-          value.error === 'invalid_authenticator_code'
-        )
-          code = value.error;
+        const code = parseSignInError(value, response.status, path);
         const header = response.headers.get('retry-after');
         if (code)
           return {
@@ -152,7 +142,6 @@ export function submitSignIn(
     signInProofBytes(fixed),
     (value) => parseSignInProof(value, fixed, primary),
     primary,
-    false,
     isCurrent,
   );
 }
@@ -169,7 +158,5 @@ export function submitSignInFactor(
     { challenge_id: challenge.id, method, code },
     signInProofBytes(fixed),
     (value) => parseSignInProof(value, fixed, [challenge.primary, 'otp', 'mfa']),
-    undefined,
-    true,
   );
 }

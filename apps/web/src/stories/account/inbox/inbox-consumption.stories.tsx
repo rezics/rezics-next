@@ -41,7 +41,7 @@ async function installedWatch({ canvasElement }: { canvasElement: HTMLElement })
   await userEvent.click(delivery);
   delivery.focus();
   await userEvent.tab();
-  await expect(watch.getByRole('link', { name: m.inbox_notice_detail_link() })).toHaveFocus();
+  await expect(watch.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus();
   await userEvent.tab();
   const preference = { name: `${m.inbox_notification_preferences()} · ${m.settings_notification_thread_watch()}` };
   const link = watch.getByRole('link', preference);

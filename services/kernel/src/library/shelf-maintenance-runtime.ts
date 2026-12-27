@@ -40,8 +40,7 @@ import {
   principalCommandIdentity,
   runCommand,
   withSingleCommandAttempt,
-  type LegacyCommandOptions,
-  type PrincipalCommandOptions,
+  type CommandOptions,
   type CommandResult,
   IdempotencyConflictError,
   type CommandTransaction,
@@ -539,14 +538,14 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
         : (work ??= createWorkClient(pool.options.connectionString ?? '', pool));
   const ports = createShelfMaintenanceDerivedPorts();
   function command<T>(
-    options: LegacyCommandOptions | PrincipalCommandOptions,
+    options: CommandOptions,
     body: (
       tx: CommandTransaction,
       context: { transactionId: string; time: import('../command/command.ts').AuthoritativeTime },
     ) => Promise<CommandResult<T>>,
     policy: 'rebuild' | 'purge' = 'rebuild',
   ) {
-    const dispatch = () => ('principal' in options ? runCommand(pool, options, body) : runCommand(pool, options, body));
+    const dispatch = () => runCommand(pool, options, body);
     // Erasure retains its own command retry policy and cost owner.
     if (policy === 'purge') return dispatch();
     const declaration = shelfMaintenanceCommandPlan(pool, options);
@@ -631,11 +630,12 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
     if (Number(match[1]) !== partitionOf(owner.route)) throw new TypeError('Foreign shelf purge envelope');
     const result = await command(
       {
+        maintenance: true,
+        principal: { kind: 'account', id: owner.accountId },
         partition: partitionOf(owner.route),
         deadline: workStepDeadline(),
         clock,
         receipt: {
-          actorAccountId: owner.accountId,
           kind: 'library.shelf-maintenance.purge',
           key: normalizeCommandKey({ kind: 'account', id: owner.accountId }, envelope.id),
           digest: digest(envelope),
@@ -719,11 +719,12 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
     try {
       const outcome = await command<ShelfMaintenanceReceipt>(
         {
+          maintenance: true,
+          principal: { kind: 'account', id: owner.accountId },
           partition: partitionOf(owner.route),
           deadline,
           clock,
           receipt: {
-            actorAccountId: owner.accountId,
             kind: 'library.shelf-maintenance.page',
             key: receiptKey,
             digest: digest([binding, fixedHeader, commitment]),
@@ -1103,7 +1104,7 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
       await enqueueShelfMaintenance(client!, binding, BigInt(row.attempt).toString());
       // Conditional acknowledgement cannot erase a concurrently advanced successor intent.
       await command(
-        { partition: partitionOf(owner.route), deadline: workStepDeadline(), clock },
+        { maintenance: true, partition: partitionOf(owner.route), deadline: workStepDeadline(), clock },
         async (tx) => {
           await ack().run(tx, {
             ...runArgs(owner, row.runId),

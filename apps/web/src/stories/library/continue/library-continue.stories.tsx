@@ -1,7 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { chapterReaderId, prepareReadingShelf } from '../../../kernel/fake/library-checkpoint-story';
+import type { SavedEditions } from '../../../narrata/saved-editions';
+import { narrataApiPrefix } from '../../../narrata/contract';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { bookSeries, bookSummary, orchardEditions, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import {
+  chapterReaderId,
+  prepareEditionChapters,
+  prepareReadingShelf,
+} from '../../../kernel/fake/library-checkpoint-story';
 import { releaseStoryChapter } from '../../../kernel/fake/hosted-book-release-story';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { PageStory, pageReady } from '../../page';
@@ -53,7 +62,8 @@ export const ResumeAfterTurn: Story = {
     steps[0]!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: nextChapter })).toBeVisible();
-    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_go() });
+    await expect(within(resume).getByText('Chapter 2')).toBeVisible();
     await expect(resume).toHaveAttribute('aria-description', expect.stringContaining('Chapter 2'));
     resume.focus();
     await userEvent.keyboard('{Enter}');
@@ -99,6 +109,101 @@ export const SavedUpdates: Story = {
   },
 };
 
+function prepareBranches() {
+  const release = prepareBookShowcase('branching-sequels');
+  const close = prepareEditionChapters();
+  const progress = prepareIndependentSession('measures');
+  const previous = globalThis.fetch;
+  const fixture = (async (input, init) => {
+    if (
+      typeof input === 'string' &&
+      input.startsWith(narrataApiPrefix + 'saves?') &&
+      init?.method === 'GET' &&
+      new Headers(init.headers).get('x-rezics-reader') === chapterReaderId
+    )
+      return Response.json({
+        before: null,
+        items: [],
+        usedBytes: 0,
+        maxBytes: 1048576,
+        usedRecords: 0,
+        maxRecords: 100,
+        writable: true,
+      } satisfies SavedEditions);
+    return previous(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fixture;
+  return () => {
+    if (globalThis.fetch === fixture) globalThis.fetch = previous;
+    progress();
+    close();
+    release();
+  };
+}
+
+export const BranchingSequels: Story = {
+  ...Reading,
+  name: 'Two sequels at the end of the digital edition',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library/continue"
+      prepareFixture={prepareBranches}
+    />
+  ),
+};
+
+export const ChooseSequelEdition: Story = {
+  ...BranchingSequels,
+  name: 'Interaction · decline one sequel and choose a translation of another',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement }) => {
+    const digital = { name: /Japanese digital edition/ };
+    const sequel = (volume: number) => {
+      const title = bookSummary(seriesVolumes[volume]!.id, getLocale()).label.value;
+      return { name: (name: string) => name.includes(m.library_hosted_sequel()) && name.includes(title) };
+    };
+    const open = async () => {
+      const updates = await canvas.findByRole('button', digital);
+      updates.focus();
+      await userEvent.keyboard('{Enter}');
+      return canvas.findByRole('link', sequel(1));
+    };
+    const saved = (await canvas.findByRole('link', digital)).getAttribute('href');
+    const orchard = await open();
+    await expect(orchard).toHaveAttribute('href', expect.stringContaining(seriesVolumes[1]!.id));
+    const other = canvas.getByRole('link', sequel(3));
+    await expect(other).toHaveAttribute('href', expect.stringContaining(seriesVolumes[3]!.id));
+    const series = canvas.getByRole('link', { name: (name) => name.includes(m.work_franchise_kind_book_series()) });
+    await expect(series).toHaveAttribute('href', expect.stringContaining(bookSeries.id));
+    await expect(series).toHaveAttribute('href', expect.stringMatching(/\/contents$/));
+    other.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('link', { name: /The Ferryman’s Almanac.*Hardcover/ }, { timeout: 15000 });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    // The list can be replaced by a fresh admission on Back. Require the focused save to survive paint.
+    await waitFor(async () => {
+      const returned = canvas.getByRole('link', digital);
+      await expect(returned).toHaveFocus();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await expect(returned).toHaveFocus();
+      await expect(returned).toHaveAttribute('href', saved!);
+    });
+    await expect(canvas.getByRole('button', digital)).toHaveAttribute('aria-expanded', 'false');
+    (await open()).focus();
+    await userEvent.keyboard('{Enter}');
+    const french = await canvas.findByRole('link', { name: /Le verger des navires de retour/ }, { timeout: 15000 });
+    await expect(french).toHaveAttribute('href', expect.stringContaining(orchardEditions[1]!.id));
+    french.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: /Le verger des navires de retour/ }),
+    ).toBeVisible();
+  },
+};
+
 export const Unavailable: Story = {
   parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
   render: () => <PageStory visitor="Signed In" path="/library/continue" />,
@@ -141,7 +246,7 @@ export const MatchingChapters: Story = {
 
 export const MissingWorkTitles: Story = {
   ...Reading,
-  name: 'Save times when work titles cannot be read',
+  name: 'Distinguish repeated chapter titles when work titles cannot be read',
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -151,6 +256,13 @@ export const MissingWorkTitles: Story = {
       prepareFixture={() => prepareReadingShelf(true)}
     />
   ),
+  play: async ({ canvas }) => {
+    const list = within(await canvas.findByRole('region', { name: m.library_hosted_title() }));
+    const chapters = await list.findAllByText('Chapter 2');
+    await expect(chapters).toHaveLength(3);
+    const updates = chapters.map((chapter) => within(chapter.closest('li')!).getByRole('button').textContent);
+    await expect(new Set(updates).size).toBe(chapters.length);
+  },
 };
 
 export const SavedChapterReturn: Story = {
@@ -228,10 +340,9 @@ export const ReviewReplacement: Story = {
     await review();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(save).toHaveFocus());
-    await expect(canvasElement.querySelector('[data-slot="checkpoint-resume"]')).toHaveAttribute(
-      'href',
-      expect.stringContaining(earlier.identity.revisionId),
-    );
+    const resume = canvas.getByRole('link', { name: m.book_reader_checkpoint_go() });
+    await expect(within(resume).getByText(m.book_reader_earlier_published_version())).toBeVisible();
+    await expect(resume).toHaveAttribute('href', expect.stringContaining(earlier.identity.revisionId));
     await review();
   },
 };

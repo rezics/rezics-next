@@ -86,9 +86,10 @@ async function cleanup(post: string, after = { at: '-infinity', id: post }) {
     await runCommand(
       db.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: author },
         partition: partitionOf(route),
         receipt: {
-          actorAccountId: author,
           kind: 'content.author-erasure.cleanup',
           key: `${post}:${after.at}:${after.id}`,
           digest: createHash('sha256').update(`${post}:${after.at}:${after.id}`).digest(),

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { BrowserObservationSnapshot } from '../../session/observation';
+import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import type { QuestionManagementVisit } from './types';
 
 type Cursor = string | null;

@@ -28,9 +28,8 @@ import {
   assertCurrentOperatorFact,
   assertUnchangedSeedReopen,
   writeWalkInventoryArtifacts,
-  receiveWalkInventoryArtifacts,
   sealInterruptedWalkInventory,
-  applyWalkInventoryToCapabilities,
+  renderImportWalk,
   capabilitiesResultCell,
   captureSeedStderr,
   currentAnimeCharacterIds,
@@ -47,8 +46,6 @@ import {
   walkChildFailure,
   walkFailureCause,
   walkInventorySummary,
-  walkRepairBrief,
-  walkRepairSkipReason,
   walkSeedChildEnv,
   type WalkInventory,
   type WalkRowResult,
@@ -328,7 +325,7 @@ test('the walk inventory reports passing over twelve and the slowest failing jou
   );
 });
 
-test('the walk inventory replaces each pending capabilities row and names the slowest failure', () => {
+test('the walk distinguishes slow failures from blocked rows without a measured duration', () => {
   const failing: WalkRowResult = {
     id: 'I06',
     path: 'Game/Release/counterpart',
@@ -346,8 +343,7 @@ test('the walk inventory replaces each pending capabilities row and names the sl
     evidence: { id: 'subject-1', type: 'schema:Thing' },
   };
   expect(capabilitiesResultCell(passing)).toContain('passing; 40ms; id subject-1');
-  const markdown = `| Path | Scope | Current dev result and evidence |\n| ---- | ----- | ------------------------------- |\n| I01  | Bangumi operator | Pending initial dev walk.       |\n| I06  | Game | Pending initial dev walk.       |\n\nBooks owner-grant composition uses the ordinary Global grant intent.\n`;
-  const updated = applyWalkInventoryToCapabilities(markdown, {
+  const updated = renderImportWalk({
     selection: parseWalkSelection([]),
     prerequisites: [],
     command:
@@ -362,26 +358,8 @@ test('the walk inventory replaces each pending capabilities row and names the sl
   });
   expect(updated).toContain('passing; 40ms; id subject-1, type schema:Thing');
   expect(updated).toContain('failing; 12000ms; seed published no Game identity');
-  expect(updated).toContain('### Observed walk');
+  expect(updated).toContain('| I01 | Bangumi operator | passing;');
   expect(updated).toContain('Slowest failing: I06 12000ms seed published no Game identity.');
-  expect(updated).toContain('Books owner-grant composition uses the ordinary Global grant intent.');
-  const adjacent = updated.replace('\n\nBooks owner-grant', '\nBooks owner-grant');
-  const rewritten = applyWalkInventoryToCapabilities(adjacent, {
-    selection: parseWalkSelection([]),
-    prerequisites: [],
-    command:
-      'bun services/auth/scripts/dev-stack.ts walk -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts',
-    revision: 'def',
-    startedAt: '2026-11-07T01:00:00Z',
-    endedAt: '2026-11-07T01:20:00Z',
-    passing: 1,
-    total: 2,
-    slowestFailing: { id: 'I06', path: failing.path, elapsedMs: 4_000, cause: failing.cause! },
-    rows: [passing, { ...failing, elapsedMs: 4_000 }],
-  });
-  expect(rewritten).toContain('Revision `def`.');
-  expect(rewritten).toContain('Slowest failing: I06 4000ms seed published no Game identity.');
-  expect(rewritten).toContain('Books owner-grant composition uses the ordinary Global grant intent.');
   const prerequisite: WalkRowResult = {
     ...failing,
     result: 'unreached',
@@ -405,32 +383,7 @@ test('the walk inventory replaces each pending capabilities row and names the sl
   expect(walkInventorySummary(blocked)).toBe(
     '1/2 passing; slowest failing none; 0 failing; 1 unreached; shared seed failed after 930227ms: seed published no Game identity',
   );
-  expect(applyWalkInventoryToCapabilities(markdown, blocked)).toContain('No measured row failure.');
-  expect(walkRepairSkipReason(failing)).toBeNull();
-  expect(
-    walkRepairBrief(
-      {
-        selection: parseWalkSelection([]),
-        prerequisites: [],
-        command: 'walk',
-        revision: 'abc',
-        startedAt: 't0',
-        endedAt: 't1',
-        passing: 1,
-        total: 2,
-        slowestFailing: { id: 'I06', path: failing.path, elapsedMs: 12_000, cause: failing.cause! },
-        rows: [passing, failing],
-      },
-      failing,
-    ),
-  ).toContain('Goal: imports');
-  expect(
-    walkRepairSkipReason({
-      ...failing,
-      id: 'I09',
-      cause: 'same-handle continuation lost the independent property',
-    }),
-  ).toContain('same-handle continuation');
+  expect(renderImportWalk(blocked)).toContain('No measured row failure.');
 });
 
 test('walk seed env uses native Auth transport and keeps the issuer for CSRF audience', async () => {
@@ -750,7 +703,7 @@ test('seed remaining request names the prepared classification create without bo
       source: 'rezics_reviewed_vocabulary',
       externalId: 'v1:reviewed-episode-type-1',
       nativeType: 'skos:Concept',
-      converter: 'reviewed-vocabulary@1',
+      converter: 'reviewed-vocabulary@2',
       journalState: 'prepared' as const,
       status: 503,
       type: 'https://rezics.com/problems/transaction_retry_exhausted',
@@ -879,24 +832,13 @@ test('current operator acceptance requires the exact adopted value and citation 
   ).toThrow('anonymous current');
 });
 
-test('walk outputs preserve source documents and sibling drafts and group a shared seed repair', async () => {
+test('walk output keeps partial and shared seed results local and preserves the acceptance guide', async () => {
   const repository = await mkdtemp(join(tmpdir(), 'imports-walk-output-'));
   try {
-    const document = join(repository, 'docs/goals/imports.capabilities.md');
-    await mkdir(join(repository, 'docs/goals'), { recursive: true });
-    await mkdir(join(repository, '.temp/continuation'), { recursive: true });
-    const original = [
-      ...FIRST_PUBLIC_IMPORT_ROWS.map(({ id, path }) => `| ${id} | ${path} | Prior result |`),
-      '',
-      '### Observed walk',
-      '',
-      'Prior whole-walk evidence.',
-      '',
-      'Books owner-grant composition uses ordinary grants.',
-    ].join('\n');
+    const document = join(repository, 'docs/areas/imports.capabilities.md');
+    await mkdir(join(repository, 'docs/areas'), { recursive: true });
+    const original = '# Current acceptance criteria';
     await writeFile(document, original);
-    const sibling = join(repository, '.temp/continuation/sibling.md');
-    await writeFile(sibling, 'another owner');
     const rows: WalkRowResult[] = FIRST_PUBLIC_IMPORT_ROWS.map(({ id, path }, index) => ({
       id,
       path,
@@ -929,23 +871,14 @@ test('walk outputs preserve source documents and sibling drafts and group a shar
     );
     await writeWalkInventoryArtifacts(inventory, repository);
     expect(await readFile(document, 'utf8')).toBe(original);
-    expect(await readFile(sibling, 'utf8')).toBe('another owner');
-    const draft = await readFile(join(repository, '.temp/imports-walk/continuation/imports-walk-seed.md'), 'utf8');
-    expect(draft).toContain('Affected rows: I05, I06, I07, I08, I09, I10, I11, I12');
-    expect(draft).toContain('Elapsed seed work: 41000ms');
-    expect(draft).toContain('Semantic cf23');
-    expect(draft).toContain('No catalogue current read or browser path was exercised');
-    expect(await readdir(join(repository, '.temp/imports-walk/continuation'))).toEqual(['imports-walk-seed.md']);
-    await writeFile(join(repository, '.temp/imports-walk/inventory.json'), JSON.stringify(inventory));
-    expect(await receiveWalkInventoryArtifacts(repository)).toEqual(inventory);
-    const received = await readFile(document, 'utf8');
-    expect(received).toContain('Revision `source-head`');
-    expect(received).toContain('Prior whole-walk evidence.');
-    expect(received).toContain('| I01 | Bangumi operator | Prior result |');
-    expect(received).toContain('Unselected: I01, I02, I03, I04.');
-    expect(received.match(/41000ms/g)).toHaveLength(1);
-    expect(await readFile(join(repository, '.temp/continuation/imports-walk-seed.md'), 'utf8')).toBe(draft);
-    expect(await readFile(sibling, 'utf8')).toBe('another owner');
+    const report = await readFile(join(repository, '.temp/imports-walk/imports.capabilities.md'), 'utf8');
+    expect(report).toContain('Revision `source-head`');
+    expect(report).toContain('Affected rows: I05, I06, I07, I08, I09, I10, I11, I12');
+    expect(report).toContain('| I01 | Bangumi operator | unselected |');
+    expect(report).toContain('Unselected: I01, I02, I03, I04.');
+    expect(report.match(/41000ms/g)).toHaveLength(1);
+    expect(report).not.toContain(original);
+    expect(await readdir(join(repository, '.temp'))).toEqual(['imports-walk']);
   } finally {
     await rm(repository, { recursive: true, force: true });
   }

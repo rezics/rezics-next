@@ -1,5 +1,5 @@
--- The native account row is locked before this statement. Stable legacy holds
--- require reconciliation; they cannot be silently converted to fresh authority.
+-- The native account row is locked. A hold on the stable reservation or an
+-- unresolved generation blocks acquisition. Neither supplies publication authority.
 WITH input AS NOT MATERIALIZED (
  SELECT :route::integer AS route, :account_id::uuid AS account_id, :realm_id::uuid AS realm_id,
  :reservation_id::uuid AS reservation_id, :generation_id::uuid AS generation_id,

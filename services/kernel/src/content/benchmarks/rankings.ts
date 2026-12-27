@@ -1,4 +1,4 @@
-import { cohortKey, type BenchmarkRanking } from '@rezics/document/benchmarks';
+import { cohortKey, type BenchmarkRanking } from '@rezics/document/benchmark-tasks';
 import type { Compact } from './model.ts';
 
 type Sample = { scores: number[]; cost: number[]; time: number[]; speed: number[] };

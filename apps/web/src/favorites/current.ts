@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../kernel/exposure';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import type { FavoriteCommand, FavoriteEntry, FavoriteRead } from './contract';
 import { readFavorites, writeFavorite } from './transport';
@@ -27,6 +27,13 @@ export function useFavoritesReader() {
 
 export const favoritesKey = ['content-favorites'] as const;
 export type FavoritesReader = NonNullable<ReturnType<typeof useFavoritesReader>>;
+
+// Match the command receipt to a fresh owner row. Never carry a source title or address across disclosure.
+const lastSave = new WeakMap<FavoritesReader['snapshot'], string>();
+
+export function lastSavedFavorite(reader: FavoritesReader) {
+  return lastSave.get(reader.snapshot);
+}
 
 export async function readCurrentFavorites(reader: FavoritesReader, data: FavoriteRead, signal: AbortSignal) {
   signal.throwIfAborted();
@@ -87,7 +94,7 @@ export function useFavoriteCommand(
 
   async function execute(
     command: FavoriteCommand,
-    onSuccess?: () => void,
+    onSuccess?: (savedId?: string) => void,
     moves?: FavoriteMoveBatch,
     expected?: FavoriteEntry,
   ) {
@@ -113,6 +120,7 @@ export function useFavoriteCommand(
     setFailed(false);
     if (moves) setBatch(moves);
     let confirmed = moves?.confirmed ?? 0;
+    let savedId: string | undefined;
     function refreshLinks() {
       void client.invalidateQueries({ queryKey: favoritesKey });
       if (command.kind === 'visibility' || command.kind === 'remove' || command.kind === 'save')
@@ -166,7 +174,12 @@ export function useFavoriteCommand(
           refreshLinks();
           return;
         }
-        if (!moves) break;
+        if (!moves) {
+          savedId = result.savedId;
+          if (command.kind === 'save' && savedId) lastSave.set(reader.snapshot, savedId);
+          if (command.kind === 'remove' && command.id === lastSave.get(reader.snapshot)) lastSave.delete(reader.snapshot);
+          break;
+        }
         confirmed++;
         const next = moves.ids[confirmed];
         if (next === undefined) break;
@@ -184,10 +197,10 @@ export function useFavoriteCommand(
     }
     if (moves) setBatch(null);
     refreshLinks();
-    onSuccess?.();
+    onSuccess?.(savedId);
   }
 
-  function run(command: FavoriteCommand, onSuccess?: () => void, expected?: FavoriteEntry) {
+  function run(command: FavoriteCommand, onSuccess?: (savedId?: string) => void, expected?: FavoriteEntry) {
     if (batch) return;
     return execute(command, onSuccess, undefined, expected);
   }

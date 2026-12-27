@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
-  copyFileSync,
   existsSync,
   linkSync,
   lutimesSync,
@@ -21,6 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { copyCheckDriver } from './test-support/check-driver.ts';
 import { dirname, join, resolve } from 'node:path';
 import { startPostgresContainer } from '../services/kernel/scripts/check.ts';
 import { currentCheckSourceManifest } from './check-run.ts';
@@ -253,26 +253,7 @@ function generatedHostRun(): string {
 
 test('a trusted driver without a Bun pin binds a candidate runtime through remote entry points', () => {
   const driver = mkdtempSync(join(root, 'no-pin-driver-'));
-  mkdirSync(join(driver, 'scripts/check-host'), { recursive: true });
-  mkdirSync(join(driver, 'scripts/datasets'), { recursive: true });
-  mkdirSync(join(driver, 'services'), { recursive: true });
-  copyFileSync(remoteCheck, join(driver, 'scripts/remote-check.ts'));
-  for (const file of [
-    'check-ssh.ts',
-    'check-host-pressure.ts',
-    'check-artifacts.ts',
-    'check-output-tree.ts',
-    'check-placement.ts',
-    'check-source.ts',
-    'check-custody.ts',
-    'check-lifecycle-child.ts',
-    'cross-media-dump-cache.ts',
-    'walk-memory.ts',
-    'datasets/fetch-dumps.ts',
-  ])
-    copyFileSync(join(repository, 'scripts', file), join(driver, 'scripts', file));
-  copyFileSync(join(repository, 'scripts/check-host/docker'), join(driver, 'scripts/check-host/docker'));
-  symlinkSync(join(repository, 'services/importer'), join(driver, 'services/importer'), 'dir');
+  copyCheckDriver(driver);
   writeFileSync(join(driver, 'package.json'), JSON.stringify({ name: 'driver', private: true }));
   const candidate = mkdtempSync(join(root, 'pinned-candidate-'));
   const pin = { version: '1.2.3', revision: 'a'.repeat(40), pin: 'bun@1.2.3' };
@@ -10153,108 +10134,6 @@ test.each([7, 124])(
     if (exit === 124) expect(fixture.events().find((event) => event.kind === 'lifetime-status')?.slotHeld).toBe(false);
   },
 );
-
-test('lifecycle control uses the selected host run and recovers idempotently after lost transport without admitting another run', async () => {
-  const { lifecycleControlScript, transportLifecycleControl } = await import('./remote-check.ts');
-  const { processIdentity } = await import('./check-custody.ts');
-  const directory = realpathSync(mkdtempSync(join(root, 'lifecycle-transport-')));
-  const oldPath = process.env.PATH;
-  try {
-    const run = randomUUID();
-    const gate = {
-      spec: {
-        version: 1 as const,
-        checkId: randomUUID(),
-        taskId: randomUUID(),
-        attempt: 1,
-        sourceCommit: 'a'.repeat(40),
-        sourceTree: 'b'.repeat(40),
-        nonce: 'c'.repeat(64),
-        exitCode: 7 as const,
-        lifetimeMs: 1_000,
-        runtime: { packageManager: 'bun@fixture', version: Bun.version, revision: Bun.revision },
-        childSha256: 'd'.repeat(64),
-      },
-      physicalRunId: randomUUID(),
-      host: 'real-hostname',
-      remoteRunId: run,
-      child: processIdentity()!,
-    };
-    const request = { version: 1 as const, operation: 'release' as const, gate };
-    const host = {
-      name: 'a',
-      performance: true,
-      address: 'root@selected.invalid',
-      identity: '/private/key',
-      memoryMaxGiB: 16,
-      cpuQuotaPercent: 800,
-      slots: 4,
-      processorsPerSlot: 2,
-    };
-    const trace = join(directory, 'trace');
-    const mode = join(directory, 'mode');
-    const ssh = join(directory, 'ssh');
-    writeFileSync(mode, 'lost');
-    writeFileSync(
-      ssh,
-      `#!${process.execPath}\nimport{appendFileSync,readFileSync}from'node:fs';
-      if(process.argv.includes('-O'))process.exit(0);
-      await Bun.stdin.text();
-      appendFileSync(${JSON.stringify(trace)},JSON.stringify(process.argv.slice(2))+'\\n');
-      if(readFileSync(${JSON.stringify(mode)},'utf8')==='lost')process.exit(255);
-      console.log(JSON.stringify({ack:'same-physical-release'}));\n`,
-      { mode: 0o700 },
-    );
-    const transport = async () => {
-      const child = Bun.spawn(
-        [
-          process.execPath,
-          '--eval',
-          `
-        const { transportLifecycleControl } = await import(${JSON.stringify(remoteCheck)});
-        console.log(await transportLifecycleControl(${JSON.stringify(host)}, ${JSON.stringify(run)}, ${JSON.stringify(request)}));
-      `,
-        ],
-        {
-          env: { ...process.env, PATH: `${directory}:${oldPath}`, XDG_RUNTIME_DIR: directory },
-          stdin: 'ignore',
-          stdout: 'pipe',
-          stderr: 'pipe',
-        },
-      );
-      const [code, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      if (code !== 0) throw new Error(stderr);
-      return stdout;
-    };
-    await expect(transport()).rejects.toThrow('control transport exited 255');
-    expect(readFileSync(trace, 'utf8').trim().split('\n')).toHaveLength(1);
-    writeFileSync(mode, 'available');
-    expect(JSON.parse(await transport())).toEqual({ ack: 'same-physical-release' });
-    const commands = readFileSync(trace, 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as string[]);
-    expect(commands).toHaveLength(2);
-    expect(commands[0]!.at(-1)).toBe(commands[1]!.at(-1));
-    expect(commands[0]!.at(-2)).toBe(host.address);
-    const script = await lifecycleControlScript(run, request);
-    expect(script).toContain(`/srv/rezics-check/runs/${run}/scripts/check-lifecycle-child.ts`);
-    expect(script).toContain('--control');
-    expect(script).not.toContain('--eval');
-    expect(script).not.toContain(directory);
-    await expect(lifecycleControlScript(randomUUID(), request)).rejects.toThrow('placement mismatch');
-    await expect(transportLifecycleControl({ ...host, performance: false }, run, request)).rejects.toThrow(
-      'unapproved',
-    );
-    expect(readFileSync(trace, 'utf8').trim().split('\n')).toHaveLength(2);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
 
 test.each(['complete', 'wrong-source', 'wrong-run', 'corrupt', 'missing', 'failed', 'consumer-failed'] as const)(
   'the real remote return pipeline receives the named 282-member profile with physical source custody: %s',

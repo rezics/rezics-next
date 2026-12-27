@@ -1,7 +1,8 @@
 # Zone runtime integration
 
 [Zones](../../../../docs/zones.md), [membership](../../../../docs/zone-membership.md) and
-[filtered lists](../../../../docs/filtered-lists.md) own behavior.
+[filtered lists](../../../../docs/filtered-lists.md) own behavior. The [native site journey](page-user-case-contract.md) describes
+which assertions need a published page, a direct Subject or an independently authorized Collection.
 
 Zone resource create, configure, publish, current-owner reads, mutation and platform hold/purge/takedown go through
 `resource-access-port.ts` and the constructed `resource-application.ts`. `composeZoneResource`, `createKernel` and
@@ -52,7 +53,7 @@ menu. Its UUID traversal cannot reorder the list. Retained pages bind to the key
 must obtain fresh observations. Larger catalogues continue through native streaming. A reservation that
 cannot cover the next operation yields readiness without a partial document.
 
-After final confirmation, the [configured Hero list](../../../../docs/zones.md#hero-statistics) can carry `zoneStatistic: { count, relation: 'exact' }`.
+After final confirmation, the [configured Hero list](../../../../docs/zones/reading.md#hero-statistics) can carry `zoneStatistic: { count, relation: 'exact' }`.
 Books count the whole authorized selection across the complete NAME population, even when only a preview
 is displayed. Editions require a saved disjunct covering the type, an exhausted rank and a current canonical
 summary for every original. Each response obtains fresh proof. Streaming unions, page lengths and retained
@@ -130,9 +131,9 @@ After the parent lock, Semantic issues cleanup admission through `admitZoneClean
 through `advanceZoneCleanupGrants`. Terminal grant drain binds the original committed `access.erasure` version and
 time and captured primary-owner evidence. The Zone CAS saves its separate grant cursor in the same transaction
 until both stores complete, independently of
-[History receiving](../history/README.md#zone-receipts-outbox-events-and-current-closure-boundary). The ordinary
+[History receiving](../history/docs/zones.md#zone-receipts-outbox-events-and-current-closure-boundary). The ordinary
 record authority remains unchanged. Zone cleanup follows the
-[adopted branch contract](../../../../docs/zones.md#deletion-restoration-withholding-and-durable-cleanup).
+[adopted branch contract](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 Native, growth and browser acceptance for six-surface walks, source publication, privacy repair, withholding,
 purge, account cleanup and default-world outcomes remain unproved; helper setup and type evidence do not establish
 them. Full Content order-scope and History durable-work composition remain open.

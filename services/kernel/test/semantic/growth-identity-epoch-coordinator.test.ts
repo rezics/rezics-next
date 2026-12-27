@@ -4,11 +4,11 @@ import type { Pool } from 'pg';
 import { routeOf } from '../../src/route/route.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { startWorker } from '../../src/worker.ts';
-import { identityEpochStore as store, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { readSearchConfig } from '../../src/search/work.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
@@ -97,7 +97,8 @@ async function publish(source: Input) {
   const job = await store().prepareAdmission(
     nativePool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization,
       deadline: context.deadline,
     },

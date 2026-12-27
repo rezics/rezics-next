@@ -8,15 +8,71 @@ its own [Catalogue](../knowledge/catalogue.md) entry, versions, creators and ter
 can bring them together. Asset tools are in development, with no confirmed first public
 release for the full asset workflow. The [Shop](../economy/shop.md) requires private test access.
 
+## Find a model or sprite sheet
+
+In **Browse by type**, choose **3D model** or **Sprite sheets**. Search covers creative
+assets and their versions. Each result must match using its own information. A version
+may be the only entry that lists a format or licence. Match the format as recorded.
+For example, **GLB (glTF) · model/gltf-binary** selects only `model/gltf-binary`.
+Entries recorded as `glTF` or `GLB` have their own choices.
+
+- Open **Model filters**. Under **Recorded triangles**, enter 35000 in **At most**
+  and choose **glTF**. **Change search text** lets you add `lantern` to the same search.
+  If the version uses a different name, try removing the text. The record may omit
+  how it counts repeated meshes. For a scene budget, [inspect your local file](#inspect-a-local-file).
+- In **Sprite sheet filters**, leave **Match a specific grid** off to see different
+  layouts. For square 32 px tiles packed in four columns and two rows without gaps or
+  margins, turn it on and enter 32, 4 and 2. Check the 128 × 64 px sheet size before
+  applying. Removing the grid filter also brings back other layouts such as 8 × 4.
+
+In public Global results, choose **Inspect specs** on a model or sheet. A model with
+30,048 recorded triangles is 4,952 below a 35,000 limit. A newer reading may fall outside
+your filters. A count with stated bounds shows those bounds without a calculated difference.
+
+Remove the limit to see a version with 46,080 triangles. When both models are visible,
+inspect one, choose **Keep for comparison**, then **Inspect specs** on the other.
+Each reading links to its own record and shows the revision you inspected.
+Closing the panel or changing the search clears the comparison.
+
+A sprite sheet with a 4 × 2 grid has eight cells.
+If evenly packed without gaps or margins, a 128 × 64 px sheet gives 32 × 32 px cells
+and a 192 × 96 px sheet gives 48 × 48 px cells. Animation frame counts are separate.
+
+Choose **Open record** for sources. For commercial use, check the cited terms on that version
+and the file you plan to use. **Declared licence** only filters by the recorded name.
+Back returns to your search.
+
 ## Inspect a version
 
-Open the asset's overview and follow the link to a version. **Compare versions** shows
-differences in reported formats, technical details and terms. Check the source and licence
-for the version you need. Permission to display a preview can cover only that preview.
+Open an artwork from the game gallery. **Versions of this illustration** looks up
+the artwork itself. For a model shown in the artwork or included in a kit, follow the
+component link first. Check the model's version, format and licence under its title.
 
-Where available, open a preview tool from **Discover** or the overview. Try the example
-or select a file on your device. Choose **Compare** to keep the first pane while opening
-a second one.
+Choose **Versions of this model** to look for published versions. When two are
+visible, compare their reported formats, specifications and terms. Follow a version
+to see its sources. Use the return link to retrace your steps to the artwork.
+
+Where the item lists files or terms, **Files and reuse** takes you to that item's
+evidence. A linked file record and a gallery preview can each have their own licence.
+An unreported licence leaves permission to reuse the file unknown.
+
+## Inspect a local file
+
+Choose **Preview local file** on a supported item, then **Open local file** to select
+a file on your device. **Use sample** opens a built-in example. The tools in **Discover**
+start with that example.
+
+In the image or model tool, choose **Compare with a local image or 3D model**. For example,
+pause a model's animation in A and open a screenshot in B to compare silhouettes.
+You can also start with the image, compare two images or open two models. Each file
+can be up to 32 MiB. Models need all their resources embedded. The image stays
+separate from the model's textures. For audio or particles, **Add a second local file**
+opens another file of the same kind.
+
+On a phone, choose **Go to B** or **Go to A** to move between files. Cancelling the
+picker keeps the current file. If B cannot read a file, choose another one there or
+select **Close pane B**. Your first file and view stay in place. Closing the preview
+returns you to the item and releases both files.
 
 | Tool | What to check |
 | --- | --- |
@@ -25,12 +81,41 @@ a second one.
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
 
-Files and preview adjustments stay in the browser. A local preview leaves the public
-catalogue entry unchanged.
+For a texture, choose **3 × 3 tiles** and **Inspect joins**. Four corners meet at 1:1.
+Use the arrow keys to cross the join. On a 512 px wide texture, moving left from
+column 0 takes you to column 511. Zoom in or choose **Alpha** to examine the edge.
+The swatch and RGBA values follow the decoded pixel in the local image.
+
+For a sprite sheet, compare **Record** with **Local file** in A. Check the grid lines
+for gaps or margins, even if the dimensions agree. A 128 × 64 px file under a 192 × 96 px
+record gives 32 px cells on a tightly packed 4 × 2 grid. The record suggests 48 px.
+
+**Cells to loop** starts at all eight. With an evenly divided sheet that fits the reported
+size and grid, a six-frame record offers **Use first 6**. Play starts at the top left
+after you set the length and moves right across each row.
+You can enter any length from one to the number of cells. Changing the grid resets the
+loop to all cells. Select cell 7 or 8 with the slider to inspect it or **Save RGBA cell**.
+
+From a model version, open your own GLB or glTF in A and scroll below the controls.
+When the version label and a single exact count are available, **Recorded triangles**
+shows both. **Local scene triangles** gives the count for the file you chose.
+Compare the local count with your room budget. The search limit stays in Search.
+Samples, pane B and the standalone tools show only their own measurements.
+
+When REZICS imports a glTF or GLB into a catalogue draft, it counts triangles once
+per mesh definition. The local viewer counts vertices and triangles for every placement
+in the default scene. For example, a single 30,048-triangle mesh placed twice gives
+60,096 local scene triangles. The recorded figure can fit a 35,000 limit while that
+scene exceeds it. The record may use a different counting method. Neither figure
+predicts rendering cost on your device.
+
+The tools work in your browser without fetching publisher files or uploading yours.
+Measurements describe the open file or sample. Even identical counts cannot establish
+that a file belongs to a published version. Previewing leaves the catalogue unchanged.
 
 ## Keep track of what you use
 
 Add a wish or record a copy in [Library](../personal/library.md). A private team workspace,
 where enabled, can also keep restricted releases and seat assignments for an
-[organization](../platform/organizations.md). To check what a pack needs and record the
-exact files a project used, see [Package distribution](distribution.md).
+[organization](../platform/organizations.md). For a pack, open **Dependency plan** on its
+Overview to [check requirements and compare a saved project](distribution.md).

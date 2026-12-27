@@ -12,9 +12,10 @@ They store no new events, audience measurements, draft activity, progress or vis
 
 Open **Replies to my writing** on the Studio overview, in its menu or from publication insights.
 Choose Discussions or Reviews. Newest and oldest order the whole author index by creation time.
-Changing order or kind starts over. **Recent activity first** sorts the loaded page by the latest
-known public activity, including openings. Keep the existing order for ties and put unknown times last.
-This lets an author see activity on older writing without changing the page boundaries.
+Changing order or kind starts over. **Sort this page by activity** puts the latest known public
+activity first within each page. Explain this beside the toggle even while it is off. The opening
+post counts as activity without adding a reply. Pages still follow creation order.
+Keep the existing order for ties and put unknown times last.
 
 The header finds titles on this page. Date published narrows the openings to today so far in UTC, the
 most recent 7 or 28 complete UTC days, the preceding equal period or undated posts. Never infer publication
@@ -80,9 +81,11 @@ observation. No history is inferred by differencing counts. The two native Realm
   queue count and the first eligible report's time and age. An empty sparse page never identifies an oldest
   case. Workbench links retain Realm, place, status and order. Each destination checks access again. Return to
   Manage Realm → Moderation or View Realm.
-- **Studio** enters at `/insights/studio`. The [owner inventory](../studio/README.md#hosted-author-inventory)
+- **Studio** enters at `/insights/studio`. The [owner inventory](../studio/works.md#hosted-author-inventory)
   supplies a Book picker with independent native home coverage, viewer, epoch and opaque continuation.
-  `catalogueId` selects one exact owner observation and [author history](../../../../services/kernel/src/content/hosted-chapters.md#author-history).
+  Identify an untitled Book or distinguish identical titles by creation time. Where that still leaves a tie,
+  add a short reference. The outline includes a copyable reference to the exact version.
+  `catalogueId` selects one exact owner observation and [author history](../../../../services/kernel/src/content/hosted-authoring.md#author-history).
   Only publication revisions count. The four newest changes in the 56-day span each get one first-slot
   outline read pinned to the exact catalogue, publication and source revision. A nonempty outline confirms a
   release. Only an empty terminal initial page confirms withdrawal. Other changes count toward publication

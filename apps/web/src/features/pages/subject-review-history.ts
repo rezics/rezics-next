@@ -87,6 +87,14 @@ export function restoreBookReviewReturn(
 
 const sortTrigger = '[data-slot="sort-selector"]';
 
+export function focusFirstReview(section: HTMLElement) {
+  const first = section.querySelector<HTMLAnchorElement>(reviewLink);
+  if (!first) return;
+  first.focus({ preventScroll: true });
+  first.scrollIntoView({ block: 'center', behavior: 'instant' });
+  if (first.ownerDocument.activeElement === first) followReplacedControl(first, section.id, reviewLink);
+}
+
 export function focusReviewOrder(region: string) {
   const trigger = document.getElementById(region)?.querySelector<HTMLElement>(sortTrigger);
   if (!trigger || document.activeElement !== document.body) return;

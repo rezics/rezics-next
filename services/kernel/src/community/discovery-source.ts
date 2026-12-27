@@ -221,7 +221,7 @@ export async function commitDiscoveryFence(
   const source = await readDiscoveryOperation(pool, ref);
   if (!source) throw new Error('Discovery preparation unavailable');
   const route = routeOf(source.realm_id)!;
-  const result = await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
+  const result = await runCommand(pool, { maintenance: true, partition: partitionOf(route), deadline }, async (tx) => {
     if (!(await epoch.run(tx, { route, realm_id: source.realm_id }))) throw new Error('Discovery Realm unavailable');
     const installed = (
       await fence.run(tx, {
@@ -254,7 +254,7 @@ export async function projectDiscoveryOutcome(
 ): Promise<void> {
   const { operation: source, current, source: contribution } = await readDiscoveryOutcome(pool, ref);
   const route = routeOf(source.realm_id)!;
-  await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route), deadline }, async (tx) => {
     if (!(await epoch.run(tx, { route, realm_id: source.realm_id }))) throw new Error('Discovery Realm unavailable');
     let changed = false;
     if (source.phase === 'applied') {
@@ -314,7 +314,7 @@ export async function projectDiscoveryStart(pool: Pool, delta: DiscoveryDelta, d
   if (!prepared) throw new Error('Discovery source delta unavailable');
   const source = prepared.source;
   const route = routeOf(source.realmId)!;
-  await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(route), deadline }, async (tx) => {
     if (!(await epoch.run(tx, { route, realm_id: source.realmId }))) throw new Error('Discovery Realm unavailable');
     const changed = await project.run(tx, {
       route,

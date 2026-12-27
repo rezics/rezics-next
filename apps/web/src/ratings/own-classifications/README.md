@@ -60,18 +60,24 @@ body, precondition and idempotency key until explicit retry or visit retirement.
 The shared command-intent owner supplies command keys. Explicit retry replays the same frozen intent; separate
 current readback cannot acknowledge that intent, including an absent or opposite current ballot. Malformed readback
 stays unavailable. Acknowledged, stale or denied commands require fresh exact page inspection before another edit.
-With a draft open, save or cancel it before withdrawing the saved assessment. Confirmation replaces the
-editable choices until cancelled. After dispatch, distinguish the loaded assessment from a later check and
-retire the form on response. A new check or retry clears the previous check. Unknown commands keep new edits locked. Changing the selected record or private visit destroys drafts and intent.
+Use the [shared ballot controls](../classification-ballot.tsx) for edits, discard and withdrawal confirmation.
+After dispatch, show the immutable request separately from the loaded assessment and any later check.
+A new check or retry clears the previous check. Unknown commands keep new edits locked. Changing the
+selected record or private visit destroys drafts and intent. Retain only the resolved outcome per exact
+pair until the page changes, so reopening an old snapshot still requires a fresh read before editing.
 
 Decision: inspection and its one existing editor follow the exact supplied occurrence in normal list flow; opening
-keeps focus and viewport on Inspect. The row heading pairs supplied Subject and Concept names with their
-neutral-slug links. Own assessment and inspection controls stay with that pair. Original keys and association
-metadata sit in a technical disclosure whose state never remounts the editor. Keep pending and unknown
-counting status in the row. Put current confirmation and published generation with the original references,
-leaving published counts and their observation time together. Withheld rows retain only
-supplied own-state and actual action advice. Sign-in preserves the validated address. A stale frontier can
-restart with the same pair, while invalid selection can return to the unfiltered list.
+keeps focus and viewport on the same button, which changes from Review assessment to Close assessment.
+The row heading pairs supplied Subject and Concept names with their
+neutral-slug links. For matching disclosed names, a short copyable association reference distinguishes
+the ballots. Own assessment and inspection controls stay with that pair. Assessment references opens the original
+Subject and Concept, the exact association and individually labelled evidence. Each reference copies its full
+value, even after a summary has moved. Opening the disclosure keeps the editor mounted. Keep pending and unknown
+counting status in the row. Describe a previous assessment and its counting status in the past tense.
+This includes the status shown in the original references. A later check describes only its own result.
+Keep published counts with their observation time and show the generation in the original references.
+Withheld rows retain only supplied own-state and actual action advice. Sign-in preserves the validated address.
+A stale frontier can restart with the same pair, while invalid selection can return to the unfiltered list.
 
 Close, unhandled Escape and switching use the current editor's existing selection departure decision, including
 its selection movement argument so approved local dismissal does not retire the private visit. Stay retains the

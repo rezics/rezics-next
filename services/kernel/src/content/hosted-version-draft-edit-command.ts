@@ -32,7 +32,7 @@ import { snapshot } from './reads.ts';
 export type HostedVersionDraftMoveCommandDependencies = HostedDependencies &
   ContentCommandDependencies &
   Readonly<{
-    /** Implemented by the native version adapter; the legacy placement store is not a move backend. */
+    /** The native version adapter commits a move against the exact draft snapshot. */
     versionAdapter: HostedVersionDraftMoveNativeAdapter<CommandTransaction>;
   }>;
 

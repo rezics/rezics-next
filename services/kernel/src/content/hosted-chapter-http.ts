@@ -1,4 +1,5 @@
 import { t } from 'elysia';
+import { choiceLimits } from '@rezics/narrata';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { memoizedValue } from '../memoized.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
@@ -12,13 +13,56 @@ import {
   ContentForbiddenError,
   RevisionPreconditionError,
 } from './commands.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 import {
   InvalidHostedStructureError,
   InvalidHostedCursorError,
   HostedOwnerInventoryUnavailableError,
 } from './hosted-chapters-model.ts';
-import { HostedIdSchema } from './hosted-chapters-schemas.ts';
+import { HostedIdSchema, HostedLanguageKeySchema } from './hosted-chapters-schemas.ts';
+import { InvalidGamebookError } from './hosted-gamebook.ts';
+
+export function gamebookFailure() {
+  return memoizedValue(gamebookFailure, () =>
+    problemSchema('invalid_request', {
+      gamebook: t.Optional(
+        t.Object(
+          {
+            reason: t.Union([
+              t.Literal('missing_entry'),
+              t.Literal('empty_entry'),
+              t.Literal('invalid_choice'),
+              t.Literal('missing_destination'),
+              t.Literal('translation_mismatch'),
+            ]),
+            occurrenceId: HostedIdSchema,
+            destinationId: t.Optional(HostedIdSchema),
+            markerId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
+            choicePointId: t.Optional(t.String({ pattern: '^choice-point:[0-9a-f]{32}$' })),
+            optionId: t.Optional(t.String({ pattern: '^option:[0-9a-f]{32}$' })),
+            variantId: t.Optional(t.String({ pattern: '^variant:[0-9a-f]{32}$' })),
+            alternativeId: t.Optional(t.String({ pattern: '^alternative:[0-9a-f]{32}$' })),
+            ruleGroup: t.Optional(
+              t.Union([t.Literal('visibleIf'), t.Literal('enabledIf'), t.Literal('effects'), t.Literal('when')]),
+            ),
+            ruleRow: t.Optional(t.Integer({ minimum: 0, maximum: choiceLimits.rules - 1 })),
+            rulePart: t.Optional(t.Union([t.Literal('key'), t.Literal('op'), t.Literal('value')])),
+            language: t.Optional(HostedLanguageKeySchema),
+          },
+          { additionalProperties: false },
+        ),
+      ),
+    }),
+  );
+}
+
+export function rethrowInvalidGamebook(error: unknown) {
+  if (error instanceof InvalidGamebookError)
+    throw new ProblemError('invalid_request', {
+      effectStatus: 'not_applied',
+      extensions: { gamebook: error.problem },
+    });
+}
 
 export function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, { additionalProperties: false }));
@@ -47,7 +91,6 @@ export function failures() {
     412: problemSchema('precondition_failed'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
       'overloaded',
@@ -55,7 +98,6 @@ export function failures() {
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -101,6 +143,7 @@ export async function operation<T>(run: () => Promise<T>): Promise<T> {
       throw new ProblemError('forbidden');
     if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
     if (error instanceof InvalidHostedCursorError) throw new ProblemError('invalid_cursor');
+    rethrowInvalidGamebook(error);
     if (error instanceof InvalidHostedStructureError) throw new ProblemError('invalid_request');
     if (error instanceof HostedOwnerInventoryUnavailableError)
       throw new ProblemError('dependency_unavailable', { detail: error.message });

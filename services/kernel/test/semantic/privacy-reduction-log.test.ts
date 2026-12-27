@@ -141,7 +141,7 @@ test(name, async () => {
     expect(entries.some((entry) => entry.cause === 'sourceTuple')).toBe(true);
     expect(entries).toHaveLength(3);
     const stable = await head(source, partition);
-    await runCommand(f.db.pool, { partition }, async () => noEffect({ unchanged: true }));
+    await runCommand(f.db.pool, { maintenance: true, partition }, async () => noEffect({ unchanged: true }));
     expect(await head(source, partition)).toEqual(stable);
     const sameHome: string[] = [];
     while (sameHome.length < 2) {

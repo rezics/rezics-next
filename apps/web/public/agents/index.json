@@ -9,9 +9,15 @@
       "href": "/agents/skills/rezics-api/SKILL.md"
     },
     {
+      "topic": "publishing",
+      "name": "rezics-publishing",
+      "description": "Review a host-selected publishing grant and publish approved public discussions for its author.",
+      "href": "/agents/skills/rezics-publishing/SKILL.md"
+    },
+    {
       "topic": "feeds",
       "name": "rezics-feeds",
-      "description": "Curate Home or Following with your own model using a read-only page of previews and native destinations.",
+      "description": "Curate Home or Following, preview ranking rules and edit private feeds, tabs and sidebar groups.",
       "href": "/agents/skills/rezics-feeds/SKILL.md"
     },
     {

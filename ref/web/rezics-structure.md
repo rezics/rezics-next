@@ -25,7 +25,7 @@ placement, discovery, authority and return. Check each walk before changing the 
 Use one [shell navigation host](../../apps/web/src/shell/README.md#current-workspace-navigation). In a dedicated
 workspace the local rail replaces the browsing list. Keep a short way out and a consistent
 account control. Avoid two competing sidebars. Preserve the current shell in reading mode. Use the
-[shared rows, menus, forms and disclosures](../../packages/ui/README.md#navigation-selection-and-working-context).
+[shared rows, menus, forms and disclosures](../../packages/ui/docs/overlays.md#navigation-selection-and-working-context).
 The route owns unsaved state above the responsive navigation. Only the selected section starts its detailed read.
 
 ### Accounts and identity
@@ -66,7 +66,7 @@ inventory that includes non-member operators. Until then enter from each eligibl
 
 ### Two uses of Questions
 
-A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/subject-pages.md#subject-discussion-and-questions).
+A reader who wants to ask about a chapter starts beside the [Discussion preview](../../docs/catalogue/community.md#subject-discussion-and-questions).
 The link opens the questions in that Subject's feed. The reader can still share the filtered address.
 A Realm manager who sets a scoring criterion uses Publishing and opens `/realms/$id/questions`. Returning
 to the editor after a refusal must preserve the proposed wording for the same authorized manager.
@@ -75,9 +75,9 @@ Test the [reader feed](../../apps/web/tests/subject-community.test.ts) and the
 
 ### Studio
 
-Authors enter the creator center in [Studio](../../apps/web/src/studio/README.md#writing-workbench).
+Authors enter the creator center in [Studio](../../apps/web/src/studio/workbench.md#writing-workbench).
 Group Overview, Works, Drafts, Publication history, Insights and Replies to my writing. Separate device-only work from
-account drafts. Link `/drafts` and the [Book inventory](../../apps/web/src/studio/README.md#hosted-author-inventory)
+account drafts. Link `/drafts` and the [Book inventory](../../apps/web/src/studio/works.md#hosted-author-inventory)
 without implying a partial list covers all homes. Offer creation on a confirmed empty list and a local retry on
 failure. A work opens its own outline, editor, revision comparison and preview. After an explicit release, open
 the exact published chapter as a reader. Return to the author's selected draft. A public profile is a separate
@@ -89,7 +89,7 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 Readers can look up an entry by name, inspect the public selection and open the corresponding discussion.
 Contributors can check the history against current proposals, inspect a cited field and compare Global with
 the selection in a particular Context. From the encyclopedia an author can also review
-[withdrawn proposals](../../docs/catalogue-editing.md#prepare-and-recover-an-authored-contribution)
+[withdrawn proposals](../../docs/catalogue/text.md#prepare-and-recover-an-authored-contribution)
 and check the restore deadline for each one. The import queue is scoped to a source and a Context. Don't use its
 counts as an estimate of pending contributions across the encyclopedia.
 
@@ -105,7 +105,7 @@ counts as an estimate of pending contributions across the encyclopedia.
    The [directory](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
    covers Characters, Works and Concepts. Keep Latest usable when the selected category is empty or unavailable.
    Leave the discussion list available in Realms that have yet to choose an encyclopedia Context.
-3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
+3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
    A previous page is available only on a path the reader followed. Turning back one list preserves the other.
@@ -121,7 +121,7 @@ posting rates need new definitions and reads. Avoid converting categories into p
 
 Start with current state. Show a disclosed member total, publication status or reaction summary where available.
 Unknown, partial, delayed and withheld values have different meanings. Use zero only for a confirmed zero.
-Keep [private follower counts](../../docs/private-follow-counts.md) separate from membership and readership.
+Keep [private follower counts](../../docs/library/private-follow-counts.md) separate from membership and readership.
 
 | Question | Available evidence and next action |
 | --- | --- |

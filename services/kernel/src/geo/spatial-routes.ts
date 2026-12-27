@@ -1,7 +1,6 @@
 import { t } from 'elysia';
-import type { createApp } from '../http/app.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import type { Actor } from '../request/access.ts';
 import type { SpatialAnnotations } from './spatial-application.ts';
@@ -36,7 +35,6 @@ function failures() {
     410: problemSchema('command_result_erased'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
     503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
   };
 }

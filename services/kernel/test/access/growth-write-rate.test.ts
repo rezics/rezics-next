@@ -3,7 +3,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createWriteRateStage } from '../../src/access/write-rate-stage.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { checkGrowth, measure, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 
 const db = await openGrowthDatabase();

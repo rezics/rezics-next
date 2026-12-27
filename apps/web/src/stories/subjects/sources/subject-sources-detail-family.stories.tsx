@@ -327,7 +327,7 @@ export const IndependentReaders: Story = {
     await userEvent.clear(search);
     await userEvent.type(search, 'المؤلف');
     const match = index.getByRole('link', { name: arabic });
-    expect(match).toHaveAccessibleDescription(m.wikievidence_partial());
+    expect(match).toHaveAccessibleDescription(m.sources_coverage_cited({ cited: '1', total: '6' }));
     await userEvent.tab();
     expect(match).toHaveFocus();
     await userEvent.keyboard('{Enter}');

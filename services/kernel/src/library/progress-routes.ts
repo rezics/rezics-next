@@ -1,3 +1,5 @@
+import { journalRevision, journalWrite, nullableJournalDate } from './progress-journal-schema.ts';
+import { episodeProgressSchema } from './episode-progress-schema.ts';
 import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
@@ -7,17 +9,15 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { bindOperation } from '../http/operation-adapter.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { languageRanges } from '../semantic/language.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { ProgressIntent, ProgressPresentation, ProgressScalarMeasure, ProgressSession } from './progress-model.ts';
 import { MAX_PROGRESS_MEASURES } from './progress.ts';
@@ -88,20 +88,9 @@ type Dependencies = {
 };
 
 const closed = { additionalProperties: false } as const;
-const hostedProgressSource = hostedChapterAddressSchema({});
 const id = t.String({ format: 'uuid' });
 const nullableString = t.Union([t.String(), t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
-const journalRevision = t.Integer({ minimum: 0, maximum: 2_147_483_646 });
-const journalDate = t.Object(
-  {
-    year: t.Integer({ minimum: 1, maximum: 9_999 }),
-    month: t.Optional(t.Integer({ minimum: 1, maximum: 12 })),
-    day: t.Optional(t.Integer({ minimum: 1, maximum: 31 })),
-  },
-  closed,
-);
-const nullableJournalDate = t.Union([journalDate, t.Null()]);
 const assessmentUnits = t.Integer({ minimum: 0, maximum: 20 });
 const journalAssessment = t.Object(
   { meaningRevision: t.Literal(1), units: t.Union([assessmentUnits, t.Null()]) },
@@ -176,10 +165,7 @@ function sessionJournalSchema() {
 function sessionJournalResponse() {
   return memoizedValue(sessionJournalResponse, () => t.Object({ journal: sessionJournalSchema() }, closed));
 }
-const sessionJournalWriteResponse = t.Object(
-  { journal: t.Object({ sessionId: id, revision: journalRevision, changed: t.Boolean() }, closed) },
-  closed,
-);
+const sessionJournalWriteResponse = t.Object({ journal: journalWrite }, closed);
 function sessionJournalPatchBody() {
   return memoizedValue(sessionJournalPatchBody, () =>
     t.Object(
@@ -418,7 +404,8 @@ async function mapped<T>(run: () => Promise<T>, denied: 'forbidden' | 'not_found
 }
 
 /** HTTP transport for private progress sessions and their public published snapshots. */
-export function progressRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const hostedProgressSource = hostedChapterAddressSchema({});
   const { operations, ...runtimeDependencies } = dependencies;
   const config = () => ({ ...runtimeDependencies, access: runtimeDependencies.access() });
   const { pool, tokens, clock } = runtimeDependencies;
@@ -467,15 +454,6 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
   );
   const recordPath = '/v1/progressSessions/:sessionId/$record';
 
-  const episodeRow = t.Object(
-    {
-      episodeSubjectId: t.Union([id, t.Null()]),
-      completed: t.Union([t.Boolean(), t.Null()]),
-      membership: t.Union([t.Literal('member'), t.Literal('detached'), t.Literal('unavailable')]),
-      ordinal: nullableString,
-    },
-    closed,
-  );
   return app
     .get(
       '/v1/libraryReportedYearSummary',
@@ -571,7 +549,7 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
           closed,
         ),
         response: {
-          200: t.Object({ revision, episodes: t.Array(episodeRow), next: nullableString }, closed),
+          200: episodeProgressSchema,
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),
@@ -959,6 +937,7 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
           404: notFound(),
           409: problemSchema('conflict'),
           413: problemSchema('content_too_large'),
+          422: idempotencyConflict(),
           503: unavailable(),
         },
         detail: {

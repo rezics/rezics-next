@@ -6,7 +6,12 @@ import { createKernelClient } from '@rezics/client';
 import { discoveryExample, factualDiscoveryExample } from '../src/kernel/fake/search-discovery';
 import { discoveryRequest } from '../src/search/search-request';
 import { discoverySearchHref, searchLoaderDeps, searchParams, searchFormFields } from '../src/search/search-params';
-import { parseDiscoveryPage, parseLegacySearchPage, readDiscovery, readDiscoveryKinds } from '../src/search/discovery';
+import {
+  parseDiscoveryPage,
+  parseCatalogueSearchPage,
+  readDiscovery,
+  readDiscoveryKinds,
+} from '../src/search/discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { DiscoveryKinds } from '../src/search/discovery-kinds';
 import { refinementHref } from '../src/search/refinement/model';
@@ -75,9 +80,9 @@ test('unknown factual cards retain native descriptions, aliases, direct facts an
   expect(html).toContain(`/en/subjects/${discoveryExample.hits[0]!.key.id}/mira`);
   expect(html).toContain('Mira Reading Room');
   expect(html).not.toContain('operatorId');
-  expect(parseLegacySearchPage(discoveryExample)).toBeUndefined();
+  expect(parseCatalogueSearchPage(discoveryExample)).toBeUndefined();
   expect(parseDiscoveryPage({ subjects: [], next: null, as_of: page!.as_of })).toBeUndefined();
-  expect(parseLegacySearchPage({ subjects: [], next: null, as_of: page!.as_of })?.subjects).toEqual([]);
+  expect(parseCatalogueSearchPage({ subjects: [], next: null, as_of: page!.as_of })?.subjects).toEqual([]);
 });
 
 test('the Subject catalogue directory keeps native labels, count evidence and the opaque continuation', () => {
@@ -94,7 +99,7 @@ test('the Subject catalogue directory keeps native labels, count evidence and th
     as_of: discoveryExample.as_of,
     kinds: { values: [book, edition], next: 'opaque+/=' },
   };
-  const result = parseLegacySearchPage(body);
+  const result = parseCatalogueSearchPage(body);
   expect(result?.subjects[0]?.id).toBe('book');
   expect(result?.kinds).toEqual({
     values: [
@@ -108,7 +113,7 @@ test('the Subject catalogue directory keeps native labels, count evidence and th
     ],
     next: 'opaque+/=',
   });
-  expect(parseLegacySearchPage({ ...body, kinds: { ...body.kinds, values: [book, book] } })).toBeUndefined();
+  expect(parseCatalogueSearchPage({ ...body, kinds: { ...body.kinds, values: [book, book] } })).toBeUndefined();
 });
 
 test('kind metadata continuation makes one bounded metadata-only call and distinguishes unknown, zero and positive evidence', async () => {

@@ -441,7 +441,7 @@ if (process.argv.includes('--content-registration')) {
     try {
       await runCommand(
         pool,
-        { partition: partitionOf(targetRoute), deadline: Date.now() + 10_000 },
+        { maintenance: true, partition: partitionOf(targetRoute), deadline: Date.now() + 10_000 },
         async (tx, context) => {
           await tx.query(
             `INSERT INTO content.media (route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,byte_count,actual_byte_count,sha256,state,key,transaction_id)

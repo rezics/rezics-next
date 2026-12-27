@@ -122,9 +122,7 @@ async function insertConsumerReceipts(client: PoolClient, receipts: ConsumerRece
   }
 }
 
-let compatibilityPool: Pool | undefined;
-
-export function registerEffects(effects: RegisteredEffect[], pool?: Pool): RegisteredEffects {
+export function registerEffects(effects: RegisteredEffect[], pool: Pool): RegisteredEffects {
   const byName = new Map<string, RegisteredEffect>();
   const subscribers = new Map<string, RegisteredEffect[]>();
   const noops = new Map<RegisteredEffect, NonNullable<Effect['isNoop']>>();
@@ -221,7 +219,6 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     async (name: string, event: CloudEvent | EffectCoordinates) => {
       const effect = byName.get(name);
       if (!effect?.run) throw new Error('Unknown durable effect');
-      const selected = pool ?? compatibilityPool;
       const coordinateOnly = !('data' in event);
       if (coordinateOnly) {
         if (
@@ -234,29 +231,20 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
           throw new TypeError('Invalid coordinate-only effect input');
         await effect.coordinateInput.run(event);
       } else {
-        if (isIdentityOriginalEffect(effect, event)) {
-          if (!selected) throw new Error('Identity original requires the actual work Pool');
-          requireIdentityFxOriginalDispatch(effect, selected);
-        }
+        if (isIdentityOriginalEffect(effect, event)) requireIdentityFxOriginalDispatch(effect, pool);
         await effect.run(event);
       }
-      if (selected)
-        await selected.query(
-          `UPDATE core.history_event_consumer SET state='completed',coordinate_only=$3
+      await pool.query(
+        `UPDATE core.history_event_consumer SET state='completed',coordinate_only=$3
            WHERE workflow_id=$1 AND consumer=$2 AND state='open'`,
-          [DBOS.workflowID, name, coordinateOnly],
-        );
+        [DBOS.workflowID, name, coordinateOnly],
+      );
     },
     { name: 'effect.run', retriesAllowed: true, intervalSeconds: 1, backoffRate: 2, maxAttempts: 10 },
   );
-  const locatorPool = () => {
-    const selected = pool ?? compatibilityPool;
-    if (!selected) throw new Error('Locator effects require the work database pool');
-    return selected;
-  };
   const done = DBOS.registerStep(
     async (workflowId: string) => {
-      await completeLocatorWork(locatorPool(), workflowId);
+      await completeLocatorWork(pool, workflowId);
     },
     { name: 'effect.locator.done', retriesAllowed: true, maxAttempts: 10 },
   );
@@ -399,7 +387,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
           if (effect.delivery !== 'native' && isIdentityOriginalEffect(effect, event)) {
             await associateIdentityFxOriginal(
               effect,
-              locatorPool(),
+              pool,
               envelope,
               eventSeq,
               effectWorkflowId(envelope, eventSeq, effect.name),
@@ -451,7 +439,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       );
       if (locatorRows.length > 0) {
         // A separate autocommit transaction precedes every enqueue, including partial batch failure.
-        await openLocatorWork(locatorPool(), locatorRows);
+        await openLocatorWork(pool, locatorRows);
       }
       await Promise.all(
         [...partitions.entries()].map(async ([partition, jobs]) => {
@@ -463,7 +451,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
                 : 1,
           );
           for (const { envelope, eventSeq, event, effect } of jobs) {
-            if (isIdentityOriginalEffect(effect, event)) requireIdentityFxOriginalDispatch(effect, locatorPool());
+            if (isIdentityOriginalEffect(effect, event)) requireIdentityFxOriginalDispatch(effect, pool);
             const input = effect.coordinateInput?.types.includes(event.type)
               ? {
                   source: `urn:rezics:log:${envelope.partition}.${envelope.epoch}`,
@@ -567,10 +555,9 @@ async function admitReceipts(
 
 let worker: { stop(): Promise<void> } | undefined;
 
-/** Compatibility for tests that register effects before launching the shared executor. */
+/** Start the DBOS executor. Effect handlers are already bound to their owning application pool. */
 export async function launchWork(options: WorkOptions): Promise<void> {
   const pool = options.systemDatabasePool ?? new pg.Pool({ connectionString: options.databaseUrl, max: 10 });
-  compatibilityPool = pool;
   const client = await createWorkClient(options.databaseUrl, pool);
   try {
     DBOS.setConfig({

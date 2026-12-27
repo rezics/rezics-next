@@ -7,11 +7,28 @@ import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-f
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed, newestRealmDiscussions } from './realm-home-interface';
 import { bookStoryEntry } from './book-showcase';
-import { book, bookLong, bookShort, bookCover, bookSubjects, bookSummary } from '../fixtures/book-showcase';
+import {
+  atlasIntroductionFor,
+  ferryman,
+  ferrymanIntroduction,
+  ferryImage,
+  book,
+  bookAuthor,
+  bookPublisher,
+  bookCoauthor,
+  bookLong,
+  bookShort,
+  bookCover,
+  bookSubjects,
+  bookSummary,
+} from '../fixtures/book-showcase';
+import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
-import { documentText } from '@rezics/document';
+import { classicBook, classicSummary } from '../fixtures/classic-books';
+import { documentText, documentProse } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
 import { cardReadingItems } from './feed-card-reading';
+import { illustratedPost, readingExamples, shortIntroduction } from './feed-introductions';
 import { QUESTION } from '../../ratings/question-ids';
 import { homeRatingScale } from '../../features/feed/home-work-library/contract';
 import { collectionReviewCard, collectionReviewIds } from './a-collection-review';
@@ -27,8 +44,15 @@ import sessions from '../recorded/library-continue-progress-sessions.json';
 
 export type HomeFeedStory =
   | 'mixed'
+  | 'reservations'
+  | 'first-interruption'
   | 'continuous'
+  | 'arrivals'
   | 'reading'
+  | 'reading-saved'
+  | 'postcards'
+  | 'portrait-reading'
+  | 'illustrated-reading'
   | 'long-reading'
   | 'reading-repeated'
   | 'reading-group'
@@ -70,10 +94,20 @@ const votesByReader = new Map<string, Map<string, Vote>>();
 const followsByReader = new Map<string, Set<string>>();
 let revision = 1;
 
+function featuredWork(story: HomeFeedStory) {
+  if (story === 'illustrated-reading') return ferryman.id;
+  return story === 'long-reading' ? bookLong.id : book.id;
+}
+
 function readingFixture(story: HomeFeedStory) {
   return (
     story === 'continuous' ||
+    story === 'arrivals' ||
     story === 'reading' ||
+    story === 'reading-saved' ||
+    story === 'postcards' ||
+    story === 'portrait-reading' ||
+    story === 'illustrated-reading' ||
     story === 'long-reading' ||
     story === 'reading-repeated' ||
     story === 'reading-group' ||
@@ -132,6 +166,7 @@ function readingVotes(id: string, personal: boolean, active: boolean) {
 }
 
 let interrupted = false;
+let arrivalAt = 0;
 let spaceReads = 0;
 let questionCursorFailures = 0;
 let heldFeed: { requests: URL[]; wait: Promise<void>; release: () => void } | undefined;
@@ -159,6 +194,7 @@ export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = tru
   heldFeed?.release();
   selected = state;
   interrupted = false;
+  arrivalAt = Date.now() + 30_000;
   votesByReader.clear();
   followsByReader.clear();
   revision = 1;
@@ -222,7 +258,28 @@ function readingPage(
     };
   };
   function work(id: string): FeedItem {
-    const { cover, ...summary } = bookSummary(id, locale);
+    const { cover, ...summary } = bookSummary(id, locale, state === 'portrait-reading' ? 5 / 7 : 16 / 9);
+    const authors = (id === bookShort.id || id === ferryman.id ? [bookAuthor] : [bookAuthor, bookCoauthor]).map(
+      ({ id }) => ({
+        id,
+        label: bookSummary(id, locale).label,
+      }),
+    );
+    const chinese = locale.startsWith('zh');
+    const about =
+      id === book.id
+        ? {
+            language: chinese ? 'zh-Hans' : 'en',
+            text: documentProse(chinese ? atlasAboutChinese : atlasAboutBody)
+              .map((run) => run.text)
+              .join('')
+              .slice(0, chinese ? 290 : 600),
+            truncated: true as const,
+            revision: atlasIntroductionFor(locale),
+          }
+        : id === ferryman.id
+          ? { language: 'en', revision: ferrymanIntroduction, photos: [ferryImage] }
+          : shortIntroduction(id);
     return {
       id: `discovery:semantic:${id}`,
       source: 'discovery',
@@ -230,6 +287,8 @@ function readingPage(
       key: { owner: 'semantic', kind: summary.type, route: Number.parseInt(id.slice(24, 28), 16), id },
       summary: {
         ...summary,
+        authors,
+        about,
         subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
       },
@@ -244,7 +303,7 @@ function readingPage(
     ? ({ target: reviewTarget, state: 'current', allowed: ['upvote', 'downvote'] } as const)
     : ({ target: reviewTarget, state: 'sign_in' } as const);
   const realm = littlePrinceRealm;
-  const featured = work(state === 'long-reading' ? bookLong.id : book.id);
+  const featured = work(featuredWork(state));
   const shelf = readingCollection(locale, state === 'reading-group');
   const featuredEntry = state === 'reading-repeated' ? bookStoryEntry(featured.key.id) : undefined;
   const discovery: FeedItem[] = [
@@ -269,6 +328,7 @@ function readingPage(
         title: review.title,
         author: { displayName: communityAuthor.displayName, handle: communityAuthor.handle },
         excerpt: documentText(review.firstPost.body),
+        revision: { postId: review.firstPost.id, revisionId: review.firstPost.revisionId },
         subject: { id: continued.key.id, title: continued.destination.title },
         ...(citation
           ? {
@@ -312,7 +372,11 @@ function readingPage(
             key: continued.key,
             destination: continued.destination,
             occurredAt: null,
-            summary: { ...continued.summary, subjectReactions: votes(continued.key.id) },
+            summary: {
+              ...continued.summary,
+              about: shortIntroduction(continued.key.id),
+              subjectReactions: votes(continued.key.id),
+            },
           },
         ]
       : []),
@@ -331,6 +395,38 @@ function readingPage(
         ({ destination }) => destination.kind === 'realm' || destination.kind === 'collection',
       ),
     };
+  if (state === 'postcards') {
+    const id = bookPublisher.id;
+    const kind = 'schema:Organization';
+    const publisher: FeedItem = {
+      id: `discovery:semantic:${id}`,
+      source: 'discovery',
+      occurredAt: null,
+      key: { owner: 'semantic', id, kind, route: Number.parseInt(id.slice(24, 28), 16) },
+      destination: { kind: 'subject', id, title: null },
+      summary: {
+        id,
+        type: kind,
+        types: [kind],
+        label: null,
+        cover: null,
+        creativeWork: false,
+        about: shortIntroduction(id),
+        subjectReactions: votes(id),
+      },
+    };
+    return {
+      ...page,
+      sources: { ...page.sources, following: personal ? 'ready' : 'not_requested' },
+      feedItems: [
+        featured,
+        ...(personal ? [illustratedPost(locale)] : []),
+        publisher,
+        work(ferryman.id),
+        ...discovery.slice(1),
+      ],
+    };
+  }
   if (!personal) return page;
   const discussion = interfaceDiscussionFeed();
   const followed = active ? readerFollows() : new Set([shelf.key.id]);
@@ -442,19 +538,56 @@ export function homeFeedStoryPage(
   const { subject: sessionSubject, ...session } = sessions.progressSessions[0]!;
   const cards = state === 'cards' || state === 'long-cards';
   const reading = readingFixture(state) || state === 'public-owners';
-  const prince = reading ? littlePrinceSummary([locale]) : undefined;
-  const continuedSummary = prince
-    ? { ...prince, cover: { ...prince.cover, credit: v.parse(credit, prince.cover.credit) } }
-    : { ...sessionSubject, label };
+  const prince = reading && state !== 'reading-saved' ? littlePrinceSummary([locale]) : undefined;
+  const continuedSummary =
+    state === 'reading-saved'
+      ? classicSummary(classicBook('dream-of-the-red-chamber').id, locale)
+      : prince
+        ? { ...prince, cover: { ...prince.cover, credit: v.parse(credit, prince.cover.credit) } }
+        : { ...sessionSubject, label };
   const subjectId = continuedSummary.id;
   const discovery: FeedItem = {
     id: `semantic:${first.id}`,
     source: 'discovery',
     key: { owner: 'semantic', kind: first.type, route: Number.parseInt(first.id.slice(24, 28), 16), id: first.id },
     occurredAt: null,
-    summary: { id: first.id, type: first.type, types: [first.type], label, creativeWork: true, cover: null },
+    summary: {
+      id: first.id,
+      type: first.type,
+      types: [first.type],
+      label,
+      creativeWork: true,
+      cover: null,
+      about: shortIntroduction(first.id),
+    },
     destination: { kind: 'subject', id: first.id, title: label.value },
   };
+  if (state === 'reservations' && !kind && !realmId && !ratingQuestionId) {
+    return {
+      feedItems: ['动画剧情', '室内乐配乐', '动画配乐', '新书书评'].map((title, index): FeedItem => {
+        const id = `0193ca00-0000-7000-8000-00000000021${index}`;
+        const type = 'schema:Book';
+        return {
+          id: 'discovery:semantic:' + id,
+          source: 'discovery',
+          key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
+          occurredAt: null,
+          summary: {
+            id,
+            type,
+            types: [type],
+            label: { value: title, language: 'zh-Hans' },
+            creativeWork: true,
+            cover: null,
+          },
+          destination: { kind: 'subject', id, title },
+        };
+      }),
+      sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+      asOf: '2026-11-01T18:00:00.000Z',
+      next: null,
+    };
+  }
   const followed: FeedItem = {
     id: `activity:${thread.thread.id}`,
     source: 'following',
@@ -494,8 +627,8 @@ export function homeFeedStoryPage(
       },
     },
   };
-  if (state === 'continuous' && !kind && !realmId && !ratingQuestionId) {
-    const start = cursor ? Number(cursor.slice('further-'.length)) : 0;
+  if ((state === 'continuous' || state === 'arrivals') && !kind && !realmId && !ratingQuestionId) {
+    const start = cursor?.startsWith('further-') ? Number(cursor.slice('further-'.length)) : 0;
     const first = readingPage(locale, personal, state, continued);
     const records = [...first.feedItems];
     for (const { id, type } of bookSubjects) {
@@ -508,6 +641,7 @@ export function homeFeedStoryPage(
         key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
         summary: {
           ...summary,
+          about: shortIntroduction(id),
           cover: cover && cover.media !== bookCover ? { ...cover, credit: v.parse(credit, cover.credit) } : null,
         },
         destination: { kind: 'subject', id, title: summary.label.value },
@@ -519,10 +653,13 @@ export function homeFeedStoryPage(
       records.splice(26, 0, ...newestRealmDiscussions.slice(1, 4).map((row) => interfaceDiscussionFeed(row).item));
       records.splice(84, 0, ...newestRealmDiscussions.slice(4).map((row) => interfaceDiscussionFeed(row).item));
     }
+    const arrivals = state === 'arrivals' && personal && start === 0;
+    const latest = cursor === 'arrivals-new' || (!cursor && Date.now() >= arrivalAt);
+    if (arrivals && latest) records.unshift(interfaceDiscussionFeed(newestRealmDiscussions[1]!).item);
     const feedItems = records.slice(start, start + 20);
     const next = start + 20 < records.length ? 'further-' + (start + (start === 0 ? 19 : 20)) : null;
     return start === 0
-      ? { ...first, feedItems, next }
+      ? { ...first, feedItems, next, ...(arrivals && { replay: latest ? 'arrivals-new' : 'arrivals-original' }) }
       : { feedItems, next, sources: first.sources, asOf: first.asOf, reactionsAsOf: first.reactionsAsOf ?? null };
   }
   if (state === 'reading-group' && !cursor && kind === 'collection' && !ratingQuestionId && !realmId) {
@@ -718,7 +855,8 @@ function readingRoutes(): FakeRoute[] {
   const subject = (id: string) =>
     selected !== 'votes-unavailable' &&
     (id === littlePrinceWork.id ||
-      id === (selected === 'long-reading' ? bookLong.id : book.id) ||
+      (selected === 'postcards' && (id === bookPublisher.id || id === ferryman.id)) ||
+      id === featuredWork(selected) ||
       (id === bookShort.id && selected !== 'cards' && selected !== 'long-cards'));
   const watermark = () => ({ epoch: 1, position: String(revision) });
   return [
@@ -798,6 +936,7 @@ function readingRoutes(): FakeRoute[] {
 
 export const routes: FakeRoute[] = [
   ...readingRoutes(),
+  ...readingExamples,
   {
     method: 'GET',
     path: '/v1/rating-questions',
@@ -888,6 +1027,9 @@ export const routes: FakeRoute[] = [
       if (held) {
         held.requests.push(url);
         await held.wait;
+      }
+      if (story === 'first-interruption' && !url.searchParams.has('cursor')) {
+        return { status: 503, code: 'dependency_unavailable' };
       }
       if (story === 'continuous' && url.searchParams.get('cursor') === 'further-39' && !interrupted) {
         interrupted = true;

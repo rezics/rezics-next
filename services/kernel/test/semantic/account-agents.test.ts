@@ -155,8 +155,10 @@ async function drain(partition: number): Promise<void> {
 }
 
 async function ordinaryMerge(survivor: string, redirected: string): Promise<void> {
-  await runCommand(pool, { partition: partitionOf(routeOf(redirected)!) }, async (tx, { transactionId }) =>
-    mergeSubjectsInCommand(tx, transactionId, { survivor, redirected, release }),
+  await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(routeOf(redirected)!) },
+    async (tx, { transactionId }) => mergeSubjectsInCommand(tx, transactionId, { survivor, redirected, release }),
   );
 }
 

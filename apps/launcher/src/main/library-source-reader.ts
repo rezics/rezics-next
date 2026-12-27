@@ -107,14 +107,51 @@ function entry(row: unknown, token: string) {
   };
 }
 
-export async function searchPublicPlatforms(
+export function searchPublicPlatforms(
+  ctx: Pick<CloudContext, 'catalogUrl' | 'locale'>,
+  text: unknown,
+  lifetime: AbortSignal,
+  fetcher: typeof fetch = globalThis.fetch,
+) {
+  return publicChoices('platform', ctx, text, lifetime, fetcher);
+}
+
+export function searchPublicGames(
+  ctx: Pick<CloudContext, 'catalogUrl' | 'locale'>,
+  text: unknown,
+  lifetime: AbortSignal,
+  fetcher: typeof fetch = globalThis.fetch,
+) {
+  return publicChoices('game', ctx, text, lifetime, fetcher);
+}
+
+async function publicChoices(
+  scope: 'game' | 'platform',
   ctx: Pick<CloudContext, 'catalogUrl' | 'locale'>,
   text: unknown,
   lifetime: AbortSignal,
   fetcher: typeof fetch = globalThis.fetch,
 ): Promise<PlatformChoice[]> {
-  if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\u0000-\u001f\u007f]/u.test(text))
-    throw new Error('Enter a platform name of up to 120 characters.');
+  if (typeof text !== 'string' || text.length > 2048 || !text.trim() || /[\u0000-\u001f\u007f]/u.test(text))
+    throw new Error('Enter a catalogue name or REZICS link.');
+  const value = text.trim();
+  const link = /^(?:\/|file:|https?:|[a-z][a-z+.-]*:\/\/)/i.test(value);
+  let exact = rezicsSubjectIdPattern.test(value) ? value.toLowerCase() : undefined;
+  if (link) {
+    const url = URL.parse(value, 'https://rezics.com');
+    const id = url?.pathname.match(/^\/(?:[a-z-]+\/)?(?:subjects|id)\/([^/]+)(?:\/|$)/i)?.[1];
+    if (
+      !url ||
+      url.origin !== 'https://rezics.com' ||
+      url.username ||
+      url.password ||
+      !id ||
+      !rezicsSubjectIdPattern.test(id)
+    )
+      return [];
+    exact = id.toLowerCase();
+  } else if (value.length > 120) throw new Error('Enter a catalogue name of up to 120 characters.');
+  const types = scope === 'platform' ? ['rezics:Platform'] : [...gameTypes];
   // This is a public catalogue lookup. No private Library credential or installation data is sent.
   const signal = AbortSignal.any([lifetime, AbortSignal.timeout(15_000)]);
   try {
@@ -123,25 +160,42 @@ export async function searchPublicPlatforms(
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
     if (endpoint.protocol !== 'https:' && !(loopback && endpoint.protocol === 'http:')) throw new Error();
     const client = createKernelClient(endpoint.origin, { fetch: fetcher });
+    const options = {
+      fetch: { signal, cache: 'no-store' as const, redirect: 'error' as const, credentials: 'omit' as const },
+    };
+    if (exact) {
+      const response = await client.subjects({ id: exact }).get(options);
+      signal.throwIfAborted();
+      if (response.status === 404) return [];
+      const subject = response.data?.subject;
+      if (!subject || subject.id !== exact) throw new Error();
+      if (!types.includes(subject.type)) return [];
+      const title = pickText(subject.labels, ctx.locale).text?.trim().slice(0, 160);
+      return validPlatformTitle(title) ? [{ id: exact, title }] : [];
+    }
     const result = await client.subjects.$search.post(
       {
         text: text.trim(),
-        filter: { type: { in: ['rezics:Platform'] } },
+        filter: { type: { in: types } },
         languages: localeChain(ctx.locale),
         limit: 8,
       },
-      { fetch: { signal, cache: 'no-store', redirect: 'error', credentials: 'omit' } },
+      options,
     );
     signal.throwIfAborted();
     const data = result.data;
     if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8) throw new Error();
     return data.subjects.flatMap(({ type, id, labels }) => {
-      if (type !== 'rezics:Platform' || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
+      if (!types.includes(type) || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
       const title = pickText(labels, ctx.locale).text?.trim().slice(0, 160);
-      return [{ id: id.toLowerCase(), title: validPlatformTitle(title) ? title : id }];
+      return validPlatformTitle(title) ? [{ id: id.toLowerCase(), title }] : [];
     });
   } catch {
-    throw new Error('Could not search REZICS platforms. Try again.');
+    throw new Error(
+      scope === 'platform'
+        ? 'Could not search REZICS platforms. Try again.'
+        : 'Could not search REZICS games. Try again.',
+    );
   }
 }
 

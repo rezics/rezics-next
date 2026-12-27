@@ -4,7 +4,7 @@ import { t } from 'elysia';
 import { deadlineClient, readNativeAccessTime, within } from './access-port.ts';
 import { releaseOperationalTime } from '../command/command.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { SESSION_HEADER } from '@rezics/operations/protocol';
@@ -14,7 +14,6 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import readContext from '../semantic/read-context.sql';
 import type { Pool } from 'pg';
 import { tupleRoute } from './imported-contract.ts';
@@ -76,7 +75,7 @@ async function authorizeRoot(dependencies: Dependencies, actor: Actor, deadline:
   }
 }
 
-export function sourceFenceRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function sourceFenceRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   return app.get(
     customMethod('/v1/sourceFences', 'check'),
     {

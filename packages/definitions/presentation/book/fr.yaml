@@ -3,9 +3,13 @@ types:
   schema:Book: 'livre'
   bf:Instance: 'édition'
 properties:
+  rezics:chapterKind: 'Type de chapitre'
+  rezics:chapterPlacement: 'Entrée du sommaire'
   rezics:chapter: 'chapitre'
   rezics:hostedChapter: 'Texte publié'
+  rezics:characterCount: 'nombre de caractères'
   schema:wordCount: 'nombre de mots'
+  rezics:chapterCount: 'nombre de chapitres'
   schema:exampleOfWork: édition ou traduction de
   schema:isbn: ISBN-13
   schema:publisher: publié par
@@ -23,9 +27,9 @@ typeDescriptions:
 libraryProfiles:
   book.reading:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de lire'
+      in_progress: 'Lecture en cours'
+      completed: 'Lu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -47,9 +51,9 @@ libraryProfiles:
         owned: 'Possédé'
   book.edition:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de lire'
+      in_progress: 'Lecture en cours'
+      completed: 'Lu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -69,122 +73,14 @@ libraryProfiles:
         disposed: 'Cédé'
       digital:
         owned: 'Possédé'
-  legacy-fixed-v1:
-    states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
-      paused: 'En pause'
-      dropped: 'Abandonné'
-    units:
-      scalar_amount:
-        page:
-          label: 'page'
-          countForms:
-            one: 'page'
-            other: 'pages'
-            many: 'pages'
-        chapter:
-          label: 'chapitre'
-          countForms:
-            one: 'chapitre'
-            other: 'chapitres'
-            many: 'chapitres'
-        episode:
-          label: 'épisode'
-          countForms:
-            one: 'épisode'
-            other: 'épisodes'
-            many: 'épisodes'
-        minute:
-          label: 'minute'
-          countForms:
-            one: 'minute'
-            other: 'minutes'
-            many: 'minutes'
-        volume:
-          label: 'volume'
-          countForms:
-            one: 'volume'
-            other: 'volumes'
-            many: 'volumes'
-        percent: 'pourcentage'
-      cursor_position:
-        page:
-          label: 'page'
-          countForms:
-            one: 'page'
-            other: 'pages'
-            many: 'pages'
-        chapter:
-          label: 'chapitre'
-          countForms:
-            one: 'chapitre'
-            other: 'chapitres'
-            many: 'chapitres'
-        episode:
-          label: 'épisode'
-          countForms:
-            one: 'épisode'
-            other: 'épisodes'
-            many: 'épisodes'
-        minute:
-          label: 'minute'
-          countForms:
-            one: 'minute'
-            other: 'minutes'
-            many: 'minutes'
-        volume:
-          label: 'volume'
-          countForms:
-            one: 'volume'
-            other: 'volumes'
-            many: 'volumes'
-        percent: 'pourcentage'
-      completed_units:
-        page:
-          label: 'page'
-          countForms:
-            one: 'page'
-            other: 'pages'
-            many: 'pages'
-        chapter:
-          label: 'chapitre'
-          countForms:
-            one: 'chapitre'
-            other: 'chapitres'
-            many: 'chapitres'
-        episode:
-          label: 'épisode'
-          countForms:
-            one: 'épisode'
-            other: 'épisodes'
-            many: 'épisodes'
-        minute:
-          label: 'minute'
-          countForms:
-            one: 'minute'
-            other: 'minutes'
-            many: 'minutes'
-        volume:
-          label: 'volume'
-          countForms:
-            one: 'volume'
-            other: 'volumes'
-            many: 'volumes'
-        percent: 'pourcentage'
-    copyKinds:
-      legacy-unspecified: 'Non précisé'
-    copyStatuses:
-      legacy-unspecified:
-        ordered: 'Commandé'
-        owned: 'Possédé'
-        lent: 'Prêté'
-        disposed: 'Cédé'
 propertyDescriptions:
+  rezics:chapterKind: 'Le rôle de ce chapitre dans ce sommaire.'
+  rezics:chapterPlacement: 'L’entrée précise du sommaire qui correspond à ce chapitre publié.'
   rezics:chapter: 'Un chapitre du sommaire de ce livre ou de cette édition.'
   rezics:hostedChapter: 'Lien de lecture REZICS vers la version publiée exacte du chapitre.'
-  schema:wordCount: 'Nombre exact de mots de l’œuvre, entier sans unité ; ni nombre de caractères ni pagination d’une édition.'
+  rezics:characterCount: 'Indiquez le nombre de caractères de cette œuvre ou de cette édition. Une estimation suffit.'
+  schema:wordCount: 'Indiquez le nombre de mots de cette œuvre ou de cette édition. Une estimation suffit.'
+  rezics:chapterCount: 'Indiquez le nombre de chapitres parus à ce jour pour cette œuvre ou cette édition. Une estimation suffit.'
   schema:exampleOfWork: 'L’œuvre dont cette édition est une réalisation ; relier l’œuvre elle-même, pas un exemplaire personnel.'
   schema:isbn: 'L’ISBN-13 de l’édition commence par 978 ou 979 ; les traits d’union sont facultatifs, par exemple 9780140328721 ou 978-0-14-032872-1.'
   schema:publisher: 'Une personne ou organisation créditée pour la publication de cette édition.'

@@ -3,9 +3,13 @@ types:
   schema:Book: 書籍
   bf:Instance: 版本
 properties:
+  rezics:chapterKind: '章節類型'
+  rezics:chapterPlacement: '目錄項目'
   rezics:chapter: '章節'
   rezics:hostedChapter: '已發布的正文'
+  rezics:characterCount: '字數'
   schema:wordCount: '詞數'
+  rezics:chapterCount: '章數'
   schema:exampleOfWork: 原作品
   schema:isbn: ISBN-13
   schema:publisher: 出版者
@@ -19,9 +23,9 @@ inverseProperties:
 libraryProfiles:
   book.reading:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想讀'
+      in_progress: '正在讀'
+      completed: '已讀'
       paused: '暫停'
       dropped: '放棄'
     units:
@@ -41,9 +45,9 @@ libraryProfiles:
         owned: '擁有'
   book.edition:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想讀'
+      in_progress: '正在讀'
+      completed: '已讀'
       paused: '暫停'
       dropped: '放棄'
     units:
@@ -61,96 +65,18 @@ libraryProfiles:
         disposed: '已處置'
       digital:
         owned: '擁有'
-  legacy-fixed-v1:
-    states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
-      paused: '暫停'
-      dropped: '放棄'
-    units:
-      scalar_amount:
-        page:
-          label: '頁'
-          countForms:
-            other: '頁'
-        chapter:
-          label: '章'
-          countForms:
-            other: '章'
-        episode:
-          label: '集'
-          countForms:
-            other: '集'
-        minute:
-          label: '分鐘'
-          countForms:
-            other: '分鐘'
-        volume:
-          label: '卷'
-          countForms:
-            other: '卷'
-        percent: '百分比'
-      cursor_position:
-        page:
-          label: '頁'
-          countForms:
-            other: '頁'
-        chapter:
-          label: '章'
-          countForms:
-            other: '章'
-        episode:
-          label: '集'
-          countForms:
-            other: '集'
-        minute:
-          label: '分鐘'
-          countForms:
-            other: '分鐘'
-        volume:
-          label: '卷'
-          countForms:
-            other: '卷'
-        percent: '百分比'
-      completed_units:
-        page:
-          label: '頁'
-          countForms:
-            other: '頁'
-        chapter:
-          label: '章'
-          countForms:
-            other: '章'
-        episode:
-          label: '集'
-          countForms:
-            other: '集'
-        minute:
-          label: '分鐘'
-          countForms:
-            other: '分鐘'
-        volume:
-          label: '卷'
-          countForms:
-            other: '卷'
-        percent: '百分比'
-    copyKinds:
-      legacy-unspecified: '未指定'
-    copyStatuses:
-      legacy-unspecified:
-        ordered: '已訂購'
-        owned: '擁有'
-        lent: '已借出'
-        disposed: '已處置'
 typeDescriptions:
   schema:Chapter: '即使還沒有電子正文，讀者仍可討論和引用這一章。'
   schema:Book: '獨立於特定版本、翻譯及個人藏本的書籍作品。'
   bf:Instance: '可獨立識別的書籍出版版本，例如特定譯本；與個人持有的副本分開。'
 propertyDescriptions:
+  rezics:chapterKind: '本章在這份目錄中的類型。'
+  rezics:chapterPlacement: '與此已發布章節對應的確切目錄項目。'
   rezics:chapter: '書籍或某個版本目錄中的章節。'
   rezics:hostedChapter: '指向 REZICS 閱讀器中該章確切發布版本的連結。'
-  schema:wordCount: '書籍作品的精確單字數，以無單位整數記錄；不是字元數，也不是特定版本的頁數。'
+  rezics:characterCount: '填寫這部作品或這個版本的字數，可以估算。'
+  schema:wordCount: '填寫這部作品或這個版本的詞數，可以估算。'
+  rezics:chapterCount: '填寫這部作品或這個版本已發表的章數，可以估算。'
   schema:exampleOfWork: '此版本或發行版所體現的創作作品；連結作品本身，而非個人副本。'
   schema:isbn: '此版本的 ISBN-13，以 978 或 979 起頭的 13 位數字記錄，連字號可省略，例如 9780140328721 或 978-0-14-032872-1。'
   schema:publisher: '被署名為此版本或發行版出版者的個人或組織。'

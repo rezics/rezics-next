@@ -606,19 +606,20 @@ function summaryCurrentSqlWork(subjectIds: readonly string[]): WorkDimensions {
   return dimensions(repeatBound(current, 2));
 }
 
-const scopeDimensions = (work: IdentityScopeWork): WorkDimensions =>
-  work.outputWork
-    ? Object.freeze({ ...work.outputWork.used })
-    : Object.freeze({
-        candidateKeys: 0,
-        nativeRows: work.rows,
-        identityMetadataRows: 0,
-        emptySeeks: 0,
-        nativePoints: work.points,
-        witnessKeys: 0,
-        statements: work.statements,
-        bytes: work.bytes,
-      });
+function scopeDimensions(work: IdentityScopeWork): WorkDimensions {
+  const receipt = work.memberWork ?? work.outputWork;
+  if (receipt) return Object.freeze({ ...receipt.used });
+  return Object.freeze({
+    candidateKeys: 0,
+    nativeRows: work.rows,
+    identityMetadataRows: 0,
+    emptySeeks: 0,
+    nativePoints: work.points,
+    witnessKeys: 0,
+    statements: work.statements,
+    bytes: work.bytes,
+  });
+}
 function semanticScopeKey(key: LibrarySemanticScopeKey): IdentityScopeKey {
   return key as IdentityScopeKey;
 }

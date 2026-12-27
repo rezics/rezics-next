@@ -1,7 +1,7 @@
 # Connect a device
 
-Vault works offline before sign-in. Choose one pairing authority for a sync deployment. The user
-enters the 12 characters displayed on their device in a browser. Codes expire ten minutes after
+Local and independent profiles can work offline before sign-in. Choose one pairing authority for a sync deployment.
+For manual pairing the user enters the 12 characters displayed on their device in a browser. Codes expire ten minutes after
 issue. Spaces, hyphens and letter case do not matter. Only enter a code from your own device.
 The device exchanges a separate random ticket once. Start, redemption and all session calls require
 proof from the same installation key. Each client stores a non-extractable Web Crypto key in IndexedDB
@@ -12,7 +12,8 @@ When you return to Vault or reconnect, the client checks for approval. An approv
 stays in memory through an interrupted profile read or publication. This retry does not redeem
 the ticket again. If the response carrying the session itself is lost, start again with a fresh
 code. The client saves the session encrypted to your profile after unlock. Restarting before the
-first unlock can require another approval. Local use stays available after sign-out.
+first unlock can require another approval. Account vaults need fresh approval for each server key
+release. After sign-out an offline unlock method can still open local data.
 
 Disconnect ends the server session when reachable. A session expires after 30 days and the next
 pairing uses a fresh ticket. Revocation denies that device even with a current session. A revoked ID
@@ -23,7 +24,7 @@ cookies, sign-in queries or callback parameters. Serve the public endpoints over
 
 ## REZICS Account
 
-Hosted sync is a closed beta. [Vault Web](../../apps/vault/README.md#hosted-web) handles browser
+Hosted sync is a closed beta. [Vault Web](../../apps/vault/hosted-web.md) handles browser
 approval at `/auth/vault` on its own origin. Configure that origin as `VAULT_WEBSITE` on Sync,
 and configure Sync's public origin as `VAULT_SYNC_ORIGIN` on Web. Use exact HTTPS origins without
 paths, user information or trailing slashes. HTTP loopback is for local fixtures only.
@@ -33,9 +34,16 @@ Account session ID from the signed ID token, the current grant generation and th
 this back channel. Sync requires both the same grant and the same live Account session.
 
 For the hosted browser's own connection, `GET /auth/session` checks both authorities and returns
-the account and a session-bound CSRF token with caching disabled. After confirmation, the browser
-submits its own fresh code to the same-origin approval endpoint. A changed session invalidates the
-confirmation. Other servers and devices keep the manual code flow.
+the account and a session-bound CSRF token with caching disabled. The visible signed-in client
+submits its own fresh challenge on the same origin. The bundled Vault extension may submit on
+its fixed extension origin with the matching browser subject, Web subject and CSRF token. It checks
+the issuer subject before and after approval. After a Web session expires, only the fixed bundled
+extension can initiate a form POST to `/auth/session` with the active issuer subject. Web
+attempts an OIDC authorization with `prompt=none`, a fresh state and PKCE. Check the same
+subject on return. An explicit Web sign-out blocks this shortcut. The callback only restores
+the Web session. Approval still requires the separate CSRF-bound POST to `/auth/vault`.
+Offer manual approval if the silent request cannot complete.
+Enhanced or Advanced Account protection still requires the issuer's separate review.
 
 Configure `VAULT_ACCESS_ORIGIN` and a separate random 32-byte base64url `VAULT_ACCESS_SECRET`
 on Web and Sync for the internal Access service. Use HTTPS for Access across hosts. On the
@@ -46,9 +54,9 @@ private deployment network, Sync also accepts exactly `http://platform:8080` for
 isolated Docker network. Keep credentials, request bodies and session IDs out of logs.
 Do not configure an OIDC issuer on hosted Sync. Missing or mixed configuration blocks access.
 
-During a rollout with no paired devices, install Account first, Web second and Sync last.
-Keep hosted access paused during the transition. Existing generation columns store the grant
-and session ID together. Startup adds lookup indexes. Old unbound approvals cannot be redeemed.
+Initialize a fresh database for this pre-release contract. Install Account first, Web second
+and Sync last. Keep hosted access paused while provisioning both custody keys and verifying
+the service credentials and origins. Each approval binds the grant, session ID and domain.
 
 An unauthenticated start creates a challenge with no account authority. On approval, Sync posts
 only the account subject to `/internal/vault/access`. Access checks the active account and its
@@ -70,9 +78,41 @@ it is still valid. Sign-out remains available. An operator can suspend hosted ac
 `VAULT_ACCESS_ENABLED` at Access, independently of any Vault client or Sync rollout. This
 suspension alone does not rotate grants. Resume only after verifying account and grant state.
 
+## Profile authority
+
+A hosted subject can have one account-recoverable profile and one independent profile. Both can
+own multiple vaults. The signed start request selects a domain. Pairing, redemption, device lookup,
+reads, writes and recovery stay in that domain. Compare the exact recipient profile ID and both
+public keys out of band. The ID commits to the domain and both keys. Clients recompute it before
+sharing or accepting a directory. Emergency read access stays in the same domain. Takeover,
+trusted-device recovery and master-password publication require independent profiles.
+
+Set two independent random canonical unpadded base64url values of 32 bytes each only on hosted Sync.
+`VAULT_RECOVERY_KEY` protects random X25519 content secrets. `VAULT_AUTHORITY_KEY` protects
+separately generated Ed25519 signing seeds. Keep both distinct from all service credentials.
+Each AES-GCM record authenticates the subject, profile, protection ID and purpose. Operators with
+the database and both keys can read and sign for managed profiles. Possession of the content key
+alone cannot authorize writes. Neither key opens independent vaults or signs destruction receipts.
+
+After the live grant and issuer session checks, the installation signs its ephemeral RSA-OAEP
+recipient in `POST /v1/login/managed`. A fresh managed session can request this release once
+within ten minutes. Sync binds each encrypted reply to the subject, installation, profile and
+purpose. The transaction records the release, creates Personal once under the immutable
+protection ID and commits its public destruction key. The client keeps the destruction code
+encrypted on the creating installation outside Sync and portable exports. If the reply is lost,
+start a new pairing. The original local installation can retrieve the code after reconnecting.
+Returning installations supply their expected profile ID instead of a new destruction key.
+On an already connected copy, desktop passkey verification uses a separate in-memory approval.
+The picker ends it when it closes. Sync caps it at three minutes even if the popup disappears
+before sign-out and leaves the manager's encrypted ticket unchanged.
+
+Keep the custody keys in separate protected storage outside database backups. A restored service
+needs the original values. Replacing either without rewrapping strands managed profiles. Keep
+the hosted gates closed if credentials are missing or a release cannot be authenticated.
+
 ## Self-hosted OpenID Connect
 
-Leave all six hosted settings unset. Register a confidential authorization-code client
+Leave all hosted settings unset. Self-hosting serves independent profiles only. Register a confidential authorization-code client
 using PKCE S256 and client_secret_basic. Set `VAULT_ISSUER` to the HTTPS discovery issuer,
 `VAULT_CLIENT_ID`, `VAULT_CLIENT_SECRET` and `VAULT_REDIRECT_URI` to the exact registered values.
 Use the public Vault service origin with path `/v1/login/callback` for the redirect URI.
@@ -88,7 +128,9 @@ consent ends the pending request. Choose **Start again** in Vault for a new one.
 ## Recovery and delegated sessions
 
 Account recovery must keep the original account subject. The same mailbox on a
-new subject cannot retrieve the original Vault. Only a client with local key material can proceed.
+new subject cannot retrieve the original Vault. A fresh hosted approval can release the account
+profile. An independent profile still requires the owner's local unlock method, recovery code,
+authorized device or previously arranged takeover.
 The service permits a newly paired account to start a ten-minute recovery request and cancel its
 own request. The approval is bound to the exact device, profile, deadline, ephemeral key and pairing
 session. A second, previously enrolled installation signs the encrypted delivery after device

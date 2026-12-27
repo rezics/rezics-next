@@ -3,7 +3,7 @@ import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../kernel/viewer-exposure';
 import { sessionQuery } from '../session/query';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from './lifetime/index';
 
 type Operation = Parameters<typeof operationIsAdmitted>[0];
 type Snapshot = {
@@ -153,9 +153,9 @@ export function useWorkspaceAdmission(operations: readonly Operation[]) {
   const client = useContext(QueryClientContext);
   const store = useMemo(() => workspaceAdmission(client, operations), [client, operations]);
   const value = useSyncExternalStore(store.subscribe, store.read, store.server);
-  useQuery(
+  const exposure = useQuery(
     { ...viewerExposureQuery(value.observation), enabled: value.observation !== undefined },
     client ?? previewClient,
   );
-  return { store, value };
+  return { store, value, exposure };
 }

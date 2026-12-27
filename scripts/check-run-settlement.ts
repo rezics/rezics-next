@@ -50,7 +50,7 @@ const PHYSICAL_RUN = /^[a-zA-Z0-9-]{1,96}$/;
 const CHECK_RUN_CUSTODY_OBSERVATION_MAX = 16;
 
 export type CheckRunInvocationBinding = {
-  /** Shared native units observe an immutable committed checkpoint while local writing continues. */
+  /** Only present on archived receipts for a committed snapshot. New executions capture working inputs. */
   sourceMode?: 'committed';
   sourceRevision: string;
   indexTree: string;

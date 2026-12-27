@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import {
+  principalCommandIdentity,
   currentCommand,
   mintReadTime,
   releaseOperationalTime,
@@ -389,16 +390,11 @@ export async function changeStatementDisclosure(
       deadline: options.deadline,
       clock: options.clock,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: options.retract ? 'statement.retract' : 'statement.disclose',
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
     },
     async (tx, { transactionId }) => {

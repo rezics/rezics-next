@@ -4,7 +4,7 @@ import { useId, useState, useSyncExternalStore } from 'react';
 import { useOperationAdmission, Exposure } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { discoverySearchHref } from '../search/search-params';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { PageHeading } from '../shell/page-heading';
 import { AssetOffers } from './asset-offers';

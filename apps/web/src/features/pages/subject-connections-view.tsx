@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from 'lucide-react';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import * as SharedSelect from '@rezics/ui/shadcn/select';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import {
   useContext,
   useEffect,
@@ -441,47 +442,24 @@ function ConnectionsReading({
               <h3 id={`connections-${group}`} className="text-xl font-semibold">
                 {character && group === 'relations' ? m.character_identity_visit_heading({}, o) : title}
               </h3>
-              <label
-                className={characterChoices.length === 1 && choices.length === 1 ? 'hidden' : 'block min-w-0 space-y-2'}
-              >
-                <span className="text-sm font-medium">{m.subject_connections_relation({}, o)}</span>
-                <SharedSelect.Select
-                  value={current?.stream.key ?? null}
+              <div hidden={characterChoices.length === 1 && choices.length === 1}>
+                <ChoiceField
+                  label={m.subject_connections_relation({}, o)}
+                  value={current?.stream.key ?? ''}
                   disabled={busy}
                   items={[
-                    ...(!current ? [{ value: null, label: m.subject_relation_loading({}, o) }] : []),
+                    ...(!current ? [{ value: '', label: m.subject_relation_loading({}, o), disabled: true }] : []),
                     ...choices.map((stream) => ({
                       value: stream.key,
                       label: `${stream.label} · ${stream.direction === 'in' ? m.subject_connections_in({}, o) : m.subject_connections_out({}, o)}`,
                     })),
                   ]}
-                  onValueChange={(value) => {
+                  onValueChange={(stream) => {
                     setCompletion('');
-                    void window.load(group, { stream: value ?? '' });
+                    void window.load(group, { stream });
                   }}
-                >
-                  <SharedSelect.SelectTrigger className="w-full max-w-full">
-                    <SharedSelect.SelectValue />
-                  </SharedSelect.SelectTrigger>
-                  <SharedSelect.SelectContent>
-                    <SharedSelect.SelectGroup>
-                      {!current && (
-                        <SharedSelect.SelectItem value={null}>
-                          {m.subject_relation_loading({}, o)}
-                        </SharedSelect.SelectItem>
-                      )}
-                      {choices.map((stream) => (
-                        <SharedSelect.SelectItem key={stream.key} value={stream.key}>
-                          {stream.label} ·{' '}
-                          {stream.direction === 'in'
-                            ? m.subject_connections_in({}, o)
-                            : m.subject_connections_out({}, o)}
-                        </SharedSelect.SelectItem>
-                      ))}
-                    </SharedSelect.SelectGroup>
-                  </SharedSelect.SelectContent>
-                </SharedSelect.Select>
-              </label>
+                />
+              </div>
               {snapshot.pages?.[group] ? (
                 snapshot.pages[group]!.page !== undefined ? (
                   <p role="status">{m.subject_connections_page_status({ page: snapshot.pages[group]!.page! }, o)}</p>
@@ -730,14 +708,13 @@ function NativeNeighbourhood({
                   htmlFor={`${id}-${index}`}
                   className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]"
                 >
-                  <input
+                  <Checkbox
                     id={`${id}-${index}`}
-                    type="checkbox"
                     checked={properties.includes(stream.property)}
-                    disabled={!properties.includes(stream.property) && properties.length >= 8}
-                    onChange={(event) =>
+                    disabled={busy || (!properties.includes(stream.property) && properties.length >= 8)}
+                    onCheckedChange={(checked) =>
                       setProperties((current) =>
-                        event.target.checked
+                        checked
                           ? [...current, stream.property]
                           : current.filter((property) => property !== stream.property),
                       )
@@ -747,27 +724,17 @@ function NativeNeighbourhood({
                 </label>
               ))}
             </div>
-            <label className="block space-y-2">
-              <span>{m.subject_connections_depth({}, o)}</span>
-              <SharedSelect.Select
-                value={depth}
-                items={[
-                  { value: 1, label: '1' },
-                  { value: 2, label: '2' },
-                ]}
-                onValueChange={(value) => value !== null && setDepth(value)}
-              >
-                <SharedSelect.SelectTrigger>
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    <SharedSelect.SelectItem value={1}>1</SharedSelect.SelectItem>
-                    <SharedSelect.SelectItem value={2}>2</SharedSelect.SelectItem>
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
-            </label>
+            <ChoiceField
+              label={m.subject_connections_depth({}, o)}
+              className="w-fit"
+              value={String(depth)}
+              disabled={busy}
+              items={[
+                { value: '1', label: '1' },
+                { value: '2', label: '2' },
+              ]}
+              onValueChange={(value) => setDepth(value === '2' ? 2 : 1)}
+            />
           </fieldset>
           <Button
             variant="outline"

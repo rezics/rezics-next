@@ -54,7 +54,7 @@ export function createReportAssignmentEffect(pool: Pool): Effect {
         const accountRoute = routeOf(accountId)!;
         const active =
           revision !== undefined && (current.assignee_id === accountId || current.offered_to === accountId);
-        await runCommand(pool, { partition: partitionOf(accountRoute), deadline }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute), deadline }, async (tx) => {
           const updated = await project.run(tx, {
             route: accountRoute,
             account_id: accountId,

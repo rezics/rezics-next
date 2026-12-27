@@ -1,3 +1,4 @@
+import { chooseSelect } from '../support/select';
 import { installReactGlobals } from '../support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -97,7 +98,7 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
   const canvas = () => within(host);
   const click = async (name: string) => act(async () => user.click(canvas().getByRole('button', { name })));
   const select = async (label: string, value: string) =>
-    act(async () => user.selectOptions(canvas().getByRole('combobox', { name: label }), value));
+    chooseSelect(canvas().getByRole('combobox', { name: label }), value);
 
   try {
     await renderEditor();
@@ -163,9 +164,7 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
     expect(host.textContent).toContain(workField.label);
     const label = `Related work ${crypto.randomUUID().slice(0, 8)}`;
     await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), label));
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type_search_mode() }), 'id'),
-    );
+    await chooseSelect(canvas().getByRole('combobox', { name: m.catalogue_create_type_search_mode() }), 'id');
     await act(async () =>
       user.type(canvas().getByRole('textbox', { name: m.catalogue_create_type_search() }), 'schema:Movie'),
     );

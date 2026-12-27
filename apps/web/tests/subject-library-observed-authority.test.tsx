@@ -148,6 +148,7 @@ const admitted = [
 const collection = (owner: string) => ({
   id: id(owner === 'A' ? 41 : 42),
   title: `${owner} private Collection`,
+  visibility: 'private' as const,
   memberCount: 2,
   curatorAccountId: owner,
   curator: null,
@@ -589,7 +590,7 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   await act(async () =>
     window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
   );
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   const entry = entries[0]!.data;
   expect(entry).toMatchObject({ expectedReader: 'A', expectedCredential: 'csrf-A', state: 'completed' });
   const member = entries[1]!.data;
@@ -610,9 +611,11 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   expect(labels).toHaveLength(1);
   const retries = () =>
     [...window.document.querySelectorAll('button')].filter((node) =>
-      [m.library_selection_retry(), m.library_entry_review_retry(), m.library_subject_label_retry_original()].includes(
-        node.textContent?.trim() ?? '',
-      ),
+      [
+        m.library_subject_retry_add(),
+        m.library_entry_review_retry(),
+        m.library_subject_label_retry_original(),
+      ].includes(node.textContent?.trim() ?? ''),
     );
   expect(retries()).toHaveLength(3);
   await act(async () => {

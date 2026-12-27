@@ -1,4 +1,5 @@
-import { installWindowGlobals } from './support/dom-globals.ts';
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
 import type { ValuePage, ValueRead } from '../src/features/catalogue/value-explanation';
@@ -9,8 +10,16 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 test('selected-value evidence has independent family sections, complete supplied readings and unchanged manual controls', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
-  const globals = ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'IS_REACT_ACT_ENVIRONMENT'];
-  const restoreDomGlobals = installWindowGlobals(window, globals);
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLButtonElement: window.HTMLButtonElement,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
+    Event: window.Event,
+    KeyboardEvent: window.KeyboardEvent,
+    MouseEvent: window.MouseEvent,
+    PointerEvent: window.PointerEvent,
+    CSS: window.CSS,
+  });
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { ConnectedStory } = await import('../src/stories/support/connected-story');
@@ -129,8 +138,8 @@ test('selected-value evidence has independent family sections, complete supplied
       const citations = section(article, m.sources_citations());
       const decision = section(article, m.value_decision());
       const change = section(article, m.value_change());
-      const technical = article.querySelector<HTMLDetailsElement>('details')!;
-      const ordered = [selected, citations, decision, change, technical];
+      const trigger = article.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
+      const ordered = [selected, citations, decision, change, trigger];
       for (let at = 1; at < ordered.length; at++) {
         expect(
           ordered[at - 1]!.compareDocumentPosition(ordered[at]!) & window.Node.DOCUMENT_POSITION_FOLLOWING,
@@ -166,7 +175,9 @@ test('selected-value evidence has independent family sections, complete supplied
       expect(citations.textContent).toContain(m.value_reference_unavailable());
       expect(text(decision)).toContain(m.value_not_returned());
       expect(text(decision)).not.toContain(m.candidate_rejected_state());
-      expect(technical.open).toBe(false);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      const technical = await openResourceDetails(article, m.catalogue_technical_details());
+      const codes = [...technical.querySelectorAll('button code')].map((code) => code.textContent);
       for (const bytes of [
         page.id,
         page.context,
@@ -174,20 +185,17 @@ test('selected-value evidence has independent family sections, complete supplied
         page.statement!.property.id,
         page.statement!.rezics.release,
       ]) {
-        expect(technical.textContent).toContain(bytes);
+        expect(codes.filter((code) => code === bytes)).toHaveLength(1);
         expect(text(article)).not.toContain(bytes);
       }
       expect(technical.textContent).toContain(m.changes_revision({ revision: '2' }));
+      await closeResourceDetails(technical);
       for (const control of article.querySelectorAll<HTMLElement>('a,button,summary')) {
         control.focus();
         expect(window.document.activeElement).toBe(control);
       }
       expect(article.querySelector('a button, a summary, a a')).toBeNull();
     }
-    const firstDetails = articles[0]!.querySelector<HTMLDetailsElement>('details')!;
-    await act(async () => firstDetails.querySelector('summary')!.click());
-    expect(firstDetails.open).toBe(true);
-    expect(articles[1]!.querySelector<HTMLDetailsElement>('details')!.open).toBe(false);
     await act(async () => button(articles[0]!, m.value_more()).click());
     await act(async () => button(articles[1]!, m.candidate_reload()).click());
     expect(more).toEqual([[valueCursor], []]);
@@ -204,7 +212,6 @@ test('selected-value evidence has independent family sections, complete supplied
     expect(articles.flatMap((article) => [...article.querySelectorAll('h2')].map((heading) => heading.id))).toEqual(
       ids,
     );
-    expect(firstDetails.open).toBe(true);
     await render(pair(true, true));
     expect(container.querySelector('h2')).toBeNull();
     await render(pair());
@@ -253,10 +260,10 @@ test('selected-value evidence has independent family sections, complete supplied
         expect(text(decisionSection)).toContain(adoptionMessage);
         expect(text(decisionSection)).toContain(m.context_global());
         expect(text(decisionSection)).toContain(m.candidate_rank_preferred());
-        expect(container.querySelector('details')?.textContent).toContain(
-          m.value_candidate_revision({ revision: '7' }),
-        );
-        expect(container.querySelector('details')?.textContent).toContain('exact-decision-release');
+        const review = await openResourceDetails(container, m.catalogue_technical_details());
+        expect(review.textContent).toContain(m.value_candidate_revision({ revision: '7' }));
+        expect(review.textContent).toContain('exact-decision-release');
+        await closeResourceDetails(review);
         expect(text(container)).not.toContain('exact-decision-release');
         expect([...container.querySelectorAll('button')].some((node) => node.textContent === m.value_more())).toBe(
           false,
@@ -310,7 +317,9 @@ test('selected-value evidence has independent family sections, complete supplied
       expect(container.querySelector('[role="status"]')?.textContent).toBe(message);
       expect(text(container)).not.toContain(value);
       expect(container.querySelector('h2')).toBeNull();
-      expect(container.querySelector('details')?.textContent).toContain(candidateContext);
+      const details = await openResourceDetails(container, m.catalogue_technical_details());
+      expect(details.textContent).toContain(candidateContext);
+      await closeResourceDetails(details);
     }
     for (const [kind, message] of [
       ['denied', m.value_denied()],
@@ -344,11 +353,13 @@ test('selected-value evidence has independent family sections, complete supplied
         propertyLabel: { text: '', lang: 'fr' },
         title: { text: '', lang: 'fr' },
         typeLabel: { text: '' },
+        competition: { kind: 'denied' },
         change: { kind: 'denied' },
       },
     });
     expect(section(container, m.subject_value_unlabelled()).querySelector('h2')?.getAttribute('lang')).toBe('fr');
-    expect(text(section(container, m.value_change()))).toBe(m.value_change() + m.value_metadata_denied());
+    expect(text(section(container, m.value_decision()))).toContain(m.value_metadata_denied());
+    expect(text(section(container, m.value_change()))).toBe(m.value_change() + m.changes_denied());
     await show({
       ...supplied,
       page: {

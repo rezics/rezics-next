@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { applySearchFacetState, createSearchApplication } from '../src/search/search-application';
+import { applySearchFacetState, createSearchApplication, searchFacetRetry } from '../src/search/search-application';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { validateSearchInput } from '../src/search/search-query-input';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
@@ -67,7 +67,9 @@ test('the editor and preview cannot reuse or disclose a full result window', asy
   expect(editor).toMatchObject({ discovery: { status: 'ready', page: { hits: [], next: null } } });
   expect(editor.typeChoices).toHaveLength(discoveryExample.kinds.values.length);
   const full = await app.read(input, context);
-  expect(bodies[2]).toMatchObject({ text: 'Mira', limit: 10 });
+  expect(bodies[2]).toMatchObject({ text: 'Mira', limit: 10, representation: 'discovery-v1', descriptions: true });
+  expect(bodies[2]).not.toHaveProperty('properties');
+  expect(full.yearProperties.length).toBeGreaterThan(0);
   expect(full.discovery).toMatchObject({ status: 'ready', page: { hits: discoveryExample.hits, next: 'next-window' } });
   expect(bodies).toHaveLength(3);
 });
@@ -271,6 +273,94 @@ test.each([
   expect(options).toEqual([]);
 });
 
+test('only the standalone released asset pair skips Type options while keeping every predicate and retry', async () => {
+  const searches: { filter: unknown; facetPreview: { keepType: boolean; query: Omit<FacetRequest, 'facets'> } }[] = [];
+  const options: FacetRequest[] = [];
+  const preparing = { status: 503, error: { code: 'index_not_ready' } };
+  const types = { ...bundledRelease.types };
+  let embedded = false;
+  let statement = 'all';
+  const app = createSearchApplication({
+    readRelease: async () => ({ ...bundledRelease, types }),
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: (typeof searches)[number]) {
+              searches.push(body);
+              return {
+                status: 200,
+                data: {
+                  ...discoveryExample,
+                  hits: [],
+                  applicability: { type: 'all', statement },
+                  ...(embedded && { facetPreview: preparing }),
+                },
+              };
+            },
+          },
+          $facets: {
+            async post(body: FacetRequest) {
+              options.push(body);
+              return preparing;
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const input = {
+    query: '',
+    locale: 'en',
+    deferBookFacets: true,
+    facetValues: { type: ['rezics:CreativeAsset', 'rezics:AssetVersion'], 'rezics:assetKind': ['model'] },
+    ranges: { 'rezics:triangleCount': { type: 'quantity', unit: '1', lte: '46080' } },
+  };
+  const read = (presentation: Partial<SearchRequestParams>) =>
+    app.read(validateSearchInput({ ...input, ...presentation }), { signal: new AbortController().signal });
+  const catalogue = await read({});
+  const page = await read({ standalone: true });
+  expect(page.queryState).toEqual(catalogue.queryState);
+  const first = searches[0]!;
+  expect(first.facetPreview.keepType).toBe(true);
+  expect(searches[1]).toEqual({ ...first, facetPreview: { ...first.facetPreview, keepType: false } });
+  expect(first.filter).toEqual({
+    and: expect.arrayContaining([
+      { type: { in: input.facetValues.type } },
+      { statement: { property: 'rezics:assetKind', in: ['model'] } },
+      { statement: { property: 'rezics:triangleCount', range: input.ranges['rezics:triangleCount'] } },
+    ]),
+  });
+  expect(first.facetPreview.query.filter).toEqual(first.filter);
+  const native = options[0]!;
+  expect(native.facets).toContainEqual({ property: 'type', size: 10 });
+  const remaining = native.facets.filter(({ property }) => property !== 'type');
+  expect(options[1]).toEqual({ ...first.facetPreview.query, facets: remaining });
+  expect(page.refinement?.failedRequest).toEqual(remaining);
+
+  embedded = true;
+  const preview = await read({ standalone: true });
+  expect(preview.refinement?.initial?.status).toBe('preparing');
+  expect(preview.refinement?.failedRequest).toEqual(remaining);
+  expect(options).toHaveLength(2);
+  statement = 'none';
+  expect((await read({ standalone: true })).refinement?.failedRequest).toEqual([{ property: 'type', size: 10 }]);
+
+  statement = 'all';
+  for (const overrides of [
+    { panel: 'editor' as const },
+    { kinds: ['rezics:CreativeAsset'] },
+    { facetValues: { type: ['rezics:CreativeAsset'] } },
+    { facetValues: { type: ['rezics:CreativeAsset', 'schema:Book'] } },
+  ]) {
+    await read({ standalone: true, ...overrides });
+    expect(searches.at(-1)?.facetPreview.keepType).toBe(true);
+  }
+  delete types['rezics:AssetVersion'];
+  await read({ standalone: true });
+  expect(searches.at(-1)?.facetPreview.keepType).toBe(true);
+});
+
 test('filtered Book windows use applicable facet previews and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {
@@ -286,10 +376,12 @@ test('filtered Book windows use applicable facet previews and retain native refu
   const options: FacetRequest[] = [];
   let standalone = 0;
   let refuse = false;
+  let preparing = false;
   let proved = false;
   const reply = (body: FacetRequest) => {
     options.push(body);
     if (refuse) return { status: 403, error: { code: 'forbidden' } };
+    if (preparing) return { status: 503, error: { code: 'index_not_ready' } };
     return {
       status: 200,
       data: {
@@ -378,4 +470,22 @@ test('filtered Book windows use applicable facet previews and retain native refu
   expect(options).toHaveLength(5);
   expect(standalone).toBe(1);
   expect(document.recovery).toMatchObject({ status: 'denied' });
+
+  // A list retry can settle while its independent first page of choices is still preparing.
+  refuse = false;
+  proved = false;
+  preparing = true;
+  const pending = await app.read(request, { signal });
+  expect(pending.refinement?.initial?.status).toBe('preparing');
+  expect(pending.selectedFacetLabels['schema:keywords']?.[keyword]).toBeUndefined();
+  const ready = first.refinement?.initial;
+  if (ready?.status !== 'ready') throw new Error('Expected current choices');
+  expect(searchFacetRetry(pending, options[0]!.facets, ready, 'en')).toEqual({ initial: ready });
+  const choices = ready.page.facets.filter(({ property }) => property === 'schema:keywords');
+  const one = { ...ready, page: { ...ready.page, facets: choices } };
+  const tag = { property: 'schema:keywords', size: 10 };
+  expect(searchFacetRetry(pending, [tag], one, 'en')).toEqual({
+    labels: { 'schema:keywords': { [keyword]: first.selectedFacetLabels['schema:keywords']![keyword] } },
+  });
+  expect(searchFacetRetry(pending, [{ ...tag, cursor: 'later' }], one, 'en')).toBeUndefined();
 });

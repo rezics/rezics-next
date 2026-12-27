@@ -2,10 +2,9 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, type Admission, type JobContext } from '../http/request.ts';
-import { defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import {
@@ -46,12 +45,12 @@ const failure = () => ({
   404: problemSchema('not_found'),
   409: problemSchema('conflict'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
 });
 function detail(operation: string, scope: string, selling = false) {
   return {
     operationId: 'asset_shop.' + operation,
+    'x-requires-mount': 'asset-shop',
     'x-exposure': selling ? 'gate:selling' : 'gate:purchases',
     'x-action': 'asset_shop:' + scope,
     'x-authority-anchor': 'own-account',
@@ -60,8 +59,8 @@ function detail(operation: string, scope: string, selling = false) {
     security: [{ bearerAuth: [] }],
   };
 }
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
 export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool: Pool; shop?: AssetShopPort }) {
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
   async function visit<T>(ctx: Scope, work: (shop: AssetShopPort, request: ShopRequest) => Promise<T>) {
     ctx.set.headers['cache-control'] = 'private, no-store';
     const { actor, authorize, admission, job } = ctx;
@@ -121,7 +120,11 @@ export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool:
     )
     .post(
       '/v1/assetShop/quote',
-      { body: cart, response: { 200: quoteSchema, ...failure() }, detail: detail('quote', 'read') },
+      {
+        body: cart,
+        response: { 200: quoteSchema, ...failure() },
+        detail: { ...detail('quote', 'read'), 'x-read-only': true },
+      },
       (ctx) => visit(ctx, (shop, request) => shop.quote(request, ctx.body.ids, ctx.body.code)),
     )
     .get(

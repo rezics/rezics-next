@@ -212,8 +212,8 @@ export function parseCreate(input: unknown): CopyInput {
     throw new CopyInvalidError('platformId');
   return {
     subjectId: subjectId(value.subjectId),
-    ...(Object.hasOwn(value, 'kind') ? { kind: vocabularyValue(value.kind, 'kind') } : {}),
-    ...(Object.hasOwn(value, 'status') ? { status: vocabularyValue(value.status, 'status') } : {}),
+    kind: vocabularyValue(value.kind, 'kind'),
+    status: vocabularyValue(value.status, 'status'),
     location: textValue(Object.hasOwn(value, 'location') ? value.location : null, 'location'),
     source: textValue(Object.hasOwn(value, 'source') ? value.source : null, 'source'),
     acquiredOn: dateValue(Object.hasOwn(value, 'acquiredOn') ? value.acquiredOn : null, 'acquiredOn'),

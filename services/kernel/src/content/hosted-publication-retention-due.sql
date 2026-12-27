@@ -9,7 +9,7 @@ WITH input AS MATERIALIZED (
   SELECT pending.available_at,
          stage.route,stage.catalogue_id,stage.stage_id,stage.initiator_account_id,
          stage.owner_epoch::text,stage.source_revision_id,stage.expected_head_revision_id,
-         stage.expected_publication_id,stage.mode,stage.source_kind,stage.status,stage.sealed_at,
+         stage.expected_publication_id,stage.mode,stage.status,stage.sealed_at,
          EXISTS (
            SELECT 1 FROM content.hosted_publication_staging_seal seal
            WHERE seal.route=stage.route AND seal.catalogue_id=stage.catalogue_id AND seal.stage_id=stage.stage_id
@@ -48,7 +48,7 @@ WITH input AS MATERIALIZED (
 SELECT to_char(page.available_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS available_at,
        page.route,page.catalogue_id,page.stage_id,page.initiator_account_id,page.owner_epoch,
        page.source_revision_id,page.expected_head_revision_id,page.expected_publication_id,
-       page.mode,page.source_kind,page.status,page.sealed_at,page.has_seal,
+       page.mode,page.status,page.sealed_at,page.has_seal,
        page.staging_cleanup_completed,page.candidate_status,page.candidate_mode,
        page.candidate_owner_epoch,page.candidate_generation_id,page.candidate_cleanup_completed
 FROM page

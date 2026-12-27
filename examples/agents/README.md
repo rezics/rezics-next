@@ -10,7 +10,8 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | Guide | Use it to |
 | --- | --- |
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
-| [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) with a local model. |
+| [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
+| [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
@@ -44,11 +45,11 @@ For hosts that discover skills on disk, the folders under
 
 | Host setting | Effect |
 | --- | --- |
-| No `REZICS_ORIGIN` | Local guides, Conversation import and projection, Knowledge preparation. |
+| No `REZICS_ORIGIN` | Local guides, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `feeds`, `subjects`, `benchmarks`, `conversations` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
+| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `feeds`, `subjects`, `benchmarks`, `conversations`, `publishing` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
 | `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit the separate confirmed discard of an unpublished Conversation under a write grant. |
 
 Pass credentials in the trusted host environment. Keep development secrets in the primary checkout's
@@ -57,6 +58,31 @@ The host fixes the origin, refuses redirects and checks the same allowlist on di
 These local grants control what the agent can attempt. Native access controls still decide each call.
 Use separate sessions for different accounts. The agent can see prompts and returned tool data.
 Run the local CLI first when the unredacted source must stay out of a remote model's context.
+
+## Publish as a designated author
+
+Use a separate host for each author. In Website Settings, the author grants the contributor account
+or one exact organization role permission to publish at a place, optionally only in one Thread.
+Copy the invitation reference to the trusted host. Keep the reference out of model arguments.
+Use the contributor's ID and bearer with `REZICS_ORIGIN` and the variables below.
+
+```sh
+export REZICS_AGENT_TOPICS=publishing
+export REZICS_AGENT_PUBLISHING_AS="$AUTHOR_ACCOUNT_ID.$GRANT_ID"
+export REZICS_AGENT_ACCESS=read
+echo '{}' | bun examples/agents/cli.ts publishing_scope
+```
+
+For an automated contributor, [enroll a dedicated key](../../packages/client/README.md#automated-publisher-setup).
+Set `REZICS_ACCOUNT_ID` to that Actor, `REZICS_AUTH_ORIGIN` to its Auth server and
+`REZICS_AGENT_PUBLISHER_KEY_FILE` to the private file path. Leave `REZICS_ACCESS_TOKEN` unset.
+This profile exposes only publishing tools and local guides. The host renews short-lived tokens in memory.
+
+After reviewing a public change, enable `REZICS_AGENT_ACCESS=publish` in the host and restart it.
+The [publishing guide](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) specifies
+the two destinations and retry rules. In application code, pass `publishingAs: { accountId, grantId }`
+to `rezicsAgent` and supply the contributor’s own token or async token provider. Grant issuance,
+claim and revocation stay outside the agent's tools.
 
 ## Curate a feed with your own model
 
@@ -117,6 +143,49 @@ To use the results in the Web app, ask the model for
 
 Paste the object under **Tune feed → Learning and sharing**. Review the phrases before saving them.
 For exact ranking of individual posts, use the [prompt for the current batch](../../apps/web/src/feeds/model-assist.md).
+
+## Edit private feeds and sidebar groups
+
+The same CLI and MCP tools can preview a ranking without contacting the server. For example,
+this reads only the two submitted rows.
+
+```sh
+echo '{"rule":{"more":["architecture"]},"rows":[{"id":"1","title":"Travel"},{"id":"2","title":"Architecture in Osaka"}]}' |
+  bun examples/agents/cli.ts feed_tuning_preview
+```
+
+With the account and token set in the trusted host, use `feed_configuration_read` to obtain the
+current preference version. The default result covers feeds, tuning, tabs and interests. Add
+`includeLayout` for sidebar details. This example keeps existing rules and groups, moves Zones
+first, and changes one Home field. Run in a private shell and keep the preview local.
+
+```sh
+version=$(echo '{"includeLayout":true}' | bun examples/agents/cli.ts feed_configuration_read | jq -er '.version')
+edit=$(jq -cn --argjson version "$version" '{
+  expectedVersion:$version,
+  changes:{sectionOrder:["zones"],feedTuning:[{id:"home",more:["architecture"]}]}
+}')
+printf '%s\n' "$edit" | bun examples/agents/cli.ts feed_configuration_preview
+```
+
+Only after reviewing the proposed changes and obtaining authorization, save through a host
+with `REZICS_AGENT_ACCESS=draft`. Keep the same `save` value for any uncertain retry.
+
+```sh
+save=$(printf '%s\n' "$edit" | jq -c --arg key "$(bun -e 'console.log(crypto.randomUUID())')" '. + {key:$key}')
+printf '%s\n' "$save" | REZICS_AGENT_ACCESS=draft bun examples/agents/cli.ts feed_configuration_save
+```
+
+The host checks the current owner, version and update advice. A conflict needs a fresh read and
+review. A confirmed save has been read back. See the
+[configuration guide](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#edit-private-feeds-and-the-sidebar)
+for the distinction between keyed edits and replacing ordered lists.
+
+Signed-in Home also accepts `{"stream":"home","mix":"explore","limit":6}`. An optional
+`focus` uses up to eight comma-separated literal phrases chosen by the reader. It travels in
+the Kernel query string. Keep private recommendations and suggestions local unless the reader
+selects those phrases. Reuse an opening page’s `replay` as the cursor with the original inputs
+to revisit the same boundary. Use `next` to go forward.
 
 ## From a public answer to a private note
 

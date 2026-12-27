@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { relatedWorkDirectory } from './related-works.ts';
 import canonicalize from 'canonicalize';
 import type { PageDocumentRead } from './documents.ts';
 import {
@@ -157,7 +158,7 @@ type Candidate = { cost: number; positions: Set<string> };
  */
 export function allPlansFit(registry: CompositionRegistry, document: CompositionDocument, page: PageContext): boolean {
   const components = new Map(registry.components.map((component) => [component.type, component]));
-  const directory = singleCreditStream(document);
+  const directory = singleCreditStream(document) || !!relatedWorkDirectory(document);
   const groups = new Map<string, string>();
   const candidates = new Map<string, Candidate>();
   for (const node of walkStructuralContent(registry, document.content)) {
@@ -207,9 +208,10 @@ export function planReads(
   const nodes = new Map<string, string>();
   let continued = false;
   let cost = 0;
-  const selected = singleCreditStream(document)
-    ? (page.stream ?? page.continuation?.node ?? document.content[0]!.props.id)
-    : undefined;
+  const selected =
+    singleCreditStream(document) || relatedWorkDirectory(document)
+      ? (page.stream ?? page.continuation?.node ?? document.content[0]!.props.id)
+      : undefined;
   for (const node of walkNodes(registry, document)) {
     if (selected !== undefined && node.props.id !== selected) continue;
     let read = components.get(node.type)!.read?.(node.props, page);
@@ -219,6 +221,7 @@ export function planReads(
         !read ||
         (read.kind !== 'links' &&
           read.kind !== 'relations' &&
+          read.kind !== 'relatedWorks' &&
           read.kind !== 'subjectThreads' &&
           read.kind !== 'members' &&
           read.kind !== 'search') ||

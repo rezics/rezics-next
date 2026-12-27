@@ -122,10 +122,13 @@ function checked<T extends v.GenericSchema>(schema: T, input: unknown): v.InferO
   return result.output;
 }
 
+export type RevokedRelease = { id: string; version: string; sha256: string; reason?: string };
+
 export class ExtensionCatalogue {
   constructor(
     private readonly endpoint: string | undefined,
     private readonly fetcher: typeof fetch,
+    private readonly onRevocation: (release: RevokedRelease) => Promise<void>,
   ) {}
 
   private async request(
@@ -217,6 +220,15 @@ export class ExtensionCatalogue {
     const release = listedRelease(result.release, packageId);
     if (release.artifact.tag !== releaseId || release.proof.signature !== signature) {
       throw new Error('The signed REZICS listing changed. Review the release again.');
+    }
+    // Every status read, including the final install check and reporting, goes through this binding.
+    if (result.state === 'revoked') {
+      await this.onRevocation({
+        id: packageId,
+        version: release.version,
+        sha256: release.artifact.sha256,
+        ...(result.reason && { reason: result.reason }),
+      });
     }
     return { ...result, release };
   }

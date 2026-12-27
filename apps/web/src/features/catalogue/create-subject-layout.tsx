@@ -20,8 +20,9 @@ export function CreatedSubjectIdentity({
   typeLabel?: string;
 }) {
   const name = pickText(item?.labels ?? {}, locale);
+  const summary = pickText(item?.descriptions ?? {}, locale);
   return (
-    <div className="min-w-0 max-w-full space-y-1 wrap-anywhere">
+    <div className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-3 wrap-anywhere">
       {name.text && (
         <p className="text-lg font-semibold">
           <bdi lang={name.lang ?? undefined}>{name.text}</bdi>
@@ -33,7 +34,16 @@ export function CreatedSubjectIdentity({
           )}
         </p>
       )}
-      <ResourceIdentifier value={id} locale={locale} />
+      {summary.text && (
+        <p lang={summary.lang ?? undefined} dir="auto" className="max-w-prose text-pretty">
+          {summary.text}
+        </p>
+      )}
+      <ResourceIdentifier
+        value={id}
+        label={m.specialist_identity_subject_id({}, { locale: locale as never })}
+        locale={locale}
+      />
     </div>
   );
 }

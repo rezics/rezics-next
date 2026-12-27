@@ -169,7 +169,7 @@ nativeTest(
       await ui(page.getByRole('heading', { name: m.changes_title(), exact: true })).toBeVisible();
       await page.getByRole('button', { name: new RegExp(`^Revision ${rejection.revision}(?!\\d)`) }).click();
       await ui(page.getByText(m.changes_rejected_detail(), { exact: true })).toBeVisible();
-      await page.getByRole('link', { name: m.changes_review_current(), exact: true }).click();
+      await page.getByRole('link', { name: m.changes_view_proposal(), exact: true }).click();
       await ui(page.getByRole('heading', { name: m.facts_title(), exact: true })).toBeVisible();
       const reviewAddress = new URL(page.url());
       expect(reviewAddress.pathname).toBe(fixture.path);

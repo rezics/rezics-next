@@ -1,12 +1,5 @@
-export function origin(value?: string) {
-  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.includes('\\')) return;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.origin;
-  } catch {
-    // A free-form host or path is not a verified HTTPS origin.
-  }
-}
+import { credentialOrigin as origin } from '@rezics/vault/view';
+export { origin };
 
 // Only a manually entered exception may infer HTTPS from a bare host.
 // Never promote a stored login with a missing scheme into a match.

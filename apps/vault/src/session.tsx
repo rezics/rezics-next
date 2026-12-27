@@ -1,3 +1,4 @@
+import { vaultChoices } from './references';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
@@ -9,6 +10,9 @@ import {
   Folder,
   FolderOpen,
   GitMerge,
+  Star,
+  Tags,
+  ListFilter,
   History as Timeline,
   KeyRound,
   KeySquare,
@@ -22,7 +26,7 @@ import {
 import type { Client, State } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useFieldError, useTask } from './ui';
 import { Gate, SaveCode } from './onboarding';
 import { SiteLogins, useSiteRequest, type SiteRequest } from './autofill';
@@ -36,13 +40,12 @@ import { EditorActivity, LockSoon, type EditorKind } from './editor-activity';
 import type { LoginSelection } from './site-login-conflict';
 import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
-import { liveFolder } from './folders';
+import { library, location as libraryLocation, pageFor } from './folders';
 import { History } from './history';
 import { PasswordNotice, Settings } from './settings';
 import { WaitingForDevice, ContinueApproval } from './trusted';
 import { recovery as words } from './messages';
 import { EmergencyNotice } from './emergency';
-import { group } from './model';
 import { access, automatic, items, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
@@ -160,33 +163,37 @@ function Manager({
   const { pending, error, run } = useTask();
   const view = state.vaults.find((v) => v.directory.id === vault) ?? state.vaults[0];
   const profile = state.profileId!;
-  const heads = useMemo(() => group(view?.heads ?? []), [view?.heads]);
-  const folder = page.startsWith('folder:') ? liveFolder(heads.get(page.slice(7))) : undefined;
-  const roots = [...heads.values()]
-    .map(liveFolder)
-    .filter((row) => row && !row.value.folder)
-    .sort((a, b) => a!.value.title.localeCompare(b!.value.title))
-    .slice(0, 6);
-  const conflicts = [...heads.values()].filter((rows) => rows.length > 1).length;
+  const lib = useMemo(() => view && library(view), [view]);
+  const address = lib && libraryLocation(lib, page);
+  const label = address?.label;
+  const roots = lib
+    ? [...lib.personal.labels.values()]
+        .filter((row) => row.type === 'folder' && !lib.personal.places.get(row.item)?.folder)
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .slice(0, 6)
+    : [];
+  const conflicts = lib ? lib.conflicts.size + lib.repairs.length : 0;
   const owner = !!view && view.directory.owner === profile;
   const nav: { id: Page; title: string; icon: typeof KeyRound }[] = [
     { id: 'all', title: items.all, icon: KeyRound },
+    { id: 'favorites', title: 'Favorites', icon: Star },
     { id: 'folders', title: items.folders, icon: FolderOpen },
+    { id: 'tags', title: items.tags, icon: Tags },
+    { id: 'filters', title: 'Saved filters', icon: ListFilter },
     { id: 'conflicts', title: items.conflicts + (conflicts ? ' · ' + conflicts : ''), icon: GitMerge },
     { id: 'trash', title: items.trash, icon: Trash2 },
     { id: 'history', title: timeline.history, icon: Timeline },
   ];
   if (owner) nav.push({ id: 'access', title: access.manage, icon: Users });
   if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
-  const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
-  const active: Page = page === 'logins' || page === 'settings' || page === 'totp' || folder ? page : current.id;
+  const section = address?.kind ? pageFor(address.kind, 'personal') : page;
+  const current = nav.find((entry) => entry.id === section) ?? nav[0]!;
+  const active: Page =
+    page === 'logins' || page === 'settings' || page === 'totp' || label || address?.index ? page : current.id;
   const [selectedLogin, selectLogin] = useState<LoginSelection>();
   useLayoutEffect(() => {
     if (active !== 'logins') selectLogin(undefined);
   }, [active]);
-  function openFolder(item?: string) {
-    setPage(item ? `folder:${item}` : 'folders');
-  }
   function switchVault(id: string) {
     setVault(id);
     if (active !== 'workspace') setPage('all');
@@ -347,21 +354,18 @@ function Manager({
               <Clock3 className="text-brand" />
               {items.otp}
             </Button>
-            <NativeSelect
-              className="min-w-0 flex-1 lg:hidden"
+            <ChoiceField<Page>
+              className="flex-1 lg:hidden"
               aria-label={text.section}
-              value={folder ? 'folders' : active}
-              onChange={(event) => setPage(event.target.value as Page)}
-            >
-              <option value="logins">Logins</option>
-              <option value="totp">{items.otp}</option>
-              {nav.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.id === 'access' ? access.short : item.title}
-                </option>
-              ))}
-              <option value="settings">{text.settings}</option>
-            </NativeSelect>
+              value={section === page ? active : section}
+              onValueChange={setPage}
+              items={[
+                { value: 'logins', label: 'Logins' },
+                { value: 'totp', label: items.otp },
+                ...nav.map((item) => ({ value: item.id, label: item.id === 'access' ? access.short : item.title })),
+                { value: 'settings', label: text.settings },
+              ]}
+            />
             <div
               className={
                 active === 'totp' || active === 'logins'
@@ -369,18 +373,13 @@ function Manager({
                   : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
               }
             >
-              <NativeSelect
+              <ChoiceField
                 aria-label={text.vault}
                 value={view.directory.id}
-                className="min-w-0 flex-1"
-                onChange={(event) => switchVault(event.target.value)}
-              >
-                {state.vaults.map((v) => (
-                  <option key={v.directory.id} value={v.directory.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </NativeSelect>
+                className="flex-1"
+                onValueChange={switchVault}
+                items={vaultChoices(state.vaults)}
+              />
               <Button
                 size="icon"
                 variant="outline"
@@ -413,8 +412,8 @@ function Manager({
                 {nav.map(({ id, title, icon: Icon }) => (
                   <Button
                     key={id}
-                    variant={active === id ? 'secondary' : 'ghost'}
-                    aria-current={active === id ? 'page' : undefined}
+                    variant={section === id && !label ? 'secondary' : 'ghost'}
+                    aria-current={section === id && !label ? 'page' : undefined}
                     className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
                     onClick={() => setPage(id)}
                   >
@@ -429,13 +428,20 @@ function Manager({
                         entry && (
                           <Button
                             key={entry.item}
-                            variant={entry.item === folder?.item ? 'secondary' : 'ghost'}
-                            className="ui-control min-w-0 justify-start gap-3 rounded-lg text-left"
-                            aria-current={entry.item === folder?.item ? 'page' : undefined}
-                            onClick={() => openFolder(entry.item)}
+                            variant={entry.item === label?.item ? 'secondary' : 'ghost'}
+                            className="ui-control h-auto min-w-0 justify-start gap-3 rounded-lg text-left"
+                            aria-current={entry.item === label?.item ? 'page' : undefined}
+                            onClick={() => setPage(`folder:${entry.item}`)}
                           >
                             <Folder className="text-muted-foreground" />
-                            <span className="truncate">{entry.value.title}</span>
+                            <span className="grid min-w-0">
+                              <span className="truncate">{entry.title}</span>
+                              {lib?.labels.personal.has(entry.item) && (
+                                <bdi className="font-mono text-xs text-muted-foreground">
+                                  {lib.labels.personal.get(entry.item)}
+                                </bdi>
+                              )}
+                            </span>
                           </Button>
                         ),
                     )}
@@ -525,10 +531,11 @@ function Manager({
               filter={active}
               view={view}
               profile={profile}
-              title={folder?.value.title ?? current.title}
-              openFolder={openFolder}
-              showCodes={(folder) => {
-                setCodeFolder(view.directory.id + '/' + folder);
+              title={label?.title ?? current.title}
+              lib={lib!}
+              navigate={setPage}
+              showCodes={(folder, scope) => {
+                setCodeFolder(view.directory.id + '/' + scope + '/' + folder);
                 setPage('totp');
               }}
             />
@@ -704,7 +711,7 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   if (state.locked || !state.profileId)
     return (
       <Gate
-        key={gate + '/' + state.profileLocks}
+        key={gate + '/' + state.selection + '/' + state.profileLocks}
         profileId={state.profileId}
         trusted={!!state.enrolled && !state.approvalByDevice && !state.delegation}
         assistServer={!state.delegation ? state.server : undefined}

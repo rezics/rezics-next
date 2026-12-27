@@ -63,6 +63,7 @@ import emptyCandidates from '../access/permission-candidates-empty.sql';
 import permissions from '../access/permission-check.sql';
 import assignment from '../access/permission-assignment.sql';
 import membership from '../access/permission-membership.sql';
+import realmRole from '../community/membership-role.sql';
 import opening from '../access/gates/opening-read.sql';
 
 type NativePublicOutputOperations = NonNullable<ReturnType<typeof requireLibraryDomain>['nativePublicOutput']>;
@@ -402,6 +403,9 @@ function costs() {
       register(inverse.sql, fixed(4004, 1, 128128));
       register(assignment.sql, fixed(8, 2, 512));
       register(membership.sql, fixed(32, 5, 1024));
+      // Community's single Realm ACL hit reads its anchor, current interval and next start.
+      // The two role projections and intermediate rows are bounded in membership-access-work.
+      register(realmRole.sql, () => ({ nativeRows: 16, nativePoints: 3, emptySeeks: 2, bytes: 1024 }));
       // PostgreSQL folds the dependency-bound empty inverse to one Result and visits no ACL rows.
       register(emptyCandidates.sql, fixed(1, 0, 0));
       // Anonymous decisions scan only the supplied UUIDs and return one fixed-width decision per distinct target.
@@ -1218,7 +1222,7 @@ export async function readNativeCollectionStateGroup(
         subjectId: string;
         state: string | null;
         ownerWriteSeq: bigint | null;
-        pin: ReturnType<typeof decodeLibraryProfilePin>;
+        pin: ReturnType<typeof decodeLibraryProfilePin> | null;
       }[] = [];
       for (const original of input.originals) {
         const key = { route: current.route, account_id: current.curatorAccountId, subject_id: original };
@@ -1234,7 +1238,7 @@ export async function readNativeCollectionStateGroup(
           subjectId: row.subjectId,
           state: row.state,
           ownerWriteSeq: row.ownerWriteSeq === null ? null : BigInt(row.ownerWriteSeq),
-          pin: decodeLibraryProfilePin(row.libraryProfilePin),
+          pin: row.state === null ? null : decodeLibraryProfilePin(row.libraryProfilePin),
         });
       }
       const winner = newestEntryState(facts);

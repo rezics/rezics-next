@@ -32,6 +32,7 @@ import { STANDARD_QUESTION_ID } from './review-vote';
 import { citationScore } from './review-rating-display';
 import { WrittenRating } from './own-rating-reviews';
 import { LocalWritingPreview } from './local-writing-draft-controls';
+import { realmReference } from '../community/realm-place';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination, SubjectPublicationPageResult } from './new-thread-read';
@@ -253,13 +254,16 @@ function NewThreadEditor({
     ? lockedSubmissionContext.current.value
     : liveSubmissionContext;
 
+  // A refreshed Home can rename a Realm without replacing the author's draft or publication intent.
+  const discussionHome = visibleDestination && !meeting && !origin.subjectRoot && !review && board.realmId === placeId;
+  const label = discussionHome ? board.title?.trim() || null : origin.label;
   useLayoutEffect(() => {
-    const title = `${(bound ? origin.label : null) ?? m.thread_new_heading()} – REZICS`;
+    const title = `${(bound ? label : null) ?? m.thread_new_heading()} – REZICS`;
     document.title = title;
     document.head
       .querySelectorAll<HTMLMetaElement>('meta[property="og:title"], meta[name="twitter:title"]')
       .forEach((meta) => meta.setAttribute('content', title));
-  }, [bound, origin.label]);
+  }, [bound, label]);
 
   const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
   const subject =
@@ -309,7 +313,8 @@ function NewThreadEditor({
       : question
         ? m.thread_question_write()
         : m.thread_new_heading();
-  const place = bound ? (origin.label ?? m.own_drafts_board_unavailable()) : m.own_drafts_board_unavailable();
+  const place = bound ? (label ?? m.own_drafts_board_unavailable()) : m.own_drafts_board_unavailable();
+  const reference = discussionHome ? realmReference(placeId, board.realmAddress) : null;
   const community = visibleDestination?.community;
   const realm = community?.state === 'available' ? community : null;
   const realmLink = realm ? (
@@ -338,20 +343,29 @@ function NewThreadEditor({
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
   const draftChoice =
     bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
-      <Field orientation="horizontal" className="min-h-10 min-w-0 flex-1 gap-2" inert={!editable}>
-        <Checkbox
-          id={draftOptionId}
-          checked={accountDraft}
-          disabled={!editable}
-          onCheckedChange={(checked) => {
-            if (!lifetime.isEditable(ticket)) return;
-            setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
-          }}
-        />
-        <FieldLabel htmlFor={draftOptionId} className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal">
-          {m.thread_new_private_option()}
-        </FieldLabel>
-      </Field>
+      <>
+        <p id={`${draftOptionId}-help`} className="min-w-0 basis-full text-xs text-muted-foreground">
+          {m.thread_new_private_help()}
+        </p>
+        <Field orientation="horizontal" className="min-h-10 min-w-0 grow basis-40 gap-2" inert={!editable}>
+          <Checkbox
+            id={draftOptionId}
+            aria-describedby={`${draftOptionId}-help`}
+            checked={accountDraft}
+            disabled={!editable}
+            onCheckedChange={(checked) => {
+              if (!lifetime.isEditable(ticket)) return;
+              setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
+            }}
+          />
+          <FieldLabel
+            htmlFor={draftOptionId}
+            className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal"
+          >
+            {m.thread_new_private_option()}
+          </FieldLabel>
+        </Field>
+      </>
     ) : null;
   const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>
@@ -473,6 +487,11 @@ function NewThreadEditor({
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
                 <dd className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
                   {realm?.name === place && !realmReturn ? realmLink : place}
+                  {reference && (
+                    <bdi dir="ltr" className="min-w-0 wrap-anywhere text-muted-foreground">
+                      {reference}
+                    </bdi>
+                  )}
                   {review && editable && !ratingPending && bound && origin.subjectRoot && (
                     <ReviewDestination
                       writing={existing ? undefined : reviewWriting}
@@ -573,6 +592,15 @@ function NewThreadEditor({
                     initialKey={origin.idempotencyKey}
                     {...(initialStep ? { initialBody: initialStep } : {})}
                     titleRequired
+                    publishingSupported={
+                      !review &&
+                      !question &&
+                      !primarySubject &&
+                      bound &&
+                      admitted &&
+                      (placeId === PAGE_GLOBAL_CONTEXT || board.visibility === 'public')
+                    }
+                    publishingRestricted={!!discussionSubjectIds.length || mode !== null}
                     renderTitleSuggestions={
                       !review && editable && admitted
                         ? (title, focusTitle) => (
@@ -606,6 +634,7 @@ function NewThreadEditor({
                             delivery,
                             heading,
                             place,
+                            reference,
                             origin.subjectRoot ? subjectTitle : null,
                             ...reviewTags.map(({ name }) => name),
                             ...discussionSubjects.map(({ title }) => title),
@@ -638,9 +667,14 @@ function NewThreadEditor({
                       body,
                       idempotencyKey: key,
                       mediaIds,
+                      publishingAs,
                       submissionContext: originalContext,
                     }) => {
-                      if (!lifetime.isCurrent(ticket) || !originalContext)
+                      if (
+                        !lifetime.isCurrent(ticket) ||
+                        !originalContext ||
+                        (!review && originalContext.placeId !== placeId)
+                      )
                         return { ok: false as const, reason: 'unavailable' as const };
                       const draft =
                         'visibility' in originalContext && originalContext.visibility === 'draft'
@@ -654,12 +688,26 @@ function NewThreadEditor({
                           body,
                           idempotencyKey: key,
                           ...originalContext,
+                          ...(publishingAs ? { publishingAs } : {}),
                           ...(mediaIds.length > 0 ? { mediaIds } : {}),
                         },
                         headers: { 'X-CSRF-Token': lifetime.csrfToken },
                         fetch: draftFetch(body),
                       });
                       if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
+                      if (result.ok && (!review || publishingAs) && result.thread.placeId !== placeId)
+                        return { ok: false as const, reason: 'unavailable' as const };
+                      if (
+                        result.ok &&
+                        publishingAs &&
+                        (result.thread.availability !== 'available' ||
+                          result.thread.authorId !== publishingAs.accountId ||
+                          result.thread.visibility !== 'published' ||
+                          result.thread.firstPost.availability !== 'available' ||
+                          result.thread.firstPost.authorId !== publishingAs.accountId ||
+                          !result.thread.firstPost.publishedByDelegate)
+                      )
+                        return { ok: false as const, reason: 'unavailable' as const };
                       if (result.ok && draft) {
                         const thread = result.thread;
                         const post = thread.firstPost;
@@ -672,7 +720,6 @@ function NewThreadEditor({
                           thread.publishedAt !== undefined ||
                           thread.kind !== 'discussion' ||
                           thread.authorId !== lifetime.accountId ||
-                          thread.placeId !== draft.placeId ||
                           thread.question !== draft.question ||
                           thread.title !== title ||
                           JSON.stringify(thread.subjectIds) !== JSON.stringify(subjects) ||

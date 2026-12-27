@@ -14,7 +14,10 @@ import {
   threadTitle,
 } from '../../threads/thread-href';
 import { runThreadPageQuery, ThreadPageCaller, type ThreadPageRouteIdentity } from '../../threads/thread-page-caller';
-import { ThreadPage, ThreadRouteError } from '../../threads/thread-page-view';
+import { ThreadPage, ThreadPostOrigin, ThreadRouteError } from '../../threads/thread-page-view';
+import { useInboxPostReturn } from '../../inbox/inbox-post-return';
+import { UnavailableInboxPost } from '../../threads/thread-page-error';
+import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/threads/$id_/$slug')({
   staticData: { publicCache: true },
@@ -115,7 +118,38 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
     loaderData?.callerAdmission.identity.credentialMode === 'anonymous'
       ? threadPageHead(loaderData)
       : { meta: [{ name: 'robots', content: 'noindex, follow' }] },
-  notFoundComponent: CommunityRouteNotFound,
-  component: ThreadPage,
-  errorComponent: ThreadRouteError,
+  notFoundComponent: function ThreadNotFound(props) {
+    const control = useInboxPostReturn();
+    const { post } = Route.useSearch();
+    if (control && post)
+      return (
+        <CommunityRouteNotFound {...props}>
+          <UnavailableInboxPost back={control} title={m.thread_post_notice_discussion_unavailable()} />
+        </CommunityRouteNotFound>
+      );
+    return (
+      <>
+        {control}
+        <CommunityRouteNotFound {...props} />
+      </>
+    );
+  },
+  component: function Thread() {
+    const { post } = Route.useSearch();
+    const control = useInboxPostReturn();
+    return (
+      <ThreadPostOrigin value={post && control ? { postId: post, control } : null}>
+        <ThreadPage />
+      </ThreadPostOrigin>
+    );
+  },
+  errorComponent: function ThreadError(props) {
+    const control = useInboxPostReturn();
+    return (
+      <>
+        {control}
+        <ThreadRouteError {...props} fromInbox={Boolean(control)} />
+      </>
+    );
+  },
 });

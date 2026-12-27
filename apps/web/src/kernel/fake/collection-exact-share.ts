@@ -15,7 +15,19 @@ const duplicate = {
   ].join('\n\n'),
 };
 
+const otherCurator = { id: '01a17a3a-20f5-72aa-9f14-f4cc56678190', handle: 'jonas', displayName: 'Jonas Lind' };
+const namesake = {
+  ...collectionRecording.collection,
+  id: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba3',
+  curatorAccountId: otherCurator.id,
+  curator: otherCurator,
+  description: 'Books I recommend each winter.',
+  membershipKind: 'curated',
+  memberCount: 1,
+};
+
 export const exactCollectionShare = {
+  namesake,
   collection,
   original,
   duplicate,
@@ -58,6 +70,7 @@ export function exactCollectionShareFixture({ paginated = false } = {}) {
     reads: state.reads,
     contextReads: state.contextReads,
     listCursors: state.listCursors,
+    collectionVisible: () => state.disposition !== 'private',
     reorder() {
       state.reordered = true;
     },
@@ -110,6 +123,20 @@ function occurrenceRead(request: Request, collectionId: string, memberId: string
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/collections/${namesake.id}`,
+    story: () => (active ? { status: 200, collection: namesake } : undefined),
+  },
+  {
+    method: 'GET',
+    path: `/v1/collections/${namesake.id}/members`,
+    story: () => {
+      if (!active) return;
+      const other = collectionStoryMembers.find((member) => member.subjectId !== original.subjectId)!;
+      return { status: 200, members: [other], next: null };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/collections/${id}`,

@@ -1,5 +1,7 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
-import type { MouseEvent, ReactNode, RefObject } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { PersonalEntry, PersonalEntryObservation, PersonalEntrySourceCorrection } from '@rezics/client';
 import { m } from '../../paraglide/messages.js';
 import type { AnnotationDraft, AnnotationConfirmation, AnnotationField, AnnotationIssues } from './contract';
@@ -7,6 +9,7 @@ import { AnnotationEditor, type AnnotationEditorRefs } from './annotation-editor
 import { AnnotationNote, AnnotationPriority, AnnotationReview, AnnotationSaved } from './annotation-review';
 import { AnnotationDeparture, type AnnotationDepartureIntent } from './annotation-departure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import type { SourceCorrectionDraft } from './source-correction';
 import { SourceCorrectionEditor, type SourceCorrectionNotice } from './source-correction-editor';
 
 function privacyText(value: PersonalEntryObservation['privacy']) {
@@ -86,6 +89,7 @@ type AnnotationWorkspaceProps = {
 };
 
 type SourceWorkspaceProps = {
+  draft: SourceCorrectionDraft | null;
   factsReady: boolean;
   editorKey: string | null;
   baseline: PersonalEntryObservation | null;
@@ -107,10 +111,11 @@ type SourceWorkspaceProps = {
   onRefresh: () => void;
   onReviewLatest: () => void;
   onCancel: () => void;
-  onEdit: () => void;
+  onEdit: (draft: SourceCorrectionDraft) => void;
 };
 
 export type EntryWorkspaceProps = {
+  headingRef: RefObject<HTMLHeadingElement | null>;
   applications?: ReactNode;
   subject: { id: string; label: string };
   entry: PersonalEntry;
@@ -121,6 +126,7 @@ export type EntryWorkspaceProps = {
 };
 
 export function EntryWorkspace({
+  headingRef,
   subject,
   entry,
   diaryHref,
@@ -129,10 +135,22 @@ export function EntryWorkspace({
   source,
   applications,
 }: EntryWorkspaceProps) {
+  const requestTarget = useId();
+  const awaitingResponse = useRef(false);
+  const savedHeading = useRef<HTMLHeadingElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!awaitingResponse.current || (annotation.pending && !annotation.uncertain)) return;
+    awaitingResponse.current = false;
+    if (document.activeElement === document.body)
+      (annotation.savedEntry ? savedHeading.current : retryButton.current)?.focus();
+  }, [annotation.savedEntry, annotation.pending, annotation.uncertain]);
+
   function correctionEditor(baseline: PersonalEntryObservation, current: PersonalEntryObservation | null) {
     return (
       <SourceCorrectionEditor
         key={`${subject.id}:${source.viewer}:${source.originLifetime}:${baseline.provider}:${baseline.recordId}`}
+        draft={source.draft}
         baseline={baseline}
         current={current}
         notice={source.notice}
@@ -151,12 +169,32 @@ export function EntryWorkspace({
     );
   }
 
+  const observations = source.factsReady ? entry.sourceObservations : [];
+  const visibleFacts = (item: PersonalEntryObservation) => [
+    privacyText(item.privacy),
+    timestampText(item.sourceCreated),
+    timestampText(item.sourceUpdated),
+  ];
+  const providers = Map.groupBy(observations, (item) => item.provider);
+  const sourcePeers = new Map<string, ReturnType<typeof identityPeers>>();
+  for (const [provider, items] of providers) {
+    sourcePeers.set(
+      provider,
+      identityPeers(items, (item) => item.recordId, visibleFacts),
+    );
+  }
+
   return (
     <section aria-labelledby="rich-private-entry-heading" className="mt-5">
       {applications}
       <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 id="rich-private-entry-heading" className="text-lg font-semibold">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            id="rich-private-entry-heading"
+            className="scroll-mt-20 text-lg font-semibold"
+          >
             {m.library_rich_entry_heading()}
           </h2>
           <p className="h-auto mt-1 break-words text-sm font-medium">{subject.label}</p>
@@ -193,13 +231,18 @@ export function EntryWorkspace({
               submitted={annotation.submitted}
               blocked={annotation.blocked}
               onEdit={annotation.onEdit}
-              onSave={annotation.onSave}
+              onSave={() => {
+                awaitingResponse.current = true;
+                annotation.onSave();
+              }}
               onClose={annotation.onCloseReview}
               onDiscard={annotation.onAskDiscard}
             />
           ) : null}
 
-          {annotation.savedEntry ? <AnnotationSaved entry={annotation.savedEntry} /> : null}
+          {annotation.savedEntry ? (
+            <AnnotationSaved entry={annotation.savedEntry} heading={savedHeading} target={subject.label} />
+          ) : null}
           {annotation.localOutcome ? (
             <p role="status" className="text-sm">
               {annotation.localOutcome === 'unchanged'
@@ -213,10 +256,25 @@ export function EntryWorkspace({
               role="status"
               aria-live="polite"
             >
+              {annotation.uncertain ? (
+                <p id={requestTarget} className="font-medium wrap-anywhere">
+                  <bdi>{subject.label}</bdi>
+                </p>
+              ) : null}
               <p>{annotation.uncertain ? m.library_rich_entry_uncertain() : m.library_annotation_saving()}</p>
               <p className="text-sm text-muted-foreground">{m.library_annotation_pending_help()}</p>
               {annotation.uncertain ? (
-                <Button className="ui-control" type="button" variant="default" onClick={annotation.onRetry}>
+                <Button
+                  ref={retryButton}
+                  aria-describedby={requestTarget}
+                  className="ui-control h-auto max-w-full whitespace-normal"
+                  type="button"
+                  variant="default"
+                  onClick={() => {
+                    awaitingResponse.current = true;
+                    annotation.onRetry();
+                  }}
+                >
                   {m.library_rich_entry_retry()}
                 </Button>
               ) : null}
@@ -264,7 +322,7 @@ export function EntryWorkspace({
                   className="ui-control w-full sm:w-auto"
                   onClick={annotation.onRefreshConflict}
                 >
-                  {m.library_progress_retry()}
+                  {m.library_rich_entry_reload()}
                 </Button>
               )}
             </div>
@@ -308,15 +366,40 @@ export function EntryWorkspace({
               {entry.sourceObservations.map((observation) => {
                 const identity = observation.provider + '\u0000' + observation.recordId;
                 const open = source.editorKey === identity;
-                const distinguishRecords = entry.sourceObservations.some(
-                  (item) => item.provider === observation.provider && item.recordId !== observation.recordId,
-                );
+                const peers = sourcePeers.get(observation.provider)?.get(observation.recordId);
+                const multiple = providers.get(observation.provider)!.length > 1;
+                const caption = [observation.provider, peers && shortenIdentifier(observation.recordId, peers)]
+                  .filter(Boolean)
+                  .join(' · ');
+                const target = multiple && !peers ? [caption, ...visibleFacts(observation)].join(' · ') : caption;
                 return (
-                  <li key={observation.provider + ':' + observation.recordId} className="min-w-0 py-3">
-                    <h4 className="mb-2 break-words font-medium">
-                      {observation.provider}
-                      {distinguishRecords ? <span className="break-all"> · {observation.recordId}</span> : null}
-                    </h4>
+                  <li key={identity} className="min-w-0 py-3">
+                    <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
+                      <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium [overflow-wrap:anywhere]">
+                        <bdi>{observation.provider}</bdi>
+                        {peers ? (
+                          <ResourceIdentifier
+                            value={observation.recordId}
+                            label={m.library_rich_entry_record()}
+                            peers={peers}
+                          />
+                        ) : null}
+                      </h4>
+                      <ResourceDetails
+                        label={m.library_insights_exact_details() + ' · ' + caption}
+                        triggerLabel={m.library_insights_exact_details() + ' · ' + target}
+                        className="text-sm"
+                      >
+                        <p>{m.library_rich_entry_current_source_revision({ revision: observation.revision })}</p>
+                        <dl className="space-y-2">
+                          <IdentifierDetail label={m.library_rich_entry_record()} value={observation.recordId} />
+                          <div>
+                            <dt className="text-muted-foreground">{m.library_rich_entry_native_recorded()}</dt>
+                            <dd className="break-words">{observation.recordedAt}</dd>
+                          </div>
+                        </dl>
+                      </ResourceDetails>
+                    </div>
                     <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                       <div className="min-w-0 sm:col-span-2">
                         <dt className="text-sm font-medium">{m.library_rich_entry_privacy()}</dt>
@@ -332,30 +415,13 @@ export function EntryWorkspace({
                       </div>
                     </dl>
 
-                    <ResourceDetails label={m.library_insights_exact_details()} className="text-sm">
-                      <p>{m.library_rich_entry_current_source_revision({ revision: observation.revision })}</p>
-                      <dl className="space-y-2">
-                        {!distinguishRecords ? (
-                          <div>
-                            <dt className="font-medium text-muted-foreground">{m.library_rich_entry_record()}</dt>
-                            <dd className="break-all">{observation.recordId}</dd>
-                          </div>
-                        ) : null}
-                        <div>
-                          <dt className="font-medium text-muted-foreground">
-                            {m.library_rich_entry_native_recorded()}
-                          </dt>
-                          <dd className="break-words">{observation.recordedAt}</dd>
-                        </div>
-                      </dl>
-                    </ResourceDetails>
-
                     <Button
                       size="sm"
                       type="button"
                       variant="outline"
                       className="ui-control-sm mt-3 w-full sm:w-auto"
                       disabled={!source.writeAllowed || annotation.pending || source.pending}
+                      aria-label={multiple ? m.library_rich_entry_edit_source_facts() + ' · ' + target : undefined}
                       onClick={(event) => source.onOpen(observation, event)}
                     >
                       {m.library_rich_entry_edit_source_facts()}

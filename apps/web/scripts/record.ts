@@ -1010,19 +1010,7 @@ async function recordCommerce(input: {
         ),
         'offer',
       ),
-      'offer-delisted': idOf(
-        await call(
-          'offer delisted',
-          tokens.seller,
-          'POST',
-          '/v1/offers',
-          201,
-          offerBody('The Little Prince: first printing facsimile', 'eur', 2450),
-        ),
-        'offer',
-      ),
     };
-    await call('delist', tokens.seller, 'POST', `/v1/offers/${offers['offer-delisted']}:delist`, 200);
 
     const order = async (offerId: string) => {
       const observed = objectBody(
@@ -1046,10 +1034,14 @@ async function recordCommerce(input: {
     };
     const session = await sessionOf(toPay);
     stripeFixture.pay(session);
-    await createCommerceCommands({ pool: database, access }).applyCheckoutSnapshot(
-      await stripe.readCheckout(session),
-      Bun.randomUUIDv7(),
-    );
+    const commands = createCommerceCommands({ pool: database, access, clock: () => new Date() });
+    const admission = await commands.beginCheckoutRefresh({
+      orderId: toPay,
+      sessionId: session,
+      workflowId: Bun.randomUUIDv7(),
+    });
+    if (admission.kind !== 'claimed') throw new Error('Recording expected a fresh checkout admission.');
+    await commands.applyClaimedCheckoutSnapshot(await stripe.readCheckout(session), admission.command.value);
     stripeFixture.nextCreateFault = 'rejected';
     const failed = idOf(await order(offers.offer), 'order');
 

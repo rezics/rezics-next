@@ -1,5 +1,5 @@
 import { ContentItem, ContentItemHeading } from '@rezics/ui/content-item';
-import { PinIcon } from 'lucide-react';
+import { ArrowRightIcon, PinIcon } from 'lucide-react';
 import { FeedRows } from '../features/feed/feed-results';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -8,6 +8,7 @@ import type { VerificationConfig } from '../report/turnstile';
 import { ConversationKind } from './conversation-presentation';
 import { useDiscussionOpening } from './discussion-trail';
 import { DiscussionRowActions } from './discussion-row-actions';
+import { exactRevisionHref } from './exact-revision-href';
 import { QuestionStatus } from './question-status';
 import { Byline } from './byline';
 import type { DiscussionPage } from './publication-discussions';
@@ -21,21 +22,24 @@ export function DiscussionRows({
   returnHref,
   verification,
   realm = false,
+  answeredOnly,
   actions,
 }: {
   page: Pick<ReadyPage, 'pinnedThreads' | 'threads' | 'authors' | 'now' | 'next'> & {
     questions?: ReadyPage['questions'];
   };
   realm?: boolean;
+  answeredOnly: boolean;
   returnHref: string;
   verification?: VerificationConfig;
   actions?: { reader: string | null; origin: { key: string; isCurrent: () => boolean } } | null;
 }) {
   const rememberOpening = useDiscussionOpening(returnHref);
   const locale = getLocale();
-  const questions = new Map(page.questions?.map(({ threadId, status }) => [threadId, status]));
+  const questions = new Map(page.questions?.map((question) => [question.threadId, question]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
-    const status = questions.get(thread.id);
+    const question = questions.get(thread.id);
+    const answer = answeredOnly && question?.status === 'answered' ? question.answer : undefined;
     const title = thread.title ?? m.threads_untitled();
     const href = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
     return (
@@ -61,6 +65,7 @@ export function DiscussionRows({
         metadata={
           <>
             <Byline
+              publishedByDelegate={thread.publishedByDelegate}
               peers={page.authors}
               locale={locale}
               author={page.authors?.[thread.authorId]}
@@ -69,15 +74,27 @@ export function DiscussionRows({
               className="gap-1.5 text-[13px]"
               size="sm"
             />
-            {status ? (
-              <QuestionStatus status={status} />
+            {answeredOnly ? (
+              answer && (
+                <a
+                  href={exactRevisionHref(answer, locale)}
+                  data-history-return-key={`accepted-${answer.postId}-${answer.revisionId}`}
+                  className="ui-touch-target inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-foreground underline-offset-4 hover:underline focus-visible:underline"
+                >
+                  {m.rw_discussion_answer_jump()}
+                  <span className="sr-only"> · {title}</span>
+                  <ArrowRightIcon aria-hidden className="size-3.5 shrink-0 rtl:rotate-180" />
+                </a>
+              )
+            ) : question ? (
+              <QuestionStatus status={question.status} />
             ) : thread.question ? (
               <ConversationKind kind="discussion" question />
             ) : null}
           </>
         }
         preview={
-          thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
+          (!answer || !thread.title?.trim()) && thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
             <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">{thread.excerpt}</p>
           ) : undefined
         }

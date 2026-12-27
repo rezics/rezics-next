@@ -1,6 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { RevisionPreconditionError } from './commands.ts';
+import { RevisionPreconditionError } from './command-errors.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
   InvalidHostedStructureError,

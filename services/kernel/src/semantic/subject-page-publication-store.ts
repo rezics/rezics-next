@@ -1427,7 +1427,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
         }),
       );
       if (uncertain)
-        await runCommand(pool, { partition: partitionOf(subject.route), clock }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition: partitionOf(subject.route), clock }, async (tx) => {
           await enqueueSubjectPageRepair(tx, { subject, cause: 'missing-proof' });
           return {
             value: null,

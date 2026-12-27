@@ -2,9 +2,15 @@ import { shareAccount } from '../access/account-share.ts';
 import { createHmac } from 'node:crypto';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {
   IDEMPOTENCY_HEADER,
@@ -13,7 +19,6 @@ import {
   type Admission,
   type JobContext,
 } from '../http/request.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError, type AccessCheck, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -34,37 +39,6 @@ import {
 const files = '/v1/accounts/:accountId/private-files';
 const file = `${files}/:snapshotId`;
 const chunks = `${file}/chunks/:chunkIndex`;
-const ownerParams = t.Object({ accountId: id }, closed);
-const params = t.Object({ accountId: id, snapshotId: id }, closed);
-const chunkParams = t.Object(
-  { ...params.properties, chunkIndex: t.String({ pattern: '^(0|[1-9][0-9]{0,3})$' }) },
-  closed,
-);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const empty = t.Object({}, closed);
-const acknowledgement = t.Object({ done: t.Boolean() }, closed);
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  422: problemSchema('private_file_integrity'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'deadline_exceeded',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
-const writeFailures = {
-  ...failures,
-  409: problemSchema('conflict'),
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('private_file_integrity', 'idempotency_conflict'),
-  429: problemSchema('rate_limited'),
-};
 
 type Config = { pool: Pool; clock: () => Date; routeKey: Uint8Array };
 type ReadContext = {
@@ -147,9 +121,8 @@ async function write(
         clock: config.clock,
         deadline: ctx.job.deadline,
         authorization,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        ...principalCommandIdentity(actor),
         receipt: {
-          actorAccountId: actor.accountId,
           kind: 'access.private_file.change',
           key: idempotencyKeyOf(ctx.headers[IDEMPOTENCY_HEADER]),
           digest,
@@ -181,6 +154,36 @@ async function current(config: Config, ctx: WriteContext, snapshotId: string) {
 }
 
 export function privateFileRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const ownerParams = t.Object({ accountId: id }, closed);
+  const params = t.Object({ accountId: id, snapshotId: id }, closed);
+  const chunkParams = t.Object(
+    { ...params.properties, chunkIndex: t.String({ pattern: '^(0|[1-9][0-9]{0,3})$' }) },
+    closed,
+  );
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+  const empty = t.Object({}, closed);
+  const acknowledgement = t.Object({ done: t.Boolean() }, closed);
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    422: problemSchema('private_file_integrity'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'deadline_exceeded',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  };
+  const writeFailures = {
+    ...failures,
+    409: problemSchema('conflict'),
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('private_file_integrity', 'idempotency_conflict'),
+  };
   return app
     .get(
       files,

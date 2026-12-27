@@ -8,7 +8,7 @@ import { withCompiledCommandControls, withSingleCommandAttempt } from '../comman
 import type { WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-source-work.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import type { NativeStepWork } from './identity-epoch-contract.ts';
+import type { NativeStepWork } from './identity-adapters/identity-epoch-contract.ts';
 import {
   prepareSearchReceivingCaptures,
   searchReceivingCaptureStatements,

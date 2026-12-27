@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { comparisonProperties } from '../features/catalogue/work-release-cards';
 import { StaleCursorError } from '../library/reads';
 import type { FeedDefinition, FeedSource } from './model';
 import { readFeedPage } from './read';
@@ -25,6 +26,7 @@ const feed: FeedDefinition = {
 const publishedAt = '2024-07-18T02:04:00.012345Z';
 const publication = 'schema:datePublished';
 const edition = 'schema:exampleOfWork';
+const format = 'wdt:P437';
 const date = (day: string, precision = 11) => ({
   time: `+${day}T00:00:00Z`,
   precision,
@@ -36,6 +38,13 @@ const fact = (property: string, content: unknown) => ({
   rank: 'normal',
   value: { type: 'value', content },
   qualifiers: [],
+});
+const relation = (n: number, property: string, target: string) => ({
+  ...fact(property, target),
+  id: id(n),
+  property: { id: property, data_type: 'wikibase-item' },
+  references: [],
+  rezics: { release: 'release', revision: 1 },
 });
 function link(n: number, type: string, property: string, day?: string) {
   return {
@@ -57,6 +66,88 @@ function kernel(read: (url: URL, request: Request) => unknown) {
     }) as typeof fetch,
   });
 }
+
+test('a book and its same-day namesake editions keep their own links and disclosed format', async () => {
+  const day = '2024-06-03';
+  const summary = (n: number, type: string, value: string) => ({
+    id: id(n),
+    type,
+    types: [type],
+    creativeWork: type === 'bf:Instance',
+    label: { language: 'en', value },
+    cover: null,
+  });
+  const rows = [2, 3].map((n) => ({
+    ...link(n, 'bf:Instance', edition, day),
+    summary: summary(n, 'bf:Instance', source.title),
+    assertion: relation(20, edition, source.id),
+  }));
+  const second = rows[1]!;
+  const card = {
+    subject: second.subject,
+    type: second.summary.type,
+    summary: second.summary,
+    membership: second.assertion,
+    related: {},
+    fields: {
+      ...Object.fromEntries(Object.keys(comparisonProperties).map((key) => [key, { state: 'missing' }])),
+      [format]: {
+        state: 'available',
+        statements: [relation(21, format, id(10))],
+        related: { [id(10)]: summary(10, 'skos:Concept', 'Hardcover') },
+      },
+    },
+  };
+  const client = kernel((url) => {
+    if (url.pathname.endsWith('/links'))
+      return { ...page(...rows), workReleaseCards: { state: 'available', cards: [card] } };
+    expect(url.pathname).toBe('/v1/subjects/' + source.id);
+    return {
+      subject: {
+        id: source.id,
+        type: source.type,
+        labels: { en: source.title },
+        statements: { [publication]: [fact(publication, date(day))] },
+      },
+    };
+  });
+  const { entries } = await readWorkEntries(client, source, { ...feed, events: ['releases'] }, 'en', signal);
+  expect(entries.map(({ href, bookRelease }) => [href, bookRelease])).toEqual([
+    [`/en/subjects/${id(1)}/the-crossing`, { kind: 'book' }],
+    [`/en/subjects/${id(2)}/the-crossing`, { kind: 'edition' }],
+    [`/en/subjects/${id(3)}/the-crossing`, { kind: 'edition', format: 'Hardcover' }],
+  ]);
+});
+
+test('a direct edition needs one unambiguous format with a readable label', async () => {
+  async function read(formats: number[], type = 'bf:Instance') {
+    const target = { ...source, type, types: ['bf:Instance'] };
+    const client = kernel(() => ({
+      subject: {
+        id: target.id,
+        type: target.type,
+        labels: { en: 'The crossing · Hardcover' },
+        statements: {
+          [publication]: [fact(publication, date('2024-06-03'))],
+          [format]: formats.map((n) => relation(30 + n, format, id(n))),
+        },
+      },
+      related: {
+        [id(10)]: { labels: { en: 'Paperback' } },
+        [id(11)]: { labels: { en: 'Ebook' } },
+        [id(13)]: { labels: { en: 'Ebook' }, redirect: id(11) },
+      },
+    }));
+    const { entries } = await readWorkEntries(client, target, { ...feed, events: ['releases'] }, 'en', signal);
+    expect(entries).toHaveLength(1);
+    return entries[0]!.bookRelease;
+  }
+  expect(await read([10])).toEqual({ kind: 'edition', format: 'Paperback' });
+  expect(await read([10, 11])).toEqual({ kind: 'edition' });
+  expect(await read([12])).toEqual({ kind: 'edition' });
+  expect(await read([13])).toEqual({ kind: 'edition' });
+  expect(await read([10], 'custom:Publication')).toBeUndefined();
+});
 
 test('an edition and its latest chapter retain different clocks and open the exact disclosed selections', async () => {
   const client = kernel((url) => {
@@ -111,6 +202,7 @@ test('an edition and its latest chapter retain different clocks and open the exa
     publication: 'The crossing · Japanese edition',
     book: 'Volume 2',
   });
+  expect(entries[0]!.bookRelease).toBeUndefined();
   const href = new URL(entries[0]!.href, 'https://web.test');
   expect(href.pathname).toBe(`/ja/books/${id(4)}/read`);
   expect(Object.fromEntries(href.searchParams)).toEqual({
@@ -221,7 +313,11 @@ test('a selected book reaches a later edition and its sparse publication page on
   const second = await readFeedPage(reader, selected, JSON.parse(address(first.next)!), false);
   expect(second.entries).toEqual([]);
   expect(catalogues.slice(3)).toEqual([id(4)]);
-  const retry = () => readFeedPage(reader, selected, JSON.parse(address(second.next)!), false);
+  // This frontier may survive a document reload. An address must not disclose a collection member or edition.
+  const position = address(second.next)!;
+  expect(position).not.toContain(source.id);
+  expect(position).not.toContain(id(4));
+  const retry = () => readFeedPage(reader, selected, JSON.parse(position), false);
   await expect(retry()).rejects.toThrow('Book updates unavailable');
   interrupted = false;
   const result = await retry();
@@ -406,4 +502,5 @@ test('studio credits combine with book authorship independently of the same orga
     ['author'],
   ]);
   expect(both.map((row) => row.title)).toEqual(['New crossing', 'Switch edition', 'North quay', 'Field notes']);
+  expect(both.map((row) => row.bookRelease)).toEqual([undefined, undefined, undefined, { kind: 'book' }]);
 });

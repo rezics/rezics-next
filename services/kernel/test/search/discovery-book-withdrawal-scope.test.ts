@@ -3,10 +3,11 @@ import pg from 'pg';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
+import mixedBookRenewal from '../../src/semantic/public-filter-mixed-book-renewal.sql';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
-import { initialBookProgress, InitialDiscoveryPopulation } from '../../src/search/initial-discovery-population.ts';
 import { bookRankTermRunSql } from '../../src/search/stock-book-rank-window.ts';
 import {
   bookReservedWindowDispatch,
@@ -52,6 +53,10 @@ import {
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
 
+const keyedAssetCoverage = readFileSync(
+  new URL('../../src/semantic/public-filter-asset-coverage.sql-fragment', import.meta.url),
+  'utf8',
+);
 const mixedReconciliation = readFileSync(
   new URL('../../src/semantic/public-filter-mixed-reconcile.sql-fragment', import.meta.url),
   'utf8',
@@ -134,7 +139,7 @@ test('native Discovery shape preserves mixed page eligibility and capture refusa
 
 async function exerciseMixedCoverage(
   isolation: 'REPEATABLE READ' | 'READ COMMITTED',
-  population: 'book' | 'home' = 'book',
+  population: 'book' | 'home' | 'shelves' = 'book',
 ) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -170,13 +175,14 @@ async function exerciseMixedCoverage(
   const release = 'sha256:' + uid().replaceAll('-', '').repeat(2),
     root = 'b'.repeat(64),
     registration = uid();
+  const shelves = population === 'shelves';
   const define = (label: string, grouped: boolean, pageSize = 2, tags = [tagged]) => {
     const clauses = [
       { type: { in: ['schema:Book'] } },
       { statement: { property: 'schema:keywords', in: tags } },
       { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
     ];
-    return encode({
+    const capture = {
       representation: 'discovery-v1',
       comparator: 'mixed-public-v1',
       sort: 'relevance',
@@ -187,7 +193,10 @@ async function exerciseMixedCoverage(
       filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
       filterDocument: { and: grouped ? [{ and: clauses }] : clauses },
       overflowProperties: ['schema:keywords', 'schema:wordCount'],
-    });
+    };
+    return shelves
+      ? JSON.stringify(tree({ ...capture, populationCoverage: 'intrinsic-v2' }, 'value'))
+      : encode(capture);
   };
   const consumer = (definition: string) => ({
     physicalTarget,
@@ -199,11 +208,36 @@ async function exerciseMixedCoverage(
     meaningDigest: release,
   });
   const clauses = (definition: string) => encode(consumer(definition));
-  const keys = [...publicFilterCoverageKeys([]), '["domain","accounts"]'].sort();
+  const shelfInputs = [
+    { kind: 'order', order: 'name' },
+    { kind: 'property', property: 'schema:keywords' },
+    { kind: 'property', property: 'schema:genre' },
+  ] as const;
+  const coverage = (inputs: Parameters<typeof publicFilterCoverageKeys>[0]) =>
+    [...publicFilterCoverageKeys(inputs), '["domain","accounts"]'].sort();
+  const keys = coverage(shelves ? shelfInputs : []);
+  const shelf = (property: string, tag: string) =>
+    JSON.stringify(
+      tree(
+        {
+          representation: 'discovery-v1',
+          comparator: 'mixed-public-v1',
+          sort: 'name',
+          size: 21,
+          pageSize: 10,
+          text: undefined,
+          filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
+          filterDocument: { and: [{ type: { in: ['schema:Book'] } }, { statement: { property, in: [tag] } }] },
+          overflowProperties: [property],
+        },
+        'value',
+      ),
+    );
   const releaseBody = {
     types: { 'schema:Book': { bases: ['schema:CreativeWork'] } },
     properties: {
       'schema:keywords': { datatype: 'wikibase-item', targets: ['skos:Concept'], qualifiers: ['fixture:scalar'] },
+      ...(shelves && { 'schema:genre': { datatype: 'wikibase-item', relation: { group: 'classification' } } }),
       'schema:wordCount': { datatype: 'quantity' },
       'fixture:scalar': { datatype: 'quantity' },
     },
@@ -462,7 +496,11 @@ async function exerciseMixedCoverage(
     );
     const enrolledOrder = { kind: 'order', order: { key: 'title', direction: 'asc' } };
     const enrolledType = { kind: 'type' };
-    const enrolledDependencies = isolation === 'READ COMMITTED' ? [enrolledOrder, enrolledType] : [];
+    const enrolledDependencies = shelves
+      ? shelfInputs
+      : isolation === 'READ COMMITTED'
+        ? [enrolledOrder, enrolledType]
+        : [];
     const primaryCapture =
       population === 'home'
         ? encode({
@@ -479,12 +517,14 @@ async function exerciseMixedCoverage(
         : define('book', false);
     for (const [id, capture, n] of [
       [namedId, primaryCapture, 'a'],
-      [childId, define('sea log', true), 'b'],
-      [wideId, define('ocean log', false, 50, wideTags), 'c'],
+      [childId, shelves ? shelf('schema:keywords', tagged) : define('sea log', true), 'b'],
+      [wideId, shelves ? shelf('schema:genre', unrelatedTag) : define('ocean log', false, 50, wideTags), 'c'],
     ]) {
+      const requested =
+        shelves && id !== namedId ? [shelfInputs[0], id === childId ? shelfInputs[1] : shelfInputs[2]] : undefined;
       assert.equal(
         (await q('SELECT semantic.discovery_book_view_capture($1) AS ok', capture)).rows[0].ok,
-        population === 'book' || id !== namedId,
+        shelves ? id === namedId : population === 'book' || id !== namedId,
       );
       await q(
         'INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys) VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)',
@@ -494,161 +534,9 @@ async function exerciseMixedCoverage(
         release,
         String(n).repeat(64),
         capture,
-        JSON.stringify(id === namedId ? enrolledDependencies : []),
-        keys,
+        JSON.stringify(id === namedId ? enrolledDependencies : (requested ?? [])),
+        requested ? coverage(requested) : keys,
       );
-    }
-    if (population === 'book' && isolation === 'READ COMMITTED') {
-      await q('SAVEPOINT first_population');
-      const first = { ...target, generation: 1, state: 'reconciling' };
-      const physical = first.prefix + 'discovery-g1';
-      const original = { ...consumer(namedId), physicalTarget: physical };
-      const job = { consumer: original, job: '0:bootstrap:' + encodeURIComponent(observation) };
-      const book = { registration, definition: namedId, consumer: encode(original) };
-      const childRegistration = (definition: string) => ({
-        registration: definition,
-        definition,
-        consumer: encode({ ...consumer(definition), physicalTarget: physical }),
-      });
-      const child = childRegistration(childId);
-      const key = JSON.stringify([physical, job.job]);
-      await q(
-        "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds) VALUES($1,1,$2,$3,'reconciling',ARRAY['schema:Book'])",
-        first.prefix,
-        first.uuid,
-        first.incarnation,
-      );
-      await q(
-        'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES(0,$1,$2)',
-        physical,
-        first.uuid,
-      );
-      await q(
-        `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state,consumer_work,consumer_bootstrap)
-         VALUES(0,$1,$2,$3,'fixture','active','start',$4)`,
-        registration,
-        physical,
-        book.consumer,
-        observation,
-      );
-      await q(
-        `INSERT INTO search.public_preparation(partition_no,prefix,id,kind,locator,due_at,expires_at)
-         VALUES(0,$1,$2,'repair',$3,0,$4)`,
-        first.prefix,
-        uid(),
-        { kind: 'repair', job, key },
-        Date.now() + 120_000,
-      );
-      await q('SAVEPOINT capturing_bootstrap');
-      await q(
-        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state)
-         VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'capturing')`,
-        parent,
-        namedId,
-        JSON.stringify(tree(original, 'value')),
-        epoch,
-      );
-      const hint = new InitialDiscoveryPopulation();
-      const wait = (at: number, scope = first) =>
-        hint.deferHome(
-          scope,
-          release,
-          (start) => initialBookProgress(client, scope, start, book, child),
-          () => at,
-        );
-      hint.remember(first, release, job);
-      assert.equal(await wait(0), true);
-      assert.equal(await wait(1, { ...first, generation: 2 }), false);
-      await q('UPDATE semantic.public_filter_bootstrap SET account_after=256 WHERE bootstrap=$1', parent);
-      assert.equal(await wait(30_000), true);
-      const unsupported = uid();
-      await q(
-        `INSERT INTO semantic.public_filter_read_definition
-         (partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys)
-         VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)`,
-        unsupported,
-        source,
-        configuration,
-        release,
-        'd'.repeat(64),
-        define('unsupported', false),
-        JSON.stringify([{ kind: 'type', extra: true }]),
-        keys,
-      );
-      const second = new InitialDiscoveryPopulation();
-      second.remember(first, release, job);
-      assert.equal(
-        await second.deferHome(first, release, (start) =>
-          initialBookProgress(client, first, start, book, childRegistration(unsupported)),
-        ),
-        false,
-      );
-      assert.equal(await wait(60_000), true);
-      hint.remember(first, release, job);
-      assert.equal(await wait(90_000), false);
-      hint.remember(first, release, job);
-      assert.equal(await wait(90_001), false);
-      // During final verification the retained query bytes no longer move.
-      // Real ordinal progress should defer the duplicate Home enrollment,
-      // while a reset and a replay of that same prefix must not defer it.
-      await q('ROLLBACK TO capturing_bootstrap');
-      await q(
-        "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state,consumer_bootstrap,consumer_work) VALUES(0,$1,$2,'fixture','fixture',9999999999999,'open',$1,$3)",
-        observation,
-        registration,
-        JSON.stringify(tree({ execution: 'settling' }, 'value')),
-      );
-      await q(
-        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,
-          snapshot_kind,native_snapshot,owner_epoch,source_position,state,account_after,queried,
-          coverage_generation,coverage_after,coverage_root,coverage_sealed)
-          VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'adopted',4096,$5,1,4096,$6,true)`,
-        parent,
-        namedId,
-        JSON.stringify(tree(original, 'value')),
-        epoch,
-        observation,
-        root,
-      );
-      for (const execution of ['settling', 'other']) {
-        await q(
-          "INSERT INTO search.public_filter_execution(partition_no,observation,id,execution) VALUES(0,$1,$2,'fixture')",
-          observation,
-          execution,
-        );
-        await q(
-          'INSERT INTO search.public_filter_repair_verification(partition_no,observation,execution,progress) VALUES(0,$1,$2,$3)',
-          observation,
-          execution,
-          encode({ linked: 31, after: -1 }),
-        );
-      }
-      const advanced = new InitialDiscoveryPopulation();
-      advanced.remember(first, release, job);
-      const verify = (at: number) =>
-        advanced.deferHome(
-          first,
-          release,
-          (start) => initialBookProgress(client, first, start, book, child),
-          () => at,
-        );
-      const move = (execution: string, linked: number) =>
-        q(
-          'UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=$3 WHERE (partition_no,observation,execution)=(0,$1,$2)',
-          observation,
-          execution,
-          encode({ linked, after: -1 }),
-        );
-      assert.equal(await verify(0), true);
-      await move('settling', 63);
-      assert.equal(await verify(55_000), true);
-      await move('settling', 31);
-      assert.equal(await verify(80_000), true);
-      await move('settling', 63);
-      await move('other', 127);
-      assert.equal(await verify(114_999), true);
-      assert.equal(await verify(115_000), false);
-      await q('ROLLBACK TO first_population');
     }
     await q(
       "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds,capability) VALUES($1,2,$2,$3,'active',ARRAY['schema:Book'],$4)",
@@ -791,7 +679,7 @@ async function exerciseMixedCoverage(
       parent,
       observation,
     );
-    if (population === 'book') {
+    if (population !== 'home') {
       await q(
         'INSERT INTO search.discovery_book_view(prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt) VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9)',
         target.prefix,
@@ -805,14 +693,30 @@ async function exerciseMixedCoverage(
         root,
       );
     }
+    // Use this settled mixed fixture to exercise the two-key selector independently of Search admission.
+    const keyedParent = async (
+      ids: (string | null)[],
+      requestedId = childId,
+      consumerGeneration: string = configuration,
+    ) =>
+      (
+        await q(
+          keyedAssetCoverage,
+          physicalTarget,
+          target.uuid,
+          requestedId,
+          encode({ ...consumer(requestedId), consumerGeneration }),
+          ids,
+        )
+      ).rows;
+    if (shelves) assert.deepEqual(await keyedParent([registration, childId]), []);
     await q('SAVEPOINT clean_book_registration');
     await q(
       `UPDATE search.public_filter_coverage_home
        SET behind=false,relevant_position=acknowledged_position WHERE (partition_no,registration,source_home)=(0,$1,0)`,
       registration,
     );
-    const requestedId = population === 'home' ? namedId : childId;
-    const readMixedParent = async (bootstrap: string | null) =>
+    const readMixedParent = async (bootstrap: string | null, requestedId = population === 'home' ? namedId : childId) =>
       (
         await q(
           'SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5)',
@@ -827,11 +731,127 @@ async function exerciseMixedCoverage(
     assert.equal(originalParent.length, 1);
     assert.equal(originalParent[0]?.bootstrap, parent);
     assert.equal(originalParent[0]?.registration, registration);
+    if (shelves) {
+      assert.deepEqual(await keyedParent([registration, childId]), originalParent);
+      assert.deepEqual(await keyedParent([registration], namedId), originalParent);
+      assert.deepEqual(await keyedParent([null, registration], namedId), originalParent);
+      assert.deepEqual(await keyedParent([null, childId, registration]), []);
+      assert.deepEqual(await keyedParent([registration, childId], childId, 'other-' + configuration), []);
+    }
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
     const alreadyEnrolled = async () =>
       (await q(mixedReconciliation, physicalTarget, target.uuid, namedId, clauses(namedId))).rowCount === 1;
     assert.equal(await alreadyEnrolled(), true);
+    if (shelves) {
+      assert.deepEqual(await readMixedParent(null, wideId), originalParent);
+      assert.deepEqual(await readMixedParent(parent, wideId), originalParent);
+      // A stale pointer must not start a search through unrelated active registrations.
+      await q('SAVEPOINT current_shelf_pointer');
+      await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+      assert.deepEqual(await readMixedParent(null), []);
+      assert.deepEqual(await readMixedParent(null, wideId), []);
+      await q('ROLLBACK TO current_shelf_pointer');
+
+      // A settled original at home zero cannot cover a later property removal.
+      // Keep unrelated evidence and a different publication out of that decision.
+      await q('SAVEPOINT shelf_reduction');
+      const changed = 1797;
+      const holder = newId(changed * 16);
+      const head = (
+        await q(
+          'UPDATE semantic.public_filter_privacy_head SET position=position+1 WHERE partition_no=$1 RETURNING owner_epoch,position',
+          changed,
+        )
+      ).rows[0];
+      await q(
+        `INSERT INTO search.public_filter_coverage_baseline
+           (partition_no,registration,bootstrap,source_home,source_epoch,source_position,
+            creation_position,native_enqueue_revision,receipt,predecessor,root)
+         VALUES (0,$1,$2,$3,$4,$5::bigint-1,0,0,$6,$6,$6)`,
+        registration,
+        parent,
+        changed,
+        head.owner_epoch,
+        head.position,
+        root,
+      );
+      await q(
+        `INSERT INTO search.public_filter_coverage_home
+           (partition_no,registration,source_home,source_epoch,baseline_bootstrap,acknowledged_baseline,
+            acknowledged_observation,acknowledged_execution,acknowledged_settlement,relevant_position,
+            acknowledged_position,last_change_generation,behind)
+         VALUES (0,$1,$2,$3,$4,$4,$5,'execution','settlement',$6,$6::bigint-1,3,true)`,
+        registration,
+        changed,
+        head.owner_epoch,
+        parent,
+        observation,
+        head.position,
+      );
+      const selection = (property: string) =>
+        q(
+          `INSERT INTO semantic.public_filter_privacy_log
+           (partition_no,owner_epoch,position,transaction_id,cause,affected,impacts,recorded_at)
+         VALUES ($1,$2,$3,$4,'selection',$5,$6,now())`,
+          changed,
+          head.owner_epoch,
+          head.position,
+          transaction,
+          JSON.stringify([
+            { kind: 'selection', route: changed * 16, subject: holder, slot: uid(), candidate: newId(changed * 16) },
+          ]),
+          JSON.stringify([
+            { kind: 'keys', route: changed * 16, subject: holder, keys: [{ kind: 'property', property }] },
+          ]),
+        );
+      await q('SAVEPOINT shelf_evidence');
+      await selection('schema:illustrator');
+      assert.equal(await alreadyEnrolled(), true);
+      // An unrelated selection leaves the published population current, but
+      // its retained projection can no longer attest the original home head.
+      const renewal = (execution: string, position = BigInt(head.position) - 1n) =>
+        nativeSourceQuery(client, mixedBookRenewal, {
+          physical_target: physicalTarget,
+          incarnation: target.uuid,
+          read_definition: namedId,
+          bootstrap: parent,
+          consumer: clauses(namedId),
+          registration,
+          observation,
+          execution,
+          source_home: changed,
+          source_epoch: head.owner_epoch,
+          source_position: position.toString(),
+        });
+      assert.equal((await renewal('execution'))?.renew, false);
+      await q(
+        `UPDATE search.public_filter_coverage_home SET behind=false,relevant_position=acknowledged_position
+         WHERE (partition_no,registration,source_home)=(0,$1,$2)`,
+        registration,
+        changed,
+      );
+      assert.equal(await alreadyEnrolled(), true);
+      assert.deepEqual(await renewal('execution'), { renew: true, superseded: false });
+      assert.equal((await renewal('other'))?.renew, false);
+      assert.equal((await renewal('execution', BigInt(head.position)))?.renew, false);
+      await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+      assert.deepEqual(await renewal('execution'), { renew: false, superseded: true });
+      await q('ROLLBACK TO shelf_evidence');
+      await selection('schema:keywords');
+      assert.equal(await alreadyEnrolled(), false);
+      assert.deepEqual(await readMixedParent(null), []);
+      await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+      assert.equal(await alreadyEnrolled(), true);
+      await q('ROLLBACK TO shelf_reduction');
+      await q(
+        'UPDATE search.public_filter_coverage_home SET behind=true,relevant_position=1 WHERE (partition_no,registration,source_home)=(0,$1,0)',
+        registration,
+      );
+      assert.deepEqual(await readMixedParent(null, wideId), []);
+      assert.deepEqual(await readMixedParent(parent, wideId), []);
+      return;
+    }
     await q('SAVEPOINT cold_book_reconciliation');
     await q(
       "UPDATE search.public_filter_observation SET consumer_work='fixture' WHERE (partition_no,observation)=(0,$1)",
@@ -852,6 +872,17 @@ async function exerciseMixedCoverage(
         .rows;
     const retainedPartial = [{ bootstrap: parent, complete: false }];
     const changedHome = population === 'home' ? 20 : 11;
+    await q('SAVEPOINT pending_account_fanout');
+    assert.deepEqual(await pendingOriginal(false), []);
+    await q('SELECT semantic.enqueue_account_public_filter($1,1,1)', changedHome);
+    assert.deepEqual(
+      await pendingOriginal(false),
+      [{ bootstrap: parent, complete: true }],
+      'a reader must preserve the settled original while the Account change awaits its receiver',
+    );
+    await q('ROLLBACK TO pending_account_fanout');
+    await q('RELEASE pending_account_fanout');
+    assert.deepEqual(await pendingOriginal(false), []);
     await q(
       `INSERT INTO search.public_filter_coverage_baseline
        (partition_no,registration,bootstrap,source_home,source_epoch,source_position,
@@ -2995,6 +3026,9 @@ async function exerciseMixedCoverage(
     await pool.end();
   }
 }
+
+test('plain keyword and genre shelves share only a published current mixed Book population', () =>
+  exerciseMixedCoverage('READ COMMITTED', 'shelves'));
 
 test(
   'background Home replaces a settled baseline after a native enqueue outside home zero',

@@ -94,9 +94,9 @@ export function GameLeadLayout({
             {actions}
           </div>
         </div>
-        <div className="min-w-0 empty:hidden @max-2xl/game:contents @2xl/game:space-y-4">
+        <div className={cn('min-w-0 space-y-4 empty:hidden', gallery && '@max-2xl/game:order-first')}>
           {gallery && (
-            <div data-slot="game-lead-media" className="min-w-0 @max-2xl/game:order-first">
+            <div data-slot="game-lead-media" className="min-w-0">
               {gallery}
             </div>
           )}

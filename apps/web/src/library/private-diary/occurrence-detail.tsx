@@ -47,7 +47,12 @@ import {
 } from './occurrence-server';
 
 import { diaryRouteSearch, historyReturn } from './address';
-import { hasJournalDraft, PrivateJournalDraftNavigation, usePrivateJournalDraftNavigation } from './draft-navigation';
+import {
+  journalEditorFields,
+  PrivateJournalDraftNavigation,
+  selectedJournalFields,
+  usePrivateJournalDraftNavigation,
+} from './draft-navigation';
 
 type JournalBody = JournalPatch;
 type JournalCommand = {
@@ -287,6 +292,7 @@ function OccurrenceControls({
   const [draft, setDraft] = useState<JournalDraft>(() =>
     retained ? draftFromPatch(retained.body) : emptyJournalDraft(),
   );
+  const selected = selectedJournalFields(draft);
   // Reference equality identifies only the selections actually sent. Later edits get new selections.
   const submittedDraft = useRef<JournalDraft | null>(retained ? draft : null);
   const [review, setReview] = useState<JournalCommand | null>(retained);
@@ -301,6 +307,11 @@ function OccurrenceControls({
   const focusSaved = useRef(false);
   const editField = useRef<JournalField | null>(null);
   const returningToRead = useRef(false);
+  function focusJournalField(field: JournalField) {
+    const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
+    group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
+    (field === 'reflection' ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
+  }
   useEffect(() => {
     if (!editing || retained) return;
     if (review) {
@@ -309,9 +320,7 @@ function OccurrenceControls({
     } else if (editField.current) {
       const field = editField.current;
       editField.current = null;
-      const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
-      group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
-      (field === 'reflection' ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
+      focusJournalField(field);
     }
   }, [editing, review]);
   useEffect(() => {
@@ -340,6 +349,7 @@ function OccurrenceControls({
   const body = parsedDraft.ok && parsedDraft.changedFields.length ? parsedDraft.patch : null;
   const [journalCommand, setJournalCommand] = useState<JournalCommand | null>(retained);
   const [journalNotice, setJournalNotice] = useState<'saved' | 'invalid' | 'denied' | null>(null);
+  const firstUnsaved = journalNotice === 'saved' ? selected[0] : undefined;
   useEffect(() => {
     if (journalNotice !== 'saved' || !focusSaved.current) return;
     focusSaved.current = false;
@@ -590,6 +600,18 @@ function OccurrenceControls({
     }
   }
 
+  function discardJournalDraft() {
+    if (!isCurrent() || departed.current || leaving.current || custody.command || custody.flight || busy) return;
+    setDraft(emptyJournalDraft());
+    setReview(null);
+    setReviewBasis(null);
+    setRefusedField(null);
+    if (rejected) void query.refetch();
+    setJournalNotice(null);
+    returningToRead.current = true;
+    setEditing(false);
+  }
+
   function submitJournal(event: FormEvent) {
     event.preventDefault();
     if (
@@ -838,7 +860,7 @@ function OccurrenceControls({
           <JournalTarget session={session} />
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
-            {(['reflection', 'startDate', 'finishDate', 'assessment'] as const).map((field) => (
+            {journalEditorFields.map((field) => (
               <div
                 key={field}
                 data-journal-field={field}
@@ -897,10 +919,7 @@ function OccurrenceControls({
                   disabled={busy}
                   onClick={() => {
                     if (isCurrent() && !custody.command) {
-                      editField.current =
-                        (['reflection', 'startDate', 'finishDate', 'assessment'] as const).find(
-                          (field) => draft[field].kind !== 'untouched',
-                        ) ?? 'reflection';
+                      editField.current = selected[0] ?? 'reflection';
                       setReview(null);
                     }
                   }}
@@ -926,24 +945,14 @@ function OccurrenceControls({
               {m.library_journal_review()}
             </Button>
           )}
-          {!journalCommand ? (
+          {!journalCommand && !firstUnsaved ? (
             <div className="flex justify-end border-t pt-3">
               <Button
                 type="button"
                 variant="ghost"
                 disabled={busy}
                 className="ui-control w-full sm:w-auto"
-                onClick={() => {
-                  if (!isCurrent() || custody.command || custody.flight) return;
-                  setDraft(emptyJournalDraft());
-                  setReview(null);
-                  setReviewBasis(null);
-                  setRefusedField(null);
-                  if (rejected) void query.refetch();
-                  setJournalNotice(null);
-                  returningToRead.current = true;
-                  setEditing(false);
-                }}
+                onClick={discardJournalDraft}
               >
                 {m.library_progress_cancel()}
               </Button>
@@ -985,12 +994,27 @@ function OccurrenceControls({
             </div>
           ) : null}
           {journalNotice === 'saved' ? (
-            <div ref={savedStatus} tabIndex={-1} className="scroll-mt-24 space-y-2">
+            <div
+              ref={savedStatus}
+              tabIndex={-1}
+              className={firstUnsaved ? 'scroll-mt-16 space-y-2 border-t pt-3' : 'scroll-mt-24 space-y-2'}
+            >
               <JournalTarget session={session} />
-              <p role="status">
-                {m.library_journal_saved()} {hasJournalDraft(draft) ? m.library_journal_saved_with_draft() : null}
-              </p>
-              {listAllowed && !hasJournalDraft(draft) ? (
+              {firstUnsaved ? (
+                <JournalRemainingDraft
+                  fields={selected}
+                  disabled={busy || !journalUpdateAllowed}
+                  onContinue={() => {
+                    if (!enabled || !isCurrent() || departed.current || leaving.current || custody.command) return;
+                    setJournalNotice(null);
+                    focusJournalField(firstUnsaved);
+                  }}
+                  onDiscard={discardJournalDraft}
+                />
+              ) : (
+                <p role="status">{m.library_journal_saved()}</p>
+              )}
+              {listAllowed && !firstUnsaved ? (
                 <Link
                   className="ui-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4"
                   to="/library/history"
@@ -1241,6 +1265,72 @@ function LifecycleObservation({ session }: { session: ProgressSessionView }) {
     <p className="text-sm text-muted-foreground" role="status">
       {m.library_occurrence_lifecycle_observed({ state, revision: session.revision })}
     </p>
+  );
+}
+
+function JournalRemainingDraft({
+  fields,
+  disabled,
+  onContinue,
+  onDiscard,
+}: {
+  fields: JournalField[];
+  disabled: boolean;
+  onContinue: () => void;
+  onDiscard: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const discard = useRef<HTMLButtonElement>(null);
+  const help = useId();
+  return (
+    <>
+      <div role="status" className="space-y-1">
+        <p>{m.library_journal_saved_with_draft()}</p>
+        <p className="text-sm font-medium">{new Intl.ListFormat(getLocale()).format(fields.map(journalFieldLabel))}</p>
+      </div>
+      <div
+        role="group"
+        className="flex flex-col gap-2 @min-[32rem]/journal:flex-row @min-[32rem]/journal:flex-wrap"
+        onKeyDown={(event) => {
+          if (!confirming || event.key !== 'Escape') return;
+          event.stopPropagation();
+          setConfirming(false);
+          discard.current?.focus();
+        }}
+      >
+        <Button type="button" className="ui-control" disabled={disabled} onClick={onContinue}>
+          {m.library_journal_continue_editing()}
+        </Button>
+        <Button
+          ref={discard}
+          type="button"
+          className="ui-control"
+          variant="ghost"
+          disabled={disabled}
+          aria-expanded={confirming}
+          onClick={() => setConfirming(!confirming)}
+        >
+          {confirming ? m.action_cancel() : m.library_journal_discard_changes()}
+        </Button>
+        {confirming ? (
+          <div className="w-full space-y-2 border-t pt-3">
+            <p id={help} role="status" className="text-sm">
+              {m.library_journal_discard_help()}
+            </p>
+            <Button
+              type="button"
+              className="ui-control"
+              variant="destructive"
+              disabled={disabled}
+              aria-describedby={help}
+              onClick={onDiscard}
+            >
+              {m.library_progress_draft_navigation_discard()}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 

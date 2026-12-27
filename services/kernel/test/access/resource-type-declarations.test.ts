@@ -117,7 +117,8 @@ test('initializing a resource type the command did not declare is a programming 
         partition: partitionOf(route),
         deadline: Date.now() + 5_000,
         clock: () => new Date('2026-01-01T00:00:00.000Z'),
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: null },
         authorization: parentCreationAuthorization({
           access,
           actor,

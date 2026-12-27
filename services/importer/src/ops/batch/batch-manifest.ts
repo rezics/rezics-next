@@ -31,7 +31,7 @@ const JOB_KEYS = new Set([
 const MANIFEST_KEYS = new Set(['version', 'jobs']);
 const FORBIDDEN_JOB_KEYS: Readonly<Record<string, string>> = {
   dumpSet:
-    "An Open Library dump-set manifest is one job's complete --dump input, not a batch job list. The ordinary single-source CLI has not delivered a dump-set flag.",
+    'Batch jobs require one dump path. For Open Library dump sets, run the single-source CLI with --dump-set <manifest-path>.',
   include: 'Batch manifests cannot include other files.',
   glob: 'Batch jobs require an exact local path; globs are not expanded.',
   command: 'Batch jobs cannot declare shell commands or executable hooks.',

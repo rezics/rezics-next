@@ -1,11 +1,15 @@
+import { EditionReadRetry, EditionReceipt } from './subject-entry-state-review/edition-result';
+import { audienceLabel } from './record-audience';
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
+import { SavedChapterLink } from '../books/reader/saved-chapter-link';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
 import { SubjectLabelMore } from './subject-labels.tsx';
 import { labelReadMessage, SubjectLabelReadNotice } from './subject-labels.tsx';
 import { EntryUndoForm, EntryRemoveForm, EntryRestoreFeedback } from './entry-undo';
+import { refreshWorkAudience } from './mine-following-refresh';
 import { Exposure, operationIsAdmitted, useOperation } from '../kernel/exposure';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -27,6 +31,7 @@ import {
 } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
 import { subjectHref } from '../subject/subject-href';
 import { shelfHref } from './shelf-params';
@@ -43,7 +48,7 @@ import {
   searchSubjectLabelsAction,
   restoreSubjectLibrarySlot,
 } from './subject-slot-actions';
-import { CollectionChooserPanel } from './subject-collection-journey/chooser';
+import { CollectionChooserPanel, CollectionReceipt } from './subject-collection-journey/chooser';
 import { PublicCollectionsPanel } from './subject-collection-journey/public';
 import { publicCountOf, type CapturedChooserTarget } from './subject-collection-journey';
 import type {
@@ -67,6 +72,7 @@ import {
   entryRemovalReviewMatches,
   type ReviewedEntryRemoval,
 } from './subject-entry-removal-review/review';
+import { SubjectLabelOptions } from './subject-label-options';
 import { normalizeLibraryLabelName } from './subject-label-name';
 import { subjectLabelInputIssue } from './subject-label-input.ts';
 import { SubjectLabelInput } from './subject-label-input.tsx';
@@ -80,6 +86,7 @@ import {
 import {
   resolveSubjectLabelReviewChoice,
   selectSubjectLabelReviewChoice,
+  subjectLabelContinuation,
   subjectLabelAssignmentsKey,
   subjectLabelOptionsKey,
   subjectLabelReviewAlreadyAssigned,
@@ -105,14 +112,16 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Folders,
   History,
-  Library,
   LockKeyhole,
   Plus,
   Settings2,
   Trash2,
 } from 'lucide-react';
-import { libraryEntryTitle } from './entry-title';
+import { entryTargetScope, libraryEntryTitle } from './entry-title';
+import { visibilityLabel } from './collection-visibility-field';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
 /** Carry the page's disclosed identity into the picker without changing links or personal records. */
@@ -128,6 +137,8 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
+  editionFacts?: string[] | undefined;
+  onRecheck?: () => Promise<void>;
   allowLike?: boolean;
   presentation?: 'book' | 'detail' | 'save' | 'manage';
 };
@@ -140,7 +151,6 @@ const personalLinkClass = cn(
   'ui-control-sm h-auto min-w-0 flex-1 py-1 text-center text-balance whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
 );
 const labelButtonClass = 'ui-control min-w-0';
-const labelChoiceClass = 'ui-control-sm w-full min-w-0 justify-start text-start';
 const subscribe = () => () => {};
 type SlotAdmission = {
   signature: string;
@@ -347,6 +357,8 @@ function SubjectLibrarySlotView({
   locale,
   data,
   presentation,
+  editionFacts,
+  onRecheck,
   allowLike,
   documentLabelOperations,
   entryLifetime,
@@ -370,6 +382,7 @@ function SubjectLibrarySlotView({
 }) {
   const reading = useContext(BookReadActionContext);
   const saveOnly = presentation === 'save';
+  const editionReview = saveOnly && subject.type === 'bf:Instance';
   const managing = presentation === 'manage';
   const quick = !managing && !saveOnly;
   const bookLayout = !!presentation || reading !== null;
@@ -466,6 +479,7 @@ function SubjectLibrarySlotView({
   const [labelQuery, setLabelQuery] = useState('');
   const [labelNameSubmitted, setLabelNameSubmitted] = useState(false);
   const labelInputIssue = subjectLabelInputIssue(labelQuery, !labelNameSubmitted);
+  const [laterLabelPage, setLaterLabelPage] = useState(false);
   const [labelNext, setLabelNext] = useState<string | null>(null);
   const [labelReadReason, setLabelReadReason] = useState<string>();
   const [labelChoices, setLabelChoices] = useState<LibraryLabelSummary[]>([]);
@@ -488,6 +502,15 @@ function SubjectLibrarySlotView({
   const [labelPending, setLabelPending] = useState(false);
   const [labelNotice, setLabelNotice] = useState<string | undefined>(data.labelResult);
   const labelUndoStatusId = useId();
+  const memberRetryMessageId = useId();
+  const memberReceipt = useRef<HTMLParagraphElement>(null);
+  const memberRetryFocus = useRef(false);
+  const memberRetryButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (memberPending || !memberRetryFocus.current) return;
+    memberRetryFocus.current = false;
+    if (document.activeElement === document.body) (memberReceipt.current ?? memberRetryButton.current)?.focus();
+  }, [memberPending, memberResult]);
   const labelRetryMessageId = useId();
   const labelResultFocus = useRef<'undo' | 'retry' | { assignmentId: string } | null>(null);
   const [labelUndo, setLabelUndo] = useState<(SubjectLabelUndo & { removedName?: string }) | undefined>(data.labelUndo);
@@ -807,6 +830,7 @@ function SubjectLibrarySlotView({
       labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
       searchOrigin.current.sequence === searchSequence;
     setLabelNext(null);
+    setLaterLabelPage(false);
     invalidateLabelReview();
     labelOptionRevision.current++;
     setLabelChoices([]);
@@ -999,6 +1023,7 @@ function SubjectLibrarySlotView({
         setActionResult(undefined);
       }
       if (restored.ok) {
+        if (entryProvenance) refreshWorkAudience(queryClient, entryProvenance.viewer, subject.id);
         setEntry(restored.entry);
         setSavedEntry(restored.entry);
         setEntryStateLabel(stateOptions.find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other());
@@ -1140,6 +1165,7 @@ function SubjectLibrarySlotView({
         // Update only the same private observation. Other readers and addresses own independent data.
         const nextEntry = response.entry ?? null;
         const submitted = operation.input;
+        if (submitted.expectedReader) refreshWorkAudience(queryClient, submitted.expectedReader, subject.id);
         queryClient.setQueriesData<SubjectLibrarySlotData>(
           { queryKey: ['subject-library', subject.id, locale] },
           (current) => {
@@ -1275,6 +1301,7 @@ function SubjectLibrarySlotView({
       subjectId: review.subjectId,
       intent: 'entry',
       action: 'save',
+      ...(editionReview && { exactSubject: true as const }),
       state: review.state,
       audience: review.audience,
       ...(review.basis
@@ -1616,6 +1643,15 @@ function SubjectLibrarySlotView({
         // Capture the next native operands before checking whether this UI can still advance.
         // A retired response may be retained, but never dispatches its next command automatically.
         if (!response.ok && response.reason === 'continue') {
+          // A name may have been claimed since review. An existing ID needs its own explicit review.
+          if (input.intent === 'create-and-assign' && response.step.kind === 'assign' && !response.step.created) {
+            if (uncertainLabel.current !== operation || !labelLifetime.current() || !allowed()) return;
+            uncertainLabel.current = null;
+            appliedLabelReview.current = null;
+            setLabelNotice('label-conflict');
+            restartLabelSearch();
+            return;
+          }
           operation.step = response.step;
           operation.input = input = {
             intent: 'label-step',
@@ -1780,6 +1816,17 @@ function SubjectLibrarySlotView({
     await performLabel(command, input.label);
   }
 
+  function restartLabelSearch() {
+    if (!labelLifetime.current('library_label.assignment_list', 'library_label.list')) return;
+    searchOrigin.current.sequence++;
+    setLabelSearchState('idle');
+    setLabelChoices([]);
+    setLabelNext(null);
+    setLaterLabelPage(false);
+    setLabelReadReason(undefined);
+    labelNameInput.current?.focus();
+  }
+
   function submitLabelName(event: FormEvent<HTMLFormElement>) {
     if (!hydrated) return;
     event.preventDefault();
@@ -1796,7 +1843,7 @@ function SubjectLibrarySlotView({
     )
       return;
     const choice = resolveSubjectLabelReviewChoice(labelQuery, labelChoices);
-    if (!choice) return;
+    if (!choice || (choice.kind === 'proposed' && !labelCreateAdmitted)) return;
     const active = document.activeElement;
     const trigger: SubjectLabelReviewTrigger =
       active === labelSubmitElement.current ? { kind: 'submit' } : { kind: 'input' };
@@ -1900,23 +1947,24 @@ function SubjectLibrarySlotView({
 
   const canChooseState =
     data.session === 'signed-in' && data.entryAvailable && stateOptions.length > 0 && entryPutAdmitted;
-  const continuing = entry
-    ? stateOptions.some(({ id, role }) => id === entry.state && role === 'active')
-    : reading?.resume;
-  const readAction = reading && (
-    <a
-      data-book-action="read"
-      href={reading.href}
-      onClick={reading.onClick}
-      className={cn(
-        primaryClass,
-        'h-auto min-h-11 w-full min-w-0 py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
-      )}
-    >
-      <BookOpen aria-hidden className="size-4" />
-      {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
-    </a>
-  );
+  const readAction =
+    reading &&
+    (reading.kind === 'resume' ? (
+      <SavedChapterLink href={reading.href} saved={reading.saved} locale={locale as Locale} />
+    ) : (
+      <a
+        data-book-action="read"
+        href={reading.href}
+        onClick={reading.onClick}
+        className={cn(
+          primaryClass,
+          'h-auto min-h-11 w-full min-w-0 py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
+        )}
+      >
+        <BookOpen aria-hidden className="size-4" />
+        {reading.kind === 'contents' ? m.book_reader_contents() : m.book_subject_read()}
+      </a>
+    ));
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const grouped = quick && bookLayout;
@@ -1942,7 +1990,12 @@ function SubjectLibrarySlotView({
   const historyAvailable = useOperation('progress_session.list');
   const copies = useOperation('copy.list');
   const records = saved && historyAvailable;
-  const progressLabel = records ? m.library_progress_index_list_heading() : m.library_subject_start_progress();
+  const chapter = subject.type === 'schema:Chapter';
+  const progressLabel = chapter
+    ? m.library_subject_chapter_progress()
+    : records
+      ? m.library_progress_index_list_heading()
+      : m.library_subject_start_progress();
   const progressAction = (compact: boolean) =>
     (records || startProgress) && (
       <Link
@@ -1976,7 +2029,7 @@ function SubjectLibrarySlotView({
       className={personalLinkClass}
       aria-description={subject.label}
     >
-      {m.library_subject_your_copies()}
+      {chapter ? m.library_subject_chapter_copies() : m.library_subject_your_copies()}
     </Link>
   );
   const shelfLinks = (data.session === 'signed-in' || allowLike) && (records || startProgress || copies) && (
@@ -2032,7 +2085,7 @@ function SubjectLibrarySlotView({
         'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
       )}
     >
-      <Library aria-hidden className="size-4" />
+      <Folders aria-hidden className="size-4" />
       <span className="min-w-0 wrap-anywhere">{collectionsTitle}</span>
     </Button>
   );
@@ -2084,6 +2137,24 @@ function SubjectLibrarySlotView({
       <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
     </Link>
   );
+  const entryScope =
+    !saveOnly && (entry || uncertainEntry.current) ? entryTargetScope(subject, editionFacts) : undefined;
+  const scopeNote = entryScope ? (
+    <p className="mb-1 w-full text-sm text-muted-foreground wrap-anywhere">
+      <bdi>{entryScope}</bdi>
+    </p>
+  ) : null;
+  const memberInput = uncertainMember.current?.input;
+  const memberRetry =
+    hydrated &&
+    !memberPending &&
+    memberInput?.subjectId === subject.id &&
+    memberInput.expectedReader === data.provenance?.viewer &&
+    collectionLifetime.current('collection.list', 'collection_member.create')
+      ? memberInput
+      : null;
+  const outsideReceipt =
+    !panelOpen && memberResult === 'added' && collectionLifetime.current('collection.list') ? chooserTarget : null;
   const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
@@ -2200,7 +2271,13 @@ function SubjectLibrarySlotView({
                   receipt={chooserTarget}
                   publicRows={data.publicCollections}
                   destinationChanged={memberResult === 'destination-changed'}
-                  notice={memberResult && memberResult !== 'added' ? resultText : null}
+                  notice={
+                    memberRetry && memberResult === 'unavailable'
+                      ? null
+                      : memberResult && memberResult !== 'added'
+                        ? resultText
+                        : null
+                  }
                   current={() => panelOpen && collectionLifetime.current('collection.list')}
                   readPage={readChooserPage}
                   onSelect={(target) => {
@@ -2237,7 +2314,7 @@ function SubjectLibrarySlotView({
 
   const needsRefresh =
     !!(entryConflict && !entryConflict.hasAcceptedBasis) || removalConflictObservation.current !== null;
-  const manageLink = quick && data.session === 'signed-in' && data.entryAvailable && (
+  const manageLink = (quick || editionReview) && data.session === 'signed-in' && data.entryAvailable && (
     <Link
       to="/library/entries/$subjectId"
       params={{ subjectId: subject.id }}
@@ -2257,6 +2334,7 @@ function SubjectLibrarySlotView({
           onSubmit={(event) => event.preventDefault()}
           className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
         >
+          {scopeNote}
           <input type="hidden" name="subjectId" value={subject.id} />
           {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
           {typeof entry?.incarnationId === 'string' ? (
@@ -2266,6 +2344,7 @@ function SubjectLibrarySlotView({
             subject={subject}
             entry={entry}
             receivedLabel={entryStateLabel}
+            targetScope={entryScope}
             bookLayout={bookLayout}
             withReader={!!reading}
             progressAction={grouped && progressAction(true)}
@@ -2296,6 +2375,10 @@ function SubjectLibrarySlotView({
         </form>
       </Exposure>
     ) : null;
+  if (editionReview && !pending && data.entryAvailable && data.session === 'signed-in' && onRecheck) {
+    if (uncertainEntry.current || needsRefresh) return <EditionReadRetry onRecheck={onRecheck} />;
+    if (entry) return <EditionReceipt entry={entry} stateLabel={entryStateLabel} locale={locale} manage={manageLink} />;
+  }
   const feedback = (
     <>
       {savedState && (
@@ -2304,7 +2387,8 @@ function SubjectLibrarySlotView({
           className="flex flex-wrap items-center justify-center gap-x-2 text-sm"
         >
           <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
-            {m.library_subject_state_saved({ state: savedState.label.text })}
+            <span>{m.library_subject_state_saved({ state: savedState.label.text })}</span>
+            {savedEntry?.audience && <span className="whitespace-nowrap"> · {audienceLabel(savedEntry.audience)}</span>}
           </p>
           {quick && (
             <Exposure operation="library_entry.list">
@@ -2337,30 +2421,39 @@ function SubjectLibrarySlotView({
         uncertainEntry.current.input.action === 'clear' ? 'library_entry.delete' : 'library_entry.put',
       ) &&
       (uncertainEntry.current.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted) ? (
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          data-entry-state-retry={uncertainEntry.current.input.action === 'save' ? true : undefined}
-          data-entry-removal-retry={uncertainEntry.current.input.action === 'clear' ? true : undefined}
-          disabled={pending}
-          onClick={() => {
-            const original = uncertainEntry.current;
-            if (
-              original &&
-              entryLifetime.current(
-                'library_entry.get',
-                original.input.action === 'clear' ? 'library_entry.delete' : 'library_entry.put',
-              ) &&
-              (original.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted)
-            )
-              void writeEntry(original.input, original.previous);
-          }}
-        >
-          {uncertainEntry.current.input.action === 'save'
-            ? m.library_entry_review_retry()
-            : m.library_entry_removal_retry()}
-        </Button>
+        <div className="grid min-w-0 basis-full justify-items-start gap-2 text-sm wrap-anywhere">
+          {uncertainEntry.current.review ? (
+            <p role="alert">
+              {m.library_entry_review_proposed()} · <bdi>{uncertainEntry.current.review.stateLabel}</bdi>
+              {' · '}
+              {audienceLabel(uncertainEntry.current.review.audience)}
+            </p>
+          ) : null}
+          <Button
+            className="ui-control h-auto max-w-full whitespace-normal"
+            type="button"
+            variant="outline"
+            data-entry-state-retry={uncertainEntry.current.input.action === 'save' ? true : undefined}
+            data-entry-removal-retry={uncertainEntry.current.input.action === 'clear' ? true : undefined}
+            disabled={pending}
+            onClick={() => {
+              const original = uncertainEntry.current;
+              if (
+                original &&
+                entryLifetime.current(
+                  'library_entry.get',
+                  original.input.action === 'clear' ? 'library_entry.delete' : 'library_entry.put',
+                ) &&
+                (original.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted)
+              )
+                void writeEntry(original.input, original.previous);
+            }}
+          >
+            {uncertainEntry.current.input.action === 'save'
+              ? m.library_entry_review_retry()
+              : m.library_entry_removal_retry()}
+          </Button>
+        </div>
       ) : null}
     </>
   );
@@ -2397,6 +2490,7 @@ function SubjectLibrarySlotView({
           </p>
         )}
       </div>
+      {!canChooseState && scopeNote}
       <p className="font-medium wrap-anywhere" data-library-entry-state="">
         {entry ? entryStateLabel : m.library_entry_management_empty()}
       </p>
@@ -2527,6 +2621,7 @@ function SubjectLibrarySlotView({
               onReadback={(current) => {
                 if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
                 setEntry(current);
+                refreshWorkAudience(queryClient, entryProvenance.viewer, subject.id);
                 setSavedEntry(undefined);
                 setActionResult(undefined);
                 void queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] });
@@ -2561,7 +2656,11 @@ function SubjectLibrarySlotView({
               <SubjectEntryTrigger
                 bookLayout={bookLayout}
                 withReader={!!reading}
-                guest={{ returnTo, target: subject.label }}
+                guest={{
+                  returnTo: editionFacts ? `${action}?slot=save` : returnTo,
+                  target: subject.label,
+                  editionFacts,
+                }}
               />
             ) : (
               stateControl(false)
@@ -2569,6 +2668,7 @@ function SubjectLibrarySlotView({
           </div>
           {!canChooseState && saved && (
             <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
+              {scopeNote}
               <span data-library-entry-state className="min-w-0 wrap-anywhere">
                 {entryStateLabel}
               </span>
@@ -2611,10 +2711,43 @@ function SubjectLibrarySlotView({
           />
         </Exposure>
       )}
-      {hydrated && !panelOpen && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
-        <Button className="ui-control" type="button" variant="outline" onClick={retryMember}>
-          {m.library_selection_retry()}
-        </Button>
+      {outsideReceipt ? (
+        <CollectionReceipt
+          addedId={outsideReceipt.id}
+          receipt={outsideReceipt}
+          locale={locale}
+          subjectId={subject.id}
+          receiptStatus={memberReceipt}
+        />
+      ) : null}
+      {!panelOpen && memberRetry?.collectionId ? (
+        <div className="grid min-w-0 basis-full justify-items-start gap-2 text-sm wrap-anywhere">
+          <p id={memberRetryMessageId} role="alert" className="grid gap-1">
+            <bdi>{collectionSubject.label}</bdi>
+            <span className="font-medium">
+              <bdi>
+                {chooserTarget?.id === memberRetry.collectionId
+                  ? (chooserTarget.distinction ?? chooserTarget.title)
+                  : shortenIdentifier(memberRetry.collectionId)}
+              </bdi>
+              {memberRetry.expectedVisibility && <> · {visibilityLabel(memberRetry.expectedVisibility)}</>}
+            </span>
+            {m.library_subject_add_unconfirmed()}
+          </p>
+          <Button
+            className="ui-control h-auto max-w-full whitespace-normal"
+            type="button"
+            variant="outline"
+            ref={memberRetryButton}
+            aria-describedby={memberRetryMessageId}
+            onClick={(event) => {
+              memberRetryFocus.current = event.currentTarget === document.activeElement;
+              retryMember();
+            }}
+          >
+            {m.library_subject_retry_add()}
+          </Button>
+        </div>
       ) : null}
 
       {quick && !showPanel && publicCollections}
@@ -2639,7 +2772,9 @@ function SubjectLibrarySlotView({
       ) : null}
       {!savedState &&
       !entryRemovalMessage &&
+      !outsideReceipt &&
       !(panelOpen && memberResult) &&
+      !(memberRetry && memberResult === 'unavailable') &&
       resultText &&
       result !== 'cleared' &&
       result !== 'conflict' ? (
@@ -2853,6 +2988,11 @@ function SubjectLibrarySlotView({
                       <input type="hidden" name="createKey" value={data.labelCreateKey} />
                       <input type="hidden" name="subjectId" value={subject.id} />
                       <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
+                      {labels.length >= 32 && !labelNotice && (
+                        <p role="status" className="text-sm text-muted-foreground">
+                          {m.library_subject_label_capacity()}
+                        </p>
+                      )}
                       <SubjectLabelInput
                         value={labelQuery}
                         issue={labelInputIssue}
@@ -2876,18 +3016,109 @@ function SubjectLibrarySlotView({
                           setLabelQuery(value);
                         }}
                       />
-                      <div className="flex flex-wrap gap-2">
-                        <Exposure operation="library_label.create" documentAdmitted={documentLabelOperations}>
+                      <SubjectLabelReadNotice {...(labelReadReason !== undefined ? { reason: labelReadReason } : {})} />
+                      {labelReviewNotice === 'stale' ? (
+                        <p role="status" className="text-sm text-muted-foreground" data-label-review-stale>
+                          {m.library_subject_label_review_stale()}
+                        </p>
+                      ) : null}
+                      {labelSearchState === 'loaded' ? (
+                        <SubjectLabelOptions
+                          choices={labelChoices}
+                          query={labelQuery}
+                          assignments={labels}
+                          draft={labelReviewDraft}
+                          buttons={labelChoiceElements}
+                          createButton={labelCreateElement}
+                          disabled={!data.csrfToken || labelActionBlocked || !labelAssignAdmitted}
+                          canCreate={labelCreateAdmitted}
+                          onReview={(choice) =>
+                            startLabelReview(
+                              choice,
+                              choice.kind === 'existing'
+                                ? { kind: 'existing', id: choice.label.id }
+                                : { kind: 'proposed' },
+                            )
+                          }
+                        />
+                      ) : labelSearchState === 'closed' ? (
+                        <p role="status">{m.library_subject_label_closed()}</p>
+                      ) : labelSearchState === 'signed-out' ? (
+                        <p role="status">{m.library_sign_in()}</p>
+                      ) : labelSearchState === 'unavailable' ? (
+                        <>
+                          <p role="alert">{m.library_subject_label_unavailable()}</p>
                           <Button
-                            type="submit"
+                            type="button"
                             variant="outline"
-                            ref={labelSubmitElement}
-                            disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
                             className={labelButtonClass}
+                            onClick={restartLabelSearch}
                           >
-                            {m.library_subject_label_add()}
+                            {m.library_label_retry_page()}
                           </Button>
-                        </Exposure>
+                        </>
+                      ) : hydrated && !labelInputIssue && !labelReadReason ? (
+                        <p role="status" className="text-sm text-muted-foreground">
+                          {m.library_selected_labels_loading()}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        {laterLabelPage && labelSearchState === 'loaded' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={labelButtonClass}
+                            onClick={restartLabelSearch}
+                          >
+                            {m.library_label_first_page()}
+                          </Button>
+                        )}
+                        <SubjectLabelMore
+                          key={searchSequence}
+                          query={labelQuery}
+                          next={labelNext}
+                          isCurrent={() =>
+                            labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
+                            searchOrigin.current.sequence === searchSequence &&
+                            searchOrigin.current.open
+                          }
+                          acceptPage={(page, request) =>
+                            !!page.provenance &&
+                            page.provenance.viewer === data.provenance?.viewer &&
+                            page.provenance.query === request.query &&
+                            page.provenance.cursor === request.cursor
+                          }
+                          onPage={(page) => {
+                            if (!labelLifetime.current() || searchOrigin.current.sequence !== searchSequence) return;
+                            invalidateLabelReview();
+                            labelOptionRevision.current++;
+                            setLabelNext(page.next ?? null);
+                            const later = !!page.provenance?.cursor;
+                            setLaterLabelPage(later);
+                            const choices = later
+                              ? subjectLabelContinuation(labelQuery, labelChoices, page.labels)
+                              : page.labels;
+                            const first = page.labels[0];
+                            labelReviewFocus.current = first ? { kind: 'existing', id: first.id } : { kind: 'input' };
+                            setLabelChoices(choices);
+                            setLabelSearchState(page.state);
+                          }}
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {(!hydrated || !normalizeLibraryLabelName(labelQuery)) && (
+                          <Exposure operation="library_label.create" documentAdmitted={documentLabelOperations}>
+                            <Button
+                              type="submit"
+                              variant="outline"
+                              ref={labelSubmitElement}
+                              disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
+                              className={labelButtonClass}
+                            >
+                              {m.library_subject_label_add()}
+                            </Button>
+                          </Exposure>
+                        )}
                         <Button
                           type="button"
                           variant="outline"
@@ -2912,111 +3143,6 @@ function SubjectLibrarySlotView({
                           {m.library_collection_cancel()}
                         </Button>
                       </div>
-                      <SubjectLabelMore
-                        key={searchSequence}
-                        query={labelQuery}
-                        next={labelNext}
-                        isCurrent={() =>
-                          labelLifetime.current('library_label.assignment_list', 'library_label.list') &&
-                          searchOrigin.current.sequence === searchSequence &&
-                          searchOrigin.current.open
-                        }
-                        acceptPage={(page, request) =>
-                          !!page.provenance &&
-                          page.provenance.viewer === data.provenance?.viewer &&
-                          page.provenance.query === request.query &&
-                          page.provenance.cursor === request.cursor
-                        }
-                        onPage={(page) => {
-                          if (!labelLifetime.current() || searchOrigin.current.sequence !== searchSequence) return;
-                          invalidateLabelReview();
-                          labelOptionRevision.current++;
-                          setLabelNext(page.next ?? null);
-                          setLabelChoices(page.labels);
-                          setLabelSearchState(page.state);
-                        }}
-                      />
-                      <SubjectLabelReadNotice {...(labelReadReason !== undefined ? { reason: labelReadReason } : {})} />
-                      {labelReviewNotice === 'stale' ? (
-                        <p role="status" className="text-sm text-muted-foreground" data-label-review-stale>
-                          {m.library_subject_label_review_stale()}
-                        </p>
-                      ) : null}
-                      {labelSearchState === 'loaded' ? (
-                        <ul aria-label={m.library_subject_label_input()} className="space-y-1">
-                          {labelChoices.map((choice) => (
-                            <li key={choice.id}>
-                              <Exposure operation="library_label.assign">
-                                <Button
-                                  size="sm"
-                                  type="button"
-                                  variant="ghost"
-                                  disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
-                                  ref={(element) => {
-                                    if (element) labelChoiceElements.current.set(choice.id, element);
-                                    else labelChoiceElements.current.delete(choice.id);
-                                  }}
-                                  aria-pressed={
-                                    labelReviewDraft?.kind === 'existing' && labelReviewDraft.label.id === choice.id
-                                  }
-                                  onClick={() =>
-                                    startLabelReview(
-                                      { kind: 'existing', label: choice, rawName: labelQuery },
-                                      { kind: 'existing', id: choice.id },
-                                    )
-                                  }
-                                  className={`${labelChoiceClass}${
-                                    labelReviewDraft?.kind === 'existing' && labelReviewDraft.label.id === choice.id
-                                      ? ' bg-muted font-medium'
-                                      : ''
-                                  }`}
-                                >
-                                  {choice.name}
-                                </Button>
-                              </Exposure>
-                            </li>
-                          ))}
-                          {normalizeLibraryLabelName(labelQuery) &&
-                          !labelChoices.some(
-                            (choice) =>
-                              normalizeLibraryLabelName(choice.name) === normalizeLibraryLabelName(labelQuery),
-                          ) ? (
-                            <li>
-                              <Exposure operation="library_label.create">
-                                <Button
-                                  size="sm"
-                                  type="button"
-                                  variant="ghost"
-                                  ref={labelCreateElement}
-                                  disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
-                                  aria-pressed={labelReviewDraft?.kind === 'proposed'}
-                                  onClick={() =>
-                                    startLabelReview({ kind: 'proposed', name: labelQuery }, { kind: 'proposed' })
-                                  }
-                                  className={`${labelChoiceClass} font-medium text-primary${
-                                    labelReviewDraft?.kind === 'proposed' ? ' bg-muted' : ''
-                                  }`}
-                                >
-                                  {m.library_subject_label_create({ name: normalizeLibraryLabelName(labelQuery) })}
-                                </Button>
-                              </Exposure>
-                            </li>
-                          ) : null}
-                          {labelChoices.length === 0 ? (
-                            <li className="px-2 py-1 text-sm text-muted-foreground">
-                              {m.library_subject_label_no_results()}
-                            </li>
-                          ) : null}
-                        </ul>
-                      ) : labelSearchState === 'closed' ? (
-                        <p role="status" className="text-sm text-muted-foreground">
-                          {m.library_subject_label_closed()}
-                        </p>
-                      ) : labelSearchState === 'unavailable' ? (
-                        <p role="alert" className="text-sm text-muted-foreground">
-                          {m.library_subject_label_unavailable()}
-                        </p>
-                      ) : null}
                     </form>
                   )
                 ) : null}

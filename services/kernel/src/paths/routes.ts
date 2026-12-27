@@ -1,7 +1,6 @@
 import { t } from 'elysia';
-import type { createApp } from '../http/app.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { writePath } from './commands.ts';
 import {
@@ -21,19 +20,6 @@ import { listBindings, listNamespaces } from './lists.ts';
 import { account, forbidden, route } from './policy.ts';
 import { getNamespace, resolve } from './reads.ts';
 
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-  ),
-};
 function detail(operation: string) {
   return {
     operationId: 'path.' + operation,
@@ -44,6 +30,19 @@ function detail(operation: string) {
   };
 }
 export function pathRoutes(app: ReturnType<typeof createApp>, config: DestinationConfig) {
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+    ),
+  };
   return app
     .get(
       '/v1/paths/resolve',
@@ -105,11 +104,11 @@ export function pathRoutes(app: ReturnType<typeof createApp>, config: Destinatio
           410: problemSchema('command_result_erased'),
           413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),
-          429: problemSchema('rate_limited'),
         },
         detail: {
           ...detail('change'),
           'x-action': 'path:write',
+          'x-required-actions': ['path:write', 'path:read'],
           'x-authority-anchor': 'own-account',
           'x-authority-resource-types': ['access.account'],
           'x-body-limit': 8192,

@@ -2,7 +2,7 @@ import { t } from 'elysia';
 import { Value } from 'typebox/value';
 import type { Source } from '@rezics/definitions/bulk';
 import type { Pool, PoolClient } from 'pg';
-import { noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
+import { principalCommandIdentity, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { isSpdxLicense } from '../content/document.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
 import { CommandUnavailableError } from '../command/command.ts';
@@ -159,9 +159,8 @@ export async function writeSourceRecordMetadata(
       authorization: options.authorization,
       deadline: options.deadline,
       clock: options.clock,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: SOURCE_RECORD_METADATA,
         key: options.idempotencyKey,
         digest: options.digest,

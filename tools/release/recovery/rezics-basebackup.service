@@ -1,9 +1,0 @@
-[Unit]
-Description=Verify a new REZICS recovery base
-After=rezics-wal.service
-Requires=rezics-wal.service
-[Service]
-Type=oneshot
-TimeoutStartSec=2h
-ExecStart=/usr/local/sbin/rezics-postgres-recovery full
-UMask=0077

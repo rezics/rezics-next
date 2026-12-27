@@ -2,7 +2,7 @@ import type { CommandTransaction } from '../command/command.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import { identityJobPartition } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { identityEpochStore, type IdentityJobRef } from '../semantic/identity-adapters/index.ts';
-import type { IdentityFrontier, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityFrontier, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   SEARCH_IDENTITY_WRITER_ACCEPT,
   SEARCH_IDENTITY_WRITER_DISPATCH,

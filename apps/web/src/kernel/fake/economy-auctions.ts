@@ -6,7 +6,10 @@ export const auctionFixtureId = 'ad'.repeat(32);
 export const auctionFixtureBid = 'bc'.repeat(32);
 export const auctionFixtureAsset = 'TEST-AUCTION-CREDIT';
 export const sellerAuctionId = 'ac'.repeat(32);
-export const sellerAuctionItem = 'fixture-auction-seller-release';
+export const sellerAuctionName = 'Winter light · 1.1';
+export const sellerAuctionItem = 'winter-light-print-1024-release-first-edition';
+export const otherAuctionItem = 'winter-light-print-1025-release-first-edition';
+export const repeatedAuctions = ['ac'.repeat(13) + 'ab' + 'ac'.repeat(18), 'ac'.repeat(13) + 'ef' + 'ac'.repeat(18)];
 export const sellerAuctionAsset = 'points';
 export const sellerAuctionOpening = '40';
 
@@ -20,6 +23,7 @@ const buyerActions = [
   { action: 'market:buy', operations: ['market.bid_auction'] },
 ];
 const sellerActions = [
+  { action: 'inventory:read', operations: ['inventory.items'] },
   { action: 'market:read', operations: [...auctionReads, 'market.read_auction_options', 'market.read_owned_item'] },
   { action: 'market:list', operations: ['market.list_auction'] },
   { action: 'market:cancel', operations: ['market.cancel_auction'] },
@@ -28,6 +32,7 @@ const sellerActions = [
 const open: Auction = {
   auctionId: auctionFixtureId,
   itemId: 'Harbor-Atlas-042',
+  itemName: 'Harbor Atlas',
   generation: '4',
   closesAt: '1893456000000',
   openingAmount: '100',
@@ -50,6 +55,7 @@ const second: Auction = {
   ...open,
   auctionId: 'ae'.repeat(32),
   itemId: 'Winter-Print-108',
+  itemName: 'Winter Print',
   generation: '2',
   openingAmount: '45',
   assetId: 'points',
@@ -69,6 +75,7 @@ const past: Auction = {
 };
 
 type SellerFixture = {
+  history?: Auction[];
   kind: 'seller';
   auction: Auction | null;
   bidBeforeCancel: boolean;
@@ -94,6 +101,7 @@ function openSellerAuction(openingAmount: string, closesAt: string): Auction {
   return {
     auctionId: sellerAuctionId,
     itemId: sellerAuctionItem,
+    itemName: sellerAuctionName,
     generation: sellerGeneration,
     openingAmount,
     closesAt,
@@ -109,12 +117,24 @@ function openSellerAuction(openingAmount: string, closesAt: string): Auction {
   };
 }
 
-export function prepareAuctionSellerFixture(scenario: 'unlisted' | 'first-bid') {
+export function prepareAuctionSellerFixture(scenario: 'unlisted' | 'first-bid' | 'relisted') {
   return () =>
     activate({
       kind: 'seller',
       auction:
         scenario === 'first-bid' ? openSellerAuction(sellerAuctionOpening, String(Date.now() + 86_400_000)) : null,
+      ...(scenario === 'relisted'
+        ? {
+            history: repeatedAuctions.map((auctionId, index): Auction => ({
+              ...openSellerAuction(sellerAuctionOpening, String(Date.UTC(2026, 11, 11 - index))),
+              auctionId,
+              generation: String(6 - index),
+              status: 'cancelled',
+              canCancel: false,
+              custodyReleaseStatus: 'released',
+            })),
+          }
+        : {}),
       bidBeforeCancel: scenario === 'first-bid',
       listOperation: null,
       cancelOperation: null,
@@ -158,14 +178,37 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/economy/market/items/${sellerAuctionItem}`,
+    path: '/v1/economy/inventory/items',
     story: ({ request }) => {
       const fixture = admitted(request);
       if (fixture?.kind !== 'seller') return;
-      const reserved = !!fixture.auction && fixture.auction.custodyReleaseStatus !== 'released';
       return {
         status: 200,
-        itemId: sellerAuctionItem,
+        items: [sellerAuctionItem, otherAuctionItem].map((itemId) => ({
+          itemId,
+          definitionId: 'Winter light',
+          release: { packageId: 'Winter light', releaseId: '1.1' },
+          generation: sellerGeneration,
+          marketable: true,
+          reserved: fixture.auction?.itemId === itemId && fixture.auction.custodyReleaseStatus !== 'released',
+          listingId: null,
+        })),
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: new RegExp('^/v1/economy/market/items/(' + sellerAuctionItem + '|' + otherAuctionItem + ')$'),
+    story: ({ request, match }) => {
+      const fixture = admitted(request);
+      const itemId = match?.[1];
+      if (!itemId || fixture?.kind !== 'seller') return;
+      const reserved = fixture.auction?.itemId === itemId && fixture.auction.custodyReleaseStatus !== 'released';
+      return {
+        status: 200,
+        itemId,
+        itemName: sellerAuctionName,
         generation: sellerGeneration,
         marketable: true,
         reserved,
@@ -193,7 +236,8 @@ export const routes: FakeRoute[] = [
       const auction = auctionView(fixture);
       if (fixture.kind === 'buyer')
         return { status: 200, auctions: auction?.ownBid ? [auction, past] : [past], next: null };
-      return { status: 200, auctions: auction && (auction.isSeller || auction.ownBid) ? [auction] : [], next: null };
+      const current = auction && (auction.isSeller || auction.ownBid) ? [auction] : [];
+      return { status: 200, auctions: [...current, ...(fixture.history ?? [])], next: null };
     },
   },
   {
@@ -214,6 +258,10 @@ export const routes: FakeRoute[] = [
       if (fixture.kind === 'buyer') {
         const other = [second, past].find((entry) => entry.auctionId === match?.[1]);
         if (other) return { status: 200, __responseBody: other };
+      }
+      if (fixture.kind === 'seller') {
+        const previous = fixture.history?.find((entry) => entry.auctionId === match?.[1]);
+        if (previous) return { status: 200, __responseBody: previous };
       }
       if (!auction || auction.auctionId !== match?.[1]) return { status: 404, code: 'not_found' };
       if (fixture.kind === 'seller' && auction.custodyReleaseStatus === 'pending') {
@@ -237,7 +285,7 @@ export const routes: FakeRoute[] = [
         await readCommand(request);
       if (
         !isOperation(operationId) ||
-        itemId !== sellerAuctionItem ||
+        (itemId !== sellerAuctionItem && itemId !== otherAuctionItem) ||
         generation !== sellerGeneration ||
         assetId !== sellerAuctionAsset ||
         typeof openingAmount !== 'string' ||
@@ -248,12 +296,14 @@ export const routes: FakeRoute[] = [
       )
         return { status: 400, code: 'invalid_request' };
       if (fixture.auction && fixture.listOperation === operationId) {
-        return fixture.auction.openingAmount === openingAmount && fixture.auction.closesAt === closesAt
+        return fixture.auction.itemId === itemId &&
+          fixture.auction.openingAmount === openingAmount &&
+          fixture.auction.closesAt === closesAt
           ? { status: 200, auctionId: sellerAuctionId }
           : { status: 422, code: 'idempotency_conflict' };
       }
       if (fixture.auction || Number(closesAt) <= Date.now()) return { status: 409, code: 'conflict' };
-      fixture.auction = openSellerAuction(openingAmount, closesAt);
+      fixture.auction = { ...openSellerAuction(openingAmount, closesAt), itemId };
       fixture.listOperation = operationId;
       return { status: 200, auctionId: sellerAuctionId };
     },

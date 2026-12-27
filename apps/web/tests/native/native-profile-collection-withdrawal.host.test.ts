@@ -204,7 +204,7 @@ async function verifyWithdrawal(stack: NativeWebStack, auth: NativeAuthStack, ev
         kernelStatus: nativeCursor.status,
       };
       expect(oldView?.status()).toBe(200);
-      expect(observer.url()).toBe(profileHref);
+      expect(observer.url()).toBe(profileHref + '?viewUnavailable=1');
       await profileHeading.waitFor();
       expect(await listed.count()).toBe(0);
       expect(await observer.content()).not.toContain(oldestTitle);

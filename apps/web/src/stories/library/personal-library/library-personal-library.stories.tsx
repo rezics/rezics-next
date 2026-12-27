@@ -15,21 +15,26 @@ import type { ContinueView } from '../../../library/continue-source';
 import { recordedContinueSessions } from '../../../kernel/fake/library-continue';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
+import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { libraryShortcuts, phoneLibrary } from '../navigation';
+import { chooseShelfView, libraryShortcuts, openShelfView, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
 import recordedDefinitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateOptions } from '../../../library/profiles';
 import { contextExampleRelease } from '../../../library/shelf-work-context/examples';
 import { prepareShelfWorkContext } from '../../../library/shelf-work-context/context';
 import type { Release } from '../../../subject/definitions';
+import { resetLabelAssignmentStory, setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
 
 const meta = {
   title: 'Library/Personal Library/Shelf Workflows',
   id: 'patterns-library-personal-library',
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
-  parameters: { layout: 'fullscreen', admitted: ['personal_library', 'reading_progress', 'collections'] },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: ['personal_library', 'reading_progress', 'library_continue.list', 'collections'],
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -62,8 +67,8 @@ export const ContinueAbsent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.library_heading() })).toBeVisible();
-    await expect(canvas.queryByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeNull();
-    await expect(canvas.queryByRole('region', { name: m.home_continue_heading() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { level: 2, name: m.library_progress_index_list_heading() })).toBeNull();
+    await expect(canvas.queryByRole('region', { name: m.library_progress_index_list_heading() })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 2, name: m.library_tracked_entries() })).toBeVisible();
     const empty = await canvas.findByRole('heading', { level: 3, name: m.library_entries_page_empty() });
     const panel = empty.closest<HTMLElement>('[data-slot="empty-state"]')!;
@@ -114,7 +119,9 @@ export const ContinuePresent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const session = recordedContinueSessions(getLocale())[0]!;
-    await expect(await canvas.findByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('heading', { level: 2, name: m.library_progress_index_list_heading() }),
+    ).toBeVisible();
     await expect(
       await canvas.findByRole('link', { name: m.home_continue_label({ title: session.subject.label.value }) }),
     ).toHaveAttribute('href', `/${getLocale()}/library/progress/${encodeURIComponent(session.id)}`);
@@ -127,7 +134,9 @@ function uncertain(state: ContinueView, message: () => string): Story {
     ...example(state),
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
-      await expect(await canvas.findByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeVisible();
+      await expect(
+        await canvas.findByRole('heading', { level: 2, name: m.library_progress_index_list_heading() }),
+      ).toBeVisible();
       await expect(await canvas.findByText(message(), { exact: true })).toBeVisible();
       await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
     },
@@ -211,7 +220,9 @@ export const ChronologicalOrder: Story = {
       {
         subjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
         state: 'completed',
-        stateLabel: 'Completed',
+        get stateLabel() {
+          return readerStateText('schema:Book', 'completed', getLocale())!;
+        },
         revision: 2,
         createdAt: '2026-01-01T00:00:00.123456Z',
         updatedAt: '2026-01-02T00:00:00.123456Z',
@@ -309,7 +320,7 @@ function selectionEntries(
     };
   });
 }
-function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' = 'standard'): Story {
+function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' | 'editions' = 'standard'): Story {
   return {
     parameters: {
       admitted: [
@@ -324,18 +335,28 @@ function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' = 
     },
     render: () => {
       const entries = selectionEntries(
-        scenario === 'ambiguous'
-          ? [
-              'Winter Light',
-              'Night Ferry',
-              '',
-              'The long walk from the western station to the river',
-              'Whisper',
-              'Winter Light',
-              'Atlas',
-            ]
-          : undefined,
+        scenario === 'editions'
+          ? ['Kokoro', 'Kokoro']
+          : scenario === 'ambiguous'
+            ? [
+                'Winter Light',
+                'Night Ferry',
+                '',
+                'The long walk from the western station to the river',
+                'Whisper',
+                'Winter Light',
+                'Atlas',
+              ]
+            : undefined,
       );
+      if (scenario === 'editions') {
+        setLibraryLabelStorySizes({ scenario: 'editions', subject: 1 });
+        resetLabelAssignmentStory();
+        entries.forEach((entry, index) => {
+          entry.facts = { 'schema:datePublished': [{ kind: 'time', year: index === 0 ? 1997 : 2018 }] };
+          entry.workContext = prepareShelfWorkContext(entry, contextExampleRelease, getLocale());
+        });
+      }
       if (scenario === 'ambiguous') {
         for (const [index, author, year] of [
           [0, 'Min Park', 1997],
@@ -370,7 +391,7 @@ function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' = 
     },
   };
 }
-function statusResponses(loseConfirmation = false) {
+function statusResponses(loseConfirmation = false, count = 4) {
   const id = selectionId(500);
   const outcomes = (
     [
@@ -378,6 +399,7 @@ function statusResponses(loseConfirmation = false) {
       ['conflict', 'revision_mismatch'],
       ['denied', 'target_denied'],
       ['no_effect', null],
+      ...Array.from({ length: count - 4 }, () => ['applied', null] as const),
     ] as const
   ).map(([state, reason], index) => ({
     ordinal: String(index),
@@ -406,14 +428,14 @@ function statusResponses(loseConfirmation = false) {
       occurrencesComplete: true,
       cancelRequested: false,
       counts: {
-        scannedCandidates: 4,
-        selectedSubjects: 4,
+        scannedCandidates: count,
+        selectedSubjects: count,
         scannedOccurrences: 0,
         capturedOccurrences: 0,
-        targets: 4,
-        pending: landed ? 0 : 4,
+        targets: count,
+        pending: landed ? 0 : count,
         reconciling: 0,
-        applied: landed,
+        applied: landed ? count - 3 : 0,
         no_effect: landed,
         conflict: landed,
         denied: landed,
@@ -515,20 +537,60 @@ export const SelectedAmbiguousTitles: Story = {
   name: 'Selected entries, missing and repeated titles across review pages',
   play: async ({ canvasElement }) => {
     const review = await reviewSelection(canvasElement);
-    await expect(review.getByText(selectionId(1))).toBeVisible();
     await expect(review.getByText('Min Park')).toBeVisible();
-    await expect(review.getByText(selectionId(3))).toBeVisible();
-    await expect(review.getByText(selectionId(2))).not.toBeVisible();
+    await expect(review.queryByText(selectionId(1))).toBeNull();
+    await expect(review.getByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
-    await expect(review.getByText(selectionId(6))).toBeVisible();
     await expect(review.getByText('Elena Costa')).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_selection_show_ids() }));
-    await expect(review.getByText(selectionId(7))).toBeVisible();
+    await expect(review.queryByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeNull();
     await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
-    await expect(review.getByText(selectionId(2))).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_selection_hide_ids() }));
-    await expect(review.getByText(selectionId(2))).not.toBeVisible();
-    await expect(review.getByText(selectionId(1))).toBeVisible();
+    await expect(review.getByText('Min Park')).toBeVisible();
+  },
+};
+
+export const SelectedStatusAcrossPages: Story = {
+  ...selectionExample('ambiguous'),
+  name: 'Selected entries, confirm across review pages',
+  globals: { viewport: { value: 'phone390' } },
+  parameters: {
+    ...selectionExample('ambiguous').parameters,
+    docs: {
+      description: {
+        story:
+          'Review all seven entries, including the two authors of Winter Light. One entry already has the requested status. Confirm to see simulated results for four changes, one conflict, one denial and one unchanged entry.',
+      },
+    },
+  },
+  beforeEach: () => statusResponses(false, 7),
+  play: async ({ canvasElement }) => {
+    const review = await reviewSelection(canvasElement);
+    const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
+    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await expect(review.getByText('Elena Costa')).toBeVisible();
+    await userEvent.click(review.getByRole('combobox', { name: m.library_selection_state() }));
+    await userEvent.click(await within(document.body).findByRole('option', { name: options[1]!.label.text }));
+    const estimate = m.library_bulk_status_estimate({ changes: 6, already: 1 });
+    await expect(review.getByText(estimate)).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.library_bulk_status_review() }));
+    const preview = within(await within(canvasElement).findByRole('region', { name: m.library_bulk_status_journey() }));
+    await expect(await preview.findByText(estimate)).toBeVisible();
+    await expect(preview.getByText('Min Park')).toBeVisible();
+    await expect(preview.getByRole('button', { name: m.library_bulk_status_confirm() })).toBeEnabled();
+  },
+};
+
+export const SelectedOneEdition: Story = {
+  ...selectionExample('editions'),
+  name: 'Selected entries, one of two editions',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(canvas.getAllByRole('checkbox', { name: /Kokoro/ })[0]!);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_review() }));
+    const review = within(await within(document.body).findByRole('dialog', { name: m.library_selection_review() }));
+    await expect(await review.findByText('1997')).toBeVisible();
+    await expect(review.queryByText('2018')).toBeNull();
+    await expect(review.getByRole('combobox', { name: m.library_selection_state_single() })).toBeEnabled();
   },
 };
 
@@ -550,11 +612,10 @@ export const ChosenColumns: Story = {
   name: 'Chosen table columns retained',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toBeEnabled());
     await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeInTheDocument();
     await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_columns() }));
-    const picker = within(await within(document.body).findByRole('dialog', { name: m.library_columns() }));
+    const picker = await openShelfView(canvasElement);
     await expect(picker.getByRole('checkbox', { name: m.library_column_title() })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -562,9 +623,9 @@ export const ChosenColumns: Story = {
     await userEvent.click(picker.getByRole('checkbox', { name: m.library_column_cover() }));
     await waitFor(() => expect(picker.getByRole('checkbox', { name: m.library_column_cover() })).toBeChecked());
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_columns() })).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_list() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_table() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
+    await chooseShelfView(canvasElement, m.library_layout_list());
+    await chooseShelfView(canvasElement, m.library_layout_table());
     await waitFor(() =>
       expect(canvas.getByRole('columnheader', { name: m.library_column_cover() })).toBeInTheDocument(),
     );
@@ -594,7 +655,7 @@ function selectedLabelResponses() {
   };
 }
 
-async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElement }) {
+async function chooseReadingLabel(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
   const select = await canvas.findByRole('button', { name: m.library_selection_page() });
@@ -606,7 +667,39 @@ async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElemen
   await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
   const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
   await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
-  await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
+  await userEvent.click(await dialog.findByRole('radio', { name: 'Reading list' }));
+  return dialog;
+}
+
+export const MixedEditionLabels: Story = {
+  ...selectionExample('editions'),
+  name: 'Only one edition has the label',
+  parameters: {
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+      'library_label.assignment_list',
+      'library_label.unassign',
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await chooseReadingLabel(canvasElement);
+    await userEvent.click(dialog.getByRole('button', { name: m.library_selection_review() }));
+    await expect(
+      await dialog.findByText(m.library_selected_labels_confirm({ name: 'Reading list', count: 1 })),
+    ).toBeVisible();
+    await expect(dialog.getByText(m.library_selected_labels_present())).toBeVisible();
+    await expect(dialog.getByText(m.library_selected_labels_add())).toBeVisible();
+    await expect(dialog.getByText('1997')).toBeVisible();
+    await expect(dialog.getByText('2018')).toBeVisible();
+  },
+};
+
+async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElement }) {
+  const dialog = await chooseReadingLabel(canvasElement);
   await expect(dialog.getByText(m.library_selected_labels_confirm({ name: 'Reading list', count: 4 }))).toBeVisible();
   await userEvent.click(dialog.getByRole('button', { name: m.library_selected_labels_apply() }));
   await waitFor(() => expect(canvasElement.querySelectorAll('[data-label-outcome="unknown"]')).toHaveLength(1));
@@ -618,7 +711,14 @@ export const SelectedLabelPartialOutcomes: Story = {
   ...selectionExample(),
   name: 'Selected entries, label assignment partly unknown',
   parameters: {
-    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'library_continue.list',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+    ],
   },
   beforeEach: selectedLabelResponses,
   play: applySelectedLabel,
@@ -628,12 +728,20 @@ export const SelectedLabelUnknownRecovered: Story = {
   ...selectionExample(),
   name: 'Selected entries, exact label assignment recovered',
   parameters: {
-    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'library_continue.list',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+    ],
   },
   beforeEach: selectedLabelResponses,
   play: async (context) => {
     await applySelectedLabel(context);
-    const canvas = within(context.canvasElement);
+    const receipt = within(document.body).queryByRole('dialog', { name: m.library_selected_labels_results() });
+    const canvas = within(receipt ?? context.canvasElement);
     await userEvent.click(
       canvas.getByRole('button', {
         name: m.library_selected_labels_retry_title({

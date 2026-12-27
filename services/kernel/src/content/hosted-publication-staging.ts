@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { InvalidGamebookError } from './hosted-gamebook.ts';
+import { prepareGamebookStep, applyGamebookStep } from './hosted-gamebook-staging.ts';
 import { hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
 import {
   readStagedTarget,
@@ -26,13 +28,11 @@ import {
 import {
   pageHostedPublicationOrderedSource,
   readHostedPublicationOrderedSourcePoints,
-  resolveHostedPublicationOrderedSource,
   type HostedPublicationOrderedSource,
 } from './hosted-publication-ordered-source.ts';
 import {
   HOSTED_PUBLICATION_STAGING_BATCH_LIMIT,
   HOSTED_PUBLICATION_STAGING_STEP_LIMIT,
-  HostedPublicationStagingCheckpointUnavailableError,
   HostedPublicationStagingConflictError,
   HostedPublicationStagingExpiredError,
   HostedPublicationStagingNotFoundError,
@@ -47,7 +47,6 @@ import {
   type HostedPublicationStagingPage,
   type HostedPublicationStagingSeal,
   type HostedPublicationStagingState,
-  type HostedPublicationStagingSourceKind,
   type HostedPublicationStagingStepResult,
   type HostedPublicationActivationTarget,
   type HostedPublicationTargetCursor,
@@ -67,16 +66,11 @@ type StageRow = QueryResultRow & {
   source_revision_id: string;
   expected_head_revision_id: string;
   expected_publication_id: string | null;
+  gamebook_entry_id: string | null;
+  gamebook_frontier: string | null;
   mode: HostedPublicationStagingMode;
-  source_has_descriptor: boolean;
-  source_kind: HostedPublicationStagingSourceKind;
-  source_descriptor_revision_id: string | null;
-  source_base_revision_id: string;
-  source_base_placement_count: string | null;
-  source_base_root_count: string | null;
-  source_high_water: string;
-  source_ordered_generation_id: string | null;
-  source_ordered_sequence: string | null;
+  source_ordered_generation_id: string;
+  source_ordered_sequence: string;
   expires_at: string;
   status: HostedPublicationStagingState;
   input_version: string;
@@ -102,7 +96,6 @@ type SourceRow = QueryResultRow & {
   occurrence_id: string;
   parent_id: string | null;
   position: string;
-  source_segment: 'snapshot' | 'base' | 'append' | 'ordered';
   kind: 'part' | 'chapter';
   title: string | null;
   source_key: string | null;
@@ -116,7 +109,7 @@ type InputRow = QueryResultRow & { input_position: string; occurrence_id: string
 type PreparationAdvanceReceiptRow = QueryResultRow & {
   phase: HostedPublicationAdvancePhase;
   processed: number;
-  result_checkpoint: HostedPublicationStagingCheckpoint | null;
+  result_checkpoint: HostedPublicationStagingCheckpoint;
   result_preparation: unknown | null;
 };
 export type HostedPublicationAdvanceReplay =
@@ -129,6 +122,7 @@ export type HostedPublicationAdvancePhase =
   | 'candidate_begin'
   | 'candidate_page'
   | 'language_targets'
+  | 'gamebook'
   | 'exhausted'
   | 'terminal';
 export type HostedPublicationAdvanceReceipt = Readonly<{
@@ -140,20 +134,9 @@ export type HostedPublicationAdvanceReceipt = Readonly<{
   response: unknown;
 }>;
 
-function savedStepCheckpoint(receipt: PreparationAdvanceReceiptRow): HostedPublicationStagingCheckpoint {
-  if (receipt.result_checkpoint === null) throw new HostedPublicationStagingCheckpointUnavailableError();
-  return receipt.result_checkpoint;
-}
-
 type PinnedSourceRow = QueryResultRow & {
-  head_revision_id: string;
-  publication_id: string | null;
-  revision_kind: string;
-  descriptor_revision_id: string | null;
-  base_revision_id: string | null;
-  base_placement_count: string | null;
-  base_root_count: string | null;
-  high_water: string | null;
+  generation_id: string;
+  sequence: string;
 };
 type StepCandidate = HostedPublicationStagedCandidate;
 type SourcePage = Readonly<{ rows: readonly SourceRow[]; exhausted: boolean }>;
@@ -182,15 +165,15 @@ export type HostedPublicationStagingAdvancePreparation = Readonly<{
   targetKeys: readonly string[];
   observations: readonly HostedChapterAttachmentObservation[];
   targetUnavailable: boolean;
+  gamebookStep?: Awaited<ReturnType<typeof prepareGamebookStep>> | null;
   languageTargets?: import('./hosted-publication-language-targets.ts').HostedPublicationLanguagePreparation | null;
 }>;
 const PART_TARGET = { source_key: null, document_id: null, target_revision_id: null, sha256: null };
 
 const STAGE_SELECT = `
     SELECT route,catalogue_id,stage_id,initiator_account_id,owner_epoch::text AS owner_epoch,
-    source_revision_id,expected_head_revision_id,expected_publication_id,mode,
-    source_kind,source_has_descriptor,source_descriptor_revision_id,source_base_revision_id,source_base_placement_count::text,
-    source_base_root_count::text,source_high_water::text,source_ordered_generation_id,
+    source_revision_id,expected_head_revision_id,expected_publication_id,mode,gamebook_entry_id,gamebook_frontier::text,
+    source_ordered_generation_id,
     source_ordered_sequence::text,status,input_version::text,
     input_count::text,input_frozen_version::text,input_frontier::text,
     settled_input_count::text,candidate_count::text,duplicate_input_count::text,
@@ -202,20 +185,6 @@ const STAGE_SELECT = `
   FROM content.hosted_publication_staging
   WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`;
 
-const OCCURRENCE_SOURCE_FIELDS = `
-  CASE WHEN o.document_id IS NOT NULL AND o.thread_id IS NULL AND o.post_id IS NULL
-       THEN 'book/' || o.catalogue_id::text
-       WHEN o.document_id IS NULL AND o.thread_id IS NOT NULL AND o.post_id IS NOT NULL
-       THEN 'thread/' || o.thread_id::text END AS source_key,
-  COALESCE(o.document_id,o.post_id) AS document_id`;
-const SOURCE_FIELDS = `
-  p.ordinal::bigint::text AS source_order,p.occurrence_id,p.parent_id,p.position::bigint::text AS position,
-  'snapshot'::text AS source_segment,o.kind,p.title,${OCCURRENCE_SOURCE_FIELDS},p.target_revision_id,
-  encode(p.body_sha256,'hex') AS sha256`;
-const PREFIX_BASE_FIELDS = `
-  p.ordinal::bigint::text AS source_order,p.occurrence_id,p.parent_id,p.position::bigint::text AS position,
-  'base'::text AS source_segment,o.kind,p.title,${OCCURRENCE_SOURCE_FIELDS},p.target_revision_id,
-  encode(p.body_sha256,'hex') AS sha256`;
 function stagingConflict(message?: string): HostedPublicationStagingConflictError {
   return new HostedPublicationStagingConflictError(message);
 }
@@ -254,6 +223,7 @@ function checkpoint(row: StageRow): HostedPublicationStagingCheckpoint {
     locator: { catalogueId: row.catalogue_id, stageId: row.stage_id },
     state: row.status,
     mode: row.mode,
+    ...(row.gamebook_entry_id ? { gamebookEntryId: row.gamebook_entry_id } : {}),
     sourceRevisionId: row.source_revision_id,
     expectedHeadRevisionId: row.expected_head_revision_id,
     expectedPublicationId: row.expected_publication_id,
@@ -314,7 +284,7 @@ export async function readHostedPublicationAdvanceReplay(
   if (!prior) return null;
   return prior.result_preparation !== null
     ? { kind: 'preparation', response: prior.result_preparation }
-    : { kind: 'staging', progress: savedStepCheckpoint(prior) };
+    : { kind: 'staging', progress: prior.result_checkpoint };
 }
 
 /** Retain one bounded immutable non-source response in the native step index. */
@@ -414,12 +384,6 @@ async function stageSnapshot(
 }
 
 function orderedSource(stage: StageRow): HostedPublicationOrderedSource {
-  if (
-    stage.source_kind !== 'ordered' ||
-    stage.source_ordered_generation_id === null ||
-    stage.source_ordered_sequence === null
-  )
-    throw stagingConflict('The exact ordered source descriptor is unavailable');
   return {
     route: stage.route,
     catalogueId: stage.catalogue_id,
@@ -437,7 +401,6 @@ function orderedSourceRow(placement: OrderedHostedPlacement, catalogueId: string
     occurrence_id: placement.occurrenceId,
     parent_id: placement.parentId,
     position: String(placement.position),
-    source_segment: 'ordered',
     kind: placement.kind,
     title: placement.title,
     ...(target ? stagedTargetFields(target) : PART_TARGET),
@@ -448,7 +411,7 @@ function orderedSourceRow(placement: OrderedHostedPlacement, catalogueId: string
   };
 }
 
-/** Pin one current structure and its exact ordered, prefix or legacy source descriptor.
+/** Pin the ordered generation and sequence of the current structure.
  * Existing stage rows are locked before the current catalogue row so preparation
  * start follows the same stage-to-catalogue order as fresh source steps. The
  * catalogue lock still serializes concurrent first creation for a missing stage. */
@@ -461,6 +424,8 @@ export async function beginHostedPublicationStaging(
   const route = validateLocator(input);
   requireRoute(input.expectedHeadRevisionId, route);
   if (input.expectedPublicationId !== null) requireRoute(input.expectedPublicationId, route);
+  if (input.gamebookEntryId !== undefined && routeOf(input.gamebookEntryId) !== route)
+    throw new InvalidGamebookError({ reason: 'missing_entry', occurrenceId: input.gamebookEntryId });
   if (input.mode !== 'whole' && input.mode !== 'selection') throw stagingConflict('Unknown staging mode');
   const expiry = canonicalExpiry(input.expiresAt);
 
@@ -490,6 +455,7 @@ export async function beginHostedPublicationStaging(
       existing.source_revision_id !== input.expectedHeadRevisionId ||
       !sameOptional(existing.expected_publication_id, input.expectedPublicationId) ||
       existing.mode !== input.mode ||
+      existing.gamebook_entry_id !== (input.gamebookEntryId ?? null) ||
       expiry !== existing.expires_at
     )
       throw stagingConflict('Staging ID was already used for different source inputs');
@@ -504,36 +470,24 @@ export async function beginHostedPublicationStaging(
 
   const pinned = (
     await client.query<PinnedSourceRow>(
-      `SELECT c.head_revision_id,c.publication_id,r.kind AS revision_kind,
-         d.revision_id AS descriptor_revision_id,d.base_revision_id,
-         d.base_placement_count::text,d.base_root_count::text,d.high_water::text
+      `SELECT d.generation_id,d.sequence::text
        FROM content.hosted_catalogue c
-       JOIN content.hosted_structure_revision r
-         ON r.route=c.route AND r.catalogue_id=c.catalogue_id AND r.revision_id=c.head_revision_id
-       LEFT JOIN content.hosted_append_descriptor d
+       JOIN content.hosted_version_revision d
          ON d.route=c.route AND d.catalogue_id=c.catalogue_id AND d.revision_id=c.head_revision_id
-       WHERE c.route=$1 AND c.catalogue_id=$2
+       WHERE c.route=$1 AND c.catalogue_id=$2 AND d.revision_kind='structure'
          AND c.head_revision_id=$3 AND c.publication_id IS NOT DISTINCT FROM $4`,
       [route, input.catalogueId, input.expectedHeadRevisionId, input.expectedPublicationId],
     )
   ).rows[0];
-  if (!pinned || pinned.revision_kind !== 'structure')
-    throw stagingConflict('The expected draft or publication is stale');
-  const hasDescriptor = pinned.descriptor_revision_id !== null;
-  const ordered = await resolveHostedPublicationOrderedSource(client, input.catalogueId, input.expectedHeadRevisionId);
-  if (ordered && hasDescriptor) throw stagingConflict('Pinned source has conflicting ordered and prefix descriptors');
-  const sourceKind: HostedPublicationStagingSourceKind = ordered ? 'ordered' : hasDescriptor ? 'prefix' : 'snapshot';
-  const sourceBaseRevisionId = hasDescriptor ? pinned.base_revision_id! : input.expectedHeadRevisionId;
-  const sourceHighWater = hasDescriptor ? pinned.high_water! : '-1';
+  if (!pinned) throw stagingConflict('The expected draft or publication is stale');
   const initialStatus = input.mode === 'whole' ? 'building' : 'collecting';
   const inserted = await client.query(
     `INSERT INTO content.hosted_publication_staging
        (route,catalogue_id,stage_id,initiator_account_id,owner_epoch,source_revision_id,
-        expected_head_revision_id,expected_publication_id,mode,source_kind,source_has_descriptor,
-        source_descriptor_revision_id,source_base_revision_id,source_base_placement_count,source_base_root_count,source_high_water,
-        source_ordered_generation_id,source_ordered_sequence,status,expires_at)
-     SELECT $1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::timestamptz
-     WHERE $19::timestamptz>clock_timestamp()
+        expected_head_revision_id,expected_publication_id,mode,
+        source_ordered_generation_id,source_ordered_sequence,status,expires_at,gamebook_entry_id,gamebook_frontier)
+     SELECT $1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12::timestamptz,$13::uuid,CASE WHEN $13::uuid IS NOT NULL THEN -1 END
+     WHERE $12::timestamptz>clock_timestamp()
      ON CONFLICT (route,catalogue_id,stage_id) DO NOTHING
      RETURNING stage_id`,
     [
@@ -545,17 +499,11 @@ export async function beginHostedPublicationStaging(
       input.expectedHeadRevisionId,
       input.expectedPublicationId,
       input.mode,
-      sourceKind,
-      hasDescriptor,
-      hasDescriptor ? input.expectedHeadRevisionId : null,
-      sourceBaseRevisionId,
-      hasDescriptor ? pinned.base_placement_count : null,
-      hasDescriptor ? pinned.base_root_count : null,
-      sourceHighWater,
-      ordered?.generationId ?? null,
-      ordered?.sequence.toString() ?? null,
+      pinned.generation_id,
+      pinned.sequence,
       initialStatus,
       expiry,
+      input.gamebookEntryId ?? null,
     ],
   );
   const row = await stageSnapshot(client, route, input);
@@ -565,6 +513,7 @@ export async function beginHostedPublicationStaging(
     row.source_revision_id !== input.expectedHeadRevisionId ||
     !sameOptional(row.expected_publication_id, input.expectedPublicationId) ||
     row.mode !== input.mode ||
+    row.gamebook_entry_id !== (input.gamebookEntryId ?? null) ||
     expiry !== row.expires_at
   )
     throw stagingConflict('Staging ID was already used for different source inputs');
@@ -748,7 +697,7 @@ export async function advanceHostedPublicationStaging(
       replayed: true,
       phase: prior.phase,
       processed: prior.processed,
-      progress: savedStepCheckpoint(prior),
+      progress: prior.result_checkpoint,
     };
   }
   const live = await requireLiveStage(client, row);
@@ -827,14 +776,21 @@ export async function prepareHostedPublicationStagingAdvance(
         pageFingerprint: plan ? stagingPlanFingerprint(plan) : null,
         candidates: plan?.failure ? [] : plan ? plan.candidates : [],
         targetKeys,
-        languageTargets: stage.status === 'ready' && BigInt(stage.language_occurrence_count) > 0n,
+        gamebookEntryId: stage.gamebook_entry_id,
+        gamebookFrontier: !stage.is_expired && stage.status === 'ready' ? stage.gamebook_frontier : null,
+        languageTargets: !stage.is_expired && stage.status === 'ready' && BigInt(stage.language_occurrence_count) > 0n,
       };
     })
   ).value;
   if (!preview) return null;
-  const languageTargets = preview.languageTargets
-    ? await prepareHostedPublicationLanguageTargets(deps, actor, locator, deadline)
-    : null;
+  const gamebookStep =
+    preview.gamebookEntryId && preview.gamebookFrontier !== null
+      ? await prepareGamebookStep(deps, { actor, deadline }, locator, preview.gamebookEntryId, preview.gamebookFrontier)
+      : null;
+  const languageTargets =
+    !gamebookStep && preview.languageTargets
+      ? await prepareHostedPublicationLanguageTargets(deps, actor, locator, deadline, preview.gamebookEntryId !== null)
+      : null;
 
   let observations: readonly HostedChapterAttachmentObservation[] = [];
   let targetUnavailable = false;
@@ -863,6 +819,7 @@ export async function prepareHostedPublicationStagingAdvance(
       ),
     ),
     targetUnavailable,
+    gamebookStep,
     languageTargets,
   });
 }
@@ -978,102 +935,16 @@ async function readWholeAdvancePlan(client: AccessClient, stage: StageRow): Prom
 }
 
 async function readWholeSourcePage(client: AccessClient, stage: StageRow): Promise<SourcePage> {
-  const after = BigInt(stage.source_frontier);
-  const limit = HOSTED_PUBLICATION_STAGING_STEP_LIMIT;
-  if (stage.source_kind === 'ordered') {
-    const page = await pageHostedPublicationOrderedSource(client, orderedSource(stage), stage.source_frontier, limit);
-    return {
-      rows: page.placements.map((placement) => orderedSourceRow(placement, stage.catalogue_id)),
-      exhausted: page.exhausted,
-    };
-  }
-  if (!stage.source_has_descriptor) {
-    const rows = (
-      await client.query<SourceRow>(
-        `SELECT ${SOURCE_FIELDS}
-         FROM content.hosted_placement p
-         JOIN content.hosted_occurrence o USING (route,catalogue_id,occurrence_id)
-         WHERE p.route=$1 AND p.catalogue_id=$2 AND p.revision_id=$3 AND p.ordinal>$4
-         ORDER BY p.ordinal LIMIT $5`,
-        [stage.route, stage.catalogue_id, stage.source_revision_id, after.toString(), limit + 1],
-      )
-    ).rows;
-    return { rows: rows.slice(0, limit), exhausted: rows.length <= limit };
-  }
-
-  const baseCount = BigInt(stage.source_base_placement_count!);
-  const highWater = BigInt(stage.source_high_water);
-  const result: SourceRow[] = [];
-  let more = false;
-  let room = limit;
-  if (after < baseCount - 1n) {
-    const base = (
-      await client.query<SourceRow>(
-        `SELECT ${PREFIX_BASE_FIELDS}
-         FROM content.hosted_placement p
-         JOIN content.hosted_occurrence o USING (route,catalogue_id,occurrence_id)
-         WHERE p.route=$1 AND p.catalogue_id=$2 AND p.revision_id=$3 AND p.ordinal>$4 AND p.ordinal<$5
-         ORDER BY p.ordinal LIMIT $6`,
-        [
-          stage.route,
-          stage.catalogue_id,
-          stage.source_base_revision_id,
-          after.toString(),
-          baseCount.toString(),
-          room + 1,
-        ],
-      )
-    ).rows;
-    if (base.length > room) {
-      result.push(...base.slice(0, room));
-      more = true;
-      room = 0;
-    } else {
-      result.push(...base);
-      room -= base.length;
-    }
-  }
-  const maximumOrder = baseCount + highWater;
-  if (!more && room > 0 && highWater >= 0n && after < maximumOrder) {
-    const afterOffset = after < baseCount ? -1n : after - baseCount;
-    const appended = (
-      await client.query<SourceRow>(
-        `SELECT ($6::bigint+a.append_offset)::text AS source_order,a.occurrence_id,
-           NULL::uuid AS parent_id,($7::bigint+a.append_offset)::text AS position,
-           'append'::text AS source_segment,'chapter'::text AS kind,a.title,
-           ${OCCURRENCE_SOURCE_FIELDS},a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
-         FROM content.hosted_append a
-         JOIN content.hosted_occurrence o
-           ON o.route=a.route AND o.catalogue_id=a.catalogue_id AND o.occurrence_id=a.occurrence_id
-         WHERE a.route=$1 AND a.catalogue_id=$2 AND a.stream_id=$3
-         AND a.append_offset>$4 AND a.append_offset<=$5
-       ORDER BY a.append_offset LIMIT $8`,
-        [
-          stage.route,
-          stage.catalogue_id,
-          stage.source_base_revision_id,
-          afterOffset.toString(),
-          highWater.toString(),
-          baseCount.toString(),
-          stage.source_base_root_count,
-          room + 1,
-        ],
-      )
-    ).rows;
-    if (appended.length > room) {
-      result.push(...appended.slice(0, room));
-      more = true;
-      room = 0;
-    } else {
-      result.push(...appended);
-      room -= appended.length;
-    }
-  }
-  if (!more && result.length === limit) {
-    const last = BigInt(result.at(-1)!.source_order);
-    more = last < maximumOrder;
-  }
-  return { rows: result, exhausted: !more };
+  const page = await pageHostedPublicationOrderedSource(
+    client,
+    orderedSource(stage),
+    stage.source_frontier,
+    HOSTED_PUBLICATION_STAGING_STEP_LIMIT,
+  );
+  return {
+    rows: page.placements.map((placement) => orderedSourceRow(placement, stage.catalogue_id)),
+    exhausted: page.exhausted,
+  };
 }
 
 async function advanceSelection(
@@ -1235,48 +1106,10 @@ async function readExactSourceRows(
   occurrenceIds: readonly string[],
 ): Promise<SourceRow[]> {
   if (!occurrenceIds.length) return [];
-  if (stage.source_kind === 'ordered') {
-    const placements = await readHostedPublicationOrderedSourcePoints(client, orderedSource(stage), occurrenceIds);
-    return placements.flatMap((placement) =>
-      placement === null ? [] : [orderedSourceRow(placement, stage.catalogue_id)],
-    );
-  }
-  const baseRevision = stage.source_has_descriptor ? stage.source_base_revision_id : stage.source_revision_id;
-  const base = (
-    await client.query<SourceRow>(
-      `SELECT ${stage.source_has_descriptor ? PREFIX_BASE_FIELDS : SOURCE_FIELDS}
-       FROM content.hosted_placement p
-       JOIN content.hosted_occurrence o USING (route,catalogue_id,occurrence_id)
-       WHERE p.route=$1 AND p.catalogue_id=$2 AND p.revision_id=$3
-         AND p.occurrence_id=ANY($4::uuid[]) ORDER BY p.ordinal`,
-      [stage.route, stage.catalogue_id, baseRevision, [...occurrenceIds]],
-    )
-  ).rows;
-  if (!stage.source_has_descriptor || BigInt(stage.source_high_water) < 0n) return base;
-  const appended = (
-    await client.query<SourceRow>(
-      `SELECT ($4::bigint+a.append_offset)::text AS source_order,a.occurrence_id,
-         NULL::uuid AS parent_id,($5::bigint+a.append_offset)::text AS position,
-         'append'::text AS source_segment,'chapter'::text AS kind,a.title,
-         ${OCCURRENCE_SOURCE_FIELDS},a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
-       FROM content.hosted_append a
-       JOIN content.hosted_occurrence o
-         ON o.route=a.route AND o.catalogue_id=a.catalogue_id AND o.occurrence_id=a.occurrence_id
-       WHERE a.route=$1 AND a.catalogue_id=$2 AND a.stream_id=$3
-         AND a.append_offset<=$6 AND a.occurrence_id=ANY($7::uuid[])
-       ORDER BY a.append_offset`,
-      [
-        stage.route,
-        stage.catalogue_id,
-        stage.source_base_revision_id,
-        stage.source_base_placement_count,
-        stage.source_base_root_count,
-        stage.source_high_water,
-        [...occurrenceIds],
-      ],
-    )
-  ).rows;
-  return [...base, ...appended];
+  const placements = await readHostedPublicationOrderedSourcePoints(client, orderedSource(stage), occurrenceIds);
+  return placements.flatMap((placement) =>
+    placement === null ? [] : [orderedSourceRow(placement, stage.catalogue_id)],
+  );
 }
 
 async function failStep(
@@ -1310,7 +1143,6 @@ function toCandidate(row: SourceRow, catalogueId: string): StepCandidate {
       occurrenceId: row.occurrence_id,
       parentId: row.parent_id,
       position: row.position,
-      sourceSegment: row.source_segment,
       kind: 'part',
       title: row.title,
       target: null,
@@ -1329,7 +1161,6 @@ function toCandidate(row: SourceRow, catalogueId: string): StepCandidate {
     occurrenceId: row.occurrence_id,
     parentId: row.parent_id,
     position: row.position,
-    sourceSegment: row.source_segment,
     kind: 'chapter',
     title: row.title,
     target: readStagedTarget(catalogueId, {
@@ -1485,19 +1316,18 @@ async function insertCandidates(
     occurrence_id: candidate.occurrenceId,
     parent_id: candidate.parentId,
     position: candidate.position,
-    source_segment: candidate.sourceSegment,
     kind: candidate.kind,
     ...(candidate.target ? stagedTargetFields(candidate.target) : PART_TARGET),
     body_languages: candidate.bodyLanguages ?? null,
   }));
   await client.query(
     `INSERT INTO content.hosted_publication_staging_candidate
-       (route,catalogue_id,stage_id,source_order,occurrence_id,parent_id,position,source_segment,kind,
+       (route,catalogue_id,stage_id,source_order,occurrence_id,parent_id,position,kind,
         source_key,document_id,target_revision_id,body_sha256,body_languages)
-     SELECT $1,$2,$3,x.source_order,x.occurrence_id,x.parent_id,x.position,x.source_segment,x.kind,
+     SELECT $1,$2,$3,x.source_order,x.occurrence_id,x.parent_id,x.position,x.kind,
        x.source_key,x.document_id,x.target_revision_id,decode(x.sha256,'hex'),x.body_languages
      FROM jsonb_to_recordset($4::jsonb) AS x(
-       source_order bigint,occurrence_id uuid,parent_id uuid,position bigint,source_segment text,kind text,
+       source_order bigint,occurrence_id uuid,parent_id uuid,position bigint,kind text,
        source_key text,document_id uuid,target_revision_id uuid,sha256 text,body_languages jsonb
      )`,
     [stage.route, stage.catalogue_id, stage.stage_id, JSON.stringify(rows)],
@@ -1509,6 +1339,18 @@ async function insertCandidates(
     SET language_occurrence_count=language_occurrence_count+$4 WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
       [stage.route, stage.catalogue_id, stage.stage_id, languageCount],
     );
+}
+
+export async function advanceHostedGamebookStep(
+  client: AccessClient,
+  actor: Actor,
+  locator: HostedPublicationStagingLocator,
+  step: NonNullable<HostedPublicationStagingAdvancePreparation['gamebookStep']>,
+) {
+  const stage = await lockStage(client, locator);
+  assertActorBinding(stage, actor);
+  await requireCurrentPinnedSource(client, stage);
+  await applyGamebookStep(client, locator, step);
 }
 
 export async function advanceHostedPublicationLanguageTargets(
@@ -1545,6 +1387,7 @@ export async function sealHostedPublicationStaging(
   if (live.status === 'expired') throw new HostedPublicationStagingExpiredError();
   if (live.status === 'sealed') return { replayed: true, seal: await readSeal(client, live) };
   if (live.status !== 'ready') throw stagingConflict('Source coverage and selection closure are not complete');
+  if (live.gamebook_frontier !== null) throw stagingConflict('Gamebook validation is incomplete');
   if (BigInt(live.language_occurrence_count) > 0n) {
     const languageProgress = await client.query<{ complete: boolean }>(
       `SELECT complete FROM content.hosted_publication_language_progress WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -1646,75 +1489,54 @@ export async function readHostedPublicationStagingCandidates(
   const stage = await lockStage(client, locator);
   assertActorBinding(stage, actor);
   await requireSealedStage(client, stage);
-  let rows = (
-    await client.query<SourceRow>(
-      `SELECT c.source_order::text,c.occurrence_id,c.parent_id,c.position::text,c.source_segment,
-         c.kind,
-         CASE WHEN c.source_segment='append' THEN a.title ELSE p.title END AS title,
+  const result = await client.query<
+    Pick<
+      SourceRow,
+      | 'source_order'
+      | 'occurrence_id'
+      | 'parent_id'
+      | 'position'
+      | 'kind'
+      | 'source_key'
+      | 'document_id'
+      | 'target_revision_id'
+      | 'sha256'
+    >
+  >(
+    `SELECT c.source_order::text,c.occurrence_id,c.parent_id,c.position::text,c.kind,
          c.source_key,c.document_id,c.target_revision_id,encode(c.body_sha256,'hex') AS sha256
        FROM content.hosted_publication_staging_candidate c
-       JOIN content.hosted_publication_staging s
-         ON s.route=c.route AND s.catalogue_id=c.catalogue_id AND s.stage_id=c.stage_id
-       LEFT JOIN content.hosted_placement p
-         ON c.source_segment IN ('snapshot','base') AND p.route=c.route AND p.catalogue_id=c.catalogue_id
-           AND p.revision_id=CASE WHEN s.source_has_descriptor THEN s.source_base_revision_id ELSE s.source_revision_id END
-           AND p.occurrence_id=c.occurrence_id
-       LEFT JOIN content.hosted_append a
-         ON c.source_segment='append' AND a.route=c.route AND a.catalogue_id=c.catalogue_id
-           AND a.stream_id=s.source_base_revision_id AND a.occurrence_id=c.occurrence_id
-           AND a.append_offset<=s.source_high_water
        WHERE c.route=$1 AND c.catalogue_id=$2 AND c.stage_id=$3 AND c.source_order>$4
        ORDER BY c.source_order LIMIT $5`,
-      [route, locator.catalogueId, locator.stageId, after.toString(), limit + 1],
+    [route, locator.catalogueId, locator.stageId, after.toString(), limit + 1],
+  );
+  const more = result.rows.length > limit;
+  const rows = result.rows.slice(0, limit);
+  if (!rows.length) return { items: [], next: null };
+  const placements = await readHostedPublicationOrderedSourcePoints(
+    client,
+    orderedSource(stage),
+    rows.map((row) => row.occurrence_id),
+  );
+  const items = rows.map((row, index) => {
+    const placement = placements[index];
+    if (!placement) throw stagingConflict('Staged candidate is missing from its pinned ordered source');
+    const source = orderedSourceRow(placement, stage.catalogue_id);
+    if (
+      row.source_order !== source.source_order ||
+      row.occurrence_id !== source.occurrence_id ||
+      row.parent_id !== source.parent_id ||
+      row.position !== source.position ||
+      row.kind !== source.kind ||
+      row.source_key !== source.source_key ||
+      row.document_id !== source.document_id ||
+      row.target_revision_id !== source.target_revision_id ||
+      row.sha256 !== source.sha256
     )
-  ).rows;
-  const more = rows.length > limit;
-  rows = rows.slice(0, limit);
-  if (stage.source_kind === 'ordered' && rows.length) {
-    const placements = await readHostedPublicationOrderedSourcePoints(
-      client,
-      orderedSource(stage),
-      rows.map((row) => row.occurrence_id),
-    );
-    rows = rows.map((row, index) => {
-      const placement = placements[index];
-      if (!placement) throw stagingConflict('Staged candidate is missing from its pinned ordered source');
-      const source = orderedSourceRow(placement, stage.catalogue_id);
-      if (
-        row.source_segment !== source.source_segment ||
-        row.source_order !== source.source_order ||
-        row.occurrence_id !== source.occurrence_id ||
-        row.parent_id !== source.parent_id ||
-        row.position !== source.position ||
-        row.kind !== source.kind ||
-        row.source_key !== source.source_key ||
-        row.document_id !== source.document_id ||
-        row.target_revision_id !== source.target_revision_id ||
-        row.sha256 !== source.sha256
-      )
-        throw stagingConflict('Staged candidate no longer matches its pinned ordered source');
-      return {
-        ...row,
-        title: placement.title,
-        ...(placement.kind === 'chapter' && placement.chapterRole !== undefined
-          ? { chapterRole: placement.chapterRole }
-          : {}),
-        body_languages: placement.kind === 'chapter' ? (placement.bodyLanguages ?? null) : null,
-      };
-    });
-  }
-  const items = rows.map((row) => {
-    const candidate = toCandidate(row, stage.catalogue_id);
+      throw stagingConflict('Staged candidate no longer matches its pinned ordered source');
+    const candidate = toCandidate(source, stage.catalogue_id);
     return {
-      sourceOrder: candidate.sourceOrder,
-      occurrenceId: candidate.occurrenceId,
-      parentId: candidate.parentId,
-      position: candidate.position,
-      sourceSegment: candidate.sourceSegment,
-      kind: candidate.kind,
-      title: candidate.title,
-      target: candidate.target,
-      ...(candidate.chapterRole === undefined ? {} : { chapterRole: candidate.chapterRole }),
+      ...candidate,
       ...(candidate.bodyLanguages === undefined
         ? {}
         : { bodyLanguages: { ...candidate.bodyLanguages, namespaceId: locator.stageId } }),

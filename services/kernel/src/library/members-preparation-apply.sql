@@ -4,7 +4,7 @@ current_header AS MATERIALIZED (
   FROM library.members_preparation AS h
   WHERE h.route = :route::integer AND h.owner_account_id = :owner_account_id::uuid
     AND h.collection_id = :collection_id::uuid AND h.episode_id = :episode_id::uuid
-    AND h.state = 'live' AND NOT h.complete AND h.progress_version = :version::bigint
+    AND h.mode = 'queued' AND h.state = 'live' AND NOT h.complete AND h.progress_version = :version::bigint
     AND h.last_read_at > :at::timestamptz - interval '24 hours'
     AND EXISTS (SELECT 1 FROM library.collection AS c
       WHERE c.route = h.route AND c.collection_id = h.collection_id

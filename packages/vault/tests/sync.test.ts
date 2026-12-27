@@ -1,3 +1,6 @@
+import { ledger } from './ledger';
+import { makeGrant } from '../src/operations';
+import { audience, profileAddress } from '../src/protocol';
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
 import { syncPassword } from '../src/password';
@@ -162,4 +165,76 @@ test('checking a backup requires the final verification, even with a matching pr
   for await (const part of backup(host, reader, () => {})) file += part;
   await expect(checkCopy(host, new Blob([file]), disk.profile!.id, () => true)).rejects.toThrow('Could not verify');
   expect(checked).toBe(true);
+});
+
+test('pending edits prevent releasing an older server head, without blocking unrelated grants', async () => {
+  const { timeline, write, host } = await ledger();
+  const item = crypto.randomUUID();
+  await write({ item, parents: [], value: { kind: 'password', title: 'Rotated', secret: 'replacement' } });
+  const t = timeline();
+  await t.project();
+  const member = {
+    id: await profileAddress('independent', 'peer', 'sign'),
+    publicKey: 'peer',
+    signingKey: 'sign',
+    item,
+    write: false,
+    history: false,
+  };
+  await expect(makeGrant(host, member, t)).rejects.toThrow('Sync the selected changes');
+  await expect(makeGrant(host, { ...member, item: null }, t)).rejects.toThrow('Sync the selected changes');
+  expect((await makeGrant(host, { ...member, item: crypto.randomUUID() }, t)).boxes).toEqual([]);
+});
+
+test('a changed audience isolates an offline restore and its descendants before rewrapping or upload', async () => {
+  const { store, host, profile, directory } = await ledger();
+  const item = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  const row = { id, item, parents: [], keys: [{ recipient: profile.id, box: 'local' }], ciphertext: 'sealed' };
+  const review = { epoch: directory.epoch, audience: await audience(directory, [item]) };
+  const pending = log();
+  const created = new Date().toISOString();
+  await store.reader().append(pending, [
+    // The same access race on another device can affect an ordinary
+    // offline password before it reaches Sync.
+    { id: crypto.randomUUID(), created, revisions: [{ ...row, id: crypto.randomUUID() }] },
+    { id: crypto.randomUUID(), created, review, revisions: [row] },
+    { id: crypto.randomUUID(), created, revisions: [{ ...row, id: crypto.randomUUID(), parents: [id] }] },
+  ]);
+  await store.put(store.state, {
+    ...store.state,
+    account: 'owner',
+    replicas: [{ directory, published: true, pending, commits: log(), cursor: 0 }],
+  });
+  const updated = {
+    ...directory,
+    epoch: directory.epoch + 1,
+    members: [
+      ...directory.members,
+      {
+        id: await profileAddress('independent', 'later', 'key'),
+        item,
+        write: false,
+        history: false,
+        publicKey: 'later',
+        signingKey: 'key',
+        proof: 'grant',
+      },
+    ],
+  };
+  const api = new (class extends Remote {
+    override async request<T>(path: string): Promise<T> {
+      if (path !== '/sync') throw Error('Unexpected network request ' + path);
+      return {
+        profile: { ...profile, account: 'owner' },
+        directories: [updated],
+        devices: [],
+        emergency: [],
+        recovery: { trusted: [] },
+      } as T;
+    }
+  })('https://sync.example.org', store.state.device);
+  const { next } = await synchronize(host, api, store.state, true, store.reader());
+  expect(next.unsent?.[0]?.batches.length).toBe(3);
+  expect(next.replicas[0]?.pending.length).toBe(0);
 });

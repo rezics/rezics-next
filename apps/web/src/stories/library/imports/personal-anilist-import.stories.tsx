@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -132,6 +133,7 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
           key: selection.key,
           value: 'Private favourites',
           origin: 'customLists',
+          member: true,
           createKey: `create-${index}`,
           assignKey: `assign-${index}`,
           target:
@@ -417,16 +419,24 @@ async function previewSample(canvasElement: HTMLElement) {
     new File([sample], 'list.json', { type: 'application/json' }),
   );
   const scale = canvas.getByRole('combobox', { name: m.library_anilist_score_format() });
-  await expect(scale).toHaveValue('');
-  await userEvent.selectOptions(scale, 'POINT_10');
-  await expect(scale).toHaveValue('POINT_10');
+  await expectSelectValue(scale, '');
+  await chooseSelectValue(scale, 'POINT_10');
+  await expectSelectValue(scale, 'POINT_10');
   await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_upload() }));
   await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
   return canvas;
 }
 
 export const CatalogueReview: Story = {
-  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  parameters: {
+    admitted: [
+      'personal_library',
+      'library_portability',
+      'library_import_anilist.preview',
+      'reading_progress',
+      'collections',
+    ],
+  },
   args: { catalogue: true },
   play: async ({ canvasElement }) => {
     await previewSample(canvasElement);

@@ -11,7 +11,7 @@ type Slot = { route: number; accountId: string; subjectId: string };
 type Deletion = Slot & { deletionId: string };
 type StoredRetention = NonNullable<Awaited<ReturnType<typeof read.run>>>;
 type StoredRestoration = NonNullable<Awaited<ReturnType<typeof restore.run>>>;
-type Decoded<T> = Omit<T, 'libraryProfilePin'> & { libraryProfilePin: LibraryProfilePin | null };
+type Decoded<T> = Omit<T, 'libraryProfilePin'> & { libraryProfilePin: LibraryProfilePin };
 
 /** Private complete snapshot; bigint observations and sequences are lossless decimal text. */
 export type RetainedEntryDeletion = Decoded<StoredRetention>;

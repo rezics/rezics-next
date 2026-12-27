@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import type { Pool } from 'pg';
 import { createPool, withBoundedReadConnection } from '../../src/database/pool.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { checkHits } from '../../src/search/disclosure/check.ts';
 import { createCurrentTextMatcher, CURRENT_TEXT_LIMITS } from '../../src/search/disclosure/current-text.ts';
@@ -301,6 +302,89 @@ test('mounted terminal Catalogue reuses the opening alias and release and reject
       await search.request('DELETE', `/${alternate}`);
     }
   }
+}, 300_000);
+
+test('a settled count correction restores title search and All books without renewing an earlier read', async () => {
+  const deadline = Date.now() + 240_000;
+  const title = 'cataloguecountwitness';
+  const property = 'rezics:chapterCount';
+  const count = (amount: number) => ({
+    property: { id: property },
+    value: { type: 'value', content: { amount: '+' + amount, unit: '1' } },
+    references: [],
+  });
+  const created = status(
+    await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Book', labels: { en: title }, statements: { [property]: [count(90)] } },
+      discoveryKey(),
+    ),
+    201,
+  ).body.subject as Subject;
+  const query = { text: title, filter: { type: { in: ['schema:Book'] } }, sort: 'relevance', limit: 20 };
+  await ready(query, [created.id], deadline);
+
+  async function correct(expectedCandidate: string, amount: number) {
+    const result = await fixture.request(
+      'editor',
+      'PATCH',
+      `/v1/subjects/${created.id}/counts`,
+      { property, expectedCandidate, statement: count(amount) },
+      discoveryKey(),
+    );
+    const candidate = status(result, 200).body.candidate;
+    assert(typeof candidate === 'string');
+    return candidate;
+  }
+  async function freshRead() {
+    const trace = observeSql(pool);
+    await ready(query, [created.id], deadline).finally(() => trace.close());
+    const closing = trace.records
+      .filter(({ statement }) => statement.startsWith('/* semantic.terminal-population */'))
+      .at(-1);
+    assert(closing && closing.parameters.length === 10 && typeof closing.parameters[8] === 'string');
+    expect(closing.parameters[6]).toContain(created.id);
+    expect(closing.parameters[9]).toContain(created.id);
+    return closing;
+  }
+  const first = await correct(created.statements[property]![0]!.id, 120);
+  const before = await freshRead();
+  await correct(first, 121);
+  const after = await freshRead();
+
+  // All books opens a separate, publication-attached PIT. Its all-key check
+  // must also accept the current original with a count outside this predicate.
+  const catalogueTrace = observeSql(pool);
+  const catalogue = await ready(
+    { filter: query.filter, descriptions: true, languages: ['en'], sort: 'name', limit: 20 },
+    undefined,
+    deadline,
+  ).finally(() => catalogueTrace.close());
+  expect((catalogue.body.subjects as Subject[]).map(({ id }) => id)).toContain(created.id);
+  const sealed = catalogueTrace.records
+    .filter(({ statement }) => statement.startsWith('/* semantic.privacy-final */'))
+    .at(-1);
+  assert(sealed && sealed.parameters.length === 8 && typeof sealed.parameters[6] === 'string');
+
+  // Keep the same registration and current physical copy for all three decisions.
+  // A completed second edit may serve a fresh START but cannot renew the first one.
+  await withReadTransaction(
+    pool,
+    async (client) => {
+      async function recheck(opening: unknown, raw = after.parameters[9]) {
+        const values = [...after.parameters];
+        values[8] = opening;
+        values[9] = raw;
+        return (await client.query(after.statement, values)).rowCount;
+      }
+      expect(await recheck(after.parameters[8])).toBe(1);
+      expect(await recheck(before.parameters[8])).toBe(0);
+      expect(await recheck(after.parameters[8], [])).toBe(0);
+    },
+    deadline,
+  );
 }, 300_000);
 
 test('native current text keeps cap-plus-one uncertainty through disclosure, Search continuation and prefix', async () => {

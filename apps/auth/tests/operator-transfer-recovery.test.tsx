@@ -205,6 +205,14 @@ test('destination acceptance recovery reads only destination advice and never im
   );
   expect(page.host.textContent).toContain(m.auth_transfer_accepted());
   expect(page.host.textContent).toContain(m.auth_transfer_recovery_destination());
+  expect(page.host.querySelector<HTMLTextAreaElement>('#transfer-accepted')?.value).toBe(destinationAccepted.reference);
+  await settle(() => button(page.host, m.auth_transfer_recovery_review()).click());
+  await settle(() => page.calls[2]!.resolve(response({ kind: 'changed' })));
+  expect(page.host.textContent).toContain(m.auth_transfer_recovery_accepted_conflict());
+  expect(page.host.textContent).toContain(m.auth_transfer_recovery_destination());
+  expect(page.host.querySelector('#transfer-accepted, #transfer-request')).toBeNull();
+  expect(page.host.textContent).not.toContain(m.auth_transfer_handoff_download_acceptance());
+  expect(restoreTransferAttempt()).toEqual(destinationAccepted);
   expect(page.calls.some(({ path }) => path.startsWith('/account-operations/'))).toBe(false);
 });
 

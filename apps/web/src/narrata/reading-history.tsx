@@ -1,158 +1,194 @@
-import { readerContent, type HistoryView, type ReaderController, type ReaderScreen } from '@rezics/narrata/reader';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, ChevronRight, History } from 'lucide-react';
-import { useRef, useState } from 'react';
-import type { NarrataReaderCopy } from './reader-copy';
+import { ArrowLeft, History, Route } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { narrataReaderCopy } from './reader-copy';
+import { ReadingRoute } from './route-panel';
+import type { GamebookSession, Reading } from './session';
+import { VisitList } from './visit-list';
 
-function visitTitle(screen: ReaderScreen, entry: HistoryView, copy: NarrataReaderCopy) {
-  const artifact = screen.artifacts?.[entry.id];
-  if (!entry.title || (screen.artifacts && !artifact)) return copy.visited;
-  const title = readerContent(screen, { content: entry.title }, artifact);
-  if (title?.status !== 'ok' || !('text' in title.payload) || !title.payload.text.trim()) return copy.visited;
-  return (
-    <bdi lang={(artifact && screen.contexts?.[artifact]?.languages?.[0]) || screen.context.languages?.[0]}>
-      {title.payload.text}
-    </bdi>
-  );
-}
+type Props = { session: GamebookSession; reading: Reading; disabled: boolean };
+type Dialog = 'route' | 'history' | 'endings';
 
-function Visits({
-  screen,
-  copy,
-  checkout,
-}: {
-  screen: ReaderScreen;
-  copy: NarrataReaderCopy;
-  checkout: (id: string) => void;
-}) {
-  const { history, cursor } = screen.book.view;
-  // Depth and title can both repeat across branches. Numbers identify rows in this list only.
-  const positions = new Map(history.map((entry, index) => [entry.id, index + 1]));
-  return (
-    <ol className="min-w-0 divide-y text-sm">
-      {history.map((entry, index) => {
-        const previous = entry.parent && positions.get(entry.parent);
-        const parent = previous ? history[previous - 1] : undefined;
-        const current = entry.id === cursor;
-        const label = (
-          <>
-            <span className="self-start text-muted-foreground tabular-nums">{index + 1}.</span>
-            <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-              <span className="font-medium">{visitTitle(screen, entry, copy)}</span>
-              {parent ? (
-                <span className="text-muted-foreground">
-                  {copy.from} {previous} · {visitTitle(screen, parent, copy)}
-                </span>
-              ) : null}
-              {entry.finished ? <span>{copy.ending}</span> : null}
-            </span>
-          </>
-        );
-        return (
-          <li key={entry.id}>
-            {current ? (
-              <div aria-current="step" className="flex items-center gap-3 rounded-lg bg-muted p-3 leading-snug">
-                {label}
-                <span className="max-w-24 font-medium wrap-anywhere">{copy.here}</span>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="ui-control h-auto w-full justify-start gap-3 rounded-lg p-3 text-start leading-snug font-normal whitespace-normal"
-                onClick={() => checkout(entry.id)}
-              >
-                {label}
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-              </Button>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-export function ReadingHistory({
-  controller,
-  screen,
-  copy,
-  disabled,
-}: {
-  controller: ReaderController;
-  screen: ReaderScreen;
-  copy: NarrataReaderCopy;
-  disabled: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const moveAfterClose = useRef<(() => void) | null>(null);
-  const { history, cursor } = screen.book.view;
-  const parent = history.find((entry) => entry.id === cursor)?.parent;
-  const checkout = (id: string) => {
-    if (disabled || controller.getSnapshot().screen !== screen) return;
-    void controller.checkout(id);
+export function ReadingHistory({ session, reading, disabled }: Props) {
+  const { locale } = session.scope;
+  const copy = narrataReaderCopy(locale);
+  const [dialog, setDialog] = useState<Dialog>();
+  const [center, setCenter] = useState<number>();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const origin = useRef<HTMLButtonElement | null>(null);
+  const move = useRef<number | null>(null);
+  const revisit = (step: number) => {
+    if (step !== reading.step && !reading.timeline.page.writable) return;
+    move.current = step === reading.step ? null : step;
+    setDialog(undefined);
   };
-  if (history.length < 2) return null;
+  useLayoutEffect(() => {
+    if (center !== undefined) back.current?.focus();
+    else if (origin.current) {
+      origin.current.focus();
+      origin.current = null;
+    }
+  }, [center]);
+  function open(button: HTMLButtonElement, view: Dialog) {
+    opener.current = button;
+    setCenter(undefined);
+    setDialog(view);
+  }
+  const { count, endings } = reading.timeline.page;
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-      {parent && history.some((entry) => entry.id === parent) ? (
+    <>
+      {reading.passage.status === 'finished' && !!endings?.length && (
         <Button
-          variant="outline"
           type="button"
-          className="ui-control"
+          variant="ghost"
+          className="ui-control px-2"
           disabled={disabled}
-          onClick={() => checkout(parent)}
+          aria-haspopup="dialog"
+          onClick={(e) => open(e.currentTarget, 'endings')}
         >
-          <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          {copy.messages.previous}
+          {copy.endings}
+        </Button>
+      )}
+      {count > 0 || reading.timeline.page.markers?.length ? (
+        <Button
+          variant="ghost"
+          type="button"
+          className="ui-control gap-2 px-2"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          onClick={(e) => open(e.currentTarget, 'history')}
+        >
+          <History aria-hidden />
+          {copy.history}
+          <span className="text-muted-foreground tabular-nums">{count + 1}</span>
         </Button>
       ) : null}
       <Button
-        ref={opener}
-        variant="outline"
+        variant="ghost"
         type="button"
-        className="ui-control"
-        disabled={disabled}
+        className="ui-control gap-2 px-2"
         aria-haspopup="dialog"
-        onClick={() => {
-          moveAfterClose.current = null;
-          setOpen(true);
-        }}
+        disabled={disabled}
+        onClick={(e) => open(e.currentTarget, 'route')}
       >
-        <History aria-hidden="true" className="size-4 shrink-0" />
-        {copy.visits}
-        <span aria-hidden="true" className="text-muted-foreground tabular-nums">
-          {history.length}
-        </span>
+        <Route aria-hidden />
+        {copy.route}
       </Button>
       <ResponsiveDialog
-        open={open && !disabled}
-        onOpenChange={setOpen}
-        title={copy.visits}
-        description={copy.reopen}
-        closeLabel={copy.close}
-        finalFocus={() => !moveAfterClose.current && (opener.current ?? false)}
-        onOpenChangeComplete={(expanded) => {
-          // Allow the SDK to focus the new heading only after the modal releases focus.
-          if (expanded || !moveAfterClose.current) return;
-          const run = moveAfterClose.current;
-          moveAfterClose.current = null;
-          run();
+        open={!!dialog}
+        onOpenChange={(open) => {
+          if (!open) setDialog(undefined);
+        }}
+        title={dialog === 'route' || center !== undefined ? copy.route : copy.history}
+        description={copy.keep}
+        className="sm:max-w-2xl"
+        closeLabel={m.library_entry_reading_close({}, { locale })}
+        finalFocus={() => (move.current !== null ? false : (opener.current ?? false))}
+        onOpenChangeComplete={(open) => {
+          if (open || move.current === null) return;
+          const step = move.current;
+          move.current = null;
+          void session.revisit(step);
         }}
       >
-        {open && !disabled ? (
-          <Visits
-            screen={screen}
-            copy={copy}
-            checkout={(id) => {
-              moveAfterClose.current = () => checkout(id);
-              setOpen(false);
+        {dialog && dialog !== 'route' && (
+          <div hidden={center !== undefined}>
+            <VisitList
+              session={session}
+              reading={reading}
+              disabled={disabled}
+              revisit={revisit}
+              map={(step, button) => {
+                origin.current = button;
+                setCenter(step);
+              }}
+              initial={dialog === 'endings' ? 'endings' : 'all'}
+            />
+          </div>
+        )}
+        {dialog && center !== undefined && (
+          <Button
+            ref={back}
+            type="button"
+            variant="ghost"
+            className="ui-control justify-self-start"
+            onClick={() => setCenter(undefined)}
+          >
+            <ArrowLeft aria-hidden className="rtl:rotate-180" />
+            {copy.history}
+          </Button>
+        )}
+        {dialog && (dialog === 'route' || center !== undefined) && (
+          <ReadingRoute
+            session={session}
+            reading={reading}
+            onRevisit={revisit}
+            center={center}
+            reset={() => {
+              setCenter(undefined);
+              setDialog('route');
             }}
+            busy={disabled}
           />
-        ) : null}
+        )}
       </ResponsiveDialog>
+    </>
+  );
+}
+
+export function PreviousStep({ session, reading, disabled }: Props) {
+  const copy = narrataReaderCopy(session.scope.locale);
+  if (!reading.step || !reading.timeline.page.writable) return null;
+  const unavailable = reading.selection === null;
+  const end = reading.passage.status === 'finished' || reading.passage.status === 'blocked';
+  const { parent, lastFork } = reading.visit;
+  const fork = end ? lastFork : undefined;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      {fork !== undefined && (!unavailable || fork !== parent) && (
+        <Button
+          onClick={() => void session.revisit(fork)}
+          variant="outline"
+          type="button"
+          className="ui-control h-auto whitespace-normal"
+          disabled={disabled}
+        >
+          <ArrowLeft aria-hidden className="rtl:rotate-180" />
+          {fork === 0 ? copy.restart : copy.lastFork}
+        </Button>
+      )}
+      {unavailable ? (
+        <span className="text-sm text-muted-foreground">
+          {copy.previous} · {copy.unavailableChapter}
+        </span>
+      ) : (
+        fork !== parent && (
+          <Button
+            onClick={() => void session.revisit(parent)}
+            variant={fork === undefined ? 'outline' : 'ghost'}
+            type="button"
+            className="ui-control"
+            disabled={disabled}
+          >
+            {fork === undefined && <ArrowLeft aria-hidden className="rtl:rotate-180" />}
+            {end && parent === 0 ? copy.restart : copy.previous}
+          </Button>
+        )
+      )}
+      {parent > 0 && fork !== 0 && (unavailable || end) && (
+        <Button
+          variant="ghost"
+          className="ui-control"
+          type="button"
+          disabled={disabled}
+          onClick={() => void session.revisit(0)}
+        >
+          {copy.restart}
+        </Button>
+      )}
     </div>
   );
 }

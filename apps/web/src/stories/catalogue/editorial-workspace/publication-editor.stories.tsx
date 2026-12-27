@@ -17,6 +17,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
+import { lanternBooks, namesake } from '../../discover/search/book-namesakes';
 import { PatternStory } from '../../page';
 
 function PublicationStory({
@@ -61,37 +62,123 @@ function PublicationStory({
     </PatternStory>
   );
 }
+
+const ferryBooks = [...lanternBooks, namesake(3, 'The Lantern Ferry')];
+
+function DirectEditionStory() {
+  const locale = getLocale();
+  const [work, setWork] = useState(ferryBooks[1]!.id);
+  const fixture = useMemo(() => {
+    const fixture = publicationFixture('ready', locale);
+    const book = ferryBooks.find((book) => book.id === work)!;
+    const author = book.facts?.['schema:author']?.[0];
+    const subject = fixture.work.subject;
+    const credit = subject.statements['schema:author']![0]!;
+    Object.assign(subject, {
+      id: work,
+      labels: book.labels,
+      aliases: {},
+      descriptions: {},
+      statements: {},
+      relationCounts: {},
+    });
+    Object.assign(fixture.work.summary!, { id: work, label: { language: 'en', value: book.labels.en } });
+    fixture.work.related = {};
+    if (author?.kind === 'item') {
+      credit.value = { type: 'value', content: author.id };
+      subject.statements['schema:author'] = [credit];
+      fixture.work.related[author.id] = { type: 'schema:Person', labels: author.labels };
+    }
+    return fixture;
+  }, [locale, work]);
+  return (
+    <PatternStory key={work} path={publicationEditorHref({ locale, work })} visitor="Signed In">
+      <AppShell>
+        <PublicationEditor
+          work={work}
+          locale={locale}
+          session="signed-in"
+          transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
+          search={async () => []}
+          searchBooks={async (text) =>
+            ferryBooks
+              .filter((book) => book.labels.en!.toLowerCase().includes(text.toLowerCase()))
+              .map((book) => {
+                const author = book.facts?.['schema:author']?.[0];
+                return {
+                  id: book.id,
+                  title: book.labels.en!,
+                  types: [book.type],
+                  typeLabel: 'Book',
+                  cover: fixture.work.summary?.cover ?? null,
+                  ...(author?.kind === 'item' && { detail: author.labels.en! }),
+                };
+              })
+          }
+          onNavigate={(href) => {
+            const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
+            if (!address.isbn && ferryBooks.some((book) => book.id === address.work)) setWork(address.work);
+          }}
+        />
+      </AppShell>
+    </PatternStory>
+  );
+}
+
 const handoffIsbn = '9780156012195';
 
 function IsbnHandoffStory() {
   const locale = getLocale();
   const [work, setWork] = useState('');
+  const pickerHref = publicationEditorHref({ locale, isbn: handoffIsbn });
   const fixture = useMemo(() => {
+    if (!work) return;
+    const fixture = publicationFixture('ready', locale);
+    if (fixture.work.subject.id === work) return fixture;
     const selected = recorded.subjects.find((item) => item.id === work);
     if (!selected) return;
-    const fixture = publicationFixture('ready', locale);
-    Object.assign(fixture.work.subject, { id: selected.id, labels: selected.labels });
+    // The sparse search records have no public credits, even when the titles match.
+    Object.assign(fixture.work.subject, {
+      id: selected.id,
+      labels: selected.labels,
+      aliases: {},
+      descriptions: {},
+      statements: {},
+      relationCounts: {},
+    });
+    fixture.work.related = {};
+    fixture.work.summary = null;
     return fixture;
   }, [locale, work]);
   return (
-    <PatternStory path={publicationEditorHref({ locale, isbn: handoffIsbn })} visitor="Signed In">
+    <PatternStory key={work} path={publicationEditorHref({ locale, isbn: handoffIsbn, work })} visitor="Signed In">
       <AppShell>
         {fixture ? (
-          <PublicationEditor
-            work={work}
-            initialIsbn={handoffIsbn}
-            locale={locale}
-            session="signed-in"
-            transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
-            search={async () => []}
-            onNavigate={() => {}}
-          />
+          <div
+            onClickCapture={(event) => {
+              if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
+              if (!(event.target instanceof Element) || event.target.closest('a')?.getAttribute('href') !== pickerHref)
+                return;
+              event.preventDefault();
+              setWork('');
+            }}
+          >
+            <PublicationEditor
+              work={work}
+              initialIsbn={handoffIsbn}
+              locale={locale}
+              session="signed-in"
+              transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
+              search={async () => []}
+              onNavigate={() => {}}
+            />
+          </div>
         ) : (
           <PublicationIsbnWorkPicker
             isbn={handoffIsbn}
             locale={locale}
             guest={false}
-            search={(text, signal) => relationTargetSearch(text, signal, locale, { type: { in: ['schema:Book'] } })}
+            search={(text, signal) => relationTargetSearch(text, signal, locale, 'publicationBook')}
             onNavigate={(href) => {
               const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
               if (address.isbn === handoffIsbn) setWork(address.work);
@@ -148,13 +235,24 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: m.publication_submit() }));
   return canvas;
 }
+export const DirectEdition: Story = {
+  render: () => <DirectEditionStory />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Add a French translation of The Lantern Ferry by Ada Marsh without an ISBN. Start on the Book by Otis Reed, change the Work and check the parent at review. A third Book has no public credit.',
+      },
+    },
+  },
+};
 export const IsbnHandoff: Story = {
   render: () => <IsbnHandoffStory />,
   parameters: {
     docs: {
       description: {
         story:
-          'Search for The Little Prince, select the work, then inspect or correct the supplied ISBN before review.',
+          'Search for The Little Prince. Inspect the sparse Work, then change to the one credited to Antoine de Saint-Exupéry and check the ISBN before review.',
       },
     },
   },

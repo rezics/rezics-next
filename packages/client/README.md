@@ -3,17 +3,33 @@
 `@rezics/client` is the typed Eden client for the REZICS kernel API.
 
 ```ts
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, decodeKernelFailure } from '@rezics/client';
 
 const client = createKernelClient('https://kernel.example');
-const { data, error } = await client.subjects({ id: 'subject-id' }).get();
+const result = await client.subjects({ id: 'subject-id' }).get();
 
-if (error) {
-  console.error(error.value);
+if (result.error) {
+  const failure = decodeKernelFailure(result);
+  if (failure.kind === 'problem') console.error(failure.problem.code, failure.problem.request_id);
+  else console.error(failure.kind, failure.status);
 } else {
-  console.log(data.subject);
+  console.log(result.data.subject);
 }
 ```
+
+Pass the entire failed call or caught request error to `decodeKernelFailure`. A `problem` has a verified
+`application/problem+json` envelope matching the HTTP status and Kernel catalogue. The original document retains
+its operation-specific extension members. Validate those before use. A different media type yields `http`, a
+broken Problem or rejected JSON parse yields `malformed`, and a missing response yields `transport`. Eden can
+synthesize 503 for a rejected fetch. Only a real response supplies HTTP status and the raw `retryAfter` header.
+Use `parseRetryAfterDeadline(failure.retryAfter, Date.now())` to honor a minimum delay. Both helpers are also
+available from `@rezics/client/problem` without loading the transport.
+
+For a write, `effect_status: applied` requires reading current state without resubmitting. For `unknown` or a
+missing valid reply, keep the original payload and idempotency key. A later `not_applied` refusal describes only
+that attempt. For a retryable refusal use the same input and key after the delay. A `platform_closed` response
+indicates platform availability. A `forbidden` response concerns authorization. The Agent exposes the typed
+failure in `AgentError.cause` while CLI and MCP messages omit private details and extensions.
 
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
@@ -21,21 +37,44 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
 from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`
-for [read-only curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model).
-The `feed_read` tool projects compact previews from one `client.feedItems.get` result. It omits
-viewer actions, votes, progress sessions and parent context. Signed-in pages remain private.
+for [curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model) and [Feed configuration](../../examples/agents/README.md#edit-private-feeds-and-sidebar-groups).
+The `feed_read` tool projects compact previews from one `client.feedItems.get` result. A Subject
+recommendation keeps the Subject destination and the selected Post identity, revision and language.
+The preview can contain only images. The agent receives their count. The tool omits
+viewer actions, votes, progress sessions and parent context. A `read` grant opens anonymous
+Home. A `private` grant opens signed-in Home and Following. Only signed-in Home accepts
+`mix: 'explore'` with optional, explicitly selected `focus` terms. Keep signed-in pages private.
+
+Either grant can receive `replay` on the first page. Pass it as `cursor` with the same reader
+and selection to revisit the original starting point under current access. Use `next` to
+continue. Keep both tokens private.
+
+The local `feed_tuning_preview` applies the same ranking as Web to at most 20 supplied rows.
+It reports matched signals and omissions without making requests. Pass `tail` as `previous`
+across pages with identical caps.
+`feed_configuration_read` and `feed_configuration_preview` require a private grant.
+`feed_configuration_save` requires draft access, a reviewed change, its expected version and a
+fresh idempotency key. It confirms the resulting layout with a fresh owner read. The
+[Feeds skill](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#edit-private-feeds-and-the-sidebar)
+describes row updates, full-list replacements, removals and retry behavior.
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
-The declarations in `src/kernel/` are generated through managed compiler placement by
-`bun run --cwd services/kernel typecheck --emit-client`.
+Generate `src/kernel/` and the public documents together with
+`bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-openapi`.
+The generator walks each mounted method, its request and success types, and the data exports in
+[models.ts](src/models.ts). It projects the operation's problem alternatives onto numeric Eden statuses.
+Narrow `result.error.status`, then `result.error.value.code` for code-specific extensions.
+Import client types through the package exports.
 
-Read the signed-in owner's [account preferences](../../services/kernel/src/access/README.md#viewer-preferences)
+Read the signed-in owner's [account preferences](../../services/kernel/src/access/preferences-contract.md#viewer-preferences)
 with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed
 version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
 validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
 `sidebar` value and an idempotency key. When replacing the layout, preserve `sidebar.feeds`, `feedTabs`,
-`feedMixes`, `feedTuning`, `interests` and `topicFeeds`. Preserve the layout when changing feeds.
-Use `feedEventsBySource` to offer compatible sources and events.
+`feedMixes`, `feedTuning`, `interests`, `hiddenBookInterests`, `searchFeeds`, `zoneFeeds`, `topicFeeds` and
+`bookShelfPins`. Preserve the layout when changing feeds.
+Use `feedEventsBySource` and `sourcePreset` for compatible sources and events. Use `defaultSidebar`,
+`placement` and `arrangeSources` for the displayed layout. Pin membership belongs to each feed.
 Other preferences stay unchanged.
 
 `client.follows.get` accepts `targetType: 'subject'` and an optional `accountKind` of `'actor'` or
@@ -65,58 +104,32 @@ the generation and new revision. Keep a conflicting local save while reading the
 can leave delivery unknown. Retry the same input and key and read again for current state. The installed
 package ships the same closed value validators as Kernel.
 
-Knowledge portability uses the mounted notebook and account methods. The client type binding fills the exact
-paths while declarations are pending and prefers the generated methods after publication.
+Use the mounted methods for Knowledge collaboration and restoration, Zone subject lists, Launcher publishing,
+payment methods, Realm polls and tags, and personal VNDB imports. The generated `libraryImports.vndb` review
+method includes Progress selection and conditional vote results. `ImportedPreview` is the 200 response of
+`definitions.imports.post`. When a mounted method is missing, fix its Kernel declaration and regenerate the client.
 
-Decision: `POST /v1/definitions/imports` (`definitions.import`) is admitted by the generated
-`definitions.imports` route. Callers keep authenticated transport and do not hand-edit declarations.
-ClientApp SharedRoutes yields to that generated method when emission includes it and otherwise
-keeps the mounted import request and the producer ImportedPreview (kind, identity, diagnostics,
-comparison, types, current, reconciliation, operations, document). Fewest tests pin that installed
-route and typed readback of those admitted fields. Runtime schemas and SQL declarations stay on
-the generated kernel client; this package does not re-declare them.
-
-The Zone subject-list route type is the emitted `kernel/zones/subjects` declaration, including the
-installed subject summary (English label language, types, cover). The publisher records the importing
-public declaration and specifier when that file is absent from emit output. A SubjectRoutes alias is
-not a substitute for that emission.
-
-Decision: until whole-Kernel declaration emission succeeds, the personal VNDB binding mirrors the mounted
-Progress selection/result and conditional-vote additions in `services/kernel/src/library/list-import-vndb-routes.ts`.
-It preserves the generated methods and authenticated transport and yields to the generated Progress review union
-when that union is present on the installed `libraryImports.vndb` method.
+Conversation routes share the Document snapshot schema for message bodies. Create, append and read
+methods carry that type directly. Content validates the selected document profile before accepting a turn.
 
 Decision: merge admission and poll types derive from the generated `subjects.$merge` 202 body and
 `subjectIdentityOperations` read route. Callers keep authenticated transport; a synchronous 200 merge is not admission.
 
-Decision: until declaration emission succeeds, the Copy list compatibility seam mirrors the mounted native
-kind/status query and filterOptions schema; Web derives its wire types only from this official client.
-The seam automatically yields to the generated method when its filterOptions envelope is published.
-
-The Copy binding also publishes private `platformId`, `externalItemId` and `platformAccount` on create, update and
-read. `copies.get` accepts a platform UUID with the usual filters and supplies a readable `platformLabel` when
-available in FULL. Continue through empty windows while `next` is present. The binding yields to generated
-declarations when the platform query is emitted.
-
-Decision: the Copy write and condition display types derive from the generated copy-condition declarations. The FULL
-presentation editing choices and inventory options remain a mirror until a generated declaration publishes them.
-Decision: the Copy-loan types (`Loan`, `LoanPage`, `LoanMutation`, `LoanWrite`, `LoanFilter`) derive from the published
-generated `copy-loans` route, so Web shares its union. No loan mirror remains. Callers keep authenticated transport
-and the mounted list, create, extend and return paths. Loan product semantics stay with Commerce; this package only publishes the installed contract.
+The mounted Copy routes carry the owner's private `platformId`, `externalItemId` and `platformAccount` on create,
+update and read. `copies.get` accepts a platform UUID with the other filters and supplies a readable
+`platformLabel` when available in FULL. Continue through empty windows while `next` is present.
+The list supplies inventory options and the FULL detail supplies condition editing choices. The Copy-loan
+types (`Loan`, `LoanPage`, `LoanMutation`, `LoanWrite`, `LoanFilter`) derive from the generated `copy-loans` route.
 
 Decision: `GET /v1/accounts/{accountId}/verification` (`account.read_verification_request`) closes
 `{ verificationRequest, viewerActions }`. e9314e51 publishes that generated closure; this Settings consumer
 decodes the extra JSON field strictly and does not hand-edit declarations or emit a second client.
 
-Decision: `RealmPublicationPreparation` and `PublicationCommand` alias the generated preparation schema emitted
-from the Kernel owner. The installed `realms({realmId}).publications({subjectId}).preparation.get` method is present
-in the generated route tree, and Web derives its reader contract from that callable directly.
+`RealmPublicationPreparation` and `PublicationCommand` derive from the response of
+`realms({realmId}).publications({subjectId}).preparation.get`. Web uses that same callable.
 
-Decision: `HostedPublicationActivationProgress` aliases Content's emitted
-`HostedPublicationActivationProgressSchema`. The hosted catalogue group fills missing preparation/activation
-methods from the emitted `hostedPublicationActivationRoutes` factory; every existing mounted method takes
-precedence through `SharedRoutes`. The ordinary Client transport supplies authentication, session rotation and
-custom-method suffixes:
+Use `HostedPublicationActivationProgress` for Content's activation result. The mounted catalogue methods
+use the same authenticated transport and session rotation as other commands.
 
 ```ts
 const stage = client.hostedCatalogues({ id: catalogueId }).publicationPreparations({ stageId });
@@ -130,27 +143,20 @@ method, catalogue/stage IDs, body and key; a new logical command uses a new key.
 error/status unions and private/no-store response headers. `ready` still requires activation; only `activated`
 confirms completion. Decimal counts remain strings and `publicationId` can be null.
 
-These imports require `src/kernel/content/hosted-publication-preparation-routes.d.ts` and
-`src/kernel/content/hosted-publication-preparation-schemas.d.ts` plus their emitted declaration closure. The normal
-generator follows both type-only imports from this public entry; no additional runtime module is needed. Editing
-this source does not emit or install those declarations. Publication remains with the managed generator above.
-
 Decision: client assertions follow [Content's authoring contract](../../services/kernel/src/content/README.md):
 post creation accepts protected visibility; revisions accept only published or draft visibility.
 
 Decision: the official generator copies Realm question-management and caption-history schemas as installed runtime
 modules (`CLIENT_RUNTIME_ENTRIES` in `services/kernel/scripts/client.ts`). Only
 `@rezics/client/question-management-schemas` loads these validators. Ordinary client calls can start without
-initializing the rating schemas and Elysia. The generator follows the package's exported source entries to keep
-each one's declaration dependencies. Public `QuestionManagementPage`,
+initializing the rating schemas and Elysia. Public `QuestionManagementPage`,
 `QuestionLabelHistory`, `QuestionCreateResult`, `QuestionLabelResult` and `QuestionLifecycleResult` stay derived
 from the mounted callables; Web receiving uses those types and the published schemas, not a Kernel path. Create
 acknowledgement reads the installed POST data union and compares the mounted 201 body; treaty optional-field and
 literal widening is not a second public type.
 
-Decision: installed declarations resolve SQL modules through `.sql.d.ts`, not `.sql` specifiers, so a consumer
-Reylo mapper cannot load Kernel SQL sources. Diary page types are the installed `DiaryPage` / `DiaryOccurrence`
-exports; Web must not import Kernel source for them. Web tooling scripts compile in their own Bun/Node program,
+Installed declarations exclude SQL, database drivers and native workflow types.
+Use `DiaryPage` and `DiaryOccurrence` from the client entry. Web tooling scripts compile in their own Bun/Node program,
 invoked by the normal Web typecheck; its explicit script roots include the recorder, check runner and seeded Content
 walk without Worker ambient types.
 
@@ -162,7 +168,94 @@ Decision: exact post point responses publish `ContributedPostEntry` and the Acco
 through the official Kernel declaration emitter. The public response may omit `authorId` for explicit deletion;
 native Content authorization types retain their required author. A null attribution carries no deletion assertion.
 
-Decision: the public feed client keeps Search's `id`/`title`/`description` Collection summary and fills only an
-unknown nested `card` with Library's `PublicCollectionDiscoverySummary` card type. It fills an unknown
-`viewerPersonalActions` field with Library's `ViewerPersonalActionsPage`. Concrete mounted Content declarations
-take precedence in both cases; these are type-only owner aliases, not parallel DTOs or transport methods.
+Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
+Collection discovery card and optional viewer actions.
+
+## Automated publisher setup
+
+A deployment needs a REZICS automated Actor with its own signing key. Its operator may be a person
+or an organization. Use a separate Actor per independent operator or trust boundary. Authors grant the
+Actor permission. All operators with control of that Actor can use its current grants, including from
+outside the original app. Use a different Actor if two deployments must have separate authority.
+
+1. In Auth, create an automated Actor at `/automated/new` or review the existing account at
+   `/automated/open`. Choose **Publishing keys** before switching accounts. Confirm the full Actor ID
+   and operator, then copy the command. Its last argument is the current operator relation version.
+2. Run the command on the trusted deployment machine with the Bun workspace installed. The local
+   development example below uses the primary checkout's private directory. Replace the path with a new
+   owner-only secret file on a server. The generator refuses to overwrite an existing file.
+3. Paste **only the public JSON output** into Publishing keys. Review and add it. Keep the key ID for
+   removal. Never paste the private file, member credentials or Telegram token into REZICS or an agent.
+4. Configure the automated Actor's ID, key file, Auth issuer, Kernel and Web origins at the host.
+   The signing key must be a regular file readable only by its owner. Use a read-only mount when possible.
+   For rotation, add a new key, switch the host and remove the old ID. An operator transfer requires new
+   enrollment and new author grants.
+
+```sh
+umask 077
+bun packages/client/src/publisher-key.ts .temp/.vault/publisher.jwk "$OPERATOR_VERSION"
+```
+
+A server can request short-lived tokens through the dedicated automation entry point. The provider
+signs in with the bot's key, keeps its session and access tokens in process and coalesces renewal.
+Restrict requests to the intended Kernel origin. Never pass credentials across an HTTP redirect.
+
+```ts
+import { createPublishingTokenProvider } from '@rezics/client/automation';
+import { createKernelClient } from '@rezics/client';
+
+const token = await createPublishingTokenProvider({
+  account: process.env.REZICS_ACCOUNT_ID!,
+  accountKeyPath: process.env.REZICS_ACCOUNT_KEY_FILE!,
+  authOrigin: process.env.REZICS_AUTH_ORIGIN!,
+});
+const client = createKernelClient(process.env.REZICS_KERNEL_ORIGIN!, {
+  headers: { authorization: 'Bearer ' + await token() },
+  fetch: ((input, init) => fetch(input, { ...init, redirect: 'error', cache: 'no-store' })) as typeof fetch,
+});
+```
+
+The example client captures one token. For a long-running worker refresh the header per request, as in
+[Telegram](../../services/bot/src/kernel.ts), or pass the token provider directly to the
+[agent host](../../examples/agents/README.md#publish-as-a-designated-author). The
+[Telegram setup](../../services/bot/README.md) also covers container builds and group controls.
+
+## Publish for a shared account
+
+[Publishing access](../../docs/products/community/posts.md#publish-for-another-account) gives the
+author an account, organization role or automated Actor selector. Use the contributor's own credentials.
+Never exchange an invitation for a general identity token. The private reference has the form
+`accountId.grantId` where `accountId` names the public author. An agent host can keep it out of model input.
+
+```ts
+import { fromPlainText } from '@rezics/document';
+
+const publishingAs = { accountId: authorId, grantId };
+const grants = client.accounts({ accountId: authorId })['publishing-grants'];
+const result = await grants({ grantId }).get();
+if (result.error || result.data.grant.status !== 'active' ||
+    !result.data.grant.actions.includes('post:create') ||
+    (result.data.grant.threadId && result.data.grant.threadId !== threadId)) {
+  throw new Error('The selected invitation cannot publish this reply');
+}
+const body = {
+  publishingAs, parentId, body: fromPlainText(approvedReply),
+  licence: 'LicenseRef-rezics-terms', visibility: 'published' as const,
+};
+const headers = { 'idempotency-key': JSON.stringify(crypto.randomUUID()) };
+// Save the exact body, key and destination before dispatch if this operation can be retried.
+const response = await client.threads({ id: threadId }).posts.post(body, { headers });
+if (response.error) throw new Error('Review the original publication before retrying');
+```
+
+For an opening, submit `publishingAs`, the granted `placeId`, `title`, `body`, `licence` and
+`visibility: 'published'` to `client.threads.post`. The Kernel resolves the actual destination, checks
+the current grant and both accounts, then assigns the Post to the author and records who executed the
+command privately. Never silently retry as the contributor. Normal access and publication limits apply.
+
+Only the author may list, create or withdraw grants. The API accepts the typed `PublishingGrantInput`.
+For automated recipients, include the operator ID reviewed by the author as `expectedOperatorId`.
+Optional pairing uses a fresh 32-byte random challenge encoded as unpadded base64url. The direct automated
+recipient can claim that pending grant once within 15 minutes using the same challenge. Reuse the same
+idempotency key and challenge on transport failure. Direct invitations omit pairing. See the
+[Access contract](../../services/kernel/src/access/publishing-contract.md#publishing-grants).

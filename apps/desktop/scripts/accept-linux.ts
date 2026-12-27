@@ -5,6 +5,7 @@ import { access, mkdir, mkdtemp, readFile, readlink, realpath, rm, writeFile } f
 import { createConnection, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { developmentProfileName } from '../src/development-profile';
+import { pinMenuId } from '../src/public-subject-pin';
 import { isBookChapterCheckpoint } from '../src/protocol';
 import type { WorkspacePin, WorkspaceState } from '../src/workspace-restore';
 
@@ -509,8 +510,8 @@ function fileMenuItem(label: string): string {
   );
 }
 
-function pinnedSubjectItem({ id, locale }: WorkspacePin): string {
-  return `${fileMenuItem('Pinned Subjects')}.submenu.items.find(item => item.label === ${JSON.stringify(`${locale} · ${id}`)})`;
+function pinnedSubjectItem(pin: WorkspacePin): string {
+  return `${fileMenuItem('Pinned Subjects')}.submenu.items.find(item => item.id === ${JSON.stringify(pinMenuId(pin))})`;
 }
 
 async function clickMenuItem(item: string, source?: number): Promise<void> {
@@ -536,6 +537,8 @@ async function pinCurrentSubject(pin: WorkspacePin, source?: number): Promise<vo
   await until(`The native menu did not retain ${pin.locale} · ${pin.id}`, () =>
     evaluate<boolean>(`Boolean(${pinnedSubjectItem(pin)})`),
   );
+  const label = await evaluate<string>('(' + pinnedSubjectItem(pin) + ').label');
+  assert.ok(label && !label.includes(pin.id), 'The native menu must distinguish pins without displaying the raw ID.');
 }
 
 function openPinnedSubject(pin: WorkspacePin): Promise<void> {

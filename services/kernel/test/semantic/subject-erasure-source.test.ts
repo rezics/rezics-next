@@ -64,8 +64,8 @@ async function command<T>(b: HistoryBarrier, action: Parameters<typeof runComman
     f.db.pool,
     {
       partition: partitionOf(b.accountRoute),
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'native-source-erasure-test',
         requestedBy: null,
       },
@@ -219,8 +219,8 @@ async function expandOriginal(id: string, accountId: string, interrupt?: Error) 
     f.db.pool,
     {
       partition,
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'native-source-erasure-test',
         requestedBy: null,
       },
@@ -324,7 +324,8 @@ test('a new Book and its replay retain each native record role and just one orig
         f.db.pool,
         {
           partition,
-          basis: { actorAccountId: actor.accountId, clientId: 'native-revision-source-test', requestedBy: null },
+          principal: { kind: 'account', id: actor.accountId },
+          basis: { clientId: 'native-revision-source-test', requestedBy: null },
         },
         async (tx, { transactionId }) => {
           expect(await enrollRevisionErasureSource(tx, route, id, 1, true)).toBe(false);
@@ -810,8 +811,8 @@ test('equal-delivery original and native origins traverse into distinct held Sou
       f.db.pool,
       {
         partition,
+        principal: { kind: 'account', id: actor.accountId },
         basis: {
-          actorAccountId: actor.accountId,
           clientId: actor.clientId,
           requestedBy: actor.requestedBy,
         },
@@ -902,8 +903,8 @@ test('equal-delivery original and native origins traverse into distinct held Sou
         f.db.pool,
         {
           partition,
+          principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
           basis: {
-            actorAccountId: '00000000-0000-8000-8000-000000000001',
             clientId: 'native-origin-replay',
             requestedBy: null,
           },
@@ -925,8 +926,8 @@ test('equal-delivery original and native origins traverse into distinct held Sou
           f.db.pool,
           {
             partition,
+            principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
             basis: {
-              actorAccountId: '00000000-0000-8000-8000-000000000001',
               clientId: 'native-origin-wrong-position',
               requestedBy: null,
             },
@@ -950,8 +951,8 @@ test('equal-delivery original and native origins traverse into distinct held Sou
         f.db.pool,
         {
           partition,
+          principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
           basis: {
-            actorAccountId: '00000000-0000-8000-8000-000000000001',
             clientId: 'native-origin-refusal',
             requestedBy: null,
           },

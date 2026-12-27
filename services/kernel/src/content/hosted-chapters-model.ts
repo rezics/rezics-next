@@ -75,16 +75,8 @@ export type HostedDraftPointUpdateInput = Readonly<{
   target: HostedChapterTarget | null;
   chapterRole?: HostedChapterRole | null;
 }>;
-/** Exactly one sealed legacy base and one immutable prefix; never a chain.
- * The base revision also identifies the append stream. Empty prefixes use -1. */
-export type HostedAppendDescriptor = Readonly<{
-  revisionId: string;
-  baseRevisionId: string;
-  basePlacementCount: bigint;
-  baseRootCount: bigint;
-  highWater: bigint;
-}>;
 export type HostedPublishInput = Readonly<{
+  gamebookEntryId?: string;
   expectedRevisionId: string;
   expectedPublicationId: string | null;
   occurrenceIds: readonly string[];
@@ -151,6 +143,8 @@ export type HostedOwnerInventoryEntry = HostedOwnerAddress &
     | Readonly<{
         threadId: null;
         documentRevisionId: string;
+        publishedRevisionId?: string;
+        openingChanged?: boolean;
         visibility: 'draft' | 'published';
         title: string;
       }>

@@ -108,9 +108,24 @@ export async function readHomeQuestionPage(
   authorization?: string,
   signal?: AbortSignal,
 ): Promise<QuestionPageResult> {
+  return readQuestionDirectory(client, cursor, authorization, signal);
+}
+
+/** A selected Realm uses its own native cursor. Its rows must never enter the Global selector. */
+export async function readQuestionDirectory(
+  client: KernelClient,
+  cursor: string | undefined,
+  authorization: string | undefined,
+  signal: AbortSignal | undefined,
+  realm?: string,
+): Promise<QuestionPageResult> {
   try {
     const result = await client['rating-questions'].get({
-      query: { limit: HOME_QUESTION_LIMIT, ...(cursor === undefined ? {} : { cursor }) },
+      query: {
+        limit: HOME_QUESTION_LIMIT,
+        ...(cursor === undefined ? {} : { cursor }),
+        ...(realm === undefined ? {} : { realm }),
+      },
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
@@ -125,7 +140,7 @@ export async function readHomeQuestionPage(
       new Set(parsed.output.ratingQuestions.map((question) => question.id)).size !==
         parsed.output.ratingQuestions.length ||
       parsed.output.ratingQuestions.some(
-        (question) => question.realmId !== undefined || question.lifecycle?.state === 'retired',
+        (question) => question.realmId !== realm || (realm === undefined && question.lifecycle?.state === 'retired'),
       )
     )
       return { status: 'unavailable', code: 'invalid_question_response' };
@@ -150,6 +165,19 @@ export async function readHomeQuestion(
   authorization?: string,
   signal?: AbortSignal,
 ): Promise<QuestionPointResult> {
+  const result = await readQuestionPoint(client, id, authorization, signal);
+  if (result.status === 'ready' && result.question.realmId !== undefined)
+    return { status: 'denied', code: 'question_not_global' };
+  return result;
+}
+
+/** The point read establishes visibility. Each caller also binds the question to its own source. */
+export async function readQuestionPoint(
+  client: KernelClient,
+  id: string,
+  authorization: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<QuestionPointResult> {
   try {
     homeQuestionId(id);
     const result = await client['rating-questions']({ questionId: id }).get({
@@ -160,7 +188,6 @@ export async function readHomeQuestion(
     const parsed = v.safeParse(questionSchema, result.data);
     if (!parsed.success || parsed.output.id !== id) return { status: 'unavailable', code: 'invalid_question_response' };
     if (parsed.output.lifecycle?.state === 'retired') return { status: 'lost', code: 'question_retired' };
-    if (parsed.output.realmId !== undefined) return { status: 'denied', code: 'question_not_global' };
     return { status: 'ready', question: projectQuestion(parsed.output) };
   } catch (error) {
     return failed(error);

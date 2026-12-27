@@ -1,5 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { fromPlainText } from '@rezics/document';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,6 +9,7 @@ import { m } from '../src/paraglide/messages.js';
 import { loadExactRevision, type ExactRevisionResponse, type ExactRevisionState } from '../src/threads/exact-revision';
 import { exactRevisionHref } from '../src/threads/exact-revision-href';
 import { ExactRevisionView } from '../src/threads/exact-revision-view';
+import { PostProseText } from '../src/threads/post-prose-text';
 import { loadRevisionDocumentMedia, revisionDocumentImageIds } from '../src/threads/exact-revision-media';
 import { threadLocation } from '../src/threads/thread-href';
 import {
@@ -28,6 +31,23 @@ function client(handler: (request: Request) => Response) {
 }
 const markup = (page: ExactRevisionState, revisionId = selected.revisionId) =>
   renderToStaticMarkup(createElement(ExactRevisionView, { identity: { ...identity, revisionId }, page }));
+
+test('a clipped inline mention never links a namesake earlier in the preview', () => {
+  const prefix = '📚 Dawn, then ';
+  const subjectId = id(47);
+  const render = (text: string) =>
+    renderToStaticMarkup(
+      createElement(PostProseText, {
+        text,
+        locale: 'en',
+        mentions: [{ subjectId, offset: prefix.length, label: 'Dawn' }],
+      }),
+    );
+  expect(render(prefix + 'Da')).toBe(prefix + 'Da');
+  const linked = render(prefix + 'Dawn');
+  expect(linked.startsWith(prefix + '<a ')).toBe(true);
+  expect(linked).toContain('/subjects/' + subjectId + '/');
+});
 
 test('only a lost history selection prompts recovery, even when the exact post is unavailable', () => {
   const page = { state: 'unavailable', status: 404 } as const;
@@ -75,7 +95,6 @@ test('two exact revisions retain their original document/block identity, licence
     expect(html).not.toContain(
       m.thread_provenance_vote({
         units: String(revision.voteCitation!.units),
-        questionId: revision.voteCitation!.questionId,
         revision: String(revision.voteCitation!.revision),
       }),
     );
@@ -369,6 +388,43 @@ const illustrated = (references: string[], mediaIds = references) => ({
       ],
     },
   },
+});
+
+test('inline prose checks the selected Global language even when a replaced revision stays readable', async () => {
+  const subjectId = selected.subjectIds[0]!;
+  const scope = { subjectId, language: 'en' };
+  const post = { ...illustrated([id(60)]), subjectIds: [subjectId] };
+  let pin = selected.revisionId;
+  const calls: Request[] = [];
+  const kernel = client((request) => {
+    calls.push(request);
+    const path = new URL(request.url).pathname;
+    if (path.endsWith('/revisions/' + selected.revisionId)) return Response.json({ post });
+    if (path === '/v1/threads/' + selected.threadId) return Response.json(current);
+    if (path === '/v1/accounts') return Response.json({ accounts: [] });
+    if (path === '/v1/subjects/' + subjectId) {
+      const statement = {
+        id: id(90),
+        rank: 'normal',
+        property: { id: ABOUT_POST, data_type: 'monolingualtext' },
+        value: { type: 'value', content: { language: 'en', text: '/posts/' + post.id + '/revisions/' + pin } },
+      };
+      return Response.json({
+        subject: { id: subjectId, context: PAGE_GLOBAL_CONTEXT, statements: { [ABOUT_POST]: [statement] } },
+      });
+    }
+    throw new Error('Unexpected request ' + path);
+  });
+  const read = (language: string) => loadExactRevision(kernel, identity, 'Bearer reader', { ...scope, language });
+  expect(await read('en')).toMatchObject({ state: 'ready', revision: post });
+  expect(await read('ja')).toEqual({ state: 'unavailable', status: 404 });
+  pin = later.revisionId;
+  expect(await read('en')).toEqual({ state: 'unavailable', status: 404 });
+  expect((await loadExactRevision(kernel, identity, 'Bearer reader', true)).state).toBe('ready');
+  const placements = calls.filter((request) => request.url.endsWith('/subjects/' + subjectId));
+  expect(placements).toHaveLength(3);
+  expect(placements.every((request) => request.headers.get('authorization') === 'Bearer reader')).toBe(true);
+  expect(calls.some((request) => request.url.includes('/media/'))).toBe(false);
 });
 
 // Exercise the actual server handler with request/session boundaries and the original native client transport.

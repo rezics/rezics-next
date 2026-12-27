@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { vndbReviewHref, vndbReviewSearch } from './address';
 import { createVndbJourney } from './controller';
 import type { VndbCommand, VndbPage, VndbPort, VndbRow } from './contract';
+import { m } from '../../paraglide/messages.js';
 import { VndbPendingReview } from './pending';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -76,7 +77,10 @@ function setup(rows: VndbRow[], overrides: Partial<VndbPort> = {}) {
       apply: unavailable,
       source: unavailable,
       cancel: unavailable,
-      delete: unavailable,
+      delete: async (command) => {
+        calls.push(command);
+        return unavailable();
+      },
       ...overrides,
     },
   });
@@ -98,11 +102,11 @@ test('a bounded review address contains only the upload identity and page offset
     expect(() => vndbReviewSearch(input)).toThrow('Invalid VNDB review address');
 });
 
-test('reopening reads retained decisions without another upload or mutation and restores known state results', async () => {
-  const completed = authoredRow();
-  completed.decision = {
+function stateRow(status: 'reviewed' | 'applied'): VndbRow {
+  const source = authoredRow();
+  source.decision = {
     reviewId,
-    status: 'applied',
+    status,
     targetId,
     state: 'playing',
     baseline: null,
@@ -110,6 +114,11 @@ test('reopening reads retained decisions without another upload or mutation and 
     action: 'state',
     progress: null,
   };
+  return source;
+}
+
+test('reopening reads retained decisions without another upload or mutation and restores known state results', async () => {
+  const completed = stateRow('applied');
   const { journey, calls } = setup([completed, authoredRow(1)]);
   const snap = await journey.reopen(address);
   expect(calls).toEqual([{ kind: 'page', ...address }]);
@@ -141,7 +150,7 @@ test('a reopened in-flight decision reconciles the original review and freezes a
         ? { kind: 'unknown', command }
         : {
             kind: 'applied',
-            value: { uploadId, outcomes: [{ ordinal: 0, reviewId, status: 'applied' }], stopped: null },
+            value: { uploadId, outcomes: [{ ordinal: 0, reviewId, status: 'applied', progress: null }], stopped: null },
           };
     },
   });
@@ -155,7 +164,32 @@ test('a reopened in-flight decision reconciles the original review and freezes a
   expect(snap.applied).toBe(1);
 });
 
-test('current refusal and unavailable readback never restore private rows or create replacement uploads', async () => {
+test('a paused import waits for an unknown cancellation and resumes only on request after refusal', async () => {
+  let applies = 0;
+  let cancellations = 0;
+  const { journey } = setup([stateRow('reviewed')], {
+    apply: async () => ({
+      kind: 'applied',
+      value:
+        ++applies === 1
+          ? { uploadId, outcomes: [], stopped: 'deadline' }
+          : { uploadId, outcomes: [{ ordinal: 0, reviewId, status: 'applied', progress: null }], stopped: null },
+    }),
+    cancel: async (command) =>
+      ++cancellations === 1 ? { kind: 'unknown', command } : { kind: 'conflict', status: 409 },
+  });
+  await journey.reopen(address);
+  journey.openConfirm();
+  expect((await journey.confirm()).stopped).toBe('deadline');
+  expect((await journey.cancelAdmission()).retryCommand).toBe('cancel');
+  expect((await journey.resume()).stopped).toBe('deadline');
+  expect((await journey.retryUnknown()).notice?.kind).toBe('conflict');
+  expect(applies).toBe(1);
+  expect((await journey.resume()).applied).toBe(1);
+  expect(applies).toBe(2);
+});
+
+test('a refused read hides private rows and a missing address allows a fresh preview without first deleting it', async () => {
   for (const failure of [
     { kind: 'not-found', status: 404 },
     { kind: 'denied', status: 403 },
@@ -168,6 +202,11 @@ test('current refusal and unavailable readback never restore private rows or cre
     expect(snap.rows).toEqual([]);
     expect(snap.reviewCurrent).toBe(false);
     expect(calls).toEqual([]);
+    if (failure.kind === 'not-found') {
+      expect(snap.uploadId).toBeNull();
+      await journey.preview('<vndb/>');
+      expect(calls.map((command) => command.kind)).toEqual(['preview']);
+    }
   }
 });
 
@@ -248,16 +287,17 @@ test('review keeps an explicit unmatched target selectable only while native rea
         onReview: () => {},
       }),
     );
-  expect(render()).toContain('Use the previously reviewed work');
-  expect(render()).toContain('v123');
+  const withTarget = render();
+  expect(withTarget).toContain(m.library_vndb_use_reviewed_target());
+  expect(withTarget).toContain('v123');
   source.target = null;
-  expect(render()).not.toContain('Use the previously reviewed work');
+  expect(render()).not.toContain(m.library_vndb_use_reviewed_target());
   const { journey, page } = setup([source, authoredRow(1)]);
   page.total = 10;
   page.next = 2;
   const snap = await journey.reopen(address);
   expect(renderToStaticMarkup(createElement(VndbPendingReview, { snap }))).toContain(
-    '1 loaded entries still need review. 8 source rows have not been loaded',
+    m.library_vndb_rows_pending({ count: 1, unseen: 8 }),
   );
 });
 
@@ -300,6 +340,28 @@ test('an explicit match refreshes the native target and vote without replacing t
   expect(snap.page?.rows[0]?.decision).toEqual(decision);
   expect(snap.page?.rows[0]?.decision?.progress).toBeNull();
   expect(snap.selectedEffects).toBe(1);
+});
+
+test('a changed rating question or vote revision withdraws only the vote on a fresh read', async () => {
+  const { vndbLifecycleReviewedRow } = await import('./lifecycle');
+  for (const change of ['question', 'vote'] as const) {
+    const row = vndbLifecycleReviewedRow();
+    const score = row.scoreDecision;
+    if (!score || !('action' in score)) throw new Error('Expected a saved vote');
+    const vote = { state: 'set' as const, units: 0, revision: 4, at: '2026-11-04T00:01:00Z' };
+    row.scoreDecision = { ...score, currentVote: vote };
+    row.nativeScore = {
+      ...row.nativeScore,
+      currentVote: change === 'vote' ? { ...vote, revision: 5 } : vote,
+      question: change === 'question' ? { ...score.question, revision: score.question.revision + 1 } : score.question,
+    };
+    const snap = await setup([row]).journey.reopen(address);
+    expect(snap.unattemptedEffects.map((effect) => effect.kind)).toEqual(['entry-state']);
+    expect(snap.rows[0]?.scoreDecision).toBeNull();
+    expect(snap.scoreNotices[0]?.reason).toBe(
+      change === 'question' ? 'native-score-basis-changed' : 'native-current-vote-changed',
+    );
+  }
 });
 
 test('refused VNDB replacement cannot restore its former vote from the same upload', async () => {

@@ -1,5 +1,5 @@
 import { locateShelfPage } from './shelf-page-boundary.ts';
-import { shelfTitlePrefix } from './shelf-title-key.ts';
+import { shelfTitleMatch } from './shelf-title-key.ts';
 import { sameLibraryProfilePin } from './profile-pin.ts';
 import { presentProgressDiscovery, PROGRESS_DISCOVERY_BATCH } from './progress-discovery-presentation.ts';
 import { createHash } from 'node:crypto';
@@ -119,9 +119,12 @@ async function presentShelfProgress(
   deadline: number,
 ) {
   if (entries.length > MAX_SHELF_PAGE_SIZE) throw new RangeError('Shelf page exceeds the session presentation bound');
-  const facts = entries.flatMap(({ activeProgressSession: session }) =>
-    session ? [{ session, profilePin: sessionPins?.get(session.id) ?? null }] : [],
-  );
+  const facts = entries.flatMap(({ activeProgressSession: session }) => {
+    if (!session) return [];
+    const profilePin = sessionPins?.get(session.id);
+    if (!profilePin) throw new ProblemError('semantic_not_ready');
+    return [{ session, profilePin }];
+  });
   // Recheck private pins here. The route compares the entire ordered BASIC window, including mode and unit.
   if (window.observed) {
     for (const { session, profilePin } of facts) {
@@ -330,11 +333,11 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
         'cursor',
         'page',
         'languages',
+        'titleContains',
         'titlePrefix',
       ]);
-      const titlePrefix = shelfTitlePrefix(value.titlePrefix);
-      if (value.titlePrefix !== undefined && (!titlePrefix || value.orderBy !== 'title'))
-        throw new ProblemError('invalid_argument');
+      const match = shelfTitleMatch(value);
+      if (match === null) throw new ProblemError('invalid_argument');
       if (
         !SHELF_ORDERS.includes(value.orderBy as ShelfOrder) ||
         (value.direction !== undefined && !SHELF_DIRECTIONS.includes(value.direction as 'asc' | 'desc')) ||
@@ -376,7 +379,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
             ...selected,
             state: (value.state as string | undefined) ?? null,
             typeId,
-            ...(titlePrefix ? { titlePrefix } : {}),
+            ...match,
             orderBy: value.orderBy as ShelfOrder,
             direction: (value.direction as 'asc' | 'desc' | undefined) ?? 'desc',
           });
@@ -409,7 +412,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
               typeof keys[1] !== 'string' ||
               routeOf(keys[1]) === null ||
               !(query.orderBy === 'title'
-                ? validShelfTitleSeek(keys[0]) && (!titlePrefix || keys[0] !== 'm:')
+                ? validShelfTitleSeek(keys[0]) && (!match || keys[0] !== 'm:')
                 : query.orderBy === 'personalScore'
                   ? validShelfScoreKey(keys[0])
                   : query.orderBy === 'priority'
@@ -442,7 +445,9 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
             last &&
             (!result.after ||
               !validShelfTitleSeek(result.after.key) ||
-              result.entries.some((entry) => entry.titleCoverage === undefined))
+              result.entries.some((entry) =>
+                match ? entry.titleCoverage !== 'labelled' : entry.titleCoverage === undefined,
+              ))
           )
             throw new (ShelfReadUnavailableError())('native title page coverage and seek');
           const key =

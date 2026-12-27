@@ -44,6 +44,7 @@ const statusLabels = {
   ready: 'Ready',
   missing: 'Missing',
   disabled: 'Disabled',
+  revoked: 'Revoked release',
   incompatible: 'Incompatible version',
   blocked: 'Waiting on another dependency',
   cycle: 'Dependency cycle',
@@ -65,7 +66,7 @@ function Recovery({ dependency, actions }: { dependency: ResolvedDependency; act
   const { id, version, github, status } = dependency;
   const { state, locked, included, online } = actions;
   const installed = state.extensions.find(({ manifest }) => manifest.id === id);
-  const needsFile = status === 'missing' || status === 'incompatible';
+  const needsFile = status === 'missing' || status === 'incompatible' || status === 'revoked';
   const example =
     needsFile &&
     included &&

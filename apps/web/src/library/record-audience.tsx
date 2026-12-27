@@ -3,17 +3,36 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { GlobeIcon, LockKeyholeIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../paraglide/messages.js';
-import { browserObservation } from '../session/observation';
+import type { Locale } from '../paraglide/runtime.js';
+import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import type { ShelfPreferences } from './settings-contract';
 
-export type RecordAudience = 'private' | 'public';
+export const recordAudiences = ['private', 'public'] as const;
+export type RecordAudience = (typeof recordAudiences)[number];
 export type AudienceDefaults = NonNullable<ShelfPreferences['recordAudiences']>;
 export type RecordAction = keyof AudienceDefaults;
 export const defaultAudienceQuery = ['library-record-defaults'] as const;
 
-export function audienceLabel(value: RecordAudience) {
-  return value === 'public' ? m.library_visibility_public() : m.library_visibility_private();
+export function audienceLabel(value: RecordAudience, options?: { locale: Locale }) {
+  return value === 'public' ? m.library_visibility_public({}, options) : m.library_visibility_private({}, options);
+}
+
+export function followAudienceHelp(locale: Locale, collections: boolean | null = null) {
+  const options = { locale };
+  const settings = {
+    collections: m.settings_public_collections({}, options),
+    activity: m.settings_public_activity_heading({}, options),
+  };
+  return {
+    private: m.library_follow_private_help({}, options),
+    public:
+      collections === null
+        ? m.library_follow_public_help(settings, options)
+        : collections
+          ? m.library_follow_profile_enabled(settings, options)
+          : m.library_follow_hidden(settings, options),
+  };
 }
 
 export function RecordAudienceField({
@@ -49,7 +68,7 @@ export function RecordAudienceField({
         alignItemWithTrigger={false}
         className={descriptions ? 'w-72 max-w-[calc(100vw-2rem)]' : undefined}
       >
-        {(['private', 'public'] as const).map((option) => (
+        {recordAudiences.map((option) => (
           <SelectItem key={option} value={option}>
             {descriptions ? (
               <span className="grid min-w-0 gap-1 whitespace-normal">

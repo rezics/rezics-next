@@ -1,5 +1,11 @@
 import type { AtlasCommand, AtlasResult } from '@rezics/document/atlas';
-import { authoritativeTimeValue, mintReadTime, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  authoritativeTimeValue,
+  mintReadTime,
+  runCommand,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { AccessClient, AccountActor } from '../request/access.ts';
@@ -167,9 +173,8 @@ export async function writeAtlas(
       clock: config.clock,
       deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: operation,
         key,
         digest: requestDigest(operation, actor, input),

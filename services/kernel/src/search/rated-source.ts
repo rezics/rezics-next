@@ -40,7 +40,11 @@ export function createRatedSubjectSource(
   const ratings = createPublicRatingSource(pool);
   const semantic = nativePorts.subjectSource(pool, routeKey);
   const native = creditSearch === undefined ? semantic : { ...semantic, creditSearch };
-  const decorate = (capture?: (emptyBookCredit?: object) => void) =>
+  const decorate = (
+    capture?: (emptyBookCredit?: object) => void,
+    indexing = false,
+    orderedProperties?: ReadonlySet<string>,
+  ) =>
     withPublicRatings(
       native,
       ratings,
@@ -57,13 +61,71 @@ export function createRatedSubjectSource(
             capture?.(observation?.emptyBookCredit);
           },
           capture !== undefined,
+          indexing,
+          orderedProperties,
         );
         // Historical producers can deliver a complete snapshot without an in-transaction observer.
         return [subjects, rating ?? (await ratings.read(partition, ids))];
       },
     );
   const rated = decorate();
+  const indexBatch = decorate(undefined, true);
   const keywordReader = native.prepareBookKeywords;
+  const readCandidateTerms = native.readCandidateTerms?.bind(native);
+
+  const forOrderedSelection: NonNullable<SubjectSource['forOrderedSelection']> = function (
+    this: SubjectSource,
+    properties,
+  ) {
+    if (this.read !== rated.read) return null;
+    const { read } = decorate(undefined, false, properties);
+    return {
+      read,
+      ...(readCandidateTerms &&
+        this.readCandidateTerms === readCandidateTerms && {
+          readCandidateTerms: (ids, deadline) => readCandidateTerms(ids, deadline, properties),
+        }),
+    };
+  };
+
+  const readCollectionCandidates: NonNullable<SubjectSource['readCollectionCandidates']> = async function (
+    this: SubjectSource,
+    input,
+    projection,
+    deadline,
+  ) {
+    if (
+      this.read !== rated.read ||
+      !semantic.readCollectionCandidates ||
+      (projection.keyword !== undefined && this.prepareRelationFacets !== rated.prepareRelationFacets)
+    )
+      return null;
+    const ids = [...input];
+    let figures: Map<string, PublicRatingFigure> | undefined;
+    const page = await semantic.readCollectionCandidates(ids, projection, deadline, async (client) => {
+      if (nativePorts.currentReadSnapshot(pool) !== client)
+        throw new SearchUnavailableError('Collection rating snapshot changed');
+      figures = await readBookIndexCohortPublicRatings(client, ids);
+      return [...figures.values()];
+    });
+    if (!page || !projection.global) return page;
+    if (!figures) throw new SearchUnavailableError('Missing Collection rating snapshot');
+    const allowed = new Set(ids);
+    for (const id of figures.keys()) if (!allowed.has(id)) throw new TypeError('Unexpected Collection rating subject');
+    for (const { subjects } of page.snapshots.values()) {
+      for (const subject of subjects) {
+        delete subject.publicRating;
+        const figure = figures.get(subject.id);
+        if (figure)
+          subject.publicRating = normalizePublicRatingFigure(figure, {
+            questionId: STANDARD_QUESTION_ID,
+            populationId: GLOBAL_CONTEXT.id,
+            subjectId: subject.id,
+          });
+      }
+    }
+    return page;
+  };
 
   async function readForIndex(this: SubjectSource, partition: number, ids: readonly string[]) {
     const credit = this.creditSearch;
@@ -74,7 +136,11 @@ export function createRatedSubjectSource(
       !credit?.confirmEmptyBookForIndex ||
       nativePorts.currentReadSnapshot(pool)
     )
-      return projectIndexCredits(this, partition, await this.read(partition, ids));
+      return projectIndexCredits(
+        this,
+        partition,
+        await (this.read === rated.read ? indexBatch : this).read(partition, ids),
+      );
 
     let opening: object | undefined;
     const snapshot = await decorate((captured) => {
@@ -145,7 +211,9 @@ export function createRatedSubjectSource(
       // This native closure ignores receiver and has its own Semantic owner binding.
       ...(keywordReader &&
         ownsNativeBookKeywordReader(pool, routeKey, keywordReader) && { prepareBookKeywords: keywordReader }),
-      ...(creditSearch?.confirmEmptyBookForIndex && { readForIndex }),
+      readForIndex,
+      forOrderedSelection,
+      readCollectionCandidates,
       ...(creditSearch?.confirmEmptyBookIndexCohort && { readBookIndexCohort }),
       canonicalNames: native.canonicalNames,
       readSubjectKeyPage: native.readSubjectKeyPage.bind(native),
@@ -157,7 +225,7 @@ export function createRatedSubjectSource(
       ...(native.readBookAnchorsOnSnapshot
         ? { readBookAnchorsOnSnapshot: native.readBookAnchorsOnSnapshot.bind(native) }
         : {}),
-      ...(native.readCandidateTerms ? { readCandidateTerms: native.readCandidateTerms.bind(native) } : {}),
+      ...(readCandidateTerms && { readCandidateTerms }),
       ...(native.readBookFilterCandidates
         ? { readBookFilterCandidates: native.readBookFilterCandidates.bind(native) }
         : {}),

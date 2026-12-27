@@ -68,7 +68,7 @@ async function sourceWrite(
   collectionId: string,
   body: (client: Parameters<typeof store.readCollection>[0], writeContext: ReturnType<typeof context>) => Promise<void>,
 ) {
-  await runCommand(pool, { partition: partitionOf(sourceRoute), clock }, async (tx, command) => {
+  await runCommand(pool, { maintenance: true, partition: partitionOf(sourceRoute), clock }, async (tx, command) => {
     await body(tx, { time: authoritativeTimeValue(command.time), transactionId: command.transactionId });
     return {
       value: null,
@@ -97,8 +97,12 @@ async function visibility(collectionId: string, value: CollectionVisibility) {
 
 async function remove(collectionId: string, memberId?: string) {
   await sourceWrite(collectionId, async (client, context) => {
-    if (memberId) await store.deleteMember(client, sourceRoute, collectionId, memberId, context);
-    else await store.tombstoneCollection(client, sourceRoute, collectionId, context);
+    if (memberId) {
+      const { revision } = (await store.readCollection(client, sourceRoute, collectionId))!;
+      expect(
+        await store.deleteMember(client, sourceRoute, collectionId, memberId, revision, newId(sourceRoute), context),
+      ).not.toBeNull();
+    } else await store.tombstoneCollection(client, sourceRoute, collectionId, context);
   });
 }
 
@@ -125,6 +129,7 @@ async function state(subjectId: string) {
 async function assertCount(subjectId: string, count: number, eventCount: number) {
   const result = await state(subjectId);
   expect(result.listing[0]?.public_collection_count ?? 0).toBe(count);
+  expect(result.listing[0]?.revision ?? 0).toBe(eventCount);
   const events = result.events.filter((event) => event.type === listed);
   expect(events).toHaveLength(eventCount);
   for (const event of events) expect(event.data).toEqual({ subjectId });
@@ -142,8 +147,12 @@ test('only distinct active public Collections count, with a keyset page in the s
   const absent = newId(sourceRoute);
   for (const collectionId of [privateOne.id, unlisted.id, deleted.id, absent]) {
     await sync(subjectId, collectionId);
-    expect((await state(subjectId)).pairs).toEqual([]);
-    expect((await state(subjectId)).events).toEqual([]);
+    expect(await state(subjectId)).toEqual({ listing: [], pairs: [], events: [] });
+    const versions = await pool.query(
+      'SELECT collection_id FROM library.subject_collection_version WHERE route=$1 AND subject_id=$2',
+      [subjectRoute, subjectId],
+    );
+    expect(versions.rows).toEqual([]);
   }
   await sync(subjectId, publicOne.id);
   await sync(subjectId, publicTwo.id);

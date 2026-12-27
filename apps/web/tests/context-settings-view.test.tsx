@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -26,7 +27,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 const { createRoot } = await import('react-dom/client');
 const { userEvent } = await import('storybook/test');
-const { selectSharedOption } = await import('../src/stories/support/shared-select-interaction');
+const { chooseSelect } = await import('./support/select');
 const { ContextCreateView } = await import('../src/features/contexts/view');
 const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
 const { withPageVisitHost } = await import('../src/subject/page-visit-binding');
@@ -173,7 +174,7 @@ test('both surfaces review multilingual labels, post the selected settings ID an
     const rows = [...panel.host.querySelectorAll('[data-context-label-row]')];
     expect(rows).toHaveLength(2);
     const second = rows[1]!.querySelector('[role="combobox"]') as HTMLButtonElement;
-    await act(async () => selectSharedOption(second, 'Japanese'));
+    await chooseSelect(second, 'Japanese');
     await act(async () => userEvent.type(rows[1]!.querySelector('input[id$="-text"]') as HTMLInputElement, '机'));
     await act(async () =>
       userEvent.click(
@@ -185,7 +186,16 @@ test('both surfaces review multilingual labels, post the selected settings ID an
     expect(panel.host.textContent).toContain(m.ctxw_review_creation({}, o));
     expect(panel.host.textContent).toContain('Desk');
     expect(panel.host.textContent).toContain('机');
-    expect(panel.host.textContent).toContain('Suppress readers');
+    const review = panel.host.querySelector('[data-context-settings-review]')!;
+    expect(review.textContent).toContain('Suppress readers');
+    expect(review.textContent).not.toContain('suppress-readers');
+    expect(review.textContent).not.toContain(digest);
+    const preview = await openResourceDetails(review, m.ctx_reader_settings_details({}, o));
+    expect([...preview.querySelectorAll('dd code')].map((item) => item.textContent)).toEqual([
+      'suppress-readers',
+      digest,
+    ]);
+    await closeResourceDetails(preview);
     const filter = panel.host.querySelector<HTMLInputElement>('input[type="search"]')!;
     await act(async () => userEvent.type(filter, 'not listed{Enter}'));
     expect(panel.host.textContent).toContain(m.rw_curation_policy_empty({}, o));
@@ -219,7 +229,11 @@ test('both surfaces review multilingual labels, post the selected settings ID an
       settings: 'suppress-readers',
     });
     expect(panel.host.textContent).toContain(m.ctxw_confirmed({}, o));
-    expect(panel.host.textContent).toContain('suppress-readers');
+    const captured = panel.host.querySelector('[data-context-captured-settings]')!;
+    expect(captured.textContent).not.toContain('suppress-readers');
+    const saved = await openResourceDetails(captured, m.ctx_reader_settings_details({}, o));
+    expect(saved.textContent).toContain('suppress-readers');
+    await closeResourceDetails(saved);
   } finally {
     await panel.dispose();
   }
@@ -305,8 +319,16 @@ test('acknowledged create shows the returned policy when it differs from the rev
     );
     await act(async () => userEvent.click(button(panel.host, m.ctxw_create({}, o))));
     await until(() => (panel.host.textContent ?? '').includes(m.ctxw_captured_mismatch({}, o)));
-    expect(panel.host.textContent).toContain('inherit-readers');
-    expect(panel.host.textContent).toContain('sha256:other-release');
+    const captured = panel.host.querySelector('[data-context-captured-settings]')!;
+    expect(captured.textContent).not.toContain('inherit-readers');
+    expect(captured.textContent).not.toContain('sha256:other-release');
+    expect(captured.textContent).not.toContain('Suppress readers');
+    const saved = await openResourceDetails(captured, m.ctx_reader_settings_details({}, o));
+    expect([...saved.querySelectorAll('dd code')].map((item) => item.textContent)).toEqual([
+      'inherit-readers',
+      'sha256:other-release',
+    ]);
+    await closeResourceDetails(saved);
   } finally {
     await panel.dispose();
   }

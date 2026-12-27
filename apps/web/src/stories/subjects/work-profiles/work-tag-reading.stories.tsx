@@ -1,8 +1,19 @@
+import type { SubjectRead } from '@rezics/client';
+import {
+  disclosedConceptMeaning,
+  type ConceptMeaningReader,
+} from '../../../features/catalogue/source-concept-explorer';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { useState } from 'react';
+import { PatternStory } from '../../page';
+import { ClassificationReaderContext } from '../../../features/pages/subject-classification-assessment-view';
+import type { ClassificationAssessmentTransport } from '../../../features/pages/subject-classification-assessment-controller';
+import type { ClassificationOwnState } from '../../../features/pages/subject-classification-assessment';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Release } from '@rezics/definitions';
 import type { Related, Subject } from '../../../subject/types';
 import type { Stmt } from '../../../features/pages/shared';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectConceptTags } from '../../../features/pages/subject-slots';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
@@ -15,7 +26,7 @@ const snak = (property: string, dataType: string, content: unknown) => ({
   value: { type: 'value', content },
 });
 
-function statement(index: number, weight?: string): Stmt {
+function statement(index: number, weight?: string, spoiler = index === 14 ? 2 : 0): Stmt {
   const duplicate = index === 6;
   const amount = weight ?? (index === 0 ? '2.6' : index === 5 ? '1.8' : undefined);
   return {
@@ -30,7 +41,7 @@ function statement(index: number, weight?: string): Stmt {
             snak('rezics:sourceTagWeightMetric', 'string', 'vndbTagsRating'),
           ]
         : []),
-      ...(index === 14 ? [snak('rezics:spoilerLevel', 'quantity', { amount: '+2', unit: '1' })] : []),
+      ...(spoiler ? [snak('rezics:spoilerLevel', 'quantity', { amount: '+' + spoiler, unit: '1' })] : []),
     ],
     references: amount
       ? [
@@ -92,7 +103,7 @@ function work(assertions: Stmt[]): Subject {
     type: 'schema:Book',
     release: 'storybook-release',
     revision: 1,
-    context: 'global',
+    context: PAGE_GLOBAL_CONTEXT,
     labels: { en: 'The Summer We Remember' },
     statements: { 'schema:genre': assertions },
   } as unknown as Subject;
@@ -122,7 +133,8 @@ type Story = StoryObj<typeof meta>;
 export const BoundedReading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('link', { name: 'Parallel worlds' })).toHaveLength(2);
+    await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000205$/ })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000206$/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_next() }));
     const later = await canvas.findByRole('link', { name: 'Lost letters' });
     await expect(later).toHaveAttribute('href', expect.stringContaining(conceptId(13)));
@@ -148,3 +160,319 @@ export const WeightScaleBounds: Story = {
   args: { subject: work([statement(0, '+0.01'), statement(1, '+3'), statement(2, '+3.000000000000000001')]) },
 };
 export const SourceAttribution: Story = { args: { subject: work([statement(0)]) } };
+
+function exampleTransport(pendingChange: boolean): ClassificationAssessmentTransport {
+  const ballots = new Map<string, ClassificationOwnState>();
+  const saved = statement(1).id;
+  ballots.set(saved, {
+    associationId: saved,
+    revision: '1',
+    assessment: 'oppose',
+    falsePositive: true,
+    hasBallot: true,
+    pending: pendingChange,
+  });
+  let interrupted: string | undefined;
+  return {
+    async read({ identity, expectedReader }) {
+      const { associationId } = identity;
+      if (associationId === saved) await new Promise((resolve) => setTimeout(resolve, 400));
+      const ballot = ballots.get(associationId);
+      return {
+        identity,
+        reader: expectedReader,
+        own:
+          associationId === statement(3).id
+            ? { kind: 'denied' }
+            : ballot?.hasBallot
+              ? { kind: ballot.pending ? 'pending' : 'acknowledged', value: ballot }
+              : {
+                  kind: 'absent',
+                  value: {
+                    associationId,
+                    revision: ballot?.revision ?? null,
+                    assessment: null,
+                    falsePositive: false,
+                    hasBallot: false,
+                    pending: false,
+                  },
+                },
+        aggregate: {
+          kind: 'ready',
+          value:
+            associationId === statement(0).id
+              ? {
+                  associationId,
+                  state: 'published',
+                  supportFraction: 0.6,
+                  supportCount: 6,
+                  opposeCount: 4,
+                  falsePositiveCount: 2,
+                  asOf: '2026-11-03T23:00:00.000Z',
+                  generation: '8',
+                  pending: 'unknown',
+                }
+              : { associationId, state: 'suppressed', pending: 'unknown' },
+        },
+        cost: { nativeCalls: 0, valuesProcessed: 2, bytesRetained: 0 },
+      };
+    },
+    async write(command) {
+      const { associationId } = command.identity;
+      if (associationId === (pendingChange ? saved : statement(2).id)) {
+        if (!interrupted) {
+          interrupted = command.idempotencyKey;
+          return { kind: 'uncertain', command };
+        }
+        if (command.idempotencyKey !== interrupted) return { kind: 'conflict', command };
+        interrupted = undefined;
+      }
+      const revision = String(Number(ballots.get(associationId)?.revision ?? 0) + 1);
+      const value = command.operands;
+      ballots.set(associationId, {
+        associationId,
+        revision,
+        hasBallot: value.kind === 'set',
+        pending: false,
+        assessment: value.kind === 'set' ? value.assessment : null,
+        falsePositive: value.kind === 'set' && value.falsePositive,
+      });
+      return {
+        kind: 'accepted',
+        command,
+        result: value.kind === 'set' ? { associationId, revision, delivery: 'enqueued' } : null,
+      };
+    },
+  };
+}
+
+const meanings = [
+  ['A character relives the same stretch of time, often remembering earlier attempts.', 'Plot devices'],
+  ['The story ends where it began. The characters may experience the events only once.', 'Narrative structure'],
+] as const;
+const exampleMeaning: ConceptMeaningReader = async (request) => {
+  const index = request.id === conceptId(0) ? 0 : request.id === conceptId(1) ? 1 : -1;
+  const meaning = meanings.at(index);
+  if (index < 0 || !meaning) return null;
+  if (index === 1) await new Promise((resolve) => setTimeout(resolve, 1600));
+  const scheme = conceptId(40 + index);
+  const restricted = conceptId(42);
+  function inScheme(target: string, level: string) {
+    return {
+      ...snak('skos:inScheme', 'wikibase-item', target),
+      rank: 'normal',
+      id: target,
+      qualifiers: [snak('rezics:spoilerLevel', 'quantity', { amount: level, unit: '1' })],
+      references: [],
+    };
+  }
+  return disclosedConceptMeaning(
+    {
+      subject: {
+        id: request.id,
+        type: 'skos:Concept',
+        context: PAGE_GLOBAL_CONTEXT,
+        descriptions: { en: meaning[0] },
+        statements: { 'skos:inScheme': [inScheme(restricted, '+2'), inScheme(scheme, '+0')] },
+      },
+      related: {
+        [scheme]: { type: 'skos:ConceptScheme', labels: { en: meaning[1] } },
+        [restricted]: { type: 'skos:ConceptScheme', labels: { en: 'Hidden endings' } },
+      },
+    } as unknown as SubjectRead,
+    request,
+  );
+};
+
+const homonyms = { ...related, [conceptId(1)]: { type: 'skos:Concept', labels: { en: 'Time loop' } } } as Related;
+function AssessmentReading({
+  args,
+  pendingChange = false,
+}: {
+  args: Parameters<typeof SubjectConceptTags>[0];
+  pendingChange?: boolean;
+}) {
+  const [transport] = useState(() => exampleTransport(pendingChange));
+  return (
+    <PatternStory visitor="Signed In">
+      <main className="mx-auto max-w-3xl p-4">
+        <ClassificationReaderContext.Provider
+          value={{
+            session: 'signed-in',
+            reader: 'sample-reader',
+            csrfToken: 'example',
+            transport,
+            inventory: true,
+            meaning: exampleMeaning,
+          }}
+        >
+          <SubjectConceptTags
+            {...args}
+            currentHref={args.currentHref?.replace(/^\/en\//, `/${getLocale()}/`)}
+            locale={getLocale()}
+            related={homonyms}
+            classification
+          />
+        </ClassificationReaderContext.Provider>
+      </main>
+    </PatternStory>
+  );
+}
+
+// The two Concepts have different definitions. Parallel worlds has one Concept and two statements.
+export const PublicTagChoices: Story = {
+  args: {
+    subject: work([
+      statement(0),
+      statement(1),
+      statement(3),
+      statement(4),
+      statement(5, '1.8', 1),
+      statement(6),
+      { ...statement(2, '2.7'), references: [] },
+      statement(99),
+      statement(14, '2.9'),
+    ]),
+    related: homonyms,
+    spoilerThreshold: 1,
+    classification: true,
+  },
+  render: (args) => (
+    <PatternStory>
+      <main className="mx-auto max-w-3xl space-y-4 p-4">
+        <h1 className="text-2xl font-semibold">{args.subject.labels.en}</h1>
+        <ClassificationReaderContext.Provider
+          value={{ session: 'signed-out', reader: null, csrfToken: null, meaning: exampleMeaning }}
+        >
+          <SubjectConceptTags {...args} locale={getLocale()} />
+        </ClassificationReaderContext.Provider>
+      </main>
+    </PatternStory>
+  ),
+};
+
+export const InspectNamesake: Story = {
+  ...PublicTagChoices,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = await canvas.findByRole('link', { name: /^Parallel worlds.*000205$/ });
+    await expect(first).toHaveAccessibleDescription(
+      [m.subject_work_tag_spoiler_level({ level: 1 }), m.subject_source_tag_weight_value({ value: '1.8' })].join(' '),
+    );
+    const other = canvas.getByRole('link', { name: /^Parallel worlds.*000206$/ });
+    await expect(other).not.toHaveAccessibleDescription();
+    await expect(other).toHaveAttribute('href', expect.stringContaining(statement(6).id));
+    const inspect = canvas.getByRole('link', {
+      name: (name) => name.startsWith(m.subject_classification_statement()) && name.endsWith('000206'),
+    });
+    await expect(inspect).toHaveAttribute('href', expect.stringContaining('statement=' + statement(6).id));
+    const opener = canvas.getByRole('button', { name: /Time loop.*000101$/ });
+    await userEvent.click(opener);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(await dialog.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(dialog.queryByText('Hidden endings')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+  },
+};
+
+export const AssessTags: Story = {
+  render: (args) => <AssessmentReading args={args} />,
+};
+
+export const InterruptedPendingChange: Story = {
+  render: (args) => <AssessmentReading args={args} pendingChange />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getAllByRole('button', { name: /Time loop/ })[1]!);
+    await expect(await canvas.findByText(m.subject_classification_assessment_pending())).toBeVisible();
+    await userEvent.click(canvas.getByRole('radio', { name: m.subject_classification_assessment_support() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_uncertain())).toBeVisible();
+    await expect(canvas.getByText(m.own_classifications_snapshot_pending())).toBeVisible();
+    await expect(canvas.queryByText(m.subject_classification_assessment_pending())).toBeNull();
+  },
+};
+
+export const ChangeFlaggedVote: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[1]!);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }));
+    const saved = canvasElement.querySelector('[data-assessment="saved"]');
+    const draft = canvasElement.querySelector('[data-assessment="draft"]');
+    await expect(saved).toHaveTextContent(m.subject_classification_assessment_oppose());
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_support());
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_own_lie());
+    await userEvent.click(canvas.getByRole('checkbox'));
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_no_flag());
+    await expect(saved).toHaveTextContent(m.subject_classification_assessment_own_lie());
+  },
+};
+
+export const CheckMeaningWhileEditing: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[0]!);
+    const oppose = await canvas.findByRole('radio', { name: m.subject_classification_assessment_oppose() });
+    await userEvent.click(oppose);
+    const opener = canvas.getByRole('button', { name: m.subject_classification_meaning() });
+    await userEvent.click(opener);
+    const dialog = within(await page.findByRole('dialog'));
+    await expect(await dialog.findByText(meanings[0][0])).toBeVisible();
+    await expect(dialog.getByText(meanings[0][1])).toBeVisible();
+    await expect(dialog.queryByText('Hidden endings')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+    await expect(oppose).toBeChecked();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_discard() }));
+    await userEvent.click(choices[1]!);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_meaning() }));
+    const second = within(await page.findByRole('dialog'));
+    await expect(await second.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(second.queryByText(meanings[0][0])).toBeNull();
+  },
+};
+
+export const AssessFromLaterPage: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tag = await canvas.findByRole('link', { name: 'Lost letters' });
+    await expect(tag).toHaveAttribute('href', expect.stringContaining(statement(13).id));
+    await expect(canvas.queryByText(labels[14]!)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getByRole('button', { name: /Lost letters/ }));
+    const oppose = await canvas.findByRole('radio', { name: m.subject_classification_assessment_oppose() });
+    await expect(oppose).not.toBeChecked();
+    await userEvent.click(oppose);
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_submit() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_saved())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
+      m.subject_classification_assessment_oppose(),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[1]!);
+    await expect(await canvas.findByRole('checkbox')).toBeChecked();
+    await userEvent.click(choices[0]!);
+    await expect(await canvas.findByRole('checkbox')).not.toBeChecked();
+    await expect(canvas.queryByRole('radio', { checked: true })).toBeNull();
+  },
+  args: {
+    currentHref:
+      '/en/subjects/' +
+      subjectId +
+      '/the-summer-we-remember/details#work-tags?property=schema%3Agenre&statement=' +
+      statement(13).id +
+      '&spoiler=0',
+  },
+};

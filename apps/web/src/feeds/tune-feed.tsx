@@ -1,20 +1,30 @@
+import { TriangleAlert } from 'lucide-react';
 import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, removeFeedPreferences } from './model';
+import { AdvancedRules, readFields, ruleFields } from './advanced-rules';
+import { HomeReservations } from './home-reservations';
+import { ItemFeedback, type Feedback } from './item-feedback';
 import { ModelAssist } from './model-assist';
+import type { NewMix } from './navigation';
 import {
   defaults,
+  reservationPreview,
+  type HomeTopics,
   lessToday,
+  normalize,
   parseDirection,
-  rank,
+  rankPage,
+  readFormula,
   readRecipe,
   recipe,
   terms,
@@ -26,46 +36,67 @@ import {
   type Signals,
 } from './tuning';
 
-const fields = ({ more, less, keep, variety }: Signals) => ({
-  more: more.join(', '),
-  less: less.join(', '),
-  keep: keep.join(', '),
-  variety,
+const fields = (rule: Signals) => ({
+  ...ruleFields(rule),
+  more: rule.more.join(', '),
+  less: rule.less.join(', '),
+  keep: rule.keep.join(', '),
+  variety: rule.variety,
 });
 
+function Direction({ review, children }: { review: boolean; children: ReactNode }) {
+  return review ? <NativeDisclosure label={m.feeds_tune_open()}>{children}</NativeDisclosure> : children;
+}
+
 export function TuneFeed({
+  review,
   rule,
-  temporary,
+  trial,
   items,
+  previous,
   initialOrder,
+  manual,
+  elsewhere,
+  reservation,
+  editReservation,
   selected,
   interests,
+  hasLearning,
   clearLearning,
   home,
   busy,
   close,
   apply,
 }: {
+  review: boolean;
   rule: Tuning;
-  temporary: boolean;
+  trial: 'active' | 'saved' | undefined;
   items: Candidate[];
+  previous: number[] | undefined;
   initialOrder: string[] | undefined;
+  manual: boolean;
+  elsewhere: HomeTopics[];
+  reservation: string | undefined;
+  editReservation: (owner: string, phrase: string) => void;
   selected: Candidate | undefined;
   interests: (draft: Tuning) => Interests | undefined;
+  hasLearning: (draft: Tuning) => boolean;
   clearLearning: (draft: Tuning) => void;
-  home: { stream: 'home' | 'following'; select: (id: string) => void } | undefined;
+  home: { stream: 'home' | 'following'; select: (id: string, created?: NewMix) => void } | undefined;
   busy: boolean;
   close: () => void;
-  apply: (once: Tuning | undefined, order: string[], nextId?: string) => void;
+  apply: (once: Tuning | undefined, order: string[], nextId?: string, committed?: Tuning) => void;
 }) {
   const { settings, save, busy: writing } = useContext(SidebarContext);
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
   const [original] = useState(() => JSON.stringify(settings));
-  const [edit, setEdit] = useState(() => ({
-    ...fields(selected ? { ...rule, less: [...new Set([...rule.less, selected.label])] } : rule),
+  const [originalEdit] = useState(() => ({
+    ...fields(rule),
+    homeOnly: rule.homeOnly?.join(', ') ?? '',
     today: lessToday(rule).join(', '),
   }));
+  const [edit, setEdit] = useState(originalEdit);
   const [until, setUntil] = useState(rule.pause?.until ?? 0);
   const [intent, setIntent] = useState('');
   const [pendingIntent, setPendingIntent] = useState(false);
@@ -78,23 +109,65 @@ export function TuneFeed({
   const [model, setModel] = useState(() => (initialOrder ? { key: signature, order: initialOrder } : undefined));
   const [mixId] = useState(() => crypto.randomUUID());
   const nameInput = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const today = terms(edit.today);
   const duplicate = mode === 'new';
-  const draft: Tuning = {
-    id: duplicate ? mixId : id,
-    more: terms(edit.more),
-    less: terms(edit.less),
-    keep: terms(edit.keep),
-    ...(today.length && until > Date.now() ? { pause: { phrases: today, until } } : {}),
-    variety: edit.variety,
-    learning,
-  };
-  const valid = validSignals(draft) && validSignals({ ...draft, less: today });
+  const recommendations = home?.stream === 'home';
+  const originalOnly = useRef(edit.homeOnly);
+  const onlyInput = useRef<HTMLInputElement>(null);
+  const focusPhrase = useRef(reservation);
+  const occupied = duplicate && rule.homeOnly?.length ? [...elsewhere, { id, phrases: rule.homeOnly }] : elsewhere;
+  const reserved = occupied.flatMap(({ phrases }) => phrases);
+  const homeOnly = recommendations ? terms(edit.homeOnly) : [];
+  // Keep explicit default weights and other untouched fields through both Try and Save.
+  const onlyReservation =
+    recommendations &&
+    !duplicate &&
+    learning === rule.learning &&
+    until === (rule.pause?.until ?? 0) &&
+    (Object.keys(originalEdit) as (keyof typeof edit)[]).every(
+      (key) => key === 'homeOnly' || edit[key] === originalEdit[key],
+    );
+  const draft: Tuning = onlyReservation
+    ? { ...rule }
+    : {
+        id: duplicate ? mixId : id,
+        ...readFields(edit),
+        more: terms(edit.more),
+        less: terms(edit.less),
+        keep: terms(edit.keep),
+        ...(today.length && until > Date.now() ? { pause: { phrases: today, until } } : {}),
+        variety: edit.variety,
+        learning,
+      };
+  if (homeOnly.length) draft.homeOnly = homeOnly;
+  else delete draft.homeOnly;
+  const occupiedKeys = new Set([...reserved, ...(draft.exclude ?? [])].map(normalize));
+  const conflict =
+    homeOnly.some((word) => occupiedKeys.has(normalize(word))) ||
+    new Set(homeOnly.map(normalize)).size !== homeOnly.length;
+  const valid =
+    !conflict &&
+    !!readFormula(edit.score) &&
+    validSignals(draft) &&
+    validSignals({ ...draft, less: today, more: homeOnly });
   const stale = JSON.stringify(settings) !== original;
   const order = model?.key === signature ? model.order : [];
-  const preview = valid ? rank(items, (x) => x, draft, interests(draft), order) : [];
+  const page = valid
+    ? rankPage(items, (x) => x, draft, interests(draft), order, {
+        previous: !duplicate && JSON.stringify(draft.caps) === JSON.stringify(rule.caps) ? previous : undefined,
+        reserved,
+      })
+    : undefined;
+  const preview = page?.items ?? [];
+  const overlaps = page && recommendations && !stale ? reservationPreview(items, draft, occupied, settings, id) : [];
+  const current =
+    selected && !manual
+      ? rankPage(items, (x) => x, rule, interests(rule), initialOrder, { previous }).matches.get(selected.id)
+      : undefined;
   const unchanged =
     !order.length &&
+    preview.length === items.length &&
     (draft.more.length || draft.less.length || draft.pause) &&
     preview.every((item, index) => item.id === items[index]?.id);
   useEffect(() => {
@@ -106,8 +179,24 @@ export function TuneFeed({
     less: m.feeds_tune_less(),
     today: m.feeds_tune_today(),
     keep: m.feeds_tune_keep(),
+    exclude: m.feeds_tune_exclude(),
+    homeOnly: m.feeds_tune_only(),
   };
   const locked = busy || writing || stale;
+  useEffect(() => {
+    const input = onlyInput.current;
+    const word = focusPhrase.current;
+    if (locked || !word || !input) return;
+    focusPhrase.current = undefined;
+    input.focus();
+    const phrases = rule.homeOnly ?? [];
+    const index = phrases.indexOf(word);
+    if (index >= 0) {
+      const offset = phrases.slice(0, index).reduce((length, phrase) => length + phrase.length + 2, 0);
+      input.setSelectionRange(offset, offset + word.length);
+    }
+    input.scrollIntoView({ block: 'center' });
+  }, [locked, rule]);
   const full = feedLimitReached(settings);
   const disabled = locked || pendingIntent || !valid || ((duplicate || !!existing) && !name) || (duplicate && full);
   function change(patch: Partial<typeof edit>) {
@@ -116,13 +205,49 @@ export function TuneFeed({
     setError('');
     setModel(undefined);
   }
-  function propose(signals: Signals | undefined) {
+  function phraseField(key: 'more' | 'less' | 'today' | 'keep' | 'exclude') {
+    return (
+      <label key={key} className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere">
+        <span>{labels[key]}</span>
+        <Input value={edit[key]} maxLength={800} onChange={(event) => change({ [key]: event.target.value })} />
+      </label>
+    );
+  }
+  function feedback(key: Feedback, word: string) {
+    const patch: Partial<typeof edit> = {};
+    for (const field of ['more', 'less', 'today', 'exclude', 'homeOnly'] as const) {
+      if (field === 'homeOnly' && key !== 'exclude' && key !== field) continue;
+      const existing = terms(edit[field]);
+      const remaining = existing.filter((phrase) => normalize(phrase) !== normalize(word));
+      if (field === key) patch[field] = [...remaining, word].join(', ');
+      else if (existing.length !== remaining.length) patch[field] = remaining.join(', ');
+    }
+    change(patch);
+  }
+  function propose(signals: Signals | undefined, replace = false) {
     if (!signals) {
       setError(m.feeds_tune_unrecognized());
       return;
     }
-    change(fields(signals));
+    // A short direction or a model suggestion only changes the requested fields.
+    // A pasted recipe is an explicit replacement. It still cannot change learning or a pause.
+    const offered = fields(signals);
+    change(
+      replace
+        ? offered
+        : {
+            ...(signals.more.length && { more: offered.more }),
+            ...(signals.less.length && { less: offered.less }),
+            ...(signals.keep.length && { keep: offered.keep }),
+            ...(signals.variety && { variety: true }),
+            ...(signals.exclude?.length && { exclude: offered.exclude }),
+            ...(signals.allOf?.length && { allOf: offered.allOf }),
+            ...(signals.anyOf?.length && { anyOf: offered.anyOf }),
+            ...(signals.caps?.length && { caps: offered.caps }),
+          },
+    );
     setPendingIntent(false);
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ block: 'nearest' }));
   }
   async function commit() {
     if (!save || locked) return;
@@ -141,7 +266,7 @@ export function TuneFeed({
         { ...settings, feedMixes: settings.feedMixes?.filter((mix) => mix.id !== id) ?? [] },
         id,
       );
-    } else if (existing && settings.feedMixes) {
+    } else if (existing && title !== existing.title && settings.feedMixes) {
       next.feedMixes = settings.feedMixes.map((mix) => (mix.id === id ? { ...mix, title: name } : mix));
     }
     if (!isSidebarSettings(next)) {
@@ -155,7 +280,7 @@ export function TuneFeed({
     if (mode === 'remove') {
       apply(undefined, []);
       home?.select(existing!.stream);
-    } else apply(undefined, order, duplicate ? mixId : undefined);
+    } else apply(undefined, order, duplicate ? mixId : undefined, draft);
   }
   return (
     <Dialog
@@ -166,10 +291,13 @@ export function TuneFeed({
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto scroll-pb-32 sm:max-w-xl">
         <DialogTitle>
-          {duplicate ? m.feeds_tune_new() : m.feeds_tune_open()}
+          {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
           {existing && !duplicate ? ' · ' + existing.title : ''}
+          {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
         </DialogTitle>
-        <DialogDescription>{m.feeds_tune_scope()}</DialogDescription>
+        <DialogDescription>
+          {m.feeds_tune_scope()} {home?.stream === 'home' && m.feeds_tune_home_scope()}
+        </DialogDescription>
         {mode === 'remove' && existing ? (
           <>
             <p className="text-sm wrap-anywhere">{m.feeds_delete_confirm({ name: existing.title })}</p>
@@ -197,97 +325,129 @@ export function TuneFeed({
                 </label>
               )}
               {selected && (
-                <p className="text-sm wrap-anywhere">
-                  {m.feeds_tune_less_like()} · <bdi>{selected.title}</bdi>
-                </p>
-              )}
-              <div className="grid gap-2">
-                <label className="grid gap-1 font-medium">
-                  {m.feeds_tune_intent()}
-                  <Textarea
-                    spellCheck={false}
-                    value={intent}
-                    maxLength={1000}
-                    rows={2}
-                    placeholder={m.feeds_tune_example()}
-                    onChange={(event) => {
-                      setIntent(event.target.value);
-                      setPendingIntent(!!event.target.value.trim());
-                      setError('');
-                      setModel(undefined);
-                    }}
-                  />
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => propose(parseDirection(intent))}
-                    disabled={!intent.trim()}
-                  >
-                    {m.feeds_tune_parse()}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      const example = m.feeds_tune_example();
-                      setIntent(example);
-                      propose(parseDirection(example));
-                    }}
-                  >
-                    {m.feeds_tune_demo()}
-                  </Button>
-                </div>
-                {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
-                <ModelAssist
-                  draftKey={JSON.stringify([edit, locked])}
-                  intent={intent}
-                  items={items}
-                  onApply={(suggestion) => {
-                    propose(suggestion);
-                    setModel({ key: signature, order: suggestion.order });
-                  }}
+                <ItemFeedback
+                  selected={selected}
+                  match={current}
+                  onChoose={feedback}
+                  model={initialOrder?.includes(selected.id) ?? false}
+                  manual={manual}
+                  home={recommendations}
+                  edit={edit}
                 />
-              </div>
-              <div className="grid gap-2">
-                {(['more', 'less', 'today', 'keep'] as const).map((key) => (
-                  <label
-                    key={key}
-                    className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere"
-                  >
-                    <span>{labels[key]}</span>
-                    <Input
-                      value={edit[key]}
-                      maxLength={800}
-                      onChange={(event) => change({ [key]: event.target.value })}
+              )}
+              <Direction review={review}>
+                <div className="grid gap-2">
+                  <label className="grid gap-1 font-medium">
+                    {m.feeds_tune_intent()}
+                    <Textarea
+                      spellCheck={false}
+                      value={intent}
+                      maxLength={1000}
+                      rows={2}
+                      placeholder={m.feeds_tune_example()}
+                      onChange={(event) => {
+                        setIntent(event.target.value);
+                        setPendingIntent(!!event.target.value.trim());
+                        setError('');
+                        setModel(undefined);
+                      }}
                     />
                   </label>
-                ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => propose(parseDirection(intent))}
+                      disabled={!intent.trim()}
+                    >
+                      {m.feeds_tune_parse()}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        const example = m.feeds_tune_example();
+                        setIntent(example);
+                        propose(parseDirection(example));
+                      }}
+                    >
+                      {m.feeds_tune_demo()}
+                    </Button>
+                  </div>
+                  {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
+                  <ModelAssist
+                    draftKey={JSON.stringify([edit, locked])}
+                    intent={intent}
+                    items={items}
+                    onApply={(suggestion) => {
+                      propose(suggestion);
+                      setModel({ key: signature, order: suggestion.order });
+                    }}
+                  />
+                </div>
+                <div className="grid gap-2">{(['more', 'less', 'today', 'keep'] as const).map(phraseField)}</div>
+              </Direction>
+              <div className="grid gap-2">
+                {phraseField('exclude')}
                 <p className="text-xs text-muted-foreground">{m.feeds_tune_phrases()}</p>
+                {recommendations && (
+                  <>
+                    <label className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere">
+                      <span>{labels.homeOnly}</span>
+                      <Input
+                        ref={onlyInput}
+                        value={edit.homeOnly}
+                        maxLength={800}
+                        aria-invalid={conflict}
+                        onChange={(event) => change({ homeOnly: event.target.value })}
+                      />
+                    </label>
+                    {trial === 'saved' && !duplicate && <p role="status">{m.feeds_tune_only_edit_saved()}</p>}
+                    <p className="text-xs text-muted-foreground">{m.feeds_tune_only_help()}</p>
+                    <HomeReservations
+                      review={review}
+                      current={draft.id}
+                      title={name}
+                      elsewhere={occupied}
+                      overlaps={overlaps}
+                      dirty={
+                        duplicate ||
+                        edit !== originalEdit ||
+                        title !== (existing?.title ?? '') ||
+                        learning !== rule.learning ||
+                        !!intent ||
+                        !!transfer
+                      }
+                      locked={locked}
+                      release={(phrase) => {
+                        change({ homeOnly: homeOnly.filter((word) => word !== phrase).join(', ') });
+                        onlyInput.current?.focus();
+                      }}
+                      edit={editReservation}
+                    />
+                  </>
+                )}
                 <label className="flex min-h-9 items-center gap-2">
                   <Checkbox checked={edit.variety} onCheckedChange={(checked) => change({ variety: !!checked })} />
                   {m.feeds_tune_variety()}
                 </label>
               </div>
-              <details>
-                <summary className="cursor-pointer py-1.5">{m.feeds_tune_options()}</summary>
+              <AdvancedRules edit={edit} change={change} />
+              <NativeDisclosure label={m.feeds_tune_options()}>
                 <div className="grid gap-2 py-2">
-                  <label className="grid gap-1">
-                    {m.feeds_tune_learning()}
-                    <NativeSelect
-                      className="w-full"
-                      value={learning}
-                      onChange={(event) => setLearning(event.target.value as Tuning['learning'])}
-                    >
-                      <NativeSelectOption value="off">{m.feeds_tune_off()}</NativeSelectOption>
-                      <NativeSelectOption value="private">{m.feeds_tune_private()}</NativeSelectOption>
-                      <NativeSelectOption value="shared">{m.feeds_tune_shared()}</NativeSelectOption>
-                    </NativeSelect>
-                  </label>
-                  {!!interests(draft)?.size && learning !== 'off' && (
+                  <ChoiceField<Tuning['learning']>
+                    label={m.feeds_tune_learning()}
+                    value={learning}
+                    onValueChange={setLearning}
+                    items={[
+                      { value: 'off', label: m.feeds_tune_off() },
+                      { value: 'private', label: m.feeds_tune_private() },
+                      { value: 'shared', label: m.feeds_tune_shared() },
+                    ]}
+                  />
+                  {learning !== 'off' && hasLearning(draft) && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -310,7 +470,7 @@ export function TuneFeed({
                     {m.feeds_tune_import()}
                     <Textarea
                       rows={2}
-                      maxLength={8192}
+                      maxLength={16_384}
                       value={transfer}
                       onChange={(event) => setTransfer(event.target.value)}
                     />
@@ -323,20 +483,31 @@ export function TuneFeed({
                     onClick={() => {
                       const imported = readRecipe(transfer);
                       if (imported) setIntent('');
-                      propose(imported);
+                      propose(imported, true);
                     }}
                   >
                     {m.editor_apply()}
                   </Button>
                 </div>
-              </details>
-              {preview.length > 0 && (
-                <div aria-live="polite" className="grid gap-1 border-t pt-3">
-                  <strong>{m.editor_preferences_preview()}</strong>
+              </NativeDisclosure>
+              {items.length > 0 && page && (
+                <div ref={previewRef} aria-live="polite" className="grid scroll-mb-16 gap-1 border-t pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <strong>{m.editor_preferences_preview()}</strong>
+                    <span className="text-xs text-muted-foreground">
+                      {m.feeds_tune_count({ visible: preview.length, total: items.length })}
+                    </span>
+                  </div>
+                  {!preview.length && <p className="text-sm">{m.feeds_tune_filtered()}</p>}
                   <ol className="list-inside list-decimal">
                     {preview.slice(0, 4).map((item) => (
                       <li className="truncate py-0.5" key={item.id}>
                         <bdi>{item.title}</bdi>
+                        {draft.weights && !order.length && (
+                          <span dir="ltr" className="ms-2 text-xs text-muted-foreground tabular-nums">
+                            {page.matches.get(item.id)?.score.toFixed(2)}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -352,7 +523,7 @@ export function TuneFeed({
                   variant="ghost"
                   disabled={locked}
                   onClick={() => {
-                    change({ ...fields(defaults(id)), today: '' });
+                    change({ ...fields(defaults(id)), today: '', homeOnly: '' });
                     setLearning('off');
                     setIntent('');
                     setPendingIntent(false);
@@ -366,7 +537,7 @@ export function TuneFeed({
                   {m.library_collection_delete()}
                 </Button>
               )}
-              {temporary && !duplicate && (
+              {trial === 'active' && !duplicate && (
                 <Button size="sm" variant="ghost" disabled={locked} onClick={() => apply(undefined, [])}>
                   {m.feeds_tune_undo()}
                 </Button>
@@ -378,6 +549,11 @@ export function TuneFeed({
                   className="ms-auto"
                   disabled={locked}
                   onClick={() => {
+                    originalOnly.current = edit.homeOnly;
+                    const retained = terms(edit.homeOnly).filter(
+                      (word) => !rule.homeOnly?.some((s) => normalize(s) === normalize(word)),
+                    );
+                    setEdit({ ...edit, homeOnly: retained.join(', ') });
                     setMode('new');
                     setTitle('');
                   }}
@@ -387,17 +563,34 @@ export function TuneFeed({
               )}
             </div>
             <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4">
-              {duplicate ? (
+              {overlaps.length > 0 && (
                 <Button
-                  variant="ghost"
+                  type="button"
+                  size="sm"
+                  variant="link"
+                  className="h-auto min-h-9 w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
                   onClick={() => {
-                    setMode('edit');
-                    setTitle(existing?.title ?? '');
+                    onlyInput.current?.focus();
+                    onlyInput.current?.scrollIntoView({ block: 'center' });
                   }}
                 >
-                  {m.action_cancel()}
+                  <TriangleAlert aria-hidden />
+                  {m.feeds_tune_only_hidden()}
                 </Button>
-              ) : (
+              )}
+              <Button
+                variant="ghost"
+                disabled={writing}
+                onClick={() => {
+                  if (!duplicate) return close();
+                  setEdit({ ...edit, homeOnly: originalOnly.current });
+                  setMode('edit');
+                  setTitle(existing?.title ?? '');
+                }}
+              >
+                {m.action_cancel()}
+              </Button>
+              {!duplicate && (
                 <Button
                   variant="outline"
                   disabled={locked || pendingIntent || !valid}
@@ -418,11 +611,13 @@ export function TuneFeed({
           <p className="text-sm text-destructive" role="alert">
             {stale
               ? m.sidebar_save_error()
-              : !valid
-                ? m.feeds_tune_limits()
-                : full && duplicate
-                  ? m.feeds_limit()
-                  : error}
+              : conflict
+                ? m.feeds_tune_only_conflict()
+                : !valid
+                  ? m.feeds_tune_limits()
+                  : full && duplicate
+                    ? m.feeds_limit()
+                    : error}
           </p>
         )}
       </DialogContent>

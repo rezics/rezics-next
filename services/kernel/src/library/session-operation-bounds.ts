@@ -325,10 +325,6 @@ export function sessionShelfWork(route: number, accountId: string, counters: boo
   return bounds().sessionShelfWork(route, accountId, counters);
 }
 
-export function sessionProfileMigrationWork(route: number, accountId: string): Bound {
-  return bounds().sessionProfileMigrationWork(route, accountId);
-}
-
 export function sessionReadTimeWork(): Bound {
   return bounds().sessionReadTimeWork();
 }

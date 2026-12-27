@@ -29,6 +29,7 @@ import {
   stagePath,
   stale,
   destination,
+  verifyImportReceipt,
   type ImportStage,
 } from './mod-files.ts';
 import type { LoaderAccess } from './mods.ts';
@@ -187,6 +188,9 @@ async function reconcile(access: LoaderAccess, directory: string, receipt: Impor
         name = entry.name;
         await inspectPair(await destination(access, name), entry, receipt.committed);
       }
+      name = '';
+      await access.verifyTarget?.();
+      await verifyImportReceipt(access, directory, receipt);
     }
     for (const entry of receipt.entries) {
       name = entry.name;

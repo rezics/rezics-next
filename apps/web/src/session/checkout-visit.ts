@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { CheckoutCurrentVisit } from '../checkout/reader-origin';
-import { browserObservation } from './observation';
+import { browserObservation } from '../reader/lifetime/index';
 
 /** Reuse the mounted observation, including equal-success and ABA retirement, without another session read. */
 export function checkoutCurrentVisit(client: QueryClient): CheckoutCurrentVisit {

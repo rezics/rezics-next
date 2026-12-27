@@ -86,7 +86,7 @@ test('a busy dispatch home keeps its own custody and the scheduled backlog prese
       one = await create(),
       two = await create();
     // Multiple positions need not imply multiple changes to the projected document.
-    const maintenance = await runCommand(pool, { partition: one }, async () => ({
+    const maintenance = await runCommand(pool, { maintenance: true, partition: one }, async () => ({
       value: null,
       events: searchIdentityWriterChanged(),
     }));

@@ -1,5 +1,7 @@
+import { ShareOpening } from './manuscript-opening-share';
 import { useSyncExternalStore } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { bodySearch, hostedBookHref } from '../books/reader/address';
 import { sameBookDocument, type BookDocument, type PublicationRecord } from './contract';
 import { hostedBookDocument, hostedChapterFor, sameHostedSource, sameHostedTarget } from './hosted-contract';
@@ -79,6 +81,7 @@ export function HostedReleaseReaderLink({
   selected,
   selectedOccurrenceId,
   receipt,
+  openingInWorkspace,
   point,
   locale = getLocale(),
 }: {
@@ -87,6 +90,8 @@ export function HostedReleaseReaderLink({
   selected?: BookDocument | undefined;
   selectedOccurrenceId?: string | undefined;
   receipt?: boolean;
+  /** The full Book keeps this command beside Book opening, including while the receipt is visible. */
+  openingInWorkspace?: boolean;
   point?: Point;
   locale?: Locale;
 }) {
@@ -100,30 +105,54 @@ export function HostedReleaseReaderLink({
         ))}
       </ol>
     ) : null;
+  const namesakes = receipt
+    ? identityPeers(
+        entries,
+        (entry) => entry.occurrenceId ?? '',
+        (entry) => [entry.title],
+      )
+    : undefined;
   const chapter = receipt
     ? null
     : point
       ? pointChapter(address, point)
       : manifestChapter(entries, selected, selectedOccurrenceId);
+  const readChapter = chapter ? <ReaderChapter chapter={chapter} address={address} locale={locale} /> : null;
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
+        {point ? readChapter : null}
+        {address.openingRevisionId && !openingInWorkspace ? (
+          <ShareOpening
+            catalogueId={address.catalogueId}
+            openingRevisionId={address.openingRevisionId}
+            hasRelease
+            current={() => binding.snapshot() === address}
+            locale={locale}
+          />
+        ) : null}
         <HostedBookReaderLink {...address} locale={locale} target="_blank">
           {m.studio_hosted_view_published_book({}, { locale })}
           <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
         </HostedBookReaderLink>
-        {chapter ? <ReaderChapter chapter={chapter} address={address} locale={locale} /> : null}
+        {point ? null : readChapter}
       </div>
       {receipt && entries.length > 0 ? (
         <ol className="max-w-prose list-decimal ps-5 wrap-anywhere">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <li key={entry.occurrenceId}>
-              <ReaderChapter chapter={entry} address={address} locale={locale} row />
+              <ReaderChapter
+                chapter={entry}
+                address={address}
+                locale={locale}
+                row
+                position={entry.occurrenceId && namesakes?.has(entry.occurrenceId) ? index + 1 : undefined}
+              />
             </li>
           ))}
         </ol>
       ) : null}
-      <PublicationIndexStatus locale={locale} />
+      {!address.openingRevisionId && <PublicationIndexStatus locale={locale} />}
     </div>
   );
 }
@@ -133,9 +162,11 @@ function ReaderChapter({
   address,
   locale,
   row,
+  position,
 }: {
   chapter: Chapter;
   row?: boolean;
+  position?: number | undefined;
   address: HostedReleaseReaderAddress;
   locale: Locale;
 }) {
@@ -160,6 +191,7 @@ function ReaderChapter({
       target="_blank"
       rel="noopener"
     >
+      {position && <span className="sr-only">{position.toLocaleString(locale)}. </span>}
       {m.rw_studio_read_chapter({ title: chapter.title }, { locale })}
       <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
     </a>

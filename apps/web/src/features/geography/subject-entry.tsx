@@ -59,7 +59,9 @@ function AdmittedSubjectGeographyEntry({
 
 /** Only a current viewer and an adopted placement for this exact visit can show the map link. */
 export function SubjectGeographyEntry(props: SubjectGeographyEntryProps) {
-  const reader = useGeoAdmission();
+  // A passive link in Subject tools must not restart the viewer observation behind the open review list.
+  // Its exact placement and the map destination each require their own native admission.
+  const reader = useGeoAdmission('geo_read', 'shared');
   if (reader.state !== 'ready') return null;
   return (
     <AdmittedSubjectGeographyEntry

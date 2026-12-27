@@ -1,6 +1,8 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { coverSrc } from '../../media/cover-src';
+import { searchSubjectChoices } from '../../subject/choice-search';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Progress } from '@rezics/ui/shadcn/progress';
 import { Check } from 'lucide-react';
@@ -13,7 +15,7 @@ import { viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { personalRead } from '../../kernel/query';
 import { m } from '../../paraglide/messages.js';
 import { cachedBrowserSession } from '../../session/browser-state';
-import { browserObservation, type BrowserReader } from '../../session/observation';
+import { browserObservation, type BrowserReader } from '../../reader/lifetime/index';
 import { PageHeading } from '../../shell/page-heading';
 import { checkInSubjectFromInput, checkInSubjectInputLimit } from './address';
 import { CheckInXpHistory, checkInXpHistoryKey, creditDay } from './history';
@@ -28,6 +30,13 @@ import {
 
 // Both version 1 daily tracks advance every 100 XP. Never derive a balance from the visible history.
 const levelSpan = { 1: 100 } as const;
+
+async function searchContributions(text: string, signal: AbortSignal) {
+  if (text.length > checkInSubjectInputLimit) return [];
+  const exact = checkInSubjectFromInput(text, location.origin);
+  if (!exact && /^(?:\/|[a-z][a-z\d+.-]*:\/\/)/i.test(text.trim())) return [];
+  return searchSubjectChoices(exact ?? text, signal);
+}
 
 type Viewer = { observation: BrowserReader; csrfToken: string | null; current: () => boolean };
 
@@ -47,14 +56,12 @@ function ScopePanel({
   const queryClient = useQueryClient();
   const heading = useId();
   const scopeHeading = useRef<HTMLHeadingElement>(null);
-  const claimInput = useRef<HTMLInputElement>(null);
+  const claimInput = useRef<HTMLDivElement>(null);
   const activityButton = useRef<HTMLButtonElement>(null);
   const keyboardHandoff = useRef(false);
-  const subjectInput = useId();
-  const subjectHint = useId();
   const mounted = useRef(false);
   const inFlight = useRef(false);
-  const [subjectAddress, setSubjectAddress] = useState('');
+  const [selection, setSelection] = useState<EntityPickerSubject[]>([]);
   const [pendingAction, setPendingAction] = useState<CheckInAction['kind'] | null>(null);
   const busy = pendingAction !== null;
   const [result, setResult] = useState<'ineligible' | 'denied' | 'unavailable' | null>(null);
@@ -96,16 +103,14 @@ function ScopePanel({
     return () => window.clearTimeout(timer);
   }, [day, refresh, busy, viewer]);
   const canSubmit = viewer.csrfToken !== null && !busy && !read.isFetching;
-  const subjectId = checkInSubjectFromInput(
-    subjectAddress,
-    typeof window === 'undefined' ? undefined : window.location.origin,
-  );
+  const subjectId = selection[0]?.id;
   useLayoutEffect(() => {
     if (busy || read.isFetching || !keyboardHandoff.current) return;
     keyboardHandoff.current = false;
     const anchor = scopeHeading.current;
     if (!anchor || anchor.ownerDocument.activeElement !== anchor || !viewer.current()) return;
-    if (data?.checkedIn && data.xp) (claimInput.current ?? activityButton.current)?.focus();
+    if (data?.checkedIn && data.xp)
+      (claimInput.current?.querySelector<HTMLInputElement>('input') ?? activityButton.current)?.focus();
   }, [busy, read.isFetching, data, viewer]);
 
   async function run(action: CheckInAction, keyboard: boolean) {
@@ -131,7 +136,7 @@ function ScopePanel({
         if (unconfirmed) setResult(outcome.kind);
       }
       if (action.kind === 'claim' && observed?.xp?.task.completed) {
-        setSubjectAddress('');
+        setSelection([]);
         // Only a previously expanded activity list can be read again.
         void queryClient.resetQueries({ queryKey: checkInXpHistoryKey(viewer, scope), exact: true });
       }
@@ -255,39 +260,27 @@ function ScopePanel({
                       void run({ kind: 'claim', subjectId }, !!event.currentTarget.querySelector(':focus-visible'));
                   }}
                 >
-                  <label className="block text-sm font-medium" htmlFor={subjectInput}>
-                    {m.checkin_subject()}
-                  </label>
-                  <p id={subjectHint} className="text-sm text-muted-foreground">
-                    {m.checkin_subject_hint()} {scope.kind === 'realm' && m.checkin_realm_subject_hint()}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Input
-                      ref={claimInput}
-                      id={subjectInput}
-                      aria-describedby={subjectHint}
-                      aria-invalid={!!subjectAddress.trim() && !subjectId}
-                      value={subjectAddress}
-                      onChange={(event) => {
+                  <div ref={claimInput} className="max-w-lg space-y-2">
+                    <p className="text-sm font-medium">{m.checkin_subject()}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {m.checkin_subject_hint()} {scope.kind === 'realm' && m.checkin_realm_subject_hint()}
+                    </p>
+                    <EntityPicker
+                      label={m.checkin_subject()}
+                      placeholder={m.checkin_subject()}
+                      src={coverSrc}
+                      search={searchContributions}
+                      value={selection}
+                      onValueChange={(selected) => {
                         setResult(null);
-                        setSubjectAddress(event.currentTarget.value);
+                        setSelection(selected);
                       }}
-                      maxLength={checkInSubjectInputLimit}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      className="min-w-0 flex-1 basis-44 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
                       disabled={busy}
                     />
-                    <Button type="submit" className="ui-control" disabled={!canSubmit || !subjectId}>
-                      {m.checkin_claim()}
-                    </Button>
                   </div>
-                  {subjectAddress.trim() && !subjectId && (
-                    <p role="status" className="text-sm text-destructive">
-                      {m.checkin_invalid_subject()}
-                    </p>
-                  )}
+                  <Button type="submit" className="ui-control" disabled={!canSubmit || !subjectId}>
+                    {m.checkin_claim()}
+                  </Button>
                 </form>
               ) : (
                 <p className="text-sm text-muted-foreground">{m.checkin_task_gate()}</p>
@@ -353,7 +346,7 @@ function CheckInScopes({
 }: RealmSelection & { viewer: Viewer }) {
   const heading = useId();
   const pickerHeading = useRef<HTMLHeadingElement>(null);
-  const picker = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLButtonElement>(null);
   const pageFocus = useRef(false);
   const selectId = useId();
   const [realmFirst] = useState(!!preselectedRealmId);
@@ -413,8 +406,7 @@ function CheckInScopes({
     if (!pageFocus.current || query.isPlaceholderData || query.isPending || query.isFetching) return;
     pageFocus.current = false;
     const target = pickerHeading.current;
-    if (target && target.ownerDocument.activeElement === target && page?.realms.length)
-      picker.current?.querySelector('select')?.focus();
+    if (target && target.ownerDocument.activeElement === target && page?.realms.length) picker.current?.focus();
   }, [cursor, page, query.isPlaceholderData, query.isPending, query.isFetching]);
   function selectRealm(realmId: string) {
     if (!viewer.current() || query.isPlaceholderData) return;
@@ -448,7 +440,6 @@ function CheckInScopes({
   const realmPanel = (
     <div className="min-w-0 space-y-4">
       <section
-        ref={picker}
         aria-labelledby={heading}
         aria-busy={query.isPlaceholderData || resolving || undefined}
         className="space-y-3"
@@ -492,22 +483,18 @@ function CheckInScopes({
             <label htmlFor={selectId} className="sr-only">
               {m.checkin_realm_label()}
             </label>
-            <NativeSelect
+            <ChoiceField
               disabled={query.isPlaceholderData}
+              ref={picker}
               id={selectId}
               value={currentRealm?.id ?? ''}
-              onChange={(event) => selectRealm(event.currentTarget.value)}
-              className="w-full min-w-0 max-w-full [&_select]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_select]:truncate"
-            >
-              <NativeSelectOption value="">
-                {resolving ? m.checkin_scope_loading() : m.checkin_realm_choose()}
-              </NativeSelectOption>
-              {realms.map((realm) => (
-                <NativeSelectOption key={realm.id} value={realm.id}>
-                  {realm.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onValueChange={selectRealm}
+              className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+              items={[
+                { value: '', label: resolving ? m.checkin_scope_loading() : m.checkin_realm_choose() },
+                ...realms.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+            />
           </div>
         ) : null}
         {(!page || (!page.realms.length && !resolving)) && (

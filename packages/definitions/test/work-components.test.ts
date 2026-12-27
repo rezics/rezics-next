@@ -87,3 +87,33 @@ test('component identity and citation survive the absence of every delivery fiel
       .violations.length,
   ).toBeGreaterThan(0);
 });
+
+test('chapter type belongs to one placement and a published reading selects at most one placement', () => {
+  const kind = value('rezics:chapterKind', id(5));
+  const chapter = {
+    ...value('rezics:chapter', id(2)),
+    qualifiers: [value('schema:position', '1600'), value('wdt:P642', id(3)), kind],
+    references: source,
+  };
+  const reading = {
+    ...value('rezics:hostedChapter', '/en/books/example/read'),
+    qualifiers: [value('rezics:chapterPlacement', id(7))],
+    references: source,
+  };
+  const result = checkSubjectInput(
+    named('schema:Book', {
+      'rezics:chapter': [chapter, { ...chapter, qualifiers: [value('schema:position', '16')] }],
+    }),
+    release,
+  );
+  expect(result.violations).toEqual([]);
+  expect(result.targets.find((target) => target.id === id(5))?.targets).toEqual(['skos:Concept']);
+  expect(checkStatementInput(reading, release).violations).toEqual([]);
+  for (const statement of [chapter, reading]) {
+    const qualifiers = [...statement.qualifiers, statement.qualifiers.at(-1)!];
+    expect(checkStatementInput({ ...statement, qualifiers }, release).violations).toContainEqual({
+      pointer: `/statement/qualifiers/${statement.qualifiers.length}/property/id`,
+      code: 'out_of_range',
+    });
+  }
+});

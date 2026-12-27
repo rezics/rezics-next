@@ -1,5 +1,5 @@
 WITH input AS (
-  SELECT :time::timestamptz AS time, :library_profile_pin::nullable(jsonb) AS pin
+  SELECT :time::timestamptz AS time, :library_profile_pin::jsonb AS pin
 )
 INSERT INTO library.copy
   (route, copy_id, account_id, subject_id, status, location, source, acquired_on, disposed_on, note, revision,
@@ -7,7 +7,7 @@ INSERT INTO library.copy
    media_condition, packaging_condition, platform_id, external_item_id, platform_account)
 SELECT :route, :copy_id, :account_id, :subject_id, :status, :location::nullable(text), :source::nullable(text),
        :acquired_on::nullable(date), :disposed_on::nullable(date), :note::nullable(text), 1, input.time, input.time,
-       :transaction_id, :kind::nullable(text), input.pin, input.pin, input.pin,
+       :transaction_id, :kind::text, input.pin, input.pin, input.pin,
        :media_condition::nullable(jsonb), :packaging_condition::nullable(jsonb),
        :platform_id::nullable(uuid), :external_item_id::nullable(text), :platform_account::nullable(text)
 FROM input

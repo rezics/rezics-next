@@ -48,8 +48,8 @@ export async function eraseBuyerPaymentProfile(
     pool,
     {
       partition: partitionOf(route),
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'internal-commerce-erasure',
         requestedBy: null,
       },
@@ -68,7 +68,9 @@ export async function eraseBuyerPaymentProfile(
 
       const changed = (value: 'more' | 'done') => ({
         value,
-        events: [{ type: 'com.rezics.commerce.payment_profile.updated.v1', subject: current.profileRevision, data: {} }],
+        events: [
+          { type: 'com.rezics.commerce.payment_profile.updated.v1', subject: current.profileRevision, data: {} },
+        ],
       });
       if ((await removeMethods.run(tx, key)).length === 100) return changed('more');
       if ((await removeSetups.run(tx, key)).length === 100) return changed('more');

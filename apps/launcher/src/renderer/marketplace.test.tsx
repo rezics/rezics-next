@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import type { ExtensionReview, WorkbenchState } from '@rezics/launcher-contract';
+import type { CatalogueSelection, ExtensionReview, WorkbenchState } from '@rezics/launcher-contract';
 import { act, type ComponentProps } from 'react';
 import { marketplaceExamples, type MarketplaceApi, type MarketplacePage } from '../shared/marketplace';
 import { withDesktop } from './desktop-test';
@@ -36,11 +36,18 @@ function fixture() {
     artifact: { ...source, size: 120 },
   };
   let current = remote;
+  let changed: (() => void) | undefined;
   const api = {
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
-    onExtensionsChanged: () => () => {},
+    onExtensionsChanged: (notify: () => void) => {
+      changed = notify;
+      return () => {
+        changed = undefined;
+      };
+    },
     chooseWorkbenchExtension: async () => null,
     previewGitHubExtension: mock(async (_url: string) => (current = remote)),
     previewMarketplaceExample: mock(async (id: string) => {
@@ -72,11 +79,16 @@ function fixture() {
           source: { ...source, catalogue: { publisher: 'North', ...proof } },
         }),
     ),
-    checkExtensionListing: mock(async () => ({
-      state: 'revoked' as const,
-      reason: 'Compromised key',
-      release: listed,
-    })),
+    checkExtensionListing: mock(async (_selection: CatalogueSelection) => {
+      const reason = 'Compromised key';
+      state.extensions = state.extensions.map((extension) => ({
+        ...extension,
+        revocation: { reason },
+        dependencyPlan: { blocked: true, dependencies: [], requiredBy: [], affected: [] },
+      }));
+      changed?.();
+      return { state: 'revoked' as const, reason, release: listed };
+    }),
     reportExtensionListing: mock(async () => ({ reportId: 'receipt' })),
     copyMarketplaceLink: mock(async (_value: string) => {}),
     installWorkbenchExtension: mock(async (_revision: string) => {
@@ -176,7 +188,7 @@ test('stale keywords discard GitHub results, paging is explicit and failures kee
     expect(button('Install extension')).toBeDefined();
   }));
 
-test('REZICS searches only on request, pins the signed selection, then warns about revocation without removing it', () =>
+test('REZICS searches only on request, pins the signed selection, then shows the block and preserves the preference', () =>
   withDesktop(async ({ root, input, network, click, button, text }) => {
     const { WorkbenchExtensions } = await import('./workbench-extensions');
     const { api, state } = fixture();
@@ -188,7 +200,7 @@ test('REZICS searches only on request, pins the signed selection, then warns abo
     expect(api.listExtensionVersions).not.toHaveBeenCalled();
     await click('Next page');
     expect(api.searchExtensionCatalogue).toHaveBeenLastCalledWith('Gui', 'more');
-    await click('REZICS releases for community.tools');
+    await click('REZICS releases for Guide');
     expect(api.previewListedExtension).not.toHaveBeenCalled();
     await click('Report release');
     expect(text()).toContain('Sign in to REZICS');
@@ -202,12 +214,16 @@ test('REZICS searches only on request, pins the signed selection, then warns abo
     expect(api.installWorkbenchExtension).not.toHaveBeenCalled();
     await click('Install extension');
     expect(api.checkExtensionListing).not.toHaveBeenCalled();
-    await click('Check REZICS status');
+    await click('Check installed v2.0.0 on REZICS');
     expect(api.checkExtensionListing).toHaveBeenCalledWith(selection);
     expect(text()).toContain('Compromised key');
+    expect(text()).toContain('2.0.0 blocked on this device');
+    expect(text()).toContain('Saved preference · Enabled');
+    expect(button('REZICS releases for Community tools')).toBeDefined();
     expect(state.extensions[0]?.enabled).toBe(true);
     await network(false);
-    expect(button('Check REZICS status')?.disabled).toBe(true);
+    expect(button('Check installed v2.0.0 on REZICS')?.disabled).toBe(true);
+    expect(button('Look for a replacement on GitHub')?.disabled).toBe(true);
     expect(button('Disable')?.disabled).toBe(false);
     expect(button('Open .rezext file')?.disabled).toBe(false);
   }));

@@ -14,7 +14,7 @@
     "@rezics/conversion": "workspace:*",
     "@rezics/client": "workspace:*",
     "@rezics/definitions": "workspace:*",
-    "typebox": "1.4.10"
+    "typebox": "1.4.12"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

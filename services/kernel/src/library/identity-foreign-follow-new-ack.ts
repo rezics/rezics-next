@@ -6,7 +6,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityChange, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityChange,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { lockCountOwner } from './adapters/follow-count-source.ts';
@@ -186,7 +190,7 @@ export async function acknowledgeForeignFollowNewTarget(
     () =>
       run<IdentityNativeReceipt | 'applied' | 'refresh' | 'waiting'>(
         pool,
-        { partition: account.partition, deadline },
+        { maintenance: true, partition: account.partition, deadline },
         async (tx, { transactionId }) => {
           const owner = await lockCountOwner(tx, accountId);
           const [prior] = (await tx.query<NativeRow & { account_id: string }>(ackReceipt.sql, ackKey)).rows;
@@ -236,7 +240,7 @@ export async function acknowledgeForeignFollowNewTarget(
     targetCopy.position.toString(),
   ];
   const saved = await turn(frame, sourceCopy, () =>
-    run(pool, { partition: source.partition, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: source.partition, deadline }, async (tx, { transactionId }) => {
       const written =
         result === 'refresh'
           ? await tx.query(refresh.sql, copyKey)

@@ -5,10 +5,8 @@ import { Compile } from 'typebox/compile';
 import type { Pool } from 'pg';
 import { AuthenticationError, type Access } from '../check.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import { customMethod } from '../../http/custom-method.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../../http/request.ts';
-import type { definitionRoutes } from '../../semantic/http/definitions.ts';
 import { PLATFORM_RESOURCE } from '../bootstrap-governance.ts';
 import { createExposureCommands, requiresExplicitExposureGrant } from './catalogue.ts';
 import { openApiRoutes } from './openapi-route.ts';
@@ -32,14 +30,7 @@ function failures() {
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden'),
     422: problemSchema('idempotency_conflict'),
-    429: problemSchema('rate_limited'),
-    503: problemSchema(
-      'overloaded',
-      'deadline_exceeded',
-      'partition_unavailable',
-      'transaction_retry_exhausted',
-      'rate_limit_unavailable',
-    ),
+    503: problemSchema('overloaded', 'deadline_exceeded', 'partition_unavailable', 'transaction_retry_exhausted'),
   }));
 }
 function strict<S extends TSchema>(schema: S) {
@@ -69,7 +60,7 @@ const detail = (operation: 'open' | 'close') => ({
 });
 
 export function exposureRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; clock: () => Date; access: () => Access; cursorKeys: KeyRing },
 ) {
   let resolved: ReturnType<typeof createExposureCommands> | undefined;
@@ -82,8 +73,8 @@ export function exposureRoutes(
     detail: detail(operation),
   });
   const audit = staffAuditRoutes(app, dependencies);
-  const discovered = admittedGroupsRoutes(audit as unknown as ReturnType<typeof definitionRoutes>, dependencies);
-  const managed = exposureManagementRoutes(discovered as unknown as ReturnType<typeof definitionRoutes>, dependencies);
+  const discovered = admittedGroupsRoutes(app, dependencies);
+  const managed = exposureManagementRoutes(app, dependencies);
   const routed = managed
     .post(
       customMethod('/v1/platform/exposure/:group', 'close'),
@@ -122,9 +113,6 @@ export function exposureRoutes(
         return { exposure: outcome.value };
       },
     );
-  // The exposure chain is a later state of the same instance. The helper's parameter is the
-  // composition root type, so the cast keeps that helper callable and the intersection keeps
-  // both the exposure commands and the document route on the returned contract.
-  const documented = openApiRoutes(routed as unknown as ReturnType<typeof definitionRoutes>, dependencies);
+  const documented = openApiRoutes(app, dependencies);
   return documented as typeof documented & typeof routed & typeof discovered & typeof audit;
 }

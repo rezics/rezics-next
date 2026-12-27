@@ -5,7 +5,7 @@ import { statementBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf } from '../route/route.ts';
 import { identityJobPartition } from '../semantic/identity-adapters/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   resolveCommittedIdentityScopeReceipt,
   type IdentityScopeCommittedEvidence,

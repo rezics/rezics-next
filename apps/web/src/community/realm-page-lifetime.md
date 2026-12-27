@@ -43,6 +43,14 @@ not advance it. A private page admission is retired after any observed generatio
 anonymous loader may adopt the first successful session refresh when it began from an unknown session; subsequent
 observed replacements retire that visit. The named Realm route can then load its existing session page for a signed-in reader.
 
+On a public Home, a failed personal read leaves membership unknown. Keep the public discussion links and
+show Check membership beside the group identity. Withhold guest sign-in and member actions while the
+signed-in reader has only a public result. If a prior personal page retired the public visit, request a
+fresh public page once. The reader can then retry the personal read. On keyboard retry, return focus to
+the same reader's membership region if they stayed on the same visit and kept focus there. A failure of
+the public Home itself uses the route's Try again action. The [routed recovery stories](../stories/realms/membership/realm-home-recovery.stories.tsx)
+contrast both failures and follow a member through a failed refresh.
+
 Each board and publication continuation takes its own ticket before calling its existing server action. A ticket binds
 the page visit, current QueryClient observation, shelf generation, cursor window and actual reader origin. The result is
 checked before it changes busy/failure state, merges items, advances the cursor or restarts a list. A replacement
@@ -127,6 +135,12 @@ A shelf heading alone can identify its shelf. A row fragment or opaque `cursor` 
 opens Works and `?node=works&cursor=next#realm-work-<uuid>` targets a row in that window.
 An obsolete board coordinate alone leaves the reader on Home, whether or not the Realm has a catalogue.
 
+When [comparing readings](realm-catalogue-navigation.md#reading-an-entry-with-its-community),
+`compare` can hold one plain Works return in the same locale for a different Realm ID and the same
+Subject. It cannot contain another comparison. Each shelf owns its native cursor. A different
+row drops the comparison. The destination reader must reauthorize the requested window. When the
+row is no longer there, offer the current window with focus at its heading.
+
 The selected return window replaces the shelf in one read without scanning earlier pages. Row links
 carry the cursor that supplied the row. Management can use a continuation as its return address only
 after the current shelf has supplied it. After a membership refresh or view change, management uses
@@ -195,7 +209,7 @@ or banner leaves no status message. Keep actionable retries for failed images. S
 their revision and licence or their availability at the rules link target. Other public destinations
 reserve no banner space.
 
-Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/reading.md#chapter-contents-and-publication-selection)
 for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
 current results. The Edition title also opens its overview, which is the reader's return destination even
 when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
@@ -274,7 +288,7 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
   offers an add action. A missing observation supplies no work count. Managers can inspect
   [discussion openings](../insights/participation/README.md) independently of discussion-report access.
-  The same manager can open the [private follower count](../../../../docs/private-follow-counts.md)
+  The same manager can open the [private follower count](../../../../docs/library/private-follow-counts.md)
   from Insights. Pass only the current Realm ID and target type. The link starts no read until opened.
   Library checks the exact target again. A missing count does not imply zero, and the count does not
   describe membership or readership.

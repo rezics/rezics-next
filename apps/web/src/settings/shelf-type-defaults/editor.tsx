@@ -169,8 +169,8 @@ function OwnerShelfTypeDefaults({
     ...supportedLayouts.map((layout) => ({ value: layout, label: layoutLabel(layout), disabled: atLimit })),
   ];
   return (
-    <section aria-labelledby="settings-type-layouts" className="space-y-3 border-t pt-5">
-      <h3 ref={heading} tabIndex={-1} id="settings-type-layouts" className="font-medium">
+    <section aria-labelledby="settings-type-layouts" className="space-y-3">
+      <h3 ref={heading} tabIndex={-1} id="settings-type-layouts" className="sr-only focus:not-sr-only">
         {m.settings_shelf_types_heading()}
       </h3>
       <p className="text-sm text-muted-foreground">{m.settings_shelf_types_help()}</p>

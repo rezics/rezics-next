@@ -28,7 +28,7 @@ test('served operands, exact own status and recovery form one fresh private rout
   const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
   const historyServer = await import('../src/moderation/reporter-history/server');

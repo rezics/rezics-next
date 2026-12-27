@@ -1,5 +1,7 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Power } from 'lucide-react';
 import { address, protocols, supportedSystems, type Connection } from './catalog';
 import { useConnectionForm } from './ConnectionForm';
@@ -40,17 +42,24 @@ export function RemoteTab({ initial }: { initial: Saved }) {
 
 export function RemoteView({ initial, start, system }: { initial: Saved; start: Start; system?: string }) {
   const [connection, setConnection] = useState<Connection>(initial);
-  const { fields, preview, read, protocol, available, platform, ready } = useConnectionForm(
-    'connect',
-    connection,
-    system,
-  );
   const reviews = useFileReviews(connection);
+  const reminderId = useId();
   const [session, setSession] = useState<Session>();
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
   const [disconnected, setDisconnected] = useState(false);
   const [busy, setBusy] = useState(false);
+  function clearFeedback() {
+    setDisconnected(false);
+    setReason('');
+    setNotice('');
+  }
+  const { fields, preview, read, protocol, available, platform, ready } = useConnectionForm(
+    'connect',
+    connection,
+    system,
+    clearFeedback,
+  );
   const { adapter, icon: Icon } = protocol;
   useEffect(() => () => session?.close(), [session]);
   if (!ready) return null;
@@ -100,21 +109,28 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
     );
   }
   const saved = protocol === protocols[initial.kind] && preview === address({ ...initial, username: undefined });
+  const needsReview = disconnected && reviews.pending.length > 0;
+  const guidance = available && (
+    <div>
+      <p>
+        {adapter.type === 'tab'
+          ? protocol === protocols.sftp
+            ? 'Browse remote files in this tab. Choose files to upload or download.'
+            : 'Use this tab as a terminal. Commands run on the server.'
+          : 'Only the protocol, host and port go to the desktop client.'}
+      </p>
+      <p>{protocol.notice(platform)}</p>
+    </div>
+  );
   return (
     <main className="remote-tab remote-setup">
       <form
         autoComplete="off"
-        onChange={() => {
-          setDisconnected(false);
-          setReason('');
-          setNotice('');
-        }}
+        onChange={clearFeedback}
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy || !available) return;
-          setDisconnected(false);
-          setReason('');
-          setNotice('');
+          clearFeedback();
           try {
             const target = read(new FormData(event.currentTarget));
             const result = start(target, platform, setReason, event.nativeEvent);
@@ -146,29 +162,29 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
         </div>
         {available ? (
           <>
-            <fieldset disabled={busy}>{fields}</fieldset>
-            <div>
-              <p>
-                {adapter.type === 'tab'
-                  ? protocol === protocols.sftp
-                    ? 'Browse remote files in this tab. Choose files to upload or download.'
-                    : 'Use this tab as a terminal. Commands run on the server.'
-                  : 'Only the protocol, host and port go to the desktop client.'}
-              </p>
-              <p>{protocol.notice(platform)}</p>
-            </div>
-            {disconnected && !!reviews.pending.length && (
-              <p role="status">
-                Check the outcome of a file operation. Reconnect to this server with the same username to check it.
-                Closing or reloading this tab clears the reminder.
-              </p>
+            {needsReview && (
+              <Alert role="status" id={reminderId} className="gap-2">
+                <AlertTitle className="font-semibold">{notice} A file operation needs review.</AlertTitle>
+                <AlertDescription className="grid gap-2 text-foreground">
+                  <span>To check the result, reconnect to the same server and port with the same username.</span>
+                  <span>Closing or reloading this tab clears the reminder.</span>
+                </AlertDescription>
+              </Alert>
             )}
+            <fieldset disabled={busy}>{fields}</fieldset>
+            {!needsReview && guidance}
             {reason && <div role="alert">{reason}</div>}
-            {notice && <div role="status">{notice}</div>}
-            <Button type="submit" className="ui-control" disabled={busy}>
+            {!needsReview && notice && <div role="status">{notice}</div>}
+            <Button
+              type="submit"
+              className="ui-control"
+              disabled={busy}
+              aria-describedby={needsReview ? reminderId : undefined}
+            >
               {adapter.type === 'handoff' ? adapter.action : disconnected ? 'Reconnect' : 'Connect'}
               <ArrowRight />
             </Button>
+            {needsReview && <NativeDisclosure label="SFTP setup">{guidance}</NativeDisclosure>}
           </>
         ) : (
           <p>

@@ -16,12 +16,6 @@ const pin: LibraryProfilePin = {
   acceptingType: 'ex:Game',
   profileId: 'fixture.game',
 };
-const legacy: LibraryProfilePin = {
-  provenance: 'legacy',
-  releaseDigest: 'sha256:' + 'b'.repeat(64),
-  acceptingType: null,
-  profileId: 'legacy-fixed-v1',
-};
 const privateFree = (value: unknown) => {
   for (const key of ['pin', 'profilePin', 'libraryProfilePin', 'acceptingType', 'releaseDigest'])
     expect(value).not.toHaveProperty(key);
@@ -39,16 +33,9 @@ async function sqlstate(c: PoolClient, fn: () => Promise<unknown>) {
   expect(caught).toMatchObject({ code: '23514' });
 }
 test('pinned entries store data state IDs and private provenance without leaking pins through existing entry views', async () => {
-  expect(decodeLibraryProfilePin(null)).toBeNull();
+  expect(() => decodeLibraryProfilePin(null)).toThrow();
   expect(decodeLibraryProfilePin(pin)).toEqual(pin);
-  expect(decodeLibraryProfilePin(legacy)).toEqual(legacy);
-  for (const value of [
-    {},
-    [],
-    { ...pin, acceptingType: null },
-    { ...pin, extra: true },
-    { ...legacy, profileId: 'wrong' },
-  ])
+  for (const value of [{}, [], { ...pin, acceptingType: null }, { ...pin, extra: true }])
     expect(() => decodeLibraryProfilePin(value)).toThrow();
   const c = await pool.connect();
   try {
@@ -98,45 +85,29 @@ test('pinned entries store data state IDs and private provenance without leaking
     expect(page).toEqual([updated]);
     page.forEach(privateFree);
     expect(await store.readEntryFact(c, route, id(3), id(2))).toBeNull();
-    const old = await store.insertEntry(
-      c,
-      route,
-      { accountId: id(1), subjectId: id(4), requestedSubjectId: null, state: 'planned' },
-      { transactionId: id(83), time: at },
-    );
-    expect((await store.readEntryFact(c, route, id(1), id(4)))?.pin).toBeNull();
-    await c.query(
-      `UPDATE library.entry SET library_profile_pin=$1::jsonb WHERE route=$2 AND account_id=$3 AND subject_id=$4`,
-      [JSON.stringify(legacy), route, id(1), id(4)],
-    );
-    const ordinary = await store.updateEntryState(c, route, id(1), id(4), 1, 'completed', {
-      transactionId: id(84),
-      time: later,
-    });
-    expect((await store.readEntryFact(c, route, id(1), id(4)))?.pin).toEqual(legacy);
-    expect(ordinary?.createdAt).toBe(old.createdAt);
     await c.query(
       `UPDATE library.entry SET state='UNKNOWN_HISTORICAL_RAW' WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
-      [route, id(1), id(4)],
+      [route, id(1), id(2)],
     );
-    expect((await store.readEntry(c, route, id(1), id(4)))?.state).toBe('UNKNOWN_HISTORICAL_RAW');
-    const insertRaw = (state: string, p: string | null) =>
+    expect(await store.readEntryFact(c, route, id(1), id(2))).toMatchObject({
+      entry: { state: 'UNKNOWN_HISTORICAL_RAW' },
+      pin: nextPin,
+    });
+    const insertRaw = (state: string, p: string) =>
       c.query(
         `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,library_profile_pin) VALUES($1,$2,$3,$4,1,$5,$5,$6,$7::jsonb)`,
         [route, id(1), id(30), state, at, id(85), p],
       );
-    await sqlstate(c, () => insertRaw('playing', null));
     await sqlstate(c, () => insertRaw('', JSON.stringify(pin)));
     await c.query(
-      `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,kind,revision,created_at,updated_at,transaction_id,library_profile_pin) VALUES($1,$2,$3,$4,'licensed','record',1,$5,$5,$6,$7::jsonb)`,
+      `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,kind,revision,created_at,updated_at,transaction_id,library_profile_pin,kind_profile_pin,status_profile_pin) VALUES($1,$2,$3,$4,'licensed','record',1,$5,$5,$6,$7::jsonb,$7,$7)`,
       [route, id(40), id(1), id(2), at, id(86), JSON.stringify(pin)],
     );
-    const session = (p: string | null, amount: string, count = 0, mode = 'scalar_amount') =>
+    const session = (p: string, amount: string, count = 0, mode = 'scalar_amount') =>
       c.query(
         `INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,amount,completed_unit_count,state,revision,started_at,transaction_id,library_profile_pin) VALUES($1,$2,$3,$4,$5,'percent',$6::numeric,$7,'active',1,$8,$9,$10::jsonb)`,
         [route, id(50), id(1), id(2), mode, amount, count, at, id(87), p],
       );
-    await sqlstate(c, () => session(null, '100.000001'));
     await sqlstate(c, () => session(JSON.stringify(pin), '-1'));
     await sqlstate(c, () => session(JSON.stringify(pin), '0', 20001, 'completed_units'));
     await session(JSON.stringify(pin), '150.000001');

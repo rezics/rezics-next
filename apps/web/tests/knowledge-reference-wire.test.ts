@@ -220,20 +220,46 @@ test('public exact citation compares immutable source digest while showing only 
   const read = await inspectKnowledgeReference(native.client, { target, locale: 'en', notebookId: null });
   expect(read.state).toBe('ready');
   if (read.state !== 'ready') throw new Error('Expected an exact published projection');
-  const { citationSource, inspectPastedReference } = await import('../src/knowledge/reference-paste');
-  const { knowledgeExactHref } = await import('../src/knowledge/public-read');
+  const { citationSource, inspectPastedReference, replacementLink } = await import('../src/knowledge/reference-paste');
+  const { knowledgeExactHref, knowledgeLiveHref } = await import('../src/knowledge/public-read');
   const publicationId = projected.document.publicationId;
   const link = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId });
   expect(citationSource(link)).toBe(link);
+  const origin = 'https://site.test';
+  const live = knowledgeLiveHref('en', documentId);
+  const privateLink = '/en/knowledge/notebooks/' + notebookId + '/documents/' + documentId;
+  expect(replacementLink(link, origin)).toEqual({ target, notebookId: null, publicationId });
+  expect(replacementLink(origin + privateLink, origin)).toMatchObject({
+    target: { kind: 'document', documentId },
+    notebookId,
+  });
+  expect(replacementLink(live, origin)).toMatchObject({ target: { kind: 'document', documentId }, notebookId: null });
+  expect(replacementLink('https://elsewhere.test' + privateLink, origin)).toBeNull();
+  expect(replacementLink(live + '?revisionId=' + revisionId, origin)).toBeNull();
+  for (const invalid of [link, privateLink, 'https://elsewhere.test' + live]) {
+    expect(
+      await inspectPastedReference(
+        invalid,
+        origin,
+        'en',
+        async () => {
+          throw new Error('A live link cannot silently replace a pinned or private citation');
+        },
+        'document',
+      ),
+    ).toEqual({ state: 'invalid' });
+  }
   expect(citationSource(link + '&notebookId=' + notebookId)).toBeUndefined();
   expect(citationSource(knowledgeExactHref('en', documentId, revisionId))).toBeUndefined();
-  const check = (href: string) => inspectPastedReference(href, 'https://site.test', 'en',
-    (input) => inspectKnowledgeReference(native.client, input));
+  const check = (href: string) =>
+    inspectPastedReference(href, 'https://site.test', 'en', (input) => inspectKnowledgeReference(native.client, input));
   expect(await check(link)).toEqual({ state: 'ready', target, title: projected.document.title });
   const blockId = passage.attrs!.id as string;
   const cited = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId, blockId });
   expect(await check(cited)).toEqual({
-    state: 'ready', target: { ...target, blockId }, title: projected.document.title,
+    state: 'ready',
+    target: { ...target, blockId },
+    title: projected.document.title,
     excerpt: 'Disclosed theorem assumptions.',
   });
   expect(await check(cited.replace(publicationId, otherRevision))).toEqual({ state: 'unavailable' });
@@ -310,4 +336,101 @@ test('a conversation link admits one exact released message without a private or
   response.revisionId = crypto.randomUUID();
   expect((await check(link)).state).toBe('unavailable');
   expect(calls).toHaveLength(3);
+});
+
+test('a translator citation checks the original Global assertion and never follows a lookalike', async () => {
+  const { factCitation, parseFactCitation } = await import('../src/knowledge/fact-citation');
+  const { citationSource } = await import('../src/knowledge/reference-paste');
+  const { PAGE_GLOBAL_CONTEXT: context } = await import('@rezics/composition');
+  const property = 'schema:translator';
+  const release = 'sha256:' + 'a'.repeat(64);
+  const revision = 3;
+  const target = { kind: 'fact', subjectId: documentId, property, statementId: revisionId, revision, release } as const;
+  const handoff = factCitation(target);
+  expect(parseFactCitation(citationSource(handoff, documentId))).toEqual(target);
+  expect(citationSource(handoff, notebookId)).toBeUndefined();
+  expect(citationSource(handoff + '/Mara', documentId)).toBeUndefined();
+
+  const credit = {
+    id: revisionId,
+    rank: 'normal',
+    rezics: { revision, release },
+    property: { id: property, data_type: 'wikibase-item' },
+    value: { type: 'value', content: accountId },
+    qualifiers: [],
+    references: [
+      {
+        parts: [
+          {
+            property: { id: 'schema:url', data_type: 'url' },
+            value: { type: 'value', content: 'https://publisher.example/credits' },
+          },
+        ],
+      },
+    ],
+  };
+  const edition = {
+    id: documentId,
+    context,
+    labels: { en: 'English hardback' },
+    type: 'bf:Instance',
+    revision: 87,
+    release,
+    statements: { [property]: [credit] },
+    sourceRecords: [],
+  };
+  const related = {
+    [accountId]: { labels: { en: 'Mara Chen' } },
+    [property]: { labels: { en: 'Translator' } },
+    [notebookId]: { labels: { en: 'An unrelated contributor' } },
+  };
+  const proposal = {
+    kind: 'candidate',
+    candidate: credit.id,
+    property,
+    context,
+    reading: { decision: null, selected: false, rank: null },
+  };
+  let detail: unknown = proposal;
+  const { client, calls } = clientFor((request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/v1/subjects/' + documentId) return Response.json({ subject: edition, related, account: null });
+    if (path === '/v1/subjects/' + documentId + '/revisions/3' && detail)
+      return Response.json({ subject: documentId, revision: { revision, release, kind: 'propose' }, change: detail });
+    return new Response(null, { status: 404 });
+  });
+  const inspect = () =>
+    inspectKnowledgeReference(client, { target, locale: 'en', notebookId: null }, { accountId, authorization });
+  const current = await inspect();
+  expect(current).toMatchObject({
+    state: 'fact',
+    target,
+    field: 'Translator',
+    title: 'English hardback',
+    fact: { statement: credit.id, snak: { value: credit.value } },
+    related: { [accountId]: related[accountId] },
+  });
+  expect(JSON.stringify(current)).toContain('https://publisher.example/credits');
+  expect(JSON.stringify(current)).not.toContain('An unrelated contributor');
+
+  // Reusing a statement ID with different provenance is ambiguous. Do not look up another proposal.
+  edition.statements[property] = [{ ...credit, rezics: { revision, release: 'sha256:' + 'b'.repeat(64) } }];
+  expect(await inspect()).toEqual({ state: 'unavailable' });
+  expect(calls).toHaveLength(2);
+  edition.statements[property] = [{ ...credit, id: otherRevision }];
+  expect(await inspect()).toEqual({ state: 'changed', target });
+  // A still-selected statement can be outside the bounded Subject preview.
+  detail = { ...proposal, reading: { decision: null, selected: true, rank: 'normal' } };
+  expect(await inspect()).toEqual({ state: 'unavailable' });
+  detail = { kind: 'record' };
+  expect(await inspect()).toEqual({ state: 'unavailable' });
+  detail = null;
+  expect(await inspect()).toEqual({ state: 'unavailable' });
+  edition.statements[property] = [credit];
+  expect(await inspect()).toEqual(current);
+  for (const call of calls) {
+    expect(call.headers.has('authorization')).toBe(false);
+    expect(call.cache).toBe('no-store');
+    expect(call.redirect).toBe('manual');
+  }
 });

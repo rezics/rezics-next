@@ -1,9 +1,12 @@
+import { RevisionReference } from './version-reference';
+import { RealmName, type RealmChoice } from '../community/realm-picker';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ResourceDetails } from '../resource-details';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { previewBookAtlas } from '../books/reader/atlas';
+import { previewStudioExtension } from './draft-preview';
 import { threadLocation } from '../threads/thread-href';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { m } from '../paraglide/messages.js';
@@ -26,6 +29,7 @@ function useDecisionFocus() {
 /** Optional labels supplied for this exact review. IDs remain the command operands. */
 export type ArticlePublicationPresentation = Readonly<{
   destinationLabel?: string;
+  selectedRealm?: RealmChoice;
   licenceLabel?: string;
   subjectLabels?: Readonly<Record<string, string>>;
   mediaLabels?: Readonly<Record<string, string>>;
@@ -37,7 +41,7 @@ export function ArticlePublicationBody({ review, isCurrent }: { review: Publicat
   if (!snapshot || review.target.kind !== 'article') return null;
   return (
     <PostReadingBody
-      renderExtension={previewBookAtlas}
+      renderExtension={previewStudioExtension}
       document={snapshot.body}
       readerIdentity={review}
       isReaderCurrent={isCurrent}
@@ -59,7 +63,16 @@ function ArticleDestination({
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="studio-help">{m.studio_account_review_destination({}, options)}</p>
         <p className="font-medium">
-          <bdi>{presentation?.destinationLabel ?? m.studio_article_unnamed_destination({}, options)}</bdi>
+          {presentation?.destinationLabel ? (
+            <bdi>{presentation.destinationLabel}</bdi>
+          ) : presentation?.selectedRealm ? (
+            <RealmName choice={presentation.selectedRealm} />
+          ) : (
+            <>
+              {m.studio_article_unnamed_destination({}, options)}{' '}
+              <ResourceIdentifier value={snapshot.boardId} label={m.studio_account_review_destination({}, options)} />
+            </>
+          )}
         </p>
       </div>
       <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -87,9 +100,7 @@ function ArticleOperands({
   ] as const;
   return (
     <ResourceDetails label={m.studio_article_references({}, options)}>
-      {snapshot.mediaIds.length ? (
-        <p className="studio-help">{m.studio_article_references_help({}, options)}</p>
-      ) : null}
+      {snapshot.mediaIds.length ? <p className="studio-help">{m.studio_article_references_help({}, options)}</p> : null}
       {groups.map(([heading, ids, labels]) =>
         ids.length ? (
           <section key={heading} className="my-3 min-w-0">
@@ -102,7 +113,7 @@ function ArticleOperands({
                       <bdi>{labels[id]}</bdi>
                     </p>
                   ) : null}
-                  <code>{id}</code>
+                  <ResourceIdentifier full value={id} label={heading} />
                 </li>
               ))}
             </ul>
@@ -175,8 +186,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
         <ArticleDestination snapshot={snapshot} presentation={labels} />
         <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
           <dl>
-            <dt>{m.studio_article_destination_id({}, options)}</dt>
-            <dd>{snapshot.boardId}</dd>
+            <IdentifierDetail label={m.studio_article_destination_id({}, options)} value={snapshot.boardId} />
             {labels?.licenceLabel !== undefined ? (
               <>
                 <dt>{m.studio_article_licence_value({}, options)}</dt>
@@ -252,20 +262,17 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
 export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
   const options = { locale: getLocale() };
   const heading = useDecisionFocus();
+  const titleId = useId();
   const published = state.published!;
   const acknowledged = published.readbackSelection!;
   const current = state.selected?.source;
   const later =
     current && current.revision.exact.postId === acknowledged.revision.exact.postId && current !== acknowledged;
   return (
-    <section
-      className="studio-stack min-w-0 [overflow-wrap:anywhere]"
-      aria-label={m.studio_article_acknowledged({}, options)}
-    >
-      <h3 className="sr-only">{m.studio_article_acknowledged({}, options)}</h3>
-      <h4 ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
+    <article className="studio-stack min-w-0 [overflow-wrap:anywhere]" aria-labelledby={titleId}>
+      <h3 id={titleId} ref={heading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-2xl leading-tight font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
         {acknowledged.revision.title.trim() || m.own_drafts_no_title({}, options)}
-      </h4>
+      </h3>
       <p role="status">{m.studio_account_published({}, options)}</p>
       {acknowledged.visibility === 'published' && acknowledged.native?.threadId ? (
         <a
@@ -276,7 +283,9 @@ export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
         </a>
       ) : null}
       <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
-        <p>{m.studio_release_receipt({ revision: published.revision }, options)}</p>
+        <p>
+          <RevisionReference full message={m.studio_release_receipt} value={published.revision} locale={options.locale} />
+        </p>
         <p>{m.studio_article_acknowledged_help({}, options)}</p>
         <ExactVersionFacts exact={acknowledged.revision.exact} />
       </ResourceDetails>
@@ -298,6 +307,6 @@ export function ArticlePublicationOutcome({ state }: { state: StudioState }) {
           ) : null}
         </section>
       ) : null}
-    </section>
+    </article>
   );
 }

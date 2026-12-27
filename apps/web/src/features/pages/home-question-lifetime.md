@@ -21,6 +21,11 @@ The selector shows the label only; its grain, scale and revision stay in the clo
 ready selection's mixed feed returns `dependency_unavailable`, the question control explains that refusal (the generic
 Home feed message is suppressed) and Refresh or Clear recover it.
 
+Keep a failed question check or feed refusal beside the retained question. Its message describes
+both the selected field and **Refresh question**. The closed summary offers the same retry for the
+current question. Only the separate remove button clears it from that summary. A failed directory
+page has its own message and retry, independent of the selected question.
+
 The selected `ratingQuestionId` stays conjunctive with the current stream, kind and Space in each public or prepared
 private mixed-feed request. Selection or observed question revision replacement retires the displayed feed rows
 and cursor before the replacement read. Current directory and point requests use no-store responses and abortable

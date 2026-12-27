@@ -1,3 +1,4 @@
+import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 import { collection } from '../recorded/library-collection.json';
 import {
@@ -121,8 +122,6 @@ export function withholdSavedPost(postId: string) {
 
 export function prepareSavedLinks(locale?: string, archive = false) {
   const rows: Link[] = locale ? readingList(locale) : savedLinks();
-  positions.clear();
-  interruptNextRead = false;
   if (archive) {
     const start = Date.parse(rows[0]!.savedAt);
     const recent = Array.from({ length: 180 }, (_, index) => {
@@ -137,8 +136,74 @@ export function prepareSavedLinks(locale?: string, archive = false) {
     });
     rows.unshift(...recent);
   }
+  return installSavedLinks(rows, locale);
+}
+
+export function prepareSavedCollection(locale: string, note: string, visible: () => boolean) {
+  const source = { family: 'collection', id: collection.id, title: collection.title };
+  return installSavedLinks(
+    [
+      {
+        id: crypto.randomUUID(),
+        get target() {
+          return visible() ? source : null;
+        },
+        audience: 'private',
+        note,
+        savedAt: '2026-11-24T08:00:00.000Z',
+      },
+      {
+        id: crypto.randomUUID(),
+        target: { family: 'subject', id: subject.id, title: subject.labels.en },
+        audience: 'private',
+        note: null,
+        savedAt: '2026-11-23T10:00:00.000Z',
+      },
+    ],
+    locale,
+  );
+}
+
+type CollectionSave = {
+  owner: string;
+  visible: () => boolean;
+  writes: string[];
+  reads: number;
+};
+let collectionSave: CollectionSave | undefined;
+
+export function prepareCollectionSave(owner: string, visible: () => boolean, namesake: { id: string; title: string }) {
+  const state: CollectionSave = { owner, visible, writes: [], reads: 0 };
+  collectionSave = state;
+  const close = installSavedLinks([
+    {
+      id: crypto.randomUUID(),
+      target: { family: 'collection', id: namesake.id, title: namesake.title },
+      audience: 'private',
+      note: null,
+      savedAt: '2026-11-24T08:00:00.000Z',
+    },
+  ]);
+  return {
+    state,
+    moveNamesakeFirst() {
+      if (collectionSave !== state || !visit) throw new Error('Missing Favorites visit');
+      const index = visit.findIndex((row) => row.target?.id === namesake.id);
+      if (index < 0) throw new Error('Missing namesake');
+      visit.unshift(...visit.splice(index, 1));
+    },
+    close() {
+      if (collectionSave === state) collectionSave = undefined;
+      close();
+    },
+  };
+}
+
+function installSavedLinks(rows: Link[], locale = 'en') {
+  positions.clear();
+  interruptNextRead = false;
   visit = rows;
-  language = locale ?? 'en';
+  language = locale;
   return () => {
     if (visit === rows) {
       visit = undefined;
@@ -148,6 +213,28 @@ export function prepareSavedLinks(locale?: string, archive = false) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if (!collectionSave || new URL(request.url).searchParams.get('ids') !== collectionSave.owner) return;
+      return {
+        status: 200,
+        accounts: [
+          {
+            id: collectionSave.owner,
+            kind: 'actor',
+            handle: 'avery',
+            displayName: 'Avery Reader',
+            state: 'active',
+            automated: false,
+            operatorId: null,
+          },
+        ],
+        next: null,
+      };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',
@@ -168,16 +255,66 @@ export const routes: FakeRoute[] = [
     },
   },
   {
+    method: 'PUT',
+    path: '/v1/contentFavorites/target',
+    story: async ({ request }) => {
+      const save = collectionSave;
+      const rows = visit;
+      if (!save || !rows) return;
+      if (storyAccountId() !== save.owner || !request.headers.has('authorization')) return { status: 401 };
+      const { target } = (await request.json()) as { target: { family: string; id: string } };
+      if (!request.headers.has('idempotency-key') || target.family !== 'collection' || target.id !== collection.id)
+        return { status: 400 };
+      const { visible } = save;
+      if (!visible()) return { status: 404 };
+      const existing = rows.find((row) => row.target?.family === 'collection' && row.target.id === target.id);
+      const id = existing?.id ?? crypto.randomUUID();
+      save.writes.push(id);
+      if (!existing)
+        rows.unshift({
+          id,
+          get target() {
+            return visible() ? { family: 'collection', id: collection.id, title: collection.title } : null;
+          },
+          audience: 'private',
+          note: null,
+          savedAt: '2026-11-24T08:00:32.000Z',
+        });
+      return { status: 200, id };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/contentFavorites/states',
+    story: ({ request }) => {
+      if (!visit || !request.headers.has('authorization')) return;
+      const query = new URL(request.url).searchParams;
+      if (query.get('family') !== 'collection' || query.has('postIds')) return;
+      const saved = visit.find(({ target }) => target?.family === 'collection' && target.id === query.get('id'));
+      if (collectionSave) {
+        if (storyAccountId() !== collectionSave.owner) return { status: 401 };
+        if (query.get('id') === collection.id && !saved)
+          return { status: 200, available: collectionSave.visible(), favorite: null, posts: [] };
+      }
+      if (!saved) return;
+      return { status: 200, available: true, favorite: { id: saved.id, audience: saved.audience }, posts: [] };
+    },
+  },
+  {
     method: 'GET',
     path: '/v1/contentFavorites',
     story: ({ request }) => {
       if (!visit) return;
       if (!request.headers.has('authorization')) return { status: 401 };
       const query = new URL(request.url).searchParams;
+      if (collectionSave) {
+        if (storyAccountId() !== collectionSave.owner) return { status: 401 };
+        collectionSave.reads++;
+      }
       const entries = visit.map(({ id, target, savedAt, audience, note }) => ({
         id,
         audience,
-        target,
+        target: target ? { family: target.family, id: target.id } : null,
         resource: target,
         subjectId: target?.family === 'subject' ? target.id : null,
         addedAt: savedAt,

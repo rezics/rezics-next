@@ -59,10 +59,11 @@ export async function eraseAccountAuthoredPage(
     runCommand(
       deps.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: accountId },
         partition,
         deadline: Date.now() + 120_000,
         receipt: {
-          actorAccountId: accountId,
           kind: `content.account-erasure.authored.${phase}`,
           key,
           digest: createHash('sha256').update(`${key}:${phase}`).digest(),
@@ -233,10 +234,11 @@ export async function eraseAccountAuthoredItem(
     const result = await runCommand(
       deps.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: accountId },
         partition: partitionOf(itemRoute),
         deadline: Date.now() + 120_000,
         receipt: {
-          actorAccountId: accountId,
           kind: 'content.account-erasure.authored.late-item',
           key,
           digest: createHash('sha256').update(key).digest(),
@@ -285,10 +287,11 @@ export async function eraseAccountAuthoredItem(
   await runCommand(
     deps.pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(accountRoute),
       deadline: Date.now() + 120_000,
       receipt: {
-        actorAccountId: accountId,
         kind: 'content.account-erasure.authored.late-locator',
         key: createHash('sha256').update(`${accountId}:${itemKind}:${itemId}`).digest('hex'),
         digest: createHash('sha256').update(`${accountId}:${itemKind}:${itemId}:locator`).digest(),

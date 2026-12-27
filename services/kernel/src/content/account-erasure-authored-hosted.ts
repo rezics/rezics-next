@@ -5,19 +5,13 @@ import { routeOf } from '../route/route.ts';
 import { deadlineClient, within } from './access-port.ts';
 import { disposeHostedOrderedTitles } from './hosted-ordered-title-lifecycle.ts';
 import {
-  pageHostedLifecycleRevisions,
-  redactHostedLifecyclePlacements,
-  redactHostedLifecycleStream,
   redactHostedLifecycleLanguageFacts,
   redactHostedLifecycleLanguageSnapshots,
   type HostedLifecycleAnchor,
   type HostedLifecycleContext,
-  type HostedLifecyclePlacementCursor,
-  type HostedLifecycleRevisionCursor,
-  type HostedLifecycleStreamCursor,
   type HostedLifecycleLanguageFactCursor,
   type HostedLifecycleLanguageSnapshotCursor,
-} from './hosted-append-lifecycle.ts';
+} from './hosted-title-lifecycle.ts';
 
 export type HostedDispositionStep = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 
@@ -70,54 +64,6 @@ export async function disposeHostedTitles(
       run({ deadline: deadline(), idempotencyKey }),
     );
   };
-
-  let afterRevision: string | null = null;
-  for (;;) {
-    const cursor: HostedLifecycleRevisionCursor = { afterRevision };
-    const inventory: Awaited<ReturnType<typeof pageHostedLifecycleRevisions>> = await page(
-      'revisions',
-      cursor,
-      (context) => pageHostedLifecycleRevisions(pool, anchor, cursor, context),
-    );
-
-    for (const revision of inventory.value.items) {
-      const selfBase = revision.descriptor?.baseRevisionId === revision.revisionId;
-      if (revision.kind === 'structure' && (revision.descriptor === null || selfBase)) {
-        let afterOccurrence: string | null = null;
-        for (;;) {
-          const placementCursor: HostedLifecyclePlacementCursor = { revisionId: revision.revisionId, afterOccurrence };
-          const result: Awaited<ReturnType<typeof redactHostedLifecyclePlacements>> = await page(
-            'placements',
-            placementCursor,
-            (context) => redactHostedLifecyclePlacements(pool, anchor, placementCursor, context),
-          );
-          if (!result.value.next) break;
-          afterOccurrence = result.value.next.afterOccurrence;
-        }
-      }
-
-      if (revision.streamHighWater !== null && revision.streamHighWater !== '-1') {
-        let afterOffset = '-1';
-        for (;;) {
-          const streamCursor: HostedLifecycleStreamCursor = {
-            streamId: revision.revisionId,
-            highWater: revision.streamHighWater,
-            afterOffset,
-          };
-          const result: Awaited<ReturnType<typeof redactHostedLifecycleStream>> = await page(
-            'stream',
-            streamCursor,
-            (context) => redactHostedLifecycleStream(pool, anchor, streamCursor, context),
-          );
-          if (!result.value.next) break;
-          afterOffset = result.value.next.afterOffset;
-        }
-      }
-    }
-
-    if (!inventory.value.next) break;
-    afterRevision = inventory.value.next.afterRevision;
-  }
 
   let factCursor: HostedLifecycleLanguageFactCursor = {
     afterOccurrence: null,

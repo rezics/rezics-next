@@ -12,6 +12,9 @@ export const CoverSummarySchema = t.Union([
       variants: t.Array(
         t.Object({ format: t.Union([t.Literal('avif'), t.Literal('webp')]), width: t.Integer({ minimum: 1 }) }, object),
       ),
+      statement: t.Optional(t.String({ format: 'uuid' })),
+      aspectRatio: t.Optional(t.Number({ minimum: 1 / 64, maximum: 64 })),
+      zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
       focalPoint: t.Union([t.Object({ x: t.Number(), y: t.Number() }, object), t.Null()]),
       credit: t.Object(
         {
@@ -27,12 +30,14 @@ export const CoverSummarySchema = t.Union([
   ),
   t.Null(),
 ]);
+const localizedTerm = t.Object({ value: t.String(), language: t.String() }, object);
 export const SubjectSummarySchema = t.Object(
   {
     id: t.String({ format: 'uuid' }),
     type: t.String(),
     types: t.Array(t.String()),
-    label: t.Union([t.Object({ value: t.String(), language: t.String() }, object), t.Null()]),
+    label: t.Union([localizedTerm, t.Null()]),
+    description: t.Optional(localizedTerm),
     creativeWork: t.Boolean(),
     cover: CoverSummarySchema,
   },
@@ -48,6 +53,9 @@ export const RelatedSubjectSummarySchema = t.Object(
 export type CoverCredit = ContentCoverCredit;
 export type CoverSummary = {
   media: string;
+  statement?: string;
+  aspectRatio?: number;
+  zoom?: number;
   width: number;
   height: number;
   placeholder: { thumbhash: string; color: string };
@@ -60,6 +68,7 @@ export type SubjectSummary = {
   type: string;
   types: string[];
   label: { value: string; language: string } | null;
+  description?: { value: string; language: string };
   creativeWork: boolean;
   cover: CoverSummary | null;
 };
@@ -87,6 +96,7 @@ export type SubjectSummaryObservation = Readonly<{
 }>;
 
 export type PublicSummaryQuery = Readonly<{
+  coverAspectRatio?: number;
   ids: readonly string[];
   languages: readonly string[];
   deadline: number;

@@ -1,8 +1,9 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import type { CustomField } from '@puckeditor/core';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { createContext, useContext, useEffect, useId, useState } from 'react';
 import { coverSrc } from '../../../media/cover-src';
@@ -18,11 +19,13 @@ type FilterInput = Parameters<CustomField<string>['render']>[0];
 
 function ItemLabel({
   id,
+  peers,
   targets,
   locale,
   release,
 }: {
   id: string;
+  peers: readonly string[];
   targets: readonly string[];
   locale: string;
   release: string;
@@ -47,7 +50,8 @@ function ItemLabel({
   if (label === null)
     return (
       <>
-        <bdi dir="ltr">{id}</bdi> · {m.condition_entity_label_unavailable({}, options)}
+        {m.condition_entity_label_unavailable({}, options)}{' '}
+        <ResourceIdentifier value={id} peers={peers} locale={locale} />
         <Button className="ui-control-sm" type="button" variant="link" size="sm" onClick={() => setRetry(retry + 1)}>
           {m.zone_editor_retry({}, options)}
         </Button>
@@ -101,7 +105,13 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
         >
           <p id={`${fieldId}-${index}`} role="status">
             <strong>{choice.label}</strong> ·{' '}
-            <ItemLabel id={id} targets={choice.targets} locale={locale} release={release} />
+            <ItemLabel
+              id={id}
+              peers={items.map((item) => item.id)}
+              targets={choice.targets}
+              locale={locale}
+              release={release}
+            />
           </p>
           <div className="flex flex-wrap gap-1">
             <Button
@@ -134,22 +144,21 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
       {replace === undefined && (
         <>
           <label htmlFor={fieldId}>{m.condition_add_statement({}, options)}</label>
-          <NativeSelect
+          <ChoiceField
             id={fieldId}
-            className="w-full min-w-0 max-w-full"
             value={property}
             disabled={readOnly || !choices.length}
-            onChange={(event) => setDraft({ source, property: event.currentTarget.value })}
-          >
-            <NativeSelectOption value="">
-              {choices.length ? m.refinement_choose_property({}, options) : m.zone_editor_no_options({}, options)}
-            </NativeSelectOption>
-            {choices.map(({ value, label }) => (
-              <NativeSelectOption key={value} value={value}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={(property) => setDraft({ source, property })}
+            items={[
+              {
+                value: '',
+                label: choices.length
+                  ? m.refinement_choose_property({}, options)
+                  : m.zone_editor_no_options({}, options),
+              },
+              ...choices,
+            ]}
+          />
         </>
       )}
       {selected && (

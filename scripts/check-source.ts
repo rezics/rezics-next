@@ -42,16 +42,7 @@ export function workspaceFiles(workspace: string): string[] {
   if (listed.exitCode !== 0) throw new Error(`git ls-files failed in ${workspace}: ${listed.stderr.toString()}`);
   const files = listed.stdout.toString().split('\0').filter(Boolean);
   return [...new Set(files)].filter((file) => {
-    const parts = file.split('/');
-    if (
-      parts[0] === '.git' ||
-      parts.includes('.temp') ||
-      parts.includes('node_modules') ||
-      parts.some((part) =>
-        ['build', 'dist', 'out', 'coverage', '.next', '.turbo', 'playwright-report', 'test-results'].includes(part),
-      )
-    )
-      return false;
+    if (excludedTransferPath(file)) return false;
     try {
       return lstatSync(resolve(workspace, file)).isFile() || lstatSync(resolve(workspace, file)).isSymbolicLink();
     } catch {

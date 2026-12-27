@@ -60,6 +60,7 @@ async function closePending(deps: Pick<Dependencies, 'pool' | 'clock'>, key: Col
   const result = await runCommand(
     deps.pool,
     {
+      maintenance: true,
       partition: partitionOf(key.route),
       deadline: workStepDeadline(),
       clock: deps.clock,
@@ -141,6 +142,7 @@ export async function acknowledgeCollectionBulkOutcome(
   const result = await runCommand<OperationView | null>(
     deps.pool,
     {
+      maintenance: true,
       partition: partitionOf(route),
       deadline: workStepDeadline(),
       clock: deps.clock,
@@ -238,6 +240,7 @@ async function markReconciling(
   const result = await runCommand<boolean | null>(
     deps.pool,
     {
+      maintenance: true,
       partition: partitionOf(key.route),
       deadline: workStepDeadline(),
       clock: deps.clock,
@@ -423,6 +426,7 @@ export async function expireCollectionBulkPage(
   const result = await runCommand(
     deps.pool,
     {
+      maintenance: true,
       partition: partitionOf(route),
       clock: deps.clock,
       deadline: workStepDeadline(),

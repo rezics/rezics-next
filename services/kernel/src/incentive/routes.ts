@@ -2,7 +2,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { routeOf } from '../route/route.ts';

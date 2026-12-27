@@ -4,13 +4,7 @@ import type {
   AccountIdentityReversalSettlement,
   AccountIdentitySource,
 } from '../access/agent-verification-identity.ts';
-import type {
-  CommandAuthorization,
-  CommandBasis,
-  CommandResult,
-  CommandTransaction,
-  CurrentCommand,
-} from '../command/command.ts';
+import type { CommandOptions, CommandResult, CommandTransaction, CurrentCommand } from '../command/command.ts';
 import type { RatingReviewPort } from './contract/domain-ports.ts';
 import type {
   IdentityAdmissionInput,
@@ -53,13 +47,7 @@ export type NativeIdentityRead = Readonly<{
 }>;
 
 /** Narrow command executor used by binding, admission, reviewed Person and Rating participants. */
-export type NativeIdentityCommandOptions = Readonly<{
-  partition: number;
-  deadline?: number;
-  basis?: CommandBasis;
-  authorization?: CommandAuthorization;
-  clock?: () => Date;
-}>;
+export type NativeIdentityCommandOptions = Readonly<CommandOptions & { receipt?: never }>;
 
 export type NativeIdentityCommand = Readonly<{
   currentCommand(tx: CommandTransaction): CurrentCommand;

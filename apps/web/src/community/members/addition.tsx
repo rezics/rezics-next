@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
-import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
+import { MemberReviewTarget, ManagementReview } from './management-ui';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import type {
   MemberAdditionIntent,
@@ -14,29 +14,27 @@ import type {
 
 type Selected = Extract<MemberSelectionRead, { kind: 'ready' }>;
 type State =
-  | { kind: 'idle' | 'rejected' | 'complete' }
+  | { kind: 'idle' | 'rejected' }
   | { kind: 'review'; intent: MemberAdditionIntent }
-  | { kind: 'submitting' | 'uncertain' | 'pending' | 'checking'; intent: MemberAdditionIntent };
+  | { kind: 'submitting' | 'uncertain'; intent: MemberAdditionIntent };
 
 /** Selected-account addition uses the native membership command and requires explicit readback. */
 export function MemberAddition({
   realmLabel,
   selected,
-  disclosed,
   address,
   current,
-  sameSelection,
+  confirmAddition,
   addMember,
-  refreshSelected,
+  acceptAddition,
 }: {
   realmLabel: string;
   selected: Selected;
-  disclosed: boolean;
   address: MemberSelectionAddress;
   current: () => boolean;
-  sameSelection: () => boolean;
-  addMember?: RealmMembersSource['addMember'];
-  refreshSelected: (intent: MemberAdditionIntent) => Promise<MemberSelectionRead | null>;
+  confirmAddition: (intent: MemberAdditionIntent) => Promise<boolean>;
+  addMember: NonNullable<RealmMembersSource['addMember']>;
+  acceptAddition: (intent: MemberAdditionIntent) => void;
 }) {
   const id = useId();
   const [state, setState] = useState<State>({ kind: 'idle' });
@@ -49,14 +47,12 @@ export function MemberAddition({
   const trigger = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const focusResult = useRef(false);
 
   useLayoutEffect(() => {
-    if (state.kind === 'review') confirm.current?.focus();
-    else if (focusResult.current && ['uncertain', 'pending', 'rejected', 'complete'].includes(state.kind)) {
-      focusResult.current = false;
-      status.current?.focus();
-    }
+    if (state.kind === 'review') {
+      confirm.current?.focus();
+      confirm.current?.scrollIntoView?.({ block: 'nearest' });
+    } else if (document.activeElement === document.body) status.current?.focus();
   }, [state.kind]);
 
   useAuthoringDeparture(
@@ -81,7 +77,7 @@ export function MemberAddition({
   );
 
   function startReview() {
-    if (!current() || selected.membership !== 'none' || selected.advice.add !== 'available' || !addMember) return;
+    if (!current() || selected.membership !== 'none' || selected.advice.add !== 'available') return;
     const intent = Object.freeze({
       realmId: address.realmId,
       accountId: selected.identity.accountId,
@@ -95,60 +91,25 @@ export function MemberAddition({
   }
 
   async function submit(intent: MemberAdditionIntent) {
-    if (!current() || !addMember || working.current || intentNow.current !== intent) return;
+    if (!current() || working.current || intentNow.current !== intent) return;
     const operation = ++sequence.current;
     working.current = true;
     setState({ kind: 'submitting', intent });
+    const active = () => current() && sequence.current === operation && intentNow.current === intent;
+    if (state.kind === 'review' && (!(await confirmAddition(intent)) || !active())) return;
     let result: MemberAdditionResult;
     try {
       result = await addMember(intent);
     } catch {
       result = { kind: 'unknown' };
     }
-    if (!current() || sequence.current !== operation || intentNow.current !== intent) return;
+    if (!active()) return;
     working.current = false;
-    focusResult.current = true;
-    setState(
-      result.kind === 'accepted'
-        ? { kind: 'pending', intent }
-        : result.kind === 'unknown'
-          ? { kind: 'uncertain', intent }
-          : { kind: 'rejected' },
-    );
-  }
-
-  async function checkStatus(intent: MemberAdditionIntent) {
-    if (!current() || working.current || intentNow.current !== intent) return;
-    const operation = ++sequence.current;
-    working.current = true;
-    setState({ kind: 'checking', intent });
-    try {
-      const read = await refreshSelected(intent);
-      if (!sameSelection() || sequence.current !== operation || intentNow.current !== intent) return;
-      if (!current()) {
-        working.current = false;
-        if (read?.kind === 'ready' && read.membership === 'current') return;
-        focusResult.current = true;
-        setState({ kind: 'pending', intent });
-        return;
-      }
-      const complete =
-        read?.kind === 'ready' &&
-        read.realmId === intent.realmId &&
-        read.authority === intent.authority &&
-        read.identity.accountId === intent.accountId &&
-        read.membership === 'current' &&
-        typeof read.membershipInterval === 'string' &&
-        read.membershipInterval.length > 0;
-      working.current = false;
-      focusResult.current = true;
-      setState(complete ? { kind: 'complete' } : { kind: 'pending', intent });
-    } catch {
-      if (!sameSelection() || sequence.current !== operation || intentNow.current !== intent) return;
-      working.current = false;
-      focusResult.current = true;
-      setState({ kind: 'pending', intent });
+    if (result.kind === 'accepted') {
+      acceptAddition(intent);
+      return;
     }
+    setState(result.kind === 'unknown' ? { kind: 'uncertain', intent } : { kind: 'rejected' });
   }
 
   function cancelReview() {
@@ -160,23 +121,7 @@ export function MemberAddition({
     });
   }
 
-  const workPending = state.kind === 'pending' || state.kind === 'checking';
-  if (!disclosed)
-    return workPending ? (
-      <p ref={status} role="status" tabIndex={-1} className="font-medium">
-        {m.realm_members_add_pending()}
-      </p>
-    ) : null;
-  if (selected.membership === 'current') return null;
-  if (selected.membership !== 'none' && !workPending) return null;
-  if (selected.membership === 'none' && selected.advice.add === 'unavailable' && !workPending) return null;
-  if (selected.membership === 'none' && selected.advice.add === 'unknown' && !workPending)
-    return (
-      <p role="status" className="text-sm">
-        {m.realm_members_actions_unavailable()}
-      </p>
-    );
-  if (!addMember && !workPending) return null;
+  if (selected.membership !== 'none' || selected.advice.add !== 'available') return null;
 
   const intent = 'intent' in state ? state.intent : null;
   return (
@@ -197,14 +142,11 @@ export function MemberAddition({
               <Button
                 ref={confirm}
                 type="button"
-                className="ui-control text-start"
+                className="ui-control scroll-mt-20 scroll-mb-24 text-start"
                 disabled={!current()}
-                onClick={() => {
-                  focusResult.current = true;
-                  void submit(intent);
-                }}
+                onClick={() => void submit(intent)}
               >
-                {m.realm_members_add_member()}
+                {m.realm_members_add_confirm()}
               </Button>
               <Button
                 type="button"
@@ -217,7 +159,7 @@ export function MemberAddition({
               </Button>
             </>
           ) : null}
-          {state.kind === 'idle' || state.kind === 'rejected' ? (
+          {state.kind === 'idle' ? (
             <Button
               ref={trigger}
               type="button"
@@ -240,17 +182,6 @@ export function MemberAddition({
               {m.realm_members_retry_command()}
             </Button>
           ) : null}
-          {(state.kind === 'pending' || state.kind === 'checking') && intent ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              disabled={state.kind === 'checking' || !current()}
-              onClick={() => void checkStatus(intent)}
-            >
-              {m.realm_members_check_status()}
-            </Button>
-          ) : null}
         </>
       }
     >
@@ -259,38 +190,23 @@ export function MemberAddition({
       </h3>
       {state.kind === 'review' && intent ? (
         <>
-          <p>{m.realm_members_add_review({ account: selected.identity.label, realm: realmLabel })}</p>
-          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <ManagementField label={m.realm_bans_details_account()}>
-              <ManagementReference>{selected.identity.accountId}</ManagementReference>
-            </ManagementField>
-            <ManagementField label={m.realm_review_realm()}>
-              <bdi>{realmLabel}</bdi>
-              <br />
-              <ManagementReference>{intent.realmId}</ManagementReference>
-            </ManagementField>
-          </dl>
+          <p>{m.realm_members_add_review()}</p>
+          <MemberReviewTarget account={selected.identity} realmId={intent.realmId} realmLabel={realmLabel} />
         </>
       ) : null}
-      {state.kind === 'submitting' ? <p role="status">{m.realm_members_loading()}</p> : null}
+      {state.kind === 'submitting' ? (
+        <p ref={status} tabIndex={-1} role="status">
+          {m.realm_members_loading()}
+        </p>
+      ) : null}
       {state.kind === 'uncertain' && intent ? (
         <p ref={status} role="status" tabIndex={-1} className="font-medium">
           {m.realm_members_unknown_command()}
         </p>
       ) : null}
-      {(state.kind === 'pending' || state.kind === 'checking') && intent ? (
-        <p ref={status} role="status" tabIndex={-1} className="font-medium">
-          {state.kind === 'checking' ? m.realm_members_loading() : m.realm_members_add_pending()}
-        </p>
-      ) : null}
       {state.kind === 'rejected' ? (
         <p ref={status} role="alert" tabIndex={-1} className="font-medium">
           {m.realm_members_add_rejected()}
-        </p>
-      ) : null}
-      {state.kind === 'complete' ? (
-        <p ref={status} role="status" tabIndex={-1}>
-          {m.realm_members_add_complete()}
         </p>
       ) : null}
     </ManagementReview>

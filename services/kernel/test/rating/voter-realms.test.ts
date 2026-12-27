@@ -84,7 +84,7 @@ async function addRow(
   );
 }
 async function finish(voterId: string, realmId: string) {
-  await runCommand(database.pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(database.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     await finishVoterRealmRemoval(tx, { route, voterId, realmId });
     return {
       value: null,

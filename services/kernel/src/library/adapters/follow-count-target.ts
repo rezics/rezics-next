@@ -32,7 +32,7 @@ export async function applyFollowCount(
 ) {
   const partition = partitionOf(destination.route);
   return (
-    await runCommand(deps.pool, { partition, deadline: workStepDeadline() }, async (tx) => {
+    await runCommand(deps.pool, { maintenance: true, partition, deadline: workStepDeadline() }, async (tx) => {
       await lockFollowCountFollower(tx, partition, replacement.accountId);
       const fenced = await tx.query(
         'SELECT 1 FROM library.follow_count_terminal_follower WHERE partition_no=$1 AND account_id=$2',
@@ -169,7 +169,7 @@ export async function withdrawFollowCountDestination(
   if (!terminal) throw new Error('Follow count withdrawal requires terminal account authority');
   await runCommand(
     deps.pool,
-    { partition: partitionOf(destination.route), deadline: workStepDeadline() },
+    { maintenance: true, partition: partitionOf(destination.route), deadline: workStepDeadline() },
     async (tx) => {
       await lockFollowCountFollower(tx, partitionOf(destination.route), accountId);
       const fence = await tx.query(

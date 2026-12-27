@@ -1,3 +1,4 @@
+import { ContentNotFoundError } from './read-errors.ts';
 import { reviewTagIds } from '@rezics/composition';
 import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -15,6 +16,7 @@ import {
   type RealmSubjectReadContext,
 } from './realm-subject-disclosure-work.ts';
 import { parseStoredDocument, recentCanonicalDocument, serializeDocument } from '@rezics/document';
+import { realmRulesDocumentByteLimit } from '@rezics/document/realm-rules';
 import { isSpdxLicense } from './document.ts';
 import presentationRuleBodies from './community-presentation-rules.sql';
 import { readCommunityPresentations } from './community-presentation.ts';
@@ -58,7 +60,14 @@ import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
-import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource as AccessResource } from '../request/access.ts';
+import type {
+  Access,
+  AccessCheck,
+  AccessClient,
+  Actor,
+  ReadDecisions,
+  Resource as AccessResource,
+} from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
 import {
   contentPostBenefitForPost,
@@ -119,7 +128,6 @@ import matchThreadTextBatch from './match-thread-text-batch.sql';
 function reactionKinds(): ReadonlySet<string> {
   return memoizedValue(reactionKinds, () => new Set(REACTION_KINDS));
 }
-const subjectReactionKinds = REACTION_KINDS;
 /** The receipt revision for the command response currently being disclosed. */
 const replayedRevision = new AsyncLocalStorage<string>();
 export type RealmDisclosureScope = {
@@ -253,6 +261,7 @@ export type NativePostMetadata = Readonly<{
   threadId: string;
   revisionId: string;
   authorId: string;
+  publishedByDelegate?: true;
   createdAt: string;
   isReply: boolean;
   licence: string;
@@ -283,6 +292,7 @@ type Row = {
   board_id: string | null;
   parent_id: string | null;
   author_id: string | null;
+  published_by_delegate?: boolean;
   head_id: string | null;
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
@@ -291,8 +301,8 @@ type Row = {
   vote_citation: StoredReviewCitations;
   translations?: AvailablePayload['translations'] | null;
   translation_body?: Buffer | null;
-  review_tag_ids?: string[];
-  platform_review_tag_ids?: string[];
+  review_tag_ids?: string[] | null;
+  platform_review_tag_ids?: string[] | null;
   title: string | null;
   visibility: Visibility;
   security_revision: string;
@@ -345,12 +355,7 @@ export class InvalidThreadPostCursorError extends TypeError {
   }
 }
 
-export class ContentNotFoundError extends Error {
-  constructor() {
-    super('Content not found');
-    this.name = 'ContentNotFoundError';
-  }
-}
+export { ContentNotFoundError } from './read-errors.ts';
 
 function route(id: string): number {
   const value = routeOf(id);
@@ -406,6 +411,8 @@ export async function snapshot<T>(
 
 type BatchKey = { route: number; id: string; thread_id: string };
 type RealmBatchRow = {
+  title: string;
+  address: string | null;
   route: number;
   realm_id: string;
   state: string;
@@ -1732,6 +1739,7 @@ async function discloseSelectedThreads(
           id: thread.id,
           route: route(thread.id),
           authorId: thread.author_id!,
+          ...(thread.published_by_delegate ? { publishedByDelegate: true } : {}),
           kind: thread.thread_kind!,
           ...(thread.question ? { question: true } : {}),
           ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
@@ -2278,6 +2286,7 @@ async function disclose(
         threadId,
         revisionId: revision.id,
         authorId: post.author_id!,
+        ...(post.published_by_delegate ? { publishedByDelegate: true } : {}),
         createdAt: post.created_at.toISOString(),
         isReply: post.parent_id !== null,
         licence: revision.licence,
@@ -2366,6 +2375,7 @@ async function disclose(
       id: thread.id,
       route: route(thread.id),
       authorId: thread.author_id!,
+      ...(thread.published_by_delegate ? { publishedByDelegate: true } : {}),
       kind: thread.thread_kind!,
       ...(thread.question ? { question: true } : {}),
       ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
@@ -2606,6 +2616,7 @@ function itemView(
     threadId: post.thread_id!,
     route: route(post.id),
     authorId: post.author_id!,
+    ...(post.published_by_delegate ? { publishedByDelegate: true as const } : {}),
     parentId: post.parent_id,
     licence: revision.licence,
     subjectIds: revision.subject_ids,
@@ -2695,7 +2706,7 @@ export async function withViewerReactions<T extends { readonly id: string }>(
 
 export type ReactionCountFreshness = Readonly<{ epoch: number; position: string }>;
 type ReactionCountMap = Partial<Record<ViewerReactionKind, number>>;
-export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
+export type SubjectReactionKind = ViewerReactionKind;
 export type SubjectReactionCount = Readonly<{ kind: SubjectReactionKind; count: number }>;
 export type SubjectReactionCounts = readonly SubjectReactionCount[];
 type Counted<T> = T extends ErasedPlaceholder & { readonly revisionId?: never }
@@ -2834,7 +2845,7 @@ export async function readSubjectReactionCounts(
       ? await withConnection(dependencies.pool, read)
       : await withReadConnection(dependencies.pool, deadline, ({ client }) => read(client));
   for (const row of result.rows) {
-    if (typeof row.targetId !== 'string' || !subjectReactionKinds.includes(row.kind as SubjectReactionKind))
+    if (typeof row.targetId !== 'string' || typeof row.kind !== 'string' || !reactionKinds().has(row.kind))
       throw new TypeError('Invalid subject reaction count');
     if (!Number.isSafeInteger(row.count) || row.count < 0) throw new TypeError('Invalid subject reaction count');
     const counted = counts.get(row.targetId);
@@ -4434,21 +4445,28 @@ export async function readExactPublishedRulesForAuthoring(
   return (await readExactPublishedRulesInternal(dependencies, references, context, true)).authoring;
 }
 
-async function readExactPublishedRulesInternal(
+type IntroductionReference = Readonly<{ subjectId: string; postId: string; revisionId: string; realmId?: never }>;
+type PublicationReference =
+  | IntroductionReference
+  | Readonly<{ realmId: string; postId: string; revisionId: string; subjectId?: never }>;
+
+function publicationKey(ref: PublicationReference) {
+  return `${ref.realmId ?? ref.subjectId}/${ref.postId}/${ref.revisionId}`;
+}
+
+/** Rules and official introductions share exact Post, parent, revision and publication disclosure.
+ * An introduction belongs to a Subject on the selected revision, independent of the publishing place.
+ * Body bytes are read only for pins that survive both native observations. */
+async function prepareExactPublishedPosts(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
-  inputReferences: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  refs: readonly PublicationReference[],
   inputContext: ReadContext,
   includeAuthoring: boolean,
-): Promise<{
-  rules: ReadonlyMap<string, import('./community-presentation-rules.ts').PresentedRules>;
-  authoring: ReadonlyMap<string, ExactPublishedRulesAuthoringObservation>;
-}> {
-  if (inputReferences.length > 100) throw new RangeError('At most 100 rules references');
-  const references = inputReferences.map(({ postId, revisionId, realmId }) => ({ postId, revisionId, realmId }));
-  const refs = [...new Map(references.map((ref) => [`${ref.postId}/${ref.revisionId}/${ref.realmId}`, ref])).values()];
-  if (!refs.length) return { rules: new Map(), authoring: new Map() };
+  attempt?: CommandAttempt,
+) {
   const context: ReadContext = { ...inputContext };
-  const decisions = await prepareReadDecisions(dependencies.access, {
+  const base = { pool: dependencies.pool, deadline: context.deadline };
+  const prepared = await prepareReadDecisions(dependencies.access, {
     actor: context.actor,
     actions: new Set([
       'thread:read',
@@ -4457,11 +4475,15 @@ async function readExactPublishedRulesInternal(
       'realm:read',
       ...(includeAuthoring ? ['post:revise'] : []),
     ]),
-    context: { pool: dependencies.pool, deadline: context.deadline },
+    context: attempt ? commandAccessContext(base, attempt) : base,
+    ...(attempt && { time: attempt.time }),
   });
-  const ids = refs.flatMap((ref) => [ref.postId, ref.revisionId, ref.realmId]);
-  const round = () =>
-    batchSnapshot(dependencies, ids, context, async (client, anchors) => {
+  const decisions: ReadDecisions = attempt
+    ? { decide: (client, input) => prepared.decide(client, input, attempt.time) }
+    : prepared;
+  const ids = refs.flatMap((ref) => [ref.postId, ref.revisionId, ...(ref.realmId ? [ref.realmId] : [])]);
+  return (initial?: ReadonlyMap<string, string>, includeIntroductions = false, snapshotClient?: AccessClient) => {
+    const inspect = async (client: AccessClient, anchors: ReadonlyMap<number, Partition>) => {
       const posts = new Map<string, Row>();
       let pending = [...new Set(refs.map((ref) => ref.postId))];
       // Existing ordinary ancestry bound: selected post plus at most 32 parents.
@@ -4554,7 +4576,7 @@ async function readExactPublishedRulesInternal(
         }>
       >();
       for (const ref of refs) {
-        const key = `${ref.realmId}/${ref.postId}/${ref.revisionId}`;
+        const key = publicationKey(ref);
         const selected = posts.get(ref.postId);
         const revision = byRevision.get(ref.revisionId);
         const thread = selected && byThread.get(selected.thread_id!);
@@ -4590,7 +4612,9 @@ async function readExactPublishedRulesInternal(
           revision.thread_id === thread.id &&
           revision.board_id === thread.board_id &&
           route(ref.revisionId) === route(selected.id) &&
-          publicationRealm(thread) === ref.realmId &&
+          (ref.subjectId !== undefined
+            ? revision.subject_ids.includes(ref.subjectId)
+            : publicationRealm(thread) === ref.realmId) &&
           publication.permits(thread),
         );
         if (includeAuthoring) {
@@ -4679,51 +4703,154 @@ async function readExactPublishedRulesInternal(
           post = posts.get(post.parent_id);
         }
         if (!complete) continue;
-        const realm = realms.find((row) => row.realm_id === ref.realmId)!;
+        const realm = realms.find((row) => row.realm_id === publicationRealm(thread));
         passed.set(
-          `${ref.realmId}/${ref.postId}/${ref.revisionId}`,
+          key,
           JSON.stringify([
             signature(thread),
             ...chainRows.map(signature),
             signature(revision),
+            ...(ref.subjectId ? [revision.sha256?.toString('hex'), revision.media_ids] : []),
             realm,
             [...anchors.values(), ...extraPartitions].map((p) => [p.partitionNo, p.epoch]),
           ]),
         );
       }
+      const admitted = refs.filter((ref) => {
+        const key = publicationKey(ref);
+        return passed.has(key) && initial?.get(key) === passed.get(key);
+      });
+      const rules = admitted.filter((ref) => ref.realmId !== undefined);
+      const introductions = admitted.filter((ref): ref is IntroductionReference => ref.subjectId !== undefined);
       return {
         passed,
+        introductions,
         authoring,
-        clientBodies: await presentationRuleBodies.run(client, {
-          keys: JSON.stringify(
-            refs
-              .filter((ref) => passed.has(`${ref.realmId}/${ref.postId}/${ref.revisionId}`))
-              .map((ref) => ({ route: route(ref.revisionId), id: ref.revisionId })),
-          ),
-        }),
+        clientBodies: rules.length
+          ? await presentationRuleBodies.run(client, {
+              keys: JSON.stringify(rules.map((ref) => ({ route: route(ref.revisionId), id: ref.revisionId }))),
+            })
+          : [],
+        introductionBodies: includeIntroductions
+          ? await batchRows(
+              client,
+              'revision',
+              [...new Set(introductions.map((ref) => ref.revisionId))].map((id) => batchKey(id)),
+              true,
+            )
+          : [],
       };
-    });
+    };
+    return batchSnapshot(dependencies, ids, context, inspect, snapshotClient);
+  };
+}
+
+type IntroductionPost = Pick<
+  Extract<PostEntry, { availability: 'available' }>,
+  'availability' | 'id' | 'threadId' | 'revisionId' | 'body' | 'mediaIds'
+>;
+
+/** One selected language per Subject. Discovery needs only disclosure, never the Post body. */
+export async function prepareSubjectIntroductions(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
+  references: readonly IntroductionReference[],
+  context: ReadContext,
+) {
+  if (references.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many Subject introductions');
+  const refs = references.flatMap(({ subjectId, postId, revisionId }) =>
+    routeOf(postId) !== null && routeOf(postId) === routeOf(revisionId) ? [{ subjectId, postId, revisionId }] : [],
+  );
+  if (!refs.length) return;
+  const round = await prepareExactPublishedPosts(dependencies, refs, context, false);
+  const { value: initial } = await round();
+  if (!initial.passed.size) return;
+  return {
+    async current() {
+      const { value } = await round(initial.passed);
+      return new Set(value.introductions.map(({ subjectId }) => subjectId));
+    },
+    async readPosts() {
+      const { value: final } = await round(initial.passed, true);
+      const posts = new Map<string, IntroductionPost>();
+      const byRevision = Map.groupBy(final.introductions, (ref) => ref.revisionId);
+      for (const row of final.introductionBodies) {
+        if (!row.body || !row.sha256 || !row.thread_id) continue;
+        const body = parseStoredDocument(row.body.toString('utf8'));
+        if (!body || !createHash('sha256').update(serializeDocument(body)).digest().equals(row.sha256)) continue;
+        for (const ref of byRevision.get(row.id) ?? []) {
+          if (row.parent_id !== ref.postId || !row.subject_ids.includes(ref.subjectId)) continue;
+          posts.set(ref.subjectId, {
+            availability: 'available',
+            id: ref.postId,
+            threadId: row.thread_id,
+            revisionId: row.id,
+            mediaIds: row.media_ids,
+            body,
+          });
+        }
+      }
+      return posts;
+    },
+  };
+}
+
+function publishedRulesBody(
+  row: (typeof presentationRuleBodies)['~reylo']['element'],
+): import('./community-presentation-rules.ts').PresentedRules | null {
+  if (!row.body || !row.body_sha256) return null;
+  const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
+  if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
+  const canonical = serializeDocument(body);
+  const digest = createHash('sha256').update(canonical).digest('hex');
+  if (Buffer.byteLength(canonical) > realmRulesDocumentByteLimit || digest !== Buffer.from(row.body_sha256).toString('hex'))
+    return null;
+  return { postId: row.post_id, revisionId: row.revision_id, body, licence: row.licence, sha256: digest };
+}
+
+/** Reuse the exact publication reader. The writer owns its final source, ancestry and Access observation. */
+export async function preparePublishedRulesForReport(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
+  reference: import('./community-presentation-rules.ts').RulesReference & { realmId: string },
+  context: ReadContext,
+  attempt: CommandAttempt,
+) {
+  const ref = { postId: reference.postId, revisionId: reference.revisionId, realmId: reference.realmId };
+  const round = await prepareExactPublishedPosts(dependencies, [ref], context, false, attempt);
+  const { value: initial } = await round();
+  if (!initial.passed.has(publicationKey(ref))) return null;
+  return async (client: AccessClient) => {
+    const { value: final } = await round(initial.passed, false, client);
+    const row = final.clientBodies[0];
+    if (!row || row.post_id !== ref.postId || row.revision_id !== ref.revisionId) return null;
+    return publishedRulesBody(row);
+  };
+}
+
+async function readExactPublishedRulesInternal(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
+  inputReferences: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  inputContext: ReadContext,
+  includeAuthoring: boolean,
+): Promise<{
+  rules: ReadonlyMap<string, import('./community-presentation-rules.ts').PresentedRules>;
+  authoring: ReadonlyMap<string, ExactPublishedRulesAuthoringObservation>;
+}> {
+  if (inputReferences.length > 100) throw new RangeError('At most 100 rules references');
+  const references = inputReferences.map(({ postId, revisionId, realmId }) => ({ postId, revisionId, realmId }));
+  const refs = [...new Map(references.map((ref) => [`${ref.postId}/${ref.revisionId}/${ref.realmId}`, ref])).values()];
+  if (!refs.length) return { rules: new Map(), authoring: new Map() };
+  const round = await prepareExactPublishedPosts(dependencies, refs, inputContext, includeAuthoring);
   const initial = await round();
-  const final = await round();
+  const final = await round(initial.value.passed);
   const output = new Map<string, import('./community-presentation-rules.ts').PresentedRules>();
   for (const row of final.value.clientBodies) {
-    if (!row.body || !row.body_sha256) continue;
-    const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
-    if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) continue;
-    const canonical = serializeDocument(body);
-    const digest = createHash('sha256').update(canonical).digest('hex');
-    if (Buffer.byteLength(canonical) > 65536 || digest !== Buffer.from(row.body_sha256).toString('hex')) continue;
+    const rules = publishedRulesBody(row);
+    if (!rules) continue;
     for (const ref of refs) {
       if (ref.postId !== row.post_id || ref.revisionId !== row.revision_id) continue;
       const key = `${ref.realmId}/${ref.postId}/${ref.revisionId}`;
       if (initial.value.passed.has(key) && initial.value.passed.get(key) === final.value.passed.get(key))
-        output.set(key, {
-          postId: row.post_id,
-          revisionId: row.revision_id,
-          body,
-          licence: row.licence,
-          sha256: digest,
-        });
+        output.set(key, rules);
     }
   }
   const authoring = new Map<string, ExactPublishedRulesAuthoringObservation>();
@@ -4767,6 +4894,7 @@ export type NoticePostReference = Readonly<{ threadId: string; postId: string | 
 export type NoticePostContext = Readonly<{
   threadId: string;
   postId: string | null;
+  publishedByDelegate?: true;
   boardId: string;
   threadTitle: string | null;
   boardTitle: string | null;
@@ -4780,6 +4908,30 @@ export async function readNoticePostContexts(
   context: ReadContext,
 ): Promise<ReadonlyMap<string, NoticePostContext>> {
   return readPostReferenceContexts(dependencies, references, context, 'notice', (value) => value);
+}
+
+export type InboxPostContext = NoticePostContext & {
+  place: { kind: 'global' } | { kind: 'realm'; id: string; title: string; address: string | null };
+};
+
+/** Publish the current place only for Inbox, after both the source and its place pass admission. */
+export function readInboxPostContexts(
+  dependencies: ContentReadDependencies,
+  references: readonly NoticePostReference[],
+  context: ReadContext,
+): Promise<ReadonlyMap<string, InboxPostContext>> {
+  return readPostReferenceContexts<InboxPostContext>(
+    dependencies,
+    references,
+    context,
+    'notice',
+    (value, { realm }) => ({
+      ...value,
+      place: realm
+        ? { kind: 'realm', id: realm.realm_id, title: realm.title, address: realm.address }
+        : { kind: 'global' },
+    }),
+  );
 }
 
 /** A readable opening and a readable saved post are independent. A missing post
@@ -4798,7 +4950,7 @@ export async function readThreadPositionTargets(
     references,
     context,
     'position',
-    (value, thread, partition, exactHead) => ({
+    (value, { thread, partition, exactHead }) => ({
       exactHead,
       title: value.threadTitle,
       kind: thread.thread_kind!,
@@ -4838,9 +4990,12 @@ async function readPostReferenceContexts<T>(
   purpose: 'notice' | 'position',
   project: (
     value: NoticePostContext,
-    thread: Row,
-    partition: Partition,
-    exactHead: { threadId: string; postId: string; revisionId: string } | null,
+    source: {
+      thread: Row;
+      partition: Partition;
+      exactHead: { threadId: string; postId: string; revisionId: string } | null;
+      realm: RealmBatchRow | null;
+    },
   ) => T,
 ): Promise<ReadonlyMap<string, T>> {
   if (references.length > 200) throw new RangeError('At most 200 post references');
@@ -5002,6 +5157,7 @@ async function readPostReferenceContexts<T>(
             const value = {
               threadId: thread.id,
               postId: post?.id ?? null,
+              ...((post ?? thread).published_by_delegate ? { publishedByDelegate: true as const } : {}),
               boardId: thread.board_id!,
               threadTitle: thread.title,
               boardTitle: null,
@@ -5016,7 +5172,7 @@ async function readPostReferenceContexts<T>(
             ]);
             const partition = anchors.get(partitionOf(route(thread.id)))!;
             contexts.set(`${reference.threadId}/${reference.postId ?? ''}`, {
-              value: project(value, thread, partition, exactHead),
+              value: project(value, { thread, partition, exactHead, realm }),
               witness,
             });
           }

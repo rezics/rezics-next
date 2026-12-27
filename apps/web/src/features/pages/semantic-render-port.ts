@@ -17,6 +17,19 @@ export type CataloguePartEditorProps = {
   realm?: string | undefined;
 };
 
+export type HostedChapterEditorProps = CataloguePartEditorProps & {
+  placement:
+    | {
+        label: string;
+        position: string | undefined;
+        positionLabel: string;
+        statement: string;
+        recordHref: string | undefined;
+      }
+    | undefined;
+  allowUnqualified: boolean;
+};
+
 export type WorkConnectionsProps = CataloguePartEditorProps & {
   release?: Pick<Release, 'types' | 'properties'> | undefined;
   only?: string | undefined;
@@ -37,7 +50,17 @@ export type SubjectQuotesProps = {
   returnTo: string;
 };
 
+export type WorkTagAssessment = {
+  move: (action: () => void) => void;
+  row: (
+    statement: import('./shared').Stmt,
+    label: string,
+    returnTo: string,
+  ) => { trigger: ReactNode; detail: ReactNode; meaning?: ReactNode; inspectHref?: string } | undefined;
+};
+
 export type WorkTagReadingProps = {
+  assessment?: WorkTagAssessment | undefined;
   previewHref?: string | undefined;
   classification?: boolean | undefined;
   standalone?: boolean | undefined;
@@ -168,7 +191,7 @@ export type SemanticRenderPort = {
   components: {
     workConnections: SemanticPageComponent<WorkConnectionsProps>;
     cataloguePartEditor: SemanticPageComponent<CataloguePartEditorProps>;
-    hostedChapterEditor: SemanticPageComponent<CataloguePartEditorProps>;
+    hostedChapterEditor: SemanticPageComponent<HostedChapterEditorProps>;
     subjectQuotes: SemanticPageComponent<SubjectQuotesProps>;
     workTagReading: SemanticPageComponent<WorkTagReadingProps>;
     recipeCurrentVisitReturn: SemanticPageComponent<RecipeCurrentVisitReturnProps>;

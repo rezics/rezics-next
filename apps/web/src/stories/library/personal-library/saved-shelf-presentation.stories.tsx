@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import { PatternStory } from '../../page';
 import { useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -14,6 +15,7 @@ import { ShelfPreferencesCard } from '../../../settings/shelf-preferences';
 import { SettingsSessionContext, SettingsSessionOwner } from '../../../settings/settings-session-owner';
 import type { ReadingIO } from '../../../settings/reading-preferences';
 import { sessionQuery } from '../../../session/query';
+import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
@@ -21,7 +23,7 @@ const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000701';
 const token = 'saved-shelf-story-token';
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000702';
 const initialShelf: ShelfPreferences = {
-  layouts: { all: 'table', 'https://schema.org/Book': 'table' },
+  layouts: { all: 'table', 'schema:Book': 'table' },
   sorts: {
     all: { field: 'last_activity', direction: 'desc' },
     planned: { field: 'title', direction: 'desc' },
@@ -45,7 +47,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const libraryPage: PersonalLibraryView = {
+const savedLibraryPage = (locale: string): PersonalLibraryView => ({
   signedIn: true,
   sort: { orderBy: 'lastActivity', direction: 'desc' },
   sortExplicit: false,
@@ -53,7 +55,7 @@ const libraryPage: PersonalLibraryView = {
     {
       subjectId,
       state: 'in_progress',
-      stateLabel: 'In progress',
+      stateLabel: readerStateText('schema:Book', 'in_progress', locale)!,
       revision: 3,
       incarnationId: '0192f3a0-6c1e-7b2a-9d4e-000000000703',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -71,8 +73,8 @@ const libraryPage: PersonalLibraryView = {
       },
       subject: {
         id: subjectId,
-        type: 'https://schema.org/Book',
-        types: ['https://schema.org/Book'],
+        type: 'schema:Book',
+        types: ['schema:Book'],
         label: { value: 'A long way home', language: 'en' },
         cover: null,
       },
@@ -81,7 +83,7 @@ const libraryPage: PersonalLibraryView = {
     },
   ],
   next: null,
-};
+});
 
 type SavedVisitState = 'saved-view' | 'current-unavailable' | 'recovered-visit';
 function SavedShelfJourney({
@@ -91,6 +93,7 @@ function SavedShelfJourney({
   scoreDirection?: 'asc' | 'desc';
   visitState?: SavedVisitState;
 }) {
+  const libraryPage = savedLibraryPage(getLocale());
   const [queryClient] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: accountId, csrfToken: token });
@@ -149,7 +152,7 @@ function SavedShelfJourney({
       : ({
           sessionSubject: accountId,
           requested: {
-            type: 'https://schema.org/Book',
+            type: 'schema:Book',
             state: null,
             cursor: null,
             orderBy: 'lastActivity',
@@ -184,7 +187,7 @@ function SavedShelfJourney({
             <LibraryPresentationBoundary
               key={visitState}
               data={data}
-              rawSearch={{ type: 'https://schema.org/Book' }}
+              rawSearch={{ type: 'schema:Book' }}
               locale={getLocale()}
               readLabel={async () => {
                 throw new Error('This personal shelf story does not read label shelves.');
@@ -223,7 +226,7 @@ function SavedShelfJourney({
 async function saveLayout(canvasElement: HTMLElement, layout: 'grid' | 'table') {
   const canvas = within(canvasElement);
   const control = await canvas.findByRole('combobox', { name: m.settings_shelf_layout() });
-  await userEvent.selectOptions(control, layout);
+  await chooseSelectValue(control, layout);
   await userEvent.click(canvas.getByRole('button', { name: m.settings_shelf_save() }));
   await canvas.findByRole('status');
   await expect(canvas.getByTestId('library-preview')).toHaveAttribute('data-layout', layout);

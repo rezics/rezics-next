@@ -6,10 +6,9 @@ import { GrantDeniedError } from '../access/contract/errors.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/route-metadata.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Actor } from '../request/access.ts';
-import type { DefinitionRoutes } from '../semantic/index.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
 import type { HostedReadingRouteDependencies } from './hosted-reading-routes.ts';
 import {
@@ -20,45 +19,6 @@ import {
 import { PASSAGE_NOTEBOOK_MAX_SELECTION, createPassageNotebook } from './passage-notebook.ts';
 
 const closed = { additionalProperties: false } as const;
-const batchLimit = PASSAGE_NOTEBOOK_MAX_SELECTION;
-const ordinal = t.Integer({ minimum: 0, maximum: PASSAGE_NOTEBOOK_MAX_ROWS - 1 });
-const batch = t.Object(
-  { notebook: passageNotebookSchema, ordinals: t.Array(ordinal, { minItems: 1, maxItems: batchLimit }) },
-  closed,
-);
-const reviewStatus = t.Union([
-  t.Literal('ready'),
-  t.Literal('already_imported'),
-  t.Literal('unavailable'),
-  t.Literal('full'),
-]);
-const preview = t.Object(
-  { rows: t.Array(t.Object({ ordinal, status: reviewStatus }, closed), { maxItems: batchLimit }) },
-  closed,
-);
-const restore = t.Object(
-  {
-    rows: t.Array(t.Object({ ordinal, status: t.Union([reviewStatus, t.Literal('restored')]) }, closed), {
-      maxItems: batchLimit,
-    }),
-  },
-  closed,
-);
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required'),
-  403: problemSchema('forbidden'),
-  409: problemSchema('conflict'),
-  413: problemSchema('content_too_large'),
-  503: problemSchema(
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-    'deadline_exceeded',
-    'dependency_unavailable',
-  ),
-};
-
 function detail(operationId: string, action: 'progress_session:list' | 'progress_session:update', body = false) {
   return {
     operationId,
@@ -87,9 +47,47 @@ async function authorized<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export function passageNotebookRoutes(
-  app: DefinitionRoutes,
+  app: ReturnType<typeof createApp>,
   dependencies: Pick<HostedReadingRouteDependencies, 'pool' | 'access' | 'clock' | 'content'>,
 ) {
+  const batchLimit = PASSAGE_NOTEBOOK_MAX_SELECTION;
+  const ordinal = t.Integer({ minimum: 0, maximum: PASSAGE_NOTEBOOK_MAX_ROWS - 1 });
+  const batch = t.Object(
+    { notebook: passageNotebookSchema, ordinals: t.Array(ordinal, { minItems: 1, maxItems: batchLimit }) },
+    closed,
+  );
+  const reviewStatus = t.Union([
+    t.Literal('ready'),
+    t.Literal('already_imported'),
+    t.Literal('unavailable'),
+    t.Literal('full'),
+  ]);
+  const preview = t.Object(
+    { rows: t.Array(t.Object({ ordinal, status: reviewStatus }, closed), { maxItems: batchLimit }) },
+    closed,
+  );
+  const restore = t.Object(
+    {
+      rows: t.Array(t.Object({ ordinal, status: t.Union([reviewStatus, t.Literal('restored')]) }, closed), {
+        maxItems: batchLimit,
+      }),
+    },
+    closed,
+  );
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required'),
+    403: problemSchema('forbidden'),
+    409: problemSchema('conflict'),
+    413: problemSchema('content_too_large'),
+    503: problemSchema(
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+      'deadline_exceeded',
+      'dependency_unavailable',
+    ),
+  };
   const service = () =>
     createPassageNotebook({
       pool: dependencies.pool,
@@ -117,7 +115,7 @@ export function passageNotebookRoutes(
       {
         body: strict(batch),
         response: { 200: preview, ...failures },
-        detail: detail('passage_notebook.preview', 'progress_session:list', true),
+        detail: { ...detail('passage_notebook.preview', 'progress_session:list', true), 'x-read-only': true },
       },
       ({ actor, admission, body, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CreationFixture, operator, confirm } from './creation-fixture';
+import { CreationFixture, operatorLink, confirm } from './creation-fixture';
 import {
   Link,
   RouterProvider,
@@ -9,7 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { Route } from '../../../routes/automated.new';
-import { waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
@@ -18,7 +18,6 @@ export default {
 };
 export const Entry = {
   render: () => <CreationFixture mode="entry" />,
-  parameters: { docs: { description: { story: 'Operator account ID: ' + operator.id } } },
 };
 
 export const Review = { render: () => <CreationFixture mode="review" /> };
@@ -29,11 +28,22 @@ export const Result = {
   render: () => <CreationFixture mode="result" />,
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => confirm(canvasElement),
 };
+export const PublishingKey = {
+  render: () => <CreationFixture mode="result" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await confirm(canvasElement);
+    const trigger = await waitFor(() => button(canvasElement, m.auth_publisher_title()));
+    trigger.click();
+    await waitFor(() => document.getElementById('publisher-key'));
+  },
+};
 export const LostResponse = {
   render: () => <CreationFixture mode="lost" />,
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => confirm(canvasElement),
 };
-function DeparturePage() {
+export const FromManagedOrganization = { render: () => <DeparturePage linked /> };
+
+function DeparturePage({ linked = false }: { linked?: boolean }) {
   const [router] = useState(() => {
     const root = createRootRoute();
     const Page = Route.options.component!;
@@ -43,9 +53,11 @@ function DeparturePage() {
       component: () => (
         <>
           <Page />
-          <Link to="/security" data-story-depart>
-            {m.auth_security_heading()}
-          </Link>
+          {!linked && (
+            <Link to="/security" data-story-depart>
+              {m.auth_security_heading()}
+            </Link>
+          )}
         </>
       ),
     });
@@ -55,12 +67,12 @@ function DeparturePage() {
       component: () => <h1>{m.auth_security_heading()}</h1>,
     });
     return createRouter({
-      history: createMemoryHistory({ initialEntries: ['/automated/new'] }),
+      history: createMemoryHistory({ initialEntries: [linked ? operatorLink : '/automated/new'] }),
       routeTree: root.addChildren([create, destination]),
     });
   });
   return (
-    <CreationFixture mode="review">
+    <CreationFixture mode={linked ? 'entry' : 'review'}>
       <RouterProvider router={router} />
     </CreationFixture>
   );

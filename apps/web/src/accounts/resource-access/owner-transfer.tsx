@@ -1,6 +1,13 @@
 import { useEditorHeading } from './editor-heading';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { ResourceDetails } from '../../resource-details';
+import {
+  IdentityDetails,
+  IdentityDisclosure,
+  ResourceReference,
+  identityLabel,
+  resourceName,
+  needsReference,
+} from './identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useAccessDraft } from './departure';
 import type { AccessDraftStore } from './draft';
@@ -13,57 +20,6 @@ import { AccountConfirmationDialog } from '../confirmation-dialog';
 import { m } from '../../paraglide/messages.js';
 import type { AccessIO, AccessSnapshot, Grant, Identity } from './data';
 import { transferableOwner, type OwnerTransfer } from './owner-transfer.ts';
-
-export function resourceLabel(type: string) {
-  if (type === 'library.collection') return m.library_following_kind_collection();
-  if (type === 'community.realm') return m.realm_resource_label();
-  return m.access_resource();
-}
-
-/** Exact references are supplied by the current DTO, never resolved by this presentation. */
-export function IdentityFacts({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
-  return (
-    <dl className="grid min-w-0 gap-3 text-sm">
-      {entries.map(([name, value]) => (
-        <div key={name} className="min-w-0">
-          <dt className="text-muted-foreground">{name}</dt>
-          <dd
-            tabIndex={0}
-            className="min-w-0 select-all break-all whitespace-normal font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-export function IdentityDetails({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
-  return (
-    <ResourceDetails label={m.access_identity_details()}>
-      <IdentityFacts entries={entries} />
-    </ResourceDetails>
-  );
-}
-
-export function identityLabel(identity: Identity | undefined) {
-  if (identity?.state === 'deleted') return m.access_deleted_account();
-  if (identity?.state !== 'active') return m.access_unknown_account();
-  return identity.displayName
-    ? `${identity.displayName}${identity.handle ? ` (@${identity.handle})` : ''}`
-    : identity.handle
-      ? `@${identity.handle}`
-      : m.access_unknown_account();
-}
-
-export function resourceName(page: AccessSnapshot): string {
-  if (page.resource.id === PAGE_GLOBAL_CONTEXT) return m.context_global();
-  const identity = page.identities.find((item) => item.id === page.resource.id);
-  return identity?.state === 'active' && (identity.displayName || identity.handle)
-    ? identityLabel(identity)
-    : resourceLabel(page.resource.type);
-}
 
 type TransferSelection = Omit<OwnerTransfer, 'key' | 'kind'>;
 type TransferFormProps = {
@@ -134,7 +90,8 @@ function OwnerTransferReview({
       requestAbort.current?.abort();
     },
   );
-  const source = identityLabel(page.identities.find((item) => item.id === fromAccountId));
+  const original = page.identities.find((item) => item.id === fromAccountId);
+  const source = identityLabel(original);
   const target = recipient ? identityLabel(recipient) : '';
   const facts: Review['facts'] = [
     [m.access_resource(), resourceName(page)],
@@ -189,8 +146,15 @@ function OwnerTransferReview({
       >
         {m.access_transfer_owner()}
       </h2>
-      <p className="break-words [overflow-wrap:anywhere]">{m.access_transfer_source({ name: source })}</p>
-      <p className="break-words font-medium [overflow-wrap:anywhere]">{resourceName(page)}</p>
+      <p className="break-words [overflow-wrap:anywhere]">
+        {m.access_transfer_source({ name: source })}{' '}
+        {needsReference(original, page) && (
+          <ResourceIdentifier value={fromAccountId} label={m.access_identity_from_id()} />
+        )}
+      </p>
+      <p className="break-words font-medium [overflow-wrap:anywhere]">
+        {resourceName(page)} <ResourceReference page={page} />
+      </p>
       <p className="text-sm text-muted-foreground">{m.access_transfer_responsibility()}</p>
       <Field>
         <FieldLabel htmlFor="owner-transfer-handle">{m.access_handle()}</FieldLabel>
@@ -280,7 +244,30 @@ function OwnerTransferReview({
             onConfirm(review.input);
           }}
         >
-          <IdentityFacts entries={review.facts} />
+          <p className="font-semibold">
+            {resourceName(page)} <ResourceReference page={page} />
+          </p>
+          {needsReference(original, page) && (
+            <p>
+              {m.access_transfer_source({ name: review.source })}{' '}
+              <ResourceIdentifier
+                value={review.input.fromAccountId}
+                peers={[review.input.toAccountId]}
+                label={m.access_identity_from_id()}
+              />
+            </p>
+          )}
+          {needsReference(recipient ?? undefined, page) && (
+            <p>
+              {m.access_recipient()}{' '}
+              <ResourceIdentifier
+                value={review.input.toAccountId}
+                peers={[review.input.fromAccountId]}
+                label={m.access_identity_to_id()}
+              />
+            </p>
+          )}
+          <IdentityDisclosure entries={review.facts} />
         </AccountConfirmationDialog>
       ) : null}
     </section>

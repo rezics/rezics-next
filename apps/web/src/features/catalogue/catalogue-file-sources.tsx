@@ -6,7 +6,7 @@ import {
 } from '@rezics/distribution/catalogue-files';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ArrowUpRight } from 'lucide-react';
-import { useId } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';
@@ -134,6 +134,62 @@ function SourceLink({ location }: { location: CatalogueFileLocation }) {
   );
 }
 
+function FileMeasurements({
+  file,
+  locale,
+  peers,
+}: {
+  file: CatalogueFileLocation;
+  locale: string;
+  peers: readonly string[];
+}) {
+  const o = { locale: locale as never };
+  const [open, setOpen] = useState(false);
+  const sync = useCallback((node: HTMLDetailsElement | null) => {
+    if (node) setOpen(node.open);
+  }, []);
+  return (
+    <>
+      {file.status !== 'ambiguous' && (file.sha256 || file.size !== undefined) && (
+        <FileDigestValue
+          locale={locale}
+          full={open}
+          peers={peers}
+          {...(file.sha256 ? { sha256: file.sha256 } : {})}
+          {...(file.size !== undefined ? { size: file.size } : {})}
+        />
+      )}
+      {file.status === 'complete' ? (
+        <NativeDisclosure
+          ref={sync}
+          onToggle={(event) => sync(event.currentTarget)}
+          label={m.file_source_compare({}, o)}
+        >
+          {open && (
+            <LocalFileDigest locale={locale}>
+              {(digest) => {
+                const same = digest.sha256 === file.sha256 && digest.size === file.size;
+                return (
+                  <div className="min-w-0 space-y-2">
+                    <p role="status" className="font-medium">
+                      {same ? m.file_source_match({}, o) : m.file_source_mismatch({}, o)}
+                    </p>
+                    {!same && <FileDigestValue locale={locale} {...digest} />}
+                  </div>
+                );
+              }}
+            </LocalFileDigest>
+          )}
+        </NativeDisclosure>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {file.status === 'partial' ? m.file_source_partial({}, o) : m.file_source_ambiguous({}, o)}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function CatalogueFileSources(props: Props) {
   const heading = useId();
   const { subject, locale, reader, realm, viewer } = props;
@@ -142,6 +198,7 @@ export function CatalogueFileSources(props: Props) {
   const reverse = linkedAssets(props);
   if (!locations.length && !links.length) return reverse ? <nav className="min-w-0">{reverse}</nav> : null;
   const files = separateFiles(locations);
+  const checksums = [...files.values()].flatMap(([file]) => (file?.sha256 ? [file.sha256] : []));
   const visit = JSON.stringify([
     subject.id,
     subject.revision,
@@ -165,34 +222,7 @@ export function CatalogueFileSources(props: Props) {
               {group.map((location, index) => (
                 <SourceLink location={location} key={location.statement ?? index} />
               ))}
-              {first.status !== 'ambiguous' && (first.sha256 || first.size !== undefined) && (
-                <FileDigestValue
-                  locale={locale}
-                  {...(first.sha256 ? { sha256: first.sha256 } : {})}
-                  {...(first.size !== undefined ? { size: first.size } : {})}
-                />
-              )}
-              {first.status === 'complete' ? (
-                <NativeDisclosure label={m.file_source_compare({}, o)}>
-                  <LocalFileDigest locale={locale}>
-                    {(digest) => {
-                      const same = digest.sha256 === first.sha256 && digest.size === first.size;
-                      return (
-                        <div className="min-w-0 space-y-2">
-                          <p role="status" className="font-medium">
-                            {same ? m.file_source_match({}, o) : m.file_source_mismatch({}, o)}
-                          </p>
-                          {!same && <FileDigestValue locale={locale} {...digest} />}
-                        </div>
-                      );
-                    }}
-                  </LocalFileDigest>
-                </NativeDisclosure>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {first.status === 'partial' ? m.file_source_partial({}, o) : m.file_source_ambiguous({}, o)}
-                </p>
-              )}
+              <FileMeasurements locale={locale} file={first} peers={checksums} />
             </li>
           );
         })}

@@ -1,3 +1,5 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
+import { shelfTitleMatch } from './shelf-title-key.ts';
 import { sortName } from '../semantic/title-sort-key.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createShelfTitlePreparation } from './shelf-title-maintenance.ts';
@@ -5,21 +7,19 @@ import type { ShelfTitleSource } from './shelf-title-source.ts';
 import { createShelfScorePreparation } from './shelf-score.ts';
 import { createFollowCountReads } from './follow-count-reads.ts';
 import { t } from 'elysia';
-import type { Static, TSchema } from 'typebox';
+import type { Static } from 'typebox';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -43,7 +43,9 @@ import type { CopyListContext } from './copy-list-context.ts';
 import type { CopyInventory } from './copy-inventory.ts';
 import type { CopyPresentation } from './copy-model.ts';
 import { readLibraryRecords } from './record-reads.ts';
-import { readFollowedLibraryRecords } from './followed-library-records.ts';
+import { AvatarSummarySchema } from '../content/schemas.ts';
+import { readWorkAudience } from './work-audience.ts';
+import { followedRecordRequirements, readFollowedLibraryRecords } from './followed-library-records.ts';
 import { createEntryCommands } from './entries.ts';
 import {
   LibraryEntryInvalidError,
@@ -52,13 +54,16 @@ import {
 } from './entry-lifecycle-errors.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import type { Copy, Entry } from './entry-model.ts';
+import { MAX_PERSONAL_NOTE_BYTES, MAX_PERSONAL_PRIORITY } from './entry-personal-model.ts';
 import {
-  MAX_PERSONAL_NOTE_BYTES,
-  MAX_PERSONAL_PRIORITY,
-  MAX_SOURCE_OBSERVATIONS,
-  MAX_SOURCE_PRIVACY_VALUE_BYTES,
-  MAX_SOURCE_TIMESTAMP_LENGTH,
-} from './entry-personal-model.ts';
+  personalEntrySchema,
+  personalChange,
+  personalObservationSchema,
+  personalPrivacyValue,
+  personalTimestampValue,
+  personalRevision,
+  profilePinSchema,
+} from './entry-personal-schema.ts';
 import type { Follow, FollowPageCursor } from './follow-model.ts';
 import { listFollowRecords } from './follow-records.ts';
 import { createFollowCommands } from './follows.ts';
@@ -133,7 +138,6 @@ const nullable = t.Union([id, t.Null()]);
 // incarnations enforce the guard inside the authorized command after receipt lookup.
 const incarnationId = t.String({ format: 'uuid' });
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
-const personalRevision = t.Integer({ minimum: 0, maximum: 2_147_483_646 });
 function stateInput() {
   return memoizedValue(stateInput, () => libraryVocabularyIdSchema);
 }
@@ -150,10 +154,6 @@ const copyConditionValueSchema = t.Union([
   t.Literal('fair'),
   t.Literal('poor'),
 ]);
-// A single enum preserves the explicit clear value through OpenAPI conversion.
-const copyConditionInputSchema = t.Unsafe<(typeof COPY_CONDITION_CHOICES)[number]['id'] | null>({
-  enum: [...COPY_CONDITION_CHOICES.map(({ id }) => id), null],
-});
 function pageQuery() {
   return memoizedValue(pageQuery, () => ({
     ...viewQuery,
@@ -191,12 +191,6 @@ function copyInventorySchema() {
   );
 }
 const recordAudience = t.Union([t.Literal('private'), t.Literal('public')]);
-const recordSelection = {
-  scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
-  state: t.Optional(stateInput()),
-  profileId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
-  cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-};
 function profileRecordResponse() {
   return t.Object(
     {
@@ -257,9 +251,9 @@ function entryStateChangeSchema() {
         revision,
         priorRevision: t.Union([revision, t.Null()]),
         beforeState: t.Union([libraryStoredVocabularySchema, t.Null()]),
-        beforeProfilePin: t.Union([entryStateProfilePinSchema(), t.Null()]),
+        beforeProfilePin: t.Union([profilePinSchema(), t.Null()]),
         afterState: libraryStoredVocabularySchema,
-        afterProfilePin: entryStateProfilePinSchema(),
+        afterProfilePin: profilePinSchema(),
         commandId: t.String({ format: 'uuid' }),
         commandKind: t.Union([t.Literal('library.entry.put'), t.Literal('library.entry.state.restore')]),
         changedAt: id,
@@ -267,27 +261,6 @@ function entryStateChangeSchema() {
       closed,
     ),
   );
-}
-function entryStateProfilePinSchema() {
-  return memoizedValue(entryStateProfilePinSchema, () => {
-    const releaseDigest = t.String({ pattern: '^sha256:[0-9a-f]{64}$' });
-    const nonempty = t.String({ minLength: 1 });
-    return t.Union([
-      t.Object(
-        { provenance: t.Literal('profile'), releaseDigest, acceptingType: nonempty, profileId: nonempty },
-        closed,
-      ),
-      t.Object(
-        {
-          provenance: t.Literal('legacy'),
-          releaseDigest,
-          acceptingType: t.Union([nonempty, t.Null()]),
-          profileId: t.Literal('legacy-fixed-v1'),
-        },
-        closed,
-      ),
-    ]);
-  });
 }
 function entryStateHistorySchema() {
   return memoizedValue(entryStateHistorySchema, () =>
@@ -326,17 +299,23 @@ function copyPlatformFields() {
   };
 }
 function copyFields() {
-  return memoizedValue(copyFields, () => ({
-    ...copyPlatformFields(),
-    status: t.Optional(statusInput()),
-    location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
-    source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
-    acquiredOn: t.Optional(nullable),
-    disposedOn: t.Optional(nullable),
-    note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
-    mediaCondition: t.Optional(copyConditionInputSchema),
-    packagingCondition: t.Optional(copyConditionInputSchema),
-  }));
+  return memoizedValue(copyFields, () => {
+    // A single enum preserves the explicit clear value through OpenAPI conversion.
+    const copyConditionInputSchema = t.Unsafe<(typeof COPY_CONDITION_CHOICES)[number]['id'] | null>({
+      enum: [...COPY_CONDITION_CHOICES.map(({ id }) => id), null],
+    });
+    return {
+      ...copyPlatformFields(),
+      status: t.Optional(statusInput()),
+      location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+      source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+      acquiredOn: t.Optional(nullable),
+      disposedOn: t.Optional(nullable),
+      note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
+      mediaCondition: t.Optional(copyConditionInputSchema),
+      packagingCondition: t.Optional(copyConditionInputSchema),
+    };
+  });
 }
 const copyConditionDisplaySchema = t.Union([
   t.Object({ state: t.Literal('not_recorded') }, closed),
@@ -382,7 +361,7 @@ function copySchema() {
         id,
         subjectId: id,
         ...copyPlatformFields(),
-        kind: t.Optional(t.Union([libraryStoredVocabularySchema, t.Null()])),
+        kind: libraryStoredVocabularySchema,
         status: libraryStoredVocabularySchema,
         revision,
         location: nullable,
@@ -501,140 +480,6 @@ const followSchema = t.Object(
 );
 function entryResponse() {
   return memoizedValue(entryResponse, () => t.Object({ libraryEntry: entrySchema() }, closed));
-}
-function personalPrivacyValue() {
-  return memoizedValue(personalPrivacyValue, () =>
-    t.Union([
-      t.Object({ status: t.Literal('absent') }, closed),
-      t.Object(
-        {
-          status: t.Literal('unknown'),
-          sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_PRIVACY_VALUE_BYTES })),
-        },
-        closed,
-      ),
-      t.Object(
-        { status: t.Literal('known'), meaning: t.Union([t.Literal('private'), t.Literal('source_visible')]) },
-        closed,
-      ),
-    ]),
-  );
-}
-const personalTimestampPrecision = t.Union([
-  t.Literal('year'),
-  t.Literal('month'),
-  t.Literal('day'),
-  t.Literal('minute'),
-  t.Literal('second'),
-  t.Literal('fraction'),
-]);
-function personalTimestampValue() {
-  return memoizedValue(personalTimestampValue, () =>
-    t.Union([
-      t.Object({ status: t.Literal('absent') }, closed),
-      t.Object(
-        {
-          status: t.Literal('unknown'),
-          sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH })),
-        },
-        closed,
-      ),
-      t.Object(
-        { status: t.Literal('known'), value: t.String({ minLength: 4, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH }) },
-        closed,
-      ),
-    ]),
-  );
-}
-function personalChange(value: TSchema) {
-  return t.Union([
-    t.Object({ op: t.Literal('unchanged') }, closed),
-    t.Object({ op: t.Literal('clear') }, closed),
-    t.Object({ op: t.Literal('set'), value }, closed),
-  ]);
-}
-function personalObservationSchema() {
-  return memoizedValue(personalObservationSchema, () =>
-    t.Object(
-      {
-        provider: t.String({ minLength: 1, maxLength: 64 }),
-        recordId: t.String({ minLength: 1, maxLength: 192 }),
-        revision,
-        privacy: t.Union([
-          t.Object({ status: t.Literal('absent') }, closed),
-          t.Object(
-            {
-              status: t.Literal('unknown'),
-              sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_PRIVACY_VALUE_BYTES })),
-            },
-            closed,
-          ),
-          t.Object({ status: t.Literal('cleared') }, closed),
-          t.Object(
-            { status: t.Literal('known'), meaning: t.Union([t.Literal('private'), t.Literal('source_visible')]) },
-            closed,
-          ),
-        ]),
-        sourceCreated: t.Union([
-          t.Object({ status: t.Literal('absent') }, closed),
-          t.Object(
-            {
-              status: t.Literal('unknown'),
-              sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH })),
-            },
-            closed,
-          ),
-          t.Object({ status: t.Literal('cleared') }, closed),
-          t.Object(
-            {
-              status: t.Literal('known'),
-              value: t.String({ minLength: 4, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH }),
-              precision: personalTimestampPrecision,
-              zone: t.Union([t.Literal('utc'), t.Literal('offset'), t.Literal('unknown')]),
-            },
-            closed,
-          ),
-        ]),
-        sourceUpdated: t.Union([
-          t.Object({ status: t.Literal('absent') }, closed),
-          t.Object(
-            {
-              status: t.Literal('unknown'),
-              sourceValue: t.Optional(t.String({ minLength: 1, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH })),
-            },
-            closed,
-          ),
-          t.Object({ status: t.Literal('cleared') }, closed),
-          t.Object(
-            {
-              status: t.Literal('known'),
-              value: t.String({ minLength: 4, maxLength: MAX_SOURCE_TIMESTAMP_LENGTH }),
-              precision: personalTimestampPrecision,
-              zone: t.Union([t.Literal('utc'), t.Literal('offset'), t.Literal('unknown')]),
-            },
-            closed,
-          ),
-        ]),
-        recordedAt: id,
-      },
-      closed,
-    ),
-  );
-}
-function personalEntrySchema() {
-  return memoizedValue(personalEntrySchema, () =>
-    t.Object(
-      {
-        subjectId: id,
-        annotationRevision: personalRevision,
-        note: t.Union([t.String({ maxLength: MAX_PERSONAL_NOTE_BYTES }), t.Null()]),
-        priority: t.Union([t.Integer({ minimum: 1, maximum: MAX_PERSONAL_PRIORITY }), t.Null()]),
-        annotationUpdatedAt: nullable,
-        sourceObservations: t.Array(personalObservationSchema(), { maxItems: MAX_SOURCE_OBSERVATIONS }),
-      },
-      closed,
-    ),
-  );
 }
 function personalEntryResponse() {
   return memoizedValue(personalEntryResponse, () => t.Object({ personalEntry: personalEntrySchema() }, closed));
@@ -939,6 +784,9 @@ function personalDetail(operationId: string, action: string) {
     'x-authority-resource-types': Object.keys(bundledRelease.types),
   };
 }
+function correctionDetail(operationId: string) {
+  return { ...personalDetail(operationId, 'library_entry:update'), 'x-required-actions': ENTRY_REVIEW_ACTIONS };
+}
 async function personalCommand<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await command(run);
@@ -1041,7 +889,7 @@ function copyView(copy: Copy) {
   return {
     id,
     subjectId,
-    ...(kind === undefined ? {} : { kind }),
+    kind,
     ...(copy.platformId
       ? {
           platformId: copy.platformId,
@@ -1144,7 +992,27 @@ function followView({ targetId, targetType, state, reason, updatedAt, accountId 
 }
 
 /** Private account-owned library transport. Domain commands retain authorization and receipts. */
-export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+export function personalLibraryRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const audienceRole = t.Union([t.Literal('active'), t.Literal('planned')]);
+  const audiencePerson = t.Object(
+    {
+      accountId: id,
+      handle: t.String(),
+      displayName: nullable,
+      avatar: AvatarSummarySchema,
+      targetId: nullable,
+      following: t.Union([t.Boolean(), t.Null()]),
+      state: libraryStoredVocabularySchema,
+      label: t.Object({ value: t.String(), language: t.String() }, closed),
+    },
+    closed,
+  );
+  const recordSelection = {
+    scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
+    state: t.Optional(stateInput()),
+    profileId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
+    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+  };
   const config = () => ({ ...dependencies, access: dependencies.access() });
   const entries = () => createEntryCommands(config());
   const corrections = () =>
@@ -1271,7 +1139,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           ...failures(),
           409: problemSchema('library_entry_annotation_correction_limit'),
         },
-        detail: personalDetail('library_entry_annotation_correction.create', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.create'),
       },
       async ({ actor, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1320,7 +1188,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             'library_entry_annotation_correction_expired',
           ),
         },
-        detail: personalDetail('library_entry_annotation_correction.confirm_item', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.confirm_item'),
       },
       async ({ actor, params, body, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1356,7 +1224,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             'library_entry_annotation_correction_expired',
           ),
         },
-        detail: personalDetail('library_entry_annotation_correction.cancel', 'library_entry:update'),
+        detail: correctionDetail('library_entry_annotation_correction.cancel'),
       },
       async ({ actor, params, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
@@ -1422,6 +1290,61 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
       },
     )
     .get(
+      '/v1/workAudience',
+      {
+        query: t.Object(
+          {
+            subjectId: id,
+            role: t.Optional(audienceRole),
+            following: t.Optional(t.Literal('true')),
+            cursor: t.Optional(t.String({ maxLength: 4096 })),
+          },
+          closed,
+        ),
+        response: {
+          200: t.Object(
+            {
+              subjectId: id,
+              groups: t.Array(
+                t.Object(
+                  {
+                    role: audienceRole,
+                    count: t.Integer({ minimum: 0 }),
+                    records: t.Array(audiencePerson, { maxItems: 20 }),
+                    next: nullable,
+                  },
+                  closed,
+                ),
+                { maxItems: 2 },
+              ),
+            },
+            closed,
+          ),
+          ...shelfFailures(),
+        },
+        detail: {
+          operationId: 'library_record.audience',
+          'x-action': 'collection:read',
+          'x-exposure': 'gate:collections',
+          'x-resource-types': ['library.collection'],
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ actor, admission, job, query, request, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() =>
+            readWorkAudience(
+              { ...config(), actor, deadline: job.deadline },
+              query,
+              languageRanges(request.headers.get('accept-language')),
+            ),
+          ),
+        );
+      },
+    )
+    .get(
       '/v1/followedLibraryRecords',
       {
         query: t.Object({ subjectId: id }, closed),
@@ -1447,7 +1370,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           ),
           ...shelfFailures(),
         },
-        detail: { ...detail('library_record.followed', 'follow:list'), 'x-private-response': true },
+        detail: {
+          ...detail('library_record.followed', 'follow:list'),
+          ...followedRecordRequirements,
+          'x-private-response': true,
+        },
       },
       async ({ actor, admission, job, query, request, set }) => {
         const owner = account(actor);
@@ -1540,7 +1467,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         const languages = languageRanges(request.headers.get('accept-language'));
         if (query.page !== undefined && (!query.orderBy || query.cursor !== undefined))
           throw new ProblemError('invalid_request');
-        if (query.titlePrefix !== undefined && query.orderBy !== 'title') throw new ProblemError('invalid_request');
+        const match = shelfTitleMatch(query);
+        if (match === null) throw new ProblemError('invalid_request');
         if (query.orderBy !== undefined) {
           shelfOwner(actor);
           const pageQuery = basicQuery(query);
@@ -1567,13 +1495,17 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             query.view === 'FULL'
               ? await attachLibraryListFacts(actor, entries, job.deadline, languages, revalidate)
               : undefined;
-          if (query.titlePrefix !== undefined && full) {
-            const prefix = sortName(query.titlePrefix.trim());
-            if (
-              full.length !== entries.length ||
-              full.some(({ subject }) => !subject.label || !sortName(subject.label.value).startsWith(prefix))
-            )
-              throw new ProblemError('semantic_not_ready');
+          if (match && full) {
+            const corresponds =
+              full.length === entries.length &&
+              full.every(({ subject }) => {
+                if (!subject.label) return false;
+                const name = sortName(subject.label.value);
+                return match.titlePrefix !== undefined
+                  ? name.startsWith(match.titlePrefix)
+                  : name.includes(match.titleContains);
+              });
+            if (!corresponds) throw new ProblemError('semantic_not_ready');
           }
           const response = {
             libraryEntries: full ?? entries,
@@ -1921,6 +1853,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             audience: t.Optional(recordAudience),
             revision: t.Optional(revision),
             incarnationId: t.Optional(incarnationId),
+            exactSubject: t.Optional(t.Literal(true)),
           },
           closed,
         ),
@@ -2037,18 +1970,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           {
             ...copyFields(),
             subjectId: id,
-            kind: t.Optional(
-              t.String({
-                ...libraryVocabularyIdSchema,
-                description: 'Declared kind required for a fresh create; optional only for replay of an old receipt.',
-              }),
-            ),
-            status: t.Optional(
-              t.String({
-                ...statusInput(),
-                description: 'Declared status required for a fresh create; optional only for replay of an old receipt.',
-              }),
-            ),
+            kind: libraryVocabularyIdSchema,
+            status: statusInput(),
           },
           closed,
         ),

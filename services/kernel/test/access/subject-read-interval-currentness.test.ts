@@ -6,22 +6,188 @@ import {
   preparePublicSubjectObservation,
   type AnonymousSubjectReadObservation,
 } from '../../src/access/anonymous-subject-read.ts';
-import { mintReadTime } from '../../src/command/command.ts';
+import { readCollectionReaderCut } from '../../src/access/collection-reader-cut.ts';
+import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
-import { prepareReadDecisions } from '../../src/request/access.ts';
+import { createKernelAccessResolver } from '../../src/http/kernel-access.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
+import { prepareReadDecisions, type AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { scopeAllowance } from '../../src/search/scope-work.ts';
+import { observePrivateSubjectDisclosure } from '../../src/semantic/private-subject-disclosure.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { productionActions } from '../support/production-actions.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
 const action = 'subject:read';
 afterAll(() => pool.end());
+
+test('a prepared Collection detects both denial transitions even without a write between turns', async () => {
+  const route = 0x1250;
+  const accountId = newId(route);
+  await pool.query(
+    `INSERT INTO access.account (route,account_id,kind,state,transaction_id)
+     VALUES ($1,$2,'actor','active',$3)`,
+    [route, accountId, newId(route)],
+  );
+  const deny = (valid: string) =>
+    pool.query(
+      `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
+       VALUES (1,$1,$2,$3,'resource',$4,$5)`,
+      [newId(1), accountId, action, valid, newId(1)],
+    );
+  await deny('[1969-12-31T23:59:59Z,1970-01-01T00:00:00Z)');
+  let instant = -2000;
+  const clock = () => new Date(instant);
+  const access = admittedAccess({ actions: productionActions(), clock });
+  const context = { pool, deadline: Date.now() + 10_000, charge() {} };
+  const login = () => authenticateAccount(access, context, { accountId, clientId: 'collection-cut', scopes: [action] });
+  const actor = await login();
+  const read = (viewer = actor) => readCollectionReaderCut(access, viewer, context, clock);
+  const before = await read();
+  expect(before?.validUntil).toBe(-1000);
+  instant = -1000;
+  const denied = await read();
+  expect(denied?.validUntil).toBe(0);
+  expect(denied?.basis).not.toBe(before?.basis);
+  instant = 0;
+  const lifted = await read();
+  expect(lifted?.validUntil).toBeGreaterThan(0);
+  expect(lifted?.basis).not.toBe(denied?.basis);
+  instant = 1000;
+  expect((await read(await login()))?.basis).toBe(lifted?.basis);
+  expect(await read({ ...actor })).toBeNull();
+
+  // An unscheduled denial changes only the recipient version. Both next transitions are null.
+  await deny('(,)');
+  const changed = await read();
+  expect(changed).not.toBeNull();
+  expect(changed?.basis).not.toBe(lifted?.basis);
+});
+
+async function fixtureSubject(actor: AccountActor, actorRoute: number, target: { route: number; id: string }) {
+  await createSubject(pool, {
+    actor,
+    target,
+    idempotencyKey: crypto.randomUUID(),
+    digest: new Uint8Array(32),
+    item: { type: 'schema:Book', labels: { en: 'Subject interval currentness fixture' } },
+    release: { digest: bundledDigest, release: bundledRelease },
+    authorization: {
+      action: 'subject:create',
+      resource: target,
+      denied: () => new Error('Fixture Subject creation denied'),
+      async authorize(tx) {
+        bindCommandHistoryEvidence(tx, [
+          {
+            accountRoute: actorRoute,
+            accountId: actor.accountId,
+            roles: ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS['acting-human'],
+          },
+        ]);
+        return 'execute';
+      },
+    },
+    deadline: Date.now() + 10_000,
+  });
+}
+
+test('a reserved Realm can deny an original between equal Collection cuts without ever supporting a result', async () => {
+  configureTestReceiptKeys(pool);
+  await bootstrapRelease(pool, bundledRelease);
+  const route = 0x1251;
+  const accountId = newId(route);
+  const realmRoute = 0x2362;
+  const realmId = newId(realmRoute);
+  const reservationId = newId(route);
+  const target = { route: 0x6750, id: newId(0x6750) };
+  const source = {};
+  const context = { pool, deadline: Date.now() + 10_000, source, charge() {} };
+  let now = Date.parse('2050-01-01T00:00:00Z');
+  const clock = () => new Date(now);
+  const { resolveAccess } = createKernelAccessResolver({
+    pool,
+    access: admittedAccess,
+    tokens: testReceiptKeys(),
+    clock,
+    deadlineNow: Date.now,
+  });
+  const access = resolveAccess({ actions: productionActions() });
+  await pool.query(
+    `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$3)`,
+    [route, accountId, newId(route)],
+  );
+  const actor = await authenticateAccount(access, context, {
+    accountId,
+    clientId: 'collection-member',
+    scopes: [action, 'subject:create'],
+  });
+  await fixtureSubject(actor, route, target);
+  await pool.query(
+    `WITH added AS (
+       INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+       VALUES ($1,$2,'active','protected',$3,$4,$5,$6) RETURNING *
+     )
+     INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
+     SELECT route,realm_id,head_revision_id,NULL,'Realm','',visibility,context_id,created_at,creator FROM added`,
+    [realmRoute, realmId, GLOBAL_CONTEXT, newId(realmRoute), clock(), accountId],
+  );
+  await pool.query(
+    `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
+     VALUES ($1,$2,'realm',$3,$4,$5)`,
+    [route, accountId, realmId, reservationId, newId(route)],
+  );
+  await pool.query(
+    `INSERT INTO access.resource_denial(route,resource_id,subject_id,subject_role,action,reason,valid,transaction_id)
+     VALUES ($1,$2,$3,'member',$4,'resource','(,)',$5)`,
+    [target.route, target.id, realmId, action, newId(target.route)],
+  );
+  const cut = async () => {
+    const reader = await readCollectionReaderCut(access, actor, context, clock);
+    if (!reader) throw new Error('Expected a native Realm reader');
+    return reader;
+  };
+  async function observe(reader: Awaited<ReturnType<typeof cut>>) {
+    const time = await mintReadTime(pool, clock);
+    try {
+      const work = new NativeCollectionWork(scopeAllowance(1, 'member'), context.deadline);
+      const result = await observePrivateSubjectDisclosure(
+        { pool, actor, ownerId: accountId, access, deadline: context.deadline, work, ordered: { source, reader } },
+        [{ original: target.id, terminal: target.id }],
+        time,
+      );
+      return result.status === 'complete' ? result.decisions[0]!.state : result.status;
+    } finally {
+      releaseOperationalTime(time);
+    }
+  }
+
+  const before = await cut();
+  expect(await observe(before)).toBe('disclosed');
+  // Publication after the cut, then a leave before closing. The inverse stays reserved.
+  now += 1000;
+  const end = now + 1000;
+  await pool.query(
+    `INSERT INTO community.realm_member(route,realm_id,account_id,role,valid,reservation_id,transaction_id)
+     VALUES ($1,$2,$3,'member',tstzrange($4,$5,'[)'),$6,$7)`,
+    [realmRoute, realmId, accountId, clock(), new Date(end), reservationId, newId(realmRoute)],
+  );
+  expect(await observe(before)).toBe('unknown');
+  const during = await cut();
+  expect(during.validUntil).toBe(end);
+  expect(await observe(during)).toBe('withheld');
+  now = end;
+  expect(await observe(during)).toBe('unknown');
+  const after = await cut();
+  expect(after.basis).toBe(before.basis);
+  expect(await observe(after)).toBe('disclosed');
+});
 
 test('Subject read grant and denial boundaries change exact decisions without advancing owner witnesses', async () => {
   configureTestReceiptKeys(pool);
@@ -47,30 +213,7 @@ test('Subject read grant and denial boundaries change exact decisions without ad
     { accountId: actorId, clientId: 'subject-read-interval-fixture', scopes: [action, 'subject:create'] },
   );
   for (const target of targets) {
-    await createSubject(pool, {
-      actor,
-      target,
-      idempotencyKey: crypto.randomUUID(),
-      digest: new Uint8Array(32),
-      item: { type: 'schema:Book', labels: { en: 'Subject interval currentness fixture' } },
-      release: { digest: bundledDigest, release: bundledRelease },
-      authorization: {
-        action: 'subject:create',
-        resource: target,
-        denied: () => new Error('Fixture Subject creation denied'),
-        async authorize(tx) {
-          bindCommandHistoryEvidence(tx, [
-            {
-              accountRoute: actorRoute,
-              accountId: actorId,
-              roles: ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS['acting-human'],
-            },
-          ]);
-          return 'execute';
-        },
-      },
-      deadline: Date.now() + 10_000,
-    });
+    await fixtureSubject(actor, actorRoute, target);
     await pool.query(
       `INSERT INTO access.resource_grant (route,resource_id,subject_id,subject_role,action,valid,transaction_id)
        VALUES ($1,$2,$3,'',$4,$5,$6)`,

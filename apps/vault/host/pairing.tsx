@@ -45,7 +45,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
             <>
               <p>Only enter the code from your own Vault app. Never approve a code someone sent you.</p>
               <section className="grid min-w-0 gap-2 rounded-xl bg-muted p-4 text-sm">
-                <h2 className="font-semibold">REZICS account ID</h2>
+                <h2 className="font-semibold">Approve for this REZICS account</h2>
                 <bdi className="font-mono wrap-anywhere">{account}</bdi>
                 <a className="w-fit font-semibold text-primary" href="/auth/account?pair=1">
                   Manage or switch account
@@ -135,7 +135,7 @@ export function accountPage(issuer: string, login?: { account: string; csrf: str
       {login ? (
         <>
           <p className="grid gap-1 text-sm">
-            REZICS account ID
+            Signed in as
             <bdi className="font-mono wrap-anywhere">{login.account}</bdi>
           </p>
           <p>

@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
@@ -5,14 +6,12 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { readLabelListFacts } from './collection-list-facts.ts';
@@ -83,28 +82,6 @@ function assignmentPage() {
 const expected = t.Object({ subjectId: id, assignmentId: id, revision }, closed);
 const reviewAssignment = t.Union([t.Object({ ...identity.properties, effective: t.Boolean() }, closed), t.Null()]);
 const reviewLabel = t.Object({ ...identity.properties, name: t.String() }, closed);
-const subjectBinding = t.String({ pattern: LABEL_CONSOLIDATION_SUBJECT_BINDING.source });
-const confirmationEvidence = t.Object(
-  {
-    selection: t.String({ pattern: '^[0-9a-f]{64}$' }),
-    sourceLabel: reviewLabel,
-    targetLabel: reviewLabel,
-    items: t.Array(
-      t.Object(
-        {
-          selected: expected,
-          subjectBinding: t.Optional(subjectBinding),
-          source: t.Object({ ...identity.properties, effective: t.Boolean() }, closed),
-          target: reviewAssignment,
-          outcome: t.Union([t.Literal('movable'), t.Literal('already_on_target')]),
-        },
-        closed,
-      ),
-      { minItems: 1, maxItems: 16 },
-    ),
-  },
-  closed,
-);
 const consolidationResult = t.Object(
   {
     confirmationId: id,
@@ -175,6 +152,12 @@ function detail(operation: string, action = 'library_entry:update', write = true
     ...(write ? { 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
   };
 }
+function consolidationDetail(operation: string, review = false) {
+  return {
+    ...detail(operation, review ? 'library_entry:read' : 'library_entry:update', !review),
+    'x-required-actions': ENTRY_REVIEW_ACTIONS,
+  };
+}
 function undoHeader(name: string) {
   return {
     200: {
@@ -209,9 +192,31 @@ async function command<T>(run: () => Promise<T>): Promise<T> {
 
 /** Transport maps native outcomes directly; no private point reads precede receipts. */
 export function personalLabelRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: { routeKey: Uint8Array; pool: Pool; access: () => Access; tokens: KeyRing; clock: KernelClock },
 ) {
+  const subjectBinding = t.String({ pattern: LABEL_CONSOLIDATION_SUBJECT_BINDING.source });
+  const confirmationEvidence = t.Object(
+    {
+      selection: t.String({ pattern: '^[0-9a-f]{64}$' }),
+      sourceLabel: reviewLabel,
+      targetLabel: reviewLabel,
+      items: t.Array(
+        t.Object(
+          {
+            selected: expected,
+            subjectBinding: t.Optional(subjectBinding),
+            source: t.Object({ ...identity.properties, effective: t.Boolean() }, closed),
+            target: reviewAssignment,
+            outcome: t.Union([t.Literal('movable'), t.Literal('already_on_target')]),
+          },
+          closed,
+        ),
+        { minItems: 1, maxItems: 16 },
+      ),
+    },
+    closed,
+  );
   const labels = () => createPersonalLabelCommands({ ...deps, access: deps.access() });
   const assignments = () => createLabelAssignmentCommands({ ...deps, access: deps.access() });
   const consolidations = () => createLabelConsolidationCommands({ ...deps, access: deps.access() });
@@ -485,7 +490,8 @@ export function personalLabelRoutes(
           ...failures(),
         },
         detail: {
-          ...detail('consolidation_review', 'library_entry:read', false),
+          ...consolidationDetail('consolidation_review', true),
+          'x-read-only': true,
           description:
             'Pure review of at most 16 explicit assignments, four per page. Also requires library_entry:update. No confirmation or movement is performed.',
         },
@@ -517,7 +523,7 @@ export function personalLabelRoutes(
           ),
           ...failures(),
         },
-        detail: detail('consolidation_confirm'),
+        detail: consolidationDetail('consolidation_confirm'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -538,7 +544,7 @@ export function personalLabelRoutes(
         body: t.Object({ confirmationId: id }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
-        detail: detail('consolidation_apply'),
+        detail: consolidationDetail('consolidation_apply'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -558,7 +564,7 @@ export function personalLabelRoutes(
         body: t.Object({ confirmationId: id, item: t.Integer({ minimum: 0, maximum: 15 }) }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
-        detail: detail('consolidation_retry'),
+        detail: consolidationDetail('consolidation_retry'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -578,7 +584,7 @@ export function personalLabelRoutes(
         body: t.Object({ confirmationId: id }, closed),
         transform: ({ request }) => queryFields(request, []),
         response: { 200: consolidationResult, ...failures() },
-        detail: detail('consolidation_cancel'),
+        detail: consolidationDetail('consolidation_cancel'),
       },
       async ({ actor, params, body, headers, admission, job, session, set }) => {
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);

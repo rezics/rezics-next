@@ -1,6 +1,9 @@
 import {
   bundledSurfaces,
+  surfaceSource,
+  minecraftDownloadSummary,
   type InstalledPackage,
+  type MinecraftDownloadSource,
   type MinecraftPreparation,
   type LaunchReport,
   type WorkbenchSurface,
@@ -8,6 +11,8 @@ import {
 import type { DesktopApi } from '../../shared/desktop';
 import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { marketplaceExamples } from '../../shared/marketplace';
+import { surfaceKey } from '../../renderer/surface-choice';
 import { libraryFor } from '../../renderer/stories/library';
 import { LauncherApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
@@ -39,6 +44,97 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+function downloadFixture(initial?: MinecraftPreparation, onRepaired?: () => void): Partial<DesktopApi> {
+  let source: MinecraftDownloadSource = 'bmclapi';
+  const listeners = new Set<(attempt: MinecraftPreparation) => void>();
+  const repaired: MinecraftPreparation = {
+    id: 'last-repair',
+    instanceId: 'game-river',
+    mode: 'repair',
+    state: 'ready',
+    phase: 'verify',
+    downloads: {
+      ...minecraftDownloadSummary('bmclapi'),
+      cached: 5601,
+      bmclapi: 7,
+      official: 2,
+      mavenCentral: 1,
+      mirrorAttempts: 10,
+      mirrorFallbacks: 3,
+      mirrorMismatches: 1,
+    },
+    updatedAt: Date.UTC(2026, 4, 12),
+    cancellable: false,
+  };
+  let attempt = initial ?? repaired;
+  function publish(next: MinecraftPreparation) {
+    attempt = next;
+    for (const update of listeners) update(next);
+    return next;
+  }
+  return {
+    readMinecraftDownloadSource: async () => source,
+    setMinecraftDownloadSource: async (choice) => (source = choice),
+    readMinecraftPreparation: async (id) => (id === attempt.instanceId ? attempt : null),
+    onMinecraftPreparation: (update) => {
+      listeners.add(update);
+      return () => listeners.delete(update);
+    },
+    startMinecraftPreparation: async (instanceId, mode) => {
+      if (instanceId !== repaired.instanceId || mode !== 'repair')
+        throw Error('This example only repairs River valley.');
+      const downloads =
+        source === 'bmclapi'
+          ? { ...repaired.downloads, cached: 3158 }
+          : { ...minecraftDownloadSummary(source), cached: 3158, official: 10 };
+      const job = publish({
+        id: crypto.randomUUID(),
+        instanceId,
+        mode,
+        state: 'running',
+        phase: 'assets',
+        downloads,
+        progress: { completed: 3104, total: 5547 },
+        updatedAt: Date.now(),
+        cancellable: true,
+      });
+      window.setTimeout(() => {
+        if (attempt !== job || !listeners.size) return;
+        onRepaired?.();
+        publish({
+          ...repaired,
+          id: job.id,
+          instanceId,
+          mode,
+          updatedAt: Date.now(),
+          downloads: { ...downloads, cached: 5601 },
+        });
+      }, 6000);
+      return job;
+    },
+    cancelMinecraftPreparation: async (id, token) => {
+      if (attempt.instanceId !== id || attempt.id !== token || !attempt.cancellable) return attempt;
+      return publish({ ...attempt, state: 'cancelled', cancellable: false, updatedAt: Date.now() });
+    },
+  };
+}
+
+export const DownloadSources: Story = {
+  beforeEach: withDesktop('returning', downloadFixture),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the completed repair’s download details for mirror rejections and retry counts. Change the profile source or start another simulated repair and cancel it.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+    await expect(await canvas.findByText('Last repair · Ready')).toBeVisible();
+  },
+};
 
 export const VersionAndLoader: Story = {
   play: async ({ canvas, userEvent }) => {
@@ -136,18 +232,20 @@ function localFiles(returning = false): Partial<DesktopApi> {
   };
 }
 
+function modLibrary(prepared: boolean) {
+  const library = libraryFor('returning');
+  library.instances = library.instances.map((game) =>
+    game.id === 'game-cabin'
+      ? { ...game, minecraft: { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.10', prepared } }
+      : game,
+  );
+  return library;
+}
+
 export const LocalRequirements: Story = {
   beforeEach: withDesktop('returning', () => ({
     ...localFiles(),
-    readGameLibrary: async () => {
-      const library = libraryFor('returning');
-      library.instances = library.instances.map((game) =>
-        game.id === 'game-cabin'
-          ? { ...game, minecraft: { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.10', prepared: true } }
-          : game,
-      );
-      return library;
-    },
+    readGameLibrary: async () => modLibrary(true),
   })),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
@@ -366,6 +464,53 @@ export const OfflineModRepair: Story = {
   },
 };
 
+export const FirstModFolder: Story = {
+  beforeEach: withDesktop('returning', () => {
+    const manifest = marketplaceExamples.find(({ id }) => id === 'example.minecraft-workspace')!;
+    const surface = manifest.contributes.surfaces!.find(({ slot }) => slot === 'mods')!;
+    const owner = {
+      manifest,
+      source: { kind: 'file' as const, sha256: 'ac71'.repeat(16) },
+      revision: 'installed',
+      settings: {},
+      enabled: true,
+    };
+    const source = surfaceSource(owner, surface, false);
+    const recovery = failureFixture(true);
+    return {
+      ...recovery,
+      listWorkbenchExtensions: async () => ({ extensions: [owner], favorites: [], safeMode: false, issues: [] }),
+      readGameLibrary: async () => modLibrary(false),
+      readMinecraftModFolder: async (id) =>
+        id === 'game-cabin' ? { exists: false, files: [], duplicates: [] } : recovery.readMinecraftModFolder!(id),
+      workbenchContext: async () => ({
+        libraries: [],
+        games: [],
+        commands: [],
+        views: [],
+        loaders: [],
+        surfaces: [...bundledSurfaces, { ...surface, id: source.id, extension: manifest.id }],
+        surfaceSources: [source],
+      }),
+    };
+  }),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Cabin build has no mods folder yet. Open Manage mods and switch to the installed River valley instance to inspect its damaged managed JAR. The field kit selection belongs to Cabin build.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    window.localStorage.setItem(surfaceKey('game-cabin', 'mods'), 'example.minecraft-workspace/files');
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^Cabin build/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
+    await expect(await canvas.findByText(/This instance has no mods folder/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Open mods folder' })).toBeDisabled();
+  },
+};
+
 function failedVersion(copy: boolean): Partial<DesktopApi> {
   const current: MinecraftPreparation = {
     id: 'last-change',
@@ -373,6 +518,7 @@ function failedVersion(copy: boolean): Partial<DesktopApi> {
     mode: 'upgrade',
     state: 'failed',
     phase: 'version',
+    downloads: minecraftDownloadSummary('official'),
     updatedAt: Date.UTC(2026, 4, 12),
     cancellable: false,
     selection: { version: '1.21.4', loader: 'vanilla' },
@@ -433,31 +579,40 @@ function profileFixture(available: boolean): Partial<DesktopApi> {
     action: 'repair',
   } as const;
   return {
-    readMinecraftPreparation: async (id) => ({
-      id: 'installed',
-      instanceId: id,
-      mode: 'install',
-      state: 'ready',
-      phase: 'verify',
-      updatedAt: last.finishedAt - 80000,
-      cancellable: false,
-    }),
-    readLastLaunchFailure: async (id) => (id === 'game-river' ? last : null),
-    readLaunchReport: async () => ({
-      state: 'failed',
-      exitCode: null,
-      signal: null,
-      output: '',
-      truncated: false,
-      issue: {
-        kind: 'installation',
-        action: 'repair',
-        summary: 'The Minecraft version or loader profile is missing or damaged.',
+    ...downloadFixture(
+      {
+        id: 'installed',
+        instanceId: 'game-river',
+        mode: 'install',
+        state: 'ready',
+        phase: 'verify',
+        downloads: { ...minecraftDownloadSummary('official'), cached: 5610 },
+        updatedAt: last.finishedAt - 80000,
+        cancellable: false,
       },
-      terminalSummaries: [last],
-    }),
-    readMinecraftLaunchProfiles: async () =>
-      restored
+      () => {
+        restored = true;
+      },
+    ),
+    readLastLaunchFailure: async (id) => (id === 'game-river' ? last : null),
+    readLaunchReport: async (id) =>
+      id !== 'game-river'
+        ? null
+        : {
+            state: 'failed',
+            exitCode: null,
+            signal: null,
+            output: '',
+            truncated: false,
+            issue: {
+              kind: 'installation',
+              action: 'repair',
+              summary: 'The Minecraft version or loader profile is missing or damaged.',
+            },
+            terminalSummaries: [last],
+          },
+    readMinecraftLaunchProfiles: async (id) =>
+      id !== 'game-river' || restored
         ? { state: 'ready' }
         : available
           ? {
@@ -471,24 +626,67 @@ function profileFixture(available: boolean): Partial<DesktopApi> {
       if (id !== 'game-river' || revision !== 'f'.repeat(64) || !available) throw Error('Check the profiles again.');
       restored = true;
     },
-    startMinecraftPreparation: async () => {
-      throw Error('This offline example cannot download game files.');
-    },
   };
 }
 
+const localProfiles = withDesktop('returning', () => profileFixture(true));
+
 export const OfflineProfileRepair: Story = {
-  beforeEach: withDesktop('returning', () => profileFixture(true)),
+  beforeEach: localProfiles,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Open installation' }));
-    await expect(await canvas.findByRole('heading', { name: 'Installation' })).toHaveFocus();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open Installation' }));
+    await expect(await canvas.findByRole('button', { name: 'Restore launch profiles' })).toHaveFocus();
   },
 };
+
+export const RestoredProfiles: Story = {
+  tags: ['!dev'],
+  beforeEach: localProfiles,
+  play: async (context) => {
+    await OfflineProfileRepair.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Restore launch profiles' }));
+    await expect(await canvas.findByRole('button', { name: 'Play' })).toBeEnabled();
+    await expect(canvas.getByText('Last launch failed · Installation')).toBeVisible();
+  },
+};
+
+const missingProfile = withDesktop('returning', () => profileFixture(false));
+
 export const MissingProfileSource: Story = {
-  beforeEach: withDesktop('returning', () => profileFixture(false)),
+  beforeEach: missingProfile,
   play: async (context) => {
     await VersionAndLoader.play!(context);
-    await expect(await context.canvas.findByRole('button', { name: 'Review full repair' })).toBeVisible();
+    await expect(await context.canvas.findByRole('button', { name: 'Open Installation for repair' })).toBeVisible();
+    await expect(context.canvas.queryByRole('button', { name: 'Verify and repair' })).toBeNull();
+    await expect(context.canvas.queryByRole('button', { name: 'Play' })).toBeNull();
+  },
+};
+
+export const OpenRepair: Story = {
+  tags: ['!dev'],
+  beforeEach: missingProfile,
+  play: async (context) => {
+    await MissingProfileSource.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Open Installation for repair' }));
+    await expect(await canvas.findByText(/No matching local copy/)).toBeVisible();
+    await expect(await canvas.findByText('Last install · Ready')).toBeVisible();
+    const verify = canvas.getByRole('button', { name: 'Verify and repair' });
+    if (!window.navigator.onLine) {
+      await expect(canvas.getByRole('button', { name: 'Recheck local profiles' })).toHaveFocus();
+      await expect(verify).toBeDisabled();
+      return;
+    }
+    await expect(verify).toHaveFocus();
+    await userEvent.click(verify);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }));
+    const result = await canvas.findByText('Last repair · Cancelled');
+    await expect(result.closest('[role="status"]')).toHaveFocus();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open Installation' }));
+    const retry = canvas.getByRole('button', { name: 'Retry repair' });
+    await expect(retry).toHaveFocus();
+    await expect(retry).toBeEnabled();
   },
 };

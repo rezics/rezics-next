@@ -27,6 +27,8 @@ import {
 } from 'react';
 import { ArrowLeft, ChevronRightIcon, FileClock, Link2 } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import { PublishingSettings } from './publishing';
+import { pairingPrefix } from '../accounts/publishing/pairing';
 import { SettingsViewer } from './settings-viewer';
 import { useSettingsAmbient } from './adapters/ambient-view';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -465,8 +467,24 @@ function SettingsSections({
   // A fragment is never sent to the server. Wait for hydration before applying it to the shared HTML.
   const hash = hydrated ? new URL(location.publicHref, 'https://rezics.local').hash.slice(1) : '';
   const notificationTarget = hydrated ? notificationPreferenceTarget(location.publicHref) : undefined;
-  const current = selectedSettingsSection(sections, hash, hydrated && requestedManagedTarget !== undefined);
+  const current = selectedSettingsSection(
+    sections,
+    hash.startsWith(pairingPrefix) ? 'publishing' : hash,
+    hydrated && requestedManagedTarget !== undefined,
+  );
   const selected = current.id;
+  useLayoutEffect(() => {
+    if (hash !== 'shelf' || selected !== 'shelf') return;
+    const heading = document.getElementById('settings-shelf-heading');
+    if (!heading) return;
+    const frame = requestAnimationFrame(() => {
+      if (!heading.isConnected || heading.closest('[hidden], [inert]')) return;
+      if (document.activeElement !== document.body && document.activeElement !== heading) return;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, selected, location.state.__TSR_key]);
   // Only a deliberate selection can claim focus. History and access changes never replay an old activation.
   const activeSelection = selection?.id === selected && selection.search === location.searchStr ? selection : null;
   useLayoutEffect(() => {
@@ -514,7 +532,7 @@ function SettingsSections({
     const target =
       panel.querySelector<HTMLElement>('[role="alert"]') ??
       panel.querySelector<HTMLElement>(
-        '#settings-editor-heading, #settings-reading-heading, #settings-notifications-heading',
+        '#settings-editor-heading, #settings-reading-heading, #settings-shelf-heading, #settings-notifications-heading',
       );
     if (target) {
       target.tabIndex = -1;
@@ -533,6 +551,11 @@ function SettingsSections({
     }
   };
   const recovery = { retryAt, pending: retrying, onRetry: retrySettings };
+  // Only a matched website read can name the person managing a different account.
+  const viewer =
+    owner.readCurrent() && owner.subject === page.accountId && page.renameAccount?.accountId === page.accountId
+      ? page.renameAccount
+      : undefined;
   const panels: Record<SettingsSection['id'], ReactNode> = {
     reading: (
       <section id="reading" aria-labelledby="settings-reading-heading" className="scroll-mt-20">
@@ -582,9 +605,7 @@ function SettingsSections({
           <ContentSection>
             <ContentSectionHeader>
               <ContentSectionTitle>
-                <h2>
-                  {m.editor_preferences_heading()} · {m.settings_shelf_heading()}
-                </h2>
+                <h2>{m.editor_preferences_heading()}</h2>
               </ContentSectionTitle>
             </ContentSectionHeader>
             <ContentSectionBody>
@@ -592,6 +613,10 @@ function SettingsSections({
             </ContentSectionBody>
           </ContentSection>
         )}
+      </div>
+    ),
+    shelf: (
+      <section id="shelf" aria-labelledby="settings-shelf-heading" className="scroll-mt-20">
         {'preferences' in page ? (
           <ShelfCard
             initial={page.preferences}
@@ -600,8 +625,21 @@ function SettingsSections({
             io={io.shelf}
             onVersionChange={io.notifications.confirmed}
           />
-        ) : null}
-      </div>
+        ) : (
+          <ContentSection>
+            <ContentSectionHeader>
+              <ContentSectionTitle>
+                <h2 id="settings-shelf-heading" tabIndex={-1}>
+                  {m.settings_shelf_heading()}
+                </h2>
+              </ContentSectionTitle>
+            </ContentSectionHeader>
+            <ContentSectionBody>
+              <SettingsRecovery state={page.state} failure={page.failure} {...recovery} />
+            </ContentSectionBody>
+          </ContentSection>
+        )}
+      </section>
     ),
     search: <SearchPreferences />,
     notifications:
@@ -652,6 +690,7 @@ function SettingsSections({
         <PrivacySection />
       </div>
     ),
+    publishing: <PublishingSettings owner={owner} fragment={hash} />,
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
         <VerificationSection />
@@ -680,6 +719,7 @@ function SettingsSections({
         {managedTarget !== undefined ? (
           <ManagedAccountDetail
             accountId={managedTarget}
+            viewer={viewer}
             backHref={managedBackHref}
             onBack={returnToManagedDirectory}
             initials={content.initials}
@@ -727,7 +767,8 @@ function SettingsSections({
       </section>
     ),
   };
-  const back = (
+  // A managed selection has its own in-page return which retains the directory query.
+  const back = (requestedManagedTarget === undefined || (hydrated && selected !== 'account')) && (
     <Link
       to="/accounts"
       preload={false}
@@ -737,14 +778,9 @@ function SettingsSections({
       {m.managed_back()}
     </Link>
   );
-  // The read belongs to the signed-in viewer, even while a different account is open for management.
-  const viewerHandle =
-    owner.readCurrent() && owner.subject === page.accountId && page.renameAccount?.accountId === page.accountId
-      ? page.renameAccount.handle?.trim()
-      : undefined;
   const navigation = (
     <>
-      <div className="mb-3 border-b border-border pb-2">{back}</div>
+      {back && <div className="mb-3 border-b border-border pb-2">{back}</div>}
       <SectionsNavigation
         sections={sections}
         selected={selected}
@@ -775,8 +811,8 @@ function SettingsSections({
             </Workspace>
           )}
         </div>
-        {(selected !== 'account' || managedTarget !== undefined || managedSelectionUnavailable) && (
-          <SettingsViewer accountId={page.accountId} handle={viewerHandle} />
+        {(selected !== 'account' || managedSelectionUnavailable) && (
+          <SettingsViewer accountId={page.accountId} handle={viewer?.handle?.trim()} />
         )}
         {hydrated && Workspace && (
           <VisibilityNavigation sections={sections} selected={selected} onSelect={selectSection} />

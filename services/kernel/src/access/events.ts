@@ -39,23 +39,16 @@ const principal = Type.Object(
   { kind: Type.Union([Type.Literal('organization'), Type.Literal('realm')]), id: identity },
   { additionalProperties: false },
 );
-const grantFields = {
-  resource,
-  actions: Type.Array(action, { minItems: 1 }),
-  // Commands return the supplied PostgreSQL range text, not a normalized timestamp.
-  valid: Type.String(),
-};
-const grant = Type.Union([
-  Type.Object({ ...grantFields, subject }, { additionalProperties: false }),
-  Type.Object(
-    {
-      ...grantFields,
-      subjectId: identity,
-      subjectRole: Type.Union([Type.Literal(''), Type.Literal('owner'), Type.Literal('member')]),
-    },
-    { additionalProperties: false },
-  ),
-]);
+const grant = Type.Object(
+  {
+    resource,
+    subject,
+    actions: Type.Array(action, { minItems: 1 }),
+    // Commands return the supplied PostgreSQL range text, not a normalized timestamp.
+    valid: Type.String(),
+  },
+  { additionalProperties: false },
+);
 const roleGrant = Type.Object(
   { resource, subject, role: Type.String({ pattern: '^[a-z][a-z0-9_.-]*$(?![\\s\\S])' }), valid: Type.String() },
   { additionalProperties: false },
@@ -216,6 +209,7 @@ export function ACCESS_EVENTS() {
         'com.rezics.access.role-grant.create.v1': roleGrant,
         'com.rezics.access.role-grant.change.v1': roleGrant,
         'com.rezics.access.role-grant.revoke.v1': roleGrant,
+        'com.rezics.access.assignment.claim.v1': assignment,
         'com.rezics.access.assignment.create.v1': assignment,
         'com.rezics.access.assignment.revoke.v1': assignment,
         'com.rezics.access.governance.bootstrapped.v1': Type.Object(
@@ -386,28 +380,6 @@ export function ACCESS_EVENTS() {
             proofTransactionId: identity,
             outcome: membershipOutcome,
           },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.realm-membership-legacy-adopted.v1': Type.Object(
-          { ...membershipHold, transition: membershipTransition },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.realm-membership-legacy-recorded.v1': Type.Object(
-          {
-            accountId: identity,
-            reservationId: identity,
-            realmId: identity,
-            holdTransactionId: identity,
-            state: Type.Union([membershipOutcome, Type.Literal('pending'), Type.Literal('uncertain')]),
-          },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.realm-membership-legacy-page.v1': Type.Object(
-          { afterId: Type.Union([identity, Type.Null()]), completed: Type.Boolean() },
-          { additionalProperties: false },
-        ),
-        'com.rezics.access.membership-inverse-bootstrapped.v1': Type.Object(
-          { ...membershipHold, sourceTransactionId: identity },
           { additionalProperties: false },
         ),
         'com.rezics.access.membership-inverse-released.v1': Type.Object(

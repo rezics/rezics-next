@@ -1,20 +1,34 @@
 # Private media visit
 
 The signed-in `/library/media` route reads one window of up to 20 uploads. A row identifies the
-purpose, a collision-aware reference, processing state, local reservation date and available size.
+purpose, processing state, local reservation date and available size. Matching purpose, date and size
+add a short reference so that two similar files can still be distinguished.
 Only disclosed thread and Realm destinations navigate. Returning to a present row restores its
 inspection and keyboard target. The shared history return uses the exact media identity, viewer,
 cursor, locale and source. The newly admitted page supplies all content.
 
 Open a row for exact reference inspection and copy, timestamps, file details and available formats.
-The inventory requests no media bodies. Each advertised format opens separately through the existing
-Worker authorization. Moving inspection drops the previous destinations. No new grant, upload or
-reservation is inferred from an entry.
+Listing and expanding rows request no media bodies. Each advertised format opens separately through
+the existing Worker authorization. Moving inspection drops the previous destinations. No new grant,
+upload or reservation is inferred from an entry.
+
+For a processing Knowledge image, the inventory has no document address. When current advice permits
+checking the upload, explain how to retry a failure in the [original editor](../../knowledge/public-reading.md#managed-image-bindings)
+or dismiss the attachment. After closing the editor, find the document in Knowledge and check for the
+image before starting a new upload. The inventory cannot recover the editor's file or insert an image.
 
 ## Removal
 
-Confirm against the same file reference. Focus starts on Cancel. Cancel and Escape return to the
-removal control. The original sender and exact intent stay mounted during submission and uncertainty.
+Confirm the file by purpose, local reservation time and size. Matching rows retain the short reference.
+For a Knowledge image, explain that removal affects the uploaded file and leaves the document in place.
+The image may stop appearing wherever that file is used. The list cannot establish any particular use.
+**Check image** requests the smallest advertised derivative for this file through the same Worker route.
+The full picture fits above the final controls. A failed preview offers another explicit attempt at that
+destination. There is no automatic retry, original-file fallback or lookup of a withheld destination.
+Changing the selected variant or leaving confirmation discards the preview.
+
+Focus starts on Cancel. Cancel and Escape return to the same row’s removal control.
+The original sender and exact `media.erase` intent stay mounted during submission and uncertainty.
 A synchronous gate also protects the interval before the sending state renders. Other rows remain
 inspectable. The outcome names the original file and offers return and same-request retry while
 current advice still permits them. Acknowledgement triggers a fresh read. A changed list alone

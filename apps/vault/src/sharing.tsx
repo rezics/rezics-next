@@ -2,28 +2,33 @@ import { useMemo, useRef, useState } from 'react';
 import { CircleCheck } from 'lucide-react';
 import type { Entry, Member, View } from '@rezics/vault';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Reference, searchPrefixes } from './references';
+import { RecipientPicker } from './recipient-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { CancelPrompt, Failure, Field, Prompt, useClient, useFieldError, useTask, Value } from './ui';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { CancelPrompt, Failure, Prompt, useClient, useFieldError, useTask, Value } from './ui';
 import { access, emergency, items, kinds, security, text } from './messages';
-import { folderPath } from './folders';
+import { folderPath, organization, type OrganizationView } from '@rezics/vault/view';
 import { group, type Groups } from './model';
+import { itemAddress } from './item-list';
 
-function context(row: Entry, groups: Groups) {
-  const { username, url, folder, kind } = row.value;
-  const path = folderPath(groups, folder)
-    .map((part) => part.value.title)
+function context(row: Entry, org: OrganizationView) {
+  const { username, kind } = row.value;
+  const url = itemAddress(row.value);
+  const path = folderPath(org, org.places.get(row.item)?.folder)
+    .map((part) => part.title)
     .join(' / ');
-  return [url, username, path, !url && !username && kinds[kind], row.deleted && items.deleted]
+  return [kind === 'login' ? 'Account details' : kinds[kind], url, username, path, row.deleted && items.deleted]
     .filter(Boolean)
     .join(' · ');
 }
 
-function shareOptions(groups: Groups) {
+function shareOptions(groups: Groups, org: OrganizationView) {
   const candidates = [...groups.values()]
+    .filter((versions) => versions.length === 1 && !versions[0]!.invalid)
     .map((versions) => versions.find((row) => !row.deleted && !row.redacted && !row.destroyed))
     .filter((row): row is Entry => !!row);
   const titles = new Set<string>();
@@ -35,26 +40,36 @@ function shareOptions(groups: Groups) {
   const labels = candidates
     .map((row) => {
       const title = row.value.title;
-      const label = duplicates.has(title) ? title + ' · ' + context(row, groups) : title;
+      const label =
+        duplicates.has(title) || row.value.account || row.value.kind === 'login'
+          ? title + ' · ' + context(row, org)
+          : title;
       return [row.item, label] as const;
     })
     .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
-  const ambiguous = new Map<string, number>();
-  let match = 0;
-  const options = new Map(
-    labels.map(([item, label], index) => {
-      if (labels[index - 1]?.[1] !== label) match = 0;
-      if (match || labels[index + 1]?.[1] === label) {
-        ambiguous.set(item, ++match);
-        label = access.match(match) + ' · ' + label;
-      }
-      return [item, label] as const;
-    }),
+  const ambiguous = identityPeers(
+    labels,
+    ([id]) => id,
+    ([, label]) => [label],
   );
-  return { options, ambiguous };
+  const prefixes = searchPrefixes(labels.map(([id]) => id));
+  const options = new Map(
+    labels.map(([id, label]) => [id, ambiguous.has(id) ? label + ' · ' + prefixes.get(id) : label] as const),
+  );
+  return { options, ambiguous: new Map([...ambiguous.keys()].map((id) => [id, prefixes.get(id)!])) };
 }
 
-function Target({ groups, item, ambiguous }: { groups: Groups; item: string | null; ambiguous: Map<string, number> }) {
+function Target({
+  groups,
+  item,
+  ambiguous,
+  org,
+}: {
+  org: OrganizationView;
+  groups: Groups;
+  item: string | null;
+  ambiguous: Map<string, string>;
+}) {
   if (item === null) return <strong>{access.whole}</strong>;
   const versions = groups.get(item);
   const match = ambiguous.get(item);
@@ -64,18 +79,26 @@ function Target({ groups, item, ambiguous }: { groups: Groups; item: string | nu
       {versions.map((row, index) => (
         <div key={row.id}>
           <strong>
-            {match && access.match(match) + ' · '}
             {versions.length > 1 && items.version(index + 1) + ' · '}
             <bdi>{row.value.title}</bdi>
           </strong>
-          <bdi className="block text-sm text-muted-foreground">{context(row, groups)}</bdi>
+          <bdi className="block text-sm text-muted-foreground">{context(row, org)}</bdi>
+          {row.value.kind === 'login' && (
+            <p>Includes account fields, notes and attachments. Sign-in methods are separate.</p>
+          )}
+          {row.value.account && (
+            <p>Only this method and its saved details are included. Other methods stay separate.</p>
+          )}
+          {row.value.kind === 'passkey' && (
+            <p>The recipient can sign in with this passkey. Remove it at the website to stop future use.</p>
+          )}
+          {row.value.localOtp && <p>The setup key stays on this device.</p>}
         </div>
       ))}
       {match && (
-        <NativeDisclosure label={access.checkItem}>
-          <p className="mb-2 text-muted-foreground">{access.compareItem}</p>
-          <Value label={items.id} value={item} />
-        </NativeDisclosure>
+        <span className="text-sm text-muted-foreground">
+          Item <Reference value={item} label={items.id} prefixLength={match.length} />
+        </span>
       )}
     </div>
   );
@@ -83,14 +106,6 @@ function Target({ groups, item, ambiguous }: { groups: Groups; item: string | nu
 
 function rights(member: Member) {
   return [member.write ? access.write : access.read, member.history ? access.history : access.future].join(' · ');
-}
-
-function Recipient({ member }: { member: Member }) {
-  return (
-    <NativeDisclosure label={access.checkRecipient}>
-      <Value label={text.profile} value={member.id} />
-    </NativeDisclosure>
-  );
 }
 
 // The item title is not an identity. Recheck the exact versions and access epoch
@@ -153,8 +168,9 @@ function Consequences({ review, members }: { review: Review; members: Member[] }
 
 export function Sharing({ view, connected }: { view: View; connected: boolean }) {
   const client = useClient();
-  const groups = useMemo(() => group(view.heads), [view.heads]);
-  const { options, ambiguous } = useMemo(() => shareOptions(groups), [groups]);
+  const groups = useMemo(() => group(view.heads.filter((e) => !e.value.organization)), [view.heads]);
+  const org = useMemo(() => organization(view), [view]);
+  const { options, ambiguous } = useMemo(() => shareOptions(groups, org), [groups, org]);
   const { directory } = view;
   const others = directory.members.filter((member) => member.id !== directory.owner);
   const [review, setReview] = useState<Review>();
@@ -162,9 +178,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
   const [history, setHistory] = useState(false);
   const [selection, setSelection] = useState('');
   const [verified, setVerified] = useState(false);
-  const scope = useRef<HTMLSelectElement>(null);
-  const manual = useRef<HTMLInputElement>(null);
-  const [reused, setReused] = useState(false);
+  const scope = useRef<HTMLButtonElement>(null);
   const [recipientId, setRecipientId] = useState('');
   const recipientField = useFieldError();
   const [outcome, setOutcome] = useState<{ message: string; member: Member; epoch: number }>();
@@ -185,21 +199,25 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
     clearError();
   };
 
-  function chooseRecipient(member?: Member) {
-    recipientField.clear();
+  function clearFeedback() {
     clearError();
     setOutcome(undefined);
-    setReused(!!member);
-    setRecipientId(member?.id ?? '');
+  }
+
+  function chooseRecipient(id: string, focus = false) {
+    recipientField.clear();
+    clearFeedback();
+    setRecipientId(id);
     // Reuse the ID only. Never carry an earlier scope or permissions to another share.
     setSelection('');
     setHistory(false);
     setWrite(false);
-    requestAnimationFrame(() => {
-      const target = member ? scope.current : manual.current;
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'center' });
-    });
+    if (focus)
+      requestAnimationFrame(() => {
+        const target = scope.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center' });
+      });
   }
 
   function commit({ member, remove, key }: Review) {
@@ -224,7 +242,6 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
         readback && (remove ? !share : share && share.write === member.write && share.history === member.history);
       if (!remove) {
         setRecipientId('');
-        setReused(false);
         setSelection('');
         setHistory(false);
         setWrite(false);
@@ -245,21 +262,17 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
   return (
     <>
       {connected ? (
-        <FormSection
-          title={access.sharing}
-          description={others.some((member) => !member.emergency) ? access.help + ' ' + access.reuseHint : access.help}
-        >
+        <FormSection title={access.sharing}>
           <form
             className="grid gap-4"
             autoComplete="off"
-            onChange={() => {
-              clearError();
-              setOutcome(undefined);
-            }}
+            onChange={clearFeedback}
             onSubmit={(event) => {
               event.preventDefault();
               if (pending || !selection || missing) return;
-              const id = recipientId.trim().toLowerCase();
+              const id = String(new FormData(event.currentTarget).get('id') ?? '')
+                .trim()
+                .toLowerCase();
               if (!id || id === directory.owner)
                 return recipientField.reject(event.currentTarget, 'id', id ? access.self : access.mismatch);
               const key = reviewKey(view, item);
@@ -272,61 +285,33 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
               });
             }}
           >
-            {reused ? (
-              <div className="grid min-w-0 gap-2">
-                <Value label={access.recipient} value={recipientId} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="ui-touch-target justify-self-start"
-                  disabled={pending}
-                  onClick={() => chooseRecipient()}
-                >
-                  {access.another}
-                </Button>
-              </div>
-            ) : (
-              <Field
-                ref={manual}
-                label={access.recipient}
-                name="id"
-                value={recipientId}
-                problem={recipientField.problem('id')}
-                onChange={(event) => {
-                  recipientField.clear();
-                  setRecipientId(event.target.value);
-                }}
-                required
-                disabled={pending}
-              />
-            )}
-            <Label className="grid gap-2">
-              {access.scope}
-              <NativeSelect
-                ref={scope}
-                required
-                className="w-full"
-                value={selection}
-                disabled={pending}
-                onChange={(event) => setSelection(event.target.value)}
-              >
-                <option value="" disabled>
-                  {access.select}
-                </option>
-                <option value="vault">{access.whole}</option>
-                {missing && (
-                  <option value={selection} disabled>
-                    {items.missing}
-                  </option>
-                )}
-                {[...options].map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <RecipientPicker
+              views={[view]}
+              label={access.recipient}
+              name="id"
+              selection={recipientId}
+              onSelect={chooseRecipient}
+              disabled={pending}
+              problem={recipientField.problem('id')}
+              clear={recipientField.clear}
+            />
+            <ChoiceField
+              label={access.scope}
+              ref={scope}
+              required
+              value={selection}
+              disabled={pending}
+              onValueChange={(value) => {
+                clearFeedback();
+                setSelection(value);
+              }}
+              items={[
+                { value: '', label: access.select, disabled: true },
+                { value: 'vault', label: access.whole },
+                ...(missing ? [{ value: selection, label: items.missing, disabled: true }] : []),
+                ...[...options].map(([value, label]) => ({ value, label })),
+              ]}
+            />
             {selection && (
               <div role="status" className="-mt-2 text-sm">
                 {missing ? (
@@ -334,7 +319,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
                 ) : item === null ? (
                   access.wholeHelp
                 ) : (
-                  <Target groups={groups} ambiguous={ambiguous} item={item} />
+                  <Target org={org} groups={groups} ambiguous={ambiguous} item={item} />
                 )}
               </div>
             )}
@@ -371,11 +356,14 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
               className="flex flex-col justify-between gap-2 border-b pb-4 last:border-b-0"
             >
               <div className="grid min-w-0 flex-1 gap-1">
-                <Target groups={groups} ambiguous={ambiguous} item={member.item} />
+                <Target org={org} groups={groups} ambiguous={ambiguous} item={member.item} />
                 <p>{rights(member)}</p>
               </div>
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <Recipient member={member} />
+                <span className="text-sm text-muted-foreground">
+                  {access.choose}{' '}
+                  <Reference value={member.id} label={access.choose} peers={others.map((person) => person.id)} />
+                </span>
                 {member.emergency ? (
                   <p>{emergency.settings}</p>
                 ) : (
@@ -386,7 +374,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
                         size="sm"
                         className="ui-touch-target"
                         disabled={pending}
-                        onClick={() => chooseRecipient(member)}
+                        onClick={() => chooseRecipient(member.id, true)}
                       >
                         {access.reuse}
                       </Button>
@@ -418,7 +406,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
         >
           <div className="grid min-w-0 gap-4">
             <div className="grid gap-2">
-              <Target groups={groups} ambiguous={ambiguous} item={review.member.item} />
+              <Target org={org} groups={groups} ambiguous={ambiguous} item={review.member.item} />
               <Consequences review={review} members={others} />
               <Value label={access.recipient} value={review.member.id} />
             </div>

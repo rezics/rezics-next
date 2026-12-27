@@ -1,10 +1,10 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { RealmPicker, type RealmChoice } from '../community/realm-picker';
 import { useCriteriaQuery } from './header-search/criteria-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { captureSearchResultReturn, settleSearchResultReturn } from './search-window/result-return';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from './get-choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Search } from 'lucide-react';
@@ -110,6 +110,8 @@ export function RealmAuthorSearchPage({
         </>
       ) : (
         <RealmAuthorForm
+          key={JSON.stringify([owner, locale, fields.realm, fields.author, fields.kind])}
+          viewer={signedIn ? session.subject : null}
           fields={fields}
           locale={locale}
           title={rows.data?.state === 'ready' ? rows.data.realmTitle : undefined}
@@ -181,15 +183,18 @@ export function RealmAuthorSearchPage({
 }
 
 function RealmAuthorForm({
+  viewer,
   fields,
   locale,
   title,
 }: {
+  viewer: string | null;
   fields: RealmAuthorFields;
   locale: Locale;
   title: string | undefined;
 }) {
   const options = { locale };
+  const kindId = useId();
   const committed = fields.author && '@' + fields.author;
   const [author, setAuthor] = useState(committed);
   const { form, inHeader } = useCriteriaQuery({
@@ -199,41 +204,42 @@ function RealmAuthorForm({
     maxLength: 65,
     onChange: setAuthor,
   });
-  const [realm, setRealm] = useState(fields.realm);
+  const [choice, setChoice] = useState<RealmChoice | null>();
   const [editing, setEditing] = useState(false);
-  const realmTitle = realm === fields.realm ? title : undefined;
+  const selected =
+    choice === undefined
+      ? fields.realm
+        ? {
+            realmId: fields.realm,
+            viewer,
+            title: title || (realmIdPattern.test(fields.realm) ? '' : fields.realm),
+            address: null,
+          }
+        : null
+      : choice;
   return (
     <>
       <PageHeading>{m.search_realm_author_title({}, options)}</PageHeading>
       <form
         ref={form}
-        key={JSON.stringify([locale, fields.realm, fields.author, fields.kind])}
+        onSubmit={(event) => {
+          if (editing || !selected) event.preventDefault();
+        }}
         action={realmAuthorHref(locale)}
         method="get"
         className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
       >
         {fields.order && <input type="hidden" name="order" value={fields.order} />}
-        <label className="col-span-2 min-w-0 text-sm font-medium sm:col-span-1">
-          {realmTitle && !editing ? m.realm_resource_label({}, options) : m.search_realm_author_realm({}, options)}
-          <input type="hidden" name="realm" value={realm} />
-          <Input
-            className="ui-touch-target mt-1 block"
-            required
-            maxLength={64}
-            value={editing ? realm : realmTitle || (realmIdPattern.test(realm) ? shortenIdentifier(realm) : realm)}
-            onFocus={(event) => {
-              setEditing(true);
-              const input = event.currentTarget;
-              requestAnimationFrame(() => {
-                if (input === document.activeElement) input.select();
-              });
-            }}
-            onBlur={() => setEditing(false)}
-            onChange={(event) => setRealm(event.currentTarget.value)}
-            autoCapitalize="none"
-            spellCheck={false}
+        <div className="col-span-full min-w-0">
+          <input type="hidden" name="realm" value={selected?.realmId ?? ''} />
+          <RealmPicker
+            label={m.realm_resource_label({}, options)}
+            viewer={viewer}
+            value={selected}
+            onValueChange={setChoice}
+            onEditingChange={setEditing}
           />
-        </label>
+        </div>
         {inHeader ? (
           <input type="hidden" name="author" value={author} />
         ) : (
@@ -251,15 +257,21 @@ function RealmAuthorForm({
             />
           </label>
         )}
-        <label className="min-w-0 text-sm font-medium">
-          {m.search_result_kind({}, options)}
-          <NativeSelect className="mt-1 w-full [&>select]:ui-touch-target" name="kind" defaultValue={fields.kind}>
-            <NativeSelectOption value="discussion">{m.board_directory_discussion({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="review">{m.board_directory_reviews({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="reply">{m.search_realm_author_replies({}, options)}</NativeSelectOption>
-          </NativeSelect>
-        </label>
-        <Button type="submit" className="ui-touch-target self-end">
+        <div className="min-w-0 text-sm font-medium">
+          <label htmlFor={kindId}>{m.search_result_kind({}, options)}</label>
+          <GetChoiceField
+            id={kindId}
+            className="mt-1 ui-touch-target"
+            name="kind"
+            defaultValue={fields.kind}
+            items={[
+              { value: 'discussion', label: m.board_directory_discussion({}, options) },
+              { value: 'review', label: m.board_directory_reviews({}, options) },
+              { value: 'reply', label: m.search_realm_author_replies({}, options) },
+            ]}
+          />
+        </div>
+        <Button type="submit" className="ui-touch-target self-end" disabled={editing || !selected}>
           <Search className="size-4" aria-hidden="true" />
           {m.search_submit({}, options)}
         </Button>

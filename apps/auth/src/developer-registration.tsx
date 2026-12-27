@@ -191,6 +191,7 @@ export function RegistrationForm({
             platform={platform}
             publisher={publisher}
             callback={callback}
+            appId={app?.app_id}
           />
         ) : null}
         {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}

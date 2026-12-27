@@ -25,6 +25,7 @@ import {
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
 import { PublicBookDetails } from '../book-detail-publication.ts';
+import { subjectCountRoute } from './subject-counts.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
@@ -78,7 +79,7 @@ import {
 } from '../../access/subject-detail-permission-clock.ts';
 import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
+import { customMethod, defineRateLimit } from '../../http/route-metadata.ts';
 import { HistoryReceiptTooLargeError } from '../../history/contract/errors.ts';
 import { isImportCatalogueWalk, ProblemError, problemSchema } from '../../http/problem.ts';
 import {
@@ -101,7 +102,6 @@ import { waitForRelatedSubjectLinks } from '../link-freshness.ts';
 import { listSubjectGraph } from '../graph.ts';
 import { readSubjectRelationCounts, type SubjectRelationCountResponse } from '../counts.ts';
 import { isNormalizedEditionIsbn, MAX_ISBN_EDITIONS, readIsbnEditions } from '../isbn-editions.ts';
-import { customMethod } from '../../http/custom-method.ts';
 import {
   moderateStatement,
   moderateSubject,
@@ -202,6 +202,7 @@ export function ItemSchema() {
         release: t.String(),
         context: t.String({ format: 'uuid' }),
         resolution: t.Record(t.String(), t.Any()),
+        statementSelections: t.Optional(t.Record(t.String(), t.Union([t.Literal('inherit'), t.Literal('replace')]))),
         relationCounts: t.Record(t.String(), t.Integer({ minimum: 0 })),
         labels: t.Record(t.String(), t.String()),
         descriptions: t.Record(t.String(), t.String()),
@@ -269,6 +270,16 @@ const revisionCandidateFields = {
   context: t.String({ format: 'uuid' }),
   reading: revisionReading,
 };
+const revisionTermFields = t.Array(
+  t.Object(
+    {
+      field: t.Union([t.Literal('labels'), t.Literal('descriptions'), t.Literal('aliases')]),
+      languages: t.Array(t.String()),
+    },
+    { additionalProperties: false },
+  ),
+  { maxItems: 3 },
+);
 export const RevisionDetailSchema = t.Object(
   {
     subject: t.String({ format: 'uuid' }),
@@ -281,16 +292,7 @@ export const RevisionDetailSchema = t.Object(
       t.Object(
         {
           kind: t.Literal('terms'),
-          fields: t.Array(
-            t.Object(
-              {
-                field: t.Union([t.Literal('labels'), t.Literal('descriptions'), t.Literal('aliases')]),
-                languages: t.Array(t.String()),
-              },
-              { additionalProperties: false },
-            ),
-            { maxItems: 3 },
-          ),
+          fields: revisionTermFields,
         },
         { additionalProperties: false },
       ),
@@ -434,6 +436,7 @@ function readResponse() {
     t.Object(
       {
         subject: ItemSchema(),
+        maintainedWordCount: t.Optional(t.String({ format: 'uuid' })),
         selectedSynopsis: t.Optional(
           t.Union([
             t.Object(
@@ -945,7 +948,11 @@ function subjectRoutes(
       },
     },
   });
-  return app
+  // Match the missing-anchor error before the dynamic Subject route. This is not a callable operation.
+  app.get('/v1/subjects/graph', { detail: { hide: true, ...{ 'x-exposure': 'public' } } }, () => {
+    throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
+  });
+  return subjectCountRoute(app, { pool, access, routeKey, clock, nativeCreationEntry, candidateError })
     .post(
       '/v1/subjects',
       {
@@ -1010,6 +1017,7 @@ function subjectRoutes(
               });
               if (body.type === 'schema:Book') offerSubjectPreparation(authorization, installed, account, pool);
               return createSubject(pool, {
+                routeKey,
                 actor: account,
                 target,
                 idempotencyKey: key,
@@ -1379,8 +1387,10 @@ function subjectRoutes(
                           role: t.Unsafe<(typeof artworkRoles)[number]>(
                             t.Union(artworkRoles.map((role) => t.Literal(role))),
                           ),
-                          cover: CoverSummarySchema.anyOf[0],
-                          zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
+                          cover: t.Object(
+                            { ...CoverSummarySchema.anyOf[0].properties, statement: t.String({ format: 'uuid' }) },
+                            { additionalProperties: false },
+                          ),
                         },
                         { additionalProperties: false },
                       ),
@@ -1492,6 +1502,7 @@ function subjectRoutes(
           context: t.Optional(EditorialBodyContext),
           language: t.Optional(t.String()),
           includeViewerActions: t.Optional(t.Boolean()),
+          includeCountMaintenance: t.Optional(t.Boolean()),
           includeDocuments: t.Optional(t.Boolean()),
           selectedSynopsis: t.Optional(t.String({ maxLength: 2048 })),
           reviewIdentitySource: t.Optional(
@@ -1567,6 +1578,7 @@ function subjectRoutes(
           (query.context === undefined || query.context === GLOBAL_CONTEXT) &&
           !request.headers.has(SESSION_HEADER) &&
           !query.includeViewerActions &&
+          !query.includeCountMaintenance &&
           !query.includeDocuments &&
           !selectedSynopsis &&
           !reviewIdentity &&
@@ -1669,6 +1681,7 @@ function subjectRoutes(
             ...(selectedSynopsis ? { selectedSynopsis } : {}),
             ...(reviewIdentity ? { reviewIdentity } : {}),
             ...(query.includeViewerActions ? { includeViewerActions: true } : {}),
+            ...(query.includeCountMaintenance ? { includeCountMaintenance: true } : {}),
             ...(query.includeDocuments ? { includeDocuments: true } : {}),
             ...(bindings ? { viewerActionBindings: bindings } : {}),
           });
@@ -2003,6 +2016,7 @@ function subjectRoutes(
               const cited =
                 introduction && (await checkIntroduction(params.id, introduction, { actor, deadline: job.deadline }));
               return proposeStatement(pool, {
+                routeKey,
                 ...(introduction && cited ? { introduction: { subject: params.id, ...introduction } } : {}),
                 subject: params.id,
                 statement: body.statement,
@@ -2900,6 +2914,7 @@ function subjectRoutes(
                   revision: t.Integer(),
                   kind: t.String(),
                   release: t.String(),
+                  terms: t.Optional(revisionTermFields),
                   source: t.Union([SemanticSourceSchema(), t.Null()]),
                 }),
               ),
@@ -2924,6 +2939,7 @@ function subjectRoutes(
         try {
           const { component, ...result } = await admission.run('normal', job, () =>
             listRevisions(pool, tokens, {
+              routeKey,
               subject: params.id,
               limit: query.limit ?? 20,
               ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
@@ -2936,21 +2952,6 @@ function subjectRoutes(
         } catch (error) {
           return candidateError(error);
         }
-      },
-    )
-    .get(
-      '/v1/subjects/graph',
-      {
-        response: { 400: problemSchema('invalid_request') },
-        detail: {
-          operationId: 'subject.graph_missing_anchor',
-          'x-exposure': 'public',
-          'x-action': 'subject:read',
-          security: [{ bearerAuth: [] }, {}],
-        },
-      },
-      () => {
-        throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
       },
     )
     .get(
@@ -3107,6 +3108,12 @@ function subjectRoutes(
                       type: t.String(),
                       label: t.String(),
                       date: t.Optional(t.String()),
+                      softwareRelease: t.Optional(
+                        t.Object(
+                          { definitions: t.String(), version: t.Optional(t.String()), date: t.Optional(t.String()) },
+                          { additionalProperties: false },
+                        ),
+                      ),
                       summary: SubjectSummarySchema,
                     },
                     { additionalProperties: false },

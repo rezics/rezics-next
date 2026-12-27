@@ -1,5 +1,5 @@
 import { nameLibraryPage } from './shelf-page-labels';
-import { validateShelfSearch, type ShelfSearch } from './shelf-params';
+import { shelfAddressIssues, shelfTitleFilter, validateShelfSearch, type ShelfSearch } from './shelf-params';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -24,6 +24,18 @@ import {
 } from './entries-read';
 import { libraryStateLabel, libraryStateOptions } from './profiles';
 import { isLibraryEntryRestoreCredential } from './entry-restore-credential';
+
+/** Present only states released for the chosen work. Recovery rechecks the exact target at review. */
+export const readEntryStateChoices = createServerFn({ method: 'GET' })
+  .validator((type: string) => {
+    if (typeof type !== 'string' || !type || type.length > 128) throw new Error('Invalid work type');
+    return type;
+  })
+  .handler(async ({ data: type }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const release = await readRelease();
+    return Object.hasOwn(release.types, type) ? libraryStateOptions(release, type, requestLocale() ?? 'en') : [];
+  });
 
 async function nameConflict(result: LibraryMutationResult): Promise<LibraryMutationResult> {
   if (!result.ok && result.reason === 'conflict') {
@@ -75,17 +87,18 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function validateRead(
   input: unknown,
-): Pick<ShelfSearch, 'titlePrefix' | 'type' | 'state' | 'cursor' | 'page' | 'orderBy' | 'direction'> {
+): Pick<ShelfSearch, 'titleContains' | 'titlePrefix' | 'type' | 'state' | 'cursor' | 'page' | 'orderBy' | 'direction'> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
-  const { titlePrefix, type, state, cursor, page, orderBy, direction } = validateShelfSearch(
-    input as Record<string, unknown>,
-  );
+  const raw = input as Record<string, unknown>;
+  if (shelfAddressIssues(raw).length) throw new Error('Invalid shelf address');
+  const search = validateShelfSearch(raw);
+  const { type, state, cursor, page, orderBy, direction } = search;
   return {
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
     ...(cursor ? { cursor } : {}),
     ...(page ? { page } : {}),
-    ...(titlePrefix ? { titlePrefix } : {}),
+    ...shelfTitleFilter(search),
     ...(orderBy ? { orderBy } : {}),
     ...(direction ? { direction } : {}),
   };

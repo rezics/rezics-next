@@ -92,7 +92,7 @@ import {
   type EditorExtensionTools,
 } from './editor-extension-commands.ts';
 import { ExtensionTools, type ExtensionShortcutHandler } from './editor-extension-tools.tsx';
-import { EditorUploadControls } from './editor-upload-controls.tsx';
+import { EditorUploadControls, EditorUploadLocation } from './editor-upload-controls.tsx';
 import type { DocumentImageRenderer, DocumentMediaRenderer } from './document-media.tsx';
 import { refreshEditorMediaViews, type EditorMediaPorts } from './editor-media-runtime.ts';
 import {
@@ -138,6 +138,7 @@ export interface RichTextEditorProps {
   /** Switch the tools around the same editor without replacing the document or its selection. */
   replyControls?: {
     docked?: boolean;
+    deliveryContext?: ReactNode;
     mode: ReplyEditorMode;
     onModeChange: (mode: ReplyEditorMode) => void;
     fullEditor: string;
@@ -173,7 +174,7 @@ export interface RichTextEditorProps {
   lookupMention?: MentionSource;
   onUploadState?: (state: UploadState, count: number, attachments?: number) => void;
   /** Caller presentation uses this editor's existing insertion, retry and dismissal owner. */
-  renderUpload?: (attachment: UploadAttachment, actions: UploadAttachmentActions) => ReactNode;
+  renderUpload?: (attachment: UploadAttachment, actions: UploadAttachmentActions, location: ReactNode) => ReactNode;
   /** Synchronous invalidation before the debounced, validated onChange snapshot. */
   onSnapshotPending?: () => void;
   /** Unnormalized editor nodes for explicit local recovery; never a submit-ready snapshot. */
@@ -1599,9 +1600,11 @@ export function RichTextEditor({
           <div
             className={cn(
               'flex min-w-0 flex-wrap items-center gap-1 px-2 pb-2',
+              uploadEntries.length > 0 && 'items-start',
               reply.docked && 'sticky bottom-0 z-10 rounded-b-2xl bg-background',
             )}
           >
+            {reply.deliveryContext ? <div className="min-w-0 basis-full">{reply.deliveryContext}</div> : null}
             {imageControl}
             {simpleReply ? (
               <TooltipProvider delay={400}>
@@ -1635,7 +1638,14 @@ export function RichTextEditor({
                 </Tooltip>
               </TooltipProvider>
             ) : null}
-            <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1">{actions}</div>
+            <div
+              className={cn(
+                'ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1',
+                uploadEntries.length > 0 && 'flex-1',
+              )}
+            >
+              {actions}
+            </div>
           </div>
         </>
       ) : imageControl || extensionTools || (!readOnly && actions) ? (
@@ -1757,8 +1767,23 @@ export function RichTextEditor({
                 if (canUseEntry()) uploads.current?.replace(entry.id, file);
               },
             };
+            const location = (
+              <EditorUploadLocation
+                label={resolvedLabels.uploadLocation}
+                editable={editable}
+                onLocate={() => {
+                  if (!editor || !canUseEntry() || editor.view.composing) return;
+                  const { doc } = editor.state;
+                  const position = Math.min(doc.content.size, Math.max(0, entry.tracked.get()));
+                  editor.view.dispatch(
+                    editor.state.tr.setSelection(TextSelection.near(doc.resolve(position))).scrollIntoView(),
+                  );
+                  editor.view.focus();
+                }}
+              />
+            );
             return renderUpload ? (
-              <div key={entry.id}>{renderUpload(entry, controls)}</div>
+              <div key={entry.id}>{renderUpload(entry, controls, location)}</div>
             ) : (
               <EditorUploadControls
                 key={entry.id}
@@ -1769,15 +1794,7 @@ export function RichTextEditor({
                 onReturn={() => {
                   if (canUseEntry() && entry.phase === 'failed') focusEditor();
                 }}
-                onLocate={() => {
-                  if (!editor || !canUseEntry() || editor.view.composing) return;
-                  const { doc } = editor.state;
-                  const position = Math.min(doc.content.size, Math.max(0, entry.tracked.get()));
-                  editor.view.dispatch(
-                    editor.state.tr.setSelection(TextSelection.near(doc.resolve(position))).scrollIntoView(),
-                  );
-                  editor.view.focus();
-                }}
+                location={location}
               />
             );
           })}

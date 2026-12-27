@@ -90,13 +90,14 @@ export async function purgeAccountFactsPage(
   return runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(route),
       deadline: workStepDeadline(),
       clock,
       authorization,
       // Only an internal receipt namespace: no request actor or write basis.
       receipt: {
-        actorAccountId: accountId,
         kind: receiptKind,
         key,
         digest: createHash('sha256')

@@ -1363,6 +1363,7 @@ export async function purgeExpiredLabelConsolidations(
         const outcome = await runCommand(
           pool,
           {
+            maintenance: true,
             partition,
             deadline,
             clock,

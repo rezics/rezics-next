@@ -1,5 +1,5 @@
 import { catalogues, previewMarker, previewSource } from './storybook-publication.ts';
-import { rmSync } from 'node:fs';
+import { publishStaticWorker, type CloudflareCommand } from '../../../scripts/publish-static-worker.ts';
 import { resolve } from 'node:path';
 import { restoreStorybookArchive, writeStorybookArchive } from './storybook-archive.ts';
 import {
@@ -13,15 +13,12 @@ type DeploymentOptions = {
   dryRun: boolean;
   force?: boolean;
   commit?: string;
-  cloudflareOutputDir?: string;
-  keepRouting?: boolean;
   localPublication?: boolean;
   sourceOnly?: boolean;
   build: (localPublicationCommit?: string) => Promise<void>;
-  smoke: () => Promise<void>;
   /** Build and return the committed static artifact; review checks run independently after publication. */
   validate?: (localPublicationCommit?: string) => Promise<void>;
-  wrangler: (args: string[]) => Promise<string>;
+  cf?: CloudflareCommand;
   fetchBuild?: () => Promise<{ commit?: string }>;
   waitForLiveBuildRetry?: () => Promise<void>;
   isTreeClean?: () => Promise<string[]>;
@@ -77,25 +74,11 @@ export async function runDeployment(options: DeploymentOptions): Promise<void> {
       throw new Error(`Cannot publish from a dirty working tree after ${phase}: ${changedPaths.join(', ')}`);
     }
   }
-  const cloudflareOutputDir = options.cloudflareOutputDir ?? resolve(import.meta.dir, '../.cloudflare/output');
-  rmSync(cloudflareOutputDir, { recursive: true, force: true });
-  options.print(`Removed leftover Cloudflare build output: ${cloudflareOutputDir}`);
-  const config = resolve(import.meta.dir, '../storybook.wrangler.jsonc');
+  const version = await publishStaticWorker('storybook', options.dryRun, expectedCommit, options.cf);
   if (options.dryRun) {
-    options.print(
-      options.sourceOnly
-        ? `Dry run: source-only build ${options.commit ?? 'the built commit'}; all six smoke reviews and acceptance deferred; no version or domain changes.`
-        : `Dry run: validate ${options.commit ?? 'the built commit'}; no version or domain changes.`,
-    );
-    options.print(await options.wrangler(['deploy', '--dry-run', '--config', config]));
+    options.print('Dry run complete with no version or domain changes.');
     return;
   }
-
-  const uploaded = await options.wrangler(['versions', 'upload', '--config', config]);
-  const version = uploaded.match(/Version ID:\s*([\w-]+)/i)?.[1] ?? uploaded.match(/version\s+([\w-]+)/i)?.[1];
-  if (!version) throw new Error('Wrangler upload did not report the uploaded version ID.');
-  await options.wrangler(['versions', 'deploy', `${version}@100`, '--config', config, '--yes']);
-  if (!options.keepRouting) await options.wrangler(['triggers', 'deploy', '--config', config]);
   await verifyLiveCommit(expectedCommit!, readLiveBuild, options.waitForLiveBuildRetry);
   options.print(
     options.sourceOnly
@@ -213,24 +196,6 @@ export async function fetchLiveBuild(
   return { commit };
 }
 
-async function wrangler(args: string[]): Promise<string> {
-  const app = resolve(import.meta.dir, '..');
-  const child = Bun.spawn(['./node_modules/.bin/wrangler', ...args], {
-    cwd: app,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (stdout) process.stdout.write(stdout);
-  if (stderr) process.stderr.write(stderr);
-  if (code !== 0) throw new Error(`wrangler ${args.join(' ')} failed with exit code ${code}`);
-  return `${stdout}\n${stderr}`;
-}
-
 /** No credentials or publication command crosses this finite remote validation boundary. */
 export async function validateStorybook(localPublicationCommit?: string): Promise<void> {
   const app = resolve(import.meta.dir, '..');
@@ -296,6 +261,7 @@ if (import.meta.main) {
       } else {
         const run = async (script: string, localPublicationCommit?: string) => {
           const environment = { ...process.env };
+          delete environment.CLOUDFLARE_API_TOKEN;
           delete environment[localStorybookPublicationRevisionEnvironment];
           delete environment.STORYBOOK_SOURCE_ONLY_PUBLICATION;
           if (localPublicationCommit)
@@ -314,14 +280,11 @@ if (import.meta.main) {
         await runDeployment({
           dryRun: args.includes('--dry-run'),
           force: args.includes('--force'),
-          keepRouting: args.includes('--keep-routing'),
           localPublication,
           sourceOnly,
           validate: validateStorybook,
           build: (localPublicationCommit) => run('scripts/storybook-build.ts', localPublicationCommit),
-          smoke: () => run('scripts/storybook-smoke.ts'),
           commit,
-          wrangler,
           fetchBuild: fetchLiveBuild,
           print: (line) => console.log(line),
         });

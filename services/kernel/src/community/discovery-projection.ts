@@ -227,58 +227,62 @@ export async function projectRealmDiscovery(
   }
   // One source record per command bounds board bucket writes to 31, even for a 50-record catch-up page.
   for (const record of page.changes) {
-    await runCommand(pool, { partition: DISCOVERY_PARTITION, deadline, clock: options.clock }, async (tx, command) => {
-      await tx.query(
-        `INSERT INTO community.discovery_realm(route,realm_id,realm_epoch,applied_generation,cutoff)
-        VALUES(0,$1,$2,0,$3) ON CONFLICT DO NOTHING`,
-        [realmId, record.realmEpoch, authoritativeTimeValue(command.time).slice(0, 10)],
-      );
-      const state = (
-        await tx.query<DiscoveryState>(
-          `SELECT ${stateColumns} FROM community.discovery_realm
-        WHERE route=0 AND realm_id=$1 FOR UPDATE`,
-          [realmId],
-        )
-      ).rows[0]!;
-      if (generation(record.generation) <= generation(state.applied_generation)) return noEffect(null);
-      if (state.applied_generation !== record.previousGeneration) unavailable();
-      const cutoff = new Date(authoritativeTimeValue(command.time)).toISOString().slice(0, 10);
-      if (record.value.kind === 'epoch') {
-        await tx.query('DELETE FROM community.discovery_day WHERE route=0 AND realm_id=$1', [realmId]);
+    await runCommand(
+      pool,
+      { maintenance: true, partition: DISCOVERY_PARTITION, deadline, clock: options.clock },
+      async (tx, command) => {
         await tx.query(
-          `UPDATE community.discovery_realm SET realm_epoch=$2,settled=false WHERE route=0 AND realm_id=$1`,
-          [realmId, record.realmEpoch],
+          `INSERT INTO community.discovery_realm(route,realm_id,realm_epoch,applied_generation,cutoff)
+        VALUES(0,$1,$2,0,$3) ON CONFLICT DO NOTHING`,
+          [realmId, record.realmEpoch, authoritativeTimeValue(command.time).slice(0, 10)],
         );
-        await tx.query('UPDATE community.discovery_anchor SET publication_epoch=publication_epoch+1 WHERE route=0');
-      } else {
-        if (state.realm_epoch !== record.realmEpoch) unavailable();
-        // Prune stale day totals before a retraction or board change, without scanning old buckets.
+        const state = (
+          await tx.query<DiscoveryState>(
+            `SELECT ${stateColumns} FROM community.discovery_realm
+        WHERE route=0 AND realm_id=$1 FOR UPDATE`,
+            [realmId],
+          )
+        ).rows[0]!;
+        if (generation(record.generation) <= generation(state.applied_generation)) return noEffect(null);
+        if (state.applied_generation !== record.previousGeneration) unavailable();
+        const cutoff = new Date(authoritativeTimeValue(command.time)).toISOString().slice(0, 10);
+        if (record.value.kind === 'epoch') {
+          await tx.query('DELETE FROM community.discovery_day WHERE route=0 AND realm_id=$1', [realmId]);
+          await tx.query(
+            `UPDATE community.discovery_realm SET realm_epoch=$2,settled=false WHERE route=0 AND realm_id=$1`,
+            [realmId, record.realmEpoch],
+          );
+          await tx.query('UPDATE community.discovery_anchor SET publication_epoch=publication_epoch+1 WHERE route=0');
+        } else {
+          if (state.realm_epoch !== record.realmEpoch) unavailable();
+          // Prune stale day totals before a retraction or board change, without scanning old buckets.
+          await refreshDiscoveryTotals(tx, realmId, cutoff);
+          if (record.value.kind === 'thread') await thread(tx, record, record.value.source, cutoff);
+          else if (record.value.kind === 'board') await board(tx, record, cutoff);
+          else if (record.value.kind === 'gate') {
+            if (typeof record.value.settled !== 'boolean') unavailable();
+            await tx.query('UPDATE community.discovery_realm SET settled=$2 WHERE route=0 AND realm_id=$1', [
+              realmId,
+              record.value.settled,
+            ]);
+          } else unavailable();
+        }
         await refreshDiscoveryTotals(tx, realmId, cutoff);
-        if (record.value.kind === 'thread') await thread(tx, record, record.value.source, cutoff);
-        else if (record.value.kind === 'board') await board(tx, record, cutoff);
-        else if (record.value.kind === 'gate') {
-          if (typeof record.value.settled !== 'boolean') unavailable();
-          await tx.query('UPDATE community.discovery_realm SET settled=$2 WHERE route=0 AND realm_id=$1', [
-            realmId,
-            record.value.settled,
-          ]);
-        } else unavailable();
-      }
-      await refreshDiscoveryTotals(tx, realmId, cutoff);
-      // The genuine snapshot head also covers initial generation-zero settlement
-      // and epoch changes, which need not append a separate gate record. Only an
-      // exact caught-up head may make this derived aggregate ready for disclosure.
-      await tx.query(
-        `UPDATE community.discovery_realm SET applied_generation=$2,
+        // The genuine snapshot head also covers initial generation-zero settlement
+        // and epoch changes, which need not append a separate gate record. Only an
+        // exact caught-up head may make this derived aggregate ready for disclosure.
+        await tx.query(
+          `UPDATE community.discovery_realm SET applied_generation=$2,
         settled=($2::bigint=$3::bigint AND realm_epoch=$4 AND $5::boolean)
         WHERE route=0 AND realm_id=$1`,
-        [realmId, record.generation, head.generation, head.realm_epoch, head.settled],
-      );
-      return {
-        value: null,
-        events: [{ type: DISCOVERY_APPLIED, subject: realmId, data: { realmId, generation: record.generation } }],
-      };
-    });
+          [realmId, record.generation, head.generation, head.realm_epoch, head.settled],
+        );
+        return {
+          value: null,
+          events: [{ type: DISCOVERY_APPLIED, subject: realmId, data: { realmId, generation: record.generation } }],
+        };
+      },
+    );
   }
   return page.next !== null;
 }

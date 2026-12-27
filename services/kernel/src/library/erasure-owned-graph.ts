@@ -193,10 +193,11 @@ export async function purgeOwnedGraphPage(
   const result = await runCommand<OwnedGraphPage>(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(route),
       deadline: workStepDeadline(),
       receipt: {
-        actorAccountId: accountId,
         kind: 'library.account-graph.purge',
         key: normalizeCommandKey({ kind: 'account', id: accountId }, receiptKey),
         digest,

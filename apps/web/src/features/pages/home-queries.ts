@@ -1,4 +1,4 @@
-import { loadRoutePage } from './route';
+import { loadRoutePage } from './route-page-load';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -77,6 +77,9 @@ export const homePageQuery = (locale: string) =>
     ...publicRead,
     queryKey: ['home-page', locale],
     queryFn: ({ signal }) => readHomePage({ data: locale, signal }),
+    // A mounted stream already checks its own head. Avoid a second read and the catalogue fan-out on focus.
+    refetchOnWindowFocus: (query) => query.state.data?.feed.state !== 'ready',
+    refetchOnReconnect: (query) => query.state.data?.feed.state !== 'ready',
   });
 
 export const readPublicHomePage = createServerFn({ method: 'GET' })
@@ -89,9 +92,17 @@ export const readPublicHomePage = createServerFn({ method: 'GET' })
   );
 
 /** Private feed data lives in the mounted viewer's component, outside shared query/hydration caches. */
-export const readPrivateHomePage = createServerFn({ method: 'GET' })
-  .validator((input: FeedInput & { locale: string; viewer: string }) => {
+export const readPrivateHomePage = createServerFn({ method: 'POST' })
+  .validator((input: FeedInput & { locale: string; viewer: string; focus?: string }) => {
     feedInput(input);
+    if (
+      input.focus !== undefined &&
+      (input.stream !== 'home' ||
+        typeof input.focus !== 'string' ||
+        !input.focus ||
+        new TextEncoder().encode(input.focus).length > 512)
+    )
+      throw new Error('Invalid Home direction');
     if (typeof input.viewer !== 'string' || !input.viewer || input.viewer.length > 256)
       throw new Error('Invalid viewer');
     return input;
@@ -117,6 +128,7 @@ export const readPrivateHomePage = createServerFn({ method: 'GET' })
         },
         authorization,
         request.signal,
+        data.focus,
       );
       if (
         result.state === 'ready' &&

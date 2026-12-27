@@ -4,7 +4,10 @@ import type { CompositionDocument } from './registry.ts';
 import { VIEWS, type View } from './views.ts';
 
 type CatalogueDetailView = 'gallery' | 'requirements' | 'releases';
-type CatalogueDetailRelease = { types: Record<string, { bases: readonly string[]; properties: readonly string[] }> };
+type CatalogueDetailRelease = {
+  types: Record<string, { bases: readonly string[]; properties: readonly string[] }>;
+  properties?: Record<string, { relation?: { group: string }; targets?: readonly string[] }>;
+};
 
 const gameRelease = 'wd:Q20631656';
 
@@ -68,6 +71,20 @@ function detailDocuments(release: CatalogueDetailRelease | undefined, type: stri
   return documents;
 }
 
+/** Inherited previews and their full lists must agree on the targets of an inverse membership. */
+function baseMembershipLists(document: CompositionDocument, release: CatalogueDetailRelease, subjectType: string) {
+  const ancestry = new Set([subjectType]);
+  for (const id of ancestry) for (const base of release.types[id]?.bases ?? []) ancestry.add(base);
+  const content = document.content.filter(({ type, props }) => {
+    if (type !== 'SubjectList' || typeof props.property !== 'string') return true;
+    const property = release.properties?.[props.property];
+    // Missing descriptors and failed reads retain their ordinary recovery paths.
+    if (property?.relation?.group !== 'membership' || !property.targets?.length) return true;
+    return property.targets.some((target) => ancestry.has(target));
+  });
+  return content.length === document.content.length ? document : { ...document, content };
+}
+
 /** The built-in views follow the selected definition release. Published presentation overrides still resolve first. */
 export function resolveCatalogueSubjectView(
   profile: PresentationProfile,
@@ -81,6 +98,8 @@ export function resolveCatalogueSubjectView(
   const document = documents[view as CatalogueDetailView];
   const resolved = resolveView(profile, target, view) ?? (document ? { scope: 'type', key: type, document } : null);
   if (!resolved) return null;
+  if (resolved.scope === 'base' && (view === 'overview' || view === 'contents') && definition && release?.properties)
+    resolved.document = baseMembershipLists(resolved.document, release, type);
   const configured = definedViews(profile, target);
   return { resolved, views: VIEWS.filter((name) => configured.includes(name) || Object.hasOwn(documents, name)) };
 }

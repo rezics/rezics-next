@@ -1,6 +1,6 @@
 import type { CommandTransaction } from '../command/command.ts';
 import { currentCommand } from '../command/command.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import insertNativeCommit from './identity-epoch-store-insert-native-commit.sql';
 import selectNativeCommit from './identity-scoped-consumer-native.sql';
 

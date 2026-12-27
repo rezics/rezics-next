@@ -1,7 +1,12 @@
 import { requireAccessDeadline } from './unavailable.ts';
 import { accessEvidence } from './evidence.ts';
 import { createHash } from 'node:crypto';
-import { runCommand, authoritativeTimeValue, type CommandAuthorization } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  runCommand,
+  authoritativeTimeValue,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { accessCheck, type Access, type AccessCheck } from './check.ts';
 import { partitionOf } from '../route/route.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
@@ -66,10 +71,9 @@ export async function installStandingParentGrant(input: {
     {
       partition: partitionOf(parent.route),
       deadline,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       authorization,
       receipt: {
-        actorAccountId: actor.accountId,
         kind: 'access.standing-parent.install',
         key: parent.id,
         digest: createHash('sha256')

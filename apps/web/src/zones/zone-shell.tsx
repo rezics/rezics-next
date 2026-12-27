@@ -1,3 +1,4 @@
+import { BooksZoneBar } from '../books/catalogue/zone-bar';
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -19,13 +20,7 @@ import {
   type SubjectPageData,
 } from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
-import {
-  RoutePage,
-  withSubjectVisitReturn,
-  type LinkProps,
-  type PageLink,
-  type RoutePageData,
-} from '../features/pages/showcase-work';
+import { RoutePage, withSubjectVisitReturn, type PageLink, type RoutePageData } from '../features/pages/showcase-work';
 import { subjectHref } from '../subject/subject-href';
 import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
@@ -66,6 +61,7 @@ import type { ReceivedZonePage } from './receive';
 import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { BookPage, bookPageComponents, bookPageContext } from './book-page';
 import { projectZoneSlots } from './slots';
+import { ZoneListFeeds } from './list-feed';
 import { ZoneStatistic, type ZoneStatisticData } from './zone-statistic';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -641,14 +637,6 @@ export function ZonePageSurface({
   );
 }
 
-function ZoneMemberLink({ href, lang, className, children }: LinkProps) {
-  return (
-    <a href={href} lang={lang} className={className}>
-      {children}
-    </a>
-  );
-}
-
 export function zonePageHeading(page: ReceivedZonePage, visit: ZoneVisit): string {
   if (visit.target.kind === 'subject') return zonePageTitle(page.zone, '', visit.locale);
   return visit.target.route === ''
@@ -686,6 +674,7 @@ function ZonePageLinks({
 }
 
 export function ZoneComposedPage({
+  booksHome,
   page,
   visit,
   nonce,
@@ -693,6 +682,7 @@ export function ZoneComposedPage({
   embedded,
 }: {
   embedded?: boolean;
+  booksHome?: boolean;
   page: ReceivedZonePage;
   visit: ZoneVisit;
   nonce?: string;
@@ -703,11 +693,12 @@ export function ZoneComposedPage({
   const books = bookPageContext(page, visit);
   const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
-  const memberLink: PageLink = (props) => {
+  // Keep the shared link's accessible name and keyboard controls in the current Zone tab.
+  const memberLink: PageLink = ({ target: _target, rel: _rel, ...props }) => {
     const href = props.href.startsWith(`/${visit.locale}/subjects/`)
       ? withSubjectVisitReturn(props.href, returnTo, visit.locale)
       : props.href;
-    return <ZoneMemberLink {...props} href={href} />;
+    return <a {...props} href={href} />;
   };
   const memberHref = (subject: { id: string; label: string }) => slots.memberHref(subject);
   const listHref =
@@ -751,9 +742,10 @@ export function ZoneComposedPage({
       statistic={slots.statistic}
       navigationAfterContent={navigationAfterContent}
     >
+      {booksHome && <BooksZoneBar />}
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
-          const content = (
+          const routeContent = (
             <ZoneGeoClusterContext.Provider value={clusterScope}>
               <RoutePage
                 page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
@@ -771,6 +763,14 @@ export function ZoneComposedPage({
               />
             </ZoneGeoClusterContext.Provider>
           );
+          const content =
+            routed && !embedded ? (
+              <ZoneListFeeds page={page} visit={visit}>
+                {routeContent}
+              </ZoneListFeeds>
+            ) : (
+              routeContent
+            );
           if (books) return <BookPage context={books}>{content}</BookPage>;
           const back = returnHome && (
             <a
@@ -784,7 +784,12 @@ export function ZoneComposedPage({
           const home = back && navigationAfterContent ? <nav aria-label={m.zone_navigation()}>{back}</nav> : back;
           if (reading && (sections.length || slots.readableLists.size))
             return (
-              <ZoneReadingSections address={slots.currentHref} sections={sections} readableLists={slots.readableLists}>
+              <ZoneReadingSections
+                address={slots.currentHref}
+                focus={visit.focus}
+                sections={sections}
+                readableLists={slots.readableLists}
+              >
                 {content}
                 {home}
               </ZoneReadingSections>

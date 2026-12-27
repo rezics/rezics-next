@@ -1,7 +1,9 @@
+import { RATE_LIMIT_FAMILIES as families } from '../http/route-metadata.ts';
+
 export const principalClasses = ['anonymous', 'new-account', 'member', 'trusted', 'service'] as const;
 export type PrincipalClass = (typeof principalClasses)[number];
 
-export const families = ['write', 'upload', 'report', 'correspondence', 'search', 'provider', 'address'] as const;
+export { families };
 export type RateLimitFamily = (typeof families)[number];
 
 export interface Budget {

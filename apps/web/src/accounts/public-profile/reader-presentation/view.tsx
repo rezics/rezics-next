@@ -2,7 +2,7 @@ import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, Eye } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { ReadingTools } from '../../../shell/reading-tools';
 import type { ProfileReading } from './adapter';
@@ -12,6 +12,31 @@ export const ProfileReadingResponse = ReadingDisclosureScope;
 /** Only a failed read needs space on the public page. A focused retry survives its own completion. */
 export function ProfileReadingStatus({ reading, locale }: { reading: ProfileReading; locale: string }) {
   const [focused, setFocused] = useState(false);
+  const [pressing, setPressing] = useState(false);
+  const keepRetry = focused || pressing;
+  // A press elsewhere blurs Retry before the click lands. Collapsing this row then moves
+  // the target out from under the pointer, including on the mouse events following a tap.
+  useEffect(() => {
+    if (!keepRetry) return;
+    let frame: number | undefined;
+    const press = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      setPressing(true);
+    };
+    const release = () => setPressing(false);
+    const afterClick = () => {
+      frame = requestAnimationFrame(release);
+    };
+    window.addEventListener('mousedown', press, true);
+    window.addEventListener('mouseup', afterClick, true);
+    window.addEventListener('blur', release);
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      window.removeEventListener('mousedown', press, true);
+      window.removeEventListener('mouseup', afterClick, true);
+      window.removeEventListener('blur', release);
+    };
+  }, [keepRetry]);
   const options = { locale: locale as never };
   const loading = reading.state === 'loading';
   const ready = reading.state === 'ready';
@@ -46,7 +71,7 @@ export function ProfileReadingStatus({ reading, locale }: { reading: ProfileRead
   );
   return (
     <>
-      {(failed || (focused && reading.retry)) && (
+      {(failed || (keepRetry && reading.retry)) && (
         <section data-slot="profile-reading" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <p
             role="status"

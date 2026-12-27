@@ -9,7 +9,7 @@ import {
 } from '@dbos-inc/dbos-sdk';
 import type { CommandTransaction } from '../command/command.ts';
 import type { Pool } from 'pg';
-import type { NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type { NativeStepWork } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { ensureNativeWorkApplication } from './adapters/index.ts';
 import type { WorkRetirementInvocation } from './contract/index.ts';
 

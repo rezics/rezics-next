@@ -22,6 +22,24 @@ pointer inspection highlights the connected paths. Right from a node reaches its
 Right from a statement reach its source and target. Up and Down on statements move focus. These moves cost
 no reads. Up and Down on nodes retain the existing explicit selection behavior.
 
+## Continuing a branch
+
+Choose a branch moves focus to disclosed continuations, including sparse pages. Back to graph returns focus
+to the shortcut. Neither action fetches anything. Only Continue this branch requests a page. Each read starts
+from a fresh bounded graph, requires that node, property and direction to still be available, then follows one
+opaque cursor with the graph's original Accept-Language chain. Kernel owns expiry. Only that branch's cursor
+is replaced. Another branch starts again from the current graph, without accumulating older pages.
+
+Controls introduced by the current continuation offer Preview. Stored base identities distinguish these
+controls from ordinary navigation. They cannot supply labels or evidence. Preview rechecks the branch, the
+exact directed statement, both endpoints and the requested detail under the same reader. The original
+selection and applied filters stay in the address. Closing or pressing Escape in the inspector rereads the
+selection with that branch and returns focus to the opener when available. A stale branch drops the preview
+and offers the original graph without a cursor. A transient failure allows an exact retry. Session, cursor
+and preview state stay out of links and browser history.
+
+## Inspector and evidence
+
 The inspector follows the reading order on phones and sits beside the same controls on wide screens.
 View evidence on a confirmed statement focuses its supplied qualifiers and citation groups. Back to statement
 returns to the same numbered edge, even when another statement connects the same pair. Neither action
@@ -46,5 +64,5 @@ The existing [public-origin witness](../../../../tests/graph-public-origin.test.
 return admission; [navigation witnesses](../../../../tests/subject-graph-browser-navigation.test.tsx) retain
 Back/Forward, selected node/edge and correction return assertions. Existing
 [graph stories](../../../stories/subjects/relationships/subject-graph-browser.stories.tsx) cover `MeaningfulRelations`,
-`LongMultilingualLabels`, `ExactEdgeInspection`, `SparseExpansion`, `PendingSelection`, `FailureRecovery` and
+`LongMultilingualLabels`, `ExactEdgeInspection`, `TwoBranches`, `ExpiredPreview`, `SparseExpansion`, `PendingSelection`, `FailureRecovery` and
 `ReturnedSelection`. Pure address extraction needs no additional story states.

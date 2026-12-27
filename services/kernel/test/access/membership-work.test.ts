@@ -484,10 +484,6 @@ test('realm membership work authorizes through the installed realm authorize por
         calls.push('terminal-read');
         return null;
       },
-      async readChange() {
-        calls.push('change-read');
-        return null;
-      },
     },
     async authorize(reference, input) {
       calls.push(`authorize:${reference}`);

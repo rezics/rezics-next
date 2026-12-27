@@ -704,7 +704,7 @@ export async function createNativeCopyResponsesFixture(): Promise<NativeCopyResp
     await read('listRestored', fullList);
     unavailable(
       'historicalAcceptedMeaning',
-      'Installed profile-historical-native-fixture requires its own Pool, AccountActor and command runner; NativeHoldingsHistoryFixture exposes no compatible port. A new Copy is not a historical Copy.',
+      'A historical Copy needs an earlier accepted release and the same signed-in owner.',
       'NativeHoldingsHistoryFixture.historical.copy(subjectId, status): original command/key plus actual HTTP replay and GET presentation=FULL on the same Auth owner',
     );
     unavailable(

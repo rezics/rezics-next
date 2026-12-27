@@ -74,12 +74,13 @@ Each reader supplies the fields its view may display. Exact reporter receipts co
 Board review and a retained Catalogue command share a disclosure for admitted submission evidence. An exact case
 places the submission, reported revision and independently admitted current context before review. Enable only
 advised actions. Identify the current revision for a whole takedown. For an exact case with affirmative
-[Post restriction advice](../../../../services/kernel/src/content/README.md#reports-about-one-post-revision),
+[Post restriction advice](../../../../services/kernel/src/content/decisions-contract.md#reports-about-one-post-revision),
 require an explicit scope and identify the selected version beside the editable reason.
 Keep the reported revision ID with the submission references. Withheld content supplies only its state.
 When supplied with image presentations, reported and current documents keep separate sources below their
-respective bodies. The exact case uses the inspection response alone. It links disclosed revisions and current
-content to their independent readers for full media and source details. The recipient sees the decision outcome
+respective bodies. The inspection response supplies both observations. An exact case can separately read a
+[cited rule](#cited-community-rules). It links disclosed revisions and current content to their independent
+readers for full media and source details. The recipient sees the decision outcome
 with the disclosed current target and, before submission, the appeal deadline. Missing context never grants
 an appeal. Keep the full reason available alongside the appeal on desktop. On small screens offer a jump
 to a permitted form and show an existing review before long reasons. A new result stays where the form was.
@@ -126,7 +127,7 @@ Realm management checks `realm.reports` for that queue and `publication_place.re
 advice is bounded by a read deadline. Returning to a scope or reader prepares a fresh observation.
 
 An admitted directory row links its label to the public scope or catalogue and offers the available queues.
-Denied or unavailable rows keep their status without links. A moderator can also enter a publication place ID,
+Denied or unavailable rows keep their status without links. A moderator can paste a local queue, case or publication signal link that explicitly identifies a publication place, or enter its ID,
 choose the queue and open it directly, or open the catalogue. Each destination checks access again.
 Return to queues rechecks the captured directory page. Only publication places offer appeals, history and
 automated signals. Reports about a Realm and catalogue reports each keep their own submitted and resolved
@@ -243,6 +244,20 @@ process-tree RSS and cgroup usage every 10 ms, fails at 1,700,000,000 bytes, and
 120-second file, 480-second combined-suite and 600-second overall deadlines. Integration owns running it with the
 same-process moderation suites; the command and guard contract do not establish an executed acceptance result.
 
+## Cited community rules
+
+A `realm_rule` report on a Post or Thread keeps its [submitted rule reference](report-rule.ts) separate from
+the reported revision. History and queue details preserve the rules Post, its revision and the heading block ID.
+Staff assignments show the reason and link to the case. Lists and related-case lookups make no rule reads.
+
+Only after checking the exact report and its owner or moderation scope, the receipt and case readers can make
+one private, uncached revision GET with the same credential. They match the published Post, revision and
+[section ID](../../../../packages/document/src/realm-rules.ts) in the original Text document, bounded to 64 KiB.
+The title, ordinal and plain wording of that section accompany the reason. The link opens the exact revision
+in a separate tab. Reordering or adopting a newer version cannot redirect the citation. A missing ID, unavailable
+source or expired three-second read leaves the report intact with an unavailable notice and no rules link.
+A moderator can still inspect a retained report after reporter erasure removes the citation.
+
 ## Own reporter inventory
 
 `reporter-history/model.ts` derives the query and response from the installed `@rezics/client` declaration for
@@ -262,9 +277,10 @@ The public report dialog names the kind of item and includes the supplied discus
 A failed or expired verification offers another challenge in the same form. Retry preserves the draft and never
 submits it. An uncertain delivery opens a separate recovery dialog. Closing it preserves the same request
 for fresh verification in the current visit. Stopping retry drops that option without withdrawing a report.
-The signed-in receipt link, history and receipt show the last eight characters of the report ID. This helps match
-reports made in the same minute even when their targets are unavailable. The suffix is a reading aid only.
-Use the full report ID for navigation and selection, and expand references to compare matching suffixes.
+The receipt link and history show a short copyable report reference.
+Use the exact report ID for navigation and selection. Compare history references against the admitted page
+to distinguish similar reports. Keep the copy control separate from the link that opens a report.
+A reason code without a known label remains available in the history details.
 
 Each admitted history entry includes its own report GET. A single ListRowLink opens that exact private
 receipt under fresh reporter admission. Keep the target reader and reference disclosure independent.
@@ -282,12 +298,15 @@ references remain inspectable in a native disclosure; available target reference
 Unknown native reason strings remain readable. Rows keep native order and frontier, with no lookup, hydration or
 invented context.
 
-The row outcome describes the history observation. The receipt leads with the fresh outcome, then the submitted
-reason and evidence, followed by current target availability. On phones the timeline follows the submission.
-The timeline contains only observed events. Show the submitted reason, any supplied
-evidence, current target availability and inspectable references. Times use UTC. A missing review time on a
-resolved receipt is explicitly unavailable. The receipt retains the submitted target reference even when that exact response marks the target
-unavailable. History offers a separate target action only for a supplied public destination.
+The row outcome describes the history observation. The receipt leads with the fresh outcome. Before withdrawal,
+show the submitted target kind and full ID separately from the full report ID. Repeat both in the confirmation.
+An available account can show its current public @handle only from the same [exact receipt](../../../../services/kernel/src/content/reports-contract.md).
+Otherwise show the current availability and keep the submitted reference, even for a missing target. Never
+reuse a history label, route text or earlier handle. Only history offers a separate target action for a supplied
+public destination.
+
+On phones the timeline follows the submitted reason and evidence. Times use UTC and describe only observed
+events. A missing review time on a resolved receipt is explicitly unavailable.
 
 History maps disclosed Thread, Subject and Realm resources to their localized Web readers. A Post opens
 the exact submitted revision when present. A Post ID alone provides no Web destination. No native API
@@ -304,7 +323,9 @@ manuscript document and submitted revision must all match before Web opens the l
 digest. A fallback language or a changed selection leaves the reporter on the page with a retryable action.
 History exposes neither the native body URL nor an unpinned chapter link.
 
-While the current exact report is pending, its status page offers a confirmed withdrawal. Web sends the one
+While the current exact report is pending, its status page offers a confirmed withdrawal. The dialog includes
+the reason, submission time and a short excerpt when evidence exists. Focus starts on Keep report and dismissal
+returns to the trigger without sending a command. On confirmation Web sends the one
 report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key
 for retry within the visit. A command receipt or refusal triggers a fresh exact report read under the original
 browser and reader binding. Only a matching withdrawal receipt confirms the command. If the exact status

@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { currentShelfWorkContext } from '../shelf-work-context/context';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAuthoringDeparture } from '../../threads/authoring-departure';
+import { visibleSelectionLauncher } from '../selection-review-view';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
@@ -6,9 +9,10 @@ import type { LabelShelfEntry, LabelShelfPageData } from '../label-shelf-read';
 import type { LibraryLabelSummary } from '../subject-labels.ts';
 import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
 import { displayLibraryTitle } from '../title';
-import type { ConsolidationResult, ConsolidationTransport } from './client';
+import { mutateSubjectLabelAction } from '../subject-slot-actions';
+import type { ConsolidationTransport } from './client';
 import { ConsolidationReview } from './review';
-import { ConsolidationVisit, type ConsolidationEnvelope, type VisitOutcome } from './visit';
+import { ConsolidationVisit, type ConsolidationEnvelope, type RestoreSource, type VisitOutcome } from './visit';
 import { ConsolidationSelection } from './selection';
 import { ConsolidationPanel, type ConsolidationPicked } from './consolidation-panel';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -16,7 +20,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 const catalogueOperations = ['library_label.list'] as const;
 type Loaded = Extract<LabelShelfPageData, { state: 'loaded' }>;
 type Picked = ConsolidationPicked;
-type ResultItem = ConsolidationResult['items'][number];
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationWorkspaceProps = {
   page: Loaded;
@@ -28,8 +31,7 @@ export type ConsolidationWorkspaceProps = {
   refreshAssignments(sourceId: string, targetId: string): void;
   children: ReactNode | ((launcher: ReactNode) => ReactNode);
   catalogue?: typeof readSubjectLabelPage;
-  canUndo(): boolean;
-  csrfToken(): string;
+  restoreSource?: RestoreSource;
 };
 
 /** One shelf visit owns selection, bounded catalogue pages, exact evidence and native recovery. */
@@ -43,8 +45,7 @@ export function ConsolidationWorkspace({
   refreshAssignments,
   children,
   catalogue = readSubjectLabelPage,
-  canUndo,
-  csrfToken,
+  restoreSource = mutateSubjectLabelAction,
 }: ConsolidationWorkspaceProps) {
   const { store: admission } = useLibraryWorkspaceAdmission(catalogueOperations);
   const [active, setActive] = useState(false);
@@ -59,11 +60,15 @@ export function ConsolidationWorkspace({
   const [busy, setBusy] = useState(false);
   const [, render] = useState(0);
   const launcher = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const showPanel = (button: HTMLButtonElement) => {
+    opener.current = button;
+    setOpen(true);
+  };
   const alive = useRef(true);
   const locking = useRef(false);
   const sequence = useRef(0);
   const visitRef = useRef<ConsolidationVisit | null>(null);
-  const undoKeys = useRef(new Map<string, string>());
   const latest = useRef({ isCurrent, refreshAssignments });
   latest.current = { isCurrent, refreshAssignments };
   useEffect(() => {
@@ -109,15 +114,22 @@ export function ConsolidationWorkspace({
         : values.filter((item) => item.selected.assignmentId !== entry.id),
     );
   };
-  const reset = () => {
-    if (!current() || locking.current) return;
+  const endReview = () => {
     sequence.current++;
     visitRef.current?.retire();
     visitRef.current = null;
     setVisit(null);
+    setOutcome(null);
+  };
+  const reset = () => {
+    if (!current() || locking.current) return;
+    endReview();
     setPicked([]);
     setTarget(null);
-    setOutcome(null);
+    setQuery('');
+    setCataloguePage(null);
+    setCatalogueRequest(null);
+    setActive(false);
     setOpen(false);
     launcher.current?.focus();
   };
@@ -156,14 +168,14 @@ export function ConsolidationWorkspace({
       if (current()) setBusy(false);
     }
   }
-  async function perform(action: () => Promise<VisitOutcome>) {
+  async function perform(action: () => Promise<VisitOutcome | void>) {
     if (!current() || locking.current) return;
     locking.current = true;
     setBusy(true);
     try {
       const value = await action();
       if (current()) {
-        setOutcome(value);
+        if (value) setOutcome(value);
         render((value) => value + 1);
       }
     } finally {
@@ -191,11 +203,6 @@ export function ConsolidationWorkspace({
     setOutcome(null);
     void perform(() => next.nextPage());
   }
-  function undoKey(item: ResultItem) {
-    const key = `${item.item}:${item.sourceUnassignRevision}`;
-    if (!undoKeys.current.has(key)) undoKeys.current.set(key, crypto.randomUUID());
-    return undoKeys.current.get(key)!;
-  }
   function moreTargets() {
     if (cataloguePage?.state === 'loaded' && cataloguePage.next && catalogueRequest)
       void loadTargets({ query: catalogueRequest.query, cursor: cataloguePage.next });
@@ -209,6 +216,39 @@ export function ConsolidationWorkspace({
     );
   const controls = current() && !!envelope.capture('review');
   const result = visit?.result;
+  const finished = !!result && result.status !== 'active';
+  const reviewLocked = !!visit?.confirmation || !!visit?.hasRetainedCommand;
+  const discardLabel = finished
+    ? m.library_consolidation_discard()
+    : reviewLocked
+      ? m.library_consolidation_discard_review()
+      : m.library_selection_clear();
+  const selectionLoss = m.library_consolidation_selection_loss();
+  const reviewLoss = m.library_consolidation_review_loss();
+  const { requestDiscard } = useAuthoringDeparture(
+    () => controls && !finished && (picked.length > 0 || !!target),
+    reviewLocked,
+    JSON.stringify([page.label.id, picked.length, target?.id, reviewLocked, finished]),
+    reset,
+    undefined,
+    undefined,
+    {
+      title: m.library_consolidation_leave_title(),
+      unsaved: selectionLoss,
+      pending: reviewLoss,
+      discardTitle: reviewLocked
+        ? m.library_consolidation_discard_review_title()
+        : m.library_consolidation_clear_title(),
+      discardUnsaved: selectionLoss,
+      discardPending: reviewLoss,
+      discardAction: discardLabel,
+    },
+  );
+  const discard = () => {
+    if (finished) reset();
+    else requestDiscard(reset);
+  };
+  const restore = result && open ? envelope.capture('restore') : null;
   const openLabel = result ? m.library_archive_results_step() : m.library_consolidation_open();
   const move =
     controls && (active || page.entries.some((entry) => entry.subject)) ? (
@@ -219,13 +259,18 @@ export function ConsolidationWorkspace({
           variant="outline"
           disabled={busy}
           aria-pressed={picked.length || visit ? undefined : active}
-          onClick={() => {
+          onClick={(event) => {
             if (!current()) return;
-            if (picked.length || visit) setOpen(true);
-            else setActive((value) => !value);
+            if (picked.length || visit) showPanel(event.currentTarget);
+            else if (active) discard();
+            else setActive(true);
           }}
         >
-          {picked.length || visit ? openLabel : active ? m.action_cancel() : m.library_consolidation_select()}
+          {picked.length || visit
+            ? openLabel
+            : active
+              ? m.library_consolidation_exit()
+              : m.library_consolidation_select()}
         </Button>
         {active && !visit ? (
           <p role="status" className="text-sm text-muted-foreground">
@@ -256,30 +301,58 @@ export function ConsolidationWorkspace({
           </>
         )}
       </div>
-      {active && picked.length > 0 && !open && controls ? (
-        <SelectionBar
-          count={picked.length}
-          label={(count) => (result ? consolidationState(result.status) : m.library_consolidation_limit({ count }))}
-          actions={null}
-          primaryAction={
-            <Button className="ui-control" onClick={() => setOpen(true)}>
-              {openLabel}
-            </Button>
-          }
-          onCancel={() => {
-            reset();
-            setActive(false);
-          }}
-          cancelLabel={m.library_selection_review_close()}
-          moreLabel={m.library_entry_actions({ title: page.label.name })}
-          ariaLabel={m.library_consolidation_heading()}
-        />
+      {/* Keep both launchers measurable so focus follows the visible layout if the viewport changes. */}
+      {active && picked.length > 0 && controls ? (
+        <div className={open ? 'invisible' : undefined}>
+          <SelectionBar
+            count={picked.length}
+            label={(count) =>
+              result ? (
+                consolidationState(result.status)
+              ) : visit?.confirmation ? (
+                m.library_consolidation_active()
+              ) : (
+                <>
+                  {m.library_consolidation_limit({ count })}
+                  {target ? (
+                    <span className="line-clamp-1 text-sm text-muted-foreground">
+                      {m.library_consolidation_destination({
+                        name: visit?.review.evidence[0]?.targetLabel.name ?? target.name,
+                      })}
+                    </span>
+                  ) : null}
+                </>
+              )
+            }
+            actions={null}
+            primaryAction={
+              <Button
+                className="ui-control"
+                data-selection-review-opener
+                onClick={(event) => showPanel(event.currentTarget)}
+              >
+                {openLabel}
+              </Button>
+            }
+            onCancel={discard}
+            cancelLabel={discardLabel}
+            moreLabel={m.library_entry_actions({ title: page.label.name })}
+            ariaLabel={m.library_consolidation_heading()}
+          />
+        </div>
       ) : null}
       {open && controls ? (
         <ConsolidationPanel
           source={{ id: page.label.id, name: page.label.name }}
           target={target}
           picked={picked}
+          visible={page.entries
+            .filter((entry) => entry.subject)
+            .map((entry) => ({
+              subjectId: entry.subjectId,
+              title: title(entry),
+              context: currentShelfWorkContext(entry, locale),
+            }))}
           query={query}
           cataloguePage={cataloguePage}
           catalogueRequest={catalogueRequest}
@@ -287,12 +360,10 @@ export function ConsolidationWorkspace({
           outcome={outcome}
           busy={busy}
           locale={locale}
-          canUndo={canUndo}
-          csrfToken={csrfToken}
+          restoreToken={restore?.headers['x-csrf-token']}
           isCurrent={current}
-          finalFocus={() => (current() ? launcher.current : false)}
+          finalFocus={() => (current() ? (visibleSelectionLauncher(opener.current) ?? launcher.current) : false)}
           stateLabel={consolidationState}
-          undoKey={undoKey}
           onOpenChange={(value) => {
             if (!locking.current && current()) setOpen(value);
           }}
@@ -333,9 +404,15 @@ export function ConsolidationWorkspace({
           onRetryItem={(item) => {
             if (visit) void perform(() => visit.retry(item));
           }}
+          onEdit={() => {
+            if (!current() || locking.current || !visit || visit.confirmation || visit.hasRetainedCommand) return;
+            endReview();
+            setOpen(false);
+          }}
           onReset={reset}
-          onUndoSubmit={(event: FormEvent<HTMLFormElement>) => {
-            if (!current() || !canUndo() || busy) event.preventDefault();
+          onRestore={(index) => {
+            if (visit && visitRef.current === visit && restore?.isCurrent())
+              void perform(() => visit.restore(index, restoreSource));
           }}
         />
       ) : null}

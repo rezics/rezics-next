@@ -1,3 +1,4 @@
+import type { SelectedFact } from '@rezics/composition';
 import { isGameDestinationProperty } from '@rezics/definitions/contract';
 import { isRecord, pageText, webUrl, type Related, type Snak, type Stmt } from '../pages/shared';
 
@@ -6,7 +7,10 @@ export type SourcePart = { label: Label; snak: Snak; partial?: boolean };
 export type SourceFact = {
   /** A local return to a displayed value. Omitted for hidden facts and footer-only resources. */
   readingAnchor?: string;
+  communityChoice?: 'inherit' | 'replace';
+  synopsis?: { text: string; language: string };
   statement?: string;
+  selection?: SelectedFact;
   correctionHref?: string;
   snak: Snak;
   display?: 'document' | 'media';

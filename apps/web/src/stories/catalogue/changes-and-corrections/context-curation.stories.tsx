@@ -13,9 +13,12 @@ import { ContextCurationStory } from '../../../features/catalogue/context-curati
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { pagePaths, PatternStory } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
-const { id: subjectId, context: { id: reviewContextId } } = contextFixture();
+const {
+  id: subjectId,
+  context: { id: reviewContextId },
+} = contextFixture();
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Context Review',
@@ -46,7 +49,7 @@ async function open(canvasElement: HTMLElement) {
 }
 async function replace(canvasElement: HTMLElement) {
   const canvas = await open(canvasElement);
-  await selectSharedOption(await canvas.findByRole('combobox', { name: m.context_mode() }), m.context_replace());
+  await chooseSelectOptionByName(await canvas.findByRole('combobox', { name: m.context_mode() }), m.context_replace());
   for (const choice of canvas.getAllByRole('checkbox'))
     if (choice.getAttribute('aria-checked') === 'true') await userEvent.click(choice);
   await userEvent.click(canvas.getAllByRole('checkbox').at(-1)!);
@@ -88,13 +91,15 @@ export const ChooseFieldInRealm: Story = {
     await expect(new URL((global as HTMLAnchorElement).href).search).toBe('');
     await expect(canvas.queryByRole('region', { name: m.context_selected_values() })).toBeNull();
     const field = pageText(definitions.release.properties[candidateProperty].labels, getLocale()).text;
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.candidate_field() }), field);
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.candidate_field() }), field);
     await canvas.findByText(m.context_inherited());
     const name = `${m.candidate_field()} ${field}`;
     const comparison = within(canvas.getByRole('group', { name }));
     await expect(comparison.getByRole('status', { name })).toHaveTextContent(m.context_inherited());
     await expect(comparison.getByRole('region', { name: m.context_global_values() })).toHaveAccessibleDescription(name);
-    await expect(comparison.getByRole('region', { name: m.context_selected_values() })).toHaveAccessibleDescription(name);
+    await expect(comparison.getByRole('region', { name: m.context_selected_values() })).toHaveAccessibleDescription(
+      name,
+    );
     await expect(canvas.queryByText(m.wikicontext_choose())).toBeNull();
   },
 };
@@ -119,7 +124,8 @@ export const Unresolved: Story = {
     const canvas = await open(canvasElement);
     await canvas.findByText(m.context_unresolved());
     await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
-      'href', expect.stringContaining('/subjects/'),
+      'href',
+      expect.stringContaining('/subjects/'),
     );
   },
 };

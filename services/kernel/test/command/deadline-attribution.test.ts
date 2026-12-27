@@ -57,6 +57,7 @@ test('a deadline response attributes a deliberately held Access phase, once and 
     await runCommand(
       pool,
       {
+        maintenance: true,
         partition: 0,
         authorization: {
           action: 'probe:read',
@@ -135,7 +136,7 @@ test('a real gate deadline is attributed to the gate without retaining a transac
   const gate = await enterCommandGate(pool, 0, Date.now() + 30_000);
   if (gate.status !== 'acquired') throw new Error('Expected held gate');
   const app = createApp({ pool, requestDeadlineMs: 500 }).get('/gate', { detail }, async () => {
-    await runCommand(pool, { partition: 0 }, async () => noEffect(true));
+    await runCommand(pool, { maintenance: true, partition: 0 }, async () => noEffect(true));
   });
   const lines: string[] = [];
   const spy = spyOn(console, 'error').mockImplementation((line) => {
@@ -155,7 +156,7 @@ test('a real gate deadline is attributed to the gate without retaining a transac
 test('contention retry pauses are summed and counted on the eventual deadline line', async () => {
   let attempts = 0;
   const app = createApp({ pool, requestDeadlineMs: 30_000 }).get('/retry', { detail }, async () => {
-    await runCommand(pool, { partition: 0 }, async () => {
+    await runCommand(pool, { maintenance: true, partition: 0 }, async () => {
       attempts++;
       if (attempts <= 3)
         throw Object.assign(new Error('conflict'), { code: ['40001', '40P01', '55P03'][attempts - 1] });

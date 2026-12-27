@@ -1,4 +1,6 @@
-import { ChevronDownIcon } from 'lucide-react';
+import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import {
   useCallback,
@@ -16,6 +18,7 @@ import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { browserObservation } from '../reader/lifetime/index';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { languageName } from '../subject/language';
 import { useLibraryApplication, useSession } from './application';
@@ -29,7 +32,7 @@ import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './h
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
 const readPreview: HostedCheckpointRead = (data, signal) =>
   readLibraryHostedCheckpoints({ data: { ...data, preview: true }, signal });
-type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean };
+type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean | 'books' };
 
 /** Mounted alongside Entry progress, with no shared address or cursor state. */
 export function HostedCheckpointBooks(props: Props) {
@@ -60,15 +63,19 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
   const { locale, preview } = props;
   const controller = useMemo(
-    () => new HostedCheckpointWindow(observer, locale, preview ? readPreview : read),
-    [observer, locale, preview],
+    () =>
+      new HostedCheckpointWindow(observer, locale, preview ? readPreview : read, browserObservation(client).publish),
+    [observer, locale, preview, client],
   );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   const list = useRef<HTMLUListElement>(null);
+  const restored = useRef<string | null>(null);
+  const origin = preview ? savedChapterOrigin(router) : undefined;
+  const returningTo = origin?.current(client, locale, observer.read().subject) ? origin.subjectId : undefined;
   useLayoutEffect(() => {
     const previous = savedChapterOrigin(router);
     const page = previous && previous.current(client, locale, observer.read().subject) ? previous.page : undefined;
-    return controller.start(page);
+    return controller.start(page ?? undefined);
   }, [controller, router, client, locale, observer]);
   useLayoutEffect(() => {
     if (snapshot.busy) return;
@@ -78,12 +85,21 @@ function CurrentHostedCheckpointBooks(props: Props) {
     const rows = list.current;
     const owner = observer.read().subject;
     const page = controller.returnPage(snapshot);
-    if (!rows || !owner || !previous.current(client, locale, owner) || !page) {
+    if (!rows || !owner || !page) {
       previous.retire();
       return;
     }
-    // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
-    previous.page = page;
+    if (previous.current(client, locale, owner)) {
+      // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
+      previous.page = page;
+      restored.current = previous.key;
+    } else {
+      // Refreshing admission can replace the just-focused list. Retire its private cursor.
+      // Only follow an already accepted return to the same visible save in this session.
+      previous.retire();
+      if (restored.current !== previous.key) return;
+      restored.current = null;
+    }
     // One checkpoint belongs to each work. A deliberate replacement changes its address and order.
     restoreHistoryReturnFocus(router, 'saved-chapters', rows, owner, (subject) =>
       Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
@@ -109,6 +125,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
     <HostedCheckpointBooksView
       {...props}
       checkChapter={checkChapter}
+      returningTo={returningTo}
       listRef={list}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
@@ -130,7 +147,11 @@ function CurrentHostedCheckpointBooks(props: Props) {
         )
           return;
         const href = link.getAttribute('href');
-        if (!href?.startsWith(`/${props.locale}/books/`) || link.origin !== link.ownerDocument.location.origin) return;
+        if (
+          (!href?.startsWith(`/${props.locale}/books/`) && !href?.startsWith(`/${props.locale}/subjects/`)) ||
+          link.origin !== link.ownerDocument.location.origin
+        )
+          return;
         const owner = observer.read();
         const page = controller.returnPage(snapshot);
         const key = router.history.location.state.__TSR_key;
@@ -147,12 +168,12 @@ function CurrentHostedCheckpointBooks(props: Props) {
             key,
             page,
             subjectId,
-            preview: !!preview,
+            preview: preview ?? false,
             current: (cache, language, viewer) =>
               cache === client && locale === language && viewer === subject && observer.read().identity === identity,
           });
         }
-        // Keep the document. The reader loader still opens the pinned chapter under the current session.
+        // Keep this window for Back. The chapter or catalogue route checks its own admission.
         event.preventDefault();
         void router.navigate({ href });
       }}
@@ -188,6 +209,7 @@ export function HostedCheckpointBooksView({
   openChapter,
   checkChapter,
   listRef,
+  returningTo,
 }: Props & {
   snapshot: HostedCheckpointWindowSnapshot;
   actions?: Actions;
@@ -195,6 +217,7 @@ export function HostedCheckpointBooksView({
   openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
   checkChapter?: CheckChapter;
   listRef?: Ref<HTMLUListElement>;
+  returningTo?: string | undefined;
 }) {
   const options = { locale };
   const { result } = snapshot;
@@ -273,6 +296,78 @@ export function HostedCheckpointBooksView({
   if (preview && empty && !continuation && !requested) return null;
   const compactNotice = preview && message !== null;
   const items = result.state === 'loaded' ? result.items : [];
+  // A failed title batch can leave several unrelated saves displaying just "Chapter 2".
+  const peers = identityPeers(
+    items.filter((item): item is AvailableChapter => item.availability === 'available'),
+    (item) => item.subjectId,
+    (item) => [item.work?.value ?? item.title, item.work?.edition?.value],
+  );
+  function subjectClue(item: AvailableChapter) {
+    const tied = peers.get(item.subjectId);
+    const edition = item.work?.edition;
+    return tied ? (
+      <bdi dir="ltr">{shortenIdentifier(item.subjectId, tied)}</bdi>
+    ) : edition ? (
+      <bdi lang={edition.language}>{edition.value}</bdi>
+    ) : null;
+  }
+  function saveTime(item: AvailableChapter) {
+    const value = item.activityAt;
+    const className = 'text-xs text-muted-foreground';
+    // Two saves on different days can otherwise both say "1mo" beside the same chapter title.
+    if (!item.work && peers.has(item.subjectId) && Number.isFinite(Date.parse(value))) {
+      const exact = fullDateTime(value, locale);
+      return (
+        <time className={className} dateTime={value} title={exact} aria-label={exact}>
+          {new Date(value).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' })}
+        </time>
+      );
+    }
+    return <ActivityTime value={value} locale={locale} className={className} />;
+  }
+  // A narrow shelf leads with one readable save. A live return can point at another row
+  // after a save, reordering, or a change from a wide to a narrow window.
+  const latest = items.find((item) => item.availability === 'available') ?? items[0];
+  const featured =
+    (returningTo && items.find((item) => item.availability === 'available' && item.subjectId === returningTo)) ||
+    latest;
+  if (preview === 'books') {
+    const item = featured;
+    if (!item || item.availability !== 'available') return null;
+    const language = item.bodyLanguage ?? item.resolvedLanguage;
+    const clue = subjectClue(item);
+    return (
+      <ul ref={listRef} className="min-w-0 border-b">
+        <li>
+          <a
+            data-history-return-key={item.subjectId}
+            href={hostedCheckpointHref(item, locale, bookHref)}
+            hrefLang={language}
+            onClick={openChapter}
+            className="group flex min-w-0 items-center gap-3 py-2 text-sm"
+          >
+            <span className="min-w-0 flex-1">
+              <bdi className="line-clamp-1 font-semibold group-hover:underline" lang={item.work?.language ?? language}>
+                {item.work?.value ?? item.title}
+              </bdi>
+              {(item.work || clue) && (
+                <span
+                  className={clue ? 'block wrap-anywhere text-muted-foreground' : 'line-clamp-1 text-muted-foreground'}
+                >
+                  {clue}
+                  {clue && item.work ? ' · ' : null}
+                  {item.work && <bdi lang={language}>{item.title}</bdi>}
+                </span>
+              )}
+            </span>
+            <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+              {m.library_continue({}, options)}
+            </span>
+          </a>
+        </li>
+      </ul>
+    );
+  }
   return (
     <section
       ref={section}
@@ -286,7 +381,7 @@ export function HostedCheckpointBooksView({
         )
           focusIntent.current = null;
       }}
-      className={`min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : 'space-y-2'}`}
+      className={`@container/checkpoints min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : 'space-y-2'}`}
     >
       <div className={compactNotice ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-x-4'}>
         {preview && result.state === 'loaded' && (items.length > 1 || continuation) ? (
@@ -318,13 +413,14 @@ export function HostedCheckpointBooksView({
           ref={listRef}
           className={
             preview
-              ? 'grid min-w-0 gap-x-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]'
+              ? 'grid min-w-0 gap-x-5 @min-[48rem]/checkpoints:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]'
               : 'grid min-w-0 gap-x-8 lg:grid-cols-2'
           }
         >
           {items.map((item, index) => {
             const language =
               item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
+            const clue = item.availability === 'available' ? subjectClue(item) : null;
             const open = item === expanded;
             const panel = panelId + '-' + index;
             return (
@@ -334,7 +430,13 @@ export function HostedCheckpointBooksView({
                     ? `${item.subjectId}:${item.revision}:${index}`
                     : `withheld:${index}`
                 }
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 border-b last:border-0 lg:last:border-b"
+                className={`min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 ${
+                  preview
+                    ? item === featured || open
+                      ? 'grid'
+                      : 'hidden focus-within:grid @min-[48rem]/checkpoints:grid'
+                    : 'grid border-b last:border-0 lg:last:border-b'
+                }`}
               >
                 {item.availability === 'available' ? (
                   <>
@@ -346,13 +448,17 @@ export function HostedCheckpointBooksView({
                       className="group flex min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
                       <span className="min-w-0 flex-1">
-                        <bdi
-                          className="block font-medium leading-snug text-destination group-hover:underline"
-                          lang={item.work?.language ?? language}
-                        >
-                          {item.work?.value ?? item.title}
-                        </bdi>
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <bdi
+                            className="font-semibold leading-snug text-foreground group-hover:underline"
+                            lang={item.work?.language ?? language}
+                          >
+                            {item.work?.value ?? item.title}
+                          </bdi>
+                          {!item.work && clue && <span className="text-xs text-muted-foreground">{clue}</span>}
+                        </span>
                         <span className="block text-sm text-muted-foreground">
+                          {clue && item.work && <>{clue} · </>}
                           {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
                           {language ? (
                             <>
@@ -361,20 +467,15 @@ export function HostedCheckpointBooksView({
                             </>
                           ) : null}
                         </span>
-                        {(!item.work || !preview || item.hasSavedPosition) &&
-                        Number.isFinite(Date.parse(item.activityAt)) ? (
-                          <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <span className="inline-flex items-center gap-1 font-medium text-destination">
+                            <BookOpenIcon aria-hidden className="size-4" />
                             {item.hasSavedPosition
-                              ? m.book_reader_checkpoint_details({}, options)
-                              : m.library_hosted_chapter_start({}, options)}{' '}
-                            ·{' '}
-                            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                              Date.parse(item.activityAt),
-                            )}
-                          </time>
-                        ) : null}
-
-                        <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
+                              ? m.book_reader_checkpoint_resume({}, options)
+                              : m.library_hosted_chapter_start({}, options)}
+                          </span>
+                          {(!preview || !item.work) && saveTime(item)}
+                        </span>
                       </span>
                     </a>
                     {checkChapter && actions ? (
@@ -390,7 +491,11 @@ export function HostedCheckpointBooksView({
                           onClick={() => setExpanded(open ? null : item)}
                         >
                           {m.library_hosted_updates({}, options)}
-                          <span className="sr-only"> {item.work?.value ?? item.title}</span>
+                          <span className="sr-only">
+                            {' '}
+                            {item.work?.value ?? item.title}
+                            {clue && <> · {clue}</>}
+                          </span>
                           <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : ''} />
                         </Button>
                         <div

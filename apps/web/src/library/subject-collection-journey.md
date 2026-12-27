@@ -7,7 +7,7 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-Keep **Collections** separate from the [status selector and progress shortcut](README.md#manage-one-subjects-status).
+Keep **Collections** separate from the [status selector and progress shortcut](records.md#manage-one-subjects-status).
 Use the same name whether or not the work has a saved status. Opening the panel shows the exact
 Subject, even in a Zone or a compact view. Keep Like, private labels, the wish list and curated
 destinations here. Public Collections open in the panel or independently for visitors.
@@ -36,7 +36,7 @@ The reader can edit the audience from **Record visibility → Liked** or use the
 Closing the panel preserves pending writes. Require a fresh read after a lost acknowledgement.
 An unresolved read cannot authorize a new Like.
 
-Both audiences feed the private [Liked view](../../../../docs/library-liked.md). Like uses the existing
+Both audiences feed the private [Liked view](../../../../docs/library/liked.md). Like uses the existing
 Content commands and readback independently of votes, ratings, status and curated visibility. Neither
 changing an audience nor removing the reaction edits a curated occurrence.
 
@@ -103,11 +103,14 @@ Use only the curator’s explicit presentation for Type preferences. A preview d
 
 Carry the Subject's displayed date or original title into the choice and review when available.
 Where titles coincide, distinguish the Collections by their descriptions or by distinct identifiers.
-Selecting a row captures its id, title, distinction and visibility for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
+Selecting a row captures its id, title, distinction and visibility for review. Keep the checked destination and
+its audience beside confirmation, even after scrolling past the row. Show the new occurrence consequence
+before confirmation. Cancel returns to the initiating row.
 Send the reviewed visibility as `expectedVisibility` on the member command. Verify the reader and credential
 against the current session. Kernel binds the visibility to the idempotency key and checks it under the
 Collection lock before placement. On a visibility conflict, retire the old choices and reopen the private
-search at the selected title. Require a new selection and confirmation even for a single match. After success,
+search at the selected title. Show a refreshed audience only for the same ID on the returned page.
+Otherwise leave visibility unknown. Require a new selection and confirmation even for a single match. After success,
 show the receipt and destination link. The link requests the accepted member ID when supplied.
 Keyboard confirmation focuses the receipt so Tab reaches Open.
 Keep that focus through the list refresh. Cancel the transfer if the reader moves away while the write

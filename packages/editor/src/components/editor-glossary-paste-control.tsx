@@ -1,7 +1,8 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import type { Editor } from '@tiptap/core';
 import { useId, useRef, useState } from 'react';
@@ -67,6 +68,7 @@ export function EditorGlossaryPasteControl({
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [message, setMessage] = useState('');
   const preview = result && 'preview' in result ? result.preview : null;
+  const identifiers = preview?.entries.flatMap((entry) => (entry.id ? [entry.id] : []));
   const error = rejectedPaste ? { error: rejectedPaste } : result && 'error' in result ? result : null;
 
   function close(status = '') {
@@ -171,23 +173,21 @@ export function EditorGlossaryPasteControl({
               />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-format`}>{labels.columnOrder}</Label>
-            <NativeSelect
-              id={`${id}-format`}
-              className="max-w-full [&>select]:h-11"
-              value={format}
-              onChange={(event) => {
-                setFormat(event.currentTarget.value === 'identified' ? 'identified' : 'terms');
-                setResult(null);
-                setSelected(new Set());
-                setMessage('');
-              }}
-            >
-              <NativeSelectOption value="terms">{labels.terms}</NativeSelectOption>
-              <NativeSelectOption value="identified">{labels.identified}</NativeSelectOption>
-            </NativeSelect>
-          </div>
+          <ChoiceField<GlossaryPasteFormat>
+            label={labels.columnOrder}
+            className="min-h-11"
+            value={format}
+            items={[
+              { value: 'terms', label: labels.terms },
+              { value: 'identified', label: labels.identified },
+            ]}
+            onValueChange={(next) => {
+              setFormat(next);
+              setResult(null);
+              setSelected(new Set());
+              setMessage('');
+            }}
+          />
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-paste`}>{labels.paste}</Label>
             <p id={`${id}-instructions`} className="text-sm text-muted-foreground">
@@ -273,12 +273,6 @@ export function EditorGlossaryPasteControl({
                         onChange={(event) => toggle(entry.line, event.currentTarget.checked)}
                       />
                       <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                        {entry.id === null ? null : (
-                          <>
-                            <bdi className="font-mono">{entry.id}</bdi>
-                            {' · '}
-                          </>
-                        )}
                         <bdi lang={preview.sourceLocale}>
                           {entry.reading ? (
                             <ruby>
@@ -292,6 +286,14 @@ export function EditorGlossaryPasteControl({
                         {' → '}
                         <bdi lang={preview.translationLocale}>{entry.translation}</bdi>
                         {entry.exists ? <> · {labels.exists}</> : null}
+                        {entry.id !== null && (
+                          <>
+                            {' '}
+                            <bdi dir="ltr" title={entry.id} className="font-mono text-xs text-muted-foreground">
+                              {shortenIdentifier(entry.id, identifiers)}
+                            </bdi>
+                          </>
+                        )}
                       </span>
                     </label>
                   </li>

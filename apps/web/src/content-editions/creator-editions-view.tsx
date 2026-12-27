@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { EditionTechnicalDetails, editionSubjectName, editionRevisionDate } from './edition-identity';
 import { ContentItem } from '@rezics/ui/content-item';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRowControl } from '@rezics/ui/list-row';
@@ -211,6 +213,16 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
 }
 
 export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) {
+  const peers = identityPeers(
+    page.kind === 'ready' ? page.editions : [],
+    (edition) => edition.editionId,
+    (edition) => [
+      editionSubjectName(edition.identity?.subject),
+      edition.state,
+      edition.identity?.revisionCreatedAt ? editionRevisionDate(edition.identity.revisionCreatedAt) : null,
+      edition.licence,
+    ],
+  );
   const href = creatorEditionsHref(cursor);
   const guest = page.kind === 'sign-in';
   const start = localizeHref('/editions/new');
@@ -322,6 +334,14 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                   className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-4 focus-visible:outline-2 focus-visible:outline-ring"
                   headingLevel={2}
                   title={editionSubjectName(edition.identity?.subject)}
+                  {...(peers.has(edition.editionId)
+                    ? {
+                        primaryLinkLabel:
+                          editionSubjectName(edition.identity?.subject) +
+                          ' · ' +
+                          shortenIdentifier(edition.editionId, peers.get(edition.editionId)),
+                      }
+                    : {})}
                   {...(edition.identity?.subject.label ? { titleLang: edition.identity.subject.label.language } : {})}
                   {...(edition.state === 'published'
                     ? { href: localizeHref(`/editions/${encodeURIComponent(edition.editionId)}`) }
@@ -357,6 +377,13 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                           <dd className="break-words text-foreground [overflow-wrap:anywhere]">{edition.licence}</dd>
                         </div>
                       </dl>
+                      {peers.has(edition.editionId) && (
+                        <ResourceIdentifier
+                          value={edition.editionId}
+                          peers={peers.get(edition.editionId)}
+                          label={m.creator_editions_reference()}
+                        />
+                      )}
                       <ListRowControl className="min-w-0">
                         <EditionTechnicalDetails edition={edition} />
                       </ListRowControl>

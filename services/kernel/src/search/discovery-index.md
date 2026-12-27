@@ -48,6 +48,26 @@ Native census or source-fence capability remains typed unavailable; neither coun
 Only owner-approved public metadata may enter these documents. Realm rating figures, private Collection membership
 and Collection predicates remain outside the public index. Current summaries continue to hydrate from their owners.
 
+## Restoring an imported Subject census
+
+Use the [database restore procedure](../../../../docs/development/database-restore.md) for a recovered database.
+For a direct catalogue import, finish native identity and erasure work first. Keep writers and Search workers
+stopped on the isolated target. Configure the target's `DATABASE_URL` and run
+`bun run --cwd services/kernel search subject-census` from the repository root. The read-only audit reports
+scanned and eligible Subject totals, partitions and mismatches. A mismatch exits with status 1. It can explain
+a `DiscoveryCensusError` after Search exhausts a partition and finds more current keys than its owner reports.
+
+For confirmed drift run `bun run --cwd services/kernel search subject-census --recover` and repeat the read-only
+audit. The [Semantic owner](../semantic/search-census.ts) scans each active home in routed pages of 256 rows
+under one repeatable snapshot. Its raw inventory and erased-visible ledger must agree before it can correct
+the visible count from current visibility and redirect heads. Each changed home commits independently under
+its original owner epoch, position and counters. A failed run can resume by repeating the audit and recovery.
+Resolve changed owners or inconsistent inventory and erasure evidence at their source before proceeding.
+
+After a clean audit, start the isolated native workers. Allow a pending initial generation to finish or rebuild
+a previously served index with the command below. Confirm the new allocation, replay and public disclosure
+before reopening traffic. The census command never changes checkpoints, identity gates or publication state.
+
 ## Build, catch-up and publication
 
 An active generation created before template indexing keeps serving its existing kinds. To publish a replacement,
@@ -61,6 +81,14 @@ Allocation first binds the replay consumer, registered kinds and physical incarn
 population is exhausted independently by bounded keyset pages ordered by full `(route, id)` keys. A page frontier is
 stored only after the shared exact-version writer settles its actions against the captured physical target. Native
 positions are observations, not a substitute for enumerating every eligible key.
+
+A fresh all-Book page can retain its intents in one home-bounded write, then settle their individual attempts
+as a group after the refresh and closing physical check. Any prior copy returns the page to keyed high-water
+and replay handling. This path has no first-birth proof. Index reads keep each empty-credit probe within 100
+keys and [split saturated relation reads](../semantic/search-source-cost.md) under the original owner cut.
+A verified winner at the exact immutable version with a different body retires the unpublished candidate.
+The worker then builds on a fresh allocation while an active predecessor stays in place. A missing winner,
+invalid identity or conflicting version remains a failed write.
 
 Relays reread current owner truth for event keys and retain the actual source position as the external version. The
 writer records a per-kind keyed deletion high-water, validates the target UUID and allocation incarnation, and writes
@@ -198,5 +226,4 @@ Review's `C_i` includes five Content snapshots, two ancestry walks (`d <= 33`, `
 reference transactions, nested Access/preparation/citation and optional question work, and full admitted body bytes
 before excerpting. Route-range plus ANY requires examined-row and physical-prefix measurements. Native all-pool
 1x/4x/16x measurements, including unrelated growth, sparse/all-rejected candidates, maximum bodies, nonstandard
-citations and replay, remain unmeasured until controller acceptance executes them; source counts and output limits
-are not execution evidence.
+citations and replay, remain outstanding. Source counts and output limits describe bounds only.

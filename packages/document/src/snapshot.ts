@@ -253,14 +253,29 @@ export function documentPhotoAlts(doc: DocumentNode, revealSpoilers: boolean): M
   return photos;
 }
 
-/** Document captions/order lead. Native attachments outside the document follow in their declared order. */
+/** A post preview only promotes authored images. References in excluded branches still consume attachments. */
 export function attachedDocumentPhotoAlts(doc: DocumentNode, mediaIds: readonly string[], revealSpoilers: boolean) {
   const attachments = new Set(mediaIds);
-  const visible = documentPhotoAlts(doc, revealSpoilers);
-  const referenced = revealSpoilers ? visible : documentPhotoAlts(doc, true);
+  const remaining = new Set(attachments);
   const photos = new Map<string, string>();
-  for (const [id, alt] of visible) if (attachments.has(id)) photos.set(id, alt);
-  for (const id of attachments) if (!referenced.has(id)) photos.set(id, '');
+  const pending = [{ node: doc, eligible: true }];
+  while (pending.length) {
+    const { node, eligible } = pending.pop()!;
+    const visible = eligible && node.type !== 'blockquote' && (revealSpoilers || !concealedForPreview(node));
+    for (const preview of previewUploads(node)) remaining.delete(preview);
+    const id = node.attrs?.src;
+    if (typeof id === 'string' && attachments.has(id)) {
+      remaining.delete(id);
+      const alt = node.attrs?.alt;
+      // An explicitly empty alternative marks a decorative image. A missing alternative does not.
+      if (visible && node.type === 'image' && alt !== '' && !photos.has(id))
+        photos.set(id, typeof alt === 'string' ? alt.slice(0, 4096) : '');
+    }
+    if (node.content)
+      for (let index = node.content.length - 1; index >= 0; index--)
+        pending.push({ node: node.content[index]!, eligible: visible });
+  }
+  for (const id of remaining) photos.set(id, '');
   return photos;
 }
 
@@ -321,7 +336,11 @@ export function normalizeDocument(snapshot: DocumentSnapshot): DocumentSnapshot 
 }
 
 /** Each line becomes a paragraph; a trailing newline remains a final empty paragraph. */
-export function fromPlainText(text: string, profile: DocumentProfile = 'text'): DocumentSnapshot {
+export function fromPlainText(
+  text: string,
+  profile: DocumentProfile = 'text',
+  generateId?: () => string,
+): DocumentSnapshot {
   const content: DocumentNode[] = text
     .replace(/\r\n?/g, '\n')
     .split('\n')
@@ -332,7 +351,7 @@ export function fromPlainText(text: string, profile: DocumentProfile = 'text'): 
   return normalizeDocument({
     version: documentVersion,
     profile,
-    doc: withDocumentIds({ type: 'doc', content }),
+    doc: withDocumentIds({ type: 'doc', content }, generateId),
   });
 }
 
@@ -421,12 +440,73 @@ export function documentTextOutsideSpoilers(snapshot: DocumentSnapshot): string[
   return runs;
 }
 
+/** Preview the visible paragraphs of one block from a checked snapshot, including its nested blocks. */
+export function blockParagraphsWithoutSpoilers(block: DocumentNode): string[] {
+  return paragraphsOf(block, undefined, false).map(({ text }) => text);
+}
+
 /** Text for discovery that excludes spoiler-marked content and keeps adjacent visible words separate. */
 export function documentTextWithoutSpoilers(snapshot: DocumentSnapshot): string {
   parseDocument(snapshot);
-  return (snapshot.doc.content ?? [])
-    .flatMap((block) => paragraphsOf(block, undefined, false).map(({ text }) => text))
-    .join('\n');
+  return (snapshot.doc.content ?? []).flatMap(blockParagraphsWithoutSpoilers).join('\n');
+}
+
+export type DocumentProseRun = { text: string; spoiler: boolean; subjectId?: string };
+
+/** Authored paragraphs in reading order. A reader must gate spoiler runs and resolve embedded identities. */
+export function documentProse(snapshot: DocumentSnapshot, mentionText?: (accountId: string) => string) {
+  parseDocument(snapshot);
+  const runs: DocumentProseRun[] = [];
+  let separator = '';
+  function append(source: string, spoiler: boolean, subjectId?: string) {
+    const text = source.trim();
+    if (separator !== '\n' && /^\s/u.test(source)) separator = ' ';
+    if (!text && !subjectId) return;
+    const previous = runs.at(-1);
+    if (previous && separator) {
+      if (previous.subjectId || (previous.spoiler && (!spoiler || separator === '\n')))
+        runs.push({ text: separator, spoiler: false });
+      else previous.text += separator;
+    }
+    const last = runs.at(-1);
+    if (!subjectId && !last?.subjectId && last?.spoiler === spoiler) last.text += text;
+    else runs.push({ text, spoiler, ...(subjectId ? { subjectId } : {}) });
+    separator = /\s$/u.test(source) ? ' ' : '';
+  }
+  function visit(node: DocumentNode, hidden: boolean) {
+    const spoiler = hidden || concealedForPreview(node);
+    switch (node.type) {
+      case 'paragraph':
+        separator = '\n';
+        break;
+      case 'doc':
+      case 'bulletList':
+      case 'orderedList':
+      case 'listItem':
+      case 'taskList':
+      case 'taskItem':
+      case 'ruby':
+        break;
+      case 'text':
+      case 'mention':
+        return append(inlineText(node, mentionText), spoiler);
+      case 'hardBreak':
+        separator = '\n';
+        return;
+      case 'extensionInline': {
+        const preview = subjectExtension(node);
+        if (preview && 'subjectId' in preview) return append(preview.label ?? '', spoiler, preview.subjectId);
+        if (!separator) separator = ' ';
+        return;
+      }
+      default:
+        // Captions, headings, quotations, notes and embedded previews belong to the original document.
+        return;
+    }
+    for (const child of node.content ?? []) visit(child, spoiler);
+  }
+  visit(snapshot.doc, false);
+  return runs;
 }
 
 export function hasDocumentContent(snapshot: DocumentSnapshot): boolean {

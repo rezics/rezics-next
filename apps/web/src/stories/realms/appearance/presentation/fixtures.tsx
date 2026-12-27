@@ -1,5 +1,6 @@
 import type {
   RealmAppearanceAdapter,
+  RealmAppearanceCommand,
   RealmAppearanceSnapshot,
   RealmAppearanceSelection,
   RealmAppearanceChoice,
@@ -26,6 +27,12 @@ export const rulesLink = `/posts/${imageId}/revisions/${revisionId}`;
 export function rulesSelectionFixture(
   choice: Extract<RealmAppearanceChoice, { kind: 'rules' }>,
 ): Extract<RealmAppearanceSelection, { kind: 'rules' }> {
+  if (
+    available.rules.state === 'available' &&
+    choice.postId === available.rules.value.postId &&
+    choice.revisionId === available.rules.value.revisionId
+  )
+    return { kind: 'rules', rules: available.rules.value };
   return {
     kind: 'rules',
     rules: {
@@ -33,6 +40,15 @@ export function rulesSelectionFixture(
       revisionId: choice.revisionId,
       title: 'A thoughtful reading room',
       summary: 'Discuss the work, respect other readers, and mark spoilers.',
+      sections: [
+        {
+          blockId: 'attacks',
+          title: 'Respect other readers',
+          description: 'Discuss the work without personal attacks.',
+        },
+        { blockId: 'titles', title: 'Mark spoilers', description: 'Keep plot details out of discussion titles.' },
+        { blockId: 'replies', title: 'Mark spoilers', description: 'Hide spoilers in replies until the next meeting.' },
+      ],
     },
   };
 }
@@ -77,6 +93,67 @@ export function fixtureAdapter(snapshot = configured, pendingPreview = false): R
     upload: async (_realmId, slot) => ({ id: slot === 'avatar' ? imageId : bannerImage.id }),
     resume: async (id) => ({ id }),
   };
+}
+
+/** Other managers can change the banner and adopt a new revision of the same rules post between saves. */
+export function concurrentAppearance(recurring: boolean) {
+  const changes: RealmAppearanceSnapshot[] = (recurring ? ['5', '7'] : ['5']).map((suffix) => {
+    const banner = { ...bannerImage, id: '0192f3a0-6c1e-7b2a-9d4e-9a2b3c4d000' + suffix };
+    const rules = { postId: imageId, revisionId: '01a1a000-0000-7000-8000-00000000008' + suffix };
+    return {
+      ...available,
+      head: '01a1a100-0000-7000-8000-00000000012' + suffix,
+      banner: { state: 'available', value: banner },
+      presentation: {
+        ...available.presentation,
+        bannerMediaId: banner.id,
+        rules: recurring ? rules : available.presentation.rules,
+      },
+      rules: recurring
+        ? {
+            state: 'available',
+            value: {
+              ...rules,
+              title: 'A thoughtful reading room',
+              summary:
+                suffix === '5'
+                  ? 'Keep the ending out of discussion titles until Friday’s meeting.'
+                  : 'Keep the ending out of titles and replies until Sunday’s meeting.',
+              sections: [],
+            },
+          }
+        : available.rules,
+    };
+  });
+  let current = available;
+  const commands: RealmAppearanceCommand[] = [];
+  const adapter: RealmAppearanceAdapter = {
+    ...fixtureAdapter(available),
+    read: async () => ({ kind: 'ready', snapshot: current }),
+    change: async (command) => {
+      const next = changes[commands.length];
+      commands.push(command);
+      if (next) current = next;
+      if (command.head !== current.head || commands.slice(0, -1).some((previous) => previous.key === command.key))
+        return { kind: 'conflict' };
+      const result = await fixtureAdapter(current).change(command);
+      if (result.kind !== 'confirmed') return result;
+      const rules = changes.find(
+        (change) => change.presentation.rules?.revisionId === command.presentation.rules?.revisionId,
+      );
+      current = {
+        ...result.snapshot,
+        head: crypto.randomUUID(),
+        banner:
+          command.presentation.bannerMediaId === current.presentation.bannerMediaId
+            ? current.banner
+            : result.snapshot.banner,
+        rules: rules?.rules ?? result.snapshot.rules,
+      };
+      return { kind: 'confirmed', snapshot: current };
+    },
+  };
+  return { adapter, commands };
 }
 
 /** Exercise the same explicit native responses as the configured Storybook page host. */

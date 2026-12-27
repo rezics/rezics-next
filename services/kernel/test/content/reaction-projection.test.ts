@@ -55,7 +55,7 @@ async function append(
   previousKind: 'upvote' | 'downvote' | 'like' | null,
   kind: 'upvote' | 'downvote' | 'like' | null,
 ) {
-  return runCommand(db.pool, { partition: partitionOf(actorRoute) }, async () => ({
+  return runCommand(db.pool, { maintenance: true, partition: partitionOf(actorRoute) }, async () => ({
     value: null,
     events: [
       {
@@ -84,7 +84,7 @@ test('reaction count effects feed the kernel registerEffects contract', () => {
   const effect = createReactionCountEffect(db.pool);
   expect(effect.name).toBe('content_reaction_count');
   expect(effect.types).toEqual([changed]);
-  expect(() => registerEffects([effect])).not.toThrow();
+  expect(() => registerEffects([effect], db.pool)).not.toThrow();
 });
 
 test('reaction count SQL is partition bound', async () => {

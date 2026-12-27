@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
 import type { VerificationConfig } from '../report/turnstile';
 import type { SessionEnv } from '../session/client';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readThreadSubjects, type ThreadSubject } from '../threads/subjects';
 import { loadThreadPage, type LoadedThreadPage, type ThreadSlugRedirect } from '../threads/thread-page';
 import { readPageAuthors, type PageAuthors } from './read';

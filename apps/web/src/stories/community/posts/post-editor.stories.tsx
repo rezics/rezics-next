@@ -17,7 +17,7 @@ import {
   resetConversationExamples,
 } from '../../../kernel/fake/board-conversation';
 import { threadHref } from '../../../threads/thread-href';
-import { mountedReplyEditor } from '../threads/reply-editor-interaction';
+import { mountedReplyEditor, replyParentLink } from '../threads/reply-editor-interaction';
 import { m } from '../../../paraglide/messages.js';
 import type { DocumentSnapshot } from '@rezics/document';
 import { InlinePostEditor, PostComposer } from '../../../threads/composer';
@@ -71,6 +71,11 @@ const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
   await expect(composer.queryByRole('button', { name: m.board_preview_board() })).toBeNull();
   await waitFor(() => expect(editor).toHaveFocus());
   await expect(send).toBeDisabled();
+  const list = canvasElement.querySelector(`ol#thread-${conversationDiscussion.id}`)!;
+  const posts = [conversationDiscussion.firstPost, ...conversationDiscussionReplies];
+  await expect(Array.from(list.children, (item) => item.querySelector('[id^="post-"]')?.id)).toEqual(
+    posts.map((post) => `post-${post.id}`),
+  );
 };
 const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const { composer, editor, send } = await replyControls(canvasElement);
@@ -79,6 +84,7 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
   await waitFor(() => expect(editor).toHaveFocus());
   await userEvent.keyboard('The first time I followed the journey.{Enter}This time I listened for the pauses.');
+  await expect(send).toHaveAccessibleDescription(/Jonas Lind/u);
   await expect(editor).toHaveTextContent('The first time I followed the journey.');
   await expect(editor).toHaveTextContent('This time I listened for the pauses.');
   await waitFor(() => expect(send).toBeEnabled());
@@ -97,10 +103,7 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await expect(composer.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
   await expect(editor).toHaveFocus();
   await expect(editor.querySelector('strong')).toHaveTextContent('A new detail.');
-  await expect(composer.getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
-    'href',
-    `#post-${parent.id}`,
-  );
+  await expect(composer.getByRole('link', { name: replyParentLink })).toHaveAttribute('href', `#post-${parent.id}`);
   await waitFor(() => expect(send).toBeEnabled());
 };
 function imageFile(name: string) {
@@ -315,10 +318,29 @@ export const NewThreadLong: Story = {
     await attach('second.png');
     await expect(await view.findByRole('button', { name: m.editor_retry_upload() })).toBeEnabled();
     await expect(view.getByText(m.thread_attachment_reservation_unknown())).toBeVisible();
-    await attach('rejected.png');
+    const publication = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="publication-actions"]')!);
+    const review = () => publication.getByRole('button', { name: new RegExp(m.thread_attachment_review()) });
+    const unknown = view.getByText(m.thread_attachment_reservation_unknown()).closest<HTMLElement>('[role="group"]')!;
+    review().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(unknown).toHaveFocus();
+    await expect(within(unknown).queryByRole('button', { name: m.thread_attachment_replace() })).toBeNull();
+    await attach('second.png');
     await expect(await view.findByText(m.editor_upload_rejected())).toBeVisible();
-    await expect(view.getByRole('button', { name: m.thread_attachment_replace() })).toBeEnabled();
+    const refused = view.getByText(m.editor_upload_rejected()).closest<HTMLElement>('[role="group"]')!;
+    await expect(within(refused).getByRole('button', { name: m.thread_attachment_replace() })).toBeEnabled();
+    review().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(unknown).toHaveFocus();
+    await userEvent.click(within(unknown).getByRole('button', { name: new RegExp(m.thread_attachment_review()) }));
+    await expect(refused).toHaveFocus();
+    await userEvent.click(within(refused).getByRole('button', { name: m.thread_attachment_remove() }));
+    await expect(refused).not.toBeInTheDocument();
+    await expect(unknown).toBeVisible();
     await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
+    const editor = view.getByRole('textbox', { name: m.thread_new_body_label() });
+    await expect(editor).toHaveFocus();
+    await expect(editor).toHaveTextContent('Has anyone seen a third version?');
   },
 };
 export const NewThreadDeparture: Story = {

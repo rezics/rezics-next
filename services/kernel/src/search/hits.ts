@@ -26,7 +26,15 @@ export type SearchHit = {
   matchEvidence?: MatchEvidence;
 };
 
-const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
+export const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
+const hitLanguages = 8;
+const isHitLanguage = (tag: string) => tag.length <= 35 && LANGUAGE.test(tag);
+
+/** HTTP language ranges are preferences. Only send usable, distinct tags to the strict Search API. */
+export function hitLanguagePreferences(ranges: readonly string[]) {
+  const languages = [...new Set(ranges.filter(isHitLanguage))].slice(0, hitLanguages);
+  return languages.length ? { languages } : {};
+}
 const DESCRIPTION_LIMIT = 200;
 const FACTS_PER_PROPERTY = 3;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -54,11 +62,11 @@ export function validateHitOptions(request: {
   const options: HitOptions = { descriptions: descriptions === true };
   if (languages !== undefined) {
     if (!Array.isArray(languages)) invalid('/languages', 'invalid_type');
-    if (languages.length < 1 || languages.length > 8) invalid('/languages', 'out_of_range');
+    if (languages.length < 1 || languages.length > hitLanguages) invalid('/languages', 'out_of_range');
     const seen = new Set<string>();
     languages.forEach((tag: unknown, index) => {
       if (typeof tag !== 'string') invalid(`/languages/${index}`, 'invalid_type');
-      if (tag.length > 35 || !LANGUAGE.test(tag) || seen.has(tag)) invalid(`/languages/${index}`, 'invalid_format');
+      if (!isHitLanguage(tag) || seen.has(tag)) invalid(`/languages/${index}`, 'invalid_format');
       seen.add(tag);
     });
     options.languages = languages as string[];

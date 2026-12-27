@@ -199,7 +199,7 @@ export function createSemanticWorkModule(
       context.addService(async () => {
         await resumeCanonicalGenerationDelivery(context.pool, undefined, coverEmpty);
         await populateContextDirectory(context.pool, context.clock);
-        await runCommand(context.pool, { partition: 0 }, async () => ({
+        await runCommand(context.pool, { maintenance: true, partition: 0 }, async () => ({
           value: null,
           // Four bounded wake chains share the existing effect registration and queue limits.
           events: Array.from({ length: 4 }, (_, partition) => identityBootstrapWake(partition, 1n)),

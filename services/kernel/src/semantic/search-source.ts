@@ -53,7 +53,7 @@ import { withPublicStatementReader } from './statement-disclosure.ts';
 import { withIdentitySourceSupportJob } from './identity-source-support-scope.ts';
 import { readIdentitySupportMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import { verifyCompletedPublicFilterProjectionInSnapshot } from './public-filter-projection.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import type {
   PublicFilterCost,
   PublicFilterProjectionFrontier,
@@ -69,6 +69,7 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookCandidateNames } from './search-source-book-names.ts';
 import { currentTerms, readCatalogueTextCandidate } from './search-source-terms.ts';
 import { searchCandidatePage } from './search-candidate-page.ts';
+import { orderedStatementDigests } from './definition-release-read.ts';
 
 export { readPartition };
 
@@ -264,6 +265,7 @@ async function readSearchSourceContent(
   noActiveStatements: boolean,
   statementLimit: number,
   retained?: { terms?: BookTerms; releases?: ReadonlyMap<string, Release> },
+  orderedProperties?: ReadonlySet<string>,
 ) {
   const retainedTerms = retained?.terms;
   const present = rows.map(({ id, route }) => ({ id, route }));
@@ -304,7 +306,9 @@ async function readSearchSourceContent(
   const found = new Map(rows.filter(({ id }) => !exceeded.has(id)).map((row) => [row.id, row]));
 
   const entries: StatementEntry[] = currentRows.flatMap((row) => {
-    if (exceeded.has(row.id) || !row.candidate_id || !row.property || !row.release) return [];
+    if (exceeded.has(row.id) || !row.candidate_id || !row.property) return [];
+    // A missing meaning on a relevant row must survive to disclosure, then fail closed.
+    if (!row.release && !orderedProperties?.has(row.property)) return [];
     const body = object(row.body) ? row.body : {};
     const rank = selectedRank(row.rank) ?? selectedRank(body.rank);
     if (rank === null) return [];
@@ -319,7 +323,7 @@ async function readSearchSourceContent(
         rank,
         ordinal: row.log_seq,
         body: row.body,
-        release: row.release,
+        ...(row.release !== null && { release: row.release }),
       },
     ];
   });
@@ -354,8 +358,10 @@ async function readSearchSourceContent(
   for (const row of rows) if (row.currentRelease) digests.add(row.currentRelease);
   for (const row of statements) digests.add(row.release);
   const releases = new Map(retained?.releases);
+  const required = orderedStatementDigests(statements, orderedProperties);
+  if (required) for (const digest of required) releases.delete(digest);
   const missingReleases = [...digests].filter((digest) => !releases.has(digest));
-  for (const [digest, release] of await loadReleases(client, missingReleases)) releases.set(digest, release);
+  for (const [digest, release] of await loadReleases(client, missingReleases, required)) releases.set(digest, release);
 
   const termRows = new Map<string, FactRow[]>();
   for (const row of factRows) {
@@ -433,18 +439,22 @@ function appendSearchSourceRelations(subject: IndexedSubject, related: SearchSou
   subject.statements.push(...related.statements);
   if (related.overflow.length) subject.relationFacetOverflow = related.overflow;
   if (related.completeBookKeywords) subject.completeBookKeywords = true;
+  if (related.completeBookGenres) subject.completeBookGenres = true;
 }
 
 export function subjectSource(
   pool: Pool,
   routeKey?: Uint8Array,
-): Omit<SubjectSource, 'read'> &
+): Omit<SubjectSource, 'read' | 'readCollectionCandidates' | 'readCandidateTerms'> &
+  Partial<Pick<ReturnType<typeof searchCandidatePage>, 'readCollectionCandidates' | 'readCandidateTerms'>> &
   SubjectSourceKeyPages & {
     read(
       partition: number,
       ids: readonly string[],
       observe?: SubjectSnapshotObserver,
       captureEmptyBookCredit?: boolean,
+      indexing?: boolean,
+      orderedProperties?: ReadonlySet<string>,
     ): Promise<SubjectSnapshot>;
     readBookIndexSources(
       ids: readonly string[],
@@ -629,6 +639,8 @@ export function subjectSource(
       ids: readonly string[],
       observe?: SubjectSnapshotObserver,
       captureEmptyBookCredit = false,
+      indexing = false,
+      orderedProperties?: ReadonlySet<string>,
     ): Promise<SubjectSnapshot> {
       assertPartition(partition);
       if (ids.length > SEARCH_SOURCE_SUBJECT_BATCH) throw new TypeError('A subject snapshot accepts at most 256 ids');
@@ -703,6 +715,7 @@ export function subjectSource(
             noActiveStatements,
             CURRENT_STATEMENT_LIMIT,
             retainedTerms && { terms: retainedTerms },
+            orderedProperties,
           );
           if ('ambiguous' in content) throw new Error('A native Subject home cannot return cohort ambiguity');
           if ('pending' in content)
@@ -717,7 +730,29 @@ export function subjectSource(
                   revision: titleRevision,
                 }
               : undefined;
-          const relation = await relations.prepare(client, rows, releases, partition, noActiveStatements);
+          // The same external version must have one body even when population, replay
+          // and reconciliation group the IDs differently. A saturated multi-key probe
+          // cannot tell which siblings lost their final relation or keyword proof.
+          const relation: PreparedRelations[] = [];
+          const prepare = async (group: SubjectRow[]): Promise<void> => {
+            const page = await relations.prepare(
+              client,
+              group,
+              releases,
+              partition,
+              noActiveStatements,
+              undefined,
+              indexing,
+            );
+            if (!page.saturated) {
+              relation.push(page);
+              return;
+            }
+            const middle = Math.floor(group.length / 2);
+            await prepare(group.slice(0, middle));
+            await prepare(group.slice(middle));
+          };
+          await prepare(rows);
           const emptyBookCredit =
             captureEmptyBookCredit && rows.length === 1 && rows[0]!.id === singleton?.id
               ? await emptyBookCreditOpening(pool, client, rows[0]!, positionRow.epoch, releases, noActiveStatements)
@@ -750,10 +785,12 @@ export function subjectSource(
         }
       }
       // Release the source owner before independently anchoring foreign identities or tuples.
-      const preparedRelation = 'relation' in snapshot ? snapshot.relation : undefined;
-      const relation = preparedRelation
-        ? await withRequestDeadline(deadline, () => relations.finish(preparedRelation))
-        : new Map();
+      const pages = 'relation' in snapshot ? snapshot.relation : undefined;
+      const relation = new Map<string, SearchSourceRelations>();
+      for (const page of pages ?? []) {
+        const disclosed = await withRequestDeadline(deadline, () => relations.finish(page));
+        for (const [id, values] of disclosed) relation.set(id, values);
+      }
       requireAccessDeadline(deadline);
       for (const subject of snapshot.subjects) appendSearchSourceRelations(subject, relation.get(subject.id));
       requireAccessDeadline(deadline);

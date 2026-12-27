@@ -5,7 +5,7 @@ import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import type { ConsumptionSummary } from './consumption-statistics.ts';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { ReportedYearSummary } from './reported-year-summary.ts';
 import {
   createReadingInsightsAssessmentReads,
@@ -22,10 +22,10 @@ const coverage = { initializedSessions: t.Union([count, t.Null()]), retainedSess
 const scope = { scope: t.Literal('selected_reported_year'), year: t.Integer({ minimum: 1, maximum: 9999 }) };
 const profile = t.Object(
   {
-    provenance: t.Union([t.Literal('profile'), t.Literal('legacy')]),
+    provenance: t.Literal('profile'),
     releaseDigest: t.String({ pattern: '^sha256:[0-9a-f]{64}$' }),
     profileId: t.String({ minLength: 1, maxLength: 1024 }),
-    acceptingType: t.Union([t.String({ minLength: 1, maxLength: 1024 }), t.Null()]),
+    acceptingType: t.String({ minLength: 1, maxLength: 1024 }),
   },
   closed,
 );
@@ -357,7 +357,7 @@ export const readingInsightsOverviewSchema = t.Unsafe<ReadingInsightsOverview>(
 );
 
 /** Independent panel seam: it allocates no diary slot and performs no preparation. */
-export function readingInsightsRoutes(app: ReturnType<typeof definitionRoutes>, deps: { pool: Pool }) {
+export function readingInsightsRoutes(app: ReturnType<typeof createApp>, deps: { pool: Pool }) {
   const reads = createReadingInsightsProfileReads(deps);
   const assessmentReads = createReadingInsightsAssessmentReads(deps);
   const overviewReads = createReadingInsightsOverviewReads(deps);

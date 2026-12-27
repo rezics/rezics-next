@@ -12,20 +12,12 @@ import {
   SelectValue,
 } from '@rezics/ui/shadcn/select';
 import { Plus } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { usePendingProperty } from './pending-property';
 import { m } from '../../paraglide/messages.js';
-import { LANGUAGE_PROPERTY } from '../../subject/language';
 
 /** Consumers acknowledge an admitted row with its stable target and live admission. */
 type Addition = { targetId: string; current: () => boolean };
-
-// A draft can outlive a field definition. Its property still identifies the field even when we cannot preview the value.
-export function initialFieldName(property: string, locale: string) {
-  const o = { locale: locale as never };
-  if (property === LANGUAGE_PROPERTY) return m.catalogue_file_language({}, o);
-  if (property === 'schema:url') return m.correction_url({}, o);
-  return property;
-}
 
 type Handoff = {
   source: HTMLButtonElement;
@@ -74,7 +66,6 @@ export function InitialFieldChoice({
   const generatedId = useId();
   const selectId = id ?? generatedId;
   const o = { locale: locale as never };
-  const [choice, setChoice] = useState({ property: '', withdrawn: false });
   const handoff = useRef<Handoff | null>(null);
   useLayoutEffect(() => () => handoff.current?.cancel(), []);
   useLayoutEffect(() => {
@@ -99,15 +90,12 @@ export function InitialFieldChoice({
   const offeredGroups = groups.map((group) => ({
     ...group,
     properties: [...new Set(group.properties)].filter(
-      (property) => release.properties[property]?.multivalued || !occupied.includes(property),
+      (property) =>
+        !!release.properties[property] && (release.properties[property].multivalued || !occupied.includes(property)),
     ),
   }));
   const offered = new Set(offeredGroups.flatMap((group) => group.properties));
-  const withdrawn = !!choice.property && !offered.has(choice.property);
-  // Clear during reconciliation so a later refresh cannot silently revive the old choice.
-  if (withdrawn) setChoice({ property: '', withdrawn: true });
-  const property = withdrawn ? '' : choice.property;
-  const explanation = withdrawn || choice.withdrawn;
+  const { property, withdrawn: explanation, choose } = usePendingProperty((id) => offered.has(id));
   const direct = shortcuts?.filter((option) => offered.has(option.property));
   function insert(event: MouseEvent<HTMLButtonElement>, property: string, shortcut = false) {
     handoff.current?.cancel();
@@ -145,7 +133,7 @@ export function InitialFieldChoice({
     if (intent && result) intent.result = result;
     else intent?.cancel();
     if (result === false) return;
-    setChoice({ property: '', withdrawn: false });
+    choose('');
   }
   const options = (properties: string[]) =>
     properties.map((id) => {
@@ -185,7 +173,7 @@ export function InitialFieldChoice({
           value={property === '' ? null : property}
           onValueChange={(nextSelectValue) => {
             handoff.current?.cancel();
-            setChoice({ property: nextSelectValue ?? '', withdrawn: false });
+            choose(nextSelectValue ?? '');
           }}
         >
           <SelectTrigger

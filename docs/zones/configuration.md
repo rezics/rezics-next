@@ -1,0 +1,238 @@
+# Create, edit and publish a Zone
+
+[Zone routes](../zones.md#routes-and-native-declarations) · [Page paths](reading.md#page-paths)
+· [Configured examples](examples.md) · [Trash and restoration](lifecycle.md)
+
+## Configuration, publication and Access
+
+Create the resource under `zone:create` on Global Context. The [native command](../../services/kernel/src/zones/resource-commands.ts)
+validates the configuration and current Collection mounts, then creates the routed identity,
+primary-owner metadata and `semantic.zone.owner` role. The role includes `zone:read`,
+`zone:configure`, `zone:publish`, `zone:delete`, `zone:restore` and `access:grant`.
+Creating a Zone grants no right to change a different site.
+
+- **Private** requires a current grant. **Unlisted** permits an eligible direct visit.
+  **Public** also permits discovery under [directory rules](../zones.md#public-directory).
+- Current Access and the ordinary owner role govern owner-only operations.
+  `ownerId` supplies attribution, owner indexing and cleanup evidence. Never infer permission
+  from it. No owner-transfer operation is exposed.
+- A delegated editor needs explicit grants. Configuration access alone cannot authorize
+  publication, restoration or mounted content. Claiming a site name such as `z/night-train`
+  requires the current owner role, configure access, an active writable Zone and a live owner.
+  This is separate from changing an authored page path.
+
+A save replaces the current configuration and mounts. On a public or unlisted site, the change
+is visible immediately. Switch the site to private first if edits must stay private. **Publish**
+changes the saved visibility, including a return to private. Neither command edits the underlying
+Collection, membership or grants.
+
+## Find or start a site
+
+Use the locale-prefixed `/my/zones` for My Zones, `/my/zones/new` to create and
+`/my/zones/{id}/edit` to edit. Open My Zones from Account tools. Start a site from the
+Create menu or owner directory. The create and edit pages return to My Zones under the
+same unsaved-change guard.
+
+- **Active** and **Trash** each show one native owner window. Web sends `limit=20` and
+  `deleted=false` or `true`. Kernel accepts 1–100, default 20. Keep the opaque `next`
+  with the current account, purpose, filter and limit. A filter change starts over.
+  Malformed or rebound cursors return `400 invalid_cursor`. Stale positions return
+  `409 stale_cursor`. Offer a first-page link in either case. An empty window describes
+  that page only. Never derive totals or list delegated grants here.
+- **Active** rows show the saved version, visibility, disclosed page count and first
+  three paths. Include the Zone ID for missing or ambiguous names and paths. The title opens
+  the editor. **View site** checks independent reader authority. Carry the source ID and
+  version into duplication and Trash confirmation.
+- **Trash** omits editor and reader links. A successful restore links to the recovered
+  editor. Keep row actions after the name on narrow displays. Keyboard retry returns to
+  the first available action on that page.
+- On a later Active page, preserve `listCursor` when opening the original or copied editor.
+  Return under fresh owner admission. Omit the private position from reader and preview links.
+  Cancelling departure keeps the draft and returns focus to the initiating control.
+
+The starter picker is available before sign-in. Only a known starter ID can be carried through login
+in the creation URL. Names stay out of URLs and can be entered after sign-in. Returning selects the
+starter without submitting anything. The list and existing-site editor require sign-in before loading.
+Show Simple page separately from catalogue starters and list each starter’s pages before selection.
+Distinguish catalogue pages with a configured list from those that start with introductory text alone.
+A saved scope does not imply that every page contains a list.
+Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
+in order. Pair each bundled path with a localized label. Books also explains which works and versions
+each page shows. These labels describe the starting outline. Opening saved pages requires a confirmed creation
+and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
+owned layout keeps its source revision and starts with empty names, without a starter choice.
+
+Simple page starts with an empty Home, no mounts and no saved scopes. Owners can write a plain title
+and text directly on an empty or simple page. These fields edit ordinary Heading and Text blocks. Other
+layouts and multilingual blocks use the composition editor.
+
+Catalogue starters copy `packages/definitions/presentation/*/zone.json` into an ordinary
+private create with saved pages, saved scopes and empty mounts. Later releases leave the
+saved site intact. Never synthesize names, translations, source data or grants. On confirmed
+creation, open the new editor unless the owner has deliberately left the form. Check
+[admission](../zones.md#public-exposure-boundary) separately for each source-dependent page.
+
+## Duplicate a layout
+
+`POST /v1/zones/{id}:duplicate` takes new `labels` and a supported `primaryLanguage`, with the strong
+`If-Match` of the current source. In Web, choose Duplicate layout for an active entry in My Zones, then
+name the new Zone. The command checks Global creation authority and locks the source in the same command
+partition. It requires current Zone read authority, an active source owner account and the ordinary owner
+role on the source. The source must be active and readable, with neither a write fence nor a pending purge.
+
+The copied layout keeps the Zone-local page IDs, paths and documents using Stack, Section, Columns, Heading,
+Text and Slot, plus a disclosed header mode if present. A withheld part of a page or any other component
+makes the layout ineligible. Copies start at revision 1 with a fresh ID, private visibility, empty scope
+and mounts, and ordinary creator grants. Names come from the submitted fields. Introductions, presentation
+media, source grants, history and other source state stay with the source. The new Zone uses the existing
+creation receipt and event, with a request digest that includes the source ID and revision.
+
+## Name the Zone
+
+Supply a supported `primaryLanguage` and the name in that language. Other translations
+are optional. Each present name must be nonblank safe plain text of up to 80 Unicode code points.
+Keep authored text across interface language or primary language changes. Selecting a new
+language with no name opens a blank required field. Only nonprimary translations can be
+removed. Identify each invalid field with localized text linked by `aria-describedby`,
+opening its translation section when necessary.
+
+Use `pickZoneName` over the disclosed map. Prefer the requested name, then the declared
+primary. If the primary has been withheld, the public shell carries `primaryLanguage: null`.
+A readable requested translation can still win. Otherwise leave the name absent. Never infer
+the hidden language from another translation or the private configuration.
+
+Configurations without a primary require all eight names. For this shape only, use
+`en`, `zh-Hant`, `zh-Hans`, `ja`, `ko`, `de`, `fr`, `es` as fallback order.
+Omitting a previously set primary during replacement preserves that primary. Only an explicit
+choice changes it. Omission in the public shell means the site has no explicit primary.
+An empty disclosed name map remains valid. Introductions have [separate limits](../zones.md#public-directory).
+
+Before saving a site rename, show the changed names by language, including removed translations.
+For a saved multilingual site, group interface languages by the name the reader resolves from the
+admitted Zone. Inspecting these names leaves the interface language and authored page text unchanged.
+
+## Web configuration interface
+
+Read the selected configuration and current `viewerActions` independently. Kernel binds
+`zone.get_configuration`, `zone.configure` and `zone.publish` to `semantic.zone` in the
+request snapshot. Check the exact requested keys and native account fences. Active private
+Zones still require explicit access. Deleted, purged, wholly withheld, absent and
+inactive-owner resources are unavailable through this action metadata.
+
+If the action read fails, disable writes and show its status and problem code. Preserve the
+actual distinction between session loss, denial, absence and temporary failure. A readable
+configuration cannot establish configure or publish permission.
+
+Show the saved name and visibility above the draft. Provide direct keyboard jumps to the page selector,
+sources, save and visibility controls, and saved preview. Images and header settings open together under Pages.
+Keep deletion and its consequences at the end, with Restore directly available after deletion.
+
+The common Puck editor applies the shared composition registry and appearance tokens.
+Order pages by primary route. Offer released saved filters and the reader’s paged Collection
+choices. Keep an unavailable selection identifiable and removable. The server selects the
+compatible release when saving. The editor never submits a release pin.
+
+### Select the content
+
+For a book feature, search by title and choose a Work. Choose or change the optional Collection
+from the public book directory, or paste its public link. Filter by the selected Work to narrow the
+directory. Switching that filter starts at the first page and clears a pending choice. Cancelling leaves
+the existing Collection in place. The public directory and title lookup use no private owner access.
+The saved configuration keeps exact references. Expand **Identifiers** for manual correction. An
+incomplete chapter pair or a repeated featured Work opens those fields for repair.
+
+In **Edit page composition**, select a TypeList and open **List conditions**. Choose an item property
+from the selected types’ released facets, then choose an exact Subject. For example, filter Games
+by a distribution platform, Book works by the Light Novel form Concept, or editions by a publisher
+Organization. The picker uses Search’s released target types. Only the chosen Subject ID enters the
+statement. Opening the control again resolves current labels by ID. An unavailable label leaves the
+selection intact for retry, replacement or removal.
+
+Each addition requires another match alongside the existing criteria, list types and Zone sources.
+Replace and Remove affect one direct, single-item condition at a time. Groups, multiple values, qualifiers
+and other expressions remain in the advanced filter. A malformed expression must be corrected there
+before adding a condition. Each choice is one undoable field edit. Save the configuration before
+previewing it. Under **Saved lists and filters**, Edit returns to that block’s list conditions.
+
+The complete saved definition contains at most 16 pages including Home, 16 saved scopes and
+16 distinct Collection mounts. Each document admits 65,536 canonical UTF-8 bytes, 256 nodes,
+depth 8, 16 distinct reads and cost 128. Use the [shared composition registry](../../packages/composition/README.md)
+and active saved-filter vocabulary. Store the release digest on the server. A later incompatible
+release makes the scope unavailable until an owner saves against a compatible release.
+Recheck mount authority and revision before commit. Do not hold a Zone transaction across a
+foreign checkout. A later withdrawal changes disclosure without rewriting the configuration.
+
+### Rename or remove a path
+
+Compare the draft to saved pages by [page ID](reading.md#page-paths). Changing the primary
+keeps its old saved value as an alias. Owners can remove individual aliases and promote
+another to primary. Saving updates matching local Section and LinkGrid references. Use the
+namespace manager for external names.
+
+### Save and recover
+
+The first revision is `"1"`. Save, publish, delete, restore and withholding changes advance
+it once. Use the current strong quoted decimal `ETag` as `If-Match`. The same rule applies
+to the source revision when duplicating. Missing, malformed or wildcard preconditions fail
+with `400 invalid_request`. A stale revision returns `412 precondition_failed`. New creation
+takes no prior Zone revision. Platform hold and purge commands serialize against the latest head.
+
+Every write needs its own quoted `Idempotency-Key`. Commit the change, grants, receipt,
+session basis and outbox in one partition. Exact retries use the original operands, headers
+and key. After current actor and action admission, replay returns the original response and
+revision even if a new mutation would be stale. A changed request with that key returns
+`422 idempotency_conflict`. A denied request cannot read back an old receipt.
+
+Show the saved Zone name, revision and current visibility with Save and its result. A selection
+alone changes no access. For a narrower selection, block Save until a publisher applies it or
+the editor explicitly returns to the current audience. Public to unlisted removes discovery
+but still allows visits by link. Either can become private. Apply the change only to the
+saved version. Keep the configuration and mounts in the draft for a separate Save against the
+returned revision. An editor without publish permission can save for the existing audience.
+If edits need a smaller audience, ask a publisher to change it first and refresh the editor.
+
+Unsaved edits disable saved preview and widening visibility. Save for the current audience
+before explicitly widening it. Preserve local edits on failure and read the current head
+before retry. If a visibility change cannot be confirmed, wait for a successful read before
+offering writes. A changed head or 412 requires an explicit choice
+between reloading and reapplying. Reapply keeps the draft against the new revision and
+retains the narrower audience if the new version is more widely visible. Saving requires
+a separate action with a fresh key. Ask before discarding changes on departure.
+Closing or reloading uses the browser's unsaved-changes prompt.
+
+Keep independent local changes on a same-revision refresh. Reapplying the whole document
+against a newer head can remove pages created elsewhere. Show that difference before the
+owner chooses. Preserve focus on cancelled departures. A changed reader or session must start
+a fresh authorized visit.
+
+### Preview what a reader sees
+
+Render unsaved Heading and Text content locally without a source request. The ordinary inline
+preview instead requires a clean saved draft. Pair each visible TypeList or Members block with
+its read key and filter, separately from Zone-wide choices. One read can serve several blocks.
+On return, select the original block when available or restore the initiating control.
+
+The linked saved page title opens the reader in a new tab. An inline preview renders the saved content,
+including admitted source windows, and its appearance inside the editor. The editor keeps its own
+navigation and search scope. Show saved filters by localized name and identifier alongside mounted
+Collections. Keep other available filters in the expandable list until the new version is saved.
+Show the saved visibility alongside the link even while a different visibility is selected. A private
+link still requires access. For public and unlisted pages, a successful preview also checks that route
+once without credentials. Report whether the page opened, was inaccessible or could not be confirmed.
+The preview itself uses the editor’s access. Other readers can see different content. An inaccessible
+guest read withholds the copy action. A different revision withholds the outdated destination across
+page selections and edits until the editor can reconcile the saved version.
+
+Preview sends the saved route and languages to the ordinary reader. Under current credentials,
+distinguish missing, denied, preparing and unavailable. The guest check sends no credentials,
+follows no continuation and returns only its outcome. An unsaved path has no reader link.
+Open, Copy and Share use the localized saved address without private return state, draft,
+selection or cursor. Follow applies to the Zone.
+
+## Verify the change
+
+Compare the [saved head](../../services/kernel/src/zones/resource-reads.ts), fresh owner and
+guest reads, then withdraw editor authority before a retry. Check both a competing edit and
+an uncertain response. Include disambiguation of similar names, multilingual disclosure,
+recovery of the correct owner-list page and independent source revocation. Use the
+[Web acceptance cases](../areas/web.capabilities.md#zones-as-routed-sites) for the mounted path.

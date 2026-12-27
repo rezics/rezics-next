@@ -1,6 +1,8 @@
 import {
   isCatalogueDetailViewDocument,
+  PAGE_GLOBAL_CONTEXT,
   planReads,
+  pickText,
   platformRegistry,
   type CompositionDocument,
   type View,
@@ -11,7 +13,8 @@ import { subjectViewHref } from '../../subject/subject-href';
 import { gameRequirementsScope, readGameRequirementsWindow } from '../catalogue/game-requirements/read';
 import { GameReleaseRequirements, GameRequirementsEditions } from '../catalogue/game-requirements/section';
 import { composedSubjectRead } from '../catalogue/music-reader';
-import { projectSoftwareReleaseHistory } from '../catalogue/software-releases/model';
+import { currentSoftwareRelease, projectSoftwareReleaseHistory } from '../catalogue/software-releases/model';
+import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { SoftwareReleaseHistory } from '../catalogue/software-releases/view';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { SubjectGalleryTab } from '../catalogue/subject-gallery/view';
@@ -134,6 +137,14 @@ export function SubjectCatalogueDetail({
     );
   }
   const window = relationWindow(page, 'software-releases');
+  const globalDigest =
+    !realm &&
+    !page.requestedRealm &&
+    subject.context === PAGE_GLOBAL_CONTEXT &&
+    (!page.context || (page.context.id === PAGE_GLOBAL_CONTEXT && page.context.population.kind === 'global')) &&
+    subject.release === digest
+      ? digest
+      : undefined;
   const address = new URL(
     currentHref ??
       contextHref(
@@ -146,9 +157,15 @@ export function SubjectCatalogueDetail({
   address.searchParams.set('node', 'software-releases');
   return (
     <SoftwareReleaseHistory
+      key={JSON.stringify([address.href, cursor, subject.context, page.requestedReader, digest])}
+      application={releaseFileScope(page, body, reader, 'application')}
+      current={page.softwareCurrent}
+      currentLabel={pickText(definitions.properties[currentSoftwareRelease]?.labels ?? {}, locale)}
       history={projectSoftwareReleaseHistory(window?.result?.body, {
         definitions,
         application: subject.id,
+        globalDigest,
+        withheldSelection: page.softwareCurrent?.state === 'withheld' ? subject : undefined,
         status: window?.result?.status ?? 503,
         limit: window?.limit ?? 12,
         cursor,

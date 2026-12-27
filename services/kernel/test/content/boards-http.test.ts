@@ -211,7 +211,7 @@ test('every returned candidate passes current thread root and Realm disclosure w
     await state(kind, target, 'published');
   }
   // Preserve the native change and event while the board projection stays paused.
-  await runCommand(db.pool, { partition: partitionOf(boardRoute) }, async (tx, command) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(boardRoute) }, async (tx, command) => {
     bindRealmDiscoveryCommand(tx);
     const {
       rows: [removed],

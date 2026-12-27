@@ -2,6 +2,7 @@ import { jsonObjectParameter } from '../database/json.ts';
 import { subjectPageSlot, recordSubjectPageDiff, invalidateSubjectPage } from './subject-page-publication-native.ts';
 import type { Pool } from 'pg';
 import {
+  principalCommandIdentity,
   currentCommand,
   DEFAULT_REQUEST_DEADLINE_MS,
   runCommand,
@@ -209,16 +210,11 @@ export async function moderateSubject(
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: `subject.${options.action === 'take_down' ? 'take_down' : options.action}`,
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       clock: options.clock,
     },
@@ -342,16 +338,11 @@ export async function moderateStatement(
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind,
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       clock: options.clock,
     },

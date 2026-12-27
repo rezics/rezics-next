@@ -1,10 +1,10 @@
 # Released discovery fixture contract
 
 This is a versioned native acceptance fixture contract, not a definition release, source registry or completion
-claim. The [capability inventory](../../../docs/goals/semantic.capabilities.md) tracks consumer outcomes. Product
-meaning stays with [definitions](../README.md), [filtered lists](../../../docs/filtered-lists.md),
+claim. The [capability inventory](../../../docs/areas/semantic.capabilities.md) tracks consumer outcomes. Product
+meaning stays with [definitions](../docs/evidence.md#public-classification-and-genuine-measurements), [filtered lists](../../../docs/filtered-lists.md),
 [library profiles](library-profile-design.md) and their native owners. The reviewed
-[mapping report](../../../docs/research/catalogue-filter-data-mappings.md) supplies evidence, not a second authority.
+[mapping report](../../../docs/research/index/metadata-filters.md) supplies evidence, not a second authority.
 
 ## One builder
 
@@ -39,7 +39,7 @@ The result is the closed `ReleasedDiscoveryFixture` interface:
 | `meaning`                                                | Released property identifiers, explicit unit spellings, reviewed external meaning and source-scoped harem contract; never routed resource IDs.                       |
 | `classification()`                                       | Actual created schemes, light-novel, different-form and source-scoped harem Concepts, plus native proposal/acceptance/adoption receipts.                             |
 | `diet()`                                                 | Actual created public dietary scheme, vegetarian and nonvegetarian controls, native scheme memberships and vegetarian external correspondence.                       |
-| `words()`                                                | Word-population view of `books()`, retaining the explicit missing character/measurement producer prerequisites.                                                      |
+| `words()`                                                | Word-count cases from `books()`. The fixture’s pending measurement scenarios do not gate ordinary edits or discovery. |
 | `books()`                                                | Closed `Record<BookName, CreatedSubject>`, edition and adopted fact receipts; rejects a failed native required write.                                                |
 | `recipes()`                                              | Closed `Record<RecipeName, CreatedSubject>`, fact receipts and exact completed-session prerequisite.                                                                 |
 | `personal`, `sources`, `privacy`, `profiles`, `platform` | Closed `{state:'prerequisite', owner, required}` descriptors. These are not callable fake APIs or seeded scenario evidence.                                          |
@@ -229,7 +229,7 @@ parallel fixture or accept caller-injected truth.
 
 | Group                 | Required native producer/adoption before its scenario can freeze                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| words                 | Release a separate local character property with 1400000 on B-characters and no invented external exact mapping. Adopt the measured holder/text/version/language/method/scope/provenance representation on the same statement/reference. Existing inLanguage/version definitions alone do not admit qualifiers. Current basic word amounts are controlled assertions only. Preserve qualifiers rather than recombining across statements; no edition-to-work projection. |
+| words                 | The [three basic counts](../docs/evidence.md#edit-book-and-edition-counts) are released. The character scenario needs a native assertion of 1400000 on B-characters using `rezics:characterCount`. Only a separate claim of verified measurement needs the text, version, language, method, scope and provenance together. |
 | books                 | The native Book keyword control covers compact/expanded creation, qualifiers, references, release pins, pending competition and rejected/deprecated evidence without replacing selected facts. Repeat these variants for word measurements once their qualifier grammar is adopted. Unknown/somevalue and crossed measurement associations still require that adopted grammar; existing editorial outcomes remain binding.                                               |
 | personal              | Commerce must create state-only, label-only, active-session-only, completed-history-only, holding-only support; empty shell, follow-only and Bob-only exclusions. Collection membership creates no state. Own original IDs and occurrence multiplicity survive identity changes.                                                                                                                                                                                         |
 | recipes               | Commerce must adopt the concrete completed-cooking-session predicate and owner-query wire, then create Alice completion on R-cooked and Bob-only completion on R-other-cooked. Clearing state cannot erase history. No `state != cooked`, catalogue-wide private NOT or recipe-specific backend switch.                                                                                                                                                                  |

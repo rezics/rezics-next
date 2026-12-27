@@ -37,7 +37,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createKernelClient } = await import('@rezics/client');
 const { m } = await import('../src/paraglide/messages.js');
 const { prepareReporterStatusRead } = await import('../src/moderation/reporter-status-read-model');
-const { browserObservation } = await import('../src/session/observation');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const reader = await import('../src/moderation/reporter-status-read');
 const withdrawal = await import('../src/moderation/reporter-withdrawal');
 
@@ -94,11 +94,15 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
     const dialog = document.querySelector('[role="alertdialog"]');
     if (!dialog) throw new Error('Missing withdrawal confirmation');
     expect(dialog.textContent).toContain(m.reporter_status_withdraw_confirm());
+    expect(dialog.textContent).toContain(report.target.id);
+    expect(dialog.textContent).toContain(report.id);
+    expect(dialog.textContent).toContain(report.evidence!);
+    expect(dialog.textContent).toContain(m.moderation_target_unavailable());
     expect(calls).toHaveLength(before);
     await settle(() => button(dialog, label).click());
   };
-  try {
-    const initial = await prepareReporterStatusRead(cache, report.id, read);
+  const openReceipt = async () => {
+    const initial = await prepareReporterStatusRead(cache, nextReport.id, read);
     await settle(() =>
       root.render(
         <QueryClientProvider client={cache}>
@@ -106,7 +110,9 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
         </QueryClientProvider>,
       ),
     );
-
+  };
+  try {
+    await openReceipt();
     await confirm();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.reporter_status_withdraw_unavailable());
 
@@ -134,6 +140,30 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
       Array(3).fill({ id: report.id, subject: viewer.subject, idempotencyKey: expect.any(String) }),
     );
     expect(new Set(calls.map(({ idempotencyKey }) => idempotencyKey)).size).toBe(1);
+
+    nextReport = {
+      ...report,
+      id: '0192f3a0-6c1e-7b2a-9d4e-000000000813',
+      target: { kind: 'account', id: '0192f3a0-6c1e-7b2a-9d4e-000000000013' },
+      revisionId: null,
+      targetAvailability: 'available',
+      currentAccountHandle: 'ren',
+      evidence: null,
+    };
+    await openReceipt();
+    await settle(() => button(host, m.reporter_status_withdraw()).click());
+    const confirmation = document.querySelector('[role="alertdialog"]')!;
+    expect(confirmation.textContent).toContain('@ren');
+    const stale = button(confirmation, m.reporter_status_withdraw());
+    await settle(() => {
+      cache.setQueryData(['session'], { state: 'signed-in', subject: 'someone-else', csrfToken: 'replacement' });
+      stale.click();
+    });
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(host.textContent).toContain(m.reporter_status_read_concealed());
+    for (const value of ['@ren', nextReport.id, nextReport.target.id])
+      expect(document.body.textContent).not.toContain(value);
+    expect(calls).toHaveLength(3);
   } finally {
     release?.();
     await act(async () => root.unmount());

@@ -75,6 +75,8 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     const book = await f.create('schema:Book', {
       'schema:author': author,
       'schema:wordCount': quantity('+123'),
+      'rezics:characterCount': quantity('+1400000'),
+      'rezics:chapterCount': quantity('+120'),
       'schema:datePublished': date,
     });
     const film = await f.create('schema:Movie', {
@@ -100,6 +102,40 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     expect(values.get(recipe)?.facts['schema:cookTime']).toHaveLength(1);
     expect(values.get(sparse)).toEqual({ id: sparse, facts: {} });
     expect(values.get(unknown)).toBeNull();
+    // The Search projection has the same four-property budget. Keep the date and author
+    // when both active ranges fit, and never borrow the parent Book's amounts.
+    const edition = await f.create('bf:Instance', {
+      'schema:exampleOfWork': book,
+      'schema:author': author,
+      'schema:datePublished': date,
+      'rezics:characterCount': quantity('+1250000'),
+      'rezics:chapterCount': quantity('+0'),
+    });
+    const cards = await readListPresentationFacts(await f.deps(), [book, edition], {
+      languages: ['en'],
+      workContext: true,
+      bookCounts: ['rezics:characterCount', 'rezics:chapterCount'],
+    });
+    const identity = {
+      'schema:author': values.get(book)!.facts['schema:author'],
+      'schema:datePublished': values.get(book)!.facts['schema:datePublished'],
+    };
+    expect(cards.get(book)?.facts).toEqual({
+      ...identity,
+      'rezics:characterCount': [{ kind: 'quantity', amount: '1400000', unit: '1' }],
+      'rezics:chapterCount': [{ kind: 'quantity', amount: '120', unit: '1' }],
+    });
+    expect(cards.get(edition)?.facts['rezics:characterCount']).toEqual([
+      { kind: 'quantity', amount: '1250000', unit: '1' },
+    ]);
+    const chapterCards = await readListPresentationFacts(await f.deps(), [edition], {
+      bookCounts: ['rezics:chapterCount'],
+    });
+    expect(chapterCards.get(edition)?.facts).toEqual({
+      ...identity,
+      'schema:exampleOfWork': [{ kind: 'item', id: book, labels: { en: 'Native list subject' } }],
+      'rezics:chapterCount': [{ kind: 'quantity', amount: '0', unit: '1' }],
+    });
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
 
     const visit = await prepareListPresentationFacts(await f.deps(), [sparse]);
@@ -109,6 +145,41 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     );
     expect(lag.rowCount).toBe(1);
     await expect(visit.finish()).rejects.toMatchObject({ code: 'semantic_not_ready' });
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('an initial Book without an editorial position proves link absence again at disclosure', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const plain = await f.create('schema:Book');
+    const selected = await f.create('schema:Book', { 'schema:wordCount': quantity('+123') });
+    const route = routeOf(plain)!;
+    const removed = await f.db.admin.query(
+      `DELETE FROM editorial.write_basis b USING semantic.subject s
+       WHERE s.subject_id=ANY($1::uuid[])
+         AND (b.partition_no,b.transaction_id)=(s.route/16,s.recorded_transaction_id)`,
+      [[plain, selected]],
+    );
+    expect(removed.rowCount).toBe(2);
+    const deps = await f.deps();
+    const visit = await prepareListPresentationFacts(deps, [plain], { workContext: true });
+    const first = (await visit.finish())?.get(plain);
+    expect(first?.facts).toEqual({});
+    expect(first?.workContext).toMatchObject({ state: 'current', relations: { state: 'empty' } });
+    await expect(readListPresentationFacts(deps, [plain, selected], { workContext: true })).rejects.toMatchObject({
+      code: 'semantic_not_ready',
+    });
+
+    // A different command on the very same owner advances the head without
+    // changing the Book. No editorial position exists to bound that suffix.
+    await ensureAccountAgent(f.pool, { account: newId(route), kind: 'person', name: null });
+    await expect(visit.finish()).rejects.toMatchObject({ code: 'semantic_not_ready' });
+    await f.drain();
+    expect((await visit.finish())?.get(plain)).toEqual(first);
+    await f.hide(plain);
+    expect((await readListPresentationFacts(deps, [plain])).get(plain)).toBeNull();
   } finally {
     await f.close();
   }

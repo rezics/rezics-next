@@ -1,8 +1,7 @@
 import {
   PAGE_GLOBAL_CONTEXT,
-  definedViews,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type SubjectReviewQuery,
@@ -18,6 +17,7 @@ import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
+import { afterwordManuscript, releaseStoryChapter } from './hosted-book-release-story';
 import { savedStoryChapter } from './book-catalogue-stress';
 import { bookFollowRoutes } from './book-follows';
 import {
@@ -28,6 +28,8 @@ import {
   classicSubjectRead,
   classicSummary,
   isClassicBookSubject,
+  longSerial,
+  redChamberChapterId,
 } from '../fixtures/classic-books';
 import {
   communityAuthor,
@@ -99,40 +101,72 @@ function synopsisDocument(source: (typeof synopsisSources)[number]): Promise<Aut
   return document;
 }
 
-async function pageSubjectRead(id: string, locale: string, context?: string) {
+export async function pageSubjectRead(id: string, locale: string, context?: string) {
   const read = classicSubjectRead(id, locale, context);
-  // Only the first catalogue chapter has an editorial match, despite similar titles in the hosted book.
-  if (id === classicFixtureId(chamber.id, 600)) {
-    const reading = await savedStoryChapter(chamber.id, 1, new Request('https://rezics.invalid/'));
-    if (reading) {
-      const href = hostedBookHref(reading.publication.catalogueId, 'en', {
-        view: 'chapter',
-        release: reading.publication.revisionId,
-        occurrence: reading.metadata.occurrenceId,
-        ...bodySearch(reading.metadata.target),
-        ...(reading.metadata.bodyLanguage ? { bodyLanguage: reading.metadata.bodyLanguage } : {}),
-      });
-      read.subject.statements['rezics:hostedChapter'] = [
-        {
-          id: classicFixtureId(chamber.id, 740),
-          rank: 'normal',
-          property: { id: 'rezics:hostedChapter', data_type: 'string' },
-          value: { type: 'value', content: href },
-          qualifiers: [],
-          references: [
+  function link(href: string, statement: string, placement?: string) {
+    (read.subject.statements['rezics:hostedChapter'] ??= []).push({
+      id: statement,
+      rank: 'normal',
+      property: { id: 'rezics:hostedChapter', data_type: 'string' },
+      value: { type: 'value', content: href },
+      qualifiers: placement
+        ? [
             {
-              hash: href,
-              parts: [
-                {
-                  property: { id: 'schema:url', data_type: release.properties['schema:url']!.datatype },
-                  value: { type: 'value', content: 'https://rezics.invalid' + href },
-                },
-              ],
+              property: { id: 'rezics:chapterPlacement', data_type: 'string' },
+              value: { type: 'value', content: placement },
+            },
+          ]
+        : [],
+      references: [
+        {
+          hash: href,
+          parts: [
+            {
+              property: { id: 'schema:url', data_type: release.properties['schema:url']!.datatype },
+              value: { type: 'value', content: 'https://rezics.invalid' + href },
             },
           ],
-          rezics: { release: digest, revision: 1 },
         },
-      ];
+      ],
+      rezics: { release: digest, revision: 1 },
+    });
+  }
+  // Only the first catalogue chapter has an editorial match, despite similar titles in the hosted book.
+  if (id === redChamberChapterId(1)) {
+    const reading = await savedStoryChapter(chamber.id, 1, new Request('https://rezics.invalid/'));
+    if (reading)
+      link(
+        hostedBookHref(reading.publication.catalogueId, 'en', {
+          view: 'chapter',
+          release: reading.publication.revisionId,
+          occurrence: reading.metadata.occurrenceId,
+          ...bodySearch(reading.metadata.target),
+          ...(reading.metadata.bodyLanguage ? { bodyLanguage: reading.metadata.bodyLanguage } : {}),
+        }),
+        classicFixtureId(chamber.id, 740),
+      );
+  }
+  // One Post, two cited revisions and an unbound opening excerpt. Only one of
+  // the identically titled afterwords links to a manuscript.
+  for (const [chapter, placement, edition] of [
+    [2003, 2006, 'earlier'],
+    [2003, 2016, 'current'],
+    [2005, 2017, 'manuscript'],
+  ] as const) {
+    if (id === longSerial.chapter(chapter)) {
+      const { identity, occurrence } =
+        edition === 'manuscript' ? await afterwordManuscript() : await releaseStoryChapter(edition);
+      link(
+        hostedBookHref(identity.catalogueId, 'en', {
+          view: 'chapter',
+          release: identity.revisionId,
+          occurrence: occurrence.occurrenceId,
+          ...bodySearch(occurrence.target),
+          bodyLanguage: occurrence.selectedLanguage,
+        }),
+        longSerial.membership(placement + 2000),
+        longSerial.membership(placement),
+      );
     }
   }
   const sources = synopsisSources.filter((source) => source.work.id === id);
@@ -143,7 +177,6 @@ async function pageSubjectRead(id: string, locale: string, context?: string) {
     ...read,
     subject: {
       ...read.subject,
-      descriptions: {},
       statements: {
         ...read.subject.statements,
         [property.id]: documents.map((document) => ({
@@ -566,10 +599,10 @@ export async function classicBookPage(
   if (!isClassicBookSubject(id)) return;
   const read = await pageSubjectRead(id, locale, target.realm);
   const type = read.subject.type;
-  const template = { type, bases: release.types[type]!.bases };
   const view = target.view ?? 'overview';
-  const resolved = resolveView(profile, template, view);
-  if (!resolved) return;
+  const page = resolveCatalogueSubjectView(profile, release, type, view);
+  if (!page) return;
+  const { resolved, views } = page;
   const context: NonNullable<SubjectPageData['context']> = target.realm
     ? { id: target.realm, population: { kind: 'realm', id: target.realm, title: 'World Literature' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
@@ -580,7 +613,9 @@ export async function classicBookPage(
     {
       subject: id,
       context,
-      ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
+      ...(view === 'overview' && literaryReaderType(type, release.types[type]!.bases)
+        ? { literaryReviewPreview: true }
+        : {}),
       ...(continuation ? { continuation } : {}),
       ...(target.sort ? { sort: target.sort } : {}),
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
@@ -591,6 +626,8 @@ export async function classicBookPage(
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (descriptor.kind === 'subject') {
       reads[key] = { status: 200, body: read };
+    } else if (descriptor.kind === 'relatedWorks') {
+      reads[key] = { status: 200, body: { items: [], next: null } };
     } else if (descriptor.kind === 'links' || descriptor.kind === 'relations') {
       const inverse = descriptor.kind === 'links';
       reads[key] =
@@ -627,7 +664,7 @@ export async function classicBookPage(
     template: { scope: resolved.scope, key: resolved.key },
     document,
     streams,
-    views: definedViews(profile, template),
+    views,
     catalogue: { state: 'released', type, digest, definitions: release, directions },
     reads,
     ...(continuation ? { continuation } : {}),

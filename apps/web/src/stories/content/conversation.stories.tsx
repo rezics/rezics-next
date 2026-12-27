@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../support/select-option';
 import { fromPlainText } from '@rezics/document';
 import { projectConversation, type Conversation } from '@rezics/document/conversation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -118,8 +119,8 @@ export const DistantAnswers: Story = {
     const root = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: m.conversation_compare() + ' (3)' }));
     const dialog = within(await root.findByRole('dialog'));
-    const second = (await dialog.findAllByRole('combobox'))[1]!;
-    await userEvent.selectOptions(second, '2');
+    const second = await dialog.findByRole('combobox', { name: m.conversation_branch() + ' 2' });
+    await chooseSelectOptionByName(second, '#41 · Port notices');
     await expect(dialog.getByText(/The bridge was closed/)).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.conversation_jump() + ' #41' }));
     await waitFor(() => expect(canvasElement.querySelector('#message-notice')).toHaveFocus());

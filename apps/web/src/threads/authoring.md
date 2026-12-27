@@ -1,0 +1,186 @@
+# Publish a discussion, review or reply
+
+[Threads](README.md)
+
+Bind the destination before editing. A review has one fixed work and a
+publication place. A discussion needs the chosen Board and current rules.
+On a reply, preserve the specific parent even if the visible page changes.
+For unsaved text and departure, see [writing recovery](writing-recovery.md).
+
+## New-thread destination and community rules
+
+The Global and Realm lists open the new-thread route for their exact publication place, retaining the current
+search window through sign-in. Start from Realm Home keeps its localized UUID path. Both entries avoid
+preloading the composer. On denial, offer the validated return without opening an editor. The signed-in
+route requires an active Realm and current participation in the same Home response it already uses for
+the destination. A non-member may already have permission. Content rechecks access on submission.
+
+For a single disclosed Realm on the discussion list, in the editor or on a discussion, confirm any
+address against that UUID once with the same reader. Fall back to the full Realm ID if unavailable
+or reassigned. Use the [directory label](../community/realm-discovery/README.md#public-directory)
+for comparison only. Keep the original publication UUID and reject a receipt for a different place.
+
+The signed-in new-thread route projects the posting destination only from the current board response through
+`boardCommunitySource`. It does not request community details again. Global boards have no community source;
+missing or unavailable producers, an explicit no-rules result and an unavailable rules revision remain separate
+states. An explicit no-rules result needs no panel. Failed reads stay visible beside the posting place.
+The disclosed body keeps its own post, revision, hash and licence identity and grants no posting or membership
+authority.
+
+Ordinary route revalidation may replace the current board response while the existing editor keeps its original
+board intent, draft, Subject selection, review citation and idempotency key. A changed rules identity closes the old
+reading, retains only its compact identity and offers deliberate inspection of the current body. The reader is bound
+to the admitted thread-creation lifetime; retirement removes its private content and rejects old focus callbacks.
+Text-profile rules use the existing document renderer and same-response body, with no media, member or linked-rule
+reads.
+
+The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
+
+Keep the title and body together. The optional related discussion check follows the Subject and poll controls
+so typing a title leaves the editor in place. A discussion writer can visit Drafts from the header through the
+same departure guard. The account draft choice stays beside Send and changes it to Save private draft.
+Explain beside the choice that the writer must press Save private draft to request an account save.
+Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
+Polls and account draft saving remain mutually exclusive.
+
+An author can check for related discussions before publishing an ordinary discussion or question. This
+explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
+openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
+readable public matches. An empty sample cannot rule out duplicates. Opening a result in a new tab keeps the
+draft in place. The author can also open this place's full discussion search with no draft terms, even if
+the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
+
+A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
+appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/catalogue/community.md#subject-discussion-and-questions)
+with the current publication place selected for writing. The list still covers the Subject. Its native
+authoring advice determines whether the reader can ask. Answer status filters remain specific to places
+that supply those statuses.
+
+## Writing a work review
+
+[ReviewSection](../features/pages/review-section.tsx) links to the
+[Subject publication route](../routes/subjects/$id_.publish.$placeId.$kind.tsx) with the work, place and return
+region. Guests authenticate with that composer as their destination. The route verifies publication access and
+mounts [NewThreadComposition](./new-thread-composition.tsx) for one fixed work. The public title in the reader's
+language and the cover can appear only for that same work. Authors can change from Global to a joined Realm or back.
+Keep the current place and any selected ratings beside Publish while the heading is out of view.
+Leave private answers out of that reminder until explicitly selected.
+Disable publication while choosing. Check the selected place before leaving and let
+the writer retry or stay with their writing on refusal.
+
+With writing present, offer a one-time browser copy for the new place before guarded navigation.
+Explain shared-browser exposure and what stays behind before saving. Copy only the title and supported
+document of an unsent review by the same account about the same work. Refuse attachment loss, an
+unresolved submission, an existing destination copy or a full store. The writer can still continue
+without copying. Keep the original browser copy and any saving preference scoped to the original place.
+Never transfer theme choices, rating citations, posting authority or submission keys. Recheck admission
+on arrival, show any browser preview before the fields, and wait for Restore. Keep the original reading
+return address across the change.
+
+[ReviewRating](./review-rating.tsx) lets the author save a ten-point rating above the title without leaving the
+[editor](../stories/book/works/review-composer.stories.tsx). The personal rating dialog uses the work
+question, reader lease, audience preference and revision-checked save. Publication waits for a pending save.
+Only **Show in review** includes the confirmed answer and its revision. Before selection, a screen reader
+can announce the score and explain that the review will show it even if the rating is private.
+A changed rating needs fresh consent.
+
+**Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
+publication destination unchanged. Open the source picker immediately after its trigger so the next Tab
+reaches the choices even with other citations in the draft. Show the chosen question, available Realm name
+and score once. Return focus to the selection on add and to the picker on removal. Preserve the combined
+five-answer limit and each custom question's scale.
+
+When [editing an existing review](../stories/community/reviews/rating-citations.stories.tsx), the opening
+shows its published citations above the draft. Keep a custom citation's recorded units while its question,
+vote revision and value still match the published snapshot. The readable question name is current. Its scale
+cannot establish the historical scale. **Check current answer** reads the author's saved answer for that work
+and question. A newer answer replaces the draft citation only by explicit choice. **Remove citation** drops
+only that draft selection. Both actions leave the saved rating intact. Readers see changes when the author
+saves the review.
+
+On the Reviews page, **Your reviews** finds the author's work across publication places independently of
+public filters. **My ratings** narrows that selection to citations of the original question. Both show the
+publication place and the rating as written. The composer checks
+[the same selection](../../../../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
+for the chosen place before starting or copying a draft. An occupied place offers the existing review
+and the option to change destination. Keep any unsent browser copy available for reading at its original
+place without opening a second publisher. Only the publication command can settle a concurrent submission.
+
+An existing review conflict with an admitted ID replaces the publication buttons with the link to the
+existing review. Open it in another tab with the validated return address so the draft remains available.
+Closing the notice resumes writing. A successful publication opens its Thread with the original reading
+return address.
+
+## Maintaining an editorial review summary
+
+Open the [summary Post](../../../../docs/catalogue/community.md#editorial-review-summaries) for editing, resume its
+account draft or start a discussion with one Subject. **Check review sources** uses that Subject and the
+actual Global or Realm publication place. It makes no request until opened. Changing the draft body or place
+retires the report. The check works independently of whether the Post appears on the Subject page.
+
+The editor finds distinct same-site recorded revision links in the visible draft references. Each page checks
+up to four exact revisions and their containing threads anonymously. A review must be a public opening in the
+same place and about the same Subject. Inspect a newer version beside the recorded one. Keep an accurate historical
+citation or reconsider the claim if readers can no longer check it. A failed read offers retry and establishes
+nothing about withdrawal. These results never change the article, its history or permission to publish.
+
+**Find in draft** closes the check and places the caret at the cited link. When a version appears more
+than once, choose a use in draft order by its wording. The [source check](review-source-citations.ts)
+counts a link across formatting changes once and excludes hidden uses. Positions and short excerpts stay
+in the current draft visit. An edit retires them immediately, including while the editor prepares the
+next snapshot. Dismissing the check without a choice returns focus to **Check review sources**.
+
+The same action reads one anonymous Newest page of up to five reviews. **Add citation** appends the exact link
+to the active editor as an undoable edit. Check the wording, coverage date and credit before saving. A sample
+cannot establish consensus. The editor sends only the scope and citation IDs for these checks. It never visits
+outside links, discloses hidden text or sends the draft to a model.
+
+With at least one public source, **Download AI drafting brief** saves a local JSON file. Give it to an
+authorized agent with the editorial copy you choose to share. The brief separates checked links on this page from recent suggestions, identifies unresolved
+items by reference number and omits their addresses. Ask for suggested edits, review the sources again and
+make the final changes in the Post editor. Only the ordinary author commands can save or publish the revision.
+
+## Community polls
+
+The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection
+in the existing catalogue picker and sends only the selected Subject ID. Site links and UUIDs use one exact Subject
+read under the current viewer and exclude redirects. A complete poll permits an empty opening
+document, so commentary is optional. Further edits to the opening document use the ordinary post editor.
+
+The composed reading page's `hasPoll` marker admits one point read from the current thread visit. The marker gives no
+poll or voting access. The same caller reads disclosed choices, counts and their own ballot. A write keeps its exact
+command and idempotency key until the outcome is known. An acknowledged or stale command reads current state once.
+A session or thread replacement retires the poll visit and any pending result.
+
+## Writing a reply
+
+Identify the discussion by its title and a specific reply by its author and the excerpt already admitted
+for this reader. Keep withheld or deleted text out of inspection and recovery. Capture that context with
+the prepared submission. Editing or retrying still uses the exact original destination. A later change to
+the visible selection cannot silently redirect a submitted command.
+
+A reply starts with the [quick reply controls](../../../../docs/editor.md#complete-authoring). **Aa** reveals
+formatting and **Full editor** opens the writing workspace in place. Keep the same reply target, draft,
+attachments and send action through every mode. A refusal retains the current mode and writing. A confirmed
+send that clears the draft returns to quick reply. New discussions and reviews start in the full workspace.
+
+A cold composer keeps the title editable and shows a loading status until the document editor owns its
+selection. Opening discussions, reviews and replies have a single editable body throughout a visit.
+This preserves the order of the first keystrokes and avoids replacing a focused textbox mid-composition.
+Explicit focus requests still follow the active target and yield to later keyboard navigation.
+
+## Discussion titles
+
+The author's Edit action includes the title on a published discussion or review opening. Save sends a changed
+title with the exact opening revision. A stale write keeps the local edit until the author deliberately replaces
+it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
+replace the current address using the admitted title and the same Thread ID. Old slugs continue through that
+identity, and canonical navigation keeps the cursor, linked post, history and publication return. Draft titles use
+the existing Studio save. [Revision and conflict coverage](../../tests/posting.test.ts) ·
+[Studio coverage](../../tests/studio-native-source.test.ts)
+
+Capture unsaved input before the editor paints so Escape still offers a choice.
+Keep revision and erase idempotency keys as RFC 8941 quoted strings.
+Exercise [edit conflict recovery](../../tests/post-edit-conflict-recovery.test.tsx)
+and [own drafts](own-drafts/README.md). A private draft remains separate from the
+submitted public revision.

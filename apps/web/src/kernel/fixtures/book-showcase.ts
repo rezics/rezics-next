@@ -1,3 +1,5 @@
+import { chooseArtwork } from '@rezics/composition/display';
+import { atlasLandscapeCover } from './atlas-about';
 import { authorAvatar } from './profile-artwork';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
@@ -5,7 +7,7 @@ import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import synopsis from './book-synopsis.json';
 import history from './book-history.json';
 import { catalogueStressSubjects, harborBook } from './book-catalogue-stress';
-import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
+import { atlasAuthorBiography, atlasAuthorBookCount, atlasRelatedBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
 /** Invented bibliography shared by the real-page showcase and its transport. */
@@ -115,11 +117,14 @@ const primary = subject(book.id, 'schema:Book', book.label, [
   bookStatement('schema:datePublished', date('2014-09-18')),
   bookStatement('schema:inLanguage', 'ja'),
   bookStatement('schema:wordCount', quantity(128400)),
+  bookStatement('rezics:characterCount', quantity(642000)),
+  bookStatement('rezics:chapterCount', quantity(15)),
   bookStatement('schema:genre', bookId(20)),
   bookStatement('schema:keywords', bookId(21)),
   bookStatement('wdt:P179', bookSeries.id, position(1)),
   bookStatement('schema:abstract', { language: 'en', document: bookId(90), digest: synopsis.digest }),
-  ...atlasSimilarBooks.map(({ ordinal }) => bookStatement('rezics:bangumiRelatedTo', bookId(ordinal))),
+  bookStatement('rezics:bangumiRelatedTo', bookId(600)),
+  ...atlasRelatedBooks.map(({ ordinal }) => bookStatement('rezics:bangumiRelatedTo', bookId(ordinal))),
 ]);
 primary.labels = {
   en: book.label,
@@ -134,7 +139,8 @@ primary.labels = {
 primary.descriptions = {
   en: 'An illustrated literary fantasy about a harbour city, forgotten days and finding a way home.',
   ja: '忘れられた日々を記す地図帳と、港町をめぐる物語。',
-  'zh-Hant': '一座港城、一本記錄遺忘日子的地圖集，以及尋找歸途的人們。',
+  'zh-Hans': '在一座港城，少女用地图找回被人遗忘的日子。',
+  'zh-Hant': '在一座港城，少女用地圖找回被人遺忘的日子。',
 };
 primary.aliases = {
   en: ['Borrowed Days', 'The Cartographer’s Tide', 'Atlas, Volume One'],
@@ -194,6 +200,9 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
     bookStatement('schema:datePublished', date(published)),
     bookStatement('schema:inLanguage', language),
     bookStatement('schema:isbn', isbn),
+    ...(index === 2
+      ? [bookStatement('rezics:characterCount', quantity(687300)), bookStatement('rezics:chapterCount', quantity(16))]
+      : []),
     ...(pages ? [bookStatement('schema:numberOfPages', quantity(pages))] : []),
     ...(language === 'en'
       ? [bookStatement('schema:translator', bookTranslator.id, [snak('schema:inLanguage', language)])]
@@ -206,6 +215,13 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
   edition.sourceRecords = sources;
   return edition;
 });
+
+/** In the reading example these three Japanese listings share the Work's title. */
+export const atlasEditions = [
+  { id: bookEditions[12]!.id, description: 'Web serial. The voyage begins with a blank map.' },
+  { id: bookEditions[1]!.id, description: 'Bunko edition. A different opening and an extra chapter.' },
+  { id: bookEditions[0]!.id, description: 'First printing. Hardcover only.' },
+] as const;
 const interludeTitles = [
   'The Clockmaker’s Window',
   'Postcards from Low Water',
@@ -271,6 +287,9 @@ for (const [index, [traditional, simplified]] of [
   const volume = seriesVolumes[index + 1]!;
   volume.labels = { ...volume.labels, 'zh-Hant': traditional!, 'zh-Hans': simplified! };
 }
+seriesVolumes[1]!.descriptions.en = 'Fruit trees bloom when a ship comes home.';
+seriesVolumes[2]!.descriptions.en = 'A postman walks the seabed at low tide.';
+seriesVolumes[3]!.descriptions.en = 'One crossing is missing from the log.';
 const people = [
   subject(bookAuthor.id, 'schema:Person', bookAuthor.label, [
     bookStatement('schema:abstract', {
@@ -334,28 +353,42 @@ export const sideStories = (
   [
     [
       'The Ferryman Before Dawn',
-      'Before the first ferry sails, a stranger asks the ferryman to take her back to a pier that vanished years ago.',
+      'A passenger asks for a vanished pier. The ferryman has until dawn to find it.',
+      '黎明前的摆渡人',
+      '乘客要去的码头早已消失。',
+      '黎明前的擺渡人',
+      '乘客要去的碼頭早已消失。',
     ],
     [
       'An Atlas for Iona',
-      'Iona finds a map folded inside a letter she wrote as a child. Every street on it bears the name of someone she has forgotten.',
+      'Lost friends give the streets their names. Iona finds the map inside a letter she wrote as a child.',
+      '伊奥娜的地图集',
+      '她忘记的人，都成了街名。',
+      '伊奧娜的地圖集',
+      '她忘記的人，都成了街名。',
     ],
     [
       'Lanterns at the Edge of the Map',
-      'Every evening the lantern keeper lights one more lamp along a road that no longer appears on the city map.',
+      'A lamplighter marks a missing road. Every evening he lights one more lamp.',
+      '地图边缘的灯火',
+      '每晚点亮一盏灯，找回一条路。',
+      '地圖邊緣的燈火',
+      '每晚點亮一盞燈，找回一條路。',
     ],
   ] as const
-).map(([title, synopsis], index) => {
+).map(([title, synopsis, simplifiedTitle, simplified, traditionalTitle, traditional], index) => {
   const story = subject(bookId(600 + index), 'schema:Book', title, [
     bookStatement('rezics:sideStoryOf', book.id),
     bookStatement('schema:author', bookAuthor.id),
   ]);
-  story.descriptions.en = synopsis;
+  story.labels = { en: title, 'zh-Hans': simplifiedTitle, 'zh-Hant': traditionalTitle };
+  story.descriptions = { en: synopsis, 'zh-Hans': simplified, 'zh-Hant': traditional };
   return story;
 });
 const sparse = subject(bookSparse.id, 'schema:Book', bookSparse.label);
 const short = subject(bookShort.id, 'schema:Book', bookShort.label, [bookStatement('schema:author', bookAuthor.id)]);
 short.descriptions.en = bookShortSynopsis;
+short.statements['wdt:P155'] = [bookStatement('wdt:P155', bookId(600))];
 const long = structuredClone(primary);
 long.id = bookLong.id;
 // The long-title sample is an alternative presentation of the first novel.
@@ -374,6 +407,12 @@ long.labels = Object.fromEntries(
 );
 long.aliases.en!.push(
   'An extraordinarily long alternate bibliographic title: an atlas of every day that was borrowed, misplaced, translated, remembered and returned to the people of the harbour',
+);
+const companionLetters = ['The Map Room', 'The Clock Tower', 'The Night Ferry'].map((name, index) =>
+  subject(bookId(6851 + index), 'schema:Book', `Letters from the City Beyond the Last Tide — ${name}`),
+);
+long.statements['rezics:bangumiRelatedTo'] = companionLetters.map(({ id }) =>
+  bookStatement('rezics:bangumiRelatedTo', id),
 );
 export const bookParts = bookPartSpecs.map(([title, description], index) => {
   const part = subject(bookId(220 + index), 'schema:Book', title, [
@@ -407,9 +446,21 @@ long.statements['schema:keywords']!.push(
   ...[...extraTopics, ...longTopics].map(({ id }) => bookStatement('schema:keywords', id)),
 );
 primary.statements['wdt:P7937'] = [bookStatement('wdt:P7937', bookId(23))];
+// The ranked result and the four ordered Works share the same Series record.
+export const tideSeries = [
+  subject(bookId(8700), series.type, 'Turn of the Tide'),
+  subject(bookId(8701), series.type, 'The High Tide Detectives'),
+  subject(bookId(8702), series.type, 'Field Notes at Low Tide'),
+  subject(bookId(8703), series.type, 'The Tide Archive Mysteries'),
+  series,
+  subject(bookId(8705), series.type, 'The Tides of Aran'),
+  subject(bookId(8706), series.type, 'Tide Tables of the Northern Isles'),
+  subject(bookId(8707), series.type, 'A Rising Tide'),
+  subject(bookId(8708), series.type, 'The Midnight Tide'),
+];
 export const bookSubjects: Subject[] = [
   primary,
-  series,
+  ...tideSeries,
   ...seriesVolumes.slice(1),
   ...bookEditions,
   subject(bookId(41), 'skos:Concept', 'Hardcover'),
@@ -421,6 +472,7 @@ export const bookSubjects: Subject[] = [
   ...people,
   ...characters,
   ...sideStories,
+  ...companionLetters,
   sparse,
   short,
   long,
@@ -443,10 +495,26 @@ export const bookSubjects: Subject[] = [
   subject(letteringRole, 'skos:Concept', 'Lettering'),
   ...catalogueStressSubjects(digest),
 ];
-atlasSimilarBooks.forEach(({ ordinal, title }, index) => {
-  bookSubjects.push(
-    subject(bookId(ordinal), 'schema:Book', title, [bookStatement('schema:author', people[5 + (index % 10)]!.id)]),
-  );
+atlasRelatedBooks.forEach((entry, index) => {
+  const { ordinal, title } = entry;
+  const work = subject(bookId(ordinal), 'schema:Book', title, [
+    bookStatement('schema:author', people[5 + (index % 10)]!.id),
+  ]);
+  if ('description' in entry) work.descriptions.en = entry.description;
+  if (ordinal === 6802) {
+    work.labels = { en: title, 'zh-Hans': '铜果园', 'zh-Hant': '銅果園' };
+    work.descriptions['zh-Hans'] = '铁匠种出了一树铜铃。';
+    work.descriptions['zh-Hant'] = '鐵匠種出了一樹銅鈴。';
+  }
+  if (ordinal === 6801) {
+    work.labels = { en: title, 'zh-Hans': '雨绘之城', 'zh-Hant': '雨繪之城' };
+    work.descriptions = {
+      en: 'Rain reveals a second city at dusk.',
+      'zh-Hans': '暮雨里，另一座城浮现了。',
+      'zh-Hant': '暮雨裡，另一座城浮現了。',
+    };
+  }
+  bookSubjects.push(work);
 });
 const authoredBooks = bookSubjects.filter(
   (book) =>
@@ -472,6 +540,27 @@ primary.statements['wdt:P166'] = [bookStatement('wdt:P166', bookId(95), [snak('w
 primary.statements['rezics:history'] = [
   bookStatement('rezics:history', { language: 'en', document: atlasHistoryDocumentId, digest: history.digest }),
 ];
+// Two editions of one sequel and a separate hardcover of the other.
+export const orchardEditions = [
+  subject(bookId(9301), 'bf:Instance', 'The Orchard of Returning Ships — English paperback', [
+    bookStatement('schema:exampleOfWork', seriesVolumes[1]!.id),
+    bookStatement('schema:inLanguage', 'en'),
+    bookStatement('wdt:P437', bookId(42)),
+  ]),
+  subject(bookId(9302), 'bf:Instance', 'Le verger des navires de retour', [
+    bookStatement('schema:exampleOfWork', seriesVolumes[1]!.id),
+    bookStatement('schema:inLanguage', 'fr'),
+    bookStatement('wdt:P437', bookId(43)),
+  ]),
+];
+bookSubjects.push(
+  ...orchardEditions,
+  subject(bookId(9303), 'bf:Instance', 'The Ferryman’s Almanac — Hardcover', [
+    bookStatement('schema:exampleOfWork', seriesVolumes[3]!.id),
+    bookStatement('schema:inLanguage', 'en'),
+    bookStatement('wdt:P437', bookId(41)),
+  ]),
+);
 export const bookSubjectMap = new Map(bookSubjects.map((item) => [item.id, item]));
 /** Keep Book page property and qualifier names available through the page's existing related-label fallback. */
 const bookPropertyRelated: SubjectRead['related'] = (() => {
@@ -499,19 +588,61 @@ for (const item of bookSubjects) {
 export const isBookShowcase = (id: string | undefined) => id !== undefined && bookSubjectMap.has(id);
 // The illustrations carry printed titles. A shared type or author conveys no artwork.
 const printedCovers = new Map([
-  [book.id, bookCover],
   [bookLong.id, bookCover],
   [bookSeries.id, bookId(72)],
   ...bookEditions.flatMap(({ id }, index) => (editionSpecs[index]?.[1] === 'en' ? [[id, bookId(71)] as const] : [])),
 ]);
-const sequelArtwork = new Map([
+const storyArtwork = new Map([
+  [bookId(601), discoveryArtwork('0193c100-0001-7000-8000-000000000010', '#e7af36')],
+  [bookId(602), discoveryArtwork('0193c100-0005-7000-8000-000000000005', '#832922')],
+  [bookId(6801), discoveryArtwork('0193c100-0001-7000-8000-000000000005', '#944032')],
+  [bookId(6802), discoveryArtwork('0193c100-0005-7000-8000-000000000006', '#526536')],
+  [bookId(6803), discoveryArtwork('0193c100-0005-7000-8000-000000000008', '#674525')],
+  [bookId(6804), discoveryArtwork('0193c100-0005-7000-8000-000000000007', '#916691')],
+  [bookId(6807), discoveryArtwork('0193c100-0005-7000-8000-000000000002', '#233558')],
+  [bookId(6808), discoveryArtwork('0193c100-0005-7000-8000-000000000003', '#c17a53')],
   [bookId(300), discoveryArtwork('0193c100-0001-7000-8000-000000000003', '#29485f')],
   [bookId(301), discoveryArtwork('0193c100-0001-7000-8000-000000000001', '#c3503c')],
   [bookId(302), discoveryArtwork('0193c100-0001-7000-8000-000000000008', '#34473f')],
 ]);
-export function bookSummary(id: string, locale = 'en'): LabelledSummary {
+function printedArtwork(media: string): NonNullable<Summary['cover']> {
+  return {
+    media,
+    width: 640,
+    height: 960,
+    placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#213c47' },
+    variants: [
+      { format: 'webp', width: 320 },
+      { format: 'webp', width: 640 },
+    ],
+    focalPoint: null,
+    credit: {
+      rightsHolder: 'REZICS story illustration',
+      license: 'CC0-1.0',
+      obligations: [],
+      via: {
+        name: 'Book showcase cover artwork',
+        url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
+      },
+    },
+  };
+}
+
+const coverStatement = (media: string, frame: string) =>
+  bookStatement('schema:image', media, [snak('rezics:imageRole', 'cover'), snak('rezics:imageAspectRatio', frame)]);
+const portrait = coverStatement(bookCover, '2:3');
+const landscape = coverStatement(atlasLandscapeCover.media, '16:9');
+primary.statements['schema:image'] = [portrait, landscape];
+export const atlasCovers = [
+  { role: 'cover' as const, cover: { ...printedArtwork(bookCover), statement: portrait.id, aspectRatio: 2 / 3 } },
+  { role: 'cover' as const, cover: { ...atlasLandscapeCover, statement: landscape.id } },
+];
+
+export function bookSummary(id: string, locale = 'en', ratio = 5 / 7): LabelledSummary {
   const item = bookSubjectMap.get(id)!;
   const language = item.labels[locale] ? locale : 'en';
+  const descriptionLanguage = item.descriptions[locale] ? locale : 'en';
+  const description = item.descriptions[descriptionLanguage];
   const media = printedCovers.get(id);
   const creativeWork = [
     'schema:Book',
@@ -525,42 +656,51 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     type: item.type,
     types: [item.type, ...(release.types[item.type]?.bases ?? [])],
     label: { value: item.labels[language]!, language },
+    ...(description ? { description: { value: description, language: descriptionLanguage } } : {}),
     creativeWork,
     cover:
       (id === bookAuthor.id ? authorAvatar : null) ??
-      sequelArtwork.get(id) ??
-      (media
-        ? {
-            media,
-            width: 640,
-            height: 960,
-            placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#213c47' },
-            variants: [
-              { format: 'webp', width: 320 },
-              { format: 'webp', width: 640 },
-            ],
-            focalPoint: null,
-            credit: {
-              rightsHolder: 'REZICS story illustration',
-              license: 'CC0-1.0',
-              obligations: [],
-              via: {
-                name: 'Book showcase cover artwork',
-                url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
-              },
-            },
-          }
-        : null),
+      storyArtwork.get(id) ??
+      (id === book.id ? chooseArtwork(atlasCovers, 'cover', ratio)?.cover : null) ??
+      (media ? printedArtwork(media) : null),
   };
 }
-export const atlasEditorial = { postId: bookId(2150), revisionId: bookId(2151) };
-export const atlasIntroduction = { postId: bookId(2120), revisionId: bookId(2140) };
-primary.statements['rezics:aboutPost'] = [
+export const ferryman = { id: sideStories[0]!.id, label: sideStories[0]!.labels.en! };
+export const ferryImage = {
+  alt: 'A paper lantern drifting above a boat at night',
+  image: {
+    id: '0193c100-0001-7000-8000-000000000001',
+    containerId: bookId(2132),
+    digest: '283d634884cebb004d2ac2365fc30d020a11e9f04e6ba1b894bb8f9863398dcb',
+    width: 320,
+    height: 480,
+    variants: [{ format: 'webp' as const, width: 320, height: 480 }],
+    placeholder: null,
+    focalPoint: null,
+    credit: null,
+  },
+};
+
+export const ferrymanIntroduction = { postId: bookId(2122), revisionId: bookId(2143) };
+sideStories[0]!.statements['rezics:aboutPost'] = [
   bookStatement('rezics:aboutPost', {
     language: 'en',
-    text: `/posts/${atlasIntroduction.postId}/revisions/${atlasIntroduction.revisionId}`,
+    text: `/posts/${ferrymanIntroduction.postId}/revisions/${ferrymanIntroduction.revisionId}`,
   }),
 ];
+export const atlasEditorial = { postId: bookId(2150), revisionId: bookId(2151) };
+export const atlasIntroduction = { postId: bookId(2120), revisionId: bookId(2140) };
+export const atlasIntroductionChinese = { postId: bookId(2121), revisionId: bookId(2142) };
+export function atlasIntroductionFor(locale: string) {
+  return locale.startsWith('zh') ? atlasIntroductionChinese : atlasIntroduction;
+}
+primary.statements['rezics:aboutPost'] = ['en', 'zh-Hans'].map((language) => {
+  const { postId, revisionId } = atlasIntroductionFor(language);
+  return bookStatement('rezics:aboutPost', {
+    language,
+    text: `/posts/${postId}/revisions/${revisionId}`,
+  });
+});
 
 export function bookSubjectRead(
   id: string,
@@ -583,7 +723,12 @@ export function bookSubjectRead(
           : [],
       ),
   );
-  return { subject: { ...item, context }, summary: bookSummary(id, locale), related, account: null };
+  return {
+    subject: { ...item, context },
+    summary: bookSummary(id, locale),
+    related: { ...related, ...bookPropertyRelated },
+    account: null,
+  };
 }
 
 type AuthoredDocument = NonNullable<
@@ -635,9 +780,8 @@ export function atlasHistoryDocument(): AuthoredDocument {
 
 /** Page reads embed the separately disclosed native documents, keyed by their exact statements. */
 export function bookPageSubjectRead(id: string, locale: string, context: string, details = false) {
-  const read = bookSubjectRead(id, locale, context);
-  const pageRead = { ...read, related: { ...read.related, ...bookPropertyRelated } };
-  if (!read.subject.statements['schema:abstract']?.length) return pageRead;
+  const pageRead = bookSubjectRead(id, locale, context);
+  if (!pageRead.subject.statements['schema:abstract']?.length) return pageRead;
   const documents = [bookSynopsisDocument(id)];
   if (details && id === book.id) documents.push(atlasHistoryDocument());
   return { ...pageRead, documents: Object.fromEntries(documents.map((doc) => [doc.candidateId, doc])) };

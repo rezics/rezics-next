@@ -14,9 +14,15 @@ Use a separate session for a reread. Finishing one session preserves earlier one
 If a title remains in Continue, check both your active status and any still-open sessions.
 Either can keep it there.
 
+For a named paragraph, open **Account bookmarks** on **Continue**. This also works
+for a [book without a catalogue entry](../applications/reader.md#read-and-return).
+Opening a bookmark leaves your saved position and sessions unchanged.
+
 ## Review what happened
 
 Use Library history to revisit a reading event and correct a mistake. A diary or annual goal
 can help you review completed work. Recording a duration in [Footprints](footprints.md)
 does not advance your page number. A public [review](../community/reviews.md) has its own
 audience. Your exact position and session history stay private.
+
+[Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

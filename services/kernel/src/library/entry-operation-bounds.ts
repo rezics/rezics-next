@@ -9,7 +9,6 @@ import entryPage from './entry-store-entry-page.sql';
 import entryRead from './entry-store-entry-read.sql';
 import historyRead from './entry-state-history-read.sql';
 import partitionEpochRead from './entry-partition-epoch-read.sql';
-import migrationPhaseRead from './entry-profile-migration-phase-read.sql';
 
 /** Existing public page and per-subject retained-history limits. */
 export const ENTRY_STATE_HISTORY_PAGE_LIMIT = 50;
@@ -116,7 +115,6 @@ function entryProjectionBytes() {
 }
 
 const partitionProjectionBytes = jsonBytes({ epoch: 2147483647 });
-const migrationProjectionBytes = jsonBytes({ phase: 'legacy' });
 function stateChangeProjectionBytes() {
   return memoizedValue(stateChangeProjectionBytes, () => rowBytes + profilePinBytes() * 2);
 }
@@ -141,7 +139,6 @@ function statements(inputBytes: number, items: readonly Statement[]): Bound {
 
 const pointBindBytes = jsonBytes({ route: 2147483647, account_id: 'f'.repeat(36), subject_id: 'f'.repeat(36) });
 const partitionBindBytes = jsonBytes({ partition_no: 2147483647 });
-const legacyBindBytes = jsonBytes({ route: 2147483647, account_id: 'f'.repeat(36) });
 
 function operationStatements(kind: EntryOperationKind, input: unknown, limit: number): readonly Statement[] {
   const historyInput = {
@@ -184,22 +181,6 @@ function operationStatements(kind: EntryOperationKind, input: unknown, limit: nu
           bindBytes: pointBindBytes,
           outputBytes: entryProjectionBytes(),
         },
-        {
-          sql: migrationPhaseRead.sql,
-          nativeRows: 1,
-          candidates: 1,
-          points: 1,
-          bindBytes: legacyBindBytes,
-          outputBytes: migrationProjectionBytes,
-        },
-        {
-          sql: migrationPhaseRead.sql,
-          nativeRows: 1,
-          candidates: 1,
-          points: 1,
-          bindBytes: legacyBindBytes,
-          outputBytes: migrationProjectionBytes,
-        },
       ];
     case 'library.entry.list':
       return [
@@ -220,14 +201,6 @@ function operationStatements(kind: EntryOperationKind, input: unknown, limit: nu
           bindBytes: partitionBindBytes,
           outputBytes: partitionProjectionBytes,
         },
-        {
-          sql: migrationPhaseRead.sql,
-          nativeRows: 1,
-          candidates: 1,
-          points: 1,
-          bindBytes: legacyBindBytes,
-          outputBytes: migrationProjectionBytes,
-        },
       ];
     case 'library.entry.state-history':
       return [
@@ -238,14 +211,6 @@ function operationStatements(kind: EntryOperationKind, input: unknown, limit: nu
           points: 1,
           bindBytes: pointBindBytes,
           outputBytes: entryProjectionBytes(),
-        },
-        {
-          sql: migrationPhaseRead.sql,
-          nativeRows: 1,
-          candidates: 1,
-          points: 1,
-          bindBytes: legacyBindBytes,
-          outputBytes: migrationProjectionBytes,
         },
         {
           sql: partitionEpochRead.sql,
@@ -273,14 +238,6 @@ function operationStatements(kind: EntryOperationKind, input: unknown, limit: nu
           points: 1,
           bindBytes: pointBindBytes,
           outputBytes: entryProjectionBytes(),
-        },
-        {
-          sql: migrationPhaseRead.sql,
-          nativeRows: 1,
-          candidates: 1,
-          points: 1,
-          bindBytes: legacyBindBytes,
-          outputBytes: migrationProjectionBytes,
         },
         {
           sql: historyRead.sql,

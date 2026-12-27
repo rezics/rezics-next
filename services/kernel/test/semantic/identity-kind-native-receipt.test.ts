@@ -18,7 +18,7 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   createIdentityScopedObservations,
   identityScopeAddress,
@@ -145,7 +145,8 @@ async function committedScope(repaired: boolean) {
     const job = await identityEpochStore().prepareAdmission(
       f.pool,
       {
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       {

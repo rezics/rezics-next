@@ -52,7 +52,7 @@ export const MangaChaptersAndVolumes: Story = {
     const collected = exactTarget(await branch.findByRole('link', { name: first }));
     const collectedChapter = await branch.findByRole('link', { name: /The Blue Dots$/ });
     const collectedPath = new URL(collectedChapter.getAttribute('href')!, document.baseURI);
-    await openFormat(canvas, m.book_contents_chapters());
+    await openFormat(canvas, m.book_catalogue_records());
     const serialChapter = new URL(
       (await canvas.findByRole('link', { name: /The Blue Dots$/ })).getAttribute('href')!,
       document.baseURI,

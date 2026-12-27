@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import {
   AlertDialog,
@@ -118,12 +119,12 @@ export function CommunityPollFields({
             <li key={option.key} className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor={`${optionField}-kind`}>{m.thread_poll_option({ number })}</Label>
-                <select
+                <ChoiceField
                   id={`${optionField}-kind`}
-                  className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                  className="w-fit"
+                  disabled={disabled}
                   value={option.kind}
-                  onChange={(event) => {
-                    const kind = event.currentTarget.value;
+                  onValueChange={(kind) => {
                     if (kind === option.kind) return;
                     const replacement: DraftOption =
                       kind === 'text'
@@ -138,10 +139,11 @@ export function CommunityPollFields({
                       }),
                     );
                   }}
-                >
-                  <option value="text">{m.thread_poll_option_text()}</option>
-                  <option value="subject">{m.thread_poll_option_subject()}</option>
-                </select>
+                  items={[
+                    { value: 'text', label: m.thread_poll_option_text() },
+                    { value: 'subject', label: m.thread_poll_option_subject() },
+                  ]}
+                />
                 {value.options.length > communityPollMinOptions ? (
                   <Button
                     className="ui-control-sm"

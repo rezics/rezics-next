@@ -126,8 +126,7 @@ describe('Native stage and provisioning complete creation parties', () => {
       { ...f.context(), actor },
       {
         resource: { route: f.routeOf(operator.accountId)!, id: operator.accountId },
-        subjectId: creator.accountId,
-        subjectRole: '',
+        subject: { kind: 'account', id: creator.accountId },
         actions: ['account:manage'],
         valid: '(,)',
         key: randomUUID(),

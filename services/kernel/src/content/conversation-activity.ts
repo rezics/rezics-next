@@ -773,7 +773,7 @@ export function createConversationActivityEffect(pool: Pool): Effect {
       if (input.contributedAt !== null && !Number.isFinite(Date.parse(input.contributedAt)))
         throw new TypeError('Invalid contribution time');
       try {
-        await runCommand(pool, { partition: identity.partition }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition: identity.partition }, async (tx) => {
           // Proof is the exact bounded outbox envelope, not a caller-supplied
           // timestamp or the current wording's revision time.
           const sourceIdentity = await proveEnvelope(tx, event, input.postIds[0]!);

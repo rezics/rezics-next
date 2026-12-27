@@ -1,68 +1,53 @@
 import type { LibraryProfile, LibraryProgressUnit, Release } from './portable.ts';
 
-type StateLabels = Record<string, Record<string, string>>;
-type StateDisplay = { legacy: StateLabels; byType: Record<string, StateLabels> };
+type DisplayRelease = Pick<Release, 'types' | 'libraryProfiles'>;
+type Display<T> = Record<string, Record<string, T>>;
 
-/** The fixed vocabulary covers most types. Keep a complete label set for each distinct current state. */
-export function libraryStateDisplay(release: Pick<Release, 'types' | 'libraryProfiles'>): StateDisplay {
+/** Keep a type's labels and grammatical forms together, without borrowing another type's vocabulary. */
+function byType<T>(release: DisplayRelease, project: (profile: LibraryProfile) => Record<string, T>): Display<T> {
   const profiles = release.libraryProfiles;
-  const legacy = Object.fromEntries(
-    (profiles?.['legacy-fixed-v1']?.entryStateSet?.states ?? []).map(({ id, labels }) => [id, labels]),
-  );
-  const byType = Object.fromEntries(
-    Object.entries(release.types).flatMap(([type, definition]) => {
-      const id = definition.library?.profileId;
-      if (!profiles || !id || !Object.hasOwn(profiles, id)) return [];
-      const states = profiles[id]?.entryStateSet?.states ?? [];
-      const changed = states.filter(
-        ({ id, labels }) => !Object.hasOwn(legacy, id) || JSON.stringify(legacy[id]) !== JSON.stringify(labels),
-      );
-      return changed.length ? [[type, Object.fromEntries(changed.map(({ id, labels }) => [id, labels]))] as const] : [];
-    }),
-  );
-  return { legacy, byType };
-}
-
-export function libraryDisplayLabels(display: StateDisplay, type: string, state: string) {
-  const current = Object.hasOwn(display.byType, type) ? display.byType[type] : undefined;
-  if (current && Object.hasOwn(current, state)) return current[state];
-  return Object.hasOwn(display.legacy, state) ? display.legacy[state] : undefined;
-}
-
-type CompletedUnits = Record<string, Pick<LibraryProgressUnit, 'labels' | 'countForms' | 'dimension'>>;
-type CompletedDisplay = { legacy: CompletedUnits; byType: Record<string, CompletedUnits> };
-
-function completedUnits(profile?: LibraryProfile): CompletedUnits {
-  const group = profile?.progress?.allowed.find(({ mode }) => mode === 'completed_units');
   return Object.fromEntries(
-    (group?.units ?? []).map(({ id, labels, countForms, dimension }) => [
-      id,
-      {
-        labels,
-        ...(countForms !== undefined && { countForms }),
-        ...(dimension !== undefined && { dimension }),
-      },
-    ]),
-  );
-}
-
-/** Display stored counts only. Scalar and cursor units cannot supply a noun for completed units. */
-export function completedUnitDisplay(release: Pick<Release, 'types' | 'libraryProfiles'>): CompletedDisplay {
-  const profiles = release.libraryProfiles;
-  const legacy = completedUnits(profiles?.['legacy-fixed-v1']);
-  const byType = Object.fromEntries(
     Object.entries(release.types).flatMap(([type, definition]) => {
       const id = definition.library?.profileId;
-      if (!profiles || !id || id === 'legacy-fixed-v1' || !Object.hasOwn(profiles, id)) return [];
-      const units = completedUnits(profiles[id]);
-      return Object.keys(units).length ? [[type, units] as const] : [];
+      const profile = profiles && id && Object.hasOwn(profiles, id) ? profiles[id] : undefined;
+      if (!profile) return [];
+      const values = project(profile);
+      return Object.keys(values).length ? [[type, values] as const] : [];
     }),
   );
-  return { legacy, byType };
 }
 
-export function completedUnitForType(display: CompletedDisplay, type: string, unit: string) {
-  const current = Object.hasOwn(display.byType, type) ? display.byType[type] : undefined;
-  if (current && Object.hasOwn(current, unit)) return current[unit];
-  return Object.hasOwn(display.legacy, unit) ? display.legacy[unit] : undefined;
+function lookup<T>(display: Display<T>, type: string, id: string): T | undefined {
+  const values = Object.hasOwn(display, type) ? display[type] : undefined;
+  return values && Object.hasOwn(values, id) ? values[id] : undefined;
+}
+
+type StateLabels = Record<string, string>;
+export function libraryStateDisplay(release: DisplayRelease) {
+  return byType<StateLabels>(release, (profile) =>
+    Object.fromEntries((profile.entryStateSet?.states ?? []).map(({ id, labels }) => [id, labels])),
+  );
+}
+
+export function libraryDisplayLabels(display: Display<StateLabels>, type: string, state: string) {
+  return lookup(display, type, state);
+}
+
+type CompletedUnit = Pick<LibraryProgressUnit, 'labels' | 'countForms' | 'dimension'>;
+
+/** Scalar and cursor units cannot supply a noun for completed units. */
+export function completedUnitDisplay(release: DisplayRelease) {
+  return byType<CompletedUnit>(release, (profile) => {
+    const group = profile.progress?.allowed.find(({ mode }) => mode === 'completed_units');
+    return Object.fromEntries(
+      (group?.units ?? []).map(({ id, labels, countForms, dimension }) => [
+        id,
+        { labels, ...(countForms !== undefined && { countForms }), ...(dimension !== undefined && { dimension }) },
+      ]),
+    );
+  });
+}
+
+export function completedUnitForType(display: Display<CompletedUnit>, type: string, unit: string) {
+  return lookup(display, type, unit);
 }

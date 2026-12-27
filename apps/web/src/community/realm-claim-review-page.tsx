@@ -50,6 +50,20 @@ function sameRequest(a: RealmClaimReviewRequest, b: RealmClaimReviewRequest) {
   );
 }
 
+function ClaimReferences({ realmId, requestId }: { realmId: string; requestId: string }) {
+  const peers = [realmId, requestId];
+  return (
+    <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
+      <ManagementField label={m.realm_review_realm()}>
+        <ResourceIdentifier label={m.realm_review_realm()} value={realmId} peers={peers} />
+      </ManagementField>
+      <ManagementField label={m.realm_claim_reference()}>
+        <ResourceIdentifier label={m.realm_claim_reference()} value={requestId} peers={peers} />
+      </ManagementField>
+    </dl>
+  );
+}
+
 function ReferenceDetails({
   realmId,
   requestId,
@@ -66,13 +80,20 @@ function ReferenceDetails({
       {claimant ? (
         <ManagementField label={m.rw_claims_claimant()}>
           <ClaimantName request={claimant} full />
+          <Reference full label={m.rw_claims_claimant()}>
+            {claimant.claimantAccountId}
+          </Reference>
         </ManagementField>
       ) : null}
       <ManagementField label={m.realm_review_realm()}>
-        <Reference>{realmId}</Reference>
+        <Reference full label={m.realm_resource_label()}>
+          {realmId}
+        </Reference>
       </ManagementField>
       <ManagementField label={m.realm_claim_reference()}>
-        <Reference>{requestId}</Reference>
+        <Reference full label={m.realm_claim_reference()}>
+          {requestId}
+        </Reference>
       </ManagementField>
       {showDates && claimant ? (
         <>
@@ -134,11 +155,13 @@ function RequestDetails({
   request,
   rowDetailsId,
   peers = [],
+  ambiguous = false,
   hideIdentity = false,
 }: {
   request: RealmClaimReviewRequest;
   rowDetailsId?: string;
   peers?: string[];
+  ambiguous?: boolean;
   hideIdentity?: boolean;
 }) {
   const compact = !!rowDetailsId;
@@ -152,18 +175,14 @@ function RequestDetails({
       <dl
         id={rowDetailsId}
         className={
-          compact
-            ? 'grid min-w-0 grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-2 items-center @max-[19rem]:grid-cols-1 [&_dt]:sr-only text-muted-foreground'
-            : 'min-w-0'
+          compact ? 'flex min-w-0 flex-wrap gap-x-2 items-center [&_dt]:sr-only text-muted-foreground' : 'min-w-0'
         }
       >
-        <ManagementField label={m.realm_review_claimant()}>
-          {compact ? (
-            <ResourceIdentifier value={request.claimantAccountId} peers={peers} />
-          ) : (
-            <Reference>{request.claimantAccountId}</Reference>
-          )}
-        </ManagementField>
+        {(!request.claimant?.href || ambiguous) && (
+          <ManagementField label={m.realm_review_claimant()}>
+            <ResourceIdentifier label={m.rw_claims_claimant()} value={request.claimantAccountId} peers={peers} />
+          </ManagementField>
+        )}
         {compact ? (
           <ManagementField label={m.realm_claim_requested_at()}>
             <RealmClaimDate compact className="content-center min-h-9 text-pretty" value={request.requestedAt} />
@@ -309,6 +328,7 @@ function RealmClaimReviewContent({
     }
     if (!state.intent || !sameRequest(state.intent.source, intent.request)) {
       pendingFocus.current = null;
+      if (!state.intent && state.outcome === 'refused') recoveryBoundary.current?.focus();
       return;
     }
     if (
@@ -529,14 +549,7 @@ function RealmClaimReviewContent({
                     <ClaimantIdentity request={confirming.source} />
                     <p className="text-sm leading-6">{m.realm_review_confirm_help()}</p>
                   </div>
-                  <dl className="grid gap-2 sm:grid-cols-2">
-                    <ManagementField label={m.realm_claim_reference()}>
-                      <Reference>{confirming.source.requestId}</Reference>
-                    </ManagementField>
-                    <ManagementField label={m.realm_review_realm()}>
-                      <Reference>{confirming.source.realmId}</Reference>
-                    </ManagementField>
-                  </dl>
+                  <ClaimReferences realmId={confirming.realmId} requestId={confirming.requestId} />
                   <RequestDetails request={confirming.source} hideIdentity />
                   <div
                     className="flex scroll-my-28 flex-wrap gap-3"
@@ -689,6 +702,7 @@ function RealmClaimReviewContent({
                 ref={receiptBoundary}
                 role="status"
                 aria-labelledby={`${id}-receipt`}
+                aria-describedby={`${id}-approved-claim`}
                 tabIndex={-1}
                 className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
@@ -697,21 +711,26 @@ function RealmClaimReviewContent({
                   {m.realm_review_success()}
                 </ContentItemHeading>
               </div>
-              {state.intent ? (
-                <p className="text-base font-semibold">
-                  <ClaimantIdentity request={state.intent.source} />
-                </p>
-              ) : null}
-              <dl>
-                <ManagementField label={m.realm_review_claimant()}>
-                  <ResourceIdentifier value={receipt.claimantAccountId} />
-                </ManagementField>
-              </dl>
+              <div id={`${id}-approved-claim`} className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3">
+                <div className="min-w-0">
+                  {state.intent ? (
+                    <p className="text-base font-semibold">
+                      <ClaimantIdentity request={state.intent.source} />
+                    </p>
+                  ) : null}
+                  {!state.intent?.source.claimant?.href && (
+                    <ResourceIdentifier label={m.rw_claims_claimant()} value={receipt.claimantAccountId} />
+                  )}
+                </div>
+                <ClaimReferences realmId={receipt.realmId} requestId={receipt.requestId} />
+              </div>
               {page ? (
                 returnToQueue
               ) : (
                 <div className="space-y-2">
-                  <p role="status">{m.realm_review_refresh_after_approval()}</p>
+                  <p role="status" className="max-w-prose">
+                    {state.busy ? m.realm_review_refreshing_queue() : m.realm_review_refresh_after_approval()}
+                  </p>
                   {refreshQueue}
                 </div>
               )}
@@ -742,6 +761,11 @@ function RealmClaimReviewContent({
                     <div className="col-span-2 row-start-2 min-w-0 text-sm lg:col-span-1 lg:row-auto">
                       <RequestDetails
                         peers={page.claimRequests.map((item) => item.claimantAccountId)}
+                        ambiguous={page.claimRequests.some(
+                          (other) =>
+                            other.claimantAccountId !== request.claimantAccountId &&
+                            other.claimant?.href === request.claimant?.href,
+                        )}
                         request={request}
                         rowDetailsId={`${id}-details-${request.requestId}`}
                       />
@@ -820,7 +844,10 @@ function RealmClaimReviewContent({
             <p>{m.realm_review_guidance_authority()}</p>
             <p>{m.realm_review_guidance_privacy()}</p>
             <p>
-              {m.realm_review_realm()} <Reference>{realmId}</Reference>
+              {m.realm_review_realm()}{' '}
+              <Reference full label={m.realm_resource_label()}>
+                {realmId}
+              </Reference>
             </p>
           </div>
         </details>

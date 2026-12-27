@@ -1,3 +1,5 @@
+import { RecipientPicker } from './recipient-picker';
+import { Reference, choiceLabels, vaultChoices } from './references';
 import { useState } from 'react';
 import type { Emergency, EmergencyAction, EmergencyEvent, EmergencyTerms, Recipient, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
@@ -5,7 +7,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { recovery as help } from './messages';
 import { Takeover } from './takeover';
 import { date, Failure, Field, Prompt, useClient, useTask, Value } from './ui';
@@ -14,8 +16,14 @@ import { access, emergency as words, security, text } from './messages';
 type Props = { state: State; openVault: (id: string) => void };
 
 function termsLabel(state: State, terms: EmergencyTerms) {
-  const name = state.vaults.find((v) => v.directory.id === terms.vault)?.name;
-  return [words[terms.role], name || terms.vault, words.days(terms.delay)].filter(Boolean).join(' · ');
+  const name =
+    terms.vault &&
+    choiceLabels(
+      state.vaults,
+      (v) => v.directory.id,
+      (v) => v.name,
+    ).get(terms.vault);
+  return [words[terms.role], name || (terms.vault && text.vault), words.days(terms.delay)].filter(Boolean).join(' · ');
 }
 
 function Verify({ peer }: { peer: Recipient }) {
@@ -36,6 +44,7 @@ function Verify({ peer }: { peer: Recipient }) {
 function Invitation({ state, close }: { state: State; close: () => void }) {
   const client = useClient();
   const owned = state.vaults.filter((v) => v.directory.owner === state.profileId);
+  const [profile, setProfile] = useState('');
   const [role, setRole] = useState<EmergencyTerms['role']>('read');
   const [review, setReview] = useState<{ contact: Recipient; terms: EmergencyTerms }>();
   const { run, error, pending } = useTask();
@@ -54,7 +63,10 @@ function Invitation({ state, close }: { state: State; close: () => void }) {
               close();
               return;
             }
-            const id = String(data.get('contact')).trim().toLowerCase();
+            const id = String(data.get('contact') ?? '')
+              .trim()
+              .toLowerCase();
+            if (!id) throw Error(access.mismatch);
             if (state.profileId === id) throw Error(words.self);
             const contact = await client.person(id);
             if (contact.id !== id) throw Error(access.mismatch);
@@ -78,45 +90,39 @@ function Invitation({ state, close }: { state: State; close: () => void }) {
           </>
         ) : (
           <>
-            <Field label={words.recipient} name="contact" required />
-            <Label className="grid gap-2">
-              {words.role}
-              <NativeSelect
-                className="w-full"
-                aria-label={words.role}
-                value={role}
-                onChange={(e) => setRole(e.target.value as EmergencyTerms['role'])}
-              >
-                <option value="read">{words.read}</option>
-                <option value="takeover">{words.takeover}</option>
-              </NativeSelect>
-            </Label>
+            <RecipientPicker
+              views={owned}
+              label={words.recipient}
+              name="contact"
+              selection={profile}
+              onSelect={setProfile}
+              disabled={pending}
+            />
+            <ChoiceField<EmergencyTerms['role']>
+              label={words.role}
+              value={role}
+              onValueChange={setRole}
+              items={[
+                { value: 'read', label: words.read },
+                ...(state.managed ? [] : [{ value: 'takeover' as const, label: words.takeover }]),
+              ]}
+            />
             <p>{words.caution[role]}</p>
             {role === 'read' && (
-              <Label className="grid gap-2">
-                {text.vault}
-                <NativeSelect name="vault" aria-label={text.vault} className="w-full" required defaultValue="">
-                  <option value="" disabled>
-                    {words.select}
-                  </option>
-                  {owned.map(({ directory, name }) => (
-                    <option key={directory.id} value={directory.id}>
-                      {name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Label>
+              <ChoiceField
+                label={text.vault}
+                name="vault"
+                required
+                defaultValue=""
+                items={[{ value: '', label: words.select, disabled: true }, ...vaultChoices(owned)]}
+              />
             )}
-            <Label className="grid gap-2">
-              {words.delay}
-              <NativeSelect name="delay" aria-label={words.delay} className="w-full">
-                {[7, 14, 30].map((days) => (
-                  <option key={days} value={days}>
-                    {words.days(days)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              label={words.delay}
+              name="delay"
+              defaultValue="7"
+              items={[7, 14, 30].map((days) => ({ value: String(days), label: words.days(days) }))}
+            />
           </>
         )}
         <Failure message={error} />
@@ -161,7 +167,14 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
     <div className="grid min-w-0 gap-2 rounded-xl border p-4">
       <strong>{row.ready && !owner ? words.ready : words.status[row.status]}</strong>
       <p>{summary}</p>
-      <Value label={owner ? words.recipient : words.owner} value={row.peer.id} />
+      <p className="text-sm text-muted-foreground">
+        {owner ? 'Contact' : 'Owner'}{' '}
+        <Reference
+          label={owner ? words.recipient : words.owner}
+          value={row.peer.id}
+          peers={state.emergency?.map((entry) => entry.peer.id)}
+        />
+      </p>
       {row.requested && (
         <p>
           {words.requested} · {date(row.requested)}
@@ -219,7 +232,11 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
               (state.passwordProtected ? (
                 <Field type="password" name="password" label={text.password} required />
               ) : (
-                <p>{text.verifyDevice}</p>
+                <p>
+                  {state.managed && !state.deviceLock
+                    ? 'Confirm with your current REZICS Account session.'
+                    : text.verifyDevice}
+                </p>
               ))}
             <Failure message={error} />
             <Button type="submit" variant={action === 'revoke' ? 'destructive' : 'default'} disabled={pending}>
@@ -249,25 +266,29 @@ function Activity({ profile }: { profile: string }) {
               {event.vault ? words.read : words.takeover} · {words.days(event.delay)}
             </p>
             <p>
-              {event.owner === profile ? words.recipient : words.owner} ·{' '}
-              {event.owner === profile ? event.contact : event.owner}
+              {event.owner === profile ? 'Contact' : 'Owner'}{' '}
+              <Reference
+                label={event.owner === profile ? words.recipient : words.owner}
+                value={event.owner === profile ? event.contact : event.owner}
+                full
+              />
             </p>
             <p>
-              {words.invitation} · {event.emergency}
+              {words.invitation} <Reference label={words.invitation} value={event.emergency} full />
             </p>
             {event.vault && (
               <p>
-                {text.vault} · {event.vault}
+                {text.vault} <Reference label={text.vault} value={event.vault} full />
               </p>
             )}
             {event.actor && (
               <p>
-                {access.actor} · {event.actor}
+                {access.actor} <Reference label={access.actor} value={event.actor} full />
               </p>
             )}
             {event.device && (
               <p>
-                {access.device} · {event.device}
+                {access.device} <Reference label={access.device} value={event.device} full />
               </p>
             )}
           </li>

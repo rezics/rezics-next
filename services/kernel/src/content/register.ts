@@ -1,4 +1,3 @@
-import { registerBenchmarkWork } from './benchmarks/worker.ts';
 import { tryContentApplication } from './adapters/bind.ts';
 import { contentDeclaredEvents } from './declared-catalogue.ts';
 import { registerModerationDirectoryWork } from './moderation-directory-work.ts';
@@ -236,6 +235,7 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       registerReportLocatorWork(context);
       registerModerationDirectoryWork(context);
       await registerPublicationFrequencyRetention(context);
+      const { registerBenchmarkWork } = await import('./benchmarks/worker.ts');
       await registerBenchmarkWork(context, access);
       await registerPublicationFrequencyShadowWork(context, routeKey);
       const assessPublication = registerPublicationAssessmentWork(context, ambient.fetch, access, now);

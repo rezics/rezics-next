@@ -2,8 +2,9 @@ import { createContext, lazy, Suspense, useContext, useId, useState, useEffect, 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, List, ListChecks, Rss } from 'lucide-react';
-import { feedPath, feedsFor, homeFeedTabLink, type FeedDefinition } from '../feeds/model';
+import { BookOpen, ChevronDown, LayoutGrid, ListChecks, Rss, UsersRound } from 'lucide-react';
+import { feedPath, homeFeedTabLink, type FeedDefinition } from '../feeds/model';
+import { arrangeSources, sidebarFeeds } from '../feeds/sidebar';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
@@ -14,15 +15,7 @@ import { ShellPathLink } from './path-link';
 import { useShellWorkspaceNavigation } from './contextual-navigation';
 import { useLocation } from '@tanstack/react-router';
 import { SHELL_PIN_LIMIT, type ShellCommunity } from './community-navigation';
-import {
-  allTitle,
-  itemKey,
-  publicDirectory,
-  sectionItems,
-  sectionTitle,
-  subscription,
-  type SidebarSection,
-} from './sidebar-model';
+import { allTitle, itemKey, sectionItems, sectionTitle, subscription, type SidebarSection } from './sidebar-model';
 import { SidebarContext, StarAction } from './sidebar-controls';
 import { SidebarCustomizer } from './sidebar-customizer';
 import { useSidebarSettings } from './use-sidebar-settings';
@@ -67,40 +60,75 @@ export function SideNavProvider({ communities, children }: { communities?: React
 }
 export const useSideNavCommunities = () => useContext(CommunitiesContext);
 
-function FeedSection({ feed, context }: { feed: FeedDefinition; context: NavigationVisit }) {
+function SourceGroup({
+  section,
+  title,
+  context,
+  activity,
+  children,
+}: {
+  section: SidebarSection;
+  title: string;
+  context: NavigationVisit;
+  activity?: FeedDefinition | undefined;
+  children: (visible: boolean) => ReactNode;
+}) {
   const { open, toggle } = useContext(DisclosureContext);
-  const group = 'feed:' + feed.id;
-  const expanded = open[group] ?? false;
+  const expanded = !toggle || (open[section.id] ?? !section.collapsed);
   const contentId = useId();
-  const path = feedPath(feed.id);
+  const path = activity && feedPath(activity.id);
+  const heading = <bdi className="min-w-0 wrap-anywhere">{title}</bdi>;
+  const disclosure = toggle && (
+    <button
+      type="button"
+      className={`${shellNavigationLinkClass} font-semibold ${path ? 'min-w-10 justify-center' : 'w-full justify-between'}`}
+      aria-label={title}
+      aria-expanded={expanded}
+      aria-controls={contentId}
+      onClick={() => toggle(section.id, !expanded)}
+    >
+      {!path && heading}
+      <ChevronDown aria-hidden className={`size-4 shrink-0 ${expanded ? '' : '-rotate-90 rtl:rotate-90'}`} />
+    </button>
+  );
   return (
-    <section data-shell-navigation-group={group} className="min-w-0 border-t border-border/60 py-1">
+    <section data-shell-navigation-group={section.id} className="min-w-0 border-t border-border/60 py-1">
       <div className="flex min-w-0 items-center text-muted-foreground">
         <h2 className="min-w-0 flex-1">
-          <ShellPathLink
-            path={path}
-            href={`/${context.locale}${path}`}
-            className={`${shellNavigationLinkClass} font-semibold`}
-            aria-current={navigationPathMatches(context, path, 'exact') ? 'page' : undefined}
-          >
-            <bdi className="min-w-0 wrap-anywhere">{feed.title}</bdi>
-          </ShellPathLink>
+          {path ? (
+            <ShellPathLink
+              path={path}
+              href={`/${context.locale}${path}`}
+              className={`${shellNavigationLinkClass} font-semibold`}
+              aria-current={navigationPathMatches(context, path, 'exact') ? 'page' : undefined}
+            >
+              {heading}
+            </ShellPathLink>
+          ) : (
+            disclosure || <span className="px-2 font-semibold">{heading}</span>
+          )}
         </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-lg"
-          aria-label={feed.title}
-          title={m.feeds_sources()}
-          aria-expanded={expanded}
-          aria-controls={contentId}
-          onClick={() => toggle?.(group, !expanded)}
-        >
-          <ChevronDown aria-hidden className={expanded ? undefined : '-rotate-90 rtl:rotate-90'} />
-        </Button>
+        {path && disclosure}
       </div>
       <div id={contentId} hidden={!expanded}>
-        {expanded && (
+        {children(expanded)}
+      </div>
+    </section>
+  );
+}
+function FeedSection({
+  feed,
+  section,
+  context,
+}: {
+  feed: FeedDefinition;
+  section: SidebarSection;
+  context: NavigationVisit;
+}) {
+  return (
+    <SourceGroup section={section} title={feed.title} activity={feed} context={context}>
+      {(expanded) =>
+        expanded && (
           <Suspense
             fallback={
               <p role="status" className="px-3 text-xs text-muted-foreground">
@@ -108,11 +136,11 @@ function FeedSection({ feed, context }: { feed: FeedDefinition; context: Navigat
               </p>
             }
           >
-            <FeedShortcuts feed={feed} />
+            <FeedShortcuts feed={feed} limit={section.limit} />
           </Suspense>
-        )}
-      </div>
-    </section>
+        )
+      }
+    </SourceGroup>
   );
 }
 
@@ -132,14 +160,29 @@ function sidebarResourceKind(kind: ShellCommunity['kind']) {
   }
 }
 
+const siteZoneIcons = new Map([
+  ['/zones', LayoutGrid],
+  ['/realms/directory', UsersRound],
+  ['/books', BookOpen],
+]);
+
+function matchesSidebarResource(context: NavigationVisit, item: ShellCommunity) {
+  const exact = item.kind === 'link' || item.path === '/zones' || item.path === '/realms/directory';
+  return navigationPathMatches(context, item.path, exact ? 'exact' : 'prefix');
+}
+
 function SidebarResourceLink({ item, context }: { item: ShellCommunity; context: NavigationVisit }) {
   const subtitle = sidebarResourceKind(item.kind);
-  const portrait = (size: 'sm' | 'lg') => (
-    <Avatar size={size} aria-hidden>
-      {item.avatar && <AvatarImage src={item.avatar} alt="" />}
-      <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
-    </Avatar>
-  );
+  const Icon = item.kind === 'zone' && siteZoneIcons.get(item.path);
+  const portrait = (size: 'sm' | 'lg') =>
+    Icon ? (
+      <Icon aria-hidden className={size === 'sm' ? 'size-5 shrink-0' : 'size-8 shrink-0'} />
+    ) : (
+      <Avatar size={size} aria-hidden>
+        {item.avatar && <AvatarImage src={item.avatar} alt="" />}
+        <AvatarFallback>{Array.from(item.title.trim())[0]?.toUpperCase()}</AvatarFallback>
+      </Avatar>
+    );
   return (
     <ShellPathLink
       path={/[?#]/.test(item.path) ? undefined : item.path}
@@ -148,9 +191,7 @@ function SidebarResourceLink({ item, context }: { item: ShellCommunity; context:
       linkPreview={
         subtitle ? { title: item.title, lang: item.titleLanguage, subtitle, visual: portrait('lg') } : undefined
       }
-      aria-current={
-        navigationPathMatches(context, item.path, item.kind === 'link' ? 'exact' : 'prefix') ? 'page' : undefined
-      }
+      aria-current={matchesSidebarResource(context, item) ? 'page' : undefined}
       className={`${shellNavigationLinkClass} flex-1`}
     >
       {portrait('sm')}
@@ -166,95 +207,72 @@ function BrowseSection({
   items,
   context,
   personal,
+  activity,
 }: {
   section: SidebarSection;
   items: ShellCommunity[];
   context: NavigationVisit;
   personal: boolean;
+  activity?: FeedDefinition | undefined;
 }) {
-  const { settings } = useContext(SidebarContext);
-  const contentId = useId();
   const [more, setMore] = useState(false);
   const compact = section.limit > 0 && items.length > section.limit;
   const rows = compact && !more ? items.slice(0, section.limit) : items;
-  const { open, toggle } = useContext(DisclosureContext);
-  const kind = subscription(section.id);
+  const filter = personal ? subscription(section.id) : undefined;
   const inventory = section.id === 'owned' ? '/my/zones' : section.id === 'joined' ? '/realms' : undefined;
-  const filter = personal ? kind : undefined;
-  const allPath =
-    inventory ??
-    (filter ? '/library/following' : kind === 'zone' || kind === 'realm' ? publicDirectory(kind, settings) : undefined);
+  const allPath = personal ? (inventory ?? (filter ? '/library/following' : undefined)) : undefined;
   const active =
     allPath &&
     navigationPathMatches(context, allPath, 'exact') &&
     (!filter || new URLSearchParams(context.searchStr).get('kind') === filter);
-  const expanded = !toggle || (open[section.id] ?? !section.collapsed);
-  const label = kind ? allTitle(kind) : sectionTitle(section);
-  const DirectoryIcon = filter ? ListChecks : List;
   if (!allPath && !items.length) return null;
   return (
-    <section data-shell-navigation-group={section.id} className="min-w-0 border-t border-border/60 py-1">
-      <div className="flex min-w-0 items-center text-muted-foreground">
-        {allPath && (
-          <h2 className="min-w-0 flex-1">
-            <ShellPathLink
-              path={allPath}
-              search={filter ? { kind: filter } : undefined}
-              href={`/${context.locale}${allPath}${filter ? '?kind=' + filter : ''}`}
-              className={`${shellNavigationLinkClass} font-semibold`}
-              title={filter ? m.library_nav_following() : undefined}
-              aria-current={active ? 'page' : undefined}
-            >
-              <DirectoryIcon aria-hidden className="size-4 shrink-0" />
-              <span>{label}</span>
-            </ShellPathLink>
-          </h2>
-        )}
-        {items.length > 0 && toggle && (
-          <button
-            type="button"
-            className={`${shellNavigationLinkClass} font-semibold ${allPath ? 'min-w-10 justify-center' : 'w-full justify-between'}`}
-            aria-label={sectionTitle(section)}
-            aria-expanded={expanded}
-            aria-controls={contentId}
-            onClick={() => toggle(section.id, !expanded)}
-          >
-            {!allPath && <bdi className="min-w-0">{label}</bdi>}
-            <ChevronDown aria-hidden className={`size-4 shrink-0 ${expanded ? '' : '-rotate-90 rtl:rotate-90'}`} />
-          </button>
-        )}
-      </div>
-      <ul id={contentId} hidden={!expanded || !items.length} className="grid min-w-0 gap-0.5 ps-2">
-        {rows.map((item) => (
-          <li key={itemKey(item)} className="group/item flex min-w-0 items-center">
-            <SidebarResourceLink item={item} context={context} />
-            {!['recent', 'owned', 'joined', 'updates'].includes(section.id) && (
-              <span
-                className={
-                  settings.favorites.includes(itemKey(item))
-                    ? undefined
-                    : 'md:opacity-0 md:group-hover/item:opacity-100 md:focus-within:opacity-100'
-                }
+    <SourceGroup
+      section={section}
+      title={filter === 'zone' ? m.sidebar_followed_zones() : (activity?.title ?? sectionTitle(section))}
+      activity={activity}
+      context={context}
+    >
+      {() => (
+        <ul className="grid min-w-0 gap-0.5 ps-2">
+          {rows.map((item) => (
+            <li key={itemKey(item)} className="flex min-w-0 items-center">
+              <SidebarResourceLink item={item} context={context} />
+              {personal && !['recent', 'owned', 'joined', 'updates'].includes(section.id) && (
+                <StarAction item={itemKey(item)} name={item.title} />
+              )}
+            </li>
+          ))}
+          {compact && (
+            <li>
+              <button
+                type="button"
+                aria-expanded={more}
+                onClick={() => setMore(!more)}
+                className={`${shellNavigationLinkClass} w-full text-muted-foreground`}
               >
-                <StarAction item={itemKey(item)} />
-              </span>
-            )}
-          </li>
-        ))}
-        {compact && (
-          <li>
-            <button
-              type="button"
-              aria-expanded={more}
-              onClick={() => setMore(!more)}
-              className={`${shellNavigationLinkClass} w-full text-muted-foreground`}
-            >
-              {more ? m.disclosure_show_less() : m.disclosure_show_more()}
-            </button>
-          </li>
-        )}
-      </ul>
-    </section>
+                {more ? m.disclosure_show_less() : m.disclosure_show_more()}
+              </button>
+            </li>
+          )}
+          {allPath && (
+            <li>
+              <ShellPathLink
+                path={allPath}
+                search={filter ? { kind: filter } : undefined}
+                href={`/${context.locale}${allPath}${filter ? '?kind=' + filter : ''}`}
+                className={`${shellNavigationLinkClass} text-muted-foreground`}
+                title={filter ? m.library_nav_following() : undefined}
+                aria-current={active ? 'page' : undefined}
+              >
+                <ListChecks aria-hidden className="size-4 shrink-0" />
+                <span>{filter ? allTitle(filter) : sectionTitle(section)}</span>
+              </ShellPathLink>
+            </li>
+          )}
+        </ul>
+      )}
+    </SourceGroup>
   );
 }
 
@@ -280,45 +298,36 @@ export function SideNav({
   const context = { locale: getLocale(), pathname, searchStr };
   const { settings, save, pending, failed } = useContext(SidebarContext);
   const ready = showFollowing && !pending && !failed;
-  const feeds = ready ? feedsFor(settings).filter((feed) => feed.pinned) : [];
-  const mixes = ready ? settings.feedMixes?.filter((mix) => mix.pinned) : undefined;
+  const feeds: ReturnType<typeof sidebarFeeds> = ready ? sidebarFeeds(settings) : new Map();
+  const sections = ready ? arrangeSources(settings.sections, feeds) : settings.sections;
   return (
     <div aria-busy={loading || undefined} className="mt-2 grid min-w-0 gap-1">
-      {feeds.map((feed) => (
-        <FeedSection key={feed.id} feed={feed} context={context} />
-      ))}
-      {ready &&
-        settings.topicFeeds
-          ?.filter((feed) => feed.pinned)
-          .map((feed) => {
+      {sections
+        .filter((s) => s.visible && (ready || s.id === 'zones'))
+        .map((section) => {
+          const feed = feeds.get(section.id);
+          if (feed && !('sources' in feed)) {
             const path = feedPath(feed.id);
+            const link =
+              'stream' in feed
+                ? {
+                    ...homeFeedTabLink(context.locale, feed.id),
+                    path: navigationPathname(context) === '/' ? undefined : ('/' as const),
+                  }
+                : {
+                    path,
+                    href: '/' + context.locale + path,
+                    'aria-current': navigationPathMatches(context, path, 'exact') ? ('page' as const) : undefined,
+                  };
             return (
-              <ShellPathLink
-                key={feed.id}
-                path={path}
-                href={'/' + context.locale + path}
-                className={shellNavigationLinkClass}
-                aria-current={navigationPathMatches(context, path, 'exact') ? 'page' : undefined}
-              >
+              <ShellPathLink key={feed.id} {...link} className={shellNavigationLinkClass}>
                 <Rss aria-hidden className="size-4 shrink-0" />
                 <bdi className="min-w-0 wrap-anywhere">{feed.title}</bdi>
               </ShellPathLink>
             );
-          })}
-      {mixes?.map((mix) => (
-        <ShellPathLink
-          key={mix.id}
-          {...homeFeedTabLink(context.locale, mix.id)}
-          path={navigationPathname(context) === '/' ? undefined : '/'}
-          className={shellNavigationLinkClass}
-        >
-          <Rss aria-hidden className="size-4 shrink-0" />
-          <bdi className="min-w-0 wrap-anywhere">{mix.title}</bdi>
-        </ShellPathLink>
-      ))}
-      {settings.sections
-        .filter((s) => s.visible)
-        .map((section) => {
+          }
+          if (section.id.startsWith('feed:'))
+            return feed && <FeedSection key={section.id} feed={feed} section={section} context={context} />;
           const rows = dynamic[section.id] ?? sectionItems(section, settings, items, recent);
           if (!subscription(section.id) && !rows.length && !['owned', 'joined'].includes(section.id)) return null;
           const selected =
@@ -331,7 +340,8 @@ export function SideNav({
               section={section}
               context={context}
               items={selected}
-              personal={showFollowing}
+              personal={ready}
+              activity={feed}
             />
           );
         })}
@@ -389,9 +399,8 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   );
   const data =
     visible && read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
-  const defaults =
-    origin.session.state === 'signed-out' ||
-    (data && types.includes('zone') && !data.unavailable?.includes('zone') && !data.items.length && !data.more);
+  // Guest recommendations never enter a signed-in reader's private source list.
+  const defaults = origin.session.state === 'signed-out';
   const guest = useQuery(
     {
       queryKey: shellGuestZonesQueryKey(locale),
@@ -513,7 +522,20 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     </>
   );
   return (
-    <SidebarContext value={preparing ? { ...controller, pending: true } : controller}>
+    <SidebarContext
+      value={{
+        ...controller,
+        pending: preparing || controller.pending,
+        customize: controller.save && (
+          <SidebarCustomizer
+            key={origin.lifetime(0)}
+            items={items}
+            pathname={navigationPathname({ locale, pathname })}
+            inline
+          />
+        ),
+      }}
+    >
       <SharedDisclosure
         scope={
           origin.lifetime(0) +
@@ -534,9 +556,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
 /** Keep only session-local references. A withdrawn shortcut immediately loses its label and destination. */
 function useRecentItems(reader: string, pathname: string, items: ShellCommunity[]) {
   const [history, setHistory] = useState({ reader, keys: [] as string[] });
-  const current = items.find((item) =>
-    navigationPathMatches({ locale: getLocale(), pathname }, item.path, item.kind === 'link' ? 'exact' : 'prefix'),
-  );
+  const current = items.find((item) => matchesSidebarResource({ locale: getLocale(), pathname }, item));
   const key = current && itemKey(current);
   useEffect(() => {
     setHistory((previous) => {

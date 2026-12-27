@@ -135,7 +135,7 @@ function RatingsScreen() {
             candidate.dataset.ownVoteTarget === next.pair.targetId &&
             candidate.dataset.ownVoteQuestion === next.pair.questionId,
         );
-        row?.querySelector<HTMLButtonElement>('button')?.focus();
+        row?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus();
       } else heading.current?.focus();
     },
   });
@@ -362,7 +362,9 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
     expect(view.host.querySelector('[data-own-vote-return-status]')).not.toBeNull();
     expect(view.host.textContent).toContain(m.library_my_ratings_return_found());
     expect(view.window.document.activeElement).toBe(
-      view.host.querySelector(`[data-own-vote-target="${target}"][data-own-vote-question="${question}"] button`),
+      view.host.querySelector(
+        `[data-own-vote-target="${target}"][data-own-vote-question="${question}"] button[aria-pressed]`,
+      ),
     );
     expect(view.calls).toHaveLength(1);
     await click(view, button(view, m.library_my_ratings_inspect()));
@@ -561,12 +563,8 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
   const page: OwnVotesPage = { viewer: { accountId: viewer }, votes: [row(true)], next: 'opaque-next' };
   const view = await setup(page, async () => ({ kind: 'acknowledged', readback: { kind: 'cleared' } }));
   try {
-    await click(
-      view,
-      [...view.host.querySelectorAll('button')].find(
-        (button) => button.textContent === m.library_my_ratings_inspect(),
-      )!,
-    );
+    expect(view.host.textContent).toContain(m.library_my_ratings_clear_only());
+    await click(view, button(view, m.library_my_ratings_view()));
     await click(
       view,
       [...view.host.querySelectorAll('button')].find((button) => button.textContent === m.library_my_ratings_clear())!,
@@ -582,6 +580,42 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
     expect(view.host.querySelector('a[href*="cursor"]')?.getAttribute('href')).toContain(
       encodeURIComponent('opaque-next'),
     );
+  } finally {
+    await view.close();
+  }
+});
+
+test('a stale clear reloads only the selected vote and needs fresh confirmation before removal', async () => {
+  const newer = { ...row().own, revision: 8, audience: 'public' as const };
+  const view = await setup(
+    pageOf(row(true)),
+    async ({ data }) =>
+      data.method === 'DELETE' && data.query.expectedRevision === newer.revision
+        ? { kind: 'acknowledged', readback: { kind: 'cleared' } }
+        : { kind: 'conflict' },
+    { review: async () => ({ kind: 'current', ...newer }) },
+  );
+  const confirm = async () => {
+    await click(view, button(view, m.library_my_ratings_clear()));
+    const action = [...view.window.document.body.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent === m.library_my_ratings_confirm_clear(),
+    )!;
+    await click(view, action);
+  };
+  try {
+    await click(view, button(view, m.library_my_ratings_view()));
+    await confirm();
+    expect(view.host.textContent).toContain(m.rating_conflict_notice());
+    expect(view.host.textContent).not.toContain(m.subject_rating_control_retry_clear());
+    expect(view.reviewCalls).toHaveLength(0);
+    await click(view, button(view, m.library_my_ratings_review_original()));
+    expect(view.reviewCalls).toEqual([view.calls[0]!]);
+    expect(view.calls).toHaveLength(1);
+    expect(view.host.textContent).toContain(m.library_visibility_public());
+    await confirm();
+    expect(view.calls.map((call) => call.method === 'DELETE' && call.query.expectedRevision)).toEqual([1, 8]);
+    expect(view.calls[1]!.key).not.toBe(view.calls[0]!.key);
+    expect(view.host.textContent).toContain(m.library_my_ratings_cleared());
   } finally {
     await view.close();
   }
@@ -630,14 +664,21 @@ test('read-only zero and nonzero answers keep their original meaning and Subject
       throw new Error('No command admitted');
     });
     try {
-      await click(view, button(view, m.library_my_ratings_inspect()));
+      await click(view, button(view, m.library_my_ratings_view()));
       expect(view.host.textContent).toContain(m.library_my_ratings_read_only());
       expect(view.host.textContent).toContain(`${units} / 20`);
       expect(view.host.textContent).toContain(original.question.label);
-      expect(view.host.textContent).toContain(`${target} · ${question}`);
+      const selected = view.host.querySelector('[data-selected]')!;
+      expect(selected.getAttribute('data-own-vote-target')).toBe(target);
+      expect(selected.getAttribute('data-own-vote-question')).toBe(question);
       expect(view.host.querySelector('time')?.getAttribute('datetime')).toBe(original.own.at);
       expect(view.host.querySelector('a')?.getAttribute('href')).toContain(terminal);
-      expect(view.host.querySelector('section button')).toBeNull();
+      for (const label of [
+        m.library_my_ratings_edit(),
+        m.library_my_ratings_clear(),
+        m.library_my_ratings_review_original(),
+      ])
+        expect(button(view, label)).toBeUndefined();
       expect(view.calls).toHaveLength(0);
     } finally {
       await view.close();
@@ -673,10 +714,10 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
       await click(view, button(view, m.library_my_ratings_edit()));
       await changeDraft(view, view.host.querySelector('input')!, '8');
       if (delayed !== 'draft') await click(view, button(view, m.library_my_ratings_save()));
-      if (delayed === 'review') await click(view, button(view, m.library_my_ratings_review_original()));
+      if (delayed === 'review') await click(view, button(view, m.subject_rating_control_read_current()));
       await view.replace(pageOf(readOnly()));
       expect(view.host.querySelector('input')).toBeNull();
-      await click(view, button(view, m.library_my_ratings_inspect()));
+      await click(view, button(view, m.library_my_ratings_view()));
       expect(view.host.textContent).toContain(m.library_my_ratings_read_only());
       await act(async () => resolve());
       expect(view.host.textContent).not.toContain('8 / 20');
@@ -702,15 +743,15 @@ test('a matching newer exact read leaves an uncertain original intent available 
     await click(view, button(view, m.library_my_ratings_edit()));
     await changeDraft(view, view.host.querySelector('input')!, '2');
     await click(view, button(view, m.library_my_ratings_save()));
-    await click(view, button(view, m.library_my_ratings_review_original()));
+    await click(view, button(view, m.subject_rating_control_read_current()));
     expect(inspectAt(view, 1).disabled).toBe(true);
     await click(view, inspectAt(view, 1));
     expect(view.host.querySelector('[data-selected]')?.getAttribute('data-own-vote-target')).toBe(target);
     expect(view.calls).toHaveLength(1);
-    expect(view.host.textContent).toContain(m.library_my_ratings_uncertain_text());
+    expect(view.host.textContent).toContain(m.subject_rating_control_uncertain());
     expect(view.host.textContent).not.toContain(m.library_my_ratings_saved());
-    expect(button(view, m.library_my_ratings_retry_original()).closest('[data-slot="own-vote-editor"]')).not.toBeNull();
-    await click(view, button(view, m.library_my_ratings_retry_original()));
+    expect(button(view, m.subject_rating_control_retry_save()).closest('[data-slot="own-vote-editor"]')).not.toBeNull();
+    await click(view, button(view, m.subject_rating_control_retry_save()));
     expect(view.calls).toHaveLength(2);
     expect(view.calls[1]).toBe(view.calls[0]);
     expect(view.reviewCalls[0]).toBe(view.calls[0]);

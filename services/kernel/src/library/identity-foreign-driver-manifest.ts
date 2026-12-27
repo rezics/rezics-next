@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityReceivingDisposition } from '../semantic/identity-receiving-effects-types.ts';
 
 const drivers = ['member', 'entry', 'label', 'session', 'copy', 'output'] as const;

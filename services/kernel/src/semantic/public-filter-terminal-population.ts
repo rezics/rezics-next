@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import { ProblemError } from '../http/problem-error.ts';
+import { positionedOriginalCopy } from './public-filter-original-copy.ts';
+import { publicStoreLineageSql } from './book-detail-proof.ts';
 import { routeOf } from '../route/route.ts';
 import { readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
@@ -78,12 +80,18 @@ const bookWithdrawal = (keyword: boolean) => `, dirty AS MATERIALIZED (
       'kind','subject','route',s.route,'subject',s.subject_id))
 )`;
 
+const replacedOriginal = `AND NOT EXISTS (
+        ${positionedOriginalCopy}
+          AND withdrawal.proof IS NULL AND k.id=ANY(i.raw_ids)
+      )`;
+
 /** The publication proves all homes. Each terminal request still observes the enrolled native reduction
  * ranges and its actual original and canonical keys, even when the engine returned no keys. */
-const populationSql = (books: boolean, keyword = false) => `/* semantic.terminal-population */
+const populationSql = (books: boolean, keyword = false, intrinsic = false) => `/* semantic.terminal-population */
 WITH input AS (SELECT $1::text AS target,$2::text AS incarnation,$3::text AS digest,$4::text AS route_digest,
   $5::text[] AS required,$6::text[] AS catalogue_text,$7::uuid[] AS ids,$8::bigint AS since
-  ${keyword ? ',$9::integer AS opening_home' : ''}),
+  ${keyword ? ',$9::integer AS opening_home' : ''}
+  ${intrinsic ? ',$9::pg_snapshot AS opened,$10::uuid[] AS raw_ids' : ''}),
 publication AS MATERIALIZED (
   SELECT j.job,d.read_definition,d.source_id,d.configuration,d.release_digest
   FROM input i JOIN search.generation_publication j ON j.partition_no=0 AND j.physical_target=i.target
@@ -116,6 +124,13 @@ SELECT p.job,p.bootstrap,p.registration,p.generation::text,p.covered_generation:
   p.configuration,p.owner_epoch,p.release_head,identity.structural AS identity_history
   ${books ? ', withdrawal.proof::text' : ''}
   ${
+    intrinsic
+      ? `, CASE WHEN i.since IS NOT NULL THEN i.opened::text
+      WHEN octet_length(pg_current_snapshot()::text)<=8192 THEN pg_current_snapshot()::text END AS opened,
+    (${publicStoreLineageSql}) AS store`
+      : ''
+  }
+  ${
     keyword
       ? `, (withdrawal.proof->>0)::integer AS withdrawal_home,
     (NOT withdrawal.settled OR EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending
@@ -133,12 +148,12 @@ WHERE (SELECT count(*) FROM population)=1
   ${books ? '' : 'AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))'}
   AND NOT EXISTS (SELECT 1 FROM search.public_filter_first_change_v1(p.registration,coalesce(i.since,p.generation)))
   AND NOT EXISTS (SELECT 1 FROM keys k LEFT JOIN original b ON b.source_home=k.home
-    LEFT JOIN LATERAL (SELECT owner_epoch,population_fenced FROM semantic.public_filter_privacy_head
+    LEFT JOIN LATERAL (SELECT owner_epoch,position,population_fenced FROM semantic.public_filter_privacy_head
       WHERE partition_no=k.home LIMIT 1) h ON true
-    LEFT JOIN LATERAL (SELECT owner_epoch,position FROM semantic.public_filter_privacy_subject
+    LEFT JOIN LATERAL (SELECT owner_epoch,route,position FROM semantic.public_filter_privacy_subject
       WHERE (partition_no,subject_id)=(k.home,k.id) LIMIT 1) s ON true
     WHERE b.source_epoch IS NULL OR b.source_position IS NULL OR h.owner_epoch IS DISTINCT FROM b.source_epoch OR h.population_fenced IS DISTINCT FROM false
-      OR s.owner_epoch IS DISTINCT FROM b.source_epoch OR s.position IS NULL OR s.position>b.source_position)`;
+      OR s.owner_epoch IS DISTINCT FROM b.source_epoch OR s.position IS NULL OR (s.position>b.source_position ${intrinsic ? replacedOriginal : ''}))`;
 
 type Population = Readonly<{
   target: string;
@@ -154,6 +169,7 @@ type Population = Readonly<{
 
 const terminal = populationSql(false);
 const books = populationSql(true);
+const intrinsicPopulation = populationSql(true, false, true);
 const keywordPopulation = populationSql(true, true);
 
 // No indexed tag can exclude a candidate. Recheck the target and all raw originals,
@@ -226,7 +242,14 @@ async function beginPopulation(
     publicFilterCoverageKeys(scope.dependencies),
     PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
   ];
-  async function read(ids: readonly string[], since: string | null, openingHome: number | null = null) {
+  const intrinsic = scope.intrinsicText && !scope.keyword && !originals && scope.purpose === 'search';
+  async function read(
+    ids: readonly string[],
+    since: string | null,
+    openingHome: number | null = null,
+    opened: string | null = null,
+    raw: readonly string[] = [],
+  ) {
     if (Date.now() >= scope.deadline) return;
     const keyword = scope.keyword;
     if (keyword && currentReadSnapshot(pool)) return;
@@ -236,18 +259,22 @@ async function beginPopulation(
         generation: string;
         proof?: string | null;
         withdrawal_home?: number | null;
+        opened?: string | null;
+        store?: string | null;
         pending?: boolean;
         repaired?: boolean;
       }>({
         name: keyword
           ? 'semantic_terminal_keyword_population_v3'
-          : allowBookWithdrawal
-            ? 'semantic_terminal_book_population_v3'
-            : scope.purpose === 'suggest'
-              ? 'semantic_terminal_suggestion_population_v2'
-              : 'semantic_terminal_population_v2',
-        text: keyword ? keywordPopulation : allowBookWithdrawal ? books : terminal,
-        values: [...parameters, keys, since, ...(keyword ? [openingHome] : [])],
+          : intrinsic
+            ? 'semantic_terminal_intrinsic_population_v1'
+            : allowBookWithdrawal
+              ? 'semantic_terminal_book_population_v3'
+              : scope.purpose === 'suggest'
+                ? 'semantic_terminal_suggestion_population_v2'
+                : 'semantic_terminal_population_v2',
+        text: keyword ? keywordPopulation : intrinsic ? intrinsicPopulation : allowBookWithdrawal ? books : terminal,
+        values: [...parameters, keys, since, ...(keyword ? [openingHome] : intrinsic ? [opened, raw] : [])],
       });
     if (keyword)
       return withReadTransaction(
@@ -268,8 +295,17 @@ async function beginPopulation(
   }
   const original = await read(originals ?? [], null);
   if (!original) return;
-  return async (ids: readonly string[]) =>
+  return async (ids: readonly string[], raw?: readonly string[]) =>
     ids.length <= 200 &&
     (!originals || isDeepStrictEqual(ids, originals)) &&
-    isDeepStrictEqual(original, await read([...new Set(ids)], original.generation, original.withdrawal_home));
+    isDeepStrictEqual(
+      original,
+      await read(
+        [...new Set(ids)],
+        original.generation,
+        original.withdrawal_home,
+        original.opened,
+        original.store && original.opened ? raw : [],
+      ),
+    );
 }

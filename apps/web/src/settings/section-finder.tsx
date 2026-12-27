@@ -20,8 +20,20 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         m.feed_browsing_continuous(),
         m.feed_browsing_pages(),
         m.editor_preferences_heading(),
-        ...(scope.shelf ? [m.settings_shelf_heading()] : []),
       ];
+    case 'shelf':
+      return scope.shelf
+        ? [
+            m.settings_shelf_book_action(),
+            m.settings_shelf_book_contents(),
+            m.settings_shelf_book_details(),
+            m.settings_shelf_book_read(),
+            m.settings_shelf_layout(),
+            m.settings_shelf_size(),
+            m.settings_shelf_columns(),
+            m.settings_shelf_types_heading(),
+          ]
+        : [];
     case 'search':
       return [m.search_text_operators()];
     case 'notifications':
@@ -79,6 +91,8 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
             m.proposal_recovery_title(),
           ]
         : [];
+    case 'publishing':
+      return [m.publishing_give(), m.publishing_use(), m.publishing_bot()];
     case 'verification':
       return [];
   }

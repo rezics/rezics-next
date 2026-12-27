@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { knowledgePublicDocumentFixture } from '../../../kernel/fake/knowledge-public-document';
@@ -123,8 +124,7 @@ export const FollowGuestPassage: Story = {
     const main = within(await canvas.findByRole('main'));
     await userEvent.click(await main.findByText(m.knowledge_block_citation_heading()));
     const select = await main.findByRole('combobox', { name: m.knowledge_block_citation_choose() });
-    const option = within(select).getByRole('option', { name: new RegExp(knowledgePublicationText) });
-    await userEvent.selectOptions(select, option);
+    await chooseSelectOptionByName(select, '1. ' + knowledgePublicationText);
     const link = main.getByRole<HTMLAnchorElement>('link', { name: m.knowledge_block_citation_link() });
     const url = new URL(link.href);
     const id = url.searchParams.get('blockId');

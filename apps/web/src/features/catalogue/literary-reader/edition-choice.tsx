@@ -1,20 +1,33 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
+import type { SubjectPageData } from '../../pages/page-model';
+import { chapterMembership } from '../../../books/reader/catalogue-chapters';
+import { EditionChapters, type EditionVisit } from './edition-chapters';
+import { EditionRatings } from './edition-ratings';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { browserSessionOwner } from '../../../session/browser-state';
+import { useQueries } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { MetaLine } from '@rezics/ui/meta-line';
-import type { SelectedContext } from '@rezics/composition';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Reader } from '../../../subject/reader';
 import { ExactEditionLink } from '../../pages/cover-list';
 import { workQuantity } from '../../pages/work-quantity';
 import { ReadingDate } from '../../pages/reading-date';
+import { RecordedBookLength } from '../../pages/recorded-book-length';
 import { CandidateValue } from '../../pages/scalar-value';
 import { fieldLabel, pageText } from '../../pages/shared';
+import { subjectViewHref } from '../../../subject/subject-href';
+import { subjectTabs } from '../../pages/views';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { subjectBody } from '../../pages/subject-read';
+import { subjectPageRealm } from '../../pages/subject-page-summary';
 import {
   EditionTranslatorCredit,
   editionTranslatorProperty,
@@ -57,33 +70,17 @@ function editionTitle(row: LiteraryRow, locale: string) {
   return row.label.text || m.subject_value_unlabelled({}, { locale: locale as never });
 }
 
-function EditionColumn({
-  row,
-  scope,
-  instance,
-  href,
-  ordinal,
-}: {
-  row: LiteraryRow;
-  scope: EditionScope;
-  instance: string;
-  href: string;
-  ordinal: number | undefined;
-}) {
+function editionColumn(
+  row: LiteraryRow,
+  scope: EditionScope,
+  page: SubjectPageData | undefined,
+  loading: boolean,
+  retry: () => void,
+  href: string,
+  ordinal: number | undefined,
+) {
   const { work, context, realm, viewer, locale, reader, digest } = scope;
   const o = { locale: locale as never };
-  const request = subjectPageQuery(row.id, locale, 'overview', realm, viewer);
-  // The user-selected reads use their own short-lived cache entries and never refresh the current page.
-  const read = useQuery({
-    ...request,
-    queryKey: ['literary-edition-comparison', instance, ...request.queryKey],
-    gcTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    throwOnError: false,
-  });
-  const page = read.data?.kind === 'page' ? read.data.page : undefined;
   const catalogue = page?.catalogue;
   const admitsRelation = (property: string) =>
     catalogue?.directions?.some(
@@ -95,10 +92,9 @@ function EditionColumn({
     ) ?? false;
   const body = page && subjectBody(page);
   const current =
-    !read.isError &&
-    !read.isFetching &&
     body?.subject.id === row.id &&
     body.subject.type === row.type &&
+    body.subject.context === (context?.id ?? PAGE_GLOBAL_CONTEXT) &&
     (page?.context?.id ?? null) === (context?.id ?? null) &&
     page?.requestedReader === viewer &&
     catalogue?.state === 'released' &&
@@ -124,109 +120,228 @@ function EditionColumn({
     [editionTranslatorProperty]: m.literary_edition_compare_translator({}, o),
   };
 
+  const heading = (
+    <div className="min-w-0">
+      <h3 lang={row.label.lang} className="break-words font-medium">
+        {current ? (
+          <ExactEditionLink href={href} className={literaryStyle.link}>
+            {editionTitle(row, locale)}
+          </ExactEditionLink>
+        ) : (
+          editionTitle(row, locale)
+        )}
+      </h3>
+      {ordinal && <p className="text-xs text-muted-foreground">#{ordinal}</p>}
+      {current && <RecordedBookLength subject={body.subject} reader={reader} locale={locale} />}
+    </div>
+  );
+  const status = loading ? (
+    <p role="status" className={literaryStyle.muted}>
+      {m.subject_relation_loading({}, o)}
+    </p>
+  ) : current ? null : (
+    <div className="space-y-2">
+      <p role="status" className={literaryStyle.muted}>
+        {m.literary_edition_compare_unavailable({}, o)}
+      </p>
+      <Button className="ui-control-sm" variant="outline" size="sm" type="button" onClick={retry}>
+        {m.subject_section_retry({}, o)}
+      </Button>
+    </div>
+  );
+  const book =
+    current && admitsRelation(chapterMembership)
+      ? {
+          id: row.id,
+          label: row.label.text,
+          context: body.subject.context,
+          realm,
+          locale,
+          spoiler: reader.spoilerLevel,
+        }
+      : undefined;
+  const details = current ? (
+    <dl className="row-start-2 -row-end-1 grid min-w-0 grid-rows-subgrid">
+      {fields.map((property, index) => {
+        const definitions = catalogue.definitions;
+        const descriptor = definitions?.properties[property];
+        const label = fieldLabel(pageText(descriptor?.labels, locale), locale);
+        const admitted =
+          property === editionTranslatorProperty
+            ? translator?.state === 'admitted'
+            : descriptor &&
+              definitions?.types[body.subject.type]?.properties.includes(property) &&
+              (!descriptor.relation || admitsRelation(property));
+        if (!label.text && !fallbackLabels[property]) return null;
+        const statements = admitted
+          ? literarySelected(body.subject, property, reader).filter(
+              (statement) =>
+                statement.property.id === property &&
+                (statement.property.data_type !== 'wikibase-item' ||
+                  statement.value.type !== 'value' ||
+                  (typeof statement.value.content === 'string' &&
+                    Object.hasOwn(body.related, statement.value.content))),
+            )
+          : [];
+        return (
+          <div key={property} data-property={property} style={{ gridRow: index + 1 }} className="min-w-0 border-t pt-2">
+            <dt className="text-xs text-muted-foreground" lang={label.lang}>
+              {label.text || fallbackLabels[property]}
+            </dt>
+            <dd className="min-w-0 space-y-1 text-sm font-medium">
+              {statements.length
+                ? statements.map((statement) => (
+                    <div key={statement.id}>
+                      {property === editionTranslatorProperty && translator ? (
+                        <EditionTranslatorCredit
+                          edition={body.subject}
+                          statement={statement}
+                          related={body.related}
+                          scope={translator}
+                          locale={locale}
+                          link={ExactEditionLink}
+                        />
+                      ) : property === 'schema:datePublished' &&
+                        statement.property.data_type === 'time' &&
+                        statement.value.type === 'value' ? (
+                        <ReadingDate value={statement.value.content} locale={locale} />
+                      ) : (
+                        (workQuantity(statement, locale) ?? (
+                          <CandidateValue
+                            snak={statement}
+                            locale={locale}
+                            related={body.related}
+                            link={ExactEditionLink}
+                          />
+                        ))
+                      )}
+                    </div>
+                  ))
+                : m.subject_value_unknown({}, o)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  ) : null;
+  const rateable =
+    current &&
+    !!page &&
+    !page.account &&
+    !body.account &&
+    row.type === 'bf:Instance' &&
+    catalogue.type === row.type &&
+    body.summary?.id === row.id &&
+    body.summary.type === row.type &&
+    subjectPageRealm(page) === realm &&
+    (page.context?.population.kind !== 'realm' || page.context.population.id === realm);
+  const reviewsHref =
+    rateable && subjectTabs(page).some((tab) => tab.view === 'reviews')
+      ? subjectViewHref({ id: row.id, label: row.label.text }, locale, 'reviews')
+      : undefined;
+  return { id: row.id, heading, status, book, details, rateable, reviewsHref };
+}
+
+function EditionComparison({
+  rows,
+  notes,
+  scope,
+  instance,
+  owner,
+  visit,
+  ordinal,
+  href,
+}: {
+  rows: LiteraryRow[];
+  notes: EditionChoiceProps['notes'];
+  scope: EditionScope;
+  instance: string;
+  owner: string;
+  visit: EditionVisit | undefined;
+  ordinal: (row: LiteraryRow) => number | undefined;
+  href: (row: LiteraryRow) => string;
+}) {
+  const { locale, viewer, realm } = scope;
+  const o = { locale: locale as never };
+  const [view, setView] = useState(visit ? 'chapters' : 'details');
+  const visited = useVisitedTabs(view);
+  // Both views require the same fresh work membership for each edition.
+  const reads = useQueries({
+    queries: rows.map((row) => {
+      const request = subjectPageQuery(row.id, locale, 'overview', realm, viewer);
+      return {
+        ...request,
+        queryKey: ['literary-edition-comparison', instance, ...request.queryKey],
+        gcTime: 0,
+        refetchOnMount: 'always' as const,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        throwOnError: false,
+      };
+    }),
+  });
+  const columns = rows.map((row, i) => {
+    const read = reads[i]!;
+    const page = !read.isFetching && !read.isError && read.data?.kind === 'page' ? read.data.page : undefined;
+    return editionColumn(row, scope, page, read.isFetching, () => void read.refetch(), href(row), ordinal(row));
+  });
   return (
-    <article className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
-      <div className="min-w-0">
-        <h4 lang={row.label.lang} className="break-words font-medium">
-          {current ? (
-            <ExactEditionLink href={href} className={literaryStyle.link}>
-              {editionTitle(row, locale)}
-            </ExactEditionLink>
-          ) : (
-            editionTitle(row, locale)
-          )}
-        </h4>
-        {ordinal && <p className="text-xs text-muted-foreground">#{ordinal}</p>}
-      </div>
-      {read.isFetching ? (
-        <p role="status" className={literaryStyle.muted}>
-          {m.subject_relation_loading({}, o)}
-        </p>
-      ) : current ? (
-        <dl className="row-start-2 -row-end-1 grid min-w-0 grid-rows-subgrid">
-          {fields.map((property, index) => {
-            const definitions = catalogue.definitions;
-            const descriptor = definitions?.properties[property];
-            const label = fieldLabel(pageText(descriptor?.labels, locale), locale);
-            const admitted =
-              property === editionTranslatorProperty
-                ? translator?.state === 'admitted'
-                : descriptor &&
-                  definitions?.types[body.subject.type]?.properties.includes(property) &&
-                  (!descriptor.relation || admitsRelation(property));
-            if (!label.text && !fallbackLabels[property]) return null;
-            const statements = admitted
-              ? literarySelected(body.subject, property, reader).filter(
-                  (statement) =>
-                    statement.property.id === property &&
-                    (statement.property.data_type !== 'wikibase-item' ||
-                      statement.value.type !== 'value' ||
-                      (typeof statement.value.content === 'string' &&
-                        Object.hasOwn(body.related, statement.value.content))),
-                )
-              : [];
-            return (
-              <div
-                key={property}
-                data-property={property}
-                style={{ gridRow: index + 1 }}
-                className="min-w-0 border-t pt-2"
-              >
-                <dt className="text-xs text-muted-foreground" lang={label.lang}>
-                  {label.text || fallbackLabels[property]}
-                </dt>
-                <dd className="min-w-0 space-y-1 text-sm font-medium">
-                  {statements.length
-                    ? statements.map((statement) => (
-                        <div key={statement.id}>
-                          {property === editionTranslatorProperty && translator ? (
-                            <EditionTranslatorCredit
-                              edition={body.subject}
-                              statement={statement}
-                              related={body.related}
-                              scope={translator}
-                              locale={locale}
-                              link={ExactEditionLink}
-                            />
-                          ) : property === 'schema:datePublished' &&
-                            statement.property.data_type === 'time' &&
-                            statement.value.type === 'value' ? (
-                            <ReadingDate value={statement.value.content} locale={locale} />
-                          ) : (
-                            workQuantity(statement, locale) ?? (
-                              <CandidateValue
-                                snak={statement}
-                                locale={locale}
-                                related={body.related}
-                                link={ExactEditionLink}
-                              />
-                            )
-                          )}
-                        </div>
-                      ))
-                    : m.subject_value_unknown({}, o)}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      ) : (
-        <div className="space-y-2">
-          <p role="status" className={literaryStyle.muted}>
-            {m.literary_edition_compare_unavailable({}, o)}
-          </p>
-          <Button
-            className="ui-control-sm"
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => void read.refetch()}
-          >
-            {m.subject_section_retry({}, o)}
-          </Button>
+    <Tabs
+      value={view}
+      onValueChange={(value) => {
+        if (value === 'details' || value === 'chapters') setView(value);
+      }}
+      className="min-w-0 gap-3"
+    >
+      <TabsList aria-label={m.literary_reader_editions({}, o)}>
+        <TabsTrigger value="details">{m.subject_details({}, o)}</TabsTrigger>
+        <TabsTrigger value="chapters">{m.book_contents_chapters({}, o)}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="details" className="min-w-0">
+        {view === 'details' && columns.length === 2 && columns.every((column) => column.rateable) && (
+          <EditionRatings
+            key={JSON.stringify([owner, columns.map(({ id }) => id)])}
+            pageReader={viewer}
+            realm={realm}
+            locale={locale}
+            editions={rows.map((row, index) => {
+              const other = notes(rows[1 - index]!);
+              const differences = notes(row).filter((note) => !other.includes(note));
+              const order = ordinal(row);
+              const title = editionTitle(row, locale) + (order ? ' #' + order : '');
+              return {
+                id: row.id,
+                title,
+                label: differences.join(' · ') || title,
+                reviewsHref: columns[index]!.reviewsHref,
+              };
+            })}
+          />
+        )}
+        <div
+          tabIndex={rows.length === 3 ? 0 : -1}
+          className="grid min-w-0 snap-x auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4"
+          style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
+        >
+          {columns.map(({ id, heading, status, details }) => (
+            <article key={id} className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
+              {heading}
+              {status ?? details}
+            </article>
+          ))}
         </div>
-      )}
-    </article>
+      </TabsContent>
+      <TabsContent value="chapters" keepMounted={visited.includes('chapters')} className="min-w-0">
+        <EditionChapters
+          columns={columns}
+          owner={owner}
+          visit={visit}
+          viewer={viewer}
+          instance={instance}
+          locale={locale}
+        />
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -237,6 +352,9 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
   const id = useId();
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [compared, setCompared] = useState<readonly string[]>([]);
+  const router = useRouter({ warn: false });
+  const [visit, setVisit] = useState<EditionVisit>();
+  const disclosure = useRef<HTMLDetailsElement>(null);
   const picker = useRef<HTMLFieldSetElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const focus = useRef<'picker' | 'results' | null>(null);
@@ -250,6 +368,33 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
     if (row.id !== work && !unique.has(row.id)) unique.set(row.id, row);
   }
   const candidates = [...unique.values()];
+  const owner = JSON.stringify([
+    'edition-chapters',
+    work,
+    node,
+    context?.id,
+    realm,
+    locale,
+    scope.viewer,
+    scope.digest,
+    scope.reader.spoilerLevel,
+    scope.reader.suitability,
+    browserSessionOwner.getSnapshot().revision,
+    candidates.map((row) => [row.id, row.statement.id]),
+  ]);
+  useEffect(() => {
+    const element = disclosure.current;
+    if (!element || !router) return;
+    restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
+      // The in-memory opener belongs to this history entry and exactly these memberships.
+      const previous = JSON.parse(key) as EditionVisit;
+      element.open = true;
+      setSelected(previous.editions);
+      setCompared(previous.editions);
+      setVisit(previous);
+      return undefined;
+    });
+  }, [router, owner]);
   if (candidates.length < 2) return null;
 
   const titles = new Map<string, number>();
@@ -264,10 +409,14 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
   const comparing = comparedRows.length >= 2;
   return (
     <details
+      ref={disclosure}
       data-slot="literary-edition-comparison"
       className="group/compare min-w-0 space-y-3 border-y border-border pb-2"
       onToggle={(event) => {
-        if (!event.currentTarget.open) setCompared([]);
+        if (!event.currentTarget.open) {
+          setVisit(undefined);
+          setCompared([]);
+        }
       }}
     >
       <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-semibold wrap-anywhere">
@@ -330,6 +479,7 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
           disabled={chosen.length < 2}
           onClick={() => {
             focus.current = comparing ? 'picker' : 'results';
+            setVisit(undefined);
             setCompared(comparing ? [] : chosen.map(({ id }) => id));
           }}
         >
@@ -356,29 +506,30 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
         <div
           id={id}
           ref={results}
-          tabIndex={comparedRows.length === 3 ? 0 : -1}
+          tabIndex={-1}
           aria-label={m.literary_reader_editions({}, o)}
-          className="grid min-w-0 snap-x scroll-mt-48 auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4 focus-visible:outline-2 focus-visible:outline-ring"
-          style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
+          className="min-w-0 scroll-mt-48 focus-visible:outline-2 focus-visible:outline-ring"
           role="region"
         >
-          {comparedRows.map((row) => (
-            <EditionColumn
-              key={row.id}
-              row={row}
-              scope={scope}
-              instance={id}
-              ordinal={ordinal(row)}
-              href={literaryDestination(
+          <EditionComparison
+            rows={comparedRows}
+            notes={notes}
+            scope={scope}
+            instance={id}
+            owner={owner}
+            visit={visit}
+            ordinal={ordinal}
+            href={(row) =>
+              literaryDestination(
                 row.id,
                 row.label.text,
                 locale,
                 returnToFor(`${node}:${row.statement.id}`),
                 realm,
                 context,
-              )}
-            />
-          ))}
+              )
+            }
+          />
         </div>
       )}
     </details>

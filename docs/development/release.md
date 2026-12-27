@@ -1,6 +1,6 @@
 # Release qualification
 
-Qualify a fixed candidate while [development continues on `dev`](delivery.md#direct-source-integration). The resident
+Qualify a fixed candidate while [development continues on `dev`](delivery.md#direct-source-integration). The release manager
 owns scope and trade-offs, capability owners supply and repair evidence, and the publisher advances `main` and confirms
 the running revision. Follow [public scope](../scope.md) for feature exposure.
 
@@ -12,7 +12,8 @@ tracks the installed digest, revision, configuration reference and previous comp
 provider and consumer contracts in both directions before a change. Publish a compatible provider first.
 Keep the previous reader available while any installed client or rollback target can still write its format.
 Approval to deploy a product leaves its exposure policy and individual grants unchanged.
-Use [application releases](../../tools/release/applications.md) for installed applications. Each application
+Use [hosted release commands](../../tools/release/README.md#production-operator) for production status,
+migration, activation and rollback. Use [application releases](../../tools/release/applications.md) for installed applications. Each application
 has independent download artifacts, channel approvals and update checks.
 
 ## Post-launch cadence
@@ -46,7 +47,7 @@ Use the existing result events to track these checkpoints.
 | By hour 10      | Settle affected evidence for the final candidate, including any required compatibility or recovery check. Reserve capacity for publishing and confirming the revision. |
 | By hour 12      | Publish and observe the revision, or record a missed target with the first outstanding required outcome and its owner.                                                 |
 
-The resident may revert or leave a late change unexposed if the rest of the release and dependency contracts hold.
+The release manager may revert or leave a late change unexposed if the rest of the release and dependency contracts hold.
 Hold the affected candidate for missing or unknown required evidence or unsafe rollback. Keep the last qualified
 release available and continue independent development. Reduced or held batches count against the original target.
 Only the owner and maintainer can change adopted product scope.
@@ -56,8 +57,8 @@ Only the owner and maintainer can change adopted product scope.
 Get required outcomes from capability manifests and [check selection](verification.md#choosing-checks). Reuse valid
 development evidence and run candidate checks for changed inputs. Always prove startup and a focused set of critical
 journeys through real interfaces. Broaden coverage for shared semantics. Keep the installed publisher's full gate
-until a replacement can enforce required evidence for the exact candidate. Publish with the existing
-[promotion commands](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing).
+until a replacement can enforce required evidence for the exact candidate. Follow the [component release procedure](../../tools/release/README.md) for hosted artifacts
+and the [application procedure](../../tools/release/applications.md) for client updates.
 
 Build once for matching inputs and publish the qualified artifact. On rebuild, verify artifact identity or rerun affected
 checks. For changes to shared data, queues, indexes, readers or writers, prove supported version coexistence, migration
@@ -66,7 +67,7 @@ Prove recovery before irreversible activation. Use isolated representative data 
 growth. Follow the [database restore procedure](database-restore.md) when restoring data.
 
 Record the running artifact or revision and applicable live smoke before closing release verification. Compare
-against the previous release under limited exposure when supported. Close product Goals after proving their adopted
+against the previous release under limited exposure when supported. Close release work after proving their adopted
 outcomes on the promoted revision. Track the 12-hour result and source-to-publication time under
 [release metrics](efficiency.md#release-and-repair-metrics).
 

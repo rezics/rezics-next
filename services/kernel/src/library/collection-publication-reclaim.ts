@@ -101,7 +101,7 @@ export async function reclaimSupersededCollectionOutput(pool: Pool, ref: Collect
   );
   const result = await instrumentNativeCollectionWork(pool, work, footprint, () =>
     withSingleCommandAttempt(() =>
-      runCommand(pool, { partition: partitionOf(ref.route), deadline }, async (tx) => {
+      runCommand(pool, { maintenance: true, partition: partitionOf(ref.route), deadline }, async (tx) => {
         if ((await tx.query(reclaimSQL.sql, [...key])).rowCount !== 1) return noEffect(0);
         const count = await removePage(tx, key);
         return {

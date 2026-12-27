@@ -127,8 +127,9 @@ async function createAnchorCommand(): Promise<void> {
     pool,
     {
       partition: anchorPartition,
-      basis,
-      receipt: { actorAccountId: actor, kind, key: `${prefix}anchor`, digest },
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+      receipt: { kind, key: `${prefix}anchor`, digest },
     },
     async () => ({ value: { ok: true }, events: events() }),
   );
@@ -177,8 +178,9 @@ test('New command stays within its bound as N grows', async () => {
           pool,
           {
             partition: anchorPartition,
-            basis,
-            receipt: { actorAccountId: actor, kind, key: `${prefix}plan-${scale}-${repetition}`, digest },
+            principal: { kind: 'account', id: basis.actorAccountId },
+            basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+            receipt: { kind, key: `${prefix}plan-${scale}-${repetition}`, digest },
           },
           async () => ({ value: { ok: true }, events: events() }),
         ),
@@ -203,8 +205,9 @@ test('New command stays within its bound as N grows', async () => {
         pool,
         {
           partition: anchorPartition,
-          basis,
-          receipt: { actorAccountId: actor, kind, key: `${prefix}new-${scale}-${repetition}`, digest },
+          principal: { kind: 'account', id: basis.actorAccountId },
+          basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+          receipt: { kind, key: `${prefix}new-${scale}-${repetition}`, digest },
         },
         async () => ({ value: { ok: true }, events: events() }),
       ),
@@ -215,8 +218,9 @@ test('Idempotent replay stays within its bound as N grows', async () => {
   await reset();
   const options = {
     partition: anchorPartition,
-    basis,
-    receipt: { actorAccountId: actor, kind, key: `${prefix}replay`, digest },
+    principal: { kind: 'account' as const, id: basis.actorAccountId },
+    basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+    receipt: { kind, key: `${prefix}replay`, digest },
   };
   await runCommand(pool, options, async () => ({ value: { ok: true }, events: events() }));
   await check('Idempotent replay', async () =>
@@ -242,9 +246,9 @@ test('Denied replay stays within its bound as N grows', async () => {
         pool,
         {
           partition: anchorPartition,
-          basis,
+          principal: { kind: 'account', id: basis.actorAccountId },
+          basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
           receipt: {
-            actorAccountId: actor,
             kind,
             key: `${prefix}denied-miss-${scale}-${repetition}`,
             digest,
@@ -272,8 +276,9 @@ test('One contention retry stays within its bound as N grows', async () => {
       pool,
       {
         partition: anchorPartition,
-        basis,
-        receipt: { actorAccountId: actor, kind, key: `${prefix}retry-${scale}-${repetition}`, digest },
+        principal: { kind: 'account', id: basis.actorAccountId },
+        basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
+        receipt: { kind, key: `${prefix}retry-${scale}-${repetition}`, digest },
       },
       async () => {
         if (!injected) {
@@ -319,9 +324,9 @@ test('Concurrent commands in one partition stay within their bound as concurrenc
               {
                 partition: anchorPartition,
                 deadline: Date.now() + 60_000,
-                basis,
+                principal: { kind: 'account', id: basis.actorAccountId },
+                basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
                 receipt: {
-                  actorAccountId: actor,
                   kind,
                   key: `${prefix}concurrent-${scale}-${repetition}-${n}`,
                   digest,

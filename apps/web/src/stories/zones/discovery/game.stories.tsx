@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -59,7 +60,7 @@ export const CataloguePageTwo: Story = {
     expect(previous).toHaveAttribute('href', `/${getLocale()}/zones/preview/games/games?sort=title`);
     await userEvent.click(previous);
     await waitFor(() => expect(pages().getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'));
-    await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
+    await expectSelectValue(canvas.getByRole('combobox', { name: 'Sort' }), 'title');
     await userEvent.click(pages().getByRole('link', { name: 'Next page' }));
     await waitFor(() => expect(pages().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'));
     await searchCatalogue(canvasElement, 'harbour');
@@ -135,7 +136,7 @@ export const HomeBrowsingInteraction: Story = {
     const shelf = within(await canvas.findByRole('tabpanel', { name: 'Co-op' }));
     await activateByKeyboard(shelf.getByRole('link', { name: 'More co-op games' }));
     await canvas.findByRole('heading', { name: 'Play together', level: 1 });
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Compatible platform' }), 'switch');
+    await chooseSelectValue(canvas.getByRole('combobox', { name: 'Compatible platform' }), 'switch');
     await userEvent.click(canvas.getByRole('button', { name: 'Apply filters' }));
     await canvas.findByRole('link', { name: 'Clear filters' });
     await expect(canvas.getByRole('heading', { name: 'Two Lanterns' })).toBeVisible();

@@ -1,5 +1,5 @@
 import type { PendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
-import type { IdentityChange, IdentityFrontier } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityChange, IdentityFrontier } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { LibraryScopeEffectSeal, LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import type { CanonicalRawKey } from './canonical-source-store.ts';
 import type { NativeSourceFrontier } from './native-source-custody.ts';

@@ -11,6 +11,7 @@ afterAll(() => {
 const { createRoot } = await import('react-dom/client');
 const { createRootRoute, createRouter, createMemoryHistory, RouterProvider } = await import('@tanstack/react-router');
 const { Route } = await import('../src/routes/consent');
+const { m } = await import('../src/paraglide/messages.js');
 const { signInTarget } = await import('../src/sign-in');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 overwriteGetLocale(() => 'en');
@@ -85,8 +86,8 @@ test('consent reviews and decisions belong to the current visit and survive sign
     await answer(0, 503);
     expect(document.activeElement).toBe(host.querySelector('[role="alert"]'));
     await flush(() => {
-      button('Review current permissions')!.click();
-      button('Review current permissions')?.click();
+      button(m.auth_consent_check_request())!.click();
+      button(m.auth_consent_check_request())?.click();
     });
     expect(calls).toHaveLength(2);
     expect(calls.map((call) => call.url)).toEqual([

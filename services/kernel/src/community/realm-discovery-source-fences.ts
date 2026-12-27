@@ -11,7 +11,7 @@ import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import type { RealmDiscoveryInvalidation } from './realm-discovery-events.ts';
 import { REALM_DISCOVERY_INVALIDATED } from './realm-discovery-events.ts';
 import {
-  REALM_DISCOVERY_DEPENDENCY_BASIS as basis,
+  REALM_DISCOVERY_DEPENDENCY_IDENTITY as serviceIdentity,
   REALM_DISCOVERY_DEPENDENCY_PAGE,
   realmDiscoveryDependencyReadiness,
 } from './realm-discovery-dependencies.ts';
@@ -175,9 +175,8 @@ export async function registerRealmDiscoveryTupleProducer(
     pool,
     {
       partition: 0,
-      basis,
+      ...serviceIdentity,
       receipt: {
-        actorAccountId: basis.actorAccountId,
         kind: 'community.realm-tuple-producer.register',
         key: createHash('sha256').update(input.generation).digest('hex'),
         digest,
@@ -231,9 +230,8 @@ export async function publishRealmDiscoveryTupleWitness(
     pool,
     {
       partition,
-      basis,
+      ...serviceIdentity,
       receipt: {
-        actorAccountId: basis.actorAccountId,
         kind: 'community.realm-tuple-witness.publish',
         key: createHash('sha256')
           .update(`${input.realmId}\n${input.producerGeneration}\n${input.producerEpoch}\n${input.sourcePosition}`)
@@ -445,9 +443,8 @@ async function applyTupleWork(pool: Pool, work: Work): Promise<void> {
     pool,
     {
       partition: tuplePartition,
-      basis,
+      ...serviceIdentity,
       receipt: {
-        actorAccountId: basis.actorAccountId,
         kind: 'community.realm-source-tuple.edge',
         key: createHash('sha256').update(workIdentity).digest('hex'),
         digest: createHash('sha256').update(workIdentity).digest(),
@@ -483,7 +480,7 @@ async function applyTupleWork(pool: Pool, work: Work): Promise<void> {
 }
 
 async function acknowledgeTupleWork(pool: Pool, work: Work): Promise<void> {
-  await runCommand(pool, { partition: partitionOf(work.route), basis }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(work.route), ...serviceIdentity }, async (tx) => {
     const head = await currentHead(tx, work.route, work.realm_id);
     if (!head) return noEffect(null);
     const current = (

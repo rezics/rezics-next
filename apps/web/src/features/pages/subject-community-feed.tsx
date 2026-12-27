@@ -4,6 +4,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { SortSelector, SortOption } from '@rezics/ui/sort-selector';
 import { cn } from '@rezics/ui/utils';
+import { ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { websiteSignInHref } from '../../session/return-target';
@@ -13,7 +14,7 @@ import { FeedCardHeader } from '../feed/thread-card-menu';
 import { reviewFilterNavigation } from './followed-reviews';
 import { linkClass, linkColor, type LinkProps } from './shared';
 import type { CommunityEntry } from './subject-community';
-import { CommunityByline, CommunityCardPresentation, CommunityNativePresentation } from './subject-community-card-view';
+import { CommunityByline, CommunityPostPreview } from './subject-community-card-view';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import { communityRegionAnchor, followReviewLink, subjectPublicationHref } from './subject-community-navigation';
 import { SubjectCommunityPreview } from './subject-community-preview';
@@ -213,7 +214,7 @@ export function CommunityFrame({ visit, children }: { visit: CommunityWindow; ch
     } else if (stars) {
       target = section.current?.querySelector<HTMLElement>(`[data-star-band="${CSS.escape(stars)}"]`);
     } else if (previous.hasAttribute('data-review-criterion')) {
-      target = section.current?.querySelector<HTMLElement>('[data-slot="book-review-controls"] summary');
+      target = section.current?.querySelector<HTMLElement>('[data-review-criteria]');
     }
     (target ?? heading.current)?.focus();
   }, [reading.key, reading.available, updatingReading]);
@@ -307,6 +308,13 @@ export function CommunityFeed({
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
+  const editionCriterionOnly =
+    !following.active &&
+    region.state === 'ready' &&
+    region.editionQuestion?.grain === 'release' &&
+    region.editionQuestion.id === region.request?.reviewQuery?.ratingQuestionId &&
+    !region.request?.reviewQuery?.q &&
+    !region.request?.reviewQuery?.reviewTagId;
   const realmDiscussion = !review && currentContext?.place.kind === 'realm';
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
   const currentPlace = currentContext
@@ -395,11 +403,13 @@ export function CommunityFeed({
               ? m.subject_community_continue({}, options)
               : subjectReviews && (following.active ? following.cursor : region.request?.cursor)
                 ? m.subject_book_review_end({}, options)
-                : subjectReviews && (following.active || region.request?.reviewQuery)
-                  ? m.search_no_results({}, options)
-                  : review
-                    ? m.subject_reviews_empty({}, options)
-                    : m.subject_threads_empty({}, options)}
+                : editionCriterionOnly
+                  ? m.literary_edition_cited_reviews_empty({}, options)
+                  : subjectReviews && (following.active || region.request?.reviewQuery)
+                    ? m.search_no_results({}, options)
+                    : review
+                      ? m.subject_reviews_empty({}, options)
+                      : m.subject_threads_empty({}, options)}
           </p>
         </div>
       )}
@@ -480,22 +490,13 @@ export function CommunityFeed({
                       }
                       preview={
                         <div className="min-w-0 space-y-3">
-                          {thread.nativeCard ? (
-                            <CommunityNativePresentation
-                              card={thread.nativeCard}
-                              summary={thread.summary}
-                              spoilerPreview={thread.spoilerPreview}
-                              locale={locale}
-                              now={now}
-                              href={threadHref}
-                              retryHref={retryHref}
-                            />
-                          ) : (
-                            thread.summary && <p className="text-muted-foreground">{thread.summary}</p>
-                          )}
-                          {thread.card ? (
-                            <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
-                          ) : null}
+                          <CommunityPostPreview
+                            thread={thread}
+                            locale={locale}
+                            now={now}
+                            href={threadHref}
+                            retryHref={retryHref}
+                          />
                           <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
                         </div>
                       }
@@ -530,8 +531,13 @@ export function CommunityFeed({
         </Button>
       )}
       {subjectReviews && !following.active && !paged && (next || rows.length < threads.length) && (
-        <a className={actionClass} href={href} onClick={(event) => followReviewLink(router, true, event)}>
+        <a
+          className={cn(actionClass, 'ui-touch-target gap-1')}
+          href={href}
+          onClick={(event) => followReviewLink(router, true, event)}
+        >
           {literary ? m.subject_book_more_reviews({}, options) : m.work_reviews_more({}, options)}
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
         </a>
       )}
       {next && !following.active && (paged || (empty && !subjectReviews)) && (

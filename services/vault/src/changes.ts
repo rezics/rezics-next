@@ -10,6 +10,7 @@ type Change = Omit<Commit, 'revisions'> & {
   parents: string[];
   restoredFrom: string | null;
   ciphertext: string | null;
+  fileVersion: string | null;
   chunks: string[] | null;
   box: string | null;
 };
@@ -34,7 +35,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
        SELECT COALESCE((SELECT DISTINCT seq FROM candidates ORDER BY seq OFFSET 64 LIMIT 1) - 1, $4::bigint) AS last_seq
      ), visible AS MATERIALIZED (
        SELECT DISTINCT ON (r.seq,r.ordinal) r.id, r.seq, b.box,
-              320 + 40::bigint * cardinality(r.parents) + 48::bigint * COALESCE(cardinality(r.chunks),0)
+              384 + 40::bigint * cardinality(r.parents) + 48::bigint * COALESCE(cardinality(r.chunks),0)
                 + COALESCE(octet_length(r.ciphertext),0) + COALESCE(octet_length(b.box),0) AS bytes
        FROM candidates k
        JOIN vault_boxes b ON b.vault=$1 AND b.access_id=k.access_id AND b.seq=k.seq
@@ -50,8 +51,8 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
        FROM sizes WHERE visible_index>1 AND total>$5
      )
      SELECT boundary.last_seq::float8 AS next, c.seq::float8, c.id, c.actor, c.device, c.created,
-            c.recorded, r.id AS revision, r.item, r.parents, r.restored_from AS "restoredFrom",
-            r.ciphertext, r.chunks, visible.box
+            c.recorded, c.review, r.id AS revision, r.item, r.parents, r.restored_from AS "restoredFrom",
+            r.ciphertext, r.file_version AS "fileVersion", r.chunks, visible.box
      FROM boundary JOIN visible ON visible.seq<=boundary.last_seq
      JOIN vault_commits c ON c.vault=$1 AND c.seq=visible.seq
      JOIN vault_revisions r ON r.vault=$1 AND r.id=visible.id
@@ -67,7 +68,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
     let current = commits.at(-1);
     if (current?.seq !== row.seq) {
       const { id, seq, recorded, created, actor, device } = row;
-      current = { id, seq, recorded, created, actor, device, revisions: [] };
+      current = { id, seq, recorded, created, actor, device, revisions: [], ...(row.review && { review: row.review }) };
       commits.push(current);
     }
     current.revisions.push({
@@ -76,7 +77,7 @@ export async function changes(s: Session, id: string, after: number, epoch: numb
       parents: row.parents,
       ...(row.restoredFrom ? { restoredFrom: row.restoredFrom } : {}),
       ciphertext: row.ciphertext ?? '',
-      ...(row.chunks ? { chunks: row.chunks } : {}),
+      ...(row.chunks && row.fileVersion ? { chunks: row.chunks, fileVersion: row.fileVersion } : {}),
       keys: row.box ? [{ recipient: s.actor, box: row.box }] : [],
     });
   }

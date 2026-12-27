@@ -634,7 +634,7 @@ test.serial(
     const position = (await reader.query('SELECT position FROM core.partition WHERE partition_no=0')).rows[0].position;
     expect(await bootstrapLocalReviewedPersonMerge(pool, person)).toEqual({
       resource: PLATFORM_RESOURCE,
-      subjectId: person,
+      subject: { kind: 'account', id: person },
       actions: ['subject:merge', 'gate:subject_identity'],
     });
     const installed = await mergeSnapshot();
@@ -664,8 +664,7 @@ test.serial(
     expect(receipt).toMatchObject({ principal_kind: 'account', principal_id: person, partition_no: 0 });
     expect(receipt.response).toEqual({
       resource: PLATFORM_RESOURCE,
-      subjectId: person,
-      subjectRole: '',
+      subject: { kind: 'account', id: person },
       actions: ['subject:merge', 'gate:subject_identity'],
       valid: event.data.valid,
     });

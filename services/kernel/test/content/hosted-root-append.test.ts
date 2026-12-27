@@ -3,7 +3,9 @@ import { appendHostedRootChapter, type HostedCommandDependencies } from '../../s
 import readChain from '../../src/content/read-chain.sql';
 import * as reads from '../../src/content/reads.ts';
 import { RevisionPreconditionError } from '../../src/content/commands.ts';
-import { hostedAppendDescriptor } from '../../src/content/hosted-chapters-append.ts';
+import { readHostedRevisionSnapshot } from '../../src/content/hosted-version-draft-write.ts';
+import { readVersionedHostedPlacement } from '../../src/content/hosted-chapters-version-reads.ts';
+import { InvalidHostedStructureError } from '../../src/content/hosted-chapters-model.ts';
 import type { HostedRootAppendInput } from '../../src/content/hosted-chapters-model.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { hostedRootAppendBase } from './support/hosted-root-append-setup.ts';
@@ -17,15 +19,13 @@ test('native root append retains old drafts/releases, races heads, and replays e
   const observer = observeSql(f.native.pool);
   try {
     const { parameters, path, source, target, placements, created, published } = await hostedRootAppendBase(f);
-    const oldRows = async () =>
-      (
-        await f.native.pool.query(
-          `SELECT revision_id,occurrence_id,parent_id,position,ordinal,title,target_revision_id,body_sha256
-       FROM content.hosted_placement WHERE route=$1 AND catalogue_id=$2 ORDER BY revision_id,ordinal`,
-          parameters,
-        )
-      ).rows;
-    const original = await oldRows();
+    const snapshot = async (revisionId: string) => {
+      const selected = await readHostedRevisionSnapshot(f.native.pool, f.catalogueId, revisionId);
+      if (!selected) throw new Error('Expected a saved Book revision');
+      return selected;
+    };
+    const original = await snapshot(created.revisionId);
+    expect(original.placementCount).toBe(512n);
     const exactPath = `${path}/occurrences/${placements[511]!.occurrenceId}?revisionId=${published.revisionId}`;
     const exactBefore = await f.native.call('GET', exactPath, undefined, { anonymous: true });
     expect(exactBefore.status).toBe(200);
@@ -61,20 +61,10 @@ test('native root append retains old drafts/releases, races heads, and replays e
     } finally {
       retained.mockRestore();
     }
-    expect(await hostedAppendDescriptor(f.native.pool, f.catalogueId, created.revisionId)).toBeNull();
-    const assertBounded = (records: readonly SqlExecution[], first: boolean) => {
-      const structural = records.filter((row) =>
-        /FROM content.hosted_(placement|append_descriptor)/.test(row.statement),
-      );
-      expect(structural).toHaveLength(first ? 3 : 1);
-      expect(structural.every((row) => !/COUNT\(|WITH RECURSIVE|OFFSET /i.test(row.statement))).toBe(true);
-      const inserts = records.filter((row) => /INSERT INTO content.hosted_/.test(row.statement));
-      expect(inserts.filter((row) => row.statement.includes('content.hosted_occurrence('))).toHaveLength(1);
-      expect(inserts.filter((row) => row.statement.includes('content.hosted_append\n'))).toHaveLength(1);
-      expect(inserts.filter((row) => row.statement.includes('content.hosted_append_descriptor'))).toHaveLength(
-        first ? 2 : 1,
-      );
-      expect(inserts.some((row) => row.statement.includes('content.hosted_placement'))).toBe(false);
+    expect(await snapshot(created.revisionId)).toEqual(original);
+    const assertBounded = (records: readonly SqlExecution[]) => {
+      const writes = records.filter((row) => row.statement.includes('INSERT INTO content.hosted_occurrence('));
+      expect(writes).toHaveLength(1);
       // Native metadata admission may repeat retained source checks; it must
       // never select the manuscript bytes or validate earlier placements.
       const probes = records.filter((row) => row.statement === readChain.sql);
@@ -94,21 +84,20 @@ test('native root append retains old drafts/releases, races heads, and replays e
     });
     const first = await append(input, key).finally(() => probe.mockRestore());
     expect(targetObservations).toBe(1);
-    assertBounded(observer.records.slice(start), true);
-    const descriptor = await hostedAppendDescriptor(f.native.pool, f.catalogueId, first.value.revisionId);
-    expect(descriptor).toMatchObject({
-      baseRevisionId: created.revisionId,
-      basePlacementCount: 512n,
-      baseRootCount: 497n,
-      highWater: 0n,
+    assertBounded(observer.records.slice(start));
+    const firstSnapshot = await snapshot(first.value.revisionId);
+    expect(firstSnapshot).toMatchObject({
+      generationId: original.generationId,
+      sequence: original.sequence + 1n,
+      placementCount: 513n,
     });
-    expect(await hostedAppendDescriptor(f.native.pool, f.catalogueId, created.revisionId)).toMatchObject({
-      revisionId: created.revisionId,
-      baseRevisionId: created.revisionId,
-      highWater: -1n,
+    expect(await readVersionedHostedPlacement(f.native.pool, firstSnapshot, input.occurrenceId)).toMatchObject({
+      parentId: null,
+      ordinal: 512,
+      position: 497,
+      target,
     });
-    expect(await oldRows()).toEqual(original);
-    // The old immutable release still resolves through the unchanged manifest reader.
+    expect(await readVersionedHostedPlacement(f.native.pool, original, input.occurrenceId)).toBeNull();
     expect((await f.native.call('GET', `${path}/children`, undefined, { anonymous: true })).value).toMatchObject({
       revisionId: published.revisionId,
       items: [{ occurrenceId: placements[511]!.occurrenceId }],
@@ -124,28 +113,25 @@ test('native root append retains old drafts/releases, races heads, and replays e
     expect(race.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     const loser = race.find((result) => result.status === 'rejected');
     expect(loser?.status === 'rejected' && loser.reason instanceof RevisionPreconditionError).toBe(true);
-    assertBounded(observer.records.slice(raceStart), false);
+    assertBounded(observer.records.slice(raceStart));
     const winner = race.find((result) => result.status === 'fulfilled');
     if (!winner || winner.status !== 'fulfilled') throw new Error('Missing race winner');
     const head = winner.value.value.revisionId;
     expect(await append(input, key)).toMatchObject({ value: first.value, replayed: true });
     await expect(append({ ...input, title: 'Changed operands' }, key)).rejects.toThrow('Idempotency');
-    await expect(append({ ...input, expectedRevisionId: head })).rejects.toThrow(
-      'Occurrence identity cannot be reused',
-    );
+    await expect(append({ ...input, expectedRevisionId: head })).rejects.toBeInstanceOf(InvalidHostedStructureError);
     await expect(append(input, key, true)).rejects.toThrow();
-    const rows = (
-      await f.native.pool.query(
-        `SELECT append_offset::text,occurrence_id,target_revision_id,encode(body_sha256,'hex') AS digest
-       FROM content.hosted_append WHERE route=$1 AND catalogue_id=$2 AND stream_id=$3 ORDER BY append_offset`,
-        [...parameters, created.revisionId],
-      )
-    ).rows;
-    expect(rows.map((row) => row.append_offset)).toEqual(['0', '1']);
-    expect(rows.every((row) => row.target_revision_id === target.revisionId && row.digest === target.sha256)).toBe(
-      true,
-    );
-    expect(await hostedAppendDescriptor(f.native.pool, f.catalogueId, first.value.revisionId)).toEqual(descriptor);
+    const nextSnapshot = await snapshot(head);
+    const nextChapter = candidates[race.indexOf(winner)]!;
+    expect(nextSnapshot.placementCount).toBe(514n);
+    expect(await readVersionedHostedPlacement(f.native.pool, nextSnapshot, nextChapter.occurrenceId)).toMatchObject({
+      parentId: null,
+      ordinal: 513,
+      position: 498,
+      target,
+    });
+    expect(await snapshot(first.value.revisionId)).toEqual(firstSnapshot);
+    expect(await readVersionedHostedPlacement(f.native.pool, firstSnapshot, nextChapter.occurrenceId)).toBeNull();
     expect(
       (
         await f.native.pool.query(
@@ -154,16 +140,7 @@ test('native root append retains old drafts/releases, races heads, and replays e
         )
       ).rows[0],
     ).toEqual({ head_revision_id: head, publication_id: published.revisionId });
-    for (const table of ['hosted_append_descriptor', 'hosted_append']) {
-      await expect(
-        f.native.pool.query(
-          `UPDATE content.${table} SET catalogue_id=catalogue_id WHERE route=$1 AND catalogue_id=$2`,
-          parameters,
-        ),
-      ).rejects.toThrow('Hosted occurrence identities and snapshots are immutable');
-    }
-    // Replacement keeps its original meaning: an explicit empty snapshot starts
-    // a fresh stream; stale replacement and stale append remain precondition failures.
+    // A whole-tree replacement keeps the old snapshots and starts a new ordered draft.
     expect(
       (await f.native.call('POST', `${path}:revise`, { expectedRevisionId: first.value.revisionId, placements: [] }))
         .status,
@@ -174,14 +151,13 @@ test('native root append retains old drafts/releases, races heads, and replays e
       expectedRevisionId: replacement.revisionId,
       occurrenceId: f.newOccurrenceId(),
     });
-    expect(await hostedAppendDescriptor(f.native.pool, f.catalogueId, afterReplacement.value.revisionId)).toMatchObject(
-      { baseRevisionId: replacement.revisionId, basePlacementCount: 0n, baseRootCount: 0n, highWater: 0n },
-    );
-    expect(await oldRows()).toEqual(original);
+    const replaced = await snapshot(afterReplacement.value.revisionId);
+    expect(replaced.placementCount).toBe(1n);
+    expect(await snapshot(created.revisionId)).toEqual(original);
     expect((await f.native.call('GET', exactPath, undefined, { anonymous: true })).value).toEqual(exactBefore.value);
     await f.native.command(`/v1/posts/${f.catalogueId}:erase`, { reason: 'Withdraw catalogue authority' }, 200);
     await expect(append(input, key)).rejects.toThrow();
-    expect((await f.native.call('POST', `${path}:append`, input)).status).toBe(404);
+    expect((await f.native.call('POST', `${path}:appendRootChapter`, input)).status).toBe(404);
   } finally {
     await observer.close();
     await f.close();

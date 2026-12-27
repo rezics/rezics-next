@@ -1,3 +1,4 @@
+import { readOpenApi } from './support/committed-openapi.ts';
 import { ACTION_CONTRACT, actionManifest } from '../scripts/action-manifest.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { toOpenAPISchema, withHeaders } from '@elysia/openapi';
@@ -9,7 +10,7 @@ import type { OpenAPIV3_1 } from 'openapi-types';
 import { CONTRACT, kernelContract } from '../scripts/openapi.ts';
 import { createPool } from '../src/database/pool.ts';
 import { createApp } from '../src/http/app.ts';
-import { formatDocument, isProblemSchema, openApiDocument } from '../src/http/openapi.ts';
+import { formatDocument, isProblemSchema, openApiDocument, problemVariants } from '../src/http/openapi.ts';
 import { problemSchema } from '../src/http/problem.ts';
 import { COPY_CONDITION_CHOICES } from '../src/library/contract/copy-values.ts';
 
@@ -62,11 +63,15 @@ test('error responses are problem documents with their codes', () => {
   const created = operation('/v1/things', 'post');
   const unavailable = response(created, '503');
   expect(Object.keys(unavailable.content!)).toEqual(['application/problem+json']);
-  const schema = unavailable.content!['application/problem+json']!.schema as { properties: Record<string, unknown> };
+  const schema = unavailable.content!['application/problem+json']!.schema;
   expect(isProblemSchema(schema)).toBe(true);
-  expect(schema.properties.code).toMatchObject({ enum: ['overloaded', 'partition_unavailable'] });
-  expect(schema.properties.status).toMatchObject({ const: 503 });
-  expect(schema.properties.retryable).toEqual({ type: 'boolean', const: true });
+  const variants = problemVariants(schema)!;
+  expect(variants.map(({ code }) => code)).toEqual(['overloaded', 'partition_unavailable']);
+  for (const { code, properties } of variants) {
+    expect(properties.code).toMatchObject({ const: code });
+    expect(properties.status).toMatchObject({ const: 503 });
+    expect(properties.retryable).toEqual({ type: 'boolean', const: true });
+  }
   expect(unavailable.description).toBe('Overloaded; Partition unavailable');
   expect(Object.keys(unavailable.headers ?? {})).toEqual(['retry-after']);
   expect(Object.keys(response(created, '400').content!)).toEqual(['application/problem+json']);
@@ -206,6 +211,45 @@ test('authored closed command bodies survive an unknown transport body and globa
   });
 });
 
+test('numeric and nullable literal unions accept their declared values without rewriting examples', () => {
+  const example = { type: ['string', 'null'], const: 'unchanged' };
+  const nullable = t.Object({
+    source: t.Union([t.Union([t.Literal('mixed'), t.Literal('archived')]), t.Null()]),
+    fixed: t.Union([t.Literal('known'), t.Null()]),
+    kind: t.Literal('fixed'),
+    level: t.Union([t.Literal(0), t.Literal(2)]),
+    optionalLevel: t.Union([t.Union([t.Literal(0), t.Literal(2)]), t.Null()]),
+    evidence: t.Unknown({ examples: [example] }),
+  });
+  const route = createApp({ pool }).get(
+    '/v1/nullable',
+    {
+      response: { 200: nullable },
+      detail: { ...read, operationId: 'thing.nullable' },
+    },
+    () => ({
+      source: null,
+      fixed: null,
+      kind: 'fixed' as const,
+      level: 0 as const,
+      optionalLevel: null,
+      evidence: null,
+    }),
+  );
+  const json = openApiDocument(route).paths['/v1/nullable']!.get!.responses!['200']!.content!['application/json']!;
+  expect(json.schema).toMatchObject({
+    properties: {
+      source: { enum: ['mixed', 'archived', null] },
+      fixed: { enum: ['known', null] },
+      kind: { const: 'fixed' },
+      level: { type: 'integer', enum: [0, 2] },
+      optionalLevel: { type: ['integer', 'null'], enum: [0, 2, null] },
+      evidence: { examples: [example] },
+    },
+  });
+  expect((json.schema as { properties: { fixed: unknown } }).properties.fixed).not.toHaveProperty('const');
+});
+
 test('the document is OpenAPI 3.1 with the bearer scheme and stable text', () => {
   expect(document.openapi).toBe('3.1.2');
   expect(document.info).toEqual({ title: 'REZICS Kernel API', version: '0.1.0' });
@@ -216,13 +260,42 @@ test('the document is OpenAPI 3.1 with the bearer scheme and stable text', () =>
   expect(Object.keys(JSON.parse(text))).toEqual(['components', 'info', 'openapi', 'paths']);
 });
 
+test('response references preserve headers and only publish reachable schemas for each projection', () => {
+  const response = {
+    description: 'Unavailable',
+    headers: { 'Retry-After': { schema: { type: 'integer', minimum: 1 } } },
+    content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Failure' } } },
+  };
+  const operation = { responses: { '503': response } };
+  const components = {
+    ...document.components,
+    schemas: { Failure: { $ref: '#/components/schemas/Code' }, Code: { type: 'string' }, Unrelated: {} },
+  };
+  const paths = { '/a': { post: operation }, '/b': { post: operation } };
+  const full = formatDocument({ ...document, components, paths });
+  expect(Object.keys(JSON.parse(full).components.responses)).toHaveLength(1);
+  expect(readOpenApi(full).paths).toEqual(paths);
+  const exact = JSON.parse(formatDocument({ ...document, components, paths: { '/a': paths['/a'] } }));
+  expect(exact.components.responses).toBeUndefined();
+  expect(exact.paths['/a'].post.responses['503']).toEqual(response);
+  expect(Object.keys(exact.components.schemas)).toEqual(['Code', 'Failure']);
+  const index = JSON.parse(
+    formatDocument({ ...document, components, paths: { '/a': { post: { operationId: 'a.post' } } } }),
+  );
+  expect(index.components.schemas).toEqual({});
+  expect(index.components.responses).toBeUndefined();
+});
+
 describe('mounted Kernel OpenAPI', () => {
   let generated: string;
   let paths: Record<string, any>;
+  let schemas: Record<string, unknown>;
   let operations: Record<string, unknown>[];
   beforeAll(async () => {
     generated = await kernelContract();
-    paths = JSON.parse(generated).paths;
+    const document = readOpenApi(generated);
+    paths = document.paths;
+    schemas = document.components.schemas;
     operations = Object.values(paths).flatMap((path) => Object.values<Record<string, unknown>>(path));
   });
 
@@ -233,13 +306,93 @@ describe('mounted Kernel OpenAPI', () => {
       throw new Error('contracts/openapi.json is stale; run `bun run --cwd services/kernel openapi`');
   });
 
-  test('every published operation declares its exposure', () => {
-    const exposures = new Set(
-      operations.map((operation) => {
-        const exposure = parseExposure(operation);
-        return exposure.kind === 'public' ? 'public' : exposure.group;
-      }),
+  test('mounted semantics determine budget problems even for mutations borrowing read and list scopes', () => {
+    for (const id of ['market.list', 'notifications.mark_seen']) {
+      const operation = operations.find((candidate) => candidate.operationId === id);
+      expect(operation).toMatchObject({
+        'x-rate-limit': { family: 'write', units: 1 },
+        responses: {
+          429: { headers: { 'Retry-After': { schema: { minimum: 1 } } } },
+          503: { headers: { 'Retry-After': { schema: { minimum: 1 } } } },
+        },
+      });
+    }
+    const search = paths['/v1/subjects:search'].post;
+    expect(search['x-read-only']).toBe(true);
+    expect(search['x-rate-limit']).toBeUndefined();
+    expect(search.responses[429]).toBeUndefined();
+    const reaction = paths['/v1/threads/{id}/reaction'].put.responses[429];
+    expect(problemVariants(reaction.content['application/problem+json'].schema, schemas)?.map((v) => v.code)).toEqual([
+      'rate_limited',
+    ]);
+    const throttled = paths['/v1/threads/{id}/posts'].post.responses[429];
+    expect(throttled.headers['Retry-After'].schema.anyOf).toEqual([
+      { type: 'integer', minimum: 1 },
+      { type: 'string', description: 'HTTP-date' },
+    ]);
+    const variants = problemVariants(throttled.content['application/problem+json'].schema, schemas)!;
+    expect(variants.map(({ code }) => code).sort()).toEqual(['board_slow_mode', 'rate_limited']);
+    expect(variants.find(({ code }) => code === 'board_slow_mode')?.required).toEqual(
+      expect.arrayContaining(['retryAt', 'intervalSeconds']),
     );
+    expect(variants.find(({ code }) => code === 'rate_limited')?.properties).not.toHaveProperty('retryAt');
+  });
+
+  test('read-only routes retain business refusals without claiming command receipt or event errors', () => {
+    const codes = (
+      operation: { responses: Record<string, { content?: Record<string, { schema?: unknown }> }> },
+      status: number,
+    ) =>
+      problemVariants(operation.responses[status]?.content?.['application/problem+json']?.schema, schemas)
+        ?.map(({ code }) => code)
+        .sort();
+    const game = paths['/v1/accounts/{accountId}/application-data/game-saves/{gameKey}'];
+    expect(game.get.responses[410]).toBeUndefined();
+    expect(game.get.responses[422]).toBeUndefined();
+    expect(codes(game.put, 410)).toEqual(['command_result_erased']);
+    expect(codes(paths['/v1/progressSessions/{sessionId}/journal'].patch, 422)).toEqual(['idempotency_conflict']);
+    expect(codes(paths['/v1/zones/{id}:readPage'].post, 422)).toEqual(['geo_cohort_limit', 'unsupported_query']);
+    expect(paths['/v1/libraryArchiveMerges/{id}/preflight'].post.responses[422]).toBeUndefined();
+  });
+
+  test('recursive message and document formats have reachable component definitions', () => {
+    const schemas = JSON.parse(generated).components.schemas;
+    for (const name of ['text_Document', 'blocks_Document', 'CoreDocument']) {
+      expect(schemas[name]?.properties.version.const).toBe('rezics-document-v1');
+      expect(schemas[name].$id).toBeUndefined();
+    }
+    expect(schemas.CoreNode.properties.content.items.$ref).toBe('#/components/schemas/CoreNode');
+  });
+
+  test('each declared exposure, account anchor and write budget publishes its native refusals', () => {
+    const exposures = new Set<string>();
+    for (const operation of operations) {
+      const exposure = parseExposure(operation);
+      const responses = operation.responses as Record<
+        string,
+        { content?: Record<string, { schema?: unknown }>; headers?: Record<string, unknown> }
+      >;
+      const codes = (status: number) =>
+        problemVariants(responses[status]?.content?.['application/problem+json']?.schema, schemas)?.map(
+          ({ code }) => code,
+        ) ?? [];
+      const id = String(operation.operationId);
+      expect(codes(400), id).toContain('invalid_request');
+      expect(codes(401), id).toEqual(expect.arrayContaining(['authentication_required', 'invalid_credentials']));
+      expect(
+        Object.keys(responses[401]?.headers ?? {}).map((key) => key.toLowerCase()),
+        id,
+      ).toContain('www-authenticate');
+      if (exposure.kind === 'gate') expect(codes(403), id).toContain('platform_closed');
+      if (operation['x-authority-anchor'] === 'own-account') expect(codes(403), id).toContain('forbidden');
+      if (operation['x-rate-limit']) {
+        expect(codes(429), id).toContain('rate_limited');
+        expect(codes(503), id).toContain('rate_limit_unavailable');
+      }
+      expect(codes(500), id).toContain('internal_error');
+      expect(codes(503), id).toEqual(expect.arrayContaining(['overloaded', 'deadline_exceeded']));
+      exposures.add(exposure.kind === 'public' ? 'public' : exposure.group);
+    }
     for (const group of ['public', 'personal_library', 'reading_progress', 'collections', 'agent_verification'])
       expect(exposures).toContain(group);
   });
@@ -279,7 +432,17 @@ describe('mounted Kernel OpenAPI', () => {
       'document',
       'expected_head',
     ]);
-    expect(Object.keys(imported.responses).sort()).toEqual(['200', '400', '401', '403', '404', '503']);
+    expect(Object.keys(imported.responses).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '403',
+      '404',
+      '413',
+      '429',
+      '500',
+      '503',
+    ]);
     const operations = imported.responses['200'].content['application/json'].schema.properties.operations;
     expect(operations).toMatchObject({ additionalProperties: false, type: 'object' });
     expect(operations.properties.grant.const).toBe('definition_publication');
@@ -302,7 +465,9 @@ describe('mounted Kernel OpenAPI', () => {
       },
     });
     const search = paths['/v1/subjects:search'].post.requestBody.content['application/json'].schema;
-    expect(search).toMatchObject({ additionalProperties: false, properties: { limit: { type: 'integer' } } });
+    expect(search.anyOf).toHaveLength(5);
+    for (const variant of search.anyOf) expect(variant.additionalProperties).toBe(false);
+    expect(search.anyOf[0].properties.limit).toMatchObject({ type: 'integer' });
     expect(paths['/v1/definitions/releases'].post['x-body-limit']).toBe(MAX_BODY_LIMIT());
     const record = operations.find((operation) => operation.operationId === 'progress_session.record');
     const continued = operations.find((operation) => operation.operationId === 'library_continue.list');

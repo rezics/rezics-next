@@ -781,7 +781,7 @@ export async function readHistoryReceivingReceipt(
       (
         await runCommand(
           nativePool(deps.pool),
-          { partition: fixedArtifact.partition, deadline: context.deadline },
+          { maintenance: true, partition: fixedArtifact.partition, deadline: context.deadline },
           async (tx) => {
             const current = await nativeReceipt(tx, fixedBarrier, fixedArtifact, nativePool(deps.pool), context);
             historyDeadline(context, fixedArtifact.partition);

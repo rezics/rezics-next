@@ -21,7 +21,7 @@ function exactPickerSubject(subject: SubjectRead, release: Release, locale: stri
   const type = subject.subject.type;
   return {
     id: subject.subject.id,
-    title: pageText(subject.subject.labels, locale).text || subject.subject.id,
+    title: pageText(subject.subject.labels, locale).text || m.subject_value_unlabelled({}, { locale: locale as never }),
     types: [type],
     typeLabel: pageText(release.types[type]?.labels, locale).text || type,
     year: null,
@@ -101,7 +101,7 @@ export function AddonBaseWorkspace({
           ? exactPickerSubject(exact, read.release, locale)
           : {
               id: target,
-              title: target,
+              title: m.subject_value_unlabelled({}, options),
               types: [],
               typeLabel: '',
               cover: null,
@@ -210,9 +210,6 @@ export function AddonBaseWorkspace({
               </>
             ) : (
               <>
-                <p className="break-all text-sm">
-                  <code>{read.workId}</code>
-                </p>
                 <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
               </>
             )}
@@ -293,7 +290,7 @@ export function AddonBaseWorkspace({
                         lang={targetName.lang ?? undefined}
                         className="underline underline-offset-4"
                       >
-                        {targetName.text || target}
+                        {targetName.text || m.subject_value_unlabelled({}, options)}
                       </a>
                     ) : (
                       <PartValue part={draft.statement} read={context} locale={locale} />

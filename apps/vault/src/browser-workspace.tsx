@@ -1,7 +1,8 @@
+import { choiceLabels } from './references';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Client, Entry, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { browserClient, browserSync } from './browser';
 import { startFollowing } from './browser-workspace-links';
 import {
@@ -250,6 +251,11 @@ export function BrowserWorkspace({
     });
   }
 
+  const snapshotLabels = choiceLabels(
+    choices ?? [],
+    (candidate) => candidate.item,
+    (candidate) => candidate.title,
+  );
   return (
     <section className="mx-auto grid max-w-2xl gap-5 p-5">
       <header>
@@ -296,12 +302,16 @@ export function BrowserWorkspace({
           )}
           {choices &&
             (choices.length ? (
-              <NativeSelect
+              <ChoiceField
                 aria-label="Saved snapshot"
                 value={review?.source?.id ?? ''}
                 disabled={pending}
-                onChange={(event) => {
-                  const source = choices.find((choice) => choice.id === event.target.value);
+                items={[
+                  { value: '', label: 'Choose a snapshot' },
+                  ...choices.map((candidate) => ({ value: candidate.id, label: snapshotLabels.get(candidate.item) })),
+                ]}
+                onValueChange={(id) => {
+                  const source = choices.find((choice) => choice.id === id);
                   setReview(undefined);
                   run(async () => {
                     if (!source) return;
@@ -310,14 +320,7 @@ export function BrowserWorkspace({
                     setReview({ source, snapshot, epoch: live.directory.epoch, audience: audience(live, source.item) });
                   });
                 }}
-              >
-                <option value="">Choose a snapshot</option>
-                {choices.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.title} · {candidate.item.slice(0, 8)}
-                  </option>
-                ))}
-              </NativeSelect>
+              />
             ) : (
               <p>
                 No {updating ? 'writable' : 'readable'} snapshots found. Check access, sync and any conflicts.

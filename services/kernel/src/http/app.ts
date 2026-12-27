@@ -1,3 +1,4 @@
+import { isReadOnlyOperation } from './route-metadata.ts';
 import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
@@ -10,7 +11,7 @@ import type { TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
 import { deriveAccess } from '../access/derived-access.ts';
 import { createAccess } from '../access/factory.ts';
-import { admitExposure, PlatformClosedError } from '../access/gates/admission.ts';
+import { admitExposure } from '../access/gates/admission.ts';
 import { withConnection } from '../database/pool.ts';
 import { httpPoolRequests } from '../database/http-pool.ts';
 import {
@@ -28,7 +29,7 @@ import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts
 import { AdmissionRefusal } from './problem-error.ts';
 import { customMethodPath, customMethodVerb } from './custom-method.ts';
 import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';
-import { logInternalError, PROBLEM_TYPE_BASE, ProblemError, problemResponse } from './problem.ts';
+import { logInternalError, ProblemError, problemResponse } from './problem.ts';
 import {
   actionCatalogue,
   actionLabelOfMountedRoute,
@@ -61,6 +62,8 @@ const admissionRejections = channel('rezics.http.admission.rejection');
 const searchOperations = new Set([
   'subject.search',
   'subject.facets',
+  'subject.search_chapters',
+  'subject.chapter_facets',
   'subject.suggest',
   'trending_searches.list',
   'knowledge_document.discover',
@@ -186,35 +189,9 @@ export function createApp({
     })
     .onAfterResponse(({ request }) => releaseIngressBody(request))
     .onError('global', ({ error, request, route }) => {
-      let action: string | undefined;
-      let mounted: MountedRoute | undefined;
-      try {
-        mounted = mountedFor(request, typeof route === 'string' ? route : undefined);
-        action = actionLabelOfMountedRoute(mounted);
-      } catch {
-        mounted = undefined;
-        action = undefined;
-      }
-      if (error instanceof PlatformClosedError) {
-        const read = action?.endsWith(':read') === true;
-        const effectStatus =
-          read || ['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) ? 'not_applicable' : 'not_applied';
-        const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
-        const headers = new Headers({ 'content-type': 'application/problem+json' });
-        if (detail?.['x-private-response'] === true) headers.set('cache-control', 'private, no-store');
-        return new Response(
-          JSON.stringify({
-            type: `${PROBLEM_TYPE_BASE}platform_closed`,
-            title: 'Platform Closed',
-            status: 403,
-            code: 'platform_closed',
-            retryable: false,
-            effect_status: effectStatus,
-            request_id: idFor(request),
-          }),
-          { status: 403, headers },
-        );
-      }
+      const mounted = mountedFor(request, typeof route === 'string' ? route : undefined);
+      const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;
+      const readOnly = isReadOnlyOperation(request.method, detail);
       // Native validation can fail before beforeHandle; retain the original body pointers.
       const bodyError = error instanceof ValidationError ? invalidJsonBodies.get(request) : undefined;
       // Elysia can replace an owner parser's overload with a generic ParseError.
@@ -224,7 +201,7 @@ export function createApp({
         id: idFor(request),
         route: mounted?.path ?? (typeof route === 'string' ? route : undefined),
         observeWalkSubject: request.headers.get('x-rezics-walk-subject-read') === 'source-scheme',
-        ...(action ? { action } : {}),
+        readOnly,
       });
       // Log hidden server failures, including unavailable native dependencies, never request content.
       if (
@@ -241,7 +218,6 @@ export function createApp({
           ...(problem.status === 503 ? { event: 'dependency_unavailable' as const } : {}),
         });
       }
-      const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
       if (new URL(request.url).pathname === '/v1/viewerActions' || detail?.['x-private-response'] === true)
         problem.headers.set('cache-control', 'private, no-store');
       // Report only the terminal decision, in the rejected caller's context.

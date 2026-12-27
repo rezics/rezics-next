@@ -61,31 +61,35 @@ export async function eraseAccountUploadItem(
     }
     if (source.collection_pending) return 'pending';
     if (source.purpose === 'knowledge-image') {
-      const decision = await runCommand(deps.pool, { partition: partitionOf(sourceRoute) }, async (tx) => {
-        // Publication acquires this same row lock before setting retention evidence.
-        await tx.query('SELECT media_id FROM content.media WHERE route=$1 AND media_id=$2 FOR UPDATE', [
-          sourceRoute,
-          id,
-        ]);
-        const current = await readMedia.run(tx, { route: sourceRoute, id });
-        if (!current || current.uploader_id !== accountId) return noEffect('absent' as const);
-        if (current.erased) return noEffect('erased' as const);
-        if (current.collection_pending) return noEffect('pending' as const);
-        const selection = await knowledgeMediaRetentionSelection(tx, sourceRoute, current.container_id);
-        if (selection?.disposition === 'pending') return noEffect('pending' as const);
-        if (
-          selection?.disposition === 'retained' &&
-          current.knowledge_publication_generation !== null &&
-          current.knowledge_publication_generation === String(selection.lifecycle_generation)
-        )
-          return noEffect('retained' as const);
-        const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
-        await tx.query(
-          erase.sql,
-          erase.params.map((name) => parameters[name as keyof typeof parameters]),
-        );
-        return noEffect('erased' as const);
-      });
+      const decision = await runCommand(
+        deps.pool,
+        { maintenance: true, partition: partitionOf(sourceRoute) },
+        async (tx) => {
+          // Publication acquires this same row lock before setting retention evidence.
+          await tx.query('SELECT media_id FROM content.media WHERE route=$1 AND media_id=$2 FOR UPDATE', [
+            sourceRoute,
+            id,
+          ]);
+          const current = await readMedia.run(tx, { route: sourceRoute, id });
+          if (!current || current.uploader_id !== accountId) return noEffect('absent' as const);
+          if (current.erased) return noEffect('erased' as const);
+          if (current.collection_pending) return noEffect('pending' as const);
+          const selection = await knowledgeMediaRetentionSelection(tx, sourceRoute, current.container_id);
+          if (selection?.disposition === 'pending') return noEffect('pending' as const);
+          if (
+            selection?.disposition === 'retained' &&
+            current.knowledge_publication_generation !== null &&
+            current.knowledge_publication_generation === String(selection.lifecycle_generation)
+          )
+            return noEffect('retained' as const);
+          const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
+          await tx.query(
+            erase.sql,
+            erase.params.map((name) => parameters[name as keyof typeof parameters]),
+          );
+          return noEffect('erased' as const);
+        },
+      );
       if (decision.value !== 'erased') return decision.value;
       await purgeObject(deps.pool, deps.storage, id as MediaId);
       return 'erased';
@@ -102,7 +106,7 @@ export async function eraseAccountUploadItem(
       if (post?.availability === 'available' && post.visibility === 'published') return 'retained';
       if (post?.availability !== 'erased') return 'pending';
     }
-    await runCommand(deps.pool, { partition: partitionOf(sourceRoute) }, async (tx) => {
+    await runCommand(deps.pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx) => {
       const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
       await tx.query(
         erase.sql,
@@ -124,7 +128,7 @@ export async function eraseAccountUploadItem(
     },
   );
   if (visible) return 'retained';
-  await runCommand(deps.pool, { partition: partitionOf(sourceRoute) }, async (tx) => {
+  await runCommand(deps.pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx) => {
     await eraseField.run(tx, { route: sourceRoute, id, author_id: accountId });
     return noEffect(null);
   });
@@ -143,7 +147,7 @@ export async function eraseAccountUploadsPage(
   if (cursor?.after) route(cursor.after);
   const phase = cursor?.phase ?? 'media';
   const after = cursor?.after ?? first;
-  const rows = await runCommand(deps.pool, { partition: partitionOf(home) }, async (tx) =>
+  const rows = await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) =>
     noEffect(await page.run(tx, { route: home, account_id: accountId, phase, after, limit: pageSize })),
   );
   const keys = rows.value;
@@ -168,7 +172,7 @@ export async function eraseAccountUploadsPage(
   if (found === pageSize) next = { phase, after: keys.at(-1)!.id };
   else if (phase === 'media') next = { phase: 'fields', after: null };
   if (phase === 'media' || phase === 'fields') {
-    await runCommand(deps.pool, { partition: partitionOf(home) }, async (tx) => {
+    await runCommand(deps.pool, { maintenance: true, partition: partitionOf(home) }, async (tx) => {
       await remove.run(tx, {
         route: home,
         account_id: accountId,
@@ -195,7 +199,7 @@ export function createAccountUploadIndexEffect(pool: Pool, storage?: MediaStorag
       const accountRoute = route(accountId);
       const phase = event.type === types[0] ? 'media' : 'fields';
       const locator = `${phase}:${id}`;
-      const result = await runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
+      const result = await runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute) }, async (tx) => {
         if (await lockErasureFence(tx, accountId)) {
           await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
           await markAccountErasureFound(tx, accountId, phase === 'media' ? 'delivery' : 'content');

@@ -40,8 +40,9 @@ test('a command with 1,001 events fails before commit and leaves no position, ev
     pool,
     {
       partition,
-      basis: { actorAccountId, clientId: 'test', requestedBy: null },
-      receipt: { actorAccountId, kind: 'test.command', key: 'oversized', digest: new Uint8Array(32) },
+      principal: { kind: 'account', id: actorAccountId },
+      basis: { clientId: 'test', requestedBy: null },
+      receipt: { kind: 'test.command', key: 'oversized', digest: new Uint8Array(32) },
     },
     async () => ({ value: { accepted: true }, events: events(MAX_COMMAND_EVENTS + 1) }),
   ).catch((caught: unknown) => caught);
@@ -71,7 +72,7 @@ test('a command with 1,001 events fails before commit and leaves no position, ev
 });
 
 test('a command with 1,000 events commits', async () => {
-  const result = await runCommand(pool, { partition }, async () => ({
+  const result = await runCommand(pool, { maintenance: true, partition }, async () => ({
     value: 'committed',
     events: events(MAX_COMMAND_EVENTS),
   }));
@@ -116,6 +117,6 @@ test('New command stays within its bound as k grows', async () => {
     bounds: { rows: 'linear', blocks: 'linear', statements: 'constant' },
     grow: async () => {},
     operation: async (db, count) =>
-      runCommand(db.pool, { partition }, async () => ({ value: null, events: events(count) })),
+      runCommand(db.pool, { maintenance: true, partition }, async () => ({ value: null, events: events(count) })),
   });
 });

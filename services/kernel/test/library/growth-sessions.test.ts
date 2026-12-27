@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -188,9 +189,9 @@ async function seedLibrary(fixture: Fixture, previous: number, scale: number, re
          ${routedSql('43000000')} FROM other_sessions
      )
      INSERT INTO library.progress_session
-       (route, session_id, account_id, subject_id, version_subject_id, mode, unit, total, amount, locator,
+       (library_profile_pin,route, session_id, account_id, subject_id, version_subject_id, mode, unit, total, amount, locator,
         "position", completed_unit_count, state, revision, started_at, completed_at, transaction_id)
-     SELECT route, session_id, account_id, subject_id, NULL, mode, unit, NULL, NULL, NULL, NULL,
+     SELECT ${storedProfilePinSql},route, session_id, account_id, subject_id, NULL, mode, unit, NULL, NULL, NULL, NULL,
        completed_unit_count, 'active', revision, $6::timestamptz, NULL, transaction_id
      FROM source`,
     [route, from, to, fixture.actor.accountId, fixture.subjectId, recordedAt],

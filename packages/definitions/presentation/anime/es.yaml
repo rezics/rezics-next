@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: 'Planeado'
-      in_progress: 'En curso'
-      completed: 'Completado'
+      planned: 'Quiero ver'
+      in_progress: 'Estoy viendo'
+      completed: 'Visto'
       paused: 'En pausa'
       dropped: 'Abandonado'
     units:
@@ -57,9 +57,9 @@ libraryProfiles:
         owned: 'En propiedad'
   anime.season:
     states:
-      planned: 'Planeado'
-      in_progress: 'En curso'
-      completed: 'Completado'
+      planned: 'Quiero ver'
+      in_progress: 'Estoy viendo'
+      completed: 'Visto'
       paused: 'En pausa'
       dropped: 'Abandonado'
     units:
@@ -81,9 +81,9 @@ libraryProfiles:
         owned: 'En propiedad'
   anime.episode:
     states:
-      planned: 'Planeado'
-      in_progress: 'En curso'
-      completed: 'Completado'
+      planned: 'Quiero ver'
+      in_progress: 'Estoy viendo'
+      completed: 'Visto'
       paused: 'En pausa'
       dropped: 'Abandonado'
     units:
@@ -105,9 +105,9 @@ libraryProfiles:
         owned: 'En propiedad'
   anime.film:
     states:
-      planned: 'Planeado'
-      in_progress: 'En curso'
-      completed: 'Completado'
+      planned: 'Quiero ver'
+      in_progress: 'Estoy viendo'
+      completed: 'Visto'
       paused: 'En pausa'
       dropped: 'Abandonado'
     units:

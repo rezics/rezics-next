@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
-import { readIdentityMappings } from '../../src/semantic/identity-epoch-read.ts';
+import { readIdentityMappings } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { capture, costOf, openGrowthDatabase, type Capture } from '../support/growth.ts';
 import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
 import { home, identityEpochDatabase, seedLegacyRoot } from './support/identity-epoch.ts';

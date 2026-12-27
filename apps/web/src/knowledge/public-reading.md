@@ -1,0 +1,160 @@
+# Publish, cite and reuse an exact revision
+
+[Knowledge](README.md)
+
+A public link identifies a selected revision. The writer can continue editing in
+private while readers follow the same public source. Check the source again before
+copy, export or comparison.
+
+## Public reading and return
+
+Checking for updates compares the latest private revision and publication selection with the displayed pair.
+The result belongs only to the pair that was checked. Previewing a publication shows the public projection of
+the saved revision. Withdrawal review explains what readers will lose. The writer can inspect associated
+Subjects and exact version details before confirming. The public reading links keep their published
+revision separate from the private saved version. Neither opening a review nor following a link publishes a draft.
+
+Publication reading links retain one ephemeral return coordinate in the current QueryClient lifetime. Ordinary
+clicks use the installed public route; modified clicks carry no private origin. Session or exposure replacement,
+locale change and departure to unrelated routes clear the coordinate. The return never enters a URL parameter,
+query result, persistent storage or SSR. A retired public document visit hides its body and exact-reuse controls immediately.
+When no loader is running, it offers Read again at the current live/exact address rather than an indefinite
+preparing state. The action obtains fresh native admission; it never revives a retired response. Its callback is
+bound to the current request and monotonic session revision, so an older detached control cannot initiate a read
+under a replacement credential. Loader transitions keep the existing preparing state.
+Returning opens the original private route and requires fresh admission;
+it supplies neither public permission nor a saved draft. A direct notebook return reads the installed notebook route.
+A link callback captured before session/exposure retirement cannot reinstall the old return coordinate. Existing
+notebook-frontier return semantics stay separate.
+
+Exact private heads and outline pages do not supply a notebook title or unvisited ancestor
+labels. The interface uses document identity and visited breadcrumbs rather than inventing those labels. The
+private publication observation supplies the publication identity. On a fresh editor visit, a separate anonymous
+public read matches that identity and returns the published revision for the visible label and exact link. An
+acknowledged command receipt can supply the same display immediately. A later private save keeps the display tied
+to the selected publication. Each public link checks current public access when opened. Native authorization and
+all command contracts remain with their existing owners.
+
+From a public note, admitted writers can start a new private note with the exact citation, including a selected
+passage. The handoff carries only the public Subject and a relative citation with its publication identity.
+Cite this source checks the public selection again. Only Apply reference adds the managed target and the
+writer’s optional label. A failed check never substitutes the live version. Titles shown during verification
+stay out of the note. Add reference starts with exact link entry, offers Subject search and keeps manual entry
+in a disclosure. Before applying, the author can review visible text from a verified public paragraph,
+heading or code block. This excerpt belongs only to the check. The passage chosen under Attach to belongs
+to the author's draft. Both the attachment picker and public passage links show the chosen text so the
+reader can distinguish repeated beginnings. Editing, opening and inspection
+share one row per reference and retain separate controls for each action.
+
+For a [selected catalogue fact](../../../../docs/knowledge/references.md), Review fact to add checks the incoming
+assertion before Apply reference can add it. Each attached fact has its own numbered check. The private editor
+uses the same visible draft text as Attach to. Opening a fact for editing retires any previous inspection.
+Only a fresh check can display the edition, field, value and sources. In a private note, a matching
+attached fact also offers **Why this value**. Open that public Global statement in a separate tab
+without a referrer or a return address. The destination reads the current selection again. A changed
+or unavailable fact leaves the writer's claim intact and offers no evidence link.
+
+When reading, a numbered marker identifies the attached paragraph or heading as a whole. There is no
+phrase range. Follow it to the source row and use Back to passage to focus that marker, even when titles
+repeat. Trailing standalone labels for these references keep their block addresses on the corresponding
+rows. Other authored components remain in place. Public links open in another tab from the body. Escape
+in an inspection returns to its opener. Private inspection offers the current notebook when available. A canonical private document link must
+identify this target, and explicit notebook ID entry remains available. The selection stays out of public
+links. Changing the field retires displayed and pending results immediately. Returning to
+an earlier address requires a fresh inspection. Tall targets start below the shell and inspection controls.
+Short targets stay centered.
+
+An owner can choose a live document or saved revision from the same notebook. The picker reads one
+outline window at a time and excludes the current document. Confirmation checks the reviewed revision
+and digest again. Live references recheck the current document and store only the document address.
+A pasted live link must be canonical. An exact citation or a private link cannot become a live public link.
+A short excerpt outside spoilers helps distinguish same-title notes during
+review and stays out of the draft. Confirmation fills the target and clears any previous target block. The author
+keeps the existing label and source block and decides when to apply the reference. No notebook title or
+private document title is inserted into the writing. A change of reader retires the selection.
+
+## Public citation identity and disclosed bytes
+
+Public documents require both digests: `sourceSha256` identifies the immutable raw revision for exact citations;
+`sha256` verifies the disclosed canonical bytes. The anonymous reader verifies those actual bounded bytes before
+showing them. Redaction may make the two digests differ; it never changes the citation to the projection digest.
+Public reference inspection returns source identity while rendering only the admitted public body. Private
+inspection keeps the raw authoring digest. Public portable selections and public provenance require both digests
+and their publication identity; authoring provenance retains its independent canonical digest without invented
+public metadata. Missing or malformed public source identity is not inferred from visible bytes.
+
+An exact public reader can explicitly compare with the current publication before citing. One live public read
+and, for a different selection, one recheck of the pinned public revision supply the pair. Loss of admission or
+a change to the pinned body, references or source attribution retires the displayed source. Withdrawal
+of a copied source can remove its attribution even when the visible body digest stays the same. No history
+enumeration or private read is involved.
+The comparison uses the history block identity and order algorithm on visible text runs only, excluding spoilers,
+footnotes, media and formatting. Passage comparisons start with the cited top-level block,
+including when only other blocks changed. A citation outside the comparable text has no inferred match.
+Readers can inspect differences individually and return to the citation. Both links pin their own publication
+and source digest. The original citation remains selected.
+Closing the comparison or leaving the reading discards the pair.
+
+The private editor can compare a saved copy's original public selection with the current public selection.
+The same action is available from either saved history revision with a public copy origin and after an explicit
+public inspection of an exact citation. An authoring origin and an inspection through a private notebook
+cannot start this public comparison. Only the source's public address, revision, publication and source digest
+participate in the reads. No notebook address, draft, private label or local selection goes to the public reader.
+Both sides require fresh public disclosure. A lost publication or missing block clears the comparison, and
+a changed citation body also clears its inspected preview. The editor keeps its body, pending edits, source
+manifest and original save basis. Opening either version in a new tab leaves the comparison in place.
+Closing the pair drops its public text. A later comparison reads again.
+
+Exact reuse keeps public reading independent of its private destination. Copy refusal can mean destination
+permission or absence, so it retires the transfer controls without claiming the public source disappeared. A
+source-only export refusal may retire that source reading. Session/current-reader fences still close all old
+transfer controls and their retained bytes.
+
+The transfer visit follows both digests, the publication, the admitted references and the public source
+attribution. A fresh public export compares that same selection with the canonical envelope before downloading.
+Any mismatch retires the displayed source, its loader observation and the retained download. Retry requests a
+fresh reading at the original address. Local Save again still uses the admitted bytes of the same visit.
+Keep the document title, the public or private scope and the limits of the file visible. Source details
+hold the exact identifiers and filename. Once a file is prepared, the main download action saves those
+same bytes. A separate request in source details rechecks access and exports this revision again.
+Choosing a notebook replaces export controls with the destination and its private-copy consequences.
+Cancelling an unsubmitted selection preserves the prepared download. A pending, uncertain or acknowledged
+copy must resolve through its existing command and readback path.
+
+Fresh export and copy confirmation cannot overlap, so an export cannot discard a pending copy, an uncertain
+retry or an outstanding receipt read. A source change never rewrites a previously created private copy.
+
+## Managed image bindings
+
+Knowledge images retain `rezics-media:` locators in the canonical image/media `src`. Bare locators request an owned
+claim; explicit locators preserve their independent original authoring/public selection. Public source coordinates
+use the immutable source digest and publication identity. Rendering never replaces those attrs with a derivative
+URL or a temporary grant, and copying never turns an original source into a new ownership claim.
+
+One bounded index collects at most 32 managed sources. The existing Media presentations operation groups them by
+exact source context, at most four groups in flight, with no per-node metadata or body hydration. Only native
+returned format/width variants produce byte links, through the ordinary media route with the original Knowledge
+context. Public-context metadata is independently anonymous; authoring context requires the prepared owner.
+Unavailable groups or byte failures conceal their image/credit while the document and independent images remain
+useful. The existing MediaImage primitive owns lazy picture selection and failed-byte presentation.
+
+Discovery rows show the publication date and available language. The document keeps its licence beside the
+citation tools. List every disclosed image credit in Sources at the end of the document, including drafts and
+individual revisions. Repeated uses of one source share an entry while at least one copy has loaded successfully.
+Keep comparisons separate by revision. Changing access or losing the image removes the corresponding credit.
+
+Uploads use the existing reservation, byte transfer, completion and recovery port with `knowledge-image` and a
+real saved document ID. An ordinary blank save establishes that container. Each editor occurrence/File retains its
+original key and CSRF/viewer binding for retry; returned bare locators remain canonical. Shared editor insertion
+already bounds images and pending attachments to 32. Pending/failed attachments hold Knowledge save/reference
+editing until the existing upload retry/dismissal flow settles. Generic image node-view resolution remains the
+shared editor owner's display-only hook; it must not alter snapshots or exported bytes.
+
+## Check the boundary
+
+Compare [public reading](../../tests/knowledge-public-read.test.ts),
+[publication selection](../../tests/knowledge-publication.test.tsx),
+[mounted transfer](../../tests/knowledge-transfer-mounted.test.tsx) and
+[media admission](../../tests/knowledge-media.test.ts). Change the source after
+confirmation and inspect both destinations. A valid copy in a private notebook
+does not preserve access to a withdrawn original.

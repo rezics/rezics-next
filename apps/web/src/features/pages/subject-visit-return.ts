@@ -1,3 +1,9 @@
+import {
+  bookContentsChaptersFragment,
+  bookContentsFragment,
+  chapterRecordFragment,
+  editionReadingFragment,
+} from '../../books/reader/book-link';
 import { characterReturn, gameItemReturn } from '../catalogue/game-content-visit';
 import { stepAt } from '../../subject/step-locator';
 import { arcReturn } from '../catalogue/story-arc-reader/navigation';
@@ -40,7 +46,7 @@ const collectionDestination = new RegExp(`^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/
 const discussionRowFragment = new RegExp(`^#subject-(?:question|replies)-${uuid}$`);
 const subjectCommunityFragment = /^#subject-community-[A-Za-z0-9_-]{1,64}$/u;
 const personBiographyWindows = ['biography', 'occupations', 'languages', 'affiliations'] as const;
-export const bookContentsChaptersFragment = '#book-contents-chapters';
+export { bookContentsChaptersFragment };
 
 export type PersonBiographyReturn = {
   context: string;
@@ -1064,6 +1070,8 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject?.[2] === 'works' && parseCreditReturn(fragment)) &&
       fragment !== '#literary-reader' &&
       !bookChaptersReturn &&
+      !(subject && !subject[2] && (fragment === editionReadingFragment || fragment === chapterRecordFragment)) &&
+      !(subject?.[2] === 'contents' && fragment === bookContentsFragment) &&
       !(subject && !subject[2] && (fragment === '#work-franchise' || parseWorkFranchiseReturn(fragment))) &&
       !(subject?.[2] && (fragment === '#work-franchise' || franchiseReturn !== undefined) && finiteWorkRegion) &&
       !(subject && !subject[2] && organizationHistoryVisitReturn(fragment)) &&

@@ -4,9 +4,8 @@ import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { PLATFORM_RESOURCE } from '../access/governance-reach.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import type { Admission, AdmissionYield, JobContext } from '../http/request.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
@@ -130,14 +129,7 @@ const failures = {
   404: problemSchema('not_found'),
   409: problemSchema('conflict'),
   413: problemSchema('content_too_large'),
-  429: problemSchema('rate_limited'),
-  503: problemSchema(
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'overloaded',
-    'partition_unavailable',
-    'rate_limit_unavailable',
-  ),
+  503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
 };
 
 type Action = 'account:read' | 'account:update' | 'exposure:manage_read' | 'exposure:open';

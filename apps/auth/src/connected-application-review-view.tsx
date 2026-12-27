@@ -1,7 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ClientIdentifier, PermissionAccount, type PermissionActor } from './permission-identity';
 import { useLayoutEffect, useRef, type Ref } from 'react';
-import { ShortIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowLeft, LockKeyhole, TriangleAlert } from 'lucide-react';
 import { isDeveloperClientId } from '@rezics/auth-contract';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -96,7 +95,7 @@ function ApplicationIdentity({
   sharing = false,
 }: {
   row: GrantedConsent;
-  peers?: string[];
+  peers: string[];
   sharing?: boolean;
 }) {
   const name = row.display_name?.trim();
@@ -104,7 +103,7 @@ function ApplicationIdentity({
     <div className="grid min-w-0 gap-1">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="min-w-0 text-lg font-semibold tracking-tight">
-          {name ? <bdi>{name}</bdi> : <ClientIdentifier id={row.client_id} />}
+          <bdi>{name || m.auth_inventory_unnamed()}</bdi>
         </h3>
         <span className="text-sm text-muted-foreground">
           {sharing
@@ -118,30 +117,7 @@ function ApplicationIdentity({
                   : permissionCount(row.granted.length)}
         </span>
       </div>
-      {name ? (
-        <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          {peers ? (
-            <>
-              <span>{m.auth_owned_identifier()}</span>
-              <ShortIdentifier
-                value={row.client_id}
-                peers={peers}
-                labels={{
-                  copy: m.auth_owned_copy(),
-                  copied: m.auth_owned_copied(),
-                  failed: m.auth_owned_copy_failed(),
-                  inspect: m.auth_connected_inspect_id(),
-                  collapse: m.auth_connected_hide_id(),
-                }}
-              />
-            </>
-          ) : (
-            <span>
-              <ClientIdentifier id={row.client_id} />
-            </span>
-          )}
-        </div>
-      ) : null}
+      <ClientIdentifier id={row.client_id} peers={peers} />
     </div>
   );
 }
@@ -250,7 +226,7 @@ export function ConnectedApplicationReviewView({
           identity={
             <div className="flex gap-3">
               <AppMark id={row.client_id} />
-              <ApplicationIdentity row={row} sharing />
+              <ApplicationIdentity row={row} sharing peers={peers} />
             </div>
           }
           onBack={onCancel}
@@ -286,7 +262,7 @@ export function ConnectedApplicationReviewView({
         </button>
         <div className="flex items-start gap-3">
           <AppMark id={row.client_id} />
-          <ApplicationIdentity row={row} sharing={disconnect} {...(!selection.confirming ? { peers } : {})} />
+          <ApplicationIdentity row={row} sharing={disconnect} peers={peers} />
         </div>
         {!selection.confirming && account ? <PermissionAccount account={account} /> : null}
         {disconnect && !selection.confirming ? (
@@ -334,13 +310,12 @@ export function ConnectedApplicationReviewView({
           <div className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-foreground">
             <TriangleAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
             <div className="grid min-w-0 gap-1 text-sm">
-              {!single ? (
-                <p>
-                  <bdi dir="ltr" className="font-mono select-text">
-                    {row.client_id}
-                  </bdi>
+              {!single && (
+                <p className="font-medium">
+                  <bdi>{row.display_name?.trim() || m.auth_inventory_unnamed()}</bdi>{' '}
+                  <ClientIdentifier id={row.client_id} peers={peers} />
                 </p>
-              ) : null}
+              )}
               {account ? <PermissionAccount account={account} /> : null}
               <p className="font-semibold">
                 {selection.retained.length > 0
@@ -533,11 +508,12 @@ export function ConnectedApplicationReviewView({
                 return preflight ? (
                   <Item key={row.client_id} render={<li />} className="py-5">
                     <ItemContent className="min-w-0 gap-3 wrap-anywhere">
-                      <ApplicationIdentity row={row} />
+                      <ApplicationIdentity row={row} peers={peers} />
                       {current && isDeveloperClientId(row.client_id) ? <p>{sharingMessages().connection}</p> : null}
                       {row.granted.length ? (
                         <ConnectedPermissions
                           overview
+                          granted
                           scopes={row.granted}
                           label={permissionCount(row.granted.length)}
                         />

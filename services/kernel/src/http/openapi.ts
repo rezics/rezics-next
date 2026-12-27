@@ -2,7 +2,11 @@ import { toOpenAPISchema } from '@elysia/openapi';
 import { unwrapSchema } from '@elysia/openapi/openapi';
 import type { AnyElysia } from 'elysia/base';
 import { customMethodPath } from './custom-method.ts';
-import { PROBLEMS, type ProblemCode } from './problem.ts';
+import { createHash } from 'node:crypto';
+import { isReadOnlyOperation } from './route-metadata.ts';
+import { kernelWriteRateFor } from './write-rate-routes.ts';
+import { PROBLEMS, PROBLEM_TYPE_BASE, problemEffects, type ProblemCode } from '@rezics/operations/problem';
+import { problemSchema } from './problem-schema.ts';
 
 const SECURITY_SCHEMES = {
   bearerAuth: { type: 'http', scheme: 'bearer' },
@@ -22,12 +26,13 @@ type Operation = RecordValue & {
   responses?: Record<string, Response>;
   security?: Record<string, unknown>[];
 };
-type OpenApiDocument = {
+export type OpenApiDocument = {
   openapi: string;
   info: { title: string; version: string };
   paths: Record<string, Record<string, Operation>>;
   components: {
     schemas: Record<string, unknown>;
+    responses?: Record<string, Response>;
     securitySchemes: typeof SECURITY_SCHEMES;
   };
 };
@@ -56,60 +61,70 @@ function schemaReference(value: RecordValue, schemas: Record<string, unknown>): 
   return schemas[name];
 }
 
-function codeValues(
-  value: unknown,
-  schemas: Record<string, unknown>,
-  seen: Set<unknown> = new Set(),
-): string[] | undefined {
-  if (!isRecord(value) || seen.has(value)) return undefined;
-  seen.add(value);
-
-  if (typeof value.$ref === 'string') {
-    const referenced = schemaReference(value, schemas);
-    return referenced === undefined ? undefined : codeValues(referenced, schemas, seen);
-  }
-  if (typeof value.const === 'string') return [value.const];
-  if (Array.isArray(value.enum)) {
-    return value.enum.length > 0 && value.enum.every((code) => typeof code === 'string')
-      ? (value.enum as string[])
-      : undefined;
-  }
-
-  const variants = Array.isArray(value.anyOf) ? value.anyOf : Array.isArray(value.oneOf) ? value.oneOf : undefined;
-  if (!variants?.length) return undefined;
-  const values = variants.map((variant) => codeValues(variant, schemas, new Set(seen)));
-  return values.every((codes): codes is string[] => codes !== undefined) ? values.flat() : undefined;
+export interface ProblemVariant {
+  schema: RecordValue;
+  code: ProblemCode;
+  properties: RecordValue;
+  required: readonly string[];
 }
 
-function problemCodes(
+/** Resolve the same closed variants for publication and for Eden's per-method error types. */
+export function problemVariants(
   value: unknown,
-  schemas: Record<string, unknown>,
+  schemas: Record<string, unknown> = {},
   seen: Set<unknown> = new Set(),
-): string[] | undefined {
+): ProblemVariant[] | undefined {
   if (!isRecord(value) || seen.has(value)) return undefined;
   seen.add(value);
-
-  if (typeof value.$ref === 'string') {
-    const referenced = schemaReference(value, schemas);
-    return referenced === undefined ? undefined : problemCodes(referenced, schemas, seen);
+  if (typeof value.$ref === 'string') return problemVariants(schemaReference(value, schemas), schemas, seen);
+  const alternatives = Array.isArray(value.anyOf) ? value.anyOf : Array.isArray(value.oneOf) ? value.oneOf : undefined;
+  if (alternatives) {
+    if (!alternatives.length) return undefined;
+    const variants = alternatives.map((child) => problemVariants(child, schemas, new Set(seen)));
+    return variants.every((v): v is ProblemVariant[] => v !== undefined) ? variants.flat() : undefined;
   }
+  const { properties, required } = value;
+  if (
+    value.type !== 'object' ||
+    value.additionalProperties !== false ||
+    !isRecord(properties) ||
+    !Array.isArray(required) ||
+    !PROBLEM_MEMBERS.every((name) => required.includes(name) && isRecord(properties[name]))
+  )
+    return undefined;
 
-  const variants = Array.isArray(value.anyOf) ? value.anyOf : Array.isArray(value.oneOf) ? value.oneOf : undefined;
-  if (variants) {
-    if (variants.length === 0) return undefined;
-    const codes = variants.map((variant) => problemCodes(variant, schemas, new Set(seen)));
-    return codes.every((items): items is string[] => items !== undefined) ? codes.flat() : undefined;
-  }
-
-  const properties = value.properties;
-  if (!isRecord(properties) || !PROBLEM_MEMBERS.every((name) => Object.hasOwn(properties, name))) return undefined;
-  return codeValues(properties.code, schemas);
+  // Substituting a union of independent codes, titles and effects would allow
+  // impossible combinations and give Eden a stronger guarantee than the wire.
+  const literal = (name: string) => {
+    const field = properties[name];
+    return isRecord(field) ? field.const : undefined;
+  };
+  const key = literal('code');
+  if (typeof key !== 'string' || !Object.hasOwn(PROBLEMS, key)) return undefined;
+  const code = key as ProblemCode;
+  const definition = PROBLEMS[code];
+  const effects = problemEffects(code);
+  const effect = properties.effect_status;
+  const choices = isRecord(effect) && Array.isArray(effect.enum) ? effect.enum : [];
+  const id = properties.request_id;
+  if (
+    literal('type') !== PROBLEM_TYPE_BASE + code ||
+    literal('title') !== definition.title ||
+    literal('status') !== definition.status ||
+    literal('retryable') !== definition.retryable ||
+    !isRecord(id) ||
+    id.type !== 'string' ||
+    !isRecord(effect) ||
+    (effects.length === 1
+      ? effect.const !== effects[0]
+      : choices.length !== effects.length || !effects.every((entry) => choices.includes(entry)))
+  )
+    return undefined;
+  return [{ schema: value, code, properties, required }];
 }
 
-/** Checks that a schema has the fixed Problem members and only catalogued codes. */
 export function isProblemSchema(value: unknown, schemas: Record<string, unknown> = {}): boolean {
-  const codes = problemCodes(value, schemas);
-  return codes !== undefined && codes.length > 0 && codes.every((code) => Object.hasOwn(PROBLEMS, code));
+  return problemVariants(value, schemas) !== undefined;
 }
 
 function titleForCode(code: ProblemCode): string {
@@ -215,35 +230,233 @@ function restoreJsonRequestBody(operation: Operation, route: Route): void {
   requestBody.content = { ...(requestBody.content ?? {}), 'application/json': { schema: openApiSchema } };
 }
 
-function validateErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
-  for (const [status, response] of Object.entries(operation.responses ?? {})) {
-    const statusCode = Number(status);
-    if (!Number.isInteger(statusCode) || statusCode < 400 || statusCode >= 600) continue;
+// These failures occur before or outside the owner handler. Optional bearer routes
+// also authenticate supplied credentials. The mounted write budget includes defaults.
+function commonProblems(operation: Operation, method: string): ProblemCode[] {
+  const codes: ProblemCode[] = [];
+  const exposure = operation['x-exposure'];
+  if (typeof exposure === 'string') {
+    codes.push(
+      'invalid_request',
+      'authentication_required',
+      'invalid_credentials',
+      'internal_error',
+      'overloaded',
+      'deadline_exceeded',
+    );
+    if (exposure.startsWith('gate:')) codes.push('platform_closed');
+    if (operation['x-authority-anchor'] === 'own-account') codes.push('forbidden');
+    if (operation.requestBody || !['get', 'head', 'options'].includes(method)) codes.push('content_too_large');
+  }
+  if (operation['x-rate-limit']) codes.push('rate_limited', 'rate_limit_unavailable');
+  return codes;
+}
 
-    const content = response.content;
-    const media = content?.['application/json'] ?? content?.['application/problem+json'];
-    if (!media || !isProblemSchema(media.schema, schemas))
-      throw new Error(`${method.toUpperCase()} ${path} ${status}: error responses are problem documents`);
+function publishProblemHeaders(response: Response, codes: readonly ProblemCode[]) {
+  const headers = isRecord(response.headers) ? response.headers : {};
+  const has = (name: string) => Object.keys(headers).some((key) => key.toLowerCase() === name);
+  if (
+    codes.some(
+      (code) =>
+        code === 'invalid_request' ||
+        code === 'invalid_credentials' ||
+        code === 'authentication_required' ||
+        code === 'forbidden',
+    ) &&
+    !has('www-authenticate')
+  )
+    headers['WWW-Authenticate'] = {
+      description: 'Authentication challenge when credentials are absent, invalid or insufficient.',
+      schema: { type: 'string' },
+    };
+  if (
+    codes.some((code) =>
+      [
+        'rate_limited',
+        'rate_limit_unavailable',
+        'board_slow_mode',
+        'overloaded',
+        'partition_unavailable',
+        'transaction_retry_exhausted',
+        'atomic_guard_unavailable',
+        'semantic_not_ready',
+        'dependency_unavailable',
+        'presentation_not_ready',
+        'index_not_ready',
+      ].includes(code),
+    ) &&
+    !has('retry-after')
+  ) {
+    const seconds = { type: 'integer', minimum: 1 };
+    const date = { type: 'string', description: 'HTTP-date' };
+    headers['Retry-After'] = {
+      description: 'Earliest retry when the server provides a delay.',
+      schema: codes.includes('board_slow_mode') ? { anyOf: [seconds, date] } : seconds,
+    };
+  }
+  if (Object.keys(headers).length) response.headers = headers;
+}
 
-    const codes = problemCodes(media.schema, schemas) as string[];
-    response.content = { 'application/problem+json': media };
+// Route families can share refusal schemas. Reads have no command receipt or event
+// batch, including a POST explicitly mounted as a read. Keep other 410/422 variants.
+const commandProblems = new Set<ProblemCode>(['command_result_erased', 'idempotency_conflict', 'too_many_events']);
+
+function publishErrorResponses(operation: Operation, method: string, path: string, schemas: Record<string, unknown>) {
+  const readOnly = isReadOnlyOperation(method, operation);
+  const responses = (operation.responses ??= {});
+  const declared = new Set(Object.keys(responses));
+  const common = new Map<number, ProblemCode[]>();
+  for (const code of commonProblems(operation, method)) {
+    const { status } = PROBLEMS[code];
+    const codes = common.get(status) ?? [];
+    codes.push(code);
+    common.set(status, codes);
+    responses[status] ??= { description: `Response for status ${status}` };
+  }
+  for (const [status, response] of Object.entries(responses)) {
+    if (!/^[45]\d\d$/.test(status)) continue;
+    const media = response.content?.['application/problem+json'] ?? response.content?.['application/json'];
+    const authored = media ? problemVariants(media.schema, schemas) : [];
+    const missing = common.get(Number(status)) ?? [];
+    if (
+      !authored ||
+      (!media && declared.has(status)) ||
+      authored.some(({ code }) => PROBLEMS[code].status !== Number(status))
+    )
+      throw new Error(
+        `${method.toUpperCase()} ${path} ${status}: error responses are problem documents for that status`,
+      );
+
+    const applicable = readOnly ? authored.filter(({ code }) => !commandProblems.has(code)) : authored;
+    const codes = new Set(applicable.map(({ code }) => code));
+    const variants: unknown[] =
+      media && applicable.length === authored.length ? [media.schema] : applicable.map(({ schema }) => schema);
+    for (const code of missing) {
+      if (codes.has(code)) continue;
+      codes.add(code);
+      variants.push(unwrapSchema(problemSchema(code)));
+    }
+    if (variants.length === 0) {
+      delete responses[status];
+      continue;
+    }
+    const schema = variants.length === 1 ? variants[0] : { anyOf: variants };
+    response.content = { 'application/problem+json': { ...media, schema } };
+    publishProblemHeaders(response, [...codes]);
     if (response.description === `Response for status ${status}`)
-      response.description = codes.map((code) => titleForCode(code as ProblemCode)).join('; ');
+      response.description = [...codes].map(titleForCode).join('; ');
   }
 }
 
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
+// @elysia/openapi emits string enums for numeric literal unions. It also folds
+// null into the type array without adding it to an enum or lifting a const.
+function literalSchema(schema: RecordValue): RecordValue {
+  const nullable = Array.isArray(schema.type) && schema.type.includes('null');
+  if (Array.isArray(schema.enum)) {
+    const values = nullable && !schema.enum.includes(null) ? [...schema.enum, null] : schema.enum;
+    const members = values.filter((item) => item !== null);
+    if (
+      (schema.type === 'string' || (Array.isArray(schema.type) && schema.type.includes('string'))) &&
+      members.length &&
+      members.every((item) => typeof item === 'number')
+    ) {
+      const type = members.every(Number.isInteger) ? 'integer' : 'number';
+      return { ...schema, type: nullable ? [type, 'null'] : type, enum: values };
+    }
+    if (values !== schema.enum) return { ...schema, enum: values };
+  }
+  if (nullable && Object.hasOwn(schema, 'const') && schema.const !== null) {
+    const { const: value, ...rest } = schema;
+    return { ...rest, enum: [value, null] };
+  }
+  return schema;
+}
+
+type Location = 'document' | 'schema' | 'schemas' | 'data';
+function childLocation(location: Location, key: string): Location {
+  if (location === 'data') return 'data';
+  if (location === 'schemas') return 'schema';
+  if (key === 'example' || key === 'examples' || key === 'default' || key === 'const' || key === 'enum') return 'data';
+  if (location === 'document') return key === 'schema' || key === 'schemas' ? key : 'document';
+  if (key === 'properties' || key === 'patternProperties' || key === '$defs' || key === 'dependentSchemas')
+    return 'schemas';
+  return 'schema';
+}
+
+function canonical(value: unknown, location: Location = 'document'): unknown {
+  if (Array.isArray(value)) return value.map((child) => canonical(child, location));
   if (!isRecord(value)) return value;
+  const record = location === 'schema' ? literalSchema(value) : value;
   return Object.fromEntries(
-    Object.keys(value)
+    Object.keys(record)
       .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
-      .map((key) => [key, canonical(value[key])]),
+      .map((key) => [key, canonical(record[key], childLocation(location, key))]),
   );
 }
 
+// Project first. Never include an invisible operation's schemas or responses in a viewer's document.
+function referencedSchemas(paths: OpenApiDocument['paths'], schemas: Record<string, unknown>) {
+  const used: Record<string, unknown> = Object.create(null);
+  function visit(value: unknown) {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!isRecord(value)) return;
+    if (typeof value.$ref === 'string' && value.$ref.startsWith('#/components/schemas/')) {
+      const name = value.$ref.split('/')[3]!.replaceAll('~1', '/').replaceAll('~0', '~');
+      if (!Object.hasOwn(schemas, name)) throw new Error(`Missing schema ${name}`);
+      if (!Object.hasOwn(used, name)) {
+        const schema = schemas[name];
+        if (isRecord(schema) && schema.$id === value.$ref) {
+          // Elysia stamps the local component pointer as a schema ID. Keep the document as the base URI.
+          const { $id, ...component } = schema;
+          used[name] = component;
+        } else used[name] = schema;
+        visit(used[name]);
+      }
+    }
+    for (const child of Object.values(value)) visit(child);
+  }
+  visit(paths);
+  return used;
+}
+
+/** Input is canonical. Share only byte-identical error responses, including their headers and descriptions. */
 export function formatDocument(document: OpenApiDocument): string {
-  return `${JSON.stringify(canonical(document), null, 2)}\n`;
+  const paths: OpenApiDocument['paths'] = {};
+  const repeated = new Map<string, { status: string; response: Response; uses: Record<string, Response>[] }>();
+  for (const [path, operations] of Object.entries(document.paths)) {
+    const published: Record<string, Operation> = {};
+    paths[path] = published;
+    for (const [method, operation] of Object.entries(operations)) {
+      if (!operation.responses) {
+        published[method] = operation;
+        continue;
+      }
+      const responses = { ...operation.responses };
+      published[method] = { ...operation, responses };
+      for (const [status, response] of Object.entries(responses)) {
+        if (!/^[45]\d\d$/.test(status)) continue;
+        const key = status + JSON.stringify(response);
+        const group = repeated.get(key);
+        if (group) group.uses.push(responses);
+        else repeated.set(key, { status, response, uses: [responses] });
+      }
+    }
+  }
+  const responses: Record<string, Response> = {};
+  for (const [key, { status, response, uses }] of repeated) {
+    if (uses.length < 2) continue;
+    const name = `Problem${status}_${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+    if (Object.hasOwn(responses, name)) throw new Error(`Duplicate component name ${name}`);
+    responses[name] = response;
+    const reference = { $ref: '#/components/responses/' + name };
+    for (const use of uses) use[status] = reference;
+  }
+  const components = {
+    ...(Object.keys(responses).length ? { responses: canonical(responses) } : {}),
+    schemas: canonical(referencedSchemas(document.paths, document.components.schemas), 'schemas'),
+    securitySchemes: document.components.securitySchemes,
+  };
+  return `${JSON.stringify({ ...document, components, paths }, null, 2)}\n`;
 }
 
 export function openApiDocument(app: AnyElysia): OpenApiDocument {
@@ -264,7 +477,9 @@ export function openApiDocument(app: AnyElysia): OpenApiDocument {
       validateSecurity(operation, method, route.path);
       restoreJsonRequestBody(operation, route);
       if (route.hooks?.detail?.['x-body-mode'] !== 'raw') validateRequestBody(operation, method, route.path);
-      validateErrorResponses(operation, method, route.path, schemas);
+      const rate = kernelWriteRateFor(app, route) ?? route.hooks?.detail?.['x-rate-limit'];
+      if (rate) operation['x-rate-limit'] = rate;
+      publishErrorResponses(operation, method, route.path, schemas);
     }
   }
 

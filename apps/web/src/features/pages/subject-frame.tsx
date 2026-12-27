@@ -7,7 +7,8 @@ import { BookReviewsContext } from './subject-community-view';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
-import { SubjectStreamDirectory } from './subject-streams';
+import { relatedWorkDirectory } from '@rezics/composition';
+import { SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { GameProfileEntry } from '../catalogue/game-profile-entry';
@@ -102,6 +103,7 @@ export function SubjectFrame({
   geographyZone,
   realm,
   returnTo,
+  navigationOwnsReturn,
   context,
   navigation,
   library,
@@ -130,6 +132,8 @@ export function SubjectFrame({
   geographyZone?: string | undefined;
   realm?: string | undefined;
   returnTo?: string | undefined;
+  /** A companion page can already name the issuing shelf while the title still carries that return. */
+  navigationOwnsReturn?: boolean;
   /** A companion review route may select a Context independently of its public overview read. */
   context?: string | undefined;
 }) {
@@ -175,7 +179,8 @@ export function SubjectFrame({
     : undefined;
   const authoredEntry = <AuthoredFieldEntry id={frame.id} title={title} locale={locale} origin={authoredOrigin} />;
   const book = literaryReaderType(frame.type, frame.summary?.types) || isMangaReaderType(frame.type);
-  const facts = [typeLabel, frame.date].filter((fact): fact is string => !!fact);
+  const editionReviews = view === 'reviews' && frame.type === 'bf:Instance';
+  const facts = [typeLabel, editionReviews ? undefined : frame.date].filter((fact): fact is string => !!fact);
   const libraryActions = library ? (
     <div
       data-slot="subject-library"
@@ -236,10 +241,16 @@ export function SubjectFrame({
               {...(frame.title.lang ? { lang: frame.title.lang } : {})}
             >
               <ArrowLeft aria-hidden="true" className="size-[16px] shrink-0 rtl:rotate-180" />
-              <span className="line-clamp-2 min-w-0 whitespace-normal wrap-anywhere group-has-[[data-slot=subject-tools][open]]/frame:line-clamp-none">
+              <span
+                className={cn(
+                  'min-w-0 whitespace-normal wrap-anywhere',
+                  !editionReviews && 'line-clamp-2 group-has-[[data-slot=subject-tools][open]]/frame:line-clamp-none',
+                )}
+              >
                 {title}
               </span>
             </Link>
+            {editionReviews && frame.date && <p className="ms-6 text-sm text-muted-foreground">{frame.date}</p>}
           </div>
           {questions && (
             <a
@@ -418,7 +429,7 @@ export function SubjectFrame({
         </div>
       </details>
       {navigation}
-      {returnTo && !collectionVisit ? (
+      {returnTo && !collectionVisit && !navigationOwnsReturn ? (
         <a
           href={returnTo}
           className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
@@ -568,6 +579,7 @@ export function SubjectViewPage({
   const ownHeading =
     !credits && visibleStreams.length === 1 && !bookContents && !gameContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
+  const bookRelations = relatedWorkDirectory(page.page.document);
   const streamDirectory = (
     <SubjectStreamDirectory
       streams={directory}
@@ -588,7 +600,17 @@ export function SubjectViewPage({
       {!catalogueDetail &&
         !bookContents &&
         !credits &&
-        (personRoles ? (
+        (bookRelations ? (
+          directory?.selected &&
+          page.currentHref && (
+            <a
+              href={subjectStreamHref(page.currentHref, bookRelations)}
+              className="ui-touch-target font-medium underline"
+            >
+              {m.book_related_all({}, { locale: page.locale as never })}
+            </a>
+          )
+        ) : personRoles ? (
           <NativeDisclosure
             key={directory.selected}
             label={m.subject_credit_role({}, { locale: page.locale as never })}

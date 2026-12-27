@@ -147,7 +147,7 @@ export async function prepareAuctionReadback(stack: NativeWebStack, pool: Pool) 
     [accounts.loser, '73'],
   ] as const)
     value(await ledger.issue({ accountId, assetId, amount, operationId: `issue:${accountId}` }), 'issue test points');
-  const itemId = 'fixture-managed-auction-item';
+  const itemId = 'c16a12c9-27ac-44f2-bc81-3965bcb0072f';
   value(
     await market.item.register({ itemId, holderId: accounts.seller, marketable: true }),
     'register the seller item',

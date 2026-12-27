@@ -128,9 +128,6 @@ export function createProgressOperationApplication(capabilities: {
     shelfWork(route: number, accountId: string, counters: boolean) {
       return sessionWorkOf(bounds.sessionShelfWork(route, accountId, counters));
     },
-    profileMigrationWork(route: number, accountId: string) {
-      return sessionWorkOf(bounds.sessionProfileMigrationWork(route, accountId));
-    },
     readTimeWork() {
       return sessionWorkOf(bounds.sessionReadTimeWork());
     },

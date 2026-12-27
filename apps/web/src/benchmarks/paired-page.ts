@@ -1,4 +1,4 @@
-import { cohortKey, type BenchmarkDetail } from '@rezics/document/benchmarks';
+import { cohortKey, type BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import { useQuery } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
@@ -48,12 +48,14 @@ export function usePairedPage({
     retry: false,
     queryFn: async ({ signal }) => {
       const result = await readBenchmarks({ data: { accountId, query }, signal });
-      return result.ok ? (result.value.detail ?? null) : null;
+      if (!result.ok) return result.reason === 'cursor' ? ('restart' as const) : null;
+      return result.value.detail ?? null;
     },
   });
   if (!other) return;
   if (read.isPending) return { state: 'pending' } as const;
   const peer = read.data;
+  if (peer === 'restart') return { state: 'restart' } as const;
   if (
     !peer ||
     read.isError ||

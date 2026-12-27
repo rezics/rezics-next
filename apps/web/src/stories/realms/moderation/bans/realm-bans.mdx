@@ -6,8 +6,9 @@ import * as Stories from './realm-bans-workflow.stories';
 # Realm bans
 
 Open Realm bans from the public Realm or its management workspace. The native read determines which
-controls appear. A failed read leaves the list unavailable. Refresh rereads the current window of up to
-20 bans. Start from first page drops prior cursors.
+controls appear. If access is refused from a selected member, use **Back to roster**. A temporary read
+failure lets you retry the same page. For an expired page, use **Start from first page**.
+Refresh rereads the current window of up to 20 bans.
 
 Open **Ban account** to look up a handle or local profile URL. Check the current identity, including any
 redirect from a former handle. Select the account, enter an optional reason and expiry, and review the exact
@@ -25,8 +26,10 @@ Open **Ban details** for the original reason, time and moderator. Membership rem
 queued after a lift. Use **Check this account** to find out whether a ban is active now.
 
 In **From Your Realms**, open Readers Across Languages, then Realm bans. Compare the two accounts
-named River 林. Try lifting the ban on @river-east. The first response is lost. Retry the same request,
-check the account and use **View Realm** to return.
+named River 林. Try lifting the ban on @river-east. The first response is lost. Retry the same request.
+The receipt shows @river-east at confirmation and the account ending in 000501. The other River 林
+remains in the list. **Check this account** reads the original ID. This example withholds the name on
+that check, so the receipt keeps only the ID. Use **View Realm** to return.
 
 **Management journey** exercises both commands with local responses. **Operator return** uses the routed
 bans-only visit and restores focus on the public Realm. **Direct without grant** and **Revoked** cover denial

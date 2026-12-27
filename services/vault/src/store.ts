@@ -1,4 +1,4 @@
-import type { Directory, Identity, Profile } from '@rezics/vault/protocol';
+import { profileAddress, type Domain, type Directory, type Identity, type Profile } from '@rezics/vault/protocol';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 
 export class Fault extends Error {
@@ -47,14 +47,19 @@ export async function enter(
   account: string,
   device: string,
   installation: string,
+  domain: Domain,
   profile?: Profile,
   stream = false,
 ) {
   let creating = false;
   if (profile) {
+    requireThat(
+      domain === 'independent' && profile.id === (await profileAddress(domain, profile.publicKey, profile.signingKey)),
+      403,
+    );
     creating = !!(await tx.first(
-      `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery, protection_id,recovery_verifier)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id`,
+      `INSERT INTO vault_profiles (id, account, public_key, signing_key, wrapped_key, recovery, protection_id,recovery_verifier,domain)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'independent') ON CONFLICT DO NOTHING RETURNING id`,
       profile.id,
       account,
       profile.publicKey,
@@ -68,8 +73,9 @@ export async function enter(
   const identity = await tx.first<Identity>(
     `SELECT id, account, public_key AS "publicKey", signing_key AS "signingKey", wrapped_key AS "wrappedKey", recovery,
             protection_id AS "protectionId",recovery_verifier AS "recoveryVerifier"
-     FROM vault_profiles WHERE account=$1`,
+     FROM vault_profiles WHERE account=$1 AND domain=$2`,
     account,
+    domain,
   );
   requireThat(identity, profile ? 409 : 404);
   if (profile) {
@@ -112,7 +118,7 @@ export async function rewrap(
   requireThat(previous !== protectionId);
   const result = await tx.first(
     `UPDATE vault_profiles SET wrapped_key=$4, protection_id=$3
-     WHERE id=$1 AND (protection_id=$2 OR (protection_id=$3 AND wrapped_key IS NOT DISTINCT FROM $4))
+     WHERE id=$1 AND domain='independent' AND (protection_id=$2 OR (protection_id=$3 AND wrapped_key IS NOT DISTINCT FROM $4))
      RETURNING id`,
     actor,
     previous,
@@ -153,12 +159,12 @@ export async function revokeDevice(s: Session, target: string) {
     target,
   );
   await tx.rows(
-    'DELETE FROM vault_pairing WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',
+    'DELETE FROM vault_pairing WHERE device=$1 AND (account,domain)=(SELECT account,domain FROM vault_profiles WHERE id=$2)',
     target,
     actor,
   );
   await tx.rows(
-    'DELETE FROM vault_sessions WHERE device=$1 AND account=(SELECT account FROM vault_profiles WHERE id=$2)',
+    'DELETE FROM vault_sessions WHERE device=$1 AND (account,domain)=(SELECT account,domain FROM vault_profiles WHERE id=$2)',
     target,
     actor,
   );
@@ -248,6 +254,9 @@ export async function events(s: Session, id: string, after: number) {
 }
 
 export async function create(s: Session, id: string, key: string) {
+  // The profile's own UUID reserves an owner-only log, including when the
+  // first private changes are queued independently by two offline devices.
+  if (id !== s.actor) requireThat(!(await s.tx.first('SELECT id FROM vault_profiles WHERE id=$1', id)), 409);
   const tombstones = await s.tx.rows<{ kind: string; owner: string; destroy_key: string }>(
     'SELECT kind,owner,destroy_key FROM vault_erasures WHERE vault=$1',
     id,
@@ -271,6 +280,6 @@ export async function create(s: Session, id: string, key: string) {
     await audit(s, id, 'create');
   }
   const v = await lockVault(s, id);
-  requireThat(v.owner === s.actor && v.destroyKey === key, 409);
+  requireThat(v.owner === s.actor && (id === s.actor || v.destroyKey === key), 409);
   return { ok: true };
 }

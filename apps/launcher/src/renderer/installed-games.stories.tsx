@@ -22,6 +22,21 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ReturningPlayer: Story = { beforeEach: withDesktop('returning') };
+export const SteamShortcutChanged: Story = {
+  beforeEach: withDesktop('steam-changed'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const desktop = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /^Options for Night Train .*Plan to read$/ }));
+    await userEvent.click(await desktop.findByRole('menuitem', { name: 'Add to Steam' }));
+    await userEvent.click(await desktop.findByRole('radio', { name: /North Pier/ }));
+    await userEvent.click(await desktop.findByRole('button', { name: 'Review shortcut' }));
+    await userEvent.click(await desktop.findByRole('checkbox', { name: /Steam and all shortcut editors/ }));
+    await userEvent.click(await desktop.findByRole('button', { name: 'Add to Steam' }));
+    await userEvent.click(await desktop.findByRole('button', { name: 'Review shortcut' }));
+    await expect(await desktop.findByRole('checkbox', { name: /Steam and all shortcut editors/ })).not.toBeChecked();
+    await expect(await desktop.findByRole('button', { name: 'Add to Steam' })).toBeDisabled();
+  },
+};
 export const SameTitle: Story = { beforeEach: withDesktop('copies') };
 export const FirstVisit: Story = { beforeEach: withDesktop('welcome') };
 export const EmptyLibrary: Story = { beforeEach: withDesktop('empty') };

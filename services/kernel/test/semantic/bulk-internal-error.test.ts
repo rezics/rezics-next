@@ -130,7 +130,7 @@ test('the extracted remaining-fence failure path logs why it answers 500', async
   const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => void lines.push(args));
   try {
     const cause = logPendingFenceFailure(requestId, 7);
-    const response = problemResponse(cause, { method: 'POST', id: requestId, action: 'subject:batch_write' });
+    const response = problemResponse(cause, { method: 'POST', id: requestId });
     const body = (await response.json()) as Record<string, unknown>;
 
     expect(response.status).toBe(500);

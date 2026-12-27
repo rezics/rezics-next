@@ -12,6 +12,14 @@ test('configured requests preserve exact action names and deduplicate OpenID sco
     'openid offline_access media:read',
   );
   expect(websiteRequestedScopes('openid media:read')).not.toContain('commerce_sale:list');
+  const publishing = ['publishing_grant:read', 'publishing_grant:manage', 'publishing_grant:claim'];
+  expect(websiteRegistrationScopes(publishing)).toEqual([
+    'openid',
+    'offline_access',
+    'publishing_grant:manage',
+    'publishing_grant:read',
+  ]);
+  expect(websiteRequestedScopes(publishing.join(' '))).not.toContain('publishing_grant:claim');
 });
 
 test('Worker configuration consumes registration output and refuses missing or mismatched deployment input', async () => {

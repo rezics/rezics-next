@@ -42,7 +42,11 @@ import {
   withIdentitySourceNoEffectCommand,
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import type { IdentityChange, IdentityFrontier, IdentityJobRef } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityChange,
+  IdentityFrontier,
+  IdentityJobRef,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type {
   IdentityReceivingDisposition,
   IdentityReceivingSelection,
@@ -636,7 +640,7 @@ export async function libraryIdentityCommand<T>(
       // its disjoint controls. Only Library body SQL belongs to this partition.
       const result = await withIdentitySourceNoEffectCommand(pool, deadlineOf(ledger), () =>
         withSingleCommandAttempt(() =>
-          runCommand(pool, { partition, deadline: deadlineOf(ledger) }, (tx) =>
+          runCommand(pool, { maintenance: true, partition, deadline: deadlineOf(ledger) }, (tx) =>
             libraryIdentityWorkFor(tx, ledger, () =>
               instrumentNativeCollectionWork(
                 pool,
@@ -658,7 +662,7 @@ export async function libraryIdentityCommand<T>(
       () =>
         withCompiledCommandControls(pool, () =>
           withSingleCommandAttempt(() =>
-            ordinaryRun(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {
+            ordinaryRun(pool, { maintenance: true, partition, deadline: deadlineOf(ledger) }, async (tx) => {
               return libraryIdentityWorkFor(tx, ledger, () => operation(tx));
             }),
           ),

@@ -6,7 +6,6 @@ import { createAccess } from '../../src/access/index.ts';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
 import { createAuthConsentReader, readAuthConsentConfig } from '../../src/access/auth-consent.ts';
 import { createAccountsWorkModule } from '../../src/access/membership-work.ts';
-import { createRealmMembershipReconciler } from '../../src/access/realm-membership-transition-legacy.ts';
 import { createRealmMembership, readMembershipInitiator } from '../../src/community/membership.ts';
 import { createCommunityWorkModule } from '../../src/community/work.ts';
 
@@ -24,7 +23,6 @@ export type TransitionGrowthConfig = {
   accountId: string;
   bearer: string;
   realmId: string;
-  legacyAccountId: string;
   issuer: string;
   audience: string;
   jwks: { keys: object[] };
@@ -89,16 +87,8 @@ const kernel = createKernel({
   routeKey: Buffer.from(config.routeKey, 'base64url'),
   writeRate: createWriteRateLimiter({ secret: 'transition-growth-native-write-rate-secret' }),
 });
-const reconciler = createRealmMembershipReconciler({
-  pool: db.pool,
-  keys: tokens,
-  barrierId: 'stopped-old-writers-growth',
-  authority: realm.authority,
-  certify: realm.certifyLegacy,
-});
 try {
   await runtime.launch();
-  await reconciler.page({ accountId: config.legacyAccountId });
   const actorRoute = routeOf(config.accountId)!;
   const realmRoute = routeOf(config.realmId)!;
   async function command(method: 'POST' | 'DELETE') {
@@ -113,7 +103,7 @@ try {
     await work.retrieveWorkflow(value.workflowId).getResult();
   }
   const report = await checkGrowth(db, {
-    name: 'native Realm transition publication, exact finalization and selected legacy redrive',
+    name: 'native Realm transition publication, exact finalization and leave',
     scales: [64, 512, 4096],
     repetitions: 3,
     warmups: 1,
@@ -121,9 +111,8 @@ try {
     byteBounds: { requestBytes: 'constant', responseBytes: 'constant' },
     includeBackends: true,
     counted: {
-      read: (value) => ({ output: (value as { output: number }).output }),
-      limits: { output: 1 },
-      bounds: { output: 'constant', connections: 'constant' },
+      read: () => ({}),
+      bounds: { connections: 'constant' },
     },
     async grow(database, scale, previous) {
       const ids = Array.from({ length: scale - previous }, () => newId(actorRoute));
@@ -178,10 +167,6 @@ try {
     async operation() {
       await command('POST');
       await command('DELETE');
-      const page = await reconciler.page({ accountId: config.legacyAccountId, redrive: true });
-      assert.equal(page.items.length, 1);
-      assert.equal(page.items[0]!.state, 'pending');
-      return { output: page.items.length };
     },
   });
   assertGrowthAccessPaths('Realm transition', report.samples, [

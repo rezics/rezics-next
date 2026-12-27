@@ -60,6 +60,8 @@ test('native Book card delivery warms locale changes and statement visibility be
       'schema:Book',
       { 'schema:author': author },
       { en: 'Retained native Book', 'zh-Hans': '简体书名', 'zh-Hant': '繁體書名' },
+      {},
+      { en: 'A mapmaker discovers a forgotten street.', 'zh-Hant': '地圖師發現了一條被遺忘的街道。' },
     );
     const historical = [retained];
     for (let index = 0; index < 4; index++) {
@@ -371,6 +373,10 @@ test('native Book card delivery warms locale changes and statement visibility be
       expect(packets.size).toBe(2);
       const expectedTitle = languages[0] === 'zh-Hans' ? '简体书名' : '繁體書名';
       expect(packets.get(retained)?.summary.label?.value).toBe(expectedTitle);
+      expect(packets.get(retained)?.summary.description).toEqual({
+        language: 'zh-Hant',
+        value: '地圖師發現了一條被遺忘的街道。',
+      });
       const localized = openPublishedBookCards(deps, localizedOriginals, options, evidence, packets);
       expect(await readSubjectSummaries(deps, localizedOriginals, options)).toEqual(localized!.summaries);
       expect(localized?.facts).toEqual(await readListPresentationFacts(deps, localizedOriginals, options));
@@ -386,8 +392,8 @@ test('native Book card delivery warms locale changes and statement visibility be
           [routeOf(id), id],
         )
       ).rows[0];
-    // An existing packet at this exact release and high-water remains readable
-    // until the ordinary sweep upgrades the profile set in place.
+    // Old profiles predate localized summaries. Every language takes the native
+    // path until a sweep replaces the packet, even at the same high-water.
     expect(
       (
         await fixture.db.admin.query(
@@ -402,8 +408,8 @@ test('native Book card delivery warms locale changes and statement visibility be
     ).toBe(1);
     const legacy = await publicationVersion(retained);
     expect((await readPublishedBookCards(fixture.pool, [retained], bilingual)).size).toBe(0);
-    expect((await readPublishedBookCards(fixture.pool, [retained], simplified)).size).toBe(1);
-    expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
+    expect((await readPublishedBookCards(fixture.pool, [retained], simplified)).size).toBe(0);
+    expect((await read([retained])).size).toBe(0);
     const legacyDetail = await detail(retained);
     expect(legacyDetail.response.status).toBe(200);
     expect(legacyDetail.reconstructed).toBeGreaterThan(0);
@@ -466,6 +472,7 @@ test('native Book card delivery warms locale changes and statement visibility be
       `/v1/subjects/${book}/terms`,
       {
         labels: { en: 'Revised native Book' },
+        descriptions: { en: 'A sailor returns to the harbour after forty years.' },
       },
       'editor',
       { 'if-match': '"1"' },
@@ -492,6 +499,30 @@ test('native Book card delivery warms locale changes and statement visibility be
     await readPublishedBookCards.discard(fixture.pool, new Map([[book, loaded.get(book)!]]));
     const revised = await read([book]);
     expect(revised.get(book)?.summary.label?.value).toBe('Revised native Book');
+    expect(revised.get(book)?.summary.description).toEqual({
+      language: 'en',
+      value: 'A sailor returns to the harbour after forty years.',
+    });
+    const checkDescription = await openPublishedBookCards(
+      deps,
+      [book],
+      { languages, workContext: true },
+      evidence,
+      revised,
+    )!.prepare();
+    const removal = await fixture.call(
+      'PATCH',
+      `/v1/subjects/${book}/terms`,
+      { descriptions: { en: null } },
+      'editor',
+      { 'if-match': '"2"' },
+    );
+    expect(removal.status).toBe(200);
+    await fixture.drain();
+    expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, checkDescription)).toBe(false);
+    const afterRemoval = await detail();
+    expect(afterRemoval.response.status).toBe(200);
+    expect(afterRemoval.response.body.summary).not.toHaveProperty('description');
     await readPublishedBookCards.discard(fixture.pool, revised);
     await effect.run(revision);
     expect((await read([book])).size).toBe(0);
@@ -567,10 +598,14 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(hiddenCompact.response.body.subject.statements['schema:author']).toBeUndefined();
     expect(hiddenCompact.response).toEqual((await detail(compactBook, bilingual, true)).response);
 
-    const { id: importedBook, source: provider } = await fixture.imported('schema:author', author);
+    const importedDescription = 'A visiting botanist follows a salt marsh through the seasons.';
+    const { id: importedBook, source: provider } = await fixture.imported('schema:author', author, {
+      en: importedDescription,
+    });
     const imported = await detail(importedBook);
     expect(imported.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
     expect(imported.relationSources).toBeGreaterThan(0);
+    expect(imported.response.body.summary.description).toEqual({ language: 'en', value: importedDescription });
     await fixture.checked('POST', '/v1/sourceFences:takedown', {
       source: provider.source,
       externalId: provider.external_id,
@@ -580,6 +615,10 @@ test('native Book card delivery warms locale changes and statement visibility be
     const fenced = await detail(importedBook);
     expect(fenced.response.status).toBe(200);
     expect(fenced.response.body.subject.statements['schema:author']).toBeUndefined();
+    expect(fenced.response.body.summary).not.toHaveProperty('description');
+    expect((await readSubjectSummaries(deps, [importedBook], { languages })).get(importedBook)).not.toHaveProperty(
+      'description',
+    );
 
     const relatedBook = historical[2]!;
     await fixture.checked('POST', `/v1/subjects/${author}:hide`, { reason: 'Withhold the related author' });
@@ -824,7 +863,7 @@ test('native Book Detail closes a single label before independently admitting it
       // A harmless, unconsumed position must not make one Book pay for
       // reconstruction on every visit. No worker or checkpoint runs here.
       const maintenance = (id: string) =>
-        runCommand(fixture.pool, { partition: partitionOf(routeOf(id)!) }, async () => ({
+        runCommand(fixture.pool, { maintenance: true, partition: partitionOf(routeOf(id)!) }, async () => ({
           value: null,
           events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
         }));

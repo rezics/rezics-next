@@ -1,15 +1,23 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { Bone, Camera, Focus, Grid2X2, Pause, Play, Rotate3D, SunMoon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import type { PreviewReference } from '../catalogue';
 import { ModelIssue, type ModelError } from './admission';
 import { lantern } from './lantern';
 import { disposeModel, inspectModel, readModel, type Model } from './read';
 import { cameras, createViewer, defaults, surfaces, type Options, type Viewer } from './scene';
 
 type Stats = ReturnType<typeof inspectModel>['stats'];
+
+const jointMessages = {
+  direct: m.asset_model_joint_direct,
+  none: m.asset_model_joint_none,
+  unbound: m.asset_model_joint_unbound,
+  unknown: m.asset_model_joint_unknown,
+};
 
 function LabeledSlider({
   label,
@@ -46,35 +54,101 @@ function LabeledSlider({
   );
 }
 
-function Measurements({ stats, locale }: { stats: Stats; locale: string }) {
+type ModelProps = { file: File | null; locale: string; reference?: PreviewReference | undefined };
+
+function Measurements({ stats, locale, file, reference }: ModelProps & { stats: Stats }) {
   const o = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 5 });
+  const basis = useId();
+  const comparison =
+    file && stats.gltfScene && reference?.tool === 'model'
+      ? [
+          {
+            label: m.asset_search_triangles({}, o),
+            prefix: reference.versionLabel,
+            source: reference.version,
+            count: reference.triangles,
+          },
+          {
+            label: m.asset_model_scene_triangles({}, o),
+            source: file.name,
+            count: stats.triangles.toLocaleString(locale),
+          },
+        ]
+      : undefined;
   const metrics = [
     [m.asset_model_meshes({}, o), stats.meshes],
     [m.asset_model_vertices({}, o), stats.vertices],
-    [m.asset_model_triangles({}, o), stats.triangles],
+    [m.asset_model_triangles({}, o), comparison ? undefined : stats.triangles],
     [m.asset_model_materials({}, o), stats.materials],
     [m.asset_model_textures({}, o), stats.textures],
     [m.asset_model_bones({}, o), stats.bones],
     [m.asset_model_clips({}, o), stats.clips.length],
   ] as const;
   return (
-    <dl className="flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-sm tabular-nums">
-      {metrics.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd>{value.toLocaleString(locale)}</dd>
+    <section className="min-w-0 space-y-2">
+      {comparison && (
+        <>
+          <dl
+            aria-describedby={basis}
+            className="@container/counts flex flex-wrap gap-x-8 gap-y-3 border-y py-3 text-sm"
+          >
+            {comparison.map(({ label, prefix, source, count }) => (
+              <div
+                key={label}
+                className="flex min-w-0 flex-1 basis-64 items-center gap-4 @max-[34rem]/counts:justify-between"
+              >
+                <dt className="min-w-0 wrap-anywhere">
+                  <span className="block text-xs text-muted-foreground">{label}</span>
+                  {prefix && <span lang={prefix.lang}>{prefix.text} </span>}
+                  <bdi>{source}</bdi>
+                </dt>
+                <dd className="text-lg font-semibold tabular-nums wrap-anywhere">{count}</dd>
+              </div>
+            ))}
+          </dl>
+          <p id={basis} className="text-sm text-muted-foreground">
+            {m.asset_model_scene_reference({}, o)}
+          </p>
+        </>
+      )}
+      <h3 className="text-sm font-medium wrap-anywhere">
+        {file ? m.asset_model_measured({}, o) : m.asset_tool_sample({}, o)}
+        {file && !comparison && (
+          <>
+            {' '}
+            · <bdi>{file.name}</bdi>
+          </>
+        )}
+      </h3>
+      <dl
+        aria-describedby={stats.gltfScene ? basis : undefined}
+        className="flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-sm tabular-nums"
+      >
+        {metrics.map(
+          ([label, value]) =>
+            value !== undefined && (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd>{value.toLocaleString(locale)}</dd>
+              </div>
+            ),
+        )}
+        <div>
+          <dt className="text-xs text-muted-foreground">{m.asset_model_dimensions({}, o)}</dt>
+          <dd dir="ltr">{stats.dimensions.map((n) => number.format(n)).join(' × ')}</dd>
         </div>
-      ))}
-      <div>
-        <dt className="text-xs text-muted-foreground">{m.asset_model_dimensions({}, o)}</dt>
-        <dd dir="ltr">{stats.dimensions.map((n) => number.format(n)).join(' × ')}</dd>
-      </div>
-    </dl>
+      </dl>
+      {stats.gltfScene && !comparison && (
+        <p id={basis} className="text-sm text-muted-foreground">
+          {m.asset_model_scene_counts({}, o)}
+        </p>
+      )}
+    </section>
   );
 }
 
-export default function ModelViewer({ file, locale }: { file: File | null; locale: string }) {
+export default function ModelViewer({ file, locale, reference }: ModelProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [error, setError] = useState<ModelError>();
@@ -84,6 +158,7 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
   const [time, setTime] = useState(0);
   const [captureError, setCaptureError] = useState(false);
   const help = useId();
+  const jointHint = useId();
   const o = { locale: locale as never };
 
   useEffect(() => {
@@ -248,29 +323,24 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
               >
                 {settings.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
               </Button>
-              <NativeSelect
-                className="min-w-0 max-w-52 flex-1 basis-28"
+              <ChoiceField
+                className="max-w-52 flex-1 basis-28"
                 aria-label={m.asset_model_clips({}, o)}
-                value={settings.clip}
-                onChange={(event) => set({ clip: Number(event.target.value) })}
-              >
-                {stats.clips.map(({ name }, i) => (
-                  <NativeSelectOption key={i} value={i}>
-                    {i + 1} · {name || m.asset_model_clip({}, o)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <NativeSelect
+                aria-describedby={selected.joints ? jointHint : undefined}
+                value={String(settings.clip)}
+                onValueChange={(value) => set({ clip: Number(value) })}
+                items={stats.clips.map(({ name }, i) => ({
+                  value: String(i),
+                  label: i + 1 + ' · ' + (name || m.asset_model_clip({}, o)),
+                }))}
+              />
+              <ChoiceField
+                className="w-fit"
                 aria-label={m.asset_model_speed({}, o)}
-                value={settings.speed}
-                onChange={(event) => set({ speed: Number(event.target.value) })}
-              >
-                {[0.25, 0.5, 1, 1.5, 2].map((n) => (
-                  <NativeSelectOption key={n} value={n}>
-                    {n}×
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                value={String(settings.speed)}
+                onValueChange={(value) => set({ speed: Number(value) })}
+                items={[0.25, 0.5, 1, 1.5, 2].map((n) => ({ value: String(n), label: n + '×' }))}
+              />
               <div className="min-w-0 flex-1 basis-64">
                 <LabeledSlider
                   label={m.asset_model_time({}, o)}
@@ -284,22 +354,22 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
                   }}
                 />
               </div>
+              {selected.joints && (
+                <p id={jointHint} className="basis-full text-sm text-muted-foreground" aria-live="polite">
+                  {jointMessages[selected.joints]({}, o)}
+                </p>
+              )}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
             {stats.meshes > 0 && (
-              <NativeSelect
+              <ChoiceField<Options['surface']>
+                className="w-fit"
                 aria-label={m.asset_model_surface({}, o)}
-                className="max-w-full"
                 value={settings.surface}
-                onChange={(event) => set({ surface: event.target.value as Options['surface'] })}
-              >
-                {surfaces.map((style) => (
-                  <NativeSelectOption key={style} value={style}>
-                    {styles[style]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                onValueChange={(surface) => set({ surface })}
+                items={surfaces.map((value) => ({ value, label: styles[value] }))}
+              />
             )}
             {toggles.map(([property, Icon, label]) =>
               property === 'skeleton' && !stats.bones ? null : (
@@ -333,7 +403,7 @@ export default function ModelViewer({ file, locale }: { file: File | null; local
           </p>
         </>
       )}
-      {stats && <Measurements stats={stats} locale={locale} />}
+      {stats && <Measurements stats={stats} locale={locale} file={file} reference={reference} />}
     </section>
   );
 }

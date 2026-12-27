@@ -23,6 +23,7 @@ import type { Access, AccessContext, AccountActor, ActionCatalogue } from '../re
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import {
+  principalCommandIdentity,
   authoritativeTimeValue,
   IdempotencyConflictError,
   releaseOperationalTime,
@@ -873,10 +874,9 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
           partition: partitionOf(route),
           clock: accessClock(config.access),
           deadline,
-          basis,
+          ...principalCommandIdentity(actor),
           authorization: authorization(actor, descriptor, bounded),
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'access.workflow-approval.binding',
             key: `${route}:${hash(operationKey)}`,
             digest: Buffer.from(hash([basis, bindingDigest]), 'hex'),
@@ -895,7 +895,7 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
           partition: partitionOf(route),
           clock: accessClock(config.access),
           deadline,
-          basis,
+          ...principalCommandIdentity(actor),
           authorization: authorization(
             actor,
             descriptor,
@@ -907,7 +907,6 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
               : undefined,
           ),
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'access.workflow-approval.create',
             key: `${route}:${approvalId}`,
             digest: Buffer.from(digest, 'hex'),
@@ -1075,10 +1074,9 @@ export function createWorkflowApprovals<Config extends WorkflowApprovalConfig>(c
           partition: partitionOf(row.route),
           clock: accessClock(config.access),
           deadline: bounded.deadline,
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+          ...principalCommandIdentity(actor),
           authorization: authorization(actor, descriptor, bounded),
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'access.workflow-approval.credential-consume',
             key: `${row.route}:${row.approvalId}`,
             digest: Buffer.from(row.digest, 'hex'),
@@ -1170,7 +1168,7 @@ export async function sweepWorkflowApprovals(pool: Pool, route: number, limit: n
   requireAllowed(
     Number.isInteger(route) && route >= 0 && route <= 65535 && Number.isInteger(limit) && limit >= 1 && limit <= 1000,
   );
-  const result = await runCommand(pool, { partition: partitionOf(route) }, async (tx, command) => {
+  const result = await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx, command) => {
     const rows = await approvalSweep.run(tx, { route, limit, at: authoritativeTimeValue(command.time) });
     return {
       value: rows.length,

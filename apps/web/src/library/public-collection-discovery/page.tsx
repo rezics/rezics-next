@@ -1,12 +1,14 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useHydrated, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { PreviewScope } from '../../threads/subject-boards/preview-scope';
+import { CuratorFilter, CatalogueField, usePublicAccountName } from '../library-identity-fields';
 import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
 import { useSearchRetryFocus } from '../../search/search-retry-focus';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from '../../search/get-choice-field';
 import { collectionPresentationChoices } from '../../shell/collection-presentation';
 import {
   continuePublicCollectionDirectory,
@@ -27,32 +29,32 @@ function messageOptions(locale: string) {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
 
-const identityPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
-
 function PresentationFilter({ locale, current }: { locale: string; current: string }) {
   const options = messageOptions(locale);
   const choices = collectionPresentationChoices(locale);
   const custom = !!current && !choices.some(({ value }) => value === current);
+  const kindId = useId();
+  const hydrated = useHydrated();
   const [byId, setById] = useState(custom);
   return (
     <>
-      <label className="grid min-w-0 gap-1 text-sm font-medium">
-        {m.collection_discovery_kind_label({}, options)}
-        <NativeSelect
+      <div className="grid min-w-0 gap-1 text-sm font-medium">
+        <label htmlFor={kindId}>{m.collection_discovery_kind_label({}, options)}</label>
+        <GetChoiceField
+          id={kindId}
           name={byId ? undefined : 'presentationKind'}
+          disabled={custom && !hydrated}
           defaultValue={custom ? 'other' : current}
-          onChange={(event) => setById(event.currentTarget.value === 'other')}
-          className="w-full font-normal [&>select]:ui-touch-target"
-        >
-          <NativeSelectOption value="">{m.library_types_all({}, options)}</NativeSelectOption>
-          {choices.map(({ value, label }) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-          <NativeSelectOption value="other">{m.catalogue_creation_type_id({}, options)}</NativeSelectOption>
-        </NativeSelect>
-      </label>
+          onValueChange={(value) => setById(value === 'other')}
+          className="font-normal ui-touch-target"
+          items={[
+            { value: '', label: m.library_types_all({}, options) },
+            ...choices,
+            // Only the client can switch to a text field. The GET must never submit this local action.
+            ...(custom || hydrated ? [{ value: 'other', label: m.catalogue_creation_type_id({}, options) }] : []),
+          ]}
+        />
+      </div>
       {byId && (
         <CatalogueFilterTextField
           name="presentationKind"
@@ -160,6 +162,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       {label}
     </a>
   );
+  const curator = usePublicAccountName(selection.curator);
   const filtersApplied =
     selection.presentationKind !== undefined || selection.curator !== undefined || selection.subject !== undefined;
   const refinement = (
@@ -173,28 +176,22 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       submitClassName="w-full sm:col-span-full sm:w-fit"
     >
       <PresentationFilter locale={locale} current={selection.presentationKind ?? ''} />
-      <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 sm:col-span-full">
+      <details
+        open={selection.curator || selection.subject ? true : undefined}
+        data-slot="public-collection-discovery-identity-filters"
+        className="min-w-0 sm:col-span-full"
+      >
         <LibraryDisclosureSummary className="h-auto rounded-md py-2 text-sm font-medium">
           {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
         </LibraryDisclosureSummary>
         <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
-          <CatalogueFilterTextField
-            name="curator"
-            label={m.collection_discovery_curator_label({}, options)}
-            value={selection.curator ?? ''}
-            maxLength={36}
-            pattern={identityPattern}
-            placeholder={m.collection_discovery_identity_placeholder({}, options)}
-            className="gap-1"
-          />
-          <CatalogueFilterTextField
+          <CuratorFilter label={m.collection_discovery_curator_label({}, options)} current={selection.curator}>
+            {curator}
+          </CuratorFilter>
+          <CatalogueField
             name="subject"
             label={m.collection_discovery_subject_label({}, options)}
-            value={selection.subject ?? ''}
-            maxLength={36}
-            pattern={identityPattern}
-            placeholder={m.collection_discovery_identity_placeholder({}, options)}
-            className="gap-1"
+            current={selection.subject}
           />
         </div>
       </details>
@@ -304,15 +301,18 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     );
 
   return (
-    <PublicCollectionDiscoveryWorkspace
-      locale={locale}
-      selection={selection}
-      {...(headingRef === undefined ? {} : { headingRef })}
-      results={results}
-      filterPanel={filterPanel}
-      resultRegion={recovery.regionRef}
-      onSelect={onSelect}
-      refinement={refinement}
-    />
+    <PreviewScope identity={selection.subject}>
+      <PublicCollectionDiscoveryWorkspace
+        curator={curator}
+        locale={locale}
+        selection={selection}
+        {...(headingRef === undefined ? {} : { headingRef })}
+        results={results}
+        filterPanel={filterPanel}
+        resultRegion={recovery.regionRef}
+        onSelect={onSelect}
+        refinement={refinement}
+      />
+    </PreviewScope>
   );
 }

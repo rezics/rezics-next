@@ -48,6 +48,8 @@ export type DynamicMembersPage = {
   viewerFacts?: CollectionViewerFacts;
 };
 export type DynamicCollectionPage = CollectionPresentationData & {
+  /** Only a published member source can enter a whole-Collection search. */
+  publicMemberWindow?: true;
   id: string;
   title: string;
   builtinKind?: DynamicBuiltinKind | undefined;
@@ -96,6 +98,7 @@ export function dynamicCollectionTitle(
   locale: string,
 ): string {
   if (collection.title != null) return collection.title;
+  if (collection.builtinKind === 'favorites') return m.favorites_heading({}, { locale: locale as never });
   if (collection.builtinKind === 'everything') return m.library_dynamic_everything({}, { locale: locale as never });
   if (collection.builtinKind === 'liked') return m.library_dynamic_liked({}, { locale: locale as never });
   if (collection.builtinKind === 'state')

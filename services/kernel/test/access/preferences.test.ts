@@ -142,8 +142,14 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const rule = {
     id: mix.id,
     more: ['history'],
+    homeOnly: ['architecture'],
     less: ['anime'],
     keep: ['production'],
+    allOf: ['interview'],
+    anyOf: ['director', 'animator'],
+    exclude: ['spoiler'],
+    caps: [{ phrase: 'anime', percent: 20 }],
+    weights: { position: 1, more: 90, less: 60, affinity: 10, variety: 20 },
     pause: { phrases: ['news'], until: 1_800_000_000_000 },
     variety: true,
     learning: 'private' as const,
@@ -159,10 +165,21 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const topic = { id: Bun.randomUUIDv7(), title: 'History books', terms: [keyword, genre], pinned: false };
   const zone = { id: Bun.randomUUIDv7(), route: '', node: 'recent', group: 'books' };
   const local = { ...topic, id: Bun.randomUUIDv7(), zone };
+  const list = { id: Bun.randomUUIDv7(), title: 'Latest in this Zone', zone, pinned: true };
+  const catalogue = {
+    id: Bun.randomUUIDv7(),
+    title: 'History shelf',
+    pinned: false,
+    query: `f.schema%3Akeywords=${keyword.concept}&language=en&type=schema%3ABook`,
+  };
+  const text = { ...catalogue, id: Bun.randomUUIDv7(), query: 'language=en&q=history&type=schema%3ABook' };
   const sidebar: SidebarSettings = {
     interests: [keyword, genre],
     topicFeeds: [topic, local],
-    feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id],
+    zoneFeeds: [list],
+    searchFeeds: [catalogue, text],
+    bookShelfPins: [topic.id, catalogue.id],
+    feedTabs: [mix.id, 'home', 'following', feed.id, 'books', topic.id, list.id],
     feedMixes: [mix],
     feedTuning: [rule],
     sections: [section],
@@ -175,6 +192,35 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   expect(saved.value).toEqual(shown({ version: 1, sidebar }));
   for (const change of [
     { sections: [section, { ...section, visible: false }] },
+    { feedTuning: [{ ...rule, caps: [{ phrase: 'anime', percent: 17 }] }] },
+    { feedTuning: [rule, { ...rule, id: 'home', homeOnly: ['ARCHITECTURE'] }] },
+    { feedTuning: [{ ...rule, id: 'following' }] },
+    { feedTuning: [{ ...rule, id: feed.id }] },
+    { feedTuning: [{ ...rule, homeOnly: ['SPOILER'] }] },
+    { feedTuning: [{ ...rule, caps: [...rule.caps, { phrase: 'ＡＮＩＭＥ', percent: 15 }] }] },
+    { feedTuning: [{ ...rule, weights: { ...rule.weights, more: 101 } }] },
+    { feedTuning: [{ ...rule, exclude: ['word,word'] }] },
+    { feedTuning: [{ ...rule, allOf: ['  word'] }] },
+    { feedTuning: [{ ...rule, id: catalogue.id }] },
+    { searchFeeds: [{ ...catalogue, query: 'cursor=secret&q=architecture' }], bookShelfPins: [] },
+    { zoneFeeds: [list, { ...list, id: Bun.randomUUIDv7(), title: 'Duplicate' }] },
+    { zoneFeeds: [list, { ...list, id: topic.id, zone: { ...zone, node: 'other' } }] },
+    { zoneFeeds: [{ ...list, zone: undefined }] },
+    { zoneFeeds: [{ ...list, zone: { ...zone, route: 'subjects/invalid' } }] },
+    { zoneFeeds: [{ ...list, terms: [] }] },
+    { feedTuning: [{ ...rule, id: list.id }] },
+    { bookShelfPins: [list.id] },
+    { bookShelfPins: [feed.id] },
+    { bookShelfPins: [mix.id] },
+    { bookShelfPins: [topic.id, topic.id] },
+    { bookShelfPins: [topic.id, local.id, catalogue.id] },
+    { bookShelfPins: [Bun.randomUUIDv7()] },
+    { searchFeeds: [] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=+history&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=' + 'a'.repeat(49) + '&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=history&syntax=advanced&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&q=history&sort=rating&type=schema%3ABook' }] },
+    { searchFeeds: [{ ...catalogue, query: 'language=en&type=schema%3AMovie' }] },
     { feedTabs: [mix.id, mix.id] },
     { feedTabs: [Bun.randomUUIDv7()] },
     { feedMixes: [{ ...mix, id: feed.id }], feedTuning: [], feedTabs: [feed.id] },
@@ -188,7 +234,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { topicFeeds: [{ ...topic, terms: [keyword, genre, { ...keyword, concept: Bun.randomUUIDv7() }] }] },
     { topicFeeds: [topic, { ...local, zone: { ...zone, route: 'subjects/history' } }] },
     { topicFeeds: [topic, { ...local, zone: { ...zone, group: 'books/top' } }] },
-    { feeds: [feed, ...Array.from({ length: 29 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
+    { feeds: [feed, ...Array.from({ length: 27 }, () => ({ ...feed, id: Bun.randomUUIDv7() }))] },
     { feedTuning: [{ ...rule, id: topic.id }] },
     { feedTuning: [{ ...rule, id: Bun.randomUUIDv7() }] },
     { feedTuning: [rule, rule] },
@@ -210,7 +256,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     expect(invalid.response.status).toBe(400);
   }
   expect((await call(accountId, bearer)).value).toEqual(saved.value);
-  const cleared = { ...sidebar, directories: {} };
+  const cleared = { ...sidebar, directories: {}, bookShelfPins: [topic.id, text.id] };
   await call(accountId, bearer, { expectedVersion: 1, sidebar: cleared });
   expect((await call(accountId, bearer)).value).toEqual(shown({ version: 2, sidebar: cleared }));
   const reset = await call(accountId, bearer, { expectedVersion: 2, sidebar: null });
@@ -521,6 +567,7 @@ test('a shelf is empty until saved, merges by part and entry, and null removes',
       layouts: { all: 'grid', [book]: 'table' },
       sorts: { all: { field: 'title', direction: 'asc' } },
       gridSize: 'large',
+      bookAction: 'contents',
       tableColumns: ['title', 'cover'],
     },
   });
@@ -531,6 +578,7 @@ test('a shelf is empty until saved, merges by part and entry, and null removes',
         layouts: { all: 'grid', [book]: 'table' },
         sorts: { all: { field: 'title', direction: 'asc' } },
         gridSize: 'large',
+        bookAction: 'contents',
         tableColumns: ['title', 'cover'],
       },
       version: 1,
@@ -548,12 +596,13 @@ test('a shelf is empty until saved, merges by part and entry, and null removes',
     layouts: { [book]: 'table', 'https://rezics.com/vocab/Film': 'list' },
     sorts: { planned: { field: 'added', direction: 'desc' }, all: { field: 'title', direction: 'desc' } },
     gridSize: 'large',
+    bookAction: 'contents',
     tableColumns: ['status'],
   });
   expect(second.value.version).toBe(2);
   const removed = await call(person.accountId, person.bearer, {
     expectedVersion: 2,
-    shelf: { gridSize: null, sorts: null, layouts: { [book]: null } },
+    shelf: { gridSize: null, bookAction: null, sorts: null, layouts: { [book]: null } },
   });
   expect(removed.value.shelf).toEqual({
     layouts: { 'https://rezics.com/vocab/Film': 'list' },
@@ -610,6 +659,7 @@ test('shelf values outside the allowed shape or bounds are refused and change no
     { sorts: { planned: { field: 'title', direction: 'up' } } },
     { sorts: { planned: { field: 'title', direction: 'asc', extra: 1 } } },
     { sorts: { all: { field: null } } },
+    { bookAction: 'invalid' },
     { gridSize: 'huge' },
     { gridSize: 1 },
     { tableColumns: [] },

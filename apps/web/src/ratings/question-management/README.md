@@ -1,6 +1,6 @@
 # Realm question management navigation
 
-This follows [Web](../../../../../docs/goals/web.md), the current [types](types.ts), [page](page.tsx),
+This follows [Web](../../../../../docs/areas/web.md), the current [types](types.ts), [page](page.tsx),
 [address](address.ts) and [named route](../../routes/realms/$id_.questions.tsx).
 
 ## Managing rating definitions
@@ -16,7 +16,13 @@ kept the selected scope visible beside the matching list. Here the active direct
 definition on wide screens. On phones the definition and its actions come first, with a keyboard jump to the
 directory. The exact selection can be retired or outside the current page. It owns its own caption history.
 A directory row gives the caption once, the rated object, range and step. The immutable meaning, scale and
-revision details come from the selected observation.
+revision details come from the selected observation. For matching captions on the same rated object and
+scale, show the [meaning excerpt](../question-presentation.ts) in the directory and confirmation, and carry
+the same short reference through the selected definition. Include the exact selection even outside this
+directory page. A matching historical caption belongs to the selected question. Show its current caption
+and question reference beside the history heading to distinguish it from the caption author. The definition
+revision disclosure offers the exact question reference. Caption history uses admitted author names and handles.
+Unnamed authors retain a copyable reference alongside their account status. Never infer an author from the viewer.
 
 Review one change at a time. Creation includes the rated object and scale in departure protection even before
 typing a caption. Caption review uses the current caption revision. Lifecycle confirmation names the selected
@@ -25,14 +31,17 @@ owners. A pending caption move keeps the same question’s last labels visible w
 New selections, denial and retirement cannot reuse that display. Check manager, read-only and denied visits,
 long captions, independent paging, conflicting revisions and uncertain retries at desktop and phone widths.
 
-Keep the exact Realm ID behind Realm reference. No public name is inferred from the address.
-New definitions start at 0–10 in whole points. Preview the actual scores before review and publication,
-and when inspecting a definition. A custom 0–20 scale keeps its values. When the step cannot reach
-the maximum, remove the preview and identify the invalid scale before review.
+The directory keeps the exact Realm ID under Realm reference. During [creation and review](definition.tsx),
+show the admitted ID in full and offer its Realm home in a separate tab. Never infer a name from the address.
+Review the caption as the question title, followed by the rated object, fixed meaning and scale. Publication
+adds the question to this Realm’s active list. Only the caption can change later. Existing answers stay with
+the same question. A different meaning, target type or scale requires a [new definition](../../../../../services/kernel/src/rating/docs/questions.md).
 
-The publication review isolates the new caption, fixed meaning, target and scale from the directory.
-Publication activates the question in this Realm. Existing answers belong to their question and survive
-caption changes. A cleared minimum is missing until explicitly filled, even when zero is allowed.
+New definitions start at 0–10 in whole points. Preview the actual scores before review and publication,
+and when inspecting a definition. A custom 0–20 scale keeps its values. Explain the low and high endpoints
+in the fixed meaning. [Realm rankings](../../../../../services/kernel/src/rating/docs/realm-order.md#search-order-and-evidence)
+put higher scores first. A cleared minimum is missing even when zero is allowed. When the step cannot reach
+the maximum, remove the preview and identify the invalid scale before review.
 
 An uncertain command keeps its review locked to the original request. A stale caption returns to editing.
 Keep the proposed text for the same admitted question, compare it with the latest caption and require a
@@ -42,6 +51,21 @@ draft across denial, visit replacement or missing action advice. No draft is wri
 ## Visit and command contract
 
 Decision: creation acknowledgements compare scale operands by value; JSON property order cannot turn the committed original definition into an uncertain command. A different scale remains uncertain and cannot select a new question.
+
+Commit the acknowledged creation and its idle command state before requesting navigation. The
+ordinary departure guard then sees the saved review. Recheck the visit and read generation after
+the commit and select the exact returned ID without the previous directory cursor. Other moves
+still require the existing draft decision. An uncertain result cannot select a question.
+
+A fresh creation carries focus across the route remount for that navigation only. Focus the
+admitted question heading once, or the recovery action if its first opening or read failed.
+Moving focus, pressing Tab, using the pointer or changing account cancels the request. A retry,
+another selection or a later visit to the same address cannot replay it.
+
+Opening this private route can [refresh a credential](../../../docs/auth.md#token-refresh) before
+binding a new visit. Disable speculative preparation. Management reads, history and commands
+remain bound to the original episode and cannot refresh into a different one. If preparation
+is unavailable, Retry questions reopens the exact address. An account change retires the visit.
 
 The existing management reader and commands own admission, immutable definitions, caption compare-and-set,
 lifecycle and authorization. This consumer only navigates their current native windows.

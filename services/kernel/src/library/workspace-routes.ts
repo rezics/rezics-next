@@ -2,10 +2,9 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, type Admission, type JobContext } from '../http/request.ts';
-import { defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { WorkspacePort } from './workspace.ts';
@@ -36,12 +35,12 @@ const errors = () => ({
   409: problemSchema('conflict'),
   413: problemSchema('content_too_large'),
   422: problemSchema('idempotency_conflict'),
-  429: problemSchema('rate_limited'),
   503: problemSchema('dependency_unavailable', 'deadline_exceeded', 'overloaded', 'partition_unavailable'),
 });
 function detail(operation: string, scope: string, write = false) {
   return {
     operationId: 'asset_workspace.' + operation,
+    'x-requires-mount': 'asset-workspace',
     'x-exposure': 'gate:personal_library',
     'x-action': 'asset_workspace:' + scope,
     'x-authority-anchor': 'own-account',

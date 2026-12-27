@@ -1,9 +1,10 @@
 # Classical literature fixtures
 
 `classics.json` is shared by the Book catalogue, Books Zone, Storybook and Semantic checks. Its stable UUIDs
-are fixture identities. Backend checks can map them to the IDs assigned by the native creation API. Labels
-and independently written synopses carry their languages. Directed character relationships carry source
-URLs. A spoiler flag maps to the released level-one spoiler qualifier.
+are fixture identities. Backend checks can map them to the IDs assigned by the native creation API.
+Localized titles and one-sentence Summaries use `title` and `descriptions`. The separate `synopsis` supplies
+the reading document. Directed character relationships carry source URLs. A spoiler flag maps to the
+released level-one spoiler qualifier.
 
 | Work                     | Text                                                                                                          | Art                                                                                                                                                               |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

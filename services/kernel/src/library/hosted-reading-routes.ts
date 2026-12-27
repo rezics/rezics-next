@@ -12,7 +12,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
@@ -20,7 +20,6 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { DefinitionRoutes } from '../semantic/index.ts';
 import {
   HOSTED_READING_LIST_LIMIT,
   HOSTED_READING_POSITION_BLOCK_MAX,
@@ -34,86 +33,96 @@ import {
   validateHostedReadingSave,
 } from './hosted-reading.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
-import { createPassageBookmarks, PASSAGE_BOOKMARK_LIMIT, PASSAGE_BOOKMARK_NAME_LIMIT } from './passage-bookmarks.ts';
+import {
+  createPassageBookmarks,
+  PASSAGE_BOOKMARK_LIMIT,
+  PASSAGE_BOOKMARK_NAME_LIMIT,
+  PASSAGE_RELEASES_PER_PAGE,
+} from './passage-bookmarks.ts';
 
 const closed = { additionalProperties: false } as const;
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const readPosition = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
-const position = t.Object(
-  {
-    blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
-    offset: t.Integer({ minimum: 0, maximum: HOSTED_READING_POSITION_OFFSET_MAX }),
-  },
-  closed,
-);
-const address = hostedChapterAddressSchema({ documentPosition: t.Union([position, t.Null()]) });
-const passageEdition = { catalogueId: id, publicationRevisionId: id };
-const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
-const target = t.Union([
-  t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed),
-  t.Object({ catalogueId: id, documentId: id, revisionId: id, sha256: digest }, closed),
-]);
-const document = t.Object(
-  {
-    encoding: t.Literal('base64'),
-    canonicalBytes: t.String(),
-    sha256: digest,
-    authorId: id,
-    licence: t.String({ minLength: 1, maxLength: 128 }),
-  },
-  closed,
-);
-const resume = t.Union([
-  t.Object(
-    {
-      availability: t.Literal('available'),
-      occurrenceId: id,
-      parentId: t.Union([id, t.Null()]),
-      position: readPosition,
-      kind: t.Literal('chapter'),
-      title: t.String({ minLength: 1, maxLength: 256 }),
-      bodyLanguage: t.Optional(bodyLanguage),
-      target,
-      document,
-    },
-    closed,
-  ),
-  t.Object(
-    {
-      availability: t.Literal('unavailable'),
-      occurrenceId: id,
-      kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
-    },
-    closed,
-  ),
-]);
-const metadata = t.Union([
-  t.Object(
-    {
-      availability: t.Literal('available'),
-      occurrenceId: id,
-      parentId: t.Union([id, t.Null()]),
-      position: readPosition,
-      kind: t.Literal('chapter'),
-      title: t.String({ minLength: 1, maxLength: 256 }),
-      bodyLanguage: t.Optional(bodyLanguage),
-      target,
-    },
-    closed,
-  ),
-  t.Object(
-    {
-      availability: t.Literal('unavailable'),
-      occurrenceId: id,
-      kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
-    },
-    closed,
-  ),
-]);
+function hostedReadingSchemas() {
+  return memoizedValue(hostedReadingSchemas, () => {
+    const position = t.Object(
+      {
+        blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
+        offset: t.Integer({ minimum: 0, maximum: HOSTED_READING_POSITION_OFFSET_MAX }),
+      },
+      closed,
+    );
+    const address = hostedChapterAddressSchema({ documentPosition: t.Union([position, t.Null()]) });
+    const target = t.Union([
+      t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed),
+      t.Object({ catalogueId: id, documentId: id, revisionId: id, sha256: digest }, closed),
+    ]);
+    const document = t.Object(
+      {
+        encoding: t.Literal('base64'),
+        canonicalBytes: t.String(),
+        sha256: digest,
+        authorId: id,
+        licence: t.String({ minLength: 1, maxLength: 128 }),
+      },
+      closed,
+    );
+    const resume = t.Union([
+      t.Object(
+        {
+          availability: t.Literal('available'),
+          occurrenceId: id,
+          parentId: t.Union([id, t.Null()]),
+          position: readPosition,
+          kind: t.Literal('chapter'),
+          title: t.String({ minLength: 1, maxLength: 256 }),
+          bodyLanguage: t.Optional(bodyLanguage),
+          target,
+          document,
+        },
+        closed,
+      ),
+      t.Object(
+        {
+          availability: t.Literal('unavailable'),
+          occurrenceId: id,
+          kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
+        },
+        closed,
+      ),
+    ]);
+    const metadata = t.Union([
+      t.Object(
+        {
+          availability: t.Literal('available'),
+          occurrenceId: id,
+          parentId: t.Union([id, t.Null()]),
+          position: readPosition,
+          kind: t.Literal('chapter'),
+          title: t.String({ minLength: 1, maxLength: 256 }),
+          bodyLanguage: t.Optional(bodyLanguage),
+          target,
+        },
+        closed,
+      ),
+      t.Object(
+        {
+          availability: t.Literal('unavailable'),
+          occurrenceId: id,
+          kind: t.Union([t.Literal('chapter'), t.Literal('part'), t.Literal('unknown')]),
+        },
+        closed,
+      ),
+    ]);
+
+    return { position, address, resume, metadata };
+  });
+}
 
 function getResponse() {
-  return memoizedValue(getResponse, () =>
-    t.Union([
+  return memoizedValue(getResponse, () => {
+    const { address, resume } = hostedReadingSchemas();
+    return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id }, closed),
       t.Object(
         {
@@ -125,13 +134,14 @@ function getResponse() {
         },
         closed,
       ),
-    ]),
-  );
+    ]);
+  });
 }
 
 function metadataResponse() {
-  return memoizedValue(metadataResponse, () =>
-    t.Union([
+  return memoizedValue(metadataResponse, () => {
+    const { address, metadata } = hostedReadingSchemas();
+    return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id }, closed),
       t.Object(
         {
@@ -143,13 +153,14 @@ function metadataResponse() {
         },
         closed,
       ),
-    ]),
-  );
+    ]);
+  });
 }
 
 function listResponse() {
-  return memoizedValue(listResponse, () =>
-    t.Object(
+  return memoizedValue(listResponse, () => {
+    const { address, metadata } = hostedReadingSchemas();
+    return t.Object(
       {
         items: t.Array(
           t.Object(
@@ -167,21 +178,22 @@ function listResponse() {
         nextCursor: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 
 function saveResponse() {
-  return memoizedValue(saveResponse, () =>
-    t.Object(
+  return memoizedValue(saveResponse, () => {
+    const { address } = hostedReadingSchemas();
+    return t.Object(
       {
         subjectId: id,
         revision,
         address,
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 
 function clearResponse() {
@@ -250,7 +262,9 @@ export type HostedReadingRouteDependencies = {
   content?: HostedReadingPort;
 };
 
-export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedReadingRouteDependencies) {
+export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
+  const passageEdition = { catalogueId: id, publicationRevisionId: id };
+  const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
   const content = () => dependencies.content ?? requireHostedReadingPort();
   const reads = () =>
     createHostedReadingReads({
@@ -271,11 +285,55 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
   const bookmarks = () =>
     createPassageBookmarks({
       pool: dependencies.pool,
+      tokens: dependencies.tokens,
       access: dependencies.access(),
       ...(dependencies.clock === undefined ? {} : { clock: dependencies.clock }),
       content: content(),
     });
   return app
+    .get(
+      '/v1/libraryPassageBookmarks/directory',
+      {
+        query: t.Object({ cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })) }, closed),
+        transform: ({ request, set }) => {
+          set.headers['cache-control'] = 'private, no-store';
+          const query = new URL(request.url).searchParams;
+          if ([...query.keys()].some((key) => key !== 'cursor') || query.getAll('cursor').length > 1)
+            throw new ProblemError('invalid_request');
+        },
+        response: {
+          200: strict(
+            t.Object(
+              {
+                items: t.Array(
+                  t.Object(
+                    {
+                      ...passageEdition,
+                      rows: t.Array(t.Object({ id, name: passageName }, closed), {
+                        minItems: 1,
+                        maxItems: PASSAGE_BOOKMARK_LIMIT,
+                      }),
+                    },
+                    closed,
+                  ),
+                  { maxItems: PASSAGE_RELEASES_PER_PAGE },
+                ),
+                nextCursor: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
+              },
+              closed,
+            ),
+          ),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          401: unauthorized(),
+          403: forbidden(),
+          409: problemSchema('stale_cursor'),
+          503: unavailable(),
+        },
+        detail: detail('passage_bookmarks.directory', 'progress_session:list'),
+      },
+      ({ actor, admission, job, query, request }) =>
+        admission.run('normal', job, () => bookmarks().directory(actor, query.cursor, job.deadline, request.signal)),
+    )
     .get(
       '/v1/libraryPassageBookmarks',
       {
@@ -467,7 +525,7 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
         body: strict(
           hostedChapterAddressSchema({
             subjectId: id,
-            documentPosition: t.Optional(t.Union([position, t.Null()])),
+            documentPosition: t.Optional(t.Union([hostedReadingSchemas().position, t.Null()])),
             expectedRevision: t.Union([revision, t.Null()]),
           }),
         ),

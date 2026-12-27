@@ -1,0 +1,257 @@
+# Edit Search criteria
+
+[Search interface](README.md) · [Condition grammar](../../../../docs/search/conditions.md) · [Editor model](condition-editor-model.ts)
+
+## Filters and condition authoring
+
+[SearchPage](search.tsx) owns one draft for the [header](header.md), desktop sidebar and phone
+sheet. [Header registration](header-search/filter-region.tsx) supplies Filters and its count on the
+second row. Keep Apply reachable. Closing, reopening or crossing a breakpoint preserves unfinished
+operands, range strings and validation. Mark unapplied changes while the chips, result kinds, sort,
+option requests and results still describe the submitted search.
+
+- **Edit search** opens the header with that draft. Dismissal returns focus to the initiating button.
+  Keep filter transitions bound to a [connected control](filter-surface-focus.ts). Reopening, a new
+  search, unmount or an intervening focus move cancels old focus requests.
+- **Apply** submits the active scope, exact kinds, Subject type, facets, ranges, condition and ordered
+  display languages from the first window. The header Search action also commits the current text.
+  A committed address change, including Back or Forward, replaces the draft.
+- **Revert edits** appears after an edit or a failed Apply. Restore the complete initial draft,
+  clear unfinished operand and range edits and focus the status announcement on the active surface.
+
+[ConditionMetadata](contracts/condition-metadata.ts) is a type-only public projection. Keep parsing
+and runtime construction in the editor model. Library uses the same application entry.
+
+## Change scope
+
+The [route parser](advanced-scope.ts) admits one resource leaf in `filter`, alone or as a direct
+child of the outer AND. The operand is `{realm:{id:UUID}}` or `{collection:{id:UUID}}`. Emit only
+the canonical ID. A label, pasted address or browser query cannot establish membership.
+Use the [request-only editor](resource-condition-editor.md) for confirmation. Keep the current
+choice and pause preview and submission while a chooser is open. Cancel restores it. Confirm
+changes only the chosen operand. For a single required Collection in the editor, the
+[shared Subject parser](../../../../packages/filter/README.md#subject-search-within-a-collection)
+places its ID in the scope filter and leaves the residual condition intact. Keep OR, NOT,
+duplicates and conflicting scopes editable when the Collection is not a single required operand.
+
+[Changing or removing a resource](search-scope-restart.ts) keeps the text and sibling predicates
+but drops all `f.*` fields and the hit cursor. Apply this to header GET and Filters submission.
+A draft stays in the composer. A committed change runs a fresh search. Library uses
+`owner.presence` and [the session reader](scoped-search-session.md). Changing the
+[rating population](rating-population.md) changes order independently of membership.
+
+## Choose the native request
+
+[Request assembly](search-request.ts) combines the authored predicates, selected facets, ranges
+and exact result kinds. Keep the same population through kind reads and [scoped facet requests](refinement/scoped-refinement.md).
+The mixed request uses `discovery-v1`, ten hits and eight kind entries. Realm catalogue, Geo,
+[Collection membership and standard Realm rating](rating-population.md) use the Subject
+[request projection](search-application.ts).
+
+The [public Book catalogue](../../../../services/kernel/src/search/docs/runtime.md#default-public-runtime-composition)
+accepts one positive Type predicate containing distinct Book, Book Series or Edition types.
+A Browse link, repeated `f.type` values or a portable Type leaf can describe the same selection.
+Preserve text, syntax, ordered languages and the native cursor. Request 20 Subjects. Additional
+selectors, scope, Geo, explicit kind, rating basis, range or sort disqualify that shortcut.
+An ordinary title remains literal even if the browser enables operators. Kernel evaluates expressions.
+
+After a successful Subject-only page, offer released fields if all requested types are available.
+Edit this Type group in a single released picker without fetching facet values. The header removes
+the group. Results can remove one alternative. Mixed results need their own applicability metadata
+even if every displayed row is a Book. [Book recovery](reuse.md#correct-and-save-a-search) always
+leaves switching populations to the reader.
+
+## Edit a Book search
+
+From Books → Catalogue, submit part of a title. Open **Length & tags** directly on the results
+when both are available. Otherwise the button reads **Filters**. To edit text and filters
+together, choose **Edit search** in **Search options**. A title is ordinary search text.
+Keep the explicit ISBN lookup and Edition choice in Catalogue.
+
+[Book criteria](book-criteria.tsx) use the released facets of the selected Book or Edition.
+Keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
+words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A chapter may be
+unavailable for reading here. Each total can be an estimate. Never borrow a translation's
+count, sum Editions or convert between characters, words, chapters and pages.
+
+Both bounds are inclusive whole counts in unit `1`. In a Chinese interface the character
+row starts in 字. Select 万字 or 萬字 and enter `80` to `120.5` for 800,000 to 1,205,000
+characters. A pasted `120.5 万字` has the same value in either mode. Switching converts
+both bounds exactly, down to `0.0001` 万字 for one character. Finish a partial decimal
+before switching or applying. Correct a reversed pair or choose to swap it.
+The draft keeps the display scale. URLs and requests keep only the absolute integers.
+Zero is a value. An unknown count fails its bound. Every selected range must match on
+the same record. Clearing one row keeps all other criteria.
+
+For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
+`schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.
+Require A and B and exclude C and D as `A AND B AND NOT C AND NOT D`. A repeated facet
+admits alternatives. A minus in a text expression excludes text. Only the native
+[negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
+Keep other clauses and saved references intact when removing one tag, including on an empty page.
+
+Typing in **Find a tag** only searches for suggestions. A [picked tag](book-tag-draft.tsx) stays
+with the current filter draft across surfaces. Until the reader chooses **Require**, **Exclude**
+or **Cancel tag**, submission returns to that choice and preview stays unavailable. A single
+scheme can be selected automatically. Multiple schemes require a choice. The check mark shows
+the direction already in the draft for that exact Concept, scheme and match mode. Changing it
+replaces just that clause. Cancel tag drops only the pending choice. Revert edits restores
+the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
+shares the picker and keeps its fixed source Concept separate.
+
+Released fields describe the request. Adding a range or Concept requires advanced search
+access. If the service reports closed and only these additions separate the request from a
+plain Book search, offer an explicit link that removes them, preserving text, exact Type and
+ordered display languages. Keep individual removal available without metadata. Leave scopes,
+operators, saved conditions and other refinements to their existing controls.
+
+## Find a creative asset
+
+[Browse](../discovery/browse.tsx) submits CreativeAsset and AssetVersion together in one
+Type alternative. Keep that group editable in the released picker. Every selected statement
+and the text constrain the hit itself. A parent cannot supply a version's missing property.
+
+While loading or waiting to retry, keep the explicit type pair together as one removable
+choice. Check the selected kind against the released field's finite string choices. When
+definitions are missing, only the [fixed Browse choices](../features/catalogue/asset-codes.ts)
+have known names, even after removing the type pair. A package code pasted as an asset kind
+has no such label. Keep its exact value in technical details. These names establish no result
+or filter availability.
+
+[Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
+for a single model or sprite kind. If value options are still preparing or temporarily unavailable,
+keep triangle limits or a square grid editable when every selected type supports the released
+fields and units. In ready public Global results, offer the exact format and licence codes
+shown on this page when the same types support them and the released filter admits them.
+Label their source and leave the manual retry in place. These suggestions describe the visible
+page only. They never supply a native facet page, cursor, selected name or permission.
+
+Use one Filters draft. When options recover, retain each selected operand once, even if the
+returned window omits it. A released string choice without a localized label shows its value
+before selection as well as after. Item identities still require an admitted name.
+The [artist stories](../stories/discover/search/creative-assets.stories.tsx) follow recovery,
+submission and removal.
+
+Only an explicit square tile size, column count and row count on a tight grid can produce
+the four exact quantity ranges. Show the calculated whole sheet before Apply. Group removal
+clears those four predicates together. Keep partial or incompatible sheet ranges in More
+filters and preserve the unit from the release. Never infer a commercial grant, file identity
+or a per-cell predicate from Search results.
+
+## Label the exact selection
+
+The [bounded preview](search-application.ts) gives resource language and Type the first slots,
+then properties with active selections and then other choices. Consider a platform's **Client apps**
+link whose relationship comes late in definition order. Its selected platform should still have
+priority. Never issue a request per chip. The selected kind and kind picker use
+`@rezics/definitions/bundled-display` for names and language tags.
+
+For a flat conjunction of single-value types and direct properties, show individually removable
+clauses before title languages. Removing one preserves other occurrences of that property.
+Apart from the direct Book tags above, keep nested groups, qualifiers, inverse relations,
+concepts, ranges and alternatives together in the advanced editor.
+For a missing label, show that the name is unavailable. Keep the exact
+ID, address and constraint in technical details. Use `search_constraint_identity_*` messages.
+Show private owner conditions by category only. [About these results](search-context/coverage.tsx)
+uses the executed request and admitted response labels. An unresolved scope cannot be called Global.
+
+## Refine properties and languages
+
+Use [Refinement](refinement/refinement.tsx) to narrow properties by case-insensitive localized
+name or exact case-sensitive ID. Disambiguate equal names with IDs. Keep options bound to the
+executed predicate. A new type, resource or reader retires old options.
+
+| Language choice | Meaning | Read behavior |
+| --- | --- | --- |
+| Interface | Page locale | Localize controls and recovery |
+| [Display languages](language-preferences.tsx) | Ordered fallback for titles and descriptions | Accept up to eight admitted BCP 47 tags of at most 35 units each. Preserve authored tags outside the menu. Allow add, move and remove. Clearing restores page-language defaults |
+| [Resource language](language-refinement.ts) | Released `schema:inLanguage` statement | Request ten count-free values through `subjects.$facets`. Omit only this facet's selected values from the option query. Preserve scope, kinds, tree and display languages |
+
+Several selected resource languages form one `in` alternative. Keep the attached `lang` on each
+option and allow removal of absent or malformed selections. The definitions release controls
+applicability. Do not infer current choices from visible rows.
+
+[Continuation](refinement/facet-continuation.ts) keeps the eight shown properties. A successful
+More replaces the ten-value window. Pending or failed reads retain the accepted values. After
+64 successful continuations for a property offer a restart. Refusal, restart or an outstanding
+Retry-After blocks native reads from picker, Load, More and Retry alike. Keep local narrowing and
+shown-set changes available. When the delay expires only explicit Retry resumes failed facets
+at their cursor. A new query starts a fresh traversal.
+
+After activation, retain a surviving enabled control. Otherwise focus Retry, the property or its
+status region. A focus move by the reader cancels the handoff.
+
+## Preserve unfinished operands
+
+[Tree edits](condition-tree-edit.ts) track each occurrence by draft node. Wrapping an expression
+or rendering equivalent data keeps its raw input. Invalid values block Apply after reopening.
+Replacement of the reader, request or release retires those inputs. Picker reads and inspection
+belong to the mounted editor. [Focus recovery](condition-edit-focus.ts) waits for the changed DOM.
+A later request, external replacement, disablement, unmount or reader focus move cancels the
+handoff. Keep the status announcement.
+
+- [Entity selection](condition-entity.ts) extracts only the Subject identity from a recognized site
+  link. Scoped fields require a matching filtered suggestion. For unscoped conditions the exact
+  reader checks visibility and released target types. Each UUID retains its own preparing,
+  unavailable, withheld or invalid outcome. Retry only unresolved UUIDs. Credential or release
+  replacement retires the old labels.
+- [Relation direction](condition-direction.ts) identifies source, property and target. The result
+  is the source in a direct relation. Each selected operand is a source in an inverse relation.
+- [Concept tags](condition-concept-model.ts) require a released classification property targeting
+  `skos:Concept`. Keep suggestion and detail reads closed for scoped or reader-bound queries
+  without a matching native loader.
+- [Property replacement](condition-property-edit.ts) preserves operands only for matching released
+  datatypes and value definitions. Both properties must support a retained range unit or qualifier.
+  Confirm before clearing any incompatible nonempty value.
+
+## Inspect a released filter
+
+[The catalogue](condition-preset-model.ts) uses only public definitions. Keep the exact reference
+beside its localized label with the original language. Use the reference alone when unnamed.
+The URL and Back retain the reference. Never import private Library filters or replace an authored
+reference with its expansion.
+
+Narrow at most 1,024 names with up to 128 characters. Show 12 candidates plus a retained selection.
+Select a candidate before inspecting it or choosing Add or Replace. Validate the whole tree at
+Add, Replace and Apply using the same construction snapshot and the outer AND's depth, cycle
+and leaf limits. A missing or invalid reference stays repairable or removable.
+
+[Preview](condition-saved-filter.tsx) shows at most 16 expression nodes, six operands per leaf,
+two qualifiers per statement and 160 characters per label. Signal omissions and retain direction
+and endpoint precision. Inspection performs no Subject search or operand lookup. Coverage still
+describes the committed references. A new locale, reader, address, release or document, or a
+replaced or deleted node, ends inspection and queued focus. [Sharing](reuse.md#query-sharing)
+still checks the executed reference.
+
+## Validate ranges
+
+[Range drafts](refinement/range-draft.ts) keep both raw bounds and the unit across surface changes.
+An untouched empty control contributes nothing. **Remove range** stages explicit removal.
+Apply validates every edited property, including a range outside the visible picker window.
+
+Use [shared unit symbols](condition-quantity.ts). Keep exact IDs inspectable. Label `1` as a
+count, retain `*` as a marker and show an unlabeled unit's exact ID. Confirm before changing units
+with an entered magnitude. Match exact units with inclusive `gte` and `lte`. A missing endpoint
+opens one side. Display labels perform no conversion. Tagged works reuse the [weight control](condition-weight.tsx)
+and take localized kind names from native kind metadata. Static admission names are a fallback
+only before the first page.
+
+[Calendar bounds](condition-calendar.ts) preserve signed extended years and year, month or day
+precision. Ask before switching between numeric years and Gregorian overlap, even with unfinished
+edits. Mounting or receiving definitions must never choose a different mode. Accept one open end
+but reject two empty edited bounds. Delegate endpoint and inclusive interval validation to
+`@rezics/filter`. Keep invalid raw text on its occurrence. Coverage describes committed overlap
+and excludes missing dates. Never normalize dates through the browser or store drafts there.
+
+## Release criteria authoring
+
+Keep the [release editor](release-criteria-form.tsx) in Edit search and its title field available
+until the shell accepts the list preset. Header Enter and the form button submit the same validated
+GET. Removing scope restores the committed title to the form and opens a blank global field.
+
+Keep release languages, producers, age and dates separate from display languages, sort and
+spoiler options. Pair the two bounds of each range. Preserve incompatible values and link the
+error summary to their controls. Suggestions supply labels without proving the selected role.
+Native validation decides. Only valid submission starts a fresh [group visit](release-window.md).
+For [Character and People](character-person-selection/selection.md), open the editor for invalid
+criteria or unresolved work and role selections before issuing a result read.

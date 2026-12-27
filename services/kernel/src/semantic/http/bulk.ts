@@ -16,9 +16,8 @@ import { CommandUnavailableError } from '../../command/command.ts';
 import { resourceAuthorization } from '../../access/resource-authorization.ts';
 import { contentLifecycleOf } from '../adapters/ports.ts';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema, type FieldError } from '../../http/problem.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { SESSION_HEADER } from '../../http/request.ts';
 import { readPartition } from '../../partition/partition.ts';
 import { accessCommandAuthorization, AuthenticationError, type Access } from '../../request/access.ts';
@@ -38,7 +37,6 @@ import {
 } from '../fences.ts';
 import { SubjectAccessDeniedError, type SubjectComponent } from '../subject.ts';
 import { globalContextAnchor } from '../context.ts';
-import type { subjectRoutes } from './subjects.ts';
 import {
   PROBLEM_TYPE_BASE,
   bulkWriteCommandProblem,
@@ -137,7 +135,7 @@ async function publishInside(pool: Pool, plan: SourceFencePlan, partition: numbe
 }
 
 export function bulkRoutes(
-  app: ReturnType<typeof subjectRoutes>,
+  app: ReturnType<typeof createApp>,
   { pool, routeKey, access, clock }: { pool: Pool; routeKey: Uint8Array; access: () => Access; clock: () => Date },
 ) {
   return app.post(

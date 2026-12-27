@@ -23,6 +23,7 @@ import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view';
 import { SettingsAmbientProvider } from '../src/settings/adapters/ambient-view';
 import { createPerformanceAmbient } from '../src/session/performance-ambient';
 import { setStoryRequestContext } from '../.storybook/react-start';
+import { ruleRef, rulesPath, rulesRevision } from '../src/stories/moderation/reports/rule';
 
 const submission: ReporterStatus = {
   id: '11111111-1111-8111-8111-123411111111',
@@ -80,6 +81,26 @@ test('only the own-submission DTO is accepted and private additions cannot cross
   const withdrawn = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
   expect(reporterStatusResponse({ report: withdrawn })).toEqual(withdrawn);
   expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
+});
+
+test('only an available account receipt admits a canonical current handle', () => {
+  const account = {
+    ...submission,
+    target: { kind: 'account', id: submission.target.id },
+    revisionId: null,
+    targetAvailability: 'available',
+  };
+  const read = (report: object, currentAccountHandle: unknown) =>
+    reporterStatusResponse({
+      report: { ...report, currentAccountHandle, targetSummary: { label: 'Old name', href: '/@old' } },
+    });
+  expect(read(account, 'ren')).toEqual({ ...account, currentAccountHandle: 'ren' });
+  for (const invalid of [null, '', '@old', 'Old name', 'old/ren', 'ren\n'])
+    expect(read(account, invalid)).toEqual(account);
+  const unavailable = { ...account, targetAvailability: 'unavailable' };
+  expect(read(unavailable, 'ren')).toEqual(unavailable);
+  const post = { ...submission, targetAvailability: 'available' };
+  expect(read(post, 'ren')).toEqual(post);
 });
 
 test('a prepared private document keeps its original browser entry across later navigation', () => {
@@ -152,7 +173,7 @@ test('the served receipt explains its actioned disposition and separates submitt
   expect(html).toContain('dateTime="2026-10-31T10:00:00.000Z"');
   expect(html).toContain('<details');
   expect(html).toContain(submission.id);
-  expect(html).toContain(`post ${submission.target.id}`);
+  expect(html).toContain(submission.target.id);
   expect(html).toContain(submission.revisionId!);
   expect(html.match(/href=/g)).toHaveLength(1);
   expect(html).toMatch(/href="(?:\/en)?\/inbox"/);
@@ -285,6 +306,53 @@ test('actual submitted report page resolves its owned source and renders exactly
     if (previousContext) runtime.__rezicsStoryContext = previousContext;
     else delete runtime.__rezicsStoryContext;
   }
+});
+
+test('an admitted receipt reads only the cited heading and never carries it into a refused or replaced read', async () => {
+  const { loadPrivateReporterStatus } = await import('../src/moderation/reporter-status-read');
+  const viewer = { subject: submission.reporterId, csrfToken: 'reporter-session' };
+  const report = { ...submission, reason: 'realm_rule', ruleRef };
+  let source = rulesRevision;
+  const requests: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      if (new URL(request.url).pathname === rulesPath) return Response.json(source);
+      return Response.json({ report }, { headers: { 'rezics-session-token': 'receipt' } });
+    }) as typeof fetch,
+  });
+  const read = async () =>
+    (await loadPrivateReporterStatus(client, report.id, crypto.randomUUID(), 'Bearer reporter', viewer)).result;
+  const loaded = await read();
+  expect(loaded).toMatchObject({
+    state: 'loaded',
+    report: {
+      ruleRef,
+      revisionId: submission.revisionId,
+      citedRule: {
+        number: 2,
+        title: 'Links in discussions',
+        description: 'Keep advertisements and store invitations out of reading group discussions.',
+      },
+    },
+  });
+  expect(JSON.stringify(loaded)).not.toContain('original publisher');
+  expect(requests.map((request) => new URL(request.url).pathname)).toEqual([`/v1/reports/${report.id}`, rulesPath]);
+  expect(requests[1]?.headers.get('authorization')).toBe('Bearer reporter');
+  expect(requests[1]?.cache).toBe('no-store');
+
+  source = { post: { ...rulesRevision.post, revisionId: submission.revisionId! } };
+  const changed = await read();
+  if (changed.state !== 'loaded') throw new Error('Expected the independent receipt');
+  expect(changed.report).toEqual(report);
+  const markup = renderToStaticMarkup(createElement(ReporterStatusView, { report: changed.report }));
+  expect(markup).toContain(m.moderation_rule_unavailable());
+  expect(markup).not.toContain('href=');
+  requests.length = 0;
+  viewer.subject = submission.target.id;
+  expect((await read()).state).toBe('concealed');
+  expect(requests).toHaveLength(1);
 });
 
 test('withdrawal readback re-admits a rotated native position for the same private receipt', async () => {
@@ -436,7 +504,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
   mock.module('../src/moderation/reporter-status-read', () => ({ ...reader, readReporterStatus: transport }));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // The site shell keeps the shared browser observation mounted across replacing route visits.
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const stopShell = browserObservation(cache).subscribeCache(() => {});
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
@@ -617,7 +685,15 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
 });
 
 test('all native own target kinds preserve exact identity and disposition with translated labels and no target links', () => {
-  for (const kind of ['board', 'thread', 'post', 'subject', 'realm', 'account'] as const) {
+  for (const [kind, label] of [
+    ['board', m.reporter_status_board()],
+    ['thread', m.reporter_status_thread()],
+    ['post', m.reporter_status_post()],
+    ['subject', m.reporter_status_subject()],
+    ['realm', m.reporter_status_realm()],
+    ['manuscript', m.reporter_status_manuscript()],
+    ['account', m.public_account_heading()],
+  ] as const) {
     for (const outcome of [null, 'actioned', 'dismissed'] as const) {
       const own = {
         ...submission,
@@ -628,7 +704,9 @@ test('all native own target kinds preserve exact identity and disposition with t
       };
       expect(reporterStatusResponse({ report: own })).toEqual(own);
       const html = renderToStaticMarkup(createElement(ReporterStatusView, { report: own }));
-      expect(html).toContain(`${kind} ${own.target.id}`);
+      const [summary] = html.split('<details');
+      expect(summary).toContain(label);
+      expect(summary).toContain(own.target.id);
       expect(html).not.toContain('href=');
       expect(() => reporterStatusResponse({ report: own, inspection: {} })).toThrow();
     }

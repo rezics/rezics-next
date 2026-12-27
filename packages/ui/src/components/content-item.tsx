@@ -1,4 +1,11 @@
-import { useId, type ComponentType, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import {
+  useId,
+  type ComponentType,
+  type HTMLAttributes,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from '../utils.ts';
 import { ResourcePreview, type ResourcePreviewData } from './resource-preview.tsx';
 import { ListRow, ListRowControl, ListRowLink, listRowFrameClassName } from './list-row.tsx';
@@ -95,10 +102,13 @@ export type ContentItemProps = ContentItemElement & {
   titleDataSlot?: string;
   headingLevel?: ContentItemHeadingLevel;
   visual?: ReactNode;
-  context?: ReactNode;
+  /** A compact row may compose its semantic heading into the identity line. */
+  context?: ReactNode | ((heading: ReactElement) => ReactNode);
   /** Facts that describe this item or the reader's relationship to it, such as progress or a personal score. */
   metadata?: ReactNode;
   preview?: ReactNode;
+  /** A portrait can introduce the title alone, leaving the full row for reading below it. */
+  previewPlacement?: 'body' | 'below';
   /** Feedback and state associated with the controls in the rail. */
   state?: ReactNode;
   actions?: ReactNode;
@@ -128,6 +138,7 @@ export function ContentItem({
   context,
   metadata,
   preview,
+  previewPlacement,
   state,
   actions,
   railPlacement = 'responsive',
@@ -138,8 +149,35 @@ export function ContentItem({
   ...liProps
 }: ContentItemProps) {
   const titleId = useId();
+  const heading = (
+    <ContentItemHeading
+      level={headingLevel}
+      id={titleId}
+      lang={titleLang}
+      data-slot={titleDataSlot}
+      className={cn(
+        'whitespace-normal leading-snug font-semibold wrap-anywhere',
+        density === 'compact' ? 'text-sm' : 'text-[17px] sm:text-lg md:text-xl',
+      )}
+    >
+      {title}
+    </ContentItemHeading>
+  );
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
-  const fullWidthRail = hasRail && railPlacement === 'below' && hasSlot(visual);
+  const widePreview = previewPlacement === 'below' && hasSlot(visual);
+  const fullWidthRail = (widePreview || (hasRail && railPlacement === 'below')) && hasSlot(visual);
+  const previewSlot = hasSlot(preview) && (
+    <div
+      data-content-item-slot="preview"
+      className={cn(
+        'min-w-0 text-sm leading-relaxed empty:hidden',
+        widePreview ? 'col-span-full' : 'mt-2',
+        independentControlsClassName,
+      )}
+    >
+      {preview}
+    </div>
+  );
   const hasPrimaryLinkLabel = primaryLinkLabel !== undefined && primaryLinkLabel.trim() !== '';
 
   // Keep the preview trigger over positioned artwork but below independent controls.
@@ -184,8 +222,8 @@ export function ContentItem({
             'grid grid-cols-[minmax(0,1fr)_fit-content(40%)] items-start gap-x-3 sm:gap-x-4',
         )}
       >
-        <div className="min-w-0 wrap-anywhere">
-          {hasSlot(context) && (
+        <div className={cn('min-w-0 wrap-anywhere', widePreview && 'self-center')}>
+          {(typeof context === 'function' || hasSlot(context)) && (
             <div
               data-content-item-slot="context"
               className={cn(
@@ -193,21 +231,10 @@ export function ContentItem({
                 independentControlsClassName,
               )}
             >
-              {context}
+              {typeof context === 'function' ? context(heading) : context}
             </div>
           )}
-          <ContentItemHeading
-            level={headingLevel}
-            id={titleId}
-            lang={titleLang}
-            data-slot={titleDataSlot}
-            className={cn(
-              'whitespace-normal leading-snug font-semibold wrap-anywhere',
-              density === 'compact' ? 'text-sm' : 'text-[17px] sm:text-lg md:text-xl',
-            )}
-          >
-            {title}
-          </ContentItemHeading>
+          {typeof context !== 'function' && heading}
           {hasSlot(metadata) && (
             <div
               data-content-item-slot="metadata"
@@ -219,15 +246,9 @@ export function ContentItem({
               {metadata}
             </div>
           )}
-          {hasSlot(preview) && (
-            <div
-              data-content-item-slot="preview"
-              className={cn('mt-2 min-w-0 text-sm leading-relaxed empty:hidden', independentControlsClassName)}
-            >
-              {preview}
-            </div>
-          )}
+          {!widePreview && previewSlot}
         </div>
+        {widePreview && previewSlot}
         {hasRail && (
           <div
             className={cn(

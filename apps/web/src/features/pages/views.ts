@@ -223,6 +223,7 @@ export function boundedProfileRelations(page: {
 /** The view a data component previews. Components that preview no view return nothing. */
 export function previewedView(node: Node): View | undefined {
   switch (node.type) {
+    case 'RelatedWorks':
     case 'OutgoingRelations':
     case 'RelationGroups':
       return 'relations';
@@ -324,6 +325,8 @@ function previewCount(
 ): { items: number; count?: Count; more?: boolean } | undefined {
   if (!read || result?.status !== 200 || !isRecord(result.body)) return;
   const body = result.body;
+  if (read.kind === 'relatedWorks' && Array.isArray(body.items))
+    return { items: body.items.length, more: body.more === true || typeof body.next === 'string' };
   if (read.kind === 'links' && Array.isArray(body.links)) {
     const count =
       isRecord(body.count) && typeof body.count.value === 'number'

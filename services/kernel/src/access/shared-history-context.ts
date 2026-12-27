@@ -189,8 +189,8 @@ export async function advancePendingContextRoleProvenance(
     deps.pool,
     {
       partition: input.partition,
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'internal-access',
         requestedBy: null,
       },

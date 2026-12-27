@@ -47,7 +47,8 @@ test('Collection source fence changes atomically with membership authority delet
       ctx,
     );
     expect(await fence()).toBe(2n);
-    expect(await store.deleteMember(c, route, ref, id(99), ctx)).toBeNull();
+    const revision = (await store.readCollection(c, route, ref))!.revision;
+    expect(await store.deleteMember(c, route, ref, id(99), revision, id(20), ctx)).toBeNull();
     expect(await fence()).toBe(2n);
     await store.updateMemberNote(c, route, ref, id(10), 'new note', ctx);
     await store.moveMember(c, route, ref, id(10), 'a2', ctx);
@@ -56,21 +57,21 @@ test('Collection source fence changes atomically with membership authority delet
       c,
       route,
       ref,
-      1,
+      revision,
       { title: 'Renamed', description: 'metadata', visibility: 'private' },
       ctx,
     );
-    expect(titled?.revision).toBe(2);
+    expect(titled?.revision).toBe(revision + 1);
     expect(await fence()).toBe(2n);
     expect(
-      await store.updateCollection(c, route, ref, 1, { title: 'stale', description: null, visibility: 'public' }, ctx),
+      await store.updateCollection(c, route, ref, revision, { title: 'stale', description: null, visibility: 'public' }, ctx),
     ).toBeNull();
     expect(await fence()).toBe(2n);
     await store.updateCollection(
       c,
       route,
       ref,
-      2,
+      titled!.revision,
       { title: 'Renamed', description: 'metadata', visibility: 'public' },
       ctx,
     );
@@ -88,9 +89,12 @@ test('Collection source fence changes atomically with membership authority delet
     expect(await fence()).toBe(5n);
     expect(await store.restoreCollection(c, route, ref, deleted!.revision, ctx.transactionId, ctx)).toBeNull();
     expect(await fence()).toBe(5n);
-    expect(await store.deleteMember(c, route, ref, id(10), ctx)).not.toBeNull();
+    expect(await store.deleteMember(c, route, ref, id(10), deleted!.revision, id(21), ctx)).toBeNull();
+    expect(await fence()).toBe(5n);
+    const removed = await store.deleteMember(c, route, ref, id(10), restored!.revision, id(22), ctx);
+    expect(removed?.deletionId).toBe(id(22));
     expect(await fence()).toBe(6n);
-    expect(await store.deleteMember(c, route, ref, id(10), ctx)).toBeNull();
+    expect(await store.deleteMember(c, route, ref, id(10), removed!.revision, id(23), ctx)).toBeNull();
     expect(await fence()).toBe(6n);
     expect((await store.readMember(c, route, ref, id(11)))?.note).toBe('second');
   } finally {

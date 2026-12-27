@@ -10,10 +10,23 @@ import recordedPosts from '../recorded/thread-posts.json';
 import recordedThread from '../recorded/thread.json';
 
 export const inboxStoryRecipient = '01a17a3b-0884-721b-91ef-d7ffd7bb58f6';
-let inboxVisit: { fixture: string; reportTargetAvailable: boolean } | null = null;
+export type ReplyOpening = 'discussion-lost' | 'interrupted' | 'expired-position';
+let inboxVisit: {
+  fixture: string;
+  reportTargetAvailable: boolean;
+  replyWithdrawn: boolean;
+  opening: ReplyOpening | undefined;
+  attempted: boolean;
+} | null = null;
 
-export function prepareInboxVisit(fixture: string) {
-  const visit = { fixture, reportTargetAvailable: fixture !== 'report-unavailable' };
+export function prepareInboxVisit(fixture: string, opening?: ReplyOpening) {
+  const visit = {
+    fixture,
+    reportTargetAvailable: fixture !== 'report-unavailable',
+    replyWithdrawn: false,
+    opening,
+    attempted: false,
+  };
   inboxVisit = visit;
   resetInboxTriageStory();
   return () => {
@@ -95,6 +108,7 @@ function composeNotice(
     decisionId: string | null;
     reportId: string | null;
     unread: boolean;
+    publishedByDelegate?: true;
     actorState?: 'available' | 'withheld' | 'system';
     threadTitle?: string;
     summary?: string;
@@ -116,7 +130,7 @@ function composeNotice(
         : board && item.threadId
           ? { kind: 'thread' as const, threadId: item.threadId }
           : null;
-  const { actorState, threadTitle, ...wire } = item;
+  const { actorState, threadTitle, publishedByDelegate, ...wire } = item;
   const actor =
     actorState === 'withheld' || (!item.actorId && actorState !== 'system' && item.kind !== 'moderation_decision')
       ? withheldActor
@@ -131,6 +145,8 @@ function composeNotice(
           state: 'available' as const,
           threadId: item.threadId,
           postId: item.postId,
+          ...(item.kind === 'reply' && { place: { kind: 'global' as const } }),
+          ...(publishedByDelegate ? { publishedByDelegate } : {}),
           boardId: board ? storyBoard : null,
           threadTitle: threadTitle ?? (item.threadId === storyThread ? 'Reading together' : 'Current discussion'),
           boardTitle: board ? 'Books' : null,
@@ -187,11 +203,31 @@ const replyTarget = {
   threadTitle: recordedThread.thread.title,
   postId: recordedReply.id,
 };
+// This old notice names a post that has left the recorded discussion before the reader arrives.
+export const withdrawnReplyId = storyId(40_127);
 
 const largeInboxRows = Array.from(
   { length: largeInboxNoticeCount - 2 },
   (_, index): Parameters<typeof composeNotice>[0] => {
     const [topic, kind] = activities[index % activities.length]!;
+    // Page two of Unread replies includes the recorded pair and another same-title discussion.
+    if (index === 120 || index === 121 || index === 122) {
+      const otherReply = recordedPosts.posts.find(
+        (post) => post.id !== recordedThread.thread.firstPost.id && post.id !== recordedReply.id,
+      )!;
+      return {
+        ...replyTarget,
+        ...(index === 121 ? { postId: otherReply.id, actorId: otherReply.authorId } : {}),
+        ...(index === 122 ? { threadId: storyId(31_000), postId: storyId(41_000) } : {}),
+        id: storyId(20_000 + index),
+        kind: 'reply',
+        summary: summaries.reply,
+        createdAt: new Date(Date.UTC(2026, 10, 26, 18, 0, 0, 900) - (index - 120) * 300).toISOString(),
+        decisionId: null,
+        reportId: null,
+        unread: true,
+      };
+    }
     return {
       id: storyId(20_000 + index),
       kind,
@@ -210,6 +246,7 @@ const largeInboxRows = Array.from(
         ? { ...replyTarget, postId: recordedThread.thread.firstPost.id, actorId: recordedThread.thread.authorId }
         : {}),
       ...(index === 29 ? { ...replyTarget, kind: 'reply', summary: summaries.reply } : {}),
+      ...(index === 127 ? { ...replyTarget, postId: withdrawnReplyId } : {}),
     };
   },
 );
@@ -221,6 +258,7 @@ const fixtureRows = {
       kind: 'reply' as const,
       createdAt: '2026-10-29T09:45:00.000Z',
       ...replyTarget,
+      publishedByDelegate: true as const,
       decisionId: null,
       reportId: null,
       unread: true,
@@ -350,6 +388,10 @@ const fixtureRows = {
 // Older than twelve pages of discussion activity, with both read states and distinct receipts.
 largeInboxRows.push(fixtureRows.mixed[1]!, fixtureRows.mixed[2]!);
 
+function currentInboxRows() {
+  return inboxVisit?.replyWithdrawn ? largeInboxRows.filter((row) => row.postId !== withdrawnReplyId) : largeInboxRows;
+}
+
 const originalReadStates = [...largeInboxRows, fixtureRows.mixed[0]!, ...fixtureRows['thread-watch']].map(
   (row) => [row, row.unread] as const,
 );
@@ -359,15 +401,22 @@ export const inboxNoticeStoryIds = {
   reportOutcome: fixtureRows.mixed[1]!.id,
 };
 
+function mixedRows() {
+  return inboxVisit?.opening === 'discussion-lost' && inboxVisit.attempted
+    ? fixtureRows.mixed.filter((row) => row.threadId !== recordedReply.threadId)
+    : fixtureRows.mixed;
+}
+
 const noticeDetail: FakeRoute = {
   method: 'GET',
   path: /^\/v1\/accounts\/([^/]+)\/notifications\/([^/]+)$/,
   story: ({ request, match }) => {
     const accountId = match?.[1];
-    const item = [...fixtureRows.mixed, ...fixtureRows['thread-watch'], ...largeInboxRows].find(
+    const item = [...mixedRows(), ...fixtureRows['thread-watch'], ...largeInboxRows].find(
       ({ id }) => id === match?.[2],
     );
     if (accountId && item) {
+      if (inboxVisit?.replyWithdrawn && item.postId === withdrawnReplyId) return { status: 404, code: 'not_found' };
       const notice =
         item.reportId && storyFixture(request) === 'report-unavailable'
           ? { ...item, summary: 'your report was dismissed' }
@@ -422,10 +471,11 @@ function seenAccessRows() {
 
 function fixtureUnreadCount(fixture: string | null) {
   if (!fixture) return;
-  if (fixture === 'large-inbox') return largeInboxRows.filter((row) => row.unread).length;
+  if (fixture === 'large-inbox') return currentInboxRows().filter((row) => row.unread).length;
   if (fixture === 'many') return 100;
   if (fixture === 'withheld-watch') return 2;
   const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
+  if (fixture === 'mixed') return unread(mixedRows());
   if (fixture === 'seen-access-recovery') return unread(seenAccessRows());
   if (fixture.startsWith('seen-') || fixture === 'sparse-unread') return unread(fixtureRows.mixed);
   if (fixture === 'observation-recovery' || fixture === 'watch-recovery') return unread(fixtureRows['thread-watch']);
@@ -467,10 +517,13 @@ const list: FakeRoute = {
           });
     }
     const fixture = url.searchParams.get('fixture') ?? storyFixture(request);
+    if (fixture === 'mixed') return listPage(request, mixedRows(), null);
     if (fixture === 'large-inbox') {
       const { selection, kind } = inboxPageSearch(Object.fromEntries(url.searchParams));
       const scope = kind ? `${selection}/${kind}` : selection;
-      const rows = largeInboxRows.filter((row) => (!kind || row.kind === kind) && (selection === 'all' || row.unread));
+      const rows = currentInboxRows().filter(
+        (row) => (!kind || row.kind === kind) && (selection === 'all' || row.unread),
+      );
       const cursor = url.searchParams.get('cursor');
       const match = cursor && new RegExp(`^inbox/${scope}\\+([1-9][0-9]*)=$`).exec(cursor);
       const offset = match ? Number(match[1]) : 0;
@@ -602,6 +655,37 @@ const list: FakeRoute = {
 const storyTargets: FakeRoute[] = [
   {
     method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/posts/${recordedReply.id}/location`,
+    story: () => {
+      if (inboxVisit?.opening === 'discussion-lost') return { status: 404, code: 'not_found' };
+      if (inboxVisit?.opening === 'expired-position' && !inboxVisit.attempted)
+        return { status: 200, cursor: 'previous-reply-window' };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/reading-page`,
+    story: ({ request }) => {
+      if (!inboxVisit?.opening) return;
+      const first = !inboxVisit.attempted;
+      inboxVisit.attempted = true;
+      if (inboxVisit.opening === 'discussion-lost') return { status: 404, code: 'not_found' };
+      if (inboxVisit.opening === 'interrupted' && first)
+        return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-reply-opening' };
+      if (new URL(request.url).searchParams.get('cursor') === 'previous-reply-window')
+        return { status: 400, code: 'invalid_cursor' };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/posts/${withdrawnReplyId}/location`,
+    story: () => {
+      if (inboxVisit?.fixture === 'large-inbox') inboxVisit.replyWithdrawn = true;
+      return { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'GET',
     path: new RegExp(`^/v1/posts/${storyPost}$`),
     story: () => ({
       status: 200,
@@ -649,7 +733,7 @@ const seen: FakeRoute = {
   story: async ({ request }) => {
     const fixture = storyFixture(request);
     if (fixture === 'large-inbox' || fixture === 'mixed' || fixture === 'thread-watch') {
-      const rows = fixture === 'large-inbox' ? largeInboxRows : fixtureRows[fixture];
+      const rows = fixture === 'large-inbox' ? currentInboxRows() : fixtureRows[fixture];
       const { through } = (await request.json()) as { through: string };
       const index = rows.findIndex((row) => row.id === through);
       if (index < 0) return { status: 404 };
@@ -721,7 +805,7 @@ const noticeSeen: FakeRoute = {
       const path = new URL(request.url).pathname;
       const rows =
         fixture === 'large-inbox'
-          ? largeInboxRows
+          ? currentInboxRows()
           : fixture === 'mixed' || fixture?.startsWith('report-') || fixture === 'triage-journey'
             ? fixtureRows.mixed
             : fixtureRows['thread-watch'];

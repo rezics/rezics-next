@@ -19,6 +19,7 @@ const { ReporterStatusPage } = await import('../src/moderation/reporter-status-v
 const { libraryNavigation } = await import('../src/library/navigation');
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, localizeHref, locales, setLocale } from '../src/paraglide/runtime.js';
+import { ruleRef } from '../src/stories/moderation/reports/rule';
 
 const reportId = '11111111-1111-8111-8111-123411111111';
 const secondReportId = '33333333-3333-8333-8333-345633333333';
@@ -286,6 +287,7 @@ test('localized page states distinguish preparation, completion, denial, continu
       expect(render({ state: 'denied' })).toContain(m.reporter_history_denied());
       const withheldTarget = '55555555-5555-8555-8555-456755555555';
       const withheldReport = entry('66666666-6666-8666-8666-567866666666', 'Never disclose this label');
+      const reportedRules = entry('77777777-7777-8777-8777-678977777777', 'Reported rules');
       const withheld: ReporterHistoryEntry = {
         ...withheldReport,
         target: { kind: 'realm', id: withheldTarget },
@@ -306,6 +308,14 @@ test('localized page states distinguish preparation, completion, denial, continu
                 resolvedAt: '2026-10-28T08:00:00.000Z',
               },
               withheld,
+              {
+                ...reportedRules,
+                target: { kind: 'post', id: ruleRef.postId },
+                reason: 'realm_rule',
+                ruleRef,
+                targetSummary: { state: 'unavailable' },
+                actions: { ...reportedRules.actions, target: null },
+              },
             ],
             'same/frontier',
             secondReportId,
@@ -313,8 +323,8 @@ test('localized page states distinguish preparation, completion, denial, continu
         },
         { cursor: 'same/frontier', reportId: secondReportId },
       );
-      expect(markup.match(/data-reporter-status/g)).toHaveLength(3);
-      expect(markup.match(/<time /g)).toHaveLength(4);
+      expect(markup.match(/data-reporter-status/g)).toHaveLength(4);
+      expect(markup.match(/<time /g)).toHaveLength(5);
       expect(markup.split(m.moderation_actioned())).toHaveLength(2);
       expect(markup).toContain('A recognizable public title');
       expect(markup).toContain('native_reason_retained');
@@ -322,6 +332,9 @@ test('localized page states distinguish preparation, completion, denial, continu
       expect(markup).toContain('UTC');
       expect(markup).toContain(m.reporter_history_item_unavailable());
       expect(markup).not.toContain(withheldTarget);
+      expect(markup).toContain(m.report_realm_rule());
+      expect(markup).toContain(ruleRef.blockId);
+      expect(markup).not.toContain(ruleRef.postId);
       expect(markup).not.toContain('Never disclose this label');
       expect(markup.split(`data-report-id="${secondReportId}"`)).toHaveLength(2);
     }

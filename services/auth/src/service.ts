@@ -17,6 +17,10 @@ import {
   CONSENT_PAGE_MAX_SCOPES,
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_READING_PREVIEW_CLIENT_ID,
+  PUBLISHER_CLIENT_ID,
+  PUBLISHER_SCOPES,
+  isPublisherKeyId,
+  publisherKeyVersion,
   PLATFORM_ADMIN_PROFILE,
   AUTH_READING_PREVIEW_SCOPES,
   validConnectReadingPreview,
@@ -188,7 +192,7 @@ class SuspendedSignIn extends APIError {
 }
 class AuthenticatorDenied extends Denied {
   constructor(
-    readonly error: 'platform_closed' | 'invalid_authenticator_code' | 'rate_limited',
+    readonly error: 'platform_closed' | 'invalid_authenticator_code' | 'authentication_denied',
     status: number,
   ) {
     super(status);
@@ -198,6 +202,7 @@ type Primary = AuthenticatorChallenge['primary'];
 interface Binding {
   clientId: string;
   scopes: string[];
+  publisherVersion?: string;
   method?: Primary | `${Primary} otp mfa` | 'private_key_jwt' | 'operator';
   primaryAttempt?: { connection: PoolClient; previousId: string | null; deadline: number };
   challenge?: string;
@@ -577,7 +582,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       .update(JSON.stringify(['authenticator-proof-v1', options.issuer, accountId]))
       .digest('hex');
     const result = await chargeAccountAttempt(database, accountId, key, 300, 5);
-    if (result.rows[0]?.allowed !== true) throw new AuthenticatorDenied('rate_limited', 429);
+    if (result.rows[0]?.allowed !== true) throw new AuthenticatorDenied('authentication_denied', 429);
   }
   async function interactiveSignIn(
     selected: Binding,
@@ -645,6 +650,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   async function allowed(accountId: string, selected: Binding): Promise<Client> {
     if (
       selected.scopes.includes('media:complete') ||
+      (selected.clientId === PUBLISHER_CLIENT_ID &&
+        (selected.opening ||
+          (selected.method !== undefined && selected.method !== 'private_key_jwt') ||
+          !sameScopeSet(selected.scopes, PUBLISHER_SCOPES))) ||
       (selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
         (!trustedAccess.platformAdmin ||
           selected.opening ||
@@ -890,6 +899,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                 if (federated && (account.automated || selected.clientId !== 'login' || selected.scopes.length))
                   throw new Denied();
                 if (
+                  selected.clientId === PUBLISHER_CLIENT_ID &&
+                  (!account.automated ||
+                    method !== 'private_key_jwt' ||
+                    selected.opening ||
+                    !selected.publisherVersion ||
+                    selected.publisherVersion !== account.operatorVersion)
+                )
+                  throw new Denied();
+                if (
                   selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
                   method !== 'pop' &&
                   method !== 'pop otp mfa'
@@ -942,7 +960,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                       primary: method,
                       sessionId: attempt.previousId,
                     });
-                    if (!handle) throw new AuthenticatorDenied('rate_limited', 429);
+                    if (!handle) throw new AuthenticatorDenied('authentication_denied', 429);
                     selected.challenge = handle;
                     // The installed provider has verified the primary credential.
                     // Refuse INSERT before Better Auth can write or send a session.
@@ -1022,6 +1040,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       session.expiresAt.getTime() <= Date.now() ||
       !Number.isSafeInteger(session.authnEpoch) ||
       session.authnEpoch < account.authnEpoch ||
+      (session.clientId === PUBLISHER_CLIENT_ID && (!account.automated || session.authMethods !== 'private_key_jwt')) ||
       !Number.isSafeInteger(session.authTime) ||
       session.authTime > trustedNowSeconds() ||
       (!isSignInAuthenticationMethods(session.authMethods.split(' ')) &&
@@ -3001,10 +3020,17 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       async stageCredentialEffect(input) {
         const human = await humanProof(input.headers);
         freshCredentialProof(human, input.subjectAccountId);
-        await activeActor(text(input.subjectAccountId));
+        const subject = await activeActor(text(input.subjectAccountId));
         if ((input.credential as { kind?: string })?.kind === 'passkey') throw new Denied(400);
         if (await policy(database, input.subjectAccountId)) throw new Denied(403);
         const { credential } = await credentials.normalize(input.credential);
+        if (
+          credential.kind === 'key' &&
+          isPublisherKeyId(credential.kid) &&
+          (!subject.automated ||
+            (!('remove' in credential) && publisherKeyVersion(credential.kid) !== subject.operatorVersion))
+        )
+          throw new Denied();
         if (credential.kind === 'password' && credential.password !== null) {
           const config = (await getContext()).password.config;
           if (
@@ -4165,9 +4191,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             const denied = recoveryCommand
               ? recoveryJson(recoveryNativeError, 429)
               : json({ error: 'authentication_denied' }, 429);
-            // The pinned router emits X-Retry-After; expose the standard header
-            // without forwarding endpoint bodies or releasing session cookies.
-            denied.headers.set('retry-after', response.headers.get('x-retry-after') ?? '1');
+            // The factor budget sets Retry-After directly. The plugin uses X-Retry-After.
+            // Publish the wait without forwarding the endpoint body or releasing session cookies.
+            const retryAfter = response.headers.get('retry-after') ?? response.headers.get('x-retry-after');
+            denied.headers.set('retry-after', retryAfter && /^\d+$/.test(retryAfter) ? retryAfter : '1');
             return denied;
           }
           if (response.status >= 500)
@@ -4593,7 +4620,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (typeof body.assertion !== 'string' || !body.assertion || body.assertion.length > 15000)
             throw new Denied(400);
           try {
-            await verifyKeyAssertion(database, account.accountId, body.assertion, `${options.issuer}/token`);
+            const kid = await verifyKeyAssertion(
+              database,
+              account.accountId,
+              body.assertion,
+              `${options.issuer}/token`,
+            );
+            if (isPublisherKeyId(kid) !== (selected.clientId === PUBLISHER_CLIENT_ID)) throw new Denied();
+            if (selected.clientId === PUBLISHER_CLIENT_ID) {
+              const version = publisherKeyVersion(kid);
+              if (!account.automated || !version || version !== account.operatorVersion) throw new Denied();
+              selected.publisherVersion = version;
+            }
           } catch (error) {
             if (error instanceof InvalidKeyAssertion) throw new Denied();
             throw error;
@@ -4662,6 +4700,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             await materialize(proof.account_id, proof.client_id, client.scopes, client.first_party);
             let requestedBy: string | undefined;
             if (Object.hasOwn(body, 'requested_by')) {
+              if (proof.client_id === PUBLISHER_CLIENT_ID) throw new Denied();
               const reference = body.requested_by;
               const match = typeof reference === 'string' ? assignmentReference.exec(reference) : null;
               if (!match || match[0] !== reference || !trustedAccess.readAssignment) throw new Denied();

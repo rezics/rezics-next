@@ -54,6 +54,10 @@ export type RealmRatingHit = SearchHit & {
   suppressed?: true;
 };
 
+/** An exhaustion probe reads at most one raw head. A blocked probe never establishes EOF. */
+export type RealmCanonicalRequest = SearchFrontier & { size: number; exhaustionOnly?: true };
+export type RealmCanonicalTail = 'open' | 'blocked' | 'exhausted';
+
 /** Content-owned native seam. No default provider is fabricated from Global/indexed figures.
  * observe checks current Context read AND ban authority for this principal, even for empty queries.
  * HTTP supplies the live Access/Actor; standalone compositions own equivalent native authority.
@@ -80,10 +84,12 @@ export interface RealmRatingSource {
   readUnscored(
     query: RealmRatingQuery,
     context: RealmRatingContext,
-    request: SearchFrontier & { size: number },
+    request: RealmCanonicalRequest,
   ): Promise<{
     context: RealmRatingContext;
     hits: RealmRatingHit[];
+    /** Only a raw canonical reader can attest continuity and complete empty seeks. */
+    tail?: RealmCanonicalTail;
   }>;
 }
 
@@ -287,6 +293,32 @@ function orderPartitionPages(
   return hits.slice(0, request.size);
 }
 
+type CanonicalWindow = { hits: RealmRatingHit[]; tail: RealmCanonicalTail | undefined };
+
+/** A full page may prove exhaustion but must not consume a prefetched head. */
+async function filledFrontier(
+  window: CanonicalWindow,
+  lastId: string,
+  rounds: number,
+  ratings: RealmRatingSource,
+  query: RealmRatingQuery,
+  context: RealmRatingContext,
+): Promise<SearchFrontier | null> {
+  const index = window.hits.findIndex((hit) => !hit.suppressed && hit.id === lastId);
+  if (index < 0) throw notReady();
+  const last = window.hits[index]!;
+  const consumed: SearchFrontier = { ratingPhase: last.ratingPhase, after: last.sort };
+  if (index !== window.hits.length - 1 || window.tail === 'blocked') return consumed;
+  if (window.tail === 'exhausted') return null;
+  if (window.tail !== 'open' || !context.priorActive || consumed.ratingPhase !== 'unscored' || rounds >= 3)
+    return consumed;
+  if (Date.now() >= query.deadline) throw new ProblemError('deadline_exceeded');
+  const page = await ratings.readUnscored(query, context, { ...consumed, size: 1, exhaustionOnly: true });
+  validateReadPageContext(page.context, context, query.populationId);
+  if (!Array.isArray(page.hits) || page.hits.length > 1) throw notReady();
+  return page.tail === 'exhausted' && !page.hits.length ? null : consumed;
+}
+
 export async function readRealmRatingOrder(options: {
   ratings: RealmRatingSource | undefined;
   source: SubjectSource;
@@ -339,12 +371,14 @@ export async function readRealmRatingOrder(options: {
         }
       : {}),
   };
+  const window: CanonicalWindow = { hits: [], tail: undefined };
   const page = await native(() =>
     collectUsefulPage({
       limit: options.limit,
       ...(frontier ? { frontier } : {}),
       read: async (request) => {
         if (Date.now() >= query.deadline) throw new ProblemError('deadline_exceeded');
+        window.tail = undefined;
         let hits: RealmRatingHit[] = [];
         if (request.ratingPhase !== 'unscored' && context.priorEpoch !== null) {
           const page = await ratings.readScoredFrontiers(query, context, request);
@@ -365,6 +399,7 @@ export async function readRealmRatingOrder(options: {
           // still invalid evidence for the unscored complement.
           if (page.hits.some((hit) => hit.ratingPhase !== 'unscored')) throw notReady();
           hits = [...hits, ...page.hits];
+          window.tail = page.tail;
         }
         const positions = new Map<number, bigint>();
         let previous: SearchFrontier | undefined = request.after ? request : undefined;
@@ -381,6 +416,7 @@ export async function readRealmRatingOrder(options: {
           ids.set(hit.id, hit.ratingPhase);
           previous = current;
         }
+        window.hits = hits;
         return { hits };
       },
       check: async (hits) => {
@@ -390,6 +426,7 @@ export async function readRealmRatingOrder(options: {
           clauses,
           query.filter ? { filter: query.filter, relationProperties } : undefined,
         );
+        if (window.tail && checked.dropped) window.tail = 'blocked';
         return new Map(
           checked.passed
             .filter(({ hit }) => !(hit as RealmRatingHit).suppressed)
@@ -400,8 +437,12 @@ export async function readRealmRatingOrder(options: {
     }),
   );
   if (page.status === 'preparing') throw notReady();
+  let consumed: SearchFrontier | null = page.status === 'exhausted' ? null : page.frontier;
+  if (page.status === 'filled' && window.tail) {
+    consumed = await native(() => filledFrontier(window, page.values.at(-1)!.id, page.rounds, ratings, query, context));
+  }
   const next =
-    page.status === 'exhausted'
+    consumed === null
       ? null
       : await encodeRatingCursor(
           options.cursors,
@@ -409,8 +450,8 @@ export async function readRealmRatingOrder(options: {
           context,
           {
             generation: context.generation,
-            phase: page.frontier.ratingPhase!,
-            after: page.frontier.after as SearchSortValue[],
+            phase: consumed.ratingPhase!,
+            after: consumed.after as SearchSortValue[],
           },
           options.now,
         );

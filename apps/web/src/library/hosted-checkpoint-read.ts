@@ -4,6 +4,8 @@ import * as v from 'valibot';
 import type { KernelClient } from '@rezics/client';
 import { readHostedCheckpoint } from '../books/reader/checkpoint-api';
 import { createHostedCatalogueApi } from '../books/reader/native-api';
+import { editionDescriptionLabel } from '../features/pages/work-shelf';
+import { readRelatedBooks } from './hosted-checkpoint-books-read';
 import { compareHostedCheckpoint, type CheckpointUpdate } from './hosted-checkpoint-update';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
@@ -14,6 +16,7 @@ import {
   hostedCheckpointRevisionSchema,
   hostedCheckpointViewerSchema,
   readHostedCheckpointPage,
+  type CheckpointWork,
   type HostedCheckpointResult,
   type HostedCheckpointRequest,
   type HostedCheckpointTransport,
@@ -61,12 +64,19 @@ export const checkLibraryHostedChapter = createServerFn({ method: 'POST' })
     const client = kernelClient(data.locale, authorization);
     const checkpoint = await readHostedCheckpoint(client, authorization, data.subjectId, request.signal);
     if (checkpoint.state !== 'ready') return checkpoint;
-    return compareHostedCheckpoint(
+    const result = await compareHostedCheckpoint(
       createHostedCatalogueApi(client, authorization, request.signal),
       checkpoint.value,
       data.revision,
       data.locale,
     );
+    if (result.state !== 'ready' || result.next.state !== 'end') return result;
+    // Catalogue discovery must not replace the confirmed chapter result on failure.
+    const books = await readRelatedBooks(client, data.subjectId, data.locale, request.signal).catch(() => {
+      request.signal.throwIfAborted();
+      return [];
+    });
+    return { ...result, next: { state: 'end', books } };
   });
 
 /** Prepare once, before connecting or disclosing any checkpoint data to a claimed viewer. */
@@ -102,6 +112,9 @@ const preview = v.object({
   original: hostedCheckpointViewerSchema,
   summary: v.object({
     id: hostedCheckpointViewerSchema,
+    type: v.exactOptional(v.string()),
+    types: v.exactOptional(v.array(v.string())),
+    description: v.exactOptional(v.object({ value: v.string(), language: v.string() })),
     label: v.object({
       value: v.pipe(v.string(), v.trim(), v.minLength(1)),
       language: v.pipe(v.string(), v.minLength(1)),
@@ -111,7 +124,7 @@ const preview = v.object({
 
 /** One optional Subject read for the admitted page. Never substitute a redirect for a pinned work. */
 async function readWorkLabels(client: KernelClient, authorization: string, ids: Set<string>, signal: AbortSignal) {
-  const labels = new Map<string, { value: string; language: string }>();
+  const labels = new Map<string, CheckpointWork>();
   try {
     const response = await client.subjects.previews.get({
       query: { ids: [...ids].join(',') },
@@ -128,7 +141,16 @@ async function readWorkLabels(client: KernelClient, authorization: string, ids: 
       const { original, summary } = parsed.output;
       if (!ids.has(original)) continue;
       if (seen.has(original)) labels.delete(original);
-      else if (summary.id === original) labels.set(original, summary.label);
+      else if (summary.id === original) {
+        const { label, description, type, types } = summary;
+        const clue =
+          (type === 'bf:Instance' || types?.includes('bf:Instance')) &&
+          editionDescriptionLabel(description, label.value);
+        labels.set(
+          original,
+          clue && description ? { ...label, edition: { value: clue, language: description.language } } : label,
+        );
+      }
       seen.add(original);
     }
   } catch {

@@ -5,10 +5,9 @@ import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { GrantDeniedError } from '../access/contract/index.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
@@ -49,8 +48,6 @@ import {
 const MAX_BODY_BYTES = 8192;
 
 const publicationKind = t.Union([t.Literal('discussion'), t.Literal('review')]);
-const placeParams = t.Object({ placeId: ContentIdSchema }, { additionalProperties: false });
-
 async function resolvePolicy(
   deps: { pool: Parameters<typeof readPublicationPolicy>[0] },
   placeId: string,
@@ -124,14 +121,12 @@ function writeFailures() {
     403: problemSchema('forbidden'),
     413: problemSchema('content_too_large'),
     422: problemSchema('idempotency_conflict', 'too_many_events'),
-    429: problemSchema('rate_limited'),
     503: problemSchema(
       'overloaded',
       'deadline_exceeded',
       'partition_unavailable',
       'transaction_retry_exhausted',
       'dependency_unavailable',
-      'rate_limit_unavailable',
     ),
   }));
 }
@@ -179,6 +174,7 @@ export function moderationRoutes(
   app: ReturnType<typeof reportRoutes>,
   deps: ModerationDependencies & ContentRuntime & Pick<ContentReadDependencies, 'tokens'>,
 ) {
+  const placeParams = t.Object({ placeId: ContentIdSchema }, { additionalProperties: false });
   const operations: AuthorErasureDependencies = {
     pool: deps.pool,
     get access() {

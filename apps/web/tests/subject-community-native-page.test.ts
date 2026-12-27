@@ -52,7 +52,7 @@ const malformed = [
   ].map((row) => page([review, row], 'native-next')),
 ];
 
-test('standalone Book Overview requests ten reviews and its ordinary discussion window', async () => {
+test('standalone Book Overview requests three reviews and its ordinary discussion window', async () => {
   const requests: Array<{ kind: string | null; limit: string | null }> = [];
   const fallback = createStoryRecordedKernelFetch();
   const client = createKernelClient('https://kernel.invalid', {
@@ -62,7 +62,7 @@ test('standalone Book Overview requests ten reviews and its ordinary discussion 
       if (!url.pathname.endsWith('/threads')) return fallback(request);
       const kind = url.searchParams.get('kind');
       requests.push({ kind, limit: url.searchParams.get('limit') });
-      return Response.json(kind === 'review' ? page(Array(10).fill(review)) : page([discussion], null, 'discussion'));
+      return Response.json(kind === 'review' ? page(Array(3).fill(review)) : page([discussion], null, 'discussion'));
     }) as typeof fetch,
   });
   for (const view of [undefined, 'overview'] as const) {
@@ -72,9 +72,9 @@ test('standalone Book Overview requests ten reviews and its ordinary discussion 
     const region = result.page.community?.regions.review;
     expect(region?.state).toBe('ready');
     if (region?.state !== 'ready') throw new Error('Expected the native review window');
-    expect(region.threads).toHaveLength(10);
+    expect(region.threads).toHaveLength(3);
     expect(requests.splice(0)).toEqual([
-      { kind: 'review', limit: '10' },
+      { kind: 'review', limit: '3' },
       { kind: 'discussion', limit: '5' },
     ]);
   }

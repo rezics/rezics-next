@@ -9,7 +9,7 @@ import type { CloudEvent } from '../events/log.ts';
 import { partitionOf } from '../route/route.ts';
 import {
   dependencyPageLimit,
-  REALM_DISCOVERY_DEPENDENCY_BASIS as basis,
+  REALM_DISCOVERY_DEPENDENCY_IDENTITY as serviceIdentity,
   REALM_DISCOVERY_DEPENDENCY_PAGE,
   realmDiscoveryDependencyReadiness,
 } from './realm-discovery-dependencies.ts';
@@ -85,7 +85,7 @@ export async function openRealmDiscoveryFrontier(
   const invalidation = event.data;
   if (invalidation.target.kind === 'realm') return null;
   const key = { partition: invalidation.origin.partition, obligation: realmDiscoveryObligation(invalidation) };
-  await runCommand(pool, { partition: key.partition, basis }, async (tx) => {
+  await runCommand(pool, { partition: key.partition, ...serviceIdentity }, async (tx) => {
     await tx.query(
       `INSERT INTO community.realm_discovery_frontier(partition_no,obligation,invalidation,state)
        VALUES($1,$2,$3::jsonb,'preparing') ON CONFLICT DO NOTHING`,
@@ -112,7 +112,7 @@ async function prepareFrontier(pool: Pool, key: RealmDiscoveryFrontier): Promise
   const sourceTupleReady =
     retained.invalidation.target.kind !== 'source-fence' ||
     (await realmDiscoveryDependencyReadiness(pool)).state === 'ready';
-  const result = await runCommand(pool, { partition: key.partition, basis }, async (tx) => {
+  const result = await runCommand(pool, { partition: key.partition, ...serviceIdentity }, async (tx) => {
     const row = (
       await tx.query<Progress>(
         `SELECT invalidation,state,cursor::text,cut::text FROM community.realm_discovery_frontier
@@ -170,7 +170,7 @@ async function wakeRealm(
   invalidation: RealmDiscoveryInvalidation,
   realm: Readonly<{ route: number; realm_id: string }>,
 ): Promise<void> {
-  await runCommand(pool, { partition: partitionOf(realm.route), basis }, async (tx) => {
+  await runCommand(pool, { partition: partitionOf(realm.route), ...serviceIdentity }, async (tx) => {
     const retained = await tx.query(
       'SELECT realm_id FROM community.realm WHERE route=$1 AND realm_id=$2 FOR KEY SHARE',
       [realm.route, realm.realm_id],
@@ -232,7 +232,7 @@ export async function drainRealmDiscoveryFrontier(
   for (const realm of page) await wakeRealm(pool, key.obligation, progress.invalidation, realm);
   const settled = page.length < limit;
   const cursor = settled ? progress.cut! : page.at(-1)!.ordinal;
-  const result = await runCommand(pool, { partition: key.partition, basis }, async (tx) => {
+  const result = await runCommand(pool, { partition: key.partition, ...serviceIdentity }, async (tx) => {
     await tx.query(
       `UPDATE community.realm_discovery_frontier SET cursor=$4,examined=examined+$5,state=$6
        WHERE partition_no=$1 AND obligation=$2 AND cursor=$3::bigint AND state='draining'`,

@@ -21,15 +21,21 @@ export const reviewGenres = [
 
 type ReviewType = 'schema:Book' | 'schema:VideoGame' | 'rezics:AnimeRelease' | 'schema:BookSeries' | 'bf:Instance';
 type Facts = NonNullable<CollectionMember['facts']>;
+type Reference = { id: string; label: string };
 export type ReviewItem = {
   id: string;
   type: ReviewType;
   labels: Record<string, string>;
   description: string;
-  creator?: { id: string; label: string };
+  creator?: Reference;
   creatorProperty?: 'schema:author' | 'schema:director';
   year?: number;
   words?: number;
+  characters?: number;
+  chapters?: number;
+  keywords?: readonly (Reference & { scheme: Reference })[];
+  exampleOfWork?: { id: string; labels: Record<string, string> };
+  language?: string;
   genre?: (typeof reviewGenres)[number];
   art?: number;
   cover?: NonNullable<SubjectRead['summary']>['cover'];
@@ -156,7 +162,7 @@ export const classicCatalogueBooks: ReviewItem[] = classicBooks.map((work) => ({
   id: work.id,
   type: 'schema:Book',
   labels: work.title,
-  description: work.synopsis.en ?? '',
+  description: work.descriptions.en ?? '',
   creator: { id: work.author.id, label: work.author.label.en ?? '' },
   year: work.year,
   color: '#584231',
@@ -298,6 +304,13 @@ export function reviewFacts(entry: ReviewItem): Facts {
   if (entry.year !== undefined) facts['schema:datePublished'] = [{ kind: 'time', year: entry.year }];
   if (entry.words !== undefined)
     facts['schema:wordCount'] = [{ kind: 'quantity', amount: String(entry.words), unit: '1' }];
+  if (entry.characters !== undefined)
+    facts['rezics:characterCount'] = [{ kind: 'quantity', amount: String(entry.characters), unit: '1' }];
+  if (entry.chapters !== undefined)
+    facts['rezics:chapterCount'] = [{ kind: 'quantity', amount: String(entry.chapters), unit: '1' }];
+  if (entry.exampleOfWork)
+    facts['schema:exampleOfWork'] = [{ kind: 'item', id: entry.exampleOfWork.id, labels: entry.exampleOfWork.labels }];
+  if (entry.language) facts['schema:inLanguage'] = [{ kind: 'code', value: entry.language }];
   if (entry.genre) facts['schema:genre'] = [{ kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label } }];
   return facts;
 }
@@ -444,11 +457,25 @@ function statement(property: string, content: unknown, index: number): Statement
     rezics: { release: definitions.digest, revision: 1 },
   };
 }
-export function reviewSubjectRead(id: string, locale = 'en', entry = reviewItemMap.get(id)): SubjectRead | undefined {
-  const reference = [...reviewCreators, ...reviewGenres].find((row) => row.id === id);
+export function reviewSubjectRead(
+  id: string,
+  locale = 'en',
+  entry = reviewItemMap.get(id),
+  catalogue: readonly ReviewItem[] = [],
+): SubjectRead | undefined {
+  const creators = [...reviewCreators, ...catalogue.flatMap((item) => item.creator ?? [])];
+  const tags = catalogue.flatMap((item) => item.keywords ?? []);
+  const tag = tags.find((row) => row.id === id);
+  const references = [
+    ...creators.map((row) => ({ ...row, type: 'schema:Person' })),
+    ...[...reviewGenres, ...tags].map((row) => ({ ...row, type: 'skos:Concept' })),
+    ...tags.map(({ scheme }) => ({ ...scheme, type: 'skos:ConceptScheme' })),
+  ];
+  const reference = references.find((row) => row.id === id);
   if (!entry && !reference) return;
-  const type = entry?.type ?? (reviewCreators.some((row) => row.id === id) ? 'schema:Person' : 'skos:Concept');
+  const type = entry?.type ?? reference!.type;
   const rows: Statement[] = [];
+  if (tag) rows.push(statement('skos:inScheme', tag.scheme.id, rows.length));
   if (entry?.creator) rows.push(statement(entry.creatorProperty ?? 'schema:author', entry.creator.id, rows.length));
   if (entry?.year !== undefined)
     rows.push(
@@ -464,6 +491,13 @@ export function reviewSubjectRead(id: string, locale = 'en', entry = reviewItemM
     );
   if (entry?.words !== undefined)
     rows.push(statement('schema:wordCount', { amount: `+${entry.words}`, unit: '1' }, rows.length));
+  if (entry?.characters !== undefined)
+    rows.push(statement('rezics:characterCount', { amount: '+' + entry.characters, unit: '1' }, rows.length));
+  if (entry?.chapters !== undefined)
+    rows.push(statement('rezics:chapterCount', { amount: '+' + entry.chapters, unit: '1' }, rows.length));
+  for (const keyword of entry?.keywords ?? []) rows.push(statement('schema:keywords', keyword.id, rows.length));
+  if (entry?.exampleOfWork) rows.push(statement('schema:exampleOfWork', entry.exampleOfWork.id, rows.length));
+  if (entry?.language) rows.push(statement('schema:inLanguage', entry.language, rows.length));
   if (entry?.genre) rows.push(statement('schema:genre', entry.genre.id, rows.length));
   const credit = reviewItems.find((item) => item.creator?.id === id);
   const description =
@@ -497,14 +531,11 @@ export function reviewSubjectRead(id: string, locale = 'en', entry = reviewItemM
           cover: null,
         },
     account: null,
-    related: Object.fromEntries(
-      [...reviewCreators, ...reviewGenres].map((row) => [
-        row.id,
-        {
-          labels: { en: row.label },
-          type: reviewCreators.some((creator) => creator.id === row.id) ? 'schema:Person' : 'skos:Concept',
-        },
-      ]),
-    ),
+    related: Object.fromEntries([
+      ...references.map((row) => [row.id, { labels: { en: row.label }, type: row.type }]),
+      ...(entry?.exampleOfWork
+        ? [[entry.exampleOfWork.id, { labels: entry.exampleOfWork.labels, type: 'schema:Book' }]]
+        : []),
+    ]),
   };
 }

@@ -53,7 +53,7 @@ test('explicit VNDB runtime uses seven Auth scopes, public statistic writes and 
         (grant) =>
           grant.resource.id === GLOBAL.id &&
           grant.resource.route === GLOBAL.route &&
-          grant.subject?.kind === 'account' &&
+          grant.subject.kind === 'account' &&
           grant.subject.id === actor.accountId &&
           grant.actions.includes('source_statistic:write'),
       ),

@@ -1,5 +1,8 @@
+import { choiceLabels } from './references';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useCallback, useState, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
+import { ProviderSettings } from './provider-settings';
 import { SiteExceptions } from './site-exceptions';
 import { UpdateCheck } from '@rezics/updater/react';
 import { vaultUpdates } from './updates';
@@ -9,13 +12,15 @@ import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { DeviceIdentity, Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { browserClient, browserSync, syncEntry } from './browser';
+import { PausedBrowserAccount } from './browser-account';
 import { forgetWorkspaceLinks } from './browser-workspace-links';
 import { SignIn, hostedSync } from './sign-in';
 import { TrustedDevices } from './trusted';
 import { EmergencySection } from './emergency';
+import { ManagedProtection, ProtectionSwitch } from './protection';
 import { PortableBackup } from './portable-backup';
 import { automatic, security, syncLabel, text } from './messages';
 import type { BackupStatus } from './backups';
@@ -52,17 +57,24 @@ export function Revoke({ label, action }: { label: ReactNode; action: () => Prom
   );
 }
 
-function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; current: boolean; canRevoke: boolean }) {
+function DeviceRow({
+  device,
+  label,
+  current,
+  canRevoke,
+}: {
+  device: KnownDevice;
+  label: string;
+  current: boolean;
+  canRevoke: boolean;
+}) {
   const client = useClient();
   const { pending, error, run } = useTask();
   const [edit, setEdit] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="grid min-w-0 flex-1 gap-1">
-        <strong dir="auto" className="break-words">
-          {device.name || text.unnamed}
-        </strong>
-        <DeviceIdentity device={device.id} />
+        <DeviceIdentity device={device.id} label={label} />
         <p className="text-xs text-muted-foreground">
           {text.lastSeen} · {date(device.lastSeen)}
         </p>
@@ -77,7 +89,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
           </Button>
           {!current && canRevoke && (
             <Revoke
-              label={<DeviceIdentity device={device.id} label={device.name || text.unnamed} />}
+              label={<DeviceIdentity device={device.id} label={label} />}
               action={() => client.revokeDevice(device.id)}
             />
           )}
@@ -97,7 +109,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
               });
             }}
           >
-            <DeviceIdentity device={device.id} />
+            <DeviceIdentity device={device.id} label={label} />
             <Field name="name" label={text.deviceName} defaultValue={device.name} required maxLength={100} />
             <Failure message={error} />
             <Button type="submit" disabled={pending}>
@@ -123,26 +135,17 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
           {automatic.changed}
         </p>
       )}
-      <Label className="grid gap-2">
-        {automatic.interval}
-        <NativeSelect
-          className="w-full"
-          aria-label={automatic.interval}
-          value={plan?.hours ?? hours}
-          disabled={pending}
-          onChange={(event) => {
-            const hours = Number(event.target.value);
-            setHours(hours);
-            if (plan) run({ hours });
-          }}
-        >
-          {automatic.intervals.map(([value, title]) => (
-            <option key={value} value={value}>
-              {title}
-            </option>
-          ))}
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label={automatic.interval}
+        value={String(plan?.hours ?? hours)}
+        disabled={pending}
+        items={automatic.intervals.map(([hours, label]) => ({ value: String(hours), label }))}
+        onValueChange={(value) => {
+          const hours = Number(value);
+          setHours(hours);
+          if (plan) run({ hours });
+        }}
+      />
       {plan && (
         <div className="grid gap-1 rounded-xl bg-muted p-4 text-sm" role="status">
           <strong dir="auto">{plan.name}</strong>
@@ -197,6 +200,35 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
   );
 }
 
+function OrganizationCode() {
+  const client = useClient();
+  const [code, setCode] = useState('');
+  const { pending, error, run } = useTask();
+  const title = 'Personal organization destruction code';
+  return (
+    <div className="grid gap-2">
+      <Button
+        className="ui-control justify-self-start"
+        variant="outline"
+        disabled={pending}
+        onClick={() => run(async () => setCode(await client.organizationDestruction()))}
+      >
+        {title}
+      </Button>
+      <Failure message={error} />
+      {code && (
+        <Prompt
+          title={title}
+          description="Save a separate copy before removing this installation. This code permanently erases private folder, tag and filter names and their earlier versions. Account recovery and backups cannot retrieve the code."
+          close={() => setCode('')}
+        >
+          <Value label={text.destructionCode} value={code} secret />
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
 export function Settings({
   siteControls,
   state,
@@ -209,9 +241,25 @@ export function Settings({
   backupStatus?: BackupStatus | null;
 }) {
   const client = useClient();
-  const [connect, setConnect] = useState(syncEntry && !state.signedIn);
+  const [connect, setConnect] = useState(syncEntry && !state.signedIn && !state.managed);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
+  // Keep the layout stable if a check completes while the reader is using Settings.
+  const [syncFirst] = useState(state.status === 'account-paused');
+  const protection = (
+    <>
+      <ProtectionSwitch state={state} />
+      {state.managed && <ManagedProtection state={state} />}
+      {browserClient && !!chrome.webAuthenticationProxy && <ProviderSettings state={state} />}
+      {siteControls && <SiteExceptions state={state} />}
+      {state.hasOrganizationCode && <OrganizationCode key={state.profileId} />}
+    </>
+  );
+  const deviceLabels = choiceLabels(
+    state.devices,
+    (device) => device.id,
+    (device) => device.name || text.unnamed,
+  );
   return (
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -229,25 +277,27 @@ export function Settings({
           Backups
         </Button>
       </div>
-      {siteControls && <SiteExceptions state={state} />}
-      <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
+      {!syncFirst && protection}
+      <FormSection
+        title={browserClient ? text.browserAccount : text.syncSettings}
+        description={state.managed ? undefined : text.syncCodes}
+      >
         {hostedSync && (
           <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">
             {text.hostedAccount}
           </a>
         )}
-        {browserClient && state.server === browserSync && state.pairedAccount && (
-          <Value label={text.pairedAccount} value={state.pairedAccount} />
-        )}
-        {state.profileId && <Value label={text.profile} value={state.profileId} />}
-        {state.publicKey && <Value label={text.key} value={state.publicKey} />}
-        {state.signingKey && <Value label={security.key} value={state.signingKey} />}
         {connect ? (
           <SignIn server={state.server} done={close} />
         ) : (
           <>
             <div className="grid gap-1 rounded-xl bg-muted p-4">
               <strong role="status">{syncLabel(state)}</strong>
+              {state.status === 'account-paused' && state.pairedAccount && (
+                <p>
+                  Paired account · <bdi>{state.pairedAccount}</bdi>
+                </p>
+              )}
               <p>{state.server}</p>
               {state.lastSync && (
                 <p>
@@ -264,16 +314,7 @@ export function Settings({
             <div className="flex flex-wrap gap-2">
               {state.signedIn ? (
                 <>
-                  {browserClient && state.status === 'account-paused' && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        window.open(chrome.runtime.getURL('index.html#account'), '_blank', 'noopener,noreferrer')
-                      }
-                    >
-                      Open REZICS Account
-                    </Button>
-                  )}
+                  <PausedBrowserAccount state={state} />
                   <Button
                     disabled={sync.pending || state.status === 'syncing'}
                     onClick={() => sync.run(() => client.sync())}
@@ -289,7 +330,7 @@ export function Settings({
                         try {
                           await client.disconnect();
                         } finally {
-                          if (!client.snapshot().signedIn) forgetWorkspaceLinks();
+                          if (!client.snapshot().signedIn) forgetWorkspaceLinks(state.device);
                         }
                       })
                     }
@@ -297,6 +338,8 @@ export function Settings({
                     {text.disconnect}
                   </Button>
                 </>
+              ) : state.managed ? (
+                <Button onClick={() => void client.lock()}>Lock and reconnect account</Button>
               ) : (
                 <Button onClick={() => setConnect(true)}>
                   {hostedSync || browserClient ? text.connectAccount : text.connect}
@@ -305,7 +348,18 @@ export function Settings({
             </div>
           </>
         )}
+        {state.profileId && (
+          <NativeDisclosure label="Profile and verification keys">
+            {browserClient && state.server === browserSync && state.pairedAccount && (
+              <Value label={text.pairedAccount} value={state.pairedAccount} />
+            )}
+            <Value label={text.profile} value={state.profileId} />
+            {state.publicKey && <Value label={text.key} value={state.publicKey} />}
+            {state.signingKey && <Value label={security.key} value={state.signingKey} />}
+          </NativeDisclosure>
+        )}
       </FormSection>
+      {syncFirst && protection}
       {state.signedIn && (
         <FormSection title={text.devices}>
           <p className="text-sm text-muted-foreground">
@@ -314,6 +368,7 @@ export function Settings({
           </p>
           {state.devices.map((device) => (
             <DeviceRow
+              label={deviceLabels.get(device.id)!}
               canRevoke={!!state.recovery?.canEnroll}
               key={device.id}
               device={device}
@@ -322,10 +377,18 @@ export function Settings({
           ))}
         </FormSection>
       )}
-      {state.signedIn && !state.delegation && <TrustedDevices state={state} />}
+      {state.signedIn && !state.delegation && !state.managed && <TrustedDevices state={state} />}
       {!state.delegation && <EmergencySection state={state} openVault={openVault} />}
-      <PortableBackup state={state} />
-      <AutomaticBackups status={backupStatus} />
+      {state.managed && !state.archivePassword ? (
+        <FormSection title={text.backup} id="portable-backup" tabIndex={-1}>
+          <p>Set a backup password under Protection on this device to export an offline copy.</p>
+        </FormSection>
+      ) : (
+        <>
+          <PortableBackup state={state} />
+          <AutomaticBackups status={backupStatus} />
+        </>
+      )}
       <Security state={state} forgetBackups={backupStatus?.forget} />
       {!browserClient && isTauri() && (
         <FormSection title="About & updates">
@@ -415,27 +478,21 @@ function PasswordDecision({
         );
       }}
     >
-      <Label className="grid gap-2">
-        {deviceChange ? text.protectionChoice : security.use}
-        <NativeSelect
-          className="w-full"
-          required
-          value={choice}
-          disabled={pending}
-          onChange={(event) => {
-            setChoice(event.target.value);
-            setRecovery(syncedDeviceOnly);
-          }}
-        >
-          <option value="" disabled>
-            {deviceChange ? text.chooseProtection : security.choose}
-          </option>
-          <option value="synced" disabled={!canAdopt}>
-            {syncedDeviceOnly ? text.syncedDeviceOnly : security.synced}
-          </option>
-          <option value="device">{state.passwordProtected ? security.device : text.keepDeviceOnly}</option>
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label={deviceChange ? text.protectionChoice : security.use}
+        required
+        value={choice}
+        disabled={pending}
+        items={[
+          { value: '', label: deviceChange ? text.chooseProtection : security.choose, disabled: true },
+          { value: 'synced', label: syncedDeviceOnly ? text.syncedDeviceOnly : security.synced, disabled: !canAdopt },
+          { value: 'device', label: state.passwordProtected ? security.device : text.keepDeviceOnly },
+        ]}
+        onValueChange={(value) => {
+          setChoice(value);
+          setRecovery(syncedDeviceOnly);
+        }}
+      />
       {!canAdopt && <p className="text-sm">{text.unsupported}</p>}
       {choice && (
         <>
@@ -482,7 +539,16 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
   const [changed, setChanged] = useState(false);
   const { pending, error, run } = useTask();
   return (
-    <FormSection title={text.protection} description={state.passwordProtected ? security.detail : text.deviceOnly}>
+    <FormSection
+      title={text.protection}
+      description={
+        state.managed
+          ? 'Forgetting this profile also removes any destruction code kept on this installation. Save it first.'
+          : state.passwordProtected
+            ? security.detail
+            : text.deviceOnly
+      }
+    >
       {changed && !state.passwordChange && (
         <p role="status">{state.passwordProtected ? security.changed : text.protectionChanged}</p>
       )}
@@ -492,9 +558,11 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
             {text.convert}
           </Button>
         )}
-        <Button variant="outline" onClick={() => setMode('change')}>
-          {titles.change}
-        </Button>
+        {!state.managed && (
+          <Button variant="outline" onClick={() => setMode('change')}>
+            {titles.change}
+          </Button>
+        )}
         <Button variant="destructive" onClick={() => setMode('forget')}>
           {security.forget}
         </Button>
@@ -514,7 +582,7 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
                   setChanged(true);
                 } else if (mode === 'forget') {
                   await client.forget(password);
-                  forgetWorkspaceLinks();
+                  forgetWorkspaceLinks(state.device);
                   await forgetBackups?.();
                 } else {
                   const next = String(data.get('next'));
@@ -526,10 +594,16 @@ function Security({ state, forgetBackups }: { state: State; forgetBackups?: () =
               });
             }}
           >
-            {state.passwordProtected ? (
+            {state.managed && !state.signedIn && state.archivePassword && !state.deviceLock ? (
+              <Field type="password" name="password" label="Backup password" required />
+            ) : state.passwordProtected ? (
               <Field type="password" name="password" label={text.password} required />
             ) : (
-              <p>{text.verifyDevice}</p>
+              <p>
+                {state.managed && !state.deviceLock
+                  ? 'Keep your account connected to confirm removal.'
+                  : text.verifyDevice}
+              </p>
             )}
             {mode === 'convert' ? (
               <Field type="password" name="code" label={text.recovery} required />

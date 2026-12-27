@@ -188,14 +188,24 @@ async function prepareSummaryClose(
   );
   const media = [...new Set(cards.flatMap(({ summaryInputs }) => (summaryInputs.media ? [summaryInputs.media] : [])))];
   const tuples = new Map<string, SourceFenceTuple>();
-  const sources = cards.map(({ summaryInputs: { reference } }) => {
-    if (!reference) return null;
-    const { source } = reference;
+  const sources = new Map<string, boolean | null>();
+  function observeSource(source: Omit<SourceFenceTuple, 'route'>, allowed: boolean) {
     const tuple = { ...source, route: cover.importedTupleRoute(deps.routeKey, source.source, source.external_id) };
     const key = fenceKey(tuple);
     tuples.set(key, tuple);
-    return key;
-  });
+    // Two packets can have observed the same tuple on opposite sides of a takedown.
+    sources.set(key, sources.has(key) && sources.get(key) !== allowed ? null : allowed);
+  }
+  for (const {
+    summaryInputs: { reference, sourceAllowed, descriptionSources },
+  } of cards) {
+    if (reference) observeSource(reference.source, sourceAllowed);
+    if (descriptionSources) {
+      const withheld = new Set(descriptionSources.withheld);
+      for (const [language, source] of Object.entries(descriptionSources.sources))
+        observeSource(source, !withheld.has(language));
+    }
+  }
   const partitions = [
     ...new Set(cards.flatMap(({ summaryInputs }) => summaryInputs.basis.homes.map(({ partition }) => partition))),
   ];
@@ -235,6 +245,7 @@ async function prepareSummaryClose(
     const changedEditions: { id: string; media: string | null }[] = [];
     for (const { original, languages, summary, summaryInputs } of cards) {
       const { basis, edition } = summaryInputs;
+      if (!summaryInputs.reference && summaryInputs.sourceAllowed) return false;
       if (current.lineage !== basis.lineage || !isDeepStrictEqual(current.release, basis.release)) return false;
       if (basis.homes.some((old) => homes.get(old.partition)?.epoch !== old.epoch)) return false;
       const advanced = (id: string) => {
@@ -247,6 +258,8 @@ async function prepareSummaryClose(
       if (advanced(original)) {
         if (
           detailLabels &&
+          !summary.description &&
+          !summaryInputs.descriptionSources &&
           cards.length === 1 &&
           !edition &&
           summaryInputs.representatives?.length === 0 &&
@@ -254,7 +267,14 @@ async function prepareSummaryClose(
           summaryInputs.reference === null
         ) {
           if (!isDeepStrictEqual(chooseLabel(detailLabels, languages), summary.label)) return false;
-        } else changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
+        } else
+          changedBooks.push({
+            original,
+            languages,
+            label: summary.label,
+            description: summary.description,
+            inputs: summaryInputs,
+          });
       }
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
@@ -280,14 +300,16 @@ async function prepareSummaryClose(
       coversMatch = false;
     }
     if (!coversMatch) return false;
-    const fences = await readFencesInSnapshot(client, [...tuples.values()]);
-    const admitted = new Map(fences.map((fence) => [fenceKey(fence), !fence.takenDown]));
+    const selectedTuples = [...tuples.values()];
+    for (let offset = 0; offset < selectedTuples.length; offset += 100) {
+      requireAccessDeadline(deps.deadline);
+      const batch = selectedTuples.slice(offset, offset + 100);
+      const fences = await readFencesInSnapshot(client, batch);
+      if (fences.length !== batch.length || fences.some((fence) => sources.get(fenceKey(fence)) !== !fence.takenDown))
+        return false;
+    }
     requireAccessDeadline(deps.deadline);
-    const sourcesMatch = cards.every(({ summaryInputs }, index) => {
-      const key = sources[index];
-      return summaryInputs.sourceAllowed === (key ? admitted.get(key) === true : false);
-    });
-    return sourcesMatch ? current.release : false;
+    return current.release;
   };
   return async (
     client: AccessClient,
@@ -330,10 +352,19 @@ export async function preparePublishedBookSummary(
       return;
     const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide, detailLabels });
     const native =
-      card.summaryInputs.media === null && card.summaryInputs.reference === null ? observedDecide : undefined;
+      card.summaryInputs.media === null &&
+      card.summaryInputs.reference === null &&
+      !card.summaryInputs.descriptionSources
+        ? observedDecide
+        : undefined;
     return (await close(client, observedInputs, native)) ? card.summary : undefined;
   };
   return { confirm, anonymousSubjectRead: decide.anonymousSubjectRead };
+}
+
+// The prepared Search owner admits only the keyword and word-count Book shape.
+function bookCardProfile(options: CopyWorkListPresentationOptions): CopyWorkListPresentationOptions {
+  return options.workContext ? { ...options, bookCounts: ['schema:wordCount'] } : options;
 }
 
 /** Build a private publication for the original Book. A reader still needs to close its native dependencies. */
@@ -347,7 +378,7 @@ export async function prepareBookCardPublication(
   const { languages = [] } = evidence.validateHitOptions(options);
   const [display] = await nativeSubjectReadingApplication().readBookSummaryPublications(deps, original, [languages]);
   if (!display) return;
-  const list = await prepareBookListPublication(deps, [original], options, evidence);
+  const list = await prepareBookListPublication(deps, [original], bookCardProfile(options), evidence);
   if (!list) return;
   const card = {
     format: 1 as const,
@@ -373,7 +404,7 @@ export async function prepareBookCardPublicationBundle(
   const displays = await nativeSubjectReadingApplication().readBookSummaryPublications(deps, original, profiles);
   if (!displays.length) return;
   const languages = displays[0]!.languages;
-  const options = { languages, workContext: true } as const;
+  const options = bookCardProfile({ languages, workContext: true });
   const list = await captureBookListPublications(
     deps,
     [original],
@@ -456,7 +487,7 @@ export function openPublishedBookCards(
   const list = openPublishedBookListPage(
     deps,
     cards.map(({ original, list: payload }) => ({ originals: [original], payload })),
-    options,
+    bookCardProfile(options),
     evidence,
   );
   if (!list) return;

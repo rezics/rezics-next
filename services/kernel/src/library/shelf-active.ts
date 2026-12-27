@@ -37,8 +37,7 @@ export function createShelfActiveReader(): ShelfActiveReader {
         if (row.startedAt === null) throw new Error('Progress session start timestamp is missing');
         // Match progress-store's BASIC serialization, including numeric text and millisecond ISO timestamps.
         const { libraryProfilePin, ...basic } = row;
-        const pin = decodeLibraryProfilePin(libraryProfilePin);
-        if (pin) sessionPins?.set(row.id, pin);
+        if (sessionPins) sessionPins.set(row.id, decodeLibraryProfilePin(libraryProfilePin));
         result.set(row.subjectId, {
           ...basic,
           mode: member(row.mode, ['scalar_amount', 'cursor_position', 'completed_units']),

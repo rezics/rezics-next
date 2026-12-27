@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../../paraglide/messages.js';
@@ -93,9 +94,7 @@ export const FollowFromHero: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: seriesTitle });
     const toolbar = () => within(canvasElement.querySelector<HTMLElement>('[data-zone-masthead] [data-zone-toolbar]')!);
-    await userEvent.click(
-      await toolbar().findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
-    );
+    await userEvent.click(await toolbar().findByRole('button', { name: m.library_follow_privately() }));
     await expect(await toolbar().findByRole('button', { name: m.library_following() })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: 'Open the wiki directory' }));
     await canvas.findByRole('heading', { level: 1, name: directoryTitle });
@@ -103,14 +102,10 @@ export const FollowFromHero: Story = {
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.library_follow_unfollow() }),
     );
-    await expect(
-      await toolbar().findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
-    ).toBeVisible();
+    await expect(await toolbar().findByRole('button', { name: m.library_follow_privately() })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: archiveName }));
     await canvas.findByRole('heading', { level: 1, name: seriesTitle });
-    await expect(
-      await toolbar().findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
-    ).toBeVisible();
+    await expect(await toolbar().findByRole('button', { name: m.library_follow_privately() })).toBeVisible();
   },
 };
 
@@ -352,13 +347,13 @@ export const CharacterCategoryJourney: Story = {
       'href',
       appPath(entryPath('iona-venn')),
     );
-    await userEvent.selectOptions(organization, 'tidemark-assembly');
+    await chooseSelectValue(organization, 'tidemark-assembly');
     await expect(index.getByRole('status')).toHaveTextContent('No characters match these filters.');
 
     await userEvent.click(index.getByRole('button', { name: 'Clear filters' }));
     await expect(name).toHaveFocus();
     await expect(index.getByRole('status')).toHaveTextContent('5 characters');
-    await userEvent.selectOptions(organization, 'tidemark-assembly');
+    await chooseSelectValue(organization, 'tidemark-assembly');
     await expect(index.getByRole('status')).toHaveTextContent('2 characters');
     await userEvent.click(index.getByRole('link', { name: 'Sera Orr' }));
     await canvas.findByRole('heading', { level: 1, name: 'Sera Orr' });

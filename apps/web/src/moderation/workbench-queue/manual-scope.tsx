@@ -1,3 +1,4 @@
+import { siteLink } from '../../threads/post-link';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -6,6 +7,31 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { workbenchSearch, type WorkbenchQueueKind, type WorkbenchSearch } from './scope';
+
+// Realm reports and publication reports have distinct permissions. Only trust an explicit publication address.
+function publicationAddress(input: string) {
+  const value = input.trim();
+  const valid = (key: string | undefined): key is string => !!key && key.length <= 128 && /^[a-z0-9_-]+$/i.test(key);
+  if (valid(value)) return { place: value };
+  if (!value || typeof window === 'undefined') return;
+  const link = siteLink(value, window.location.origin);
+  if (!link || link.parts[0] !== 'moderation' || link.search.has('scope') || link.search.has('container')) return;
+  const { parts, search } = link;
+  const key =
+    parts[1] === 'workbench' && parts.length === 2
+      ? 'place'
+      : parts[1] === 'cases' && parts.length === 3
+        ? 'boardId'
+        : undefined;
+  const place =
+    key && search.getAll(key).length === 1
+      ? (search.get(key) ?? undefined)
+      : parts[1] === 'publication-signals' && parts.length === 3
+        ? parts[2]
+        : undefined;
+  if (valid(place))
+    return { place, ...(search.get('publicationKind') === 'review' ? { publicationKind: 'review' } : {}) };
+}
 
 /** A known scope is navigation input. Its exact native queue read supplies authority. */
 export function ManualModerationScope({
@@ -27,6 +53,7 @@ export function ManualModerationScope({
     directoryRealm: search.realm,
   };
   const control = 'ui-control w-full';
+  const address = publicationAddress(place);
   return (
     <details className="min-w-0">
       <NativeDisclosureSummary className="ui-control w-fit content-center text-sm font-medium">
@@ -37,8 +64,7 @@ export function ManualModerationScope({
           className="grid min-w-0 gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            const placeId = place.trim();
-            if (current() && placeId) onSearch(workbenchSearch({ ...discovery, place: placeId, queue }));
+            if (current() && address) onSearch(workbenchSearch({ ...discovery, ...address, queue }));
           }}
         >
           <div className="min-w-0 space-y-1">
@@ -49,7 +75,8 @@ export function ManualModerationScope({
               id={`${id}-place`}
               name="place"
               required
-              maxLength={128}
+              maxLength={8192}
+              aria-invalid={Boolean(place.trim() && !address)}
               value={place}
               onChange={(event) => setPlace(event.target.value)}
               className="min-w-0 w-full max-w-full"
@@ -86,7 +113,7 @@ export function ManualModerationScope({
               </SelectContent>
             </Select>
           </Field>
-          <Button type="submit" className={control} disabled={!place.trim()}>
+          <Button type="submit" className={control} disabled={!address}>
             {m.moderation_manual_open()}
           </Button>
         </form>

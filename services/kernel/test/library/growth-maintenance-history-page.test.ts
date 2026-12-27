@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { readMaintenanceHistoryPage } from '../../src/library/maintenance-history-page.ts';
@@ -20,8 +21,8 @@ async function session(accountId = newId(route)): Promise<{ route: number; accou
   const sessionId = newId(route);
   await db.admin.query(
     `INSERT INTO library.progress_session
-       (route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
-     VALUES ($1,$2,$3,$4,'scalar_amount','page',0,'active',1,'2099-01-01',$5)`,
+       (library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
+     VALUES (${storedProfilePinSql},$1,$2,$3,$4,'scalar_amount','page',0,'active',1,'2099-01-01',$5)`,
     [route, sessionId, accountId, newId(0x7b20), newId(route)],
   );
   return { route, accountId, sessionId };
@@ -197,8 +198,8 @@ test('history maxima stay bounded behind a long session tail', async () => {
         // Other sessions for this owner and distinct owners share the route and child index.
         await database.admin.query(
           `INSERT INTO library.progress_session
-             (route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
-           SELECT $1,${otherId(sessionPrefix, 'n')},
+             (library_profile_pin,route,session_id,account_id,subject_id,mode,unit,completed_unit_count,state,revision,started_at,transaction_id)
+           SELECT ${storedProfilePinSql},$1,${otherId(sessionPrefix, 'n')},
              CASE WHEN n % 2 = 0 THEN $2::uuid ELSE ${otherId(ownerPrefix, 'n')} END,
              $3,'scalar_amount','page',0,'active',1,$4,$5
            FROM generate_series($6::int + 1,$7::int) n`,

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
-import { browserObservation, type BrowserObservationSnapshot } from '../session/observation';
+import { browserObservation, type BrowserObservationSnapshot } from '../reader/lifetime/index';
 import { useSession } from '../session';
 import { SessionUnavailablePrompt } from '../session/private-page';
 import type { ShelfPreferenceSnapshot, ShelfPreferences } from './settings-contract';
+import { ShelfBookAction } from './shelf-destination';
 import { resolveShelfPresentation, type ShelfPresentationResolution } from './shelf-preferences';
 import { EntriesWindowNavigation } from './entries-window-navigation';
 import { PersonalLibraryCurrent } from './personal-library-current';
@@ -141,7 +142,8 @@ export function LibraryShelfPreferenceBoundary({
   const visit = useRef<LibraryShelfPreferenceVisit | null>(null);
   visit.current ??= new LibraryShelfPreferenceVisit(generationRegistry(client));
   useEffect(() => () => visit.current?.retire(), []);
-  return children(visit.current.resolve(snapshot, viewer, reader, unavailable));
+  const shelf = visit.current.resolve(snapshot, viewer, reader, unavailable);
+  return <ShelfBookAction.Provider value={shelf.bookAction ?? 'read'}>{children(shelf)}</ShelfBookAction.Provider>;
 }
 
 type LibraryPresentationData =

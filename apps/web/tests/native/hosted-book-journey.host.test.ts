@@ -25,7 +25,8 @@ import {
 } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { prepareNativeWebSearch } from './search-fixture.ts';
-import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { type NativeWebStack } from './stack.ts';
 
 setDefaultTimeout(900_000);
 
@@ -35,7 +36,7 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   await prepareNativeWebSearch('hosted-book-journey');
-  stack = await startNativeWebStack({
+  stack = await startNativeBookStack({
     bookCatalogue: true,
     localShowcaseBoardCreation: true,
     observePersonalAccess: true,
@@ -254,7 +255,7 @@ async function saveBookAndFindReadAction(
   await page.getByRole('option', { name: plannedLabel, exact: true }).click();
   const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
   await receipt.waitFor({ state: 'visible' });
-  expect(await receipt.innerText()).toBe(m.library_subject_state_saved({ state: plannedLabel }, options));
+  expect(await receipt.innerText()).toContain(m.library_subject_state_saved({ state: plannedLabel }, options));
 
   const query = { view: 'FULL' as const };
   const [memberEntry, authorEntry] = await Promise.all([
@@ -263,6 +264,11 @@ async function saveBookAndFindReadAction(
   ]);
   expect(memberEntry.status).toBe(200);
   expect(memberEntry.data?.libraryEntry).toMatchObject({ subjectId: control.subjectId, state: planned.id });
+  expect(await receipt.innerText()).toContain(
+    memberEntry.data?.libraryEntry.audience === 'public'
+      ? m.library_visibility_public({}, options)
+      : m.library_visibility_private({}, options),
+  );
   expect(authorEntry.status).toBe(404);
 
   return bookReadAction(page, control.subjectId, locale);
@@ -2896,9 +2902,9 @@ nativeTest(
             .click();
           await ownerPage.getByRole('button', { name: 'Reread this exact saved version', exact: true }).click();
           await ownerPage.getByText(revisedText, { exact: true }).waitFor({ state: 'visible' });
-          await ownerPage.getByRole('button', { name: 'Book root', exact: true }).click();
+          await ownerPage.getByRole('button', { name: 'Top level', exact: true }).click();
           await ownerPage.getByRole('button', { name: 'Set public placement for the chapter', exact: true }).click();
-          await ownerPage.getByRole('button', { name: 'At parent’s end', exact: true }).click();
+          await ownerPage.getByRole('button', { name: 'At the end', exact: true }).click();
           const previousOwner = await readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId);
           expect(previousOwner.item.publicationId).toBe(control!.publicationRevisionId);
           const previousOutline = await readStructure(control!.author, control!.catalogueId);
@@ -3203,9 +3209,9 @@ nativeTest(
           const disclosure = withdrawalPage.getByRole('button', { name: 'Prepare and publish', exact: true });
           if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
           const publication = withdrawalPage.getByRole('region', { name: 'Publication', exact: true });
-          await publication.getByRole('button', { name: 'Review Book withdrawal…', exact: true }).click();
+          await publication.getByRole('button', { name: 'Withdraw current chapter release…', exact: true }).click();
           await publication
-            .getByRole('heading', { name: 'Review Book withdrawal', exact: true })
+            .getByRole('heading', { name: 'Withdraw current chapter release', exact: true })
             .waitFor({ state: 'visible' });
           await publication.locator('summary').filter({ hasText: 'Current release' }).click();
           await publication.locator('summary').filter({ hasText: 'Structure version' }).click();
@@ -3215,7 +3221,7 @@ nativeTest(
           await publication
             .getByText(`Structure revision: ${before.item.headRevisionId}`, { exact: true })
             .waitFor({ state: 'visible' });
-          const withdraw = publication.getByRole('button', { name: 'Withdraw reviewed Book', exact: true });
+          const withdraw = publication.getByRole('button', { name: 'Withdraw chapter release', exact: true });
           expect(await withdraw.isEnabled()).toBe(false);
           await publication
             .getByRole('checkbox', {
@@ -3224,7 +3230,7 @@ nativeTest(
             })
             .click();
           await withdraw.click();
-          await withdrawalPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
+          await withdrawalPage.getByText('Chapter release withdrawn. The opening keeps its current visibility.', { exact: true }).waitFor({
             state: 'visible',
             timeout: 90_000,
           });

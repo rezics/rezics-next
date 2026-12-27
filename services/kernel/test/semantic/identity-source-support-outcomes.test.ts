@@ -7,7 +7,7 @@ import { newId } from '../../src/route/route.ts';
 import { createIdentitySourceSupportReader } from '../../src/semantic/identity-source-support.ts';
 import type { IdentitySourceSupportRecord } from '../../src/semantic/identity-source-support-contract.ts';
 import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import { cancelIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import {
   readIdentityEpochCutover,
@@ -208,11 +208,8 @@ test('cancelled native preparation never becomes support readiness or an empty c
     const job = await store().prepareAdmission(
       f.pool,
       {
-        basis: {
-          actorAccountId: actor.accountId,
-          clientId: actor.clientId,
-          requestedBy: actor.requestedBy,
-        },
+        principal: { kind: 'account' as const, id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       {

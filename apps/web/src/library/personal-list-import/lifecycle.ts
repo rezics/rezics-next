@@ -1,3 +1,4 @@
+import definitions from '../../kernel/recorded/definitions-release.json';
 import recordedLibrary from '../../kernel/recorded/library-entries.json';
 import { createVndbJourney, type VndbJourneySnapshot } from './controller';
 import type { VndbPage, VndbPort, VndbPreview, VndbReviewInput, VndbRow } from './contract';
@@ -259,7 +260,18 @@ export function vndbLifecyclePort(page: VndbPage, overrides: Partial<VndbPort> =
       const result = vndbLifecycleReviewed(key, body, row);
       const value = result.value;
       if ('reason' in value) return result;
-      const updated = 'state' in value ? { ...row, decision: value } : { ...row, scoreDecision: value };
+      const updated: VndbRow = 'state' in value ? { ...row, decision: value } : { ...row, scoreDecision: value };
+      // An explicit game match becomes the basis for a fresh, independent vote review on the next page read.
+      if (value.action === 'state' && value.targetId && value.targetId !== row.target?.targetId) {
+        const states = definitions.release.libraryProfiles['game.playing'].entryStateSet.states;
+        updated.target = {
+          targetId: value.targetId,
+          baseline: null,
+          states: states.map(({ id, labels }) => ({ id, labels })),
+        };
+        updated.scoreDecision = null;
+        updated.nativeScore = { ...row.nativeScore, currentVote: { state: 'absent' } };
+      }
       rows = rows.map((item) => (item === row ? updated : item));
       return result;
     },
@@ -277,7 +289,7 @@ export function vndbLifecyclePort(page: VndbPage, overrides: Partial<VndbPort> =
               : action === 'retain'
                 ? ('unsupported' as const)
                 : ('applied' as const);
-          return { ordinal: row.ordinal, reviewId: row.reviewId!, status };
+          return { ordinal: row.ordinal, reviewId: row.reviewId!, status, progress: null };
         }),
         stopped: null,
       },

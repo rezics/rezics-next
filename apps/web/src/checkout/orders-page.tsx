@@ -1,4 +1,6 @@
-import { historyScopes, historyReference } from './offer-identity';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
+import { historyScope } from './offer-identity';
 import { BuyerHistoryControls } from './buyer-history-controls';
 import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
@@ -43,7 +45,28 @@ export function OrdersPage({
   history?: PurchaseHistoryPosition;
 }) {
   const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
-  const scopes = historyScopes(page.orders, (order) => order.title);
+  const rows = page.orders.map((order) => ({
+    order,
+    scope: historyScope(order),
+    time: placed.format(new Date(order.createdAt)),
+    status: settlementLabel(order.settlement),
+    amount: price(order, locale),
+    access: entitlementLabel(order),
+  }));
+  const peers = identityPeers(
+    rows,
+    ({ order }) => order.id,
+    ({ order, scope, time, status, amount, access }) => [
+      order.title,
+      scope,
+      time,
+      status,
+      amount,
+      order.currency,
+      recordedTaxBehavior(order) === 'exclusive',
+      access,
+    ],
+  );
   const records =
     page.orders.length === 0 ? (
       <EmptyState
@@ -52,24 +75,21 @@ export function OrdersPage({
       />
     ) : (
       <ul className="min-w-0 divide-y">
-        {page.orders.map((order, index) => {
-          const scope = scopes[index];
-          const time = placed.format(new Date(order.createdAt));
-          const status = settlementLabel(order.settlement);
+        {rows.map(({ order, scope, time, status, amount, access }) => {
           const paid = order.settlement === 'paid';
           const failed = order.settlement === 'failed';
           const Icon = paid ? CircleCheck : failed ? CircleX : order.settlement === 'pending' ? Clock : CircleHelp;
           const action = paid ? m.order_receipt() : failed ? m.orders_details() : m.orders_check_status();
-          const reference = historyReference(
-            order.id,
-            page.orders.map((row) => row.id),
-          );
+          const matches = peers.get(order.id);
+          const reference = matches && shortenIdentifier(order.id, matches);
           return (
             <ContentItem
               key={order.id}
               title={order.title}
               primaryLinkDataSlot="order-receipt"
-              primaryLinkLabel={[order.title, scope, status, time, reference, action].filter(Boolean).join(' · ')}
+              primaryLinkLabel={[order.title, scope, status, time, amount, access, reference, action]
+                .filter(Boolean)
+                .join(' · ')}
               headingLevel={2}
               href={purchaseHistoryHref(locale, `orders/${order.id}`, history)}
               className="wrap-anywhere [&_[data-content-item-link]:focus]:outline-2 [&_[data-content-item-link]:focus]:outline-ring [&_[data-content-item-slot=trailing]]:pointer-events-none [&_[data-content-item-slot=trailing]]:w-full"
@@ -88,25 +108,20 @@ export function OrdersPage({
                     <span className="sr-only">{m.order_ordered_at()}</span>
                     {time}
                   </time>
-                  <span className="font-mono text-xs">
-                    <span className="sr-only">{m.order_reference()}</span>
-                    {reference}
-                  </span>
+                  {matches && <ResourceIdentifier value={order.id} peers={matches} label={m.order_reference()} />}
                 </div>
               }
               metadata={
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   {scope && <span className="text-foreground">{scope}</span>}
-                  <span>{entitlementLabel(order)}</span>
+                  <span>{access}</span>
                 </div>
               }
               trailing={
                 <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 @min-[40rem]/content-item:max-w-64 @min-[40rem]/content-item:flex-col @min-[40rem]/content-item:items-end @min-[40rem]/content-item:text-end">
                   <div className="text-xs text-muted-foreground">
                     <div className="flex flex-wrap items-baseline gap-x-2 @min-[40rem]/content-item:justify-end">
-                      <strong className="text-lg font-semibold tabular-nums text-foreground">
-                        {price(order, locale)}
-                      </strong>
+                      <strong className="text-lg font-semibold tabular-nums text-foreground">{amount}</strong>
                       {order.currency.toUpperCase()}
                     </div>
                     {m.order_recorded_price()} ·{' '}

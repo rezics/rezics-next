@@ -15,6 +15,17 @@ export async function subjectRoutes(client: KernelClient) {
   const subjects: KernelSubjectsClient = client.subjects;
   const counts = await subjects({ id: ID }).counts.get();
   const body = { type: 'schema:Book', labels: { en: '1984' } };
+  const search = client.subjects.$search;
+  const releases = { representation: 'release-groups-v1', filter: { type: { in: ['bf:Instance'] } } } as const;
+  await search.post({ ...releases, cursor: 'group' });
+  await search.post({ ...releases, work: ID, childCursor: 'child' });
+  // @ts-expect-error Child continuations require a work.
+  await search.post({ ...releases, childCursor: 'child' });
+  // @ts-expect-error A work cannot also advance the group cursor.
+  await search.post({ ...releases, work: ID, cursor: 'group' });
+  // @ts-expect-error Discovery has its own kind directory, separate from the Subject cursor.
+  await search.post({ representation: 'discovery-v1', kindCursor: 'other' });
+
   // @ts-expect-error a create needs its idempotency key
   await client.subjects.post(body);
   // @ts-expect-error an item needs labels
@@ -23,11 +34,7 @@ export async function subjectRoutes(client: KernelClient) {
   await client.things.get();
   // Every mounted root group remains present in the client representation.
   const complete: Record<keyof Kernel['~Routes']['v1'], object> = client;
-  // This released native group is bound while whole-Kernel declaration publication is pending.
-  const noExtraGroups: Exclude<
-    keyof KernelClient,
-    keyof Kernel['~Routes']['v1'] | 'subjectIdentityOperations' | '~path'
-  > extends never
+  const noExtraGroups: Exclude<keyof KernelClient, keyof Kernel['~Routes']['v1'] | '~path'> extends never
     ? true
     : false = true;
   const path: string = client['~path'];
@@ -36,6 +43,19 @@ export async function subjectRoutes(client: KernelClient) {
   await client.libraryImports.anilist({ importId: ID }).get();
   await client.libraryImports.mal({ id: ID }).get();
   await client.libraryImports.bangumi({ uploadId: ID }).get();
+  const reviewed = await client.libraryImports.vndb({ uploadId: ID }).$review.post(
+    {
+      ordinal: 0,
+      action: 'progress',
+      progress: { occurrence: { kind: 'existing', sessionId: ID }, measures: [{ field: 'time', action: 'adopt' }] },
+    },
+    { headers: { 'idempotency-key': '"review-1"' } },
+  );
+  type Review = NonNullable<typeof reviewed.data>;
+  expectTypeOf<Extract<Review, { nativeAdmission: 'conditional' }>['action']>().toEqualTypeOf<'vote' | 'clear'>();
+  const following = await client.follows.get({ query: { view: 'FULL', targetType: 'subject', accountKind: 'actor' } });
+  type Target = NonNullable<typeof following.data>['follows'][number]['target'];
+  expectTypeOf<Extract<Target, { kind: string }>['kind']>().toEqualTypeOf<'actor' | 'organization'>();
   const bangumiChoice: BangumiChoice = { ordinal: 0, reviewToken: ID, state: 'omit', skip: true };
   const bangumiScore: BangumiScoreSelection = { action: 'preserve' };
   const bangumiTag: BangumiTag = { index: 0, value: 'tag', status: 'supported', proposedName: null };
@@ -80,9 +100,7 @@ export async function publicationPreparations(client: KernelClient) {
   for (const result of activation) {
     if (result.error) {
       expectTypeOf(result.status).toEqualTypeOf<number>();
-      expectTypeOf(result.error.status).toEqualTypeOf<
-        '400' | '401' | '403' | '404' | '412' | '413' | '422' | '429' | '500' | '503'
-      >();
+      expectTypeOf(result.error.status).toEqualTypeOf<400 | 401 | 403 | 404 | 412 | 413 | 422 | 429 | 500 | 503>();
     } else {
       expectTypeOf(result.data).toEqualTypeOf<HostedPublicationActivationProgress>();
       expectTypeOf(result.data.state).toEqualTypeOf<'checking' | 'ready' | 'restart' | 'activated'>();
@@ -110,4 +128,25 @@ export async function publicationPreparations(client: KernelClient) {
   await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [1] }, options);
   // @ts-expect-error advance requires a step ID
   await stage.$advance.post({}, options);
+}
+
+// These are the mounted response types that determine actual recovery decisions.
+export async function recoverCheckpoint(client: KernelClient) {
+  const read = await client.libraryHostedReading.metadata.get({ query: { subjectId: ID } });
+  if (read.error) {
+    expectTypeOf(read.error.status).toEqualTypeOf<400 | 401 | 403 | 500 | 503>();
+    if (read.error.status === 403) expectTypeOf(read.error.value.code).toEqualTypeOf<'forbidden' | 'platform_closed'>();
+  }
+  type Clear = NonNullable<Awaited<ReturnType<KernelClient['libraryHostedReading']['$clear']['post']>>['error']>;
+  expectTypeOf<Extract<Clear, { status: 410 }>['value']['effect_status']>().toEqualTypeOf<'applied'>();
+  expectTypeOf<Extract<Clear, { status: 422 }>['value']['code']>().toEqualTypeOf<'idempotency_conflict'>();
+  expectTypeOf<Extract<Clear, { status: 429 }>['value']['code']>().toEqualTypeOf<'rate_limited'>();
+  type Reply = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['threads']>['posts']['post']>>['error']>;
+  type Throttled = Extract<Reply, { status: 429 }>['value'];
+  expectTypeOf<Throttled['code']>().toEqualTypeOf<'board_slow_mode' | 'rate_limited'>();
+  expectTypeOf<Extract<Throttled, { code: 'board_slow_mode' }>['retryAt']>().toEqualTypeOf<string>();
+  expectTypeOf<Extract<Throttled, { code: 'board_slow_mode' }>['intervalSeconds']>().toEqualTypeOf<number>();
+  expectTypeOf<
+    'retryAt' extends keyof Extract<Throttled, { code: 'rate_limited' }> ? true : false
+  >().toEqualTypeOf<false>();
 }

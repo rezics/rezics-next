@@ -196,7 +196,12 @@ async function writeSnapshot() {
   return result.rows[0];
 }
 
-async function expectHiddenAsMissing(path: string, missingPath: string, token?: string, realmId = protectedRealm.realmId) {
+async function expectHiddenAsMissing(
+  path: string,
+  missingPath: string,
+  token?: string,
+  realmId = protectedRealm.realmId,
+) {
   const hidden = await call('GET', path, token === undefined ? {} : { bearer: token });
   const missing = await call('GET', missingPath, token === undefined ? {} : { bearer: token });
   expect(hidden.response.status).toBe(404);
@@ -458,36 +463,45 @@ test.serial('public Realm discussions admit a moderator and reject suspended wri
 });
 
 for (const visibility of ['public', 'protected'] as const) {
-  test.serial(`${visibility} Realm policy point read stays bounded as policies, members and grants grow`, async () => {
-    const { realmId } = await createRealm(visibility, `${visibility} point-read Realm`);
-    const route = routeOf(realmId)!;
-    const policy = await readPublicationPolicy(db.pool, { placeId: realmId, kind: 'discussion' }, Date.now() + 10_000);
-    if (!policy) throw new Error('Missing discussion policy');
-    const member = visibility === 'protected' ? await addMember(realmId, 'policy_member') : undefined;
-    const read = () => call('GET', policyRead(realmId), member ? { bearer: member.bearer } : {});
-    const expected = await read();
-    expect(expected.response.status).toBe(200);
-    const others = unrelatedRealms(route);
-    const neighbours = pointReadPopulation(realmId, policy);
-    const report = await checkGrowth(db, {
-      name: `${visibility} Realm policy point read`,
-      scales: [256, 1024, 4096],
-      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
-      async grow(database, scale, previous) {
-        await seed(database, others, { from: previous, to: scale });
-        await seed(database, neighbours, { from: previous, to: scale });
-        if (member) await expectHiddenAsMissing(policyRead(realmId), policyRead(newId(route)), nonmember.bearer, realmId);
-      },
-      async operation() {
-        const result = await read();
-        expect(result.response.status).toBe(200);
-        expect(result.value).toEqual(expected.value);
-      },
-    });
-    expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
-    for (const { cost } of report.samples)
-      for (const name of growingRelations) expect(cost.relations[name]?.sequentialScans ?? 0).toBe(0);
-  }, 300_000);
+  test.serial(
+    `${visibility} Realm policy point read stays bounded as policies, members and grants grow`,
+    async () => {
+      const { realmId } = await createRealm(visibility, `${visibility} point-read Realm`);
+      const route = routeOf(realmId)!;
+      const policy = await readPublicationPolicy(
+        db.pool,
+        { placeId: realmId, kind: 'discussion' },
+        Date.now() + 10_000,
+      );
+      if (!policy) throw new Error('Missing discussion policy');
+      const member = visibility === 'protected' ? await addMember(realmId, 'policy_member') : undefined;
+      const read = () => call('GET', policyRead(realmId), member ? { bearer: member.bearer } : {});
+      const expected = await read();
+      expect(expected.response.status).toBe(200);
+      const others = unrelatedRealms(route);
+      const neighbours = pointReadPopulation(realmId, policy);
+      const report = await checkGrowth(db, {
+        name: `${visibility} Realm policy point read`,
+        scales: [256, 1024, 4096],
+        bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+        async grow(database, scale, previous) {
+          await seed(database, others, { from: previous, to: scale });
+          await seed(database, neighbours, { from: previous, to: scale });
+          if (member)
+            await expectHiddenAsMissing(policyRead(realmId), policyRead(newId(route)), nonmember.bearer, realmId);
+        },
+        async operation() {
+          const result = await read();
+          expect(result.response.status).toBe(200);
+          expect(result.value).toEqual(expected.value);
+        },
+      });
+      expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
+      for (const { cost } of report.samples)
+        for (const name of growingRelations) expect(cost.relations[name]?.sequentialScans ?? 0).toBe(0);
+    },
+    300_000,
+  );
 }
 
 test.serial('a settled protected Realm member reads its policy, threads and posts', async () => {
@@ -998,7 +1012,6 @@ function pointReadPopulation(realmId: string, boardId: string): Population {
             group_id: realmId,
             reservation_id: reservationId,
             transaction_id: transactionId,
-            source_transaction_id: transactionId,
           },
         ],
         'access.resource_grant': [

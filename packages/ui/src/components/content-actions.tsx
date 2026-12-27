@@ -13,7 +13,12 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu, type MenuEntry } from './menu.tsx';
-import { ReportDialog, type ReportDialogLabels, type ReportReason, type ReportSubmission } from './report-dialog.tsx';
+import {
+  ReportDialog,
+  type ReportDialogLabels,
+  type ReportDialogProps,
+  type ReportSubmission,
+} from './report-dialog.tsx';
 
 const useClientLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -62,7 +67,8 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
-  reportReason?: ReportReason;
+  reportReason?: ReportDialogProps['fixedReason'];
+  reportRules?: ReportDialogProps['rules'];
   reportLabels?: Partial<ReportDialogLabels>;
   /** Supply `reportOpen` and this callback when the host owns the dialog's open state. */
   reportOpen?: boolean;
@@ -314,7 +320,9 @@ export function ContentActions(props: ContentActionsProps) {
                 </p>
               ) : null}
               <AlertDialogFooter>
-                <AlertDialogCancel className="ui-control" disabled={deletePending}>{labels.cancel}</AlertDialogCancel>
+                <AlertDialogCancel className="ui-control" disabled={deletePending}>
+                  {labels.cancel}
+                </AlertDialogCancel>
                 <AlertDialogAction
                   className="ui-control"
                   aria-busy={deletePending}
@@ -335,6 +343,7 @@ export function ContentActions(props: ContentActionsProps) {
           {...(props.reportReason === undefined ? {} : { fixedReason: props.reportReason })}
           finalFocus={opener}
           onOpenChange={changeReportOpen}
+          rules={props.reportRules}
           onSubmit={props.onReport}
           open={reportOpen}
           verified={props.verified}

@@ -1,18 +1,16 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { catalogueWebUrl } from '@rezics/definitions/contract';
 import type {
   BenchmarkAnswer,
   BenchmarkBattle,
-  BenchmarkCommand,
+  BenchmarkTaskCommand,
   BenchmarkEvidence,
   BenchmarkRun,
   BenchmarkTarget,
-} from '@rezics/document/benchmarks';
-import type { StandardQueryV1 } from 'reylo';
-import type { CommandTransaction } from '../../command/command.ts';
-import { nativeQueryValues } from '../../database/native-source-query.ts';
-import { KnowledgeInvalidInputError } from '../knowledge-model.ts';
+} from '@rezics/document/benchmark-tasks';
+import { digest, invalid } from '../benchmark-shared/model.ts';
 
-export type Publish = Extract<BenchmarkCommand, { kind: 'publish' }>;
+export type Publish = Extract<BenchmarkTaskCommand, { kind: 'publish' }>;
 export type Info = Omit<Publish, 'tasks' | 'permissionConfirmed' | 'kind'>;
 export type Task = Publish['tasks'][number];
 export type Version = {
@@ -24,7 +22,7 @@ export type Version = {
   tasks: Task[];
   created_at: Date;
 };
-export type Run = Extract<BenchmarkCommand, { kind: 'run' }> & { blind?: boolean };
+export type Run = Extract<BenchmarkTaskCommand, { kind: 'run' }> & { blind?: boolean };
 export type Result = {
   blind?: boolean;
   left: BenchmarkEvidence;
@@ -43,24 +41,10 @@ export type Compact = {
 };
 export type Vote = NonNullable<BenchmarkBattle['reveal']>['choice'] & string;
 export const choices: Vote[] = ['left', 'right', 'tie', 'neither'];
-export const beforeAll = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
-export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 export const reversed = (seed: string, viewer: string) => digest(seed + viewer)[0]! < '8';
 export const swap = (choice: Vote): Vote => (choice === 'left' ? 'right' : choice === 'right' ? 'left' : choice);
-export function invalid(): never {
-  throw new KnowledgeInvalidInputError();
-}
-
-// JSON documents, timestamps and row counts use pg's native codecs. Reylo owns the bind order.
-export function query<T extends Record<string, unknown>>(db: CommandTransaction) {
-  return <I>(sql: StandardQueryV1<I, unknown, 'postgres'> & { sql: string }, input: NoInfer<I>) =>
-    db.query<T>(sql.sql, nativeQueryValues(sql, input));
-}
-
 function https(value: string) {
-  if (!URL.canParse(value)) invalid();
-  const url = new URL(value);
-  if (url.protocol !== 'https:' || url.username || url.password) invalid();
+  if (catalogueWebUrl(value)?.protocol !== 'https:') invalid();
 }
 export function supplied(answer: BenchmarkAnswer, info: Info): BenchmarkEvidence {
   if (answer.source) https(answer.source);

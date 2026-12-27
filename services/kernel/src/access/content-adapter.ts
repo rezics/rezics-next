@@ -99,6 +99,23 @@ import {
 } from './knowledge-collaboration-grants.ts';
 import { lockKnowledgeRevisionAccounts } from './knowledge-contribution-admission.ts';
 export type { lockKnowledgeRevisionAccounts } from './knowledge-contribution-admission.ts';
+import {
+  isManuscriptEditorOwner,
+  purgeManuscriptEditor,
+  readManuscriptEditor,
+  replaceManuscriptEditor,
+  verifyManuscriptEditor,
+} from './manuscript-editor-access.ts';
+export type {
+  isManuscriptEditorOwner,
+  ManuscriptEditor,
+  ManuscriptEditorRecipient,
+  ManuscriptEditorScope,
+  purgeManuscriptEditor,
+  readManuscriptEditor,
+  replaceManuscriptEditor,
+  verifyManuscriptEditor,
+} from './manuscript-editor-access.ts';
 export type {
   isActiveKnowledgeAccount,
   prepareKnowledgeCollaboratorRecipient,
@@ -144,6 +161,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     durableInitiatorCommitment,
     initializeResourceGrants,
     isActiveKnowledgeAccount,
+    isManuscriptEditorOwner,
     lockKnowledgeRevisionAccounts,
     ensureStandingParentGrant,
     installStandingParentGrant,
@@ -152,12 +170,14 @@ export function createNativeContentAccess(): ContentAccessPort {
     permissionEvidenceDeadline,
     prepareKnowledgeCollaboratorRecipient,
     purgeKnowledgeCollaborationRoles,
+    purgeManuscriptEditor,
     readAccount,
     readAccountCommandState,
     readAccountDiscoverySummaries,
     readAssignment,
     readErasureStatus,
     readKnowledgeCollaborationRolePage,
+    readManuscriptEditor,
     readNativeAccessTime,
     readPublicViews,
     readPublicAccountReportSource,
@@ -166,6 +186,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     readViewerActions,
     recordLateErasureItem,
     replaceKnowledgeCollaborationRole,
+    replaceManuscriptEditor,
     requireCommandAdmission,
     resolveLateErasureItem,
     resolveRetention,
@@ -174,6 +195,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     shareAccount,
     shareAdmittedAccount,
     verifiedBearerExpiry,
+    verifyManuscriptEditor,
     within,
   };
 }

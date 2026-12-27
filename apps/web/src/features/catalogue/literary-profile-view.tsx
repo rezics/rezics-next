@@ -36,10 +36,12 @@ import {
   literaryHolder,
   type LiteraryReuseState,
 } from './literary-create-review';
+import { returnLiteraryReceipt } from './literary-return';
 import { LiteraryCreateReview } from './literary-create-review-view';
 import { EditorFailure, StatementFields, statementHolderKey, type StatementFieldsRead } from './statement-editor-view';
 import { controlId, presentStatementViolations } from './statement-validation-presentation';
 import {
+  bookCountInput,
   creationStatement,
   emptyCreationStatement,
   type EditorRead,
@@ -108,6 +110,11 @@ function initialFactControl(pointer: string, rows: InitialRow[], read: Ready, ty
     ? '/' + nested.map((segment) => segment.replaceAll('~', '~0').replaceAll('/', '~1')).join('/')
     : '';
   const id = `literary-fact-${row.id}`;
+  if (suffix === '/references')
+    return {
+      id: `${id}-references`,
+      label: `${pickText(read.release.properties[property]!.labels, locale).text} ${index + 1} · ${m.correction_references({}, { locale: locale as never })}`,
+    };
   const presented = presentStatementViolations(
     [{ pointer: `/statement${suffix}`, code: 'invalid_format' }],
     statement,
@@ -134,9 +141,15 @@ function initialFactControl(pointer: string, rows: InitialRow[], read: Ready, ty
     if (key === undefined) return;
     target = controlId(id, `part-${key}`, field);
   }
+  const definition = read.release.properties[property]!;
+  if (field === 'amount' && part === statement && bookCountInput(statement, definition))
+    return {
+      id: target,
+      label: `${pickText(definition.labels, locale).text} · ${m.correction_error_count({}, { locale: locale as never })}`,
+    };
   return {
     id: target,
-    label: `${pickText(read.release.properties[property]!.labels, locale).text} ${index + 1} · ${presented.label}`,
+    label: `${pickText(definition.labels, locale).text} ${index + 1} · ${presented.label}`,
   };
 }
 
@@ -648,6 +661,7 @@ function LiteraryProfileLive({
   const [drafts, setDrafts] = useState<Record<string, InitialRow[]>>({});
   const [reuse, setReuse] = useState<LiteraryReuseState | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number }>();
+  const [returnToStudio, setReturnToStudio] = useState(false);
   const expectedCreateType = useRef<string | undefined>(undefined);
   // Keep independently entered facts when switching Types; only the currently chosen Type is submitted.
   const latest = useRef(drafts);
@@ -716,6 +730,7 @@ function LiteraryProfileLive({
           locale={locale}
           session={session}
           onNavigate={null}
+          onAcknowledged={(subjectId) => setReturnToStudio(returnLiteraryReceipt(lifetime.reader, subjectId))}
           transport={{
             ...transport,
             definitions: async (refresh) => {
@@ -800,8 +815,12 @@ function LiteraryProfileLive({
                   </a>
                 ) : null,
             },
-            afterCreation: (id, item) =>
-              item.type === 'schema:Book' && <PublicationEditorEntry work={id} locale={locale} />,
+            afterCreation: (id, item) => (
+              <>
+                {returnToStudio ? <p className="basis-full text-sm">{m.studio_opening_subject_return({}, o)}</p> : null}
+                {item.type === 'schema:Book' && <PublicationEditorEntry work={id} locale={locale} />}
+              </>
+            ),
             metadata: {
               ready: !query.isError && query.data?.ok === true && !query.isFetching,
               pending: query.isFetching,
@@ -1072,9 +1091,8 @@ function LiteraryCorrection({
             href={href}
             help={
               <>
-                <p>{m.literary_intro({}, o)}</p>
-                <p>{m.literary_grain({}, o)}</p>
-                <p>{m.facts_intro({}, o)}</p>
+                {subject.type === 'schema:Book' && <p>{m.literary_grain({}, o)}</p>}
+                {subject.type !== 'schema:Book' && <p>{m.facts_intro({}, o)}</p>}
               </>
             }
           >
@@ -1238,6 +1256,7 @@ function LiteraryFacts({
       {...props}
       transport={{
         ...transport,
+        observeCounts: observe,
         read: async () => {
           if (!active()) throw new Error('Retired catalogue editor');
           let next: EditorRead;

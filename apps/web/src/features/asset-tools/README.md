@@ -1,9 +1,20 @@
 # Asset preview tools
 
 Open the tools from Discover or visit `/{locale}/catalogue/tools` with a `tool` query value from the
-table below. An asset or version can also open a tool in its Overview. The selected format and kind
-guide that choice. Each pane starts with a built-in example. Choose a local file or drop it on the
-file controls. Compare keeps pane A open and adds an independent pane B. Closing B discards its state.
+table below. Discover starts with a built-in example. The [asset lead](../pages/asset-overview.tsx)
+uses the visible kind and format to offer **Preview local file**. This opens an empty picker so a
+published version never appears to load an example automatically. Choose **Open local file**, drop
+one file on the controls or explicitly select **Use sample**.
+
+**Compare with a local image or 3D model** keeps A mounted and opens an empty B. With either visual
+tool in A, B chooses the image or model reader from the local file extension. An image in
+one pane never supplies textures to the other. Audio and particle tools use **Add a second
+local file** for the same tool. At narrow widths **Go to A** and **Go to B** focus the other
+picker and bring its label and file controls into view.
+Cancelling keeps the selection. A failed parse stays in its pane,
+where the file can be replaced. **Close pane B** releases B. Closing the preview releases both
+panes and returns focus to the entry. [Published comparisons](../pages/asset-version-comparison.md)
+supply neither pane with a file.
 
 | Tool | What to try |
 | --- | --- |
@@ -31,3 +42,23 @@ expected unit for each supported parameter. Pane A can use emission rate, lifeti
 limit for a starting effect, or grid size and frame rate for a selected image. Pane B opens with
 its own defaults. Reuse the ordinary [Catalogue workflow](../../../../../examples/assets/README.md)
 to find assets and record sourced properties.
+
+The [version reference](../pages/asset-inspection.ts) is display-only. The Subject and
+**Inspect specs** share the same local selection rules. The version page supplies its own
+visible label and exact triangle count to [the preview entry](entry.tsx). Only an explicitly
+chosen file in A can receive the reference. The [model viewer](model/index.tsx) pairs it
+with the loaded glTF or GLB default scene. Replacing A clears the previous measurement.
+The reference supplies no file, identity check or budget.
+
+## Mounted examples
+
+In Web Storybook, open [Local assets](../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
+and choose **Compare a lantern pose with its inventory icon**. Scrub **Swing** in A to check the
+handle against the transparent PNG in B. The reverse interaction keeps the inspected pixel while
+replacing a linked glTF with an embedded file of the same name. Other examples compare the glTF
+lighthouse with the OBJ sailboat or replace an unreadable second model.
+[Reusable lantern model](../../stories/subjects/games/game-showcase.stories.tsx) starts from
+the published version. **Check recorded triangles against a local scene** opens version 1.2
+with 30,048 recorded triangles and selects the independent tide GLB with 60,096 scene
+triangles. The recovery interaction checks replacement in both panes, the sample and the
+return to the version.

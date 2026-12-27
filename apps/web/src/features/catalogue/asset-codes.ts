@@ -1,5 +1,7 @@
 import { m } from '../../paraglide/messages.js';
 
+export const browseAssetKinds = ['model', 'sprite', 'animation', 'material', 'vfx', 'ui', 'audio'] as const;
+
 const labels = new Map([
   ['animation', m.rw_catalogue_code_animation],
   ['application', m.rw_catalogue_code_application],
@@ -47,7 +49,23 @@ export function assetCodeLabel(code: string, locale: string): string {
   return labels.get(code)?.({}, { locale: locale as never }) ?? code;
 }
 
-export function assetKindLabel(property: string, value: string, locale: string) {
+const formats = new Map([
+  ['model/gltf-binary', 'GLB (glTF)'],
+  ['model/gltf+json', 'glTF'],
+  ['image/png', 'PNG'],
+]);
+
+export function assetFormatName(value: string) {
+  return formats.get(value);
+}
+
+export function assetFormatLabel(value: string): string {
+  const name = assetFormatName(value);
+  return name ? name + ' · ' + value : value;
+}
+
+export function assetValueLabel(property: string, value: string, locale: string) {
+  if (property === 'schema:encodingFormat' && formats.has(value)) return assetFormatLabel(value);
   if (['rezics:assetKind', 'rezics:elementKind', 'rezics:packageKind'].includes(property)) {
     return assetCodeLabel(value, locale);
   }

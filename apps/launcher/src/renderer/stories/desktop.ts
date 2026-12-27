@@ -1,6 +1,9 @@
+import type { MinecraftAccounts, VisualNovelCatalogEntry } from '@rezics/launcher-contract';
+import { steamShortcuts } from './steam';
+import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
-import type { OverlayPreferences, Session } from '@rezics/launcher-contract';
+import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
 import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
 import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
 
@@ -19,8 +22,29 @@ function signal<T>() {
   };
 }
 
+export function minecraftPlayers(
+  withDefault: boolean,
+): Pick<DesktopApi, 'minecraftAccounts' | 'selectMinecraftAccount'> {
+  const offline = 'offline:0132456789ab4abca123456789012345';
+  const validUntil = Date.now() + 3600000;
+  const accounts: MinecraftAccounts = {
+    activeId: withDefault ? offline : null,
+    persistent: true,
+    profiles: [
+      { kind: 'microsoft', id: 'owner', name: 'River', state: 'ready', validUntil },
+      { kind: 'offline', id: offline, ownerId: 'owner', name: 'Ridge', state: 'ready', validUntil },
+    ],
+  };
+  return {
+    minecraftAccounts: async () => structuredClone(accounts),
+    selectMinecraftAccount: async (id) => {
+      accounts.activeId = id;
+    },
+  };
+}
+
 function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
-  let library = libraryFor(profile);
+  let library = structuredClone(libraryFor(profile));
   const installed = signal<readonly string[] | undefined>();
   const imports =
     profile === 'empty' || profile === 'welcome'
@@ -30,6 +54,8 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
         )
       : undefined;
   const sessions = signal<Session | null>();
+  const sourceChanged = signal<void>();
+  let source: MinecraftDownloadSource = 'official';
   const overlays = signal<OverlayStatus>();
   const preferences = signal<OverlayPreferences>();
   let overlay: OverlayPreferences = { enabled: true, shortcut: 'ctrl-shift-space' };
@@ -69,14 +95,49 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     return overlay;
   }
 
+  const catalog = new Map<string, VisualNovelCatalogEntry>();
   const api: Partial<DesktopApi> = {
+    readVisualNovelCatalog: async (id) => catalog.get(id) ?? { revision: 'initial', details: null },
+    saveVisualNovelCatalog: async (id, details, revision) => {
+      if ((catalog.get(id)?.revision ?? 'initial') !== revision)
+        throw new Error('Open the catalog again to review the latest details.');
+      const next = { revision: crypto.randomUUID(), details };
+      catalog.set(id, next);
+      return next;
+    },
+    searchVisualNovelCatalog: async (query) =>
+      [
+        {
+          title: 'Night Train',
+          originalTitle: '夜行列車',
+          developer: 'North Pier',
+          released: '2016',
+          vndbId: 'v17',
+          developerIds: 'p1',
+        },
+        {
+          title: 'Night Train',
+          originalTitle: '',
+          developer: 'Orchard',
+          released: '2021',
+          vndbId: 'v42',
+          developerIds: 'p2',
+        },
+      ].filter((row) => row.vndbId === query || row.title.toLowerCase().includes(query.toLowerCase())),
+    cancelVisualNovelCatalogSearch: async () => {},
     ...journalsFor(() => library, false),
     ...presetFixture(),
+    ...steamShortcuts(instance, profile === 'steam-changed'),
     ...imports?.api,
     onInstalledChanged: installed.subscribe,
     listCreativeTools: async () => [],
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
+    searchInstallGames: async (term) =>
+      [
+        { id: '018943aa-abcd-4abc-9abc-0123456789ab', title: 'Harbor Pilot' },
+        { id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Harbor Pilot II' },
+      ].filter(({ title, id }) => title.toLowerCase().includes(term.toLowerCase()) || term.endsWith(id)),
     searchInstallPlatforms: async (term) =>
       [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }].filter(({ title }) =>
         title.toLowerCase().includes(term.toLowerCase()),
@@ -124,11 +185,25 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
           : { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
+    ...modProfiles(
+      instance,
+      () => installed.publish(undefined),
+      profile === 'mod-profiles' ? 'ready' : profile === 'mod-recovery' ? 'recovery' : 'empty',
+    ),
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
+    readMinecraftDownloadSource: async () => source,
+    setMinecraftDownloadSource: async (value) => {
+      source = value;
+      sourceChanged.publish();
+      return value;
+    },
+    onMinecraftDownloadSourceChanged: sourceChanged.subscribe,
     readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
-    minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
+    ...(profile === 'returning'
+      ? minecraftPlayers(true)
+      : { minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }) }),
     readMinecraftSignIn: async () => ({ state: 'idle' }),
     listMinecraftWorlds: async () => [],
     readSnapshotHistory: async () => ({ snapshots: [], issues: [] }),
@@ -138,6 +213,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readLaunchReport: async () => null,
     workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
     listExtensionActivity: async () => [],
+    copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
     listOverlayExtensions: async () => [],
@@ -158,7 +234,10 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       sessions.publish(session);
       return true;
     },
-    async launch(id, mode) {
+    async launch(id, mode, revision) {
+      const game = instance(id);
+      if (game.kind === 'local' && !game.openSource && revision !== (game.modProfile?.revision ?? null))
+        throw new Error('The game, selection or profile changed. Review the setup again in Mod profiles.');
       session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);
       return session;

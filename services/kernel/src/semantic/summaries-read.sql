@@ -4,6 +4,7 @@ WITH input AS NOT MATERIALIZED (
 )
 SELECT s.subject_id::text AS id, s.type,
        COALESCE(labels.body, '{}'::jsonb) AS labels, original.language AS original,
+       COALESCE(descriptions.body, '{}'::jsonb) AS descriptions, descriptions.sources AS description_sources,
        COALESCE(choices.body, '[]'::jsonb) AS choices
 FROM jsonb_to_recordset(:subjects::jsonb) AS requested(
   route integer, partition_no integer, id uuid, image uuid, gallery uuid, original uuid, publication_date uuid, representatives jsonb
@@ -87,6 +88,43 @@ LEFT JOIN LATERAL (
     AND (NOT :bounded_labels::boolean OR label.language = ANY(:label_languages::text[])
          OR label.language = original.language OR label.language = fallback.language)
 ) AS labels ON true
+LEFT JOIN LATERAL (
+  SELECT language FROM semantic.term_head
+  WHERE :display_fallback::boolean AND active AND kind = 'description'
+    AND route = requested.route AND subject_id = requested.id
+    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+  ORDER BY language LIMIT 1
+) AS description_fallback ON true
+LEFT JOIN LATERAL (
+  -- Keep a description's original revision support when a correction replaces its text.
+  SELECT jsonb_object_agg(head.language, term.body) AS body,
+         jsonb_object_agg(head.language, jsonb_build_object(
+           'source', support.source->>'source', 'external_id', support.source->>'external_id',
+           'field_group', support.source->>'field_group'
+         )) FILTER (WHERE support.source->>'source' IS NOT NULL) AS sources
+  FROM (
+    SELECT slot_id, first_seq, language, support_transaction_id FROM semantic.term_head
+    WHERE active AND kind = 'description'
+      AND route = requested.route AND subject_id = requested.id
+      AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      AND (NOT :bounded_labels::boolean OR language = ANY(:label_languages::text[])
+           OR language = original.language OR language = description_fallback.language)
+    OFFSET 0
+  ) AS head
+  CROSS JOIN LATERAL (
+    SELECT body FROM semantic.fact
+    WHERE route = requested.route AND subject_id = requested.id AND slot_id = head.slot_id
+      AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      AND log_seq >= head.first_seq AND kind = 'description' AND language = head.language AND operation = 'assert'
+    ORDER BY log_seq DESC LIMIT 1
+  ) AS term
+  CROSS JOIN LATERAL (
+    SELECT source FROM semantic.revision
+    WHERE route = requested.route AND subject_id = requested.id AND recorded_transaction_id = head.support_transaction_id
+      AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+    LIMIT 1
+  ) AS support
+) AS descriptions ON true
 LEFT JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_object('property', slots.property, 'statement', live.body, 'id', live.id)
                    ORDER BY slots.property, live.ordinal, live.id) AS body

@@ -70,14 +70,19 @@ if (browserClient) {
   });
 }
 
-const root = createRoot(document.getElementById('root')!);
-if (browserClient && location.hash === '#account') {
-  document.title = vaultTabTitles.account;
-  root.render(
-    <BrowserAccount
-      next={() => {
-        location.hash = 'sync';
-      }}
-    />,
-  );
-} else root.render(<App />);
+if (browserClient && location.hash.startsWith('#credential-')) {
+  document.title = 'Website passkey · REZICS Vault';
+  void import('./provider-entry').then(({ startProvider }) => startProvider());
+} else {
+  const root = createRoot(document.getElementById('root')!);
+  if (browserClient && location.hash === '#account') {
+    document.title = vaultTabTitles.account;
+    root.render(
+      <BrowserAccount
+        next={() => {
+          location.hash = 'sync';
+        }}
+      />,
+    );
+  } else root.render(<App />);
+}

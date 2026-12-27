@@ -1,9 +1,42 @@
+import { pickText } from '@rezics/composition';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { progressView } from './progress-label';
 import type { LibraryProgressMode } from '@rezics/definitions';
 import type { Release } from '../subject/definitions.ts';
-import { libraryChoices, libraryUnitLabel, libraryUnitPresentation, type LibraryUnitPresentation } from './profiles.ts';
+import {
+  libraryProfile,
+  libraryChoices,
+  libraryUnitLabel,
+  libraryUnitPresentation,
+  type LibraryUnitPresentation,
+} from './profiles.ts';
 
 export type ProgressPair = { mode: LibraryProgressMode; unit: string };
+
+// Several kinds of work can share the same progress rules. Offer each profile only once.
+export function progressProfileChoices(release: Release, locale: string) {
+  const groups = new Map<string, Set<string>>();
+  for (const [type, definition] of Object.entries(release.types)) {
+    const id = definition.library?.profileId;
+    if (!id || !libraryProfile(release, type)?.progress) continue;
+    const label = definition.labels && pickText(definition.labels, locale).text;
+    if (!label) continue;
+    const names = groups.get(id) ?? new Set<string>();
+    names.add(label);
+    groups.set(id, names);
+  }
+  const list = new Intl.ListFormat(locale);
+  const choices = Array.from(groups, ([value, names]) => ({ value, label: list.format([...names].sort()) }));
+  const peers = identityPeers(
+    choices,
+    (option) => option.value,
+    (option) => [option.label],
+  );
+  return choices.map(({ value, label }) => ({
+    value,
+    label: peers.has(value) ? label + ' · ' + shortenIdentifier(value, peers.get(value)) : label,
+  }));
+}
 
 export function progressChoicesForType(release: Release, type: string, locale: string) {
   const choices = libraryChoices(release, type)?.progress.filter((choice) => choice.units.length > 0);
@@ -72,7 +105,7 @@ export type ProgressInputRules =
     })
   | undefined;
 
-/** Resolve only the presentation of this stored pair; legacy labels never enable a write. */
+/** Resolve the presentation and input rules for this exact pair. */
 export function progressSessionProfile(
   release: Release,
   type: string,

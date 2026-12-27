@@ -54,15 +54,11 @@ key, identities by account key and images by media key. Documents are retained b
 for summaries. Only the selected inspector mounts, and only an explicit comparison opens an exact destination.
 No continuation accumulates earlier pages, rehydrates native enrichment or refills a sparse native page.
 Installed declaration and factory delivery enable this path; O(N + K) at 1/20/100 rows remains a consumer source
-bound until controller acceptance executes the original mounted variants. Source review and constructed envelopes
-do not establish native execution or growth.
+bound. Verify growth separately through the mounted variants with native data.
 
-The native 20-row default, 100-row maximum, opaque cursor and unchanged retry/media/exact-reader assertions remain.
-Native growth256/1024/4096, the original mounted variant/retirement acceptance, eight-locale phone/desktop browser
-and Storybook inspection, and frozen integration acceptance are controller work. The earlier Work history region,
-other post History page, UnitRevisionHistory and [core-page audit](../../../../docs/research/page-needs-api-render-audit.md)
-are reading references only; their restore/moderation actions supply no authority to this reader and no legacy code
-is ported.
+The native reader starts with 20 rows and accepts at most 100. Keep the opaque cursor, retry and
+media checks. Verify retirement at 256, 1,024 and 4,096 history entries, including a replacement
+during a pending request. Restore and moderation actions require their own authority.
 
 ## Prepared reader and disclosure
 

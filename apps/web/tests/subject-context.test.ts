@@ -364,6 +364,7 @@ describe('Close current Context and Realm Subject navigation cache and continuat
 
   test('Context replacement and late Global fallback cannot mix an old view with a new overview', async () => {
     for (const current of [
+      { ...selected, population: { ...selected.population, address: 'another-name' } },
       { ...selected, id: '00000000-0000-8000-8000-000000000099' },
       { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } },
     ]) {
@@ -398,8 +399,8 @@ describe('Close current Context and Realm Subject navigation cache and continuat
       createElement(SubjectPage, { page: result.page, locale: 'en', messages }),
       `${address.href}?realm=${realm}`,
     );
-    expect(html).toContain('Reading Global');
-    expect(html).toContain('Retry this selection');
+    expect(html).toContain(m.subject_context_global({}, { locale: 'en' }));
+    expect(html).toContain(m.subject_context_retry({}, { locale: 'en' }));
     expect(html).not.toContain(realmRecording.realm.title);
     expect(html).not.toContain(`/realms/${realm}`);
     expect(html).toContain(`realm=${realm}`);

@@ -1,5 +1,10 @@
 import { pickText } from '@rezics/composition';
-import type { Fact } from '../results';
+import { fallbackListFactProperties, fallbackListPresentation, parseListPresentation } from '@rezics/ui/cover';
+import { m } from '../../paraglide/messages.js';
+import { coverSubject } from '../../media/summary';
+import { listKeyFacts } from '../../media/type-presentation';
+import { bookLengthLabels, bookLengths } from '../../subject/book-length';
+import type { Fact, ResultHit, ResultPresentation } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 
 /** Metadata already admitted by Search's definition read; this adapter performs no reads. */
@@ -26,4 +31,55 @@ export function resultDateFact(
     if (date) return { property, date };
   }
   return undefined;
+}
+
+/** Rows and page analysis use the same admitted values, presentation and display bounds. */
+export function resultPreview(
+  hit: ResultHit,
+  title: string,
+  {
+    locale,
+    yearProperties,
+    factDefinitions,
+    listPresentationFor,
+  }: Pick<ResultPresentation, 'locale' | 'yearProperties' | 'factDefinitions' | 'listPresentationFor'>,
+) {
+  const subject = coverSubject(hit.id, title, hit.summary, hit.type);
+  const releasedPresentation =
+    parseListPresentation(hit.listPresentation) ?? parseListPresentation(listPresentationFor?.(subject.types));
+  const listPresentation = releasedPresentation ?? fallbackListPresentation(subject.types);
+  const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+  const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
+  const lengths = bookLengthLabels(hit.type, locale, (property) => {
+    if (hit.summary && (hit.summary.id !== hit.id || hit.summary.type !== hit.type)) return;
+    const values = hit.facts?.[property];
+    const value = values?.length === 1 ? values[0] : undefined;
+    return value?.kind === 'quantity' ? value : undefined;
+  });
+  // Keep each native item target attached while reusing the shared formatter and its four-value cap.
+  const facts = (factProperties ?? Object.keys(hit.facts ?? {}))
+    .slice(0, 4)
+    .filter((property) => !literary || !bookLengths.some((count) => count === property))
+    .flatMap((property) =>
+      (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
+        listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({
+          ...formatted,
+          sameWorkTitle:
+            property === 'schema:exampleOfWork' &&
+            hit.facts?.[property]?.length === 1 &&
+            value.kind === 'item' &&
+            value.id !== hit.id &&
+            formatted.text === title,
+          propertyLabel:
+            property === 'rezics:licenseName' &&
+            (hit.type === 'rezics:CreativeAsset' || hit.type === 'rezics:AssetVersion')
+              ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
+              : resultFactLabel(property, factDefinitions, locale),
+          ...(value.kind === 'item' ? { id: value.id } : {}),
+          ...(value.kind === 'code' ? { code: value.value } : {}),
+        })),
+      ),
+    )
+    .slice(0, 4);
+  return { subject, listPresentation, facts, lengths };
 }

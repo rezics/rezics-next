@@ -9,31 +9,94 @@ Release subjects and association statements use the ordinary Semantic editor and
 
 ## Reading and return
 
-The current release and its application open in the same tab. Both links carry the admitted localized
-Subject origin and its Realm when selected. A release opened from history returns to the originating
-Releases node and native cursor. Inspecting an earlier release keeps its own cited terms visible.
+The application overview shows the license and the designated release after About. On the overview and
+in Releases, a single `rezics:currentSoftwareRelease` selection permits one point read. Check identity,
+Context and the release's unique `rezics:releaseOfSoftware` association before marking it current.
+Application page metadata includes the released definitions for `schema:softwareVersion` and
+`schema:datePublished` to validate the selected release's values. The release owns both facts.
+A newer date, position in the list or version suffix establishes neither a designation nor a stable channel.
 
-| Subject                      | Released properties                                                                                                                                                                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema:SoftwareApplication` | `rezics:currentSoftwareRelease` (single native statement slot targeting a Software Release), `rezics:softwareLicense` (cited license declaration)                                                                                        |
-| `rezics:SoftwareRelease`     | `rezics:releaseOfSoftware` (singleton item targeting a Software Application, inverse label `rezics:softwareReleases`, date order), `schema:softwareVersion` (published version string), `schema:datePublished`, `rezics:softwareLicense` |
+The routed Releases view reads the planned inverse window of 12 memberships. The Global page can
+carry [the release's published version and date](../../../../../../services/kernel/src/semantic/docs/releases.md#software-release-history)
+in the same response. Display each independently inside the original link, preserving the recorded
+precision and the version spelling. Require the same Definitions digest and an explicit Global Subject.
+The default route can omit the top-level Context selection. A Realm request or a local Context cannot
+reuse these details. The designated release's separate read takes precedence, including omissions.
+Keep citations on the exact release. The standalone links reader requests 20 and keeps plain memberships.
 
-On the Software Application Overview, place the explicit current release and application license after About
-and link to the existing Subject view destination for Releases. Desktop uses the overview's normal reading
-column and compact license disclosures. Mobile uses the same sections with stacked release links and no
-horizontal scrolling. The Releases view lists one inverse window of exact release addresses in native
-order. Mark incomplete pages even when no row has a readable title. Keep continuation available.
-Opening a release carries the originating Releases node, Realm and opaque cursor for a fresh return.
-Keep sparse, preparing and failed pages recoverable. On an exact Software Release Overview, show
-the associated application, published version, date and this release's cited license. No package, download,
-installation or update claim follows from these catalogue facts.
+Keep native order, the exact membership and the authorized description. Use a
+short identifier for rows whose visible content still matches. Keep the continuation even when every
+row is unreadable. A denied point read suppresses the corresponding stale destination. A transient
+failure leaves independently disclosed history available without a current marker.
 
-For the history view call the native inverse `GET /v1/subjects/{app}/links` with
-`property=rezics:releaseOfSoftware&type=rezics:SoftwareRelease&limit=20` and the same Context and locale.
-The endpoint returns the exact membership statement and an authorized Subject summary. Use its opaque
-cursor without client sorting or hydrating the rows. A current release outside the history window costs
-one exact point read. Its link is displayed only after its selected association identifies the same
-application in the same disclosure context. The application's current statement supplies its own evidence.
-The designation uses a single native statement slot so replacing it is one compare-and-set adoption.
-History membership uses the native per-target relation slots. An ambiguous application selection on an
-exact release prevents the current-release display and the release-overview application link.
+The release heading groups the exact version, date, application and cited license. Follow disclosed
+`rezics:releaseNotes` to the document, `rezics:distributedOn` to a platform and `rezics:hasFile` to
+the individual media record for technical details. A platform listing supplies no runtime requirements.
+Use the Subject Sources section for the release's references and the ordinary Details and Credits views
+for further inspection.
+
+## Comparing files
+
+Keep one row per disclosed file identity on the exact release. Distinct market listings can share
+a platform. Market, listing language and item ID describe the listing alone. A purchase link keeps
+its existing owner. The ordinary file link opens the catalogue record with the release as its origin.
+
+Compare files replaces the preview with one bounded native `out:rezics:hasFile` window. Each explicit
+list action uses the connections reader's two page reads, active and pinned definitions and one
+relation page of up to 12 rows and 1 MiB. Keep the original description and its language, including
+`und`. Descriptions are publisher or catalogue text. They cannot establish compatibility, a release
+channel or a relationship to another build.
+
+An ordinary Global page can omit its top-level Context selection. In that case require the Global
+Context ID on the release Subject, the relation read and the selected file Subject independently.
+Never infer a selection for a requested Realm. Keep the existing reader and released Definitions
+checks even if the preview already lists the file.
+
+Technical facts reads one selected file overview per explicit opening. Keep the same reader,
+Context, Realm, Board and Definitions. A withdrawn or redirected target loses its link and data
+without closing other rows. Changing the reading retires comparisons. Each association and
+measurement keeps its own reference groups. A file can report a format, byte count or SHA-256
+without a URL. Keep URL qualifiers with their location and flag inconsistent claims. The file
+page owns complete statement inspection, media rights and local comparison. This view never
+requests artifact bodies or examines the device.
+
+## Files across two releases
+
+In the application's Releases view, choose two distinct releases from the current history page.
+Keep the order of selection. Only **Compare files** requests their overviews. Each side must confirm
+the original release, its unique application and the exact membership statement in the same reading.
+A failed side can retry without replacing the other. Board views do not offer this comparison.
+
+Each admitted release with file links starts its own bounded file window as above. Choose one file
+on each side. The two selected descriptions stay together on narrow screens. Inspect version sources,
+release links and technical evidence separately. A shared filename or similar description does not
+establish a match. Changing a file or release on one side leaves the other in place.
+
+Opening the selected file remembers only reading coordinates for this history entry. Browser Back
+and the file's return link reacquire both release overviews and the selected file windows. Restore
+a selection only when the same release membership, file ID and file association still appear.
+A changed page can require restarting that side. A copied link carries no pair. Technical details
+remain closed until requested again. See [Compare Release Files and Release Pair Return](../../../stories/subjects/software/software-showcase.stories.tsx).
+
+## Correcting a file description
+
+Signed-in readers in the Global context without a Realm or Board can open the exact file’s Terms
+editor in a new tab from a comparison row. The file’s description applies to every release that
+lists it. Keep the original file link and leave the comparison open. The `fileDescription` query
+hint selects this presentation only. Use `same-name` to show the file identifier when names collide
+and `file` otherwise. The Terms reader still owns permission, revision and conflict checks.
+
+Pass an existing language fragment for the disclosed description, including `und`. Select that
+language only if the editor still reads a description in it. Otherwise ask the contributor to
+choose a language. In the file editor and review, show the language name alongside its tag.
+**Language unspecified (und)** identifies the existing wording when its language is unknown.
+Correct that entry to change the wording. A translation in another language has its own entry.
+
+After saving, return to the release tab and explicitly refresh the current
+comparison page. Recognize the file by ID only. Retain the failed cursor for retry when available
+and offer a fresh start if the reading has expired.
+
+Ordinary same-tab links preserve the localized origin and Realm. Notes and files return to the release
+heading. The history return retains the Releases node and opaque cursor. Restore keyboard focus by
+release and membership IDs. If the row has disappeared, identify the change at the list and keep
+the remaining rows usable.

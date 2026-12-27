@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { WorkbenchCaseDetail } from '../../../moderation/workbench-case';
@@ -9,6 +10,7 @@ import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { prepareReportReads } from '../../moderation/reports/fixtures';
+import { ruleRef, rulesPath, rulesRevision } from '../../moderation/reports/rule';
 import { PageStory, PatternStory } from '../../page';
 import { queueViewports } from './fixtures';
 
@@ -111,8 +113,8 @@ export const ReportedAndCurrent: Story = {
     await expect(back).toHaveAttribute('href', localizeHref(queueHref));
     const review = within(await canvas.findByRole('form', { name: m.moderation_queue_review() }));
     await expect(review.getByText(m.moderation_queue_dismiss_hint())).toBeVisible();
-    await expect(review.getByText(report.target.id, { exact: true })).toBeVisible();
-    await expect(review.getByText(`${m.moderation_queue_details_report_id()}: ${report.id}`)).toBeVisible();
+    await expect(review.getByText(shortenIdentifier(report.target.id), { exact: true })).toBeVisible();
+    await expect(review.queryByText(shortenIdentifier(report.id))).toBeNull();
     await expect(review.queryByRole('button', { name: m.moderation_take_down() })).toBeNull();
     await expect(review.queryByRole('textbox')).toBeNull();
     await expect(review.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
@@ -185,9 +187,10 @@ export const ResolvedCase: Story = {
 };
 
 const prepareCase = prepareReportReads((url) => {
+  if (url.pathname === rulesPath) return rulesRevision;
   if (url.pathname !== `/v1/reports/${report.id}` || url.searchParams.has('view')) return;
   return {
-    report,
+    report: { ...report, reason: 'realm_rule', ruleRef },
     inspection: {
       reportedRevision: { state: 'available', value: revision.post, destination: null },
       currentTarget: {
@@ -204,6 +207,18 @@ const prepareCase = prepareReportReads((url) => {
     },
   };
 });
+
+export const CitedRule: Story = {
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={workbenchCaseHref(report.id, caseSearch)}
+      prepareFixture={prepareCase}
+    />
+  ),
+};
 
 export const CurrentRevisionReview: Story = {
   tags: ['interaction'],
@@ -223,6 +238,10 @@ export const CurrentRevisionReview: Story = {
     const url = new URL(back.getAttribute('href')!, window.location.origin);
     await expect(url.searchParams.get('cursor')).toBe('page-two');
     await expect(url.searchParams.get('place')).toBe(placeId);
+    await expect(view.getByRole('link', { name: m.moderation_rule_open() })).toHaveAttribute(
+      'href',
+      exactRevisionHref(ruleRef, getLocale()),
+    );
     const original = view.getByRole('link', { name: m.revision_history_open_exact() });
     await expect(original).toHaveAttribute(
       'href',
@@ -232,12 +251,12 @@ export const CurrentRevisionReview: Story = {
     const form = within(await view.findByRole('form', { name: m.moderation_queue_review() }));
     await expect(form.getByRole('button', { name: m.modversion_choose() })).toBeDisabled();
     await userEvent.click(form.getByRole('radio', { name: m.modversion_whole() }));
-    await expect(form.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000206')).toBeVisible();
-    await expect(form.queryByText(report.revisionId!)).toBeNull();
+    await expect(form.getByText(shortenIdentifier('0192f3a0-6c1e-7b2a-9d4e-000000000206'))).toBeVisible();
+    await expect(form.queryByText(shortenIdentifier(report.revisionId!))).toBeNull();
     await expect(form.getByRole('textbox')).toBeRequired();
     await expect(form.getByRole('button', { name: m.modversion_whole() })).toBeEnabled();
     await userEvent.click(form.getByRole('radio', { name: m.modversion_public() }));
-    await expect(form.getByText(report.revisionId!)).toBeVisible();
-    await expect(form.queryByText('0192f3a0-6c1e-7b2a-9d4e-000000000206')).toBeNull();
+    await expect(form.getByText(shortenIdentifier(report.revisionId!))).toBeVisible();
+    await expect(form.queryByText(shortenIdentifier('0192f3a0-6c1e-7b2a-9d4e-000000000206'))).toBeNull();
   },
 };

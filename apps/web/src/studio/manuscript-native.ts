@@ -12,6 +12,7 @@ import {
   hostedKey,
   hostedOwnerViewer,
   sameHostedViewer,
+  validOpeningSelection,
   type HostedOwnerViewer,
 } from './hosted-contract';
 import { hostedFailure } from './hosted-native';
@@ -226,6 +227,7 @@ export function createManuscriptNative(
           value.catalogueId !== catalogueId ||
           value.documentId !== documentId ||
           (documentId !== catalogueId && value.visibility !== 'draft') ||
+          !validOpeningSelection(value, value.headRevisionId) ||
           !sameHome(value) ||
           hostedRoute(value.headRevisionId) !== hostedRoute(catalogueId) ||
           value.revisionId !== (revisionId ?? value.headRevisionId) ||
@@ -266,7 +268,14 @@ export function createManuscriptNative(
         client
           .manuscripts({ catalogueId: data.catalogueId })
           .documents({ documentId: data.documentId })
-          .put(documentBody(data.body), conditionalOptions(signal, data.idempotencyKey, data.expectedRevisionId)),
+          .put(
+            {
+              ...documentBody(data.body),
+              ...(data.titleFromRevisionId ? { titleFromRevisionId: data.titleFromRevisionId } : {}),
+              ...(data.replaceErasedTitle ? { replaceErasedTitle: true as const } : {}),
+            },
+            conditionalOptions(signal, data.idempotencyKey, data.expectedRevisionId),
+          ),
       );
     },
     async eraseDocument(data, signal) {

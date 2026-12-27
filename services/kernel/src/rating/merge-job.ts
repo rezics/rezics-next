@@ -10,7 +10,7 @@ import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityEpochStore } from './dependencies.ts';
-import type { IdentityEpochState } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityEpochState } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { SEMANTIC_EVENTS, SUBJECT_MERGED } from '../semantic/events.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
@@ -334,9 +334,10 @@ async function processVoterPartition(
   const outcome = await (capabilities?.command ?? runCommand)(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: job.id },
       partition,
       receipt: {
-        actorAccountId: job.id,
         kind: 'rating.subject-merge.page',
         key,
         digest,

@@ -34,12 +34,15 @@ import type {
   CopyWorkListPresentationResult,
   CopyWorkListPresentationVisit,
   CopyWorkSearchEvidencePort,
+  SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 import {
+  bookCountFact,
   createListWorkPlanner,
   prepareListWorkContext,
   listWorkTargets,
   finishListWorkContext,
+  subjectIntroduction,
   type WorkTarget,
 } from './list-presentation-work-context.ts';
 import { activeRelease, verifiedBaseRelease } from './definition-release-read.ts';
@@ -60,6 +63,7 @@ import {
   type MappingGuard,
 } from './list-presentation-identity.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
+import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './search-source.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
@@ -72,6 +76,7 @@ import openingFloorsSQL from './list-presentation-opening-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
 import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
+import pristineBooksSQL from './list-pristine-books.sql';
 import provenanceSQL from './list-presentation-provenance.sql';
 
 type Dependencies = CopyWorkListPresentationDependencies;
@@ -400,13 +405,8 @@ async function observeSubjects(
           if (header.redirect || !needsFacts(header.id)) return [];
           const type = release.types[header.type];
           if (!type) unready();
-          const plan = workPlan?.(header.type);
-          return [
-            ...new Set([
-              ...(type.listPresentation?.keyFacts ?? []),
-              ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
-            ]),
-          ].map((property) => ({
+          const properties = workPlan?.(header.type).properties ?? type.listPresentation?.keyFacts ?? [];
+          return properties.map((property) => ({
             route: routeOf(header.id)!,
             id: header.id,
             property,
@@ -445,6 +445,7 @@ async function observeSubjects(
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
         if (relations.length) {
+          const locatorLimit = workPlan?.bookTopics ? 1 : workPlan ? 4 : 3;
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
           // The published proof reads current locators. Scalar heads are only useful on reconstruction.
@@ -457,7 +458,7 @@ async function observeSubjects(
             [relationHomes, 'semantic_links', [...holders.values()], [...holders.keys()]],
             scalarSlots.length ? scalarSlots : undefined,
             relations,
-            workPlan ? 4 : 3,
+            locatorLimit,
           );
           const byHome = new Map<number, ListRelationCheckpoint>();
           const seen = new Set<string>();
@@ -481,29 +482,37 @@ async function observeSubjects(
           if (covered.length && packet.locators) {
             locators = packet.locators;
           } else if (covered.length) {
-            locators = (await client.query<ListRelationLocator>(relationsSQL.sql, [json(covered), workPlan ? 4 : 3]))
-              .rows;
+            locators = (await client.query<ListRelationLocator>(relationsSQL.sql, [json(covered), locatorLimit])).rows;
           }
           // An empty range needs the same proof as a populated one. Observe each authorized
           // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
           const relationSubjects = new Set(relations.map(({ id }) => id));
           const behind = new Map<number, ProjectionSuffix>();
+          const unbased: string[] = [];
           for (const { header } of visible.values()) {
             if (!relationSubjects.has(header.id)) continue;
             const home = partitionOf(routeOf(header.id)!);
             const epoch = partitions.get(home)!.epoch;
             const checkpoint = byHome.get(home);
-            if (
-              !checkpoint ||
-              checkpoint.epoch !== epoch ||
-              header.source_epoch !== epoch ||
-              header.source_position === null
-            )
-              unready();
+            if (!checkpoint || checkpoint.epoch !== epoch) unready();
+            if (header.source_epoch === null && header.source_position === null) {
+              if (header.type !== 'schema:Book' || header.revision !== 1 || !absent.has(header.id)) unready();
+              unbased.push(header.id);
+              continue;
+            }
+            if (header.source_epoch !== epoch || header.source_position === null) unready();
             const after = BigInt(checkpoint.position);
             const through = BigInt(header.source_position);
             if (through > (behind.get(home)?.through ?? after))
               behind.set(home, { partition: home, epoch, after, through });
+          }
+          if (unbased.length) {
+            const verified = await nativeSourceQuery(client, pristineBooksSQL, {
+              routes: unbased.map((id) => routeOf(id)!),
+              ids: unbased,
+            });
+            const pristine = new Set(verified.map(({ id }) => id));
+            if (unbased.some((id) => !pristine.has(id))) unready();
           }
           if (behind.size) preparedHeads = undefined;
           if (behind.size && !(await readUnaffectingProjectionSuffixes(client, [...behind.values()], linksUnaffected)))
@@ -526,7 +535,7 @@ async function observeSubjects(
         const workCandidates = new Set<string>();
         if (workPlan)
           for (const [id, subjectLocators] of Map.groupBy(locators, (row) => row.id)) {
-            const plan = workPlan(visible.get(id)!.header.type);
+            const plan = workPlan(visible.get(id)!.header.type).work;
             if (!plan) continue;
             for (const group of ['creators', 'relations'] as const)
               for (const row of subjectLocators.filter((row) => plan[group].includes(row.property)).slice(0, 4))
@@ -537,9 +546,12 @@ async function observeSubjects(
           const relation = isRelationProperty(release, request.property);
           const allLocators = locatorsByProperty.get(`${request.id}/${request.property}`) ?? [];
           const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
-          const chosenLocators = allLocators.filter(
-            (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
-          );
+          // Topic previews stop on the first raw locator, including a hidden or stale one.
+          const chosenLocators = workPlan?.bookTopics
+            ? allLocators.slice(0, 1)
+            : allLocators.filter(
+                (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
+              );
           const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
           return { request, observation, relation, allLocators, chosenLocators, slots };
         });
@@ -777,7 +789,7 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
 async function readListOpening(
   deps: Dependencies,
   valid: string[],
-  workContextRequested: boolean,
+  options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
   summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
 ) {
@@ -796,7 +808,12 @@ async function readListOpening(
       ? await observeListOpening(deps, valid)
       : { active: await observeListRelease(deps), floors: undefined };
   if (!active) unready();
-  const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
+  if (options.bookTopics && (options.bookTopics.digest !== active.digest || options.bookTopics.head !== active.head))
+    unready();
+  const workPlan =
+    options.recommendation || options.workContext || options.bookCounts || options.bookTopics
+      ? createListWorkPlanner(active.release, active.digest, evidence, options)
+      : undefined;
   let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
   let guard: MappingGuard | undefined;
   let openingLineage: string | null = null;
@@ -1097,6 +1114,7 @@ export type BookListPublication = {
   head: number;
   languages: readonly string[];
   workContext: boolean;
+  bookCounts?: readonly string[];
   observation: Omit<
     ListCloseObservation,
     | 'admittedTerminals'
@@ -1246,7 +1264,7 @@ export async function captureBookListPublications(
   evidence: CopyWorkSearchEvidencePort,
   additionalProfiles: readonly (readonly string[])[],
 ) {
-  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
+  if (options.bookTopics || deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
   let basis: BookListPublicationBasis | undefined;
   const variants: { languages: readonly string[]; result: BookListPublicationResult }[] = [];
   const visit = await prepareListPresentation(
@@ -1287,6 +1305,7 @@ export async function captureBookListPublications(
         digest,
         head,
         workContext,
+        ...(options.bookCounts && { bookCounts: options.bookCounts }),
         observation: {
           ...rest,
           ...(securityFloors && { securityFloors: [...securityFloors] }),
@@ -1343,6 +1362,7 @@ export function openPublishedBookListPage(
   evidence: CopyWorkSearchEvidencePort,
 ) {
   if (
+    options.bookTopics ||
     deps.actor.kind !== 'anonymous' ||
     !deps.coLocatedHomes ||
     !deps.access?.prepareReadDecisions ||
@@ -1359,7 +1379,7 @@ export function openPublishedBookListPage(
   const provisional: CopyWorkListPresentationResult = new Map();
   for (const entry of publications) {
     const record = decodePublishedBookList(entry.originals, languages, workContext, entry.payload);
-    if (!record) return;
+    if (!record || !equal(record.bookCounts, options.bookCounts)) return;
     const observation = record.observation;
     const version = { digest: record.digest, head: record.head, lineage: observation.openingLineage! };
     if (pointer && !equal(pointer, version)) return;
@@ -1375,7 +1395,8 @@ export function openPublishedBookListPage(
   const release = verifiedBaseRelease(digest);
   if (!release) return;
   const active = { digest, head };
-  const workPlan = workContext ? createListWorkPlanner(release, digest, evidence) : undefined;
+  const workPlan =
+    workContext || options.bookCounts ? createListWorkPlanner(release, digest, evidence, options) : undefined;
   const ids = [...new Set(observations.flatMap((value) => value.allFinalIds))];
   const securityFloors = sameListSecurityFloors(
     ids,
@@ -1552,6 +1573,23 @@ async function prepareListPresentation(
     },
   };
   if (!input.length) return empty;
+  // A topic sample is one independent public read. Never reuse it for a stored list or a composed visit.
+  if (
+    options.bookTopics &&
+    (originals.length > BOOK_TOPIC_SAMPLE_SIZE ||
+      options.bookCounts ||
+      options.workContext ||
+      options.recommendation ||
+      preparedOpening ||
+      retain ||
+      deps.actor.kind !== 'anonymous' ||
+      !deps.coLocatedHomes ||
+      !deps.access?.prepareReadDecisions ||
+      accessRoot(deps.access) !== deps.access ||
+      currentReadSnapshot(deps.pool) ||
+      identitySourceSupportJob())
+  )
+    return empty;
   return withListPresentationRead(deps.deadline, async () => {
     const valid = input.filter((id) => routeOf(id) !== null);
     if (!valid.length) return empty;
@@ -1565,7 +1603,7 @@ async function prepareListPresentation(
       openingLineage,
       admittedTerminals,
       sources,
-    } = preparedOpening ?? (await readListOpening(deps, valid, workContextRequested, evidence));
+    } = preparedOpening ?? (await readListOpening(deps, valid, options, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
     const originalMapping = observedMapping ?? (await observeListMappings(deps, admitted));
     const mapping = originalMapping.mappings;
@@ -1588,6 +1626,7 @@ async function prepareListPresentation(
         : await readSelectionOwners(deps, accountIds, sourceTuples);
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
+    const introductions = new Map<string, SubjectIntroduction>();
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
     const workInputs = new Map<string, { allowed: FactRow[]; withheld: Set<string>; type: string }>();
     const projected = new Map(
@@ -1609,10 +1648,18 @@ async function prepareListPresentation(
             return [];
           }
           allowed.push(fact);
+          if (options.recommendation) return [];
           const value = representable(fact, active.release);
+          if (options.bookTopics && (value?.facet?.kind !== 'item' || !disclosedBookLink(fact.body, value.value)))
+            return [];
           return value ? [value] : [];
         });
-        if (workPlan) {
+        if (options.recommendation === 'introductions') {
+          if (sources.get(id) && !subject.header.redirect && liveAccount(subject.header.account)) {
+            const pin = subjectIntroduction(allowed, withheld, languages);
+            if (pin) introductions.set(id, pin);
+          }
+        } else if (workPlan && (workContextRequested || options.recommendation)) {
           if (retain) workInputs.set(id, { allowed, withheld, type: subject.header.type });
           workDrafts.set(
             id,
@@ -1628,15 +1675,30 @@ async function prepareListPresentation(
             ),
           );
         }
-        return [
-          [
-            id,
-            evidence.pendingFacts(
-              { statements },
-              active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
-            ),
-          ] as const,
-        ];
+        const bookFacts = workPlan?.(subject.header.type).bookFacts;
+        const pending = evidence.pendingFacts(
+          { statements },
+          bookFacts ?? active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
+        );
+        // The generic projection deduplicates values and omits unknowns. A count needs a single
+        // current assertion before either step, including when another candidate is withheld.
+        if (bookFacts)
+          for (const property of bookFacts) {
+            if (options.bookTopics && withheld.has(property)) pending.delete(property);
+            if (!bookCountFact(property)) continue;
+            const count = pending.get(property)?.[0];
+            if (
+              withheld.has(property) ||
+              allowed.filter(
+                (row) => row.property === property && (row.body as { rank?: string }).rank !== 'deprecated',
+              ).length !== 1 ||
+              count?.kind !== 'quantity' ||
+              count.unit !== '1' ||
+              !/^\d+$/.test(count.amount)
+            )
+              pending.delete(property);
+          }
+        return [[id, pending] as const];
       }),
     );
     // Generic facts retain their independent availability. Work-only pending identities are explicit below.
@@ -1705,23 +1767,23 @@ async function prepareListPresentation(
         )
           unready();
         const facts: Record<string, CopyWorkListFact[]> = {};
+        const bookFacts = workPlan?.(subject.header.type).bookFacts;
         for (const [property, values] of projected.get(identity.terminal)!) {
+          if (bookFacts && original !== identity.terminal && (options.bookTopics || bookCountFact(property))) continue;
+          if (bookFacts && Object.keys(facts).length === 4) break;
           const disclosed = values.flatMap((value): CopyWorkListFact[] => {
             if (value.kind !== 'item') return [value];
             const target = relatedTargets.get(value.id);
             if (!target) return [];
             if ('state' in target) return unready();
-            return [
-              {
-                kind: 'item',
-                id: target.id,
-                labels: evidence.chooseTexts(
-                  Object.entries(target.labels).map(([language, value]) => ({ language, value })),
-                  profile,
-                  undefined,
-                ),
-              },
-            ];
+            if (options.bookTopics && (target.type !== 'skos:Concept' || target.id !== value.id)) return [];
+            const labels = evidence.chooseTexts(
+              Object.entries(target.labels).map(([language, value]) => ({ language, value })),
+              profile,
+              undefined,
+            );
+            if (options.bookTopics && !Object.values(labels).some((value) => value.trim())) return [];
+            return [{ kind: 'item', id: target.id, labels }];
           });
           if (disclosed.length) facts[property] = disclosed;
         }
@@ -1791,7 +1853,8 @@ async function prepareListPresentation(
       input.every((id) => result.get(id)?.id === id)
     )
       retain(active, languages ?? [], workContextRequested, observation, render);
-    return visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
+    const visit = visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
+    return introductions.size ? { ...visit, introductions } : visit;
   });
 }
 
@@ -1805,6 +1868,8 @@ export async function openBookListPresentationOnSummary(
   const summary = currentBookSummaryListOpening(deps);
   if (
     !summary ||
+    options.bookTopics ||
+    options.recommendation ||
     !deps.coLocatedHomes ||
     deps.actor.kind !== 'anonymous' ||
     !originals.length ||
@@ -1817,7 +1882,7 @@ export async function openBookListPresentationOnSummary(
   const captured = structuredClone(options);
   try {
     const opened = await withListPresentationRead(deps.deadline, () =>
-      readListOpening(deps, ids, captured.workContext === true, evidence, summary),
+      readListOpening(deps, ids, captured, evidence, summary),
     );
     if (
       ids.some((id) => {

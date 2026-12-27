@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ArrowLeft, Link2 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -454,7 +455,7 @@ export function ValueExplanationPage({
                     <ChangeExplanation detail={detail} revision={detail.revision} locale={locale} />
                   ) : (
                     <p>
-                      {change?.kind === 'denied' ? m.value_metadata_denied({}, o) : m.value_change_unavailable({}, o)}
+                      {change?.kind === 'denied' ? m.changes_denied({}, o) : m.value_change_unavailable({}, o)}
                     </p>
                   )}
                   {detail && revisionHref && (
@@ -510,32 +511,29 @@ export function ValueExplanationPage({
           </nav>
           <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
             <dl className="mt-4 space-y-3 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
-              <div>
-                <dt>{m.creator_editions_subject({}, o)}</dt>
-                <dd>{page.id}</dd>
-              </div>
-              <div>
-                <dt>{m.context_title({}, o)}</dt>
-                <dd>{page.context}</dd>
-              </div>
+              <IdentifierDetail label={m.creator_editions_subject({}, o)} value={page.id} locale={locale} />
+              <IdentifierDetail label={m.context_title({}, o)} value={page.context} locale={locale} />
               {statement && (
                 <>
-                  <div>
-                    <dt>{m.catalogue_statement_id({}, o)}</dt>
-                    <dd>{statement.id}</dd>
-                  </div>
-                  <div>
-                    <dt>{page.propertyLabel.text || m.subject_value_unlabelled({}, o)}</dt>
-                    <dd>{statement.property.id}</dd>
-                  </div>
+                  <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
+                  <IdentifierDetail
+                    label={
+                      page.propertyLabel.text && page.propertyLabel.text !== statement.property.id
+                        ? page.propertyLabel.text
+                        : m.identifiers_inspect_property({}, o)
+                    }
+                    value={statement.property.id}
+                    locale={locale}
+                  />
                   <div>
                     <dt>{m.value_proposal_revision({}, o)}</dt>
                     <dd>{m.changes_revision({ revision: String(statement.rezics.revision) }, o)}</dd>
                   </div>
-                  <div>
-                    <dt>{m.value_proposal_release({}, o)}</dt>
-                    <dd>{statement.rezics.release}</dd>
-                  </div>
+                  <IdentifierDetail
+                    label={m.value_proposal_release({}, o)}
+                    value={statement.rezics.release}
+                    locale={locale}
+                  />
                 </>
               )}
               {competition?.kind === 'returned' && (
@@ -544,10 +542,13 @@ export function ValueExplanationPage({
                     <dt>{m.value_decision({}, o)}</dt>
                     <dd>{m.value_candidate_revision({ revision: String(competition.revision) }, o)}</dd>
                   </div>
-                  <div>
-                    <dt>{m.value_proposal_release({}, o)}</dt>
-                    <dd>{competition.release}</dd>
-                  </div>
+                  {competition.release !== statement?.rezics.release && (
+                    <IdentifierDetail
+                      label={m.value_decision({}, o) + ' · ' + m.value_proposal_release({}, o)}
+                      value={competition.release}
+                      locale={locale}
+                    />
+                  )}
                 </>
               )}
             </dl>

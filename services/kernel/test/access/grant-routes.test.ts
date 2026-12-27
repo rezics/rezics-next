@@ -295,6 +295,13 @@ test('closed bodies fail before rate spend or effects on every direct and role r
     { ...inputFor(recipient.accountId), subject: { kind: 'active_accounts', id: recipient.accountId } },
     { ...inputFor(recipient.accountId), resource: { ...PLATFORM_RESOURCE, authorization: true } },
     { ...inputFor(recipient.accountId), subjectId: recipient.accountId, subjectRole: '' },
+    {
+      resource: PLATFORM_RESOURCE,
+      subjectId: recipient.accountId,
+      subjectRole: '',
+      actions: ['context:create'],
+      valid: '(,)',
+    },
   ]) {
     const spent = spends;
     expect((await call(root.bearer, '/v1/grants', body)).response.status).toBe(400);
@@ -330,12 +337,11 @@ test('native resource, subject and interval failures return problems without eff
   }
 });
 
-test('direct and role change/revoke routes retain native identities and legacy recipient representation', async () => {
+test('direct and role change/revoke routes retain their subjects', async () => {
   const account = await person('grant_mutations');
   const direct = {
     resource: PLATFORM_RESOURCE,
-    subjectId: account.accountId,
-    subjectRole: '',
+    subject: { kind: 'account', id: account.accountId },
     actions: ['context:create'],
     valid: '(,)',
   };
@@ -345,8 +351,9 @@ test('direct and role change/revoke routes retain native identities and legacy r
     valid: '[2030-01-01,2031-01-01)',
     previous: { actions: direct.actions, valid: direct.valid },
   };
-  expect((await call(root.bearer, '/v1/grants:change', changed)).response.status).toBe(200);
-  expect((await call(root.bearer, '/v1/grants:revoke', { ...direct, valid: changed.valid })).response.status).toBe(200);
+  const updated = { ...direct, valid: changed.valid };
+  expect((await call(root.bearer, '/v1/grants:change', changed)).value).toEqual({ grant: updated });
+  expect((await call(root.bearer, '/v1/grants:revoke', updated)).value).toEqual({ grant: updated });
   const role = {
     resource: PLATFORM_RESOURCE,
     subject: { kind: 'account', id: account.accountId },

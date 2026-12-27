@@ -11,6 +11,7 @@ import {
 creationFixture();
 const { createRootRoute, createRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Route } = await import('../src/routes/consent');
+const { m } = await import('../src/paraglide/messages.js');
 
 const unknown = 'An earlier approval result is unknown';
 test('mounted history survives loss of current review, replacement, new acknowledgement and local refusal', async () => {
@@ -52,11 +53,11 @@ test('mounted history survives loss of current review, replacement, new acknowle
     if (historyVisible) expect(host.textContent).toContain(unknown);
     else expect(host.textContent).not.toContain(unknown);
   };
-  const retry = async () => {
+  const retry = async (label: string) => {
     const count = calls.length;
     await flush(() => {
-      button('Review current permissions').click();
-      button('Review current permissions')?.click();
+      button(label).click();
+      button(label)?.click();
     });
     expect(calls).toHaveLength(count + 1);
     expect(calls.at(-1)!.init?.method).not.toBe('POST');
@@ -106,19 +107,33 @@ test('mounted history survives loss of current review, replacement, new acknowle
   privateGone();
   const signIn = host.querySelector<HTMLAnchorElement>('a[href^="/login?"]')!;
   expect(new URL(signIn.href).searchParams.get('return_to')).toBe('/consent?client_id=reader&scope=openid');
-  await retry();
+  await retry(m.auth_consent_review_current());
   await answer(404, {});
   privateGone();
-  await retry();
+  const connections = host.querySelector<HTMLAnchorElement>('a[href="/security#connections"]')!;
+  expect(connections.textContent).toContain(m.auth_security_connections());
+  expect(host.textContent).toContain(m.auth_consent_lookup_limit());
+  expect(button(m.auth_consent_review_current())).toBeUndefined();
+  await flush(() => {
+    connections.focus();
+    connections.click();
+  });
+  await departureDialog();
+  await flushFrame();
+  await click('Stay');
+  await flushFrame();
+  expect(document.activeElement === connections, 'Stay restores focus to Connected apps').toBe(true);
+  privateGone();
+  await retry(m.auth_consent_check_request());
   await answer(200, { malformed: true });
   privateGone();
   expect(host.querySelector('[role=alert]')).not.toBeNull();
-  expect(document.activeElement === button('Review current permissions'), 'Retry receives focus').toBe(true);
-  await retry();
+  expect(document.activeElement === button(m.auth_consent_check_request()), 'Retry receives focus').toBe(true);
+  await retry(m.auth_consent_check_request());
   await answer(409, { error: 'authentication_denied', code: 'stale_review' });
   privateGone();
   expect(host.querySelector('[role=alert]')).not.toBeNull();
-  await retry();
+  await retry(m.auth_consent_check_request());
   const replacement = {
     ...body,
     display_name: 'Current target',
@@ -131,7 +146,7 @@ test('mounted history survives loss of current review, replacement, new acknowle
   expect(host.textContent).toContain(unknown);
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Review permissions');
   await click('Approve');
-  await click('Hide this explanation');
+  await click('Hide earlier notice');
   historyVisible = false;
   expect(button('Approve').disabled).toBe(true);
   expect(host.textContent).not.toContain(unknown);
@@ -139,7 +154,7 @@ test('mounted history survives loss of current review, replacement, new acknowle
   await answer(200, { client_id: 'reader', account_id: 'replacement', requested: ['openid'], scope: ['openid'] });
   expect(host.textContent).toContain('Access approved.');
   expect(host.textContent).not.toContain(unknown);
-  await retry();
+  await retry(m.auth_consent_review_current());
   await answer(200, replacement);
   await click('Decline');
   expect(host.textContent).toContain('An earlier approval may still have taken effect.');

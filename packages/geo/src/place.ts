@@ -7,14 +7,13 @@ type PlaceName = LocalizedText & { kind: 'primary' | 'alias' };
 type PlaceParentClaim = { claimId: string; externalId: string };
 
 export type GeoPlaceAddress = { lines: LocalizedText[]; postalCode?: string };
-export type GeoPlaceSource = {
-  source: string;
+type PlaceSourceRecord = {
   external_id: string;
   record_revision: string;
   digest: string;
-  converter_revision: string;
   field_group: 'facts';
 };
+export type GeoPlaceSource = PlaceSourceRecord & { source: 'wikidata'; converter_revision: 'wikidata-place@1' };
 export type GeoPlaceRef = { subjectId: string; versionId?: string };
 export type GeoPlaceDetails = {
   subjectId: string;
@@ -81,7 +80,7 @@ export type GeoPlaceMatches = {
   }[];
 };
 
-export type GeoPlaceBoundarySource = GeoPlaceSource & { source: 'mlit_n03'; converter_revision: 'mlit-n03@1' };
+export type GeoPlaceBoundarySource = PlaceSourceRecord & { source: 'mlit_n03'; converter_revision: 'mlit-n03@1' };
 export type GeoPlaceBoundary = {
   source: GeoPlaceBoundarySource;
   citation: string;

@@ -75,8 +75,10 @@ test('Zone native issuer and restarted receiving custody retain the source hold 
   const resumed = await readRecordPurgeReceivingHold(deps, ref, target, context);
   expect(resumed).not.toBeNull();
   const source = (
-    await runCommand(f.db.pool, { partition, clock: f.clock, deadline: context.deadline }, async (tx) =>
-      noEffect(await lockRecordPurgeReceivingHold(tx, resumed!)),
+    await runCommand(
+      f.db.pool,
+      { maintenance: true, partition, clock: f.clock, deadline: context.deadline },
+      async (tx) => noEffect(await lockRecordPurgeReceivingHold(tx, resumed!)),
     )
   ).value;
   expect(source?.reference).toEqual(ref);

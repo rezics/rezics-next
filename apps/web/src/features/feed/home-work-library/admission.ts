@@ -1,4 +1,4 @@
-import type { browserObservation, BrowserReader } from '../../../session/observation';
+import type { browserObservation, BrowserReader } from '../../../reader/lifetime/index';
 import type { HomeWorkLibraryLease, HomeWorkLibraryProjection } from './contract';
 
 /** A receipt may replace facts, but cannot replace the lifetime of their original source. */

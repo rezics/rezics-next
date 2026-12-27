@@ -83,7 +83,10 @@ export function searchFormFields(search: Record<string, unknown>): [string, stri
     : typeof search.filter === 'string'
       ? parseSearchResourceScope(search.filter).scope
       : undefined;
-  const filter = typeof search.filter === 'string' ? searchFilterWithScope(search.filter, scope) : search.filter;
+  const filter =
+    search.filter === undefined || typeof search.filter === 'string'
+      ? searchFilterWithScope(search.filter, scope)
+      : search.filter;
   if (filter !== undefined && filter !== '') append('filter', filter);
   else if (Array.isArray(search.filter)) append('filter', search.filter);
   append('condition', search.condition);

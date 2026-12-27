@@ -12,9 +12,9 @@ import { subjectHref } from '../src/subject/subject-href';
 import typedSearch from '../src/kernel/recorded/search-typed.json';
 import emptySearch from '../src/kernel/recorded/search-empty.json';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { parseDiscoveryPage, parseLegacySearchPage } from '../src/search/discovery';
+import { parseDiscoveryPage, parseCatalogueSearchPage } from '../src/search/discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
-import { discoveryRequest } from '../src/search/search-request';
+import { discoveryRequest, realmSearchRequest } from '../src/search/search-request';
 import { readSearchOutcome } from '../src/search/search-recovery';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { refinementHref, refinementProperties } from '../src/search/refinement/model';
@@ -156,7 +156,7 @@ test('connected typed and selected-facet story requests return the recorded Prin
       expect(hit.facts).toEqual(recorded.facts);
       expect(page.next).toBe(typedSearch.next);
       expect(page.as_of).toBe(typedSearch.as_of);
-      expect(parseLegacySearchPage(page)).toBeUndefined();
+      expect(parseCatalogueSearchPage(page)).toBeUndefined();
       const resultHtml = renderToStaticMarkup(createElement(DiscoveryResults, { state: outcome.discovery, locale }));
       expect(resultHtml).toContain(recorded.labels[locale as keyof typeof recorded.labels]);
       expect(resultHtml).toContain(`/${locale}/subjects/${recorded.id}/`);
@@ -201,25 +201,25 @@ test('connected typed and selected-facet story requests return the recorded Prin
   }
 });
 
-test('the story boundary negotiates mixed and explicit legacy responses without changing either strict decoder', async () => {
+test('story search decodes catalogue and mixed responses only for their respective requests', async () => {
   const { client } = storyClient();
   const mixed = discoveryRequest(stateFor(searchFacetStoryPaths.results), ['en']);
-  const { representation: _representation, kindPage: _kindPage, ...legacy } = mixed;
-  const legacyResponse = await client.subjects.$search.post(legacy);
+  const catalogue = realmSearchRequest(stateFor(searchFacetStoryPaths.results), ['en']);
+  const catalogueResponse = await client.subjects.$search.post(catalogue);
   const { query: _query, filterType: _filterType, ...recordedWire } = typedSearch;
-  expect(legacyResponse.data).toEqual(recordedWire);
-  expect(parseDiscoveryPage(legacyResponse.data)).toBeUndefined();
-  const legacyOutcome = await readSearchOutcome(legacy, (body) => client.subjects.$search.post(body));
-  expect(legacyOutcome.recovery.status).toBe('ready');
-  expect(legacyOutcome.result?.subjects).toEqual(
+  expect(catalogueResponse.data).toEqual(recordedWire);
+  expect(parseDiscoveryPage(catalogueResponse.data)).toBeUndefined();
+  const catalogueOutcome = await readSearchOutcome(catalogue, (body) => client.subjects.$search.post(body));
+  expect(catalogueOutcome.recovery.status).toBe('ready');
+  expect(catalogueOutcome.result?.subjects).toEqual(
     typedSearch.subjects.map((hit) => ({ matchEvidence: { state: 'unavailable' }, ...hit })),
   );
-  expect(legacyOutcome.discovery).toBeUndefined();
-  expect((await readSearchOutcome(mixed, async () => legacyResponse)).recovery.status).toBe('unavailable');
+  expect(catalogueOutcome.discovery).toBeUndefined();
+  expect((await readSearchOutcome(mixed, async () => catalogueResponse)).recovery.status).toBe('unavailable');
   const mixedResponse = await client.subjects.$search.post(mixed);
-  expect((await readSearchOutcome(legacy, async () => mixedResponse)).recovery.status).toBe('unavailable');
+  expect((await readSearchOutcome(catalogue, async () => mixedResponse)).recovery.status).toBe('unavailable');
 
-  for (const request of [mixed, legacy]) {
+  for (const request of [mixed, catalogue]) {
     const outcome = await readSearchOutcome({ ...request, text: emptySearch.query }, (body) =>
       client.subjects.$search.post(body),
     );

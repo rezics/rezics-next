@@ -4,12 +4,11 @@ import {
   executeHostedLifecyclePage,
   type HostedLifecycleAnchor,
   type HostedLifecycleContext,
-} from './hosted-append-lifecycle.ts';
+} from './hosted-title-lifecycle.ts';
 import type { HostedDispositionStep } from './account-erasure-authored-hosted.ts';
 import generations from './hosted-ordered-title-generations.sql';
 import occurrences from './hosted-ordered-title-occurrences.sql';
 import nodes from './hosted-ordered-title-nodes.sql';
-import builder from './hosted-ordered-title-builder.sql';
 
 type GenerationCursor = Readonly<{ afterGeneration: string | null }>;
 type TitleCursor = Readonly<{
@@ -21,7 +20,6 @@ type TitleCursor = Readonly<{
 }>;
 type GenerationRow = { generation_id: string; retained_public: boolean };
 type TitleRow = { index_kind?: string; row_id: string; sequence: string; changed: boolean };
-type BuilderCursor = Readonly<{ afterInput: string | null; afterOrdinal: string | null }>;
 
 export function pageHostedOrderedTitleGenerations(
   pool: Pool,
@@ -93,44 +91,6 @@ export function redactHostedOrderedTitlePage(
   });
 }
 
-export function redactHostedBuilderTitlePage(
-  pool: Pool,
-  anchor: HostedLifecycleAnchor,
-  cursor: BuilderCursor,
-  context: HostedLifecycleContext,
-) {
-  anchor = structuredClone(anchor);
-  cursor = structuredClone(cursor);
-  return executeHostedLifecyclePage(
-    pool,
-    anchor,
-    { kind: 'ordered-titles', cursor: { storage: 'builder', ...cursor } },
-    context,
-    async (tx, route) => {
-      const parameters = {
-        route,
-        catalogue_id: anchor.catalogueId,
-        after_input: cursor.afterInput,
-        after_ordinal: cursor.afterOrdinal,
-      };
-      const rows = (
-        await tx.query<{ input_id: string; source_ordinal: string; changed: boolean }>(
-          builder.sql,
-          builder.params.map((name) => parameters[name as keyof typeof parameters]),
-        )
-      ).rows;
-      const last = rows.at(-1);
-      return {
-        changed: rows.some((row) => row.changed),
-        value: {
-          items: rows.map((row) => ({ inputId: row.input_id, ordinal: row.source_ordinal, changed: row.changed })),
-          next: rows.length === 100 && last ? { afterInput: last.input_id, afterOrdinal: last.source_ordinal } : null,
-        },
-      };
-    },
-  );
-}
-
 /** Each range has the existing terminal admission and exact native command receipt. */
 export async function disposeHostedOrderedTitles(
   pool: Pool,
@@ -173,13 +133,5 @@ export async function disposeHostedOrderedTitles(
     }
     if (!inventory.value.next) break;
     cursor = inventory.value.next;
-  }
-  let receiving: BuilderCursor = { afterInput: null, afterOrdinal: null };
-  for (;;) {
-    const result = await page('ordered-titles', { storage: 'builder', ...receiving }, (context) =>
-      redactHostedBuilderTitlePage(pool, anchor, receiving, context),
-    );
-    if (!result.value.next) break;
-    receiving = result.value.next;
   }
 }

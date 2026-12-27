@@ -8,7 +8,12 @@ import { partitionReadClient } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 
 import { partitionOf, routeOf } from '../route/route.ts';
-import { ratingVoteSemantic, type RatingVoteSemantic } from './adapters/vote-semantic.ts';
+import {
+  ratingVoteSemantic,
+  standardDefinitions,
+  type RatingVoteSemantic,
+  type StandardRow,
+} from './adapters/vote-semantic.ts';
 import directory from './question-directory.sql';
 import realmDirectory from './question-directory-realm.sql';
 import lifecycleGenerationRead from './question-lifecycle-generation-read.sql';
@@ -77,6 +82,48 @@ export function ratingQuestionView(row: {
 
 /** Existing Global definitions authority, with no held connection during preparation. */
 export async function requireGlobalQuestionRead(deps: Dependencies, actor: Actor, deadline: number): Promise<void> {
+  const eligibility = (deps.semantic ?? ratingVoteSemantic()).definitionsEligibility();
+  const decide = await prepareGlobalRead(deps, actor, deadline, eligibility);
+  await decide();
+}
+
+/** Select before any I/O. Only an unsupported port returns undefined. Keep
+ * metadata failures ahead of the grant check, even if the Context is absent. */
+export async function readStandardDefinition<T extends object>(
+  deps: Dependencies,
+  actor: Actor,
+  deadline: number,
+  validate: (row: StandardRow) => T,
+): Promise<T | undefined> {
+  if (deps.semantic) return undefined;
+  let observed: T | undefined;
+  let failure: unknown;
+  const eligibility = standardDefinitions(deps.access, actor, deps.pool, accessCheck, (row) => {
+    try {
+      observed = validate(row);
+      return true;
+    } catch (error) {
+      failure = error;
+      return false;
+    }
+  });
+  if (!eligibility) return undefined;
+  const decide = await prepareGlobalRead(deps, actor, deadline, eligibility);
+  if (failure) {
+    throwAccessUnavailable(failure);
+    throw failure;
+  }
+  if (!observed) throw new ProblemError('not_found');
+  await decide();
+  return observed;
+}
+
+async function prepareGlobalRead(
+  deps: Dependencies,
+  actor: Actor,
+  deadline: number,
+  eligibility: ReturnType<RatingVoteSemantic['definitionsEligibility']>,
+) {
   const check = await accessCheck(
     deps.access,
     actor,
@@ -84,35 +131,38 @@ export async function requireGlobalQuestionRead(deps: Dependencies, actor: Actor
     {
       route: GLOBAL_CONTEXT.route,
       id: GLOBAL_CONTEXT.id,
-      eligibility: (deps.semantic ?? ratingVoteSemantic()).definitionsEligibility(),
+      eligibility,
     },
     { pool: deps.pool, deadline },
   );
-  let admitted: boolean;
-  try {
-    admitted = await withBoundedReadConnection(deps.pool, deadline, (client) =>
-      check(deadlineClient(client, deadline)),
-    );
-  } catch (error) {
-    throwAccessUnavailable(error, deadline);
-    throw error;
-  }
-  if (!admitted) throw new ProblemError('not_found');
+  return async () => {
+    let admitted: boolean;
+    try {
+      admitted = await withBoundedReadConnection(deps.pool, deadline, (client) =>
+        check(deadlineClient(client, deadline)),
+      );
+    } catch (error) {
+      throwAccessUnavailable(error, deadline);
+      throw error;
+    }
+    if (!admitted) throw new ProblemError('not_found');
+  };
 }
 
 /** Native Realm readability includes protected grants, host state and current bans.
- * Failure/unavailability propagates; it must never become an empty selection. */
+ * Return only the admitted title so the private inventory can reuse this observation. */
 export async function requireRealmQuestionRead(
   deps: Dependencies,
   actor: Actor,
   realmId: string,
   deadline: number,
-): Promise<void> {
+): Promise<string> {
   requireAccessDeadline(deadline);
   if (routeOf(realmId) === null || realmId === GLOBAL_CONTEXT.id) throw new ProblemError('not_found');
   const realm = await readRealm(deps, actor, realmId, { deadline });
   requireAccessDeadline(deadline);
   if (!realm) throw new ProblemError('not_found');
+  return realm.title;
 }
 
 /** Exactly one question-home observation followed by one current authority check.

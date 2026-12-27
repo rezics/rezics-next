@@ -443,31 +443,6 @@ test("accounts' membership workflow with the community Realm adapter joins an ac
       )
     ).rows[0].n,
   ).toBe(1);
-  const change = await withConnection(pool, (connection) =>
-    membership.authority.readChange(connection, {
-      accountId: installed.memberId,
-      principal: held.principal,
-      key: 'join-change',
-      sourceTransactionId: stored[0]!.transaction_id,
-    }),
-  );
-  expect(change).toEqual({
-    accountId: installed.memberId,
-    principal: held.principal,
-    key: 'join-change',
-    sourceTransactionId: stored[0]!.transaction_id,
-    reservationId: joined.reservationId,
-  });
-  expect(
-    await withConnection(pool, (connection) =>
-      membership.authority.readChange(connection, {
-        accountId: installed.memberId,
-        principal: held.principal,
-        key: 'missing-change',
-        sourceTransactionId: newId(installed.route),
-      }),
-    ),
-  ).toBeNull();
 }, 120_000);
 
 test('leave commits a terminal slot so release completes, terminalize closes only an unpublished reservation, and every step replays by its key', async () => {
@@ -548,15 +523,6 @@ test('leave commits a terminal slot so release completes, terminalize closes onl
       ])
     ).rows[0].n,
   ).toBe(0);
-  const leaveChange = await withConnection(pool, (connection) =>
-    membership.authority.readChange(connection, {
-      accountId: installed.memberId,
-      principal,
-      key: 'leave-change',
-      sourceTransactionId: interval[0]!.transaction_id,
-    }),
-  );
-  expect(leaveChange?.reservationId).toBe(joined.reservationId);
   const leaveReplay = await membership.publish(
     await requestFor(installed.memberId),
     {

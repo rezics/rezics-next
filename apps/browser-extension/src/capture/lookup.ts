@@ -1,4 +1,4 @@
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface Candidate {
   id: string;
   label: string;
@@ -43,14 +43,14 @@ function candidates(value: unknown): Candidate[] {
       }
     return {
       id: item.id.toLowerCase(),
-      label: label(item.labels) ?? 'Untitled Subject',
+      label: label(item.labels) ?? '',
       details: details.filter(Boolean).slice(0, 4).join(' · '),
     };
   });
 }
 
 export type DiscussionPage = { entries: { id: string; title: string | null; summary: string }[]; next: string | null };
-const threadId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const publicationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function admitted(page: unknown, subject: string, place: string): page is DiscussionPage {
   if (
     !page ||
@@ -70,7 +70,7 @@ function admitted(page: unknown, subject: string, place: string): page is Discus
     (x) =>
       x &&
       typeof x.id === 'string' &&
-      threadId.test(x.id) &&
+      publicationId.test(x.id) &&
       (x.title === null || (typeof x.title === 'string' && x.title.length <= 4096)) &&
       typeof x.summary === 'string' &&
       x.summary.length <= 280,
@@ -101,6 +101,59 @@ export async function search(web: URL, query: string, signal: AbortSignal) {
   if (!response.ok) throw Error('Lookup unavailable.');
   const result = candidates(await response.json());
   return (await chrome.permissions.contains(access)) ? result : null;
+}
+
+export type ChoiceQuery =
+  | { subject: string }
+  | { realm: string }
+  | { address: string }
+  | { realms: 'all'; cursor?: string };
+export type ChoicePage = { choices: Candidate[]; next: string | null };
+export async function choices(web: URL, query: ChoiceQuery, signal: AbortSignal): Promise<ChoicePage | null> {
+  const access = permission(web);
+  if (!(await chrome.permissions.request(access))) return null;
+  signal.throwIfAborted();
+  const url = new URL('/api/connect/choices', web);
+  url.search = new URLSearchParams(query).toString();
+  const response = await readPublic(url, signal);
+  if (!response.ok) throw Error('Lookup unavailable.');
+  const page: unknown = await response.json();
+  const directory = 'realms' in query;
+  if (
+    !record(page) ||
+    !Array.isArray(page.choices) ||
+    page.choices.length > (directory ? 20 : 1) ||
+    !(
+      page.next === null ||
+      (directory &&
+        typeof page.next === 'string' &&
+        page.next.length > 0 &&
+        page.next.length <= 4096 &&
+        page.next !== query.cursor)
+    )
+  )
+    throw Error('Invalid page.');
+  const seen = new Set<string>();
+  const choices = page.choices.map((choice: unknown) => {
+    if (
+      !record(choice) ||
+      typeof choice.id !== 'string' ||
+      seen.has(choice.id) ||
+      typeof choice.label !== 'string' ||
+      choice.label.length > 256 ||
+      typeof choice.details !== 'string' ||
+      choice.details.length > 256 ||
+      ('subject' in query
+        ? !uuid.test(choice.id) || choice.id !== query.subject
+        : !publicationId.test(choice.id) ||
+          ('realm' in query && choice.id !== query.realm) ||
+          ('address' in query && choice.details !== query.address))
+    )
+      throw Error('Invalid choice.');
+    seen.add(choice.id);
+    return { id: choice.id, label: choice.label, details: choice.details };
+  });
+  return (await chrome.permissions.contains(access)) ? { choices, next: page.next } : null;
 }
 
 export async function listDiscussions(

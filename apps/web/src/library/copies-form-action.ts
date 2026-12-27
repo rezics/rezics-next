@@ -1,3 +1,4 @@
+import { pollSubjectLookup } from '../threads/community-poll-subject';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
 import { removeCopy, saveCopy, submitCopy } from './copies-read';
@@ -13,8 +14,11 @@ export async function postCopyForm(client: KernelClient, request: Request, env: 
     if (value === '__clear__') return { [field]: null };
     return { [field]: value };
   };
+  const platform =
+    typeof data.platformId === 'string' ? pollSubjectLookup(data.platformId, new URL(request.url).origin) : null;
   const input = {
     ...data,
+    ...(platform?.kind === 'exact' ? { platformId: platform.subjectId } : {}),
     revision: Number(data.revision),
     location: data.location ?? null,
     source: data.source ?? null,
@@ -26,7 +30,5 @@ export async function postCopyForm(client: KernelClient, request: Request, env: 
   };
   if (data.intent === 'delete') return removeCopy(client, request, env, input);
   if (data.intent === 'update') return saveCopy(client, request, env, input);
-  // A form from an older kernel omits kind. A profiled owner view includes it, including null on historical rows.
-  if (data.sendKind === 'false') delete data.kind;
-  return submitCopy(client, request, env, { ...input, kind: data.kind });
+  return submitCopy(client, request, env, input);
 }

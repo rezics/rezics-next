@@ -1,3 +1,6 @@
+import { bookProjectionRepair } from '../request/book-projection-repair.ts';
+import { bindSqlOperands } from '../database/pg-parameters.ts';
+import { originalOpeningSql } from './public-filter-original-copy.ts';
 import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
 import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
 import { readFileSync } from 'node:fs';
@@ -12,6 +15,7 @@ import {
   readHandedOffDiscoveryStart,
   readPublicFilterPopulation,
   retainCleanDiscoveryResume,
+  retainOriginalOpening,
   type NamedBookPagePlan,
 } from './public-filter-coverage-population.ts';
 import {
@@ -51,6 +55,7 @@ import {
   discoveryBookWithdrawalCurrentKeys,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
+import mixedBookRenewal from './public-filter-mixed-book-renewal.sql';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
 import adoptBootstrap from './public-filter-source-binding-adopt.sql';
@@ -96,7 +101,10 @@ import repairLink from './public-filter-source-binding-repair-link.sql';
 import repairProof from './public-filter-source-binding-repair-proof.sql';
 import repairSave from './public-filter-source-binding-repair-save.sql';
 import repairKeys from './public-filter-source-binding-repair-keys.sql';
+import replayEmptyHomes from './public-filter-source-binding-replay-empty-homes.sql';
 import repairSourceScan from './public-filter-source-binding-repair-source-scan.sql';
+import unselectedBooks from './public-filter-unselected-books.sql';
+import unselectedBaselines from './public-filter-unselected-baselines.sql';
 import { readHeldCommandRange } from './public-filter-held-command-range.ts';
 import { readHeldQuietRange } from './public-filter-held-quiet-range.ts';
 import {
@@ -109,6 +117,7 @@ import repairWindowScan from './public-filter-source-binding-repair-window-scan.
 import repairAdvance from './public-filter-source-binding-repair-advance.sql';
 import repairVersion from './public-filter-source-binding-repair-version.sql';
 import repairCurrent from './public-filter-source-binding-repair-current.sql';
+import repairRevised from './public-filter-source-binding-repair-revised.sql';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import type { Access } from '../access/index.ts';
 import { planPublicFilterEnrollment } from './public-filter-preparation-budget.ts';
@@ -791,6 +800,7 @@ type PublishedCoverageMode =
   | 'discovery-book-pit'
   | 'discovery-book-attach-only';
 type RankedBookWorkParts = (claim: string) => readonly [string, string] | undefined;
+type ReserveFacet = (client: PoolClient, bootstrap: PublicSourceBootstrap) => Promise<boolean>;
 type RankedBookOpen = Readonly<{
   unopened: boolean;
   cost: PublicFilterCost;
@@ -803,8 +813,11 @@ type NativePreparationInput =
         inputLimit?: number;
         usePublishedCoverage?: PublishedCoverageMode;
         definition?: PublicFilterSourceDefinition;
+        /** A missing fixed asset registration still permits the visitor's own original. */
+        assetRegistration?: string | null;
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         rankedBookWorkParts?: RankedBookWorkParts;
+        reserveFacet?: ReserveFacet;
       }>)
   | Readonly<{
       bootstrap: string;
@@ -1259,6 +1272,14 @@ const mixedReconciliation = readFileSync(
   new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url),
   'utf8',
 );
+const assetCoverage = readFileSync(new URL('./public-filter-asset-coverage.sql-fragment', import.meta.url), 'utf8');
+// A full asset original has 8 properties and 10 common mixed keys. A self pin checks pending
+// once. The visitor checks both pins, the mixed parent inside the shared proof and the chosen
+// parent again at INSERT. Reserve all four vectors, including on misses and independent claims.
+const assetPendingKeys = 18;
+const assetProbeInputs = 32 + assetPendingKeys;
+const assetAttachmentInputs = 2 * 32 + 4 * assetPendingKeys;
+const assetAttachment = bindSqlOperands(assetCoverage, ['$1', '$2', '$3', '$12', '$13']);
 const mixedPendingOriginal = readFileSync(
   new URL('./public-filter-mixed-pending-original.sql-fragment', import.meta.url),
   'utf8',
@@ -1724,6 +1745,7 @@ export function createNativePublicFilterSourceBinding(
       digest: string;
       heldHead?: string;
       heldHeads?: readonly string[];
+      emptyBooks?: number;
     }>;
     bridgeEvents?: Readonly<{ count: number; digest: string } | { envelopes: string }>;
     windowBatch?: Readonly<{
@@ -1759,8 +1781,10 @@ export function createNativePublicFilterSourceBinding(
     inputLimit: number,
     db: Pool,
     cost: BindingCost,
+    mixed: boolean,
     retained?: RepairRecord,
     compactSubjectCuts = false,
+    bookRelease?: string,
   ): Promise<
     Readonly<{
       next: RepairState;
@@ -1978,6 +2002,39 @@ export function createNativePublicFilterSourceBinding(
       });
       if (rows.length < 1 || rows.length > limit) throw new BindingError('binding_mismatch');
       cost.inputKeys -= limit - rows.length;
+      if (
+        mixed &&
+        rows.at(-1)!.subject_id !== null &&
+        retained?.scan?.kind === 'semantic' &&
+        retained.scan.homes === limit &&
+        retained.scan.emptyBooks === undefined &&
+        !retained.windowBatch &&
+        retained.output === null &&
+        retained.next.phase === 'scan' &&
+        retained.next.partition === state.partition + limit &&
+        subjectHomeScan(state) &&
+        state.after === null &&
+        state.epoch === null
+      ) {
+        // A creation between the scan and independent verification belongs to
+        // the pinned outbox window. Recover only a full originally empty span.
+        // Rebuild its ordered owner rows and check the original digest as usual.
+        checkDeadline(context);
+        const lookahead = 17;
+        const probes = lookahead * 6; // Subject, enrollment, checkpoint, birth, event and event successor.
+        cost.inputKeys += limit + probes;
+        cost.rows += probes;
+        cost.dependencyPoints += probes;
+        const original = await nativeSourceQuery(db, replayEmptyHomes, {
+          bootstrap,
+          consumer: publicFilterCreationConsumer(bootstrap),
+          partition_no: state.partition,
+          through: state.partition + limit - 1,
+          lookahead,
+        });
+        if (original.length !== limit) throw new BindingError('binding_mismatch');
+        return original;
+      }
       return rows;
     }
     const rows = await scan();
@@ -1998,6 +2055,91 @@ export function createNativePublicFilterSourceBinding(
         partitionOf(last.route) !== last.partition_no
       )
         throw new BindingError('binding_mismatch');
+      // A ready original with no active selections produces no filter projection
+      // records or writer locators. Prove the complete ordered prefix, including
+      // the underlying selection state and identity cut, before grouping it.
+      if (
+        bookRelease &&
+        inputLimit >= 64 &&
+        state.heldBirth === undefined &&
+        subjectHomeScan(state) &&
+        (!retained || retained.scan?.emptyBooks)
+      ) {
+        checkDeadline(context);
+        const owner = { bootstrap, partition_no: last.partition_no, epoch: last.epoch };
+        const maximum = Math.min(inputLimit, repairHomeBatchLimit);
+        const take = retained?.scan?.emptyBooks ?? maximum;
+        if (!Number.isInteger(take) || take < 1 || take > maximum) throw new BindingError('binding_mismatch');
+        const observed = await nativeSourceQuery(db, unselectedBooks, {
+          ...owner,
+          route: last.route,
+          subject_id: last.subject_id,
+          digest: bookRelease,
+          take,
+        });
+        cost.candidates += observed.length;
+        // Stop before the first key that needs its own projection. A verifier
+        // reopens the shorter prefix with that same key as its lookahead.
+        const stop = observed.findIndex((row) => !row.eligible);
+        const books = stop < 0 ? observed : observed.slice(0, stop);
+        const first = books[0];
+        const end = books.at(-1);
+        if (
+          first &&
+          end &&
+          first.id === last.subject_id &&
+          first.receipt &&
+          observed.length <= take &&
+          books.every((b) => b.id && routeOf(b.id) === b.route)
+        ) {
+          const missing = books.filter((b) => b.missing);
+          if (missing.length) {
+            // A lost initial reply can reuse existing baselines. A verifier
+            // never creates or repairs evidence for a retained page.
+            if (retained) throw new BindingError('configuration_changed');
+            checkDeadline(context);
+            const { inserted } = await nativeSourceQuery(db, unselectedBaselines, {
+              ...owner,
+              receipt: first.receipt,
+              privacy: first.privacy,
+              command: first.command,
+              routes: missing.map((b) => b.route),
+              ids: missing.map((b) => b.id),
+            });
+            if (inserted !== missing.length) throw new BindingError('configuration_changed');
+          }
+          const emptyBooks = books.length;
+          const more = stop >= 0 || end.more;
+          return {
+            next: {
+              ...state,
+              partition: last.partition_no + (more ? 0 : 1),
+              epoch: more ? last.epoch : null,
+              after: more ? { route: end.route, id: end.id } : null,
+            },
+            receipt: {
+              kind: 'semantic',
+              homes: rows.length,
+              emptyBooks,
+              digest: hash(
+                encode({
+                  input: state,
+                  inputLimit,
+                  rows,
+                  release: bookRelease,
+                  receipt: first.receipt,
+                  privacy: first.privacy,
+                  keys: books.map((b) =>
+                    b.build ? [b.route, b.id, b.build, b.generation, b.source_position] : [b.route, b.id],
+                  ),
+                  more,
+                }),
+              ),
+            },
+          };
+        }
+        if (retained) throw new BindingError('configuration_changed');
+      }
       cost.candidates++;
       next = {
         ...state,
@@ -2606,6 +2748,7 @@ export function createNativePublicFilterSourceBinding(
     state: RepairState,
     source: PublicFilterProjectionObservation,
     db: Pool,
+    settlement?: PublicFilterQueriedObservation['consumer'],
   ): Promise<void> {
     const route = routeOf(state.subject!);
     if (
@@ -2621,8 +2764,7 @@ export function createNativePublicFilterSourceBinding(
       (state.bridgeThrough !== undefined && state.version < state.bridgeThrough)
     )
       throw new BindingError('binding_mismatch');
-    // A single home-local statement is the last source-home read after staged foreign projection work.
-    const current = await nativeSourceQuery(db, repairCurrent, {
+    const home = {
       partition_no: state.partition,
       bootstrap: nativeId(bootstrap),
       execution,
@@ -2634,7 +2776,17 @@ export function createNativePublicFilterSourceBinding(
       current_release: source.currentRelease,
       revision: source.revision,
       terminal: source.terminal,
-    });
+    };
+    let current = await nativeSourceQuery(db, repairCurrent, home);
+    // Only settlement can reopen a verified historical page. The source home
+    // must prove that its current writer already covers the later edit. Search
+    // still has to reopen that writer's receipt and its physical winner.
+    if (!current && settlement && source.terminal === state.subject)
+      current = await nativeSourceQuery(db, repairRevised, {
+        ...home,
+        physical_target: settlement.physicalTarget,
+        incarnation: settlement.incarnation,
+      });
     if (!current || current.owner_epoch !== source.epoch || BigInt(current.position) !== state.version)
       throw new BindingError('configuration_changed');
   }
@@ -2907,7 +3059,7 @@ export function createNativePublicFilterSourceBinding(
     });
     if (heldBirth !== undefined && !originalSubject) throw new BindingError('binding_mismatch');
     const mixed = 'representation' in bootstrap.definition.capture;
-    const fusedAdvanceAllowed = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
+    const groupedRepair = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
     const keys = { bootstrap: id, execution: request.execution, predecessor: request.frontier ?? '' };
     const retainedLink =
       originalSubject || (mixed && request.frontier !== null)
@@ -3107,7 +3259,9 @@ export function createNativePublicFilterSourceBinding(
       windowBatch = scanned.batch;
     } else if (state.phase === 'window' && heldBirth === undefined && (!replay || replay.windowBatch)) {
       const accounts = mixed;
-      const scanPrefix = replay ? replay.windowBatch?.through !== undefined : request.homeLimit !== undefined && !mixed;
+      const scanPrefix = replay
+        ? replay.windowBatch?.through !== undefined
+        : request.homeLimit !== undefined && originalSubject;
       const prefix = scanPrefix
         ? await scanIrrelevantCreationPrefix(
             bootstrap.id,
@@ -3143,7 +3297,11 @@ export function createNativePublicFilterSourceBinding(
         cost,
         {
           inputLimit,
-          batch: heldBirth !== undefined || request.homeLimit !== undefined || mixed,
+          batch:
+            heldBirth !== undefined ||
+            request.homeLimit !== undefined ||
+            mixed ||
+            admitsPreparedSubjectEvents(joined.cut, inputLimit),
           subjectRange:
             boundSubjectPublication(joined.cut, { execution: request.execution, queried: joined.queried }) &&
             (heldBirth !== undefined || request.homeLimit !== undefined || replay !== null),
@@ -3165,10 +3323,16 @@ export function createNativePublicFilterSourceBinding(
           inputLimit,
           db,
           cost,
+          mixed,
           replay ?? undefined,
           request.compactSubjectCuts === true &&
             joined.cut.row.ack_protocol === 1 &&
             joined.cut.row.subscription_protocol === 1,
+          // A scan-only continuation reserves just the key seek. An existing
+          // receipt must always replay the original range and release.
+          (groupedRepair || preparedStatementFacet(joined.cut)) && (!request.scanOnly || replay?.scan?.emptyBooks)
+            ? bootstrap.definition.meaning.digest
+            : undefined,
         );
         next = scanned.next;
         scan = scanned.receipt;
@@ -3233,7 +3397,7 @@ export function createNativePublicFilterSourceBinding(
         }
       } else if (state.phase === 'advance' && replay?.output?.advancedVersion !== undefined) {
         // The projection's final native home check reopens the exact committed command.
-        next = repairProjectionState(replay, fusedAdvanceAllowed);
+        next = repairProjectionState(replay, groupedRepair);
       } else if (state.phase === 'advance') {
         const route = routeOf(state.subject!);
         if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
@@ -3253,6 +3417,7 @@ export function createNativePublicFilterSourceBinding(
           runCommand(
             db,
             {
+              maintenance: true,
               partition: state.partition,
               deadline: context.deadline,
               clock: ports.sourceOrigin(sourceReader(bootstrap.definition))?.clock ?? systemClock,
@@ -3304,7 +3469,7 @@ export function createNativePublicFilterSourceBinding(
         };
       }
       const advanceAndProject =
-        fusedAdvanceAllowed &&
+        groupedRepair &&
         ordinaryRepairAdvance(state) &&
         (replay
           ? replay.output?.advancedVersion !== undefined
@@ -3707,7 +3872,7 @@ export function createNativePublicFilterSourceBinding(
           if (finished || Date.now() >= deadline) return false;
           finished = true;
           if (!isDeepStrictEqual(terminals, await ownRows())) return false;
-          return population.validate([...new Set([...ids, ...terminals])]);
+          return population.validate([...new Set([...ids, ...terminals])], ids);
         };
       },
     };
@@ -4055,8 +4220,11 @@ export function createNativePublicFilterSourceBinding(
   async function beginRetained(
     request: Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
       Readonly<{
+        /** A missing fixed asset registration still permits the visitor's own original. */
+        assetRegistration?: string | null;
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         rankedBookWorkParts?: RankedBookWorkParts;
+        reserveFacet?: ReserveFacet;
       }>,
     context: PublicFilterConsumerContext,
     existing?: Awaited<ReturnType<typeof loadBootstrap>> & {
@@ -4144,12 +4312,29 @@ export function createNativePublicFilterSourceBinding(
           (existing.row.state !== 'capturing' && existing.row.state !== 'begun'))
       )
         throw new BindingError('binding_mismatch');
-      if (usePublishedCoverage && !existing) {
+      const replayed = !existing && usePublishedCoverage === 'reconcile' ? bookProjectionRepair.getStore() : undefined;
+      const displaced = replayed?.displaced;
+      if (
+        displaced &&
+        (replayed?.pool !== pool ||
+          !isDeepStrictEqual(consumer, replayed.consumer) ||
+          !('representation' in capture) ||
+          !capture.populationCoverage ||
+          snapshot !== 'pit')
+      )
+        throw new BindingError('binding_mismatch');
+      if (usePublishedCoverage && !existing && !displaced) {
         const mixed = 'representation' in capture;
-        if (mixed && usePublishedCoverage === 'reconcile') {
-          // A settled Home baseline cannot acknowledge a newer Account enqueue.
-          // The exact-scope fallback can still find that original through home zero.
-          // Keep published Book custody and let pending originals finish their own ACKs.
+        const assets = request.assetRegistration !== undefined;
+        const assetEnrollment = assets && usePublishedCoverage === 'reconcile';
+        if (
+          assets &&
+          (!mixed || snapshot !== 'pit' || (!assetEnrollment && usePublishedCoverage !== 'independent-pit'))
+        )
+          throw new BindingError('binding_mismatch');
+        if (mixed && !assets && usePublishedCoverage === 'reconcile') {
+          // A settled home zero can outlive a later Account enqueue or a
+          // selected statement change. Pending originals still own their ACKs.
           const covered = await db.query(mixedReconciliation, [
             consumer.physicalTarget,
             consumer.incarnation,
@@ -4165,11 +4350,14 @@ export function createNativePublicFilterSourceBinding(
           !bookList &&
           (!mixed || registration.registeredDefinition !== undefined);
         if (discoveryBook && !independent) throw new BindingError('owner_unavailable');
-        const coverage = mixed
-          ? independent
-            ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
-            : 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$10)'
-          : 'semantic.public_filter_published_coverage($1,$2,$3,NULL,$4::text[])';
+        if (assets && !assetEnrollment && !independent) throw new BindingError('owner_unavailable');
+        const coverage = assets
+          ? `(${assetAttachment}) asset`
+          : mixed
+            ? independent
+              ? 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)'
+              : 'semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$10)'
+            : 'semantic.public_filter_published_coverage($1,$2,$3,NULL,$4::text[])';
         const withdrawals = bookList
           ? `(SELECT proof.book_withdrawals FROM (
                 SELECT cut.book_withdrawals FROM semantic.public_filter_bootstrap cut
@@ -4188,6 +4376,7 @@ export function createNativePublicFilterSourceBinding(
           row?: CutWitness,
           withdrawnDiscoveryBooks?: readonly string[],
           attachedRank?: RankedBookOpen,
+          originalOpening?: string | null,
         ) => {
           const locator = '0:' + id;
           const cut = row
@@ -4204,6 +4393,12 @@ export function createNativePublicFilterSourceBinding(
             cut.row.queried !== null
           )
             return { status: 'begun' as const, bootstrap, cost };
+          // The insert recorded native_snapshot before this invocation could dispatch a PIT.
+          // An uncertain or recovered opening cannot carry that receipt into another page.
+          const retainOpening = (observation: string) => {
+            if (originalOpening && cut.row.withdrawal_digest === null)
+              retainOriginalOpening(context, { pool, bootstrap: id, observation, cut: originalOpening });
+          };
           freeze(bootstrap);
           const definitionPayload = registration.registeredDefinition;
           const scopedWithdrawal = mixed && cut.row.withdrawal_digest !== null;
@@ -4328,6 +4523,7 @@ export function createNativePublicFilterSourceBinding(
               };
             });
             if (!('transferred' in settled)) return settled;
+            if (settled.transferred) retainOpening(q.snapshot.observation);
             // Only a confirmed handoff settles the unused part of the bounded
             // tag-journal reservation and the reused active owner point.
             // Refusals and uncertain writes keep the original charge.
@@ -4534,8 +4730,10 @@ export function createNativePublicFilterSourceBinding(
                     const result = await batch;
                     addCost(adoptionCost, result.cost);
                     if ('reason' in result) return { ...result, cost: adoptionCost };
-                    if (result.adopted)
+                    if (result.adopted) {
+                      retainOpening(q.snapshot.observation);
                       return { status: 'adopted' as const, bootstrap, queried: q, cost: adoptionCost };
+                    }
                     // Resolve a legacy payload or concurrent loss through the original custody error mapping.
                   }
                   const retained = await ports.search.readConsumerCustody(pool, { queried: q }, { deadline });
@@ -4554,6 +4752,7 @@ export function createNativePublicFilterSourceBinding(
                     observation: q.snapshot.observation,
                   });
                   if (!adopted) throw new BindingError('binding_mismatch');
+                  retainOpening(q.snapshot.observation);
                   return { status: 'adopted' as const, bootstrap, queried: q, cost: adoptionCost };
                 });
               },
@@ -4574,7 +4773,19 @@ export function createNativePublicFilterSourceBinding(
           text_keys: [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
           owner_epoch: resolved.definition.source.epoch,
         };
-        if (collect && bookList) {
+        if (assetEnrollment) {
+          // A worker can only renew its own original. It never attaches a visitor's registration.
+          if (request.assetRegistration !== registration.registration.id) throw new BindingError('binding_mismatch');
+          if (inputLimit - cost.inputKeys < assetProbeInputs) throw new BindingError('owner_unavailable');
+          const current = await db.query(`/* semantic.native-keyed:24:${assetProbeInputs} */\n${assetCoverage}`, [
+            consumer.physicalTarget,
+            consumer.incarnation,
+            resolved.definition.readDefinition,
+            ports.search.encodeConsumer(consumer),
+            [registration.registration.id],
+          ]);
+          if (current.rowCount) throw new BindingError('owner_unavailable');
+        } else if (collect && bookList) {
           // The group can spend the full bounded withdrawal proof. A failed
           // or missing attachment remains charged and proceeds to ordinary recovery.
           if (inputLimit - cost.inputKeys < 210 + 2) throw new BookWithdrawalRefused('withdrawal_input_budget');
@@ -4675,6 +4886,32 @@ export function createNativePublicFilterSourceBinding(
                 workParts,
               )
             : undefined;
+          if (assets && inputLimit - cost.inputKeys < assetAttachmentInputs) throw new BindingError('owner_unavailable');
+          const ordinaryOpening =
+            snapshot === 'pit' &&
+            !discoveryBook &&
+            !assets &&
+            !('purpose' in capture) &&
+            capture.after === undefined &&
+            (mixed
+              ? independent
+              : bookList &&
+                capture.sort === 'name' &&
+                !capture.text &&
+                isDeepStrictEqual(capture.filterDocument, { type: { in: ['schema:Book'] } }));
+          // The two extra points are the local database identity and restore generation.
+          const lineage = ordinaryOpening ? `,(${originalOpeningSql}) AS original_opening` : '';
+          const footprint = assets
+            ? `48:${assetAttachmentInputs}:2`
+            : independent
+              ? ordinaryOpening
+                ? '23:32:2'
+                : '21:30:2'
+              : bookList
+                ? ordinaryOpening
+                  ? '38:54:1'
+                  : '36:52:1'
+                : '18:24:1';
           const statement = {
             name: workParts
               ? 'semantic_attach_ranked_discovery_book_pit_v2'
@@ -4682,16 +4919,22 @@ export function createNativePublicFilterSourceBinding(
                 ? 'semantic_attach_discovery_book_request_pit_v4'
                 : independent
                   ? mixed
-                    ? 'semantic_attach_mixed_request_pit_v1'
+                    ? assets
+                      ? 'semantic_attach_asset_request_pit_v2'
+                      : ordinaryOpening
+                        ? 'semantic_attach_mixed_opening_v1'
+                        : 'semantic_attach_mixed_request_pit_v1'
                     : 'semantic_attach_request_pit_v3'
                   : mixed
                     ? 'semantic_attach_mixed_coverage_v1'
                     : bookList
-                      ? 'semantic_attach_book_coverage_v1'
+                      ? ordinaryOpening
+                        ? 'semantic_attach_book_opening_v1'
+                        : 'semantic_attach_book_coverage_v1'
                       : 'semantic_attach_subject_coverage_v1',
             text: attachment
               ? `/* semantic.native-keyed:${workParts ? `${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3` : `${bookAttachPoints}:${bookAttachKeys}:2`} */\n${attachment.text}`
-              : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+              : `/* semantic.native-keyed:${footprint} */
            WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
            ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
@@ -4715,13 +4958,13 @@ export function createNativePublicFilterSourceBinding(
              independent
                ? `,read_definition::text,consumer,snapshot_kind,owner_epoch,state,queried,
                      coverage_publication::text,coverage_generation::text,
-                     encode(sha256(convert_to(book_withdrawals::text,'UTF8')),'hex') AS withdrawal_digest
+                     encode(sha256(convert_to(book_withdrawals::text,'UTF8')),'hex') AS withdrawal_digest${lineage}
              ), claimed AS (
                INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
                SELECT 0,$10,bootstrap,$11,regexp_replace($1,'(subjects|discovery)-g[1-9][0-9]*$',''),$11 FROM attached
                RETURNING bootstrap
              ) SELECT b.* FROM attached b JOIN claimed USING(bootstrap)`
-               : '::text'
+               : `::text${lineage}`
            }`,
             values: attachment?.values ?? [
               consumer.physicalTarget,
@@ -4735,6 +4978,7 @@ export function createNativePublicFilterSourceBinding(
               resolved.definition.source.epoch,
               ...(independent ? [registration.registration.id, deadline] : []),
               ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
+              ...(assets ? [[request.assetRegistration, registration.registration.id]] : []),
             ],
           };
           if (independent) {
@@ -4742,7 +4986,7 @@ export function createNativePublicFilterSourceBinding(
             const [row] = (
               await db.query<
                 (
-                  | (CutWitness & { bootstrap: string })
+                  | (CutWitness & { bootstrap: string; original_opening?: string | null })
                   | { bootstrap: null; ready_placement: boolean | null; registration_bound: boolean }
                 ) & {
                   rank_status?: 'granted' | 'pending' | 'refused' | null;
@@ -4776,7 +5020,7 @@ export function createNativePublicFilterSourceBinding(
                 };
               }
             }
-            if (row?.bootstrap) return attachedCut(row.bootstrap, row, undefined, attachedRank);
+            if (row?.bootstrap) return attachedCut(row.bootstrap, row, undefined, attachedRank, row.original_opening);
             if (discoveryBook) {
               if (!row || !('registration_bound' in row) || !row.registration_bound)
                 throw new BindingError('definition_missing');
@@ -4790,8 +5034,8 @@ export function createNativePublicFilterSourceBinding(
                 throw new BookWithdrawalRefused('discovery_book_copy_pending');
             }
           } else {
-            const [row] = (await db.query<{ bootstrap: string }>(statement)).rows;
-            if (row) return attachedCut(row.bootstrap);
+            const [row] = (await db.query<{ bootstrap: string; original_opening?: string | null }>(statement)).rows;
+            if (row) return attachedCut(row.bootstrap, undefined, undefined, undefined, row.original_opening);
           }
           if (bookList) {
             // Reserve the bounded visibility proof and the returned bootstrap before dispatch.
@@ -4841,20 +5085,71 @@ export function createNativePublicFilterSourceBinding(
             return { status: 'repairing' as const, bootstrapId: '0:' + pending.rows[0].bootstrap, cost };
         }
       }
-      const inserted = existing
-        ? existing.row.bootstrap
-        : (
-            await nativeSourceQuery(db, beginBootstrap, {
-              bootstrap: randomUUID(),
-              read_definition: resolved.definition.readDefinition,
-              request_key: hash(encode({ consumer, snapshot })),
-              consumer: encode(consumer),
-              snapshot_kind: snapshot,
-              mixed: 'representation' in capture,
+      const open = async (client: CommandTransaction) => {
+        const [inserted] = await nativeSourceQuery(client, beginBootstrap, {
+          bootstrap: randomUUID(),
+          read_definition: resolved.definition.readDefinition,
+          request_key: hash(encode({ consumer, snapshot })),
+          consumer: encode(consumer),
+          snapshot_kind: snapshot,
+          mixed: 'representation' in capture,
+        });
+        if (!inserted) throw new BindingError('configuration_changed');
+        return loadBootstrap('0:' + inserted, client, resolved.definition);
+      };
+      const reserve = request.reserveFacet;
+      if (!existing && reserve) {
+        if (snapshot !== 'prepared' || !('facetPopulation' in capture) || registration.registration.partition !== 0)
+          throw new BindingError('binding_mismatch');
+        // A later sibling may have only enough HTTP time to start a cut. Commit its
+        // delivery with that cut before the worker enrolls even the first Access home.
+        return withBoundedCommandConnection(db, deadline, async (client) => {
+          await client.query('BEGIN');
+          const { row, bootstrap } = await open(client);
+          if (
+            row.state !== 'capturing' ||
+            row.held_birth != null ||
+            row.coverage_publication !== null ||
+            row.account_after !== row.coverage_after ||
+            bootstrap.snapshot !== 'prepared' ||
+            row.consumer !== encode(consumer) ||
+            !(await reserve(client, bootstrap))
+          )
+            throw new BindingError('owner_unavailable');
+          checkDeadline({ deadline });
+          await client.query('COMMIT');
+          return { status: 'repairing' as const, bootstrapId: bootstrap.id, cost };
+        });
+      }
+      // The old locator may have been retried after the pointer moved. Lock the
+      // named publication through the ordinary, idempotent bootstrap insertion.
+      const cut =
+        existing ??
+        (displaced && replayed
+          ? await withBoundedCommandConnection(db, deadline, async (client) => {
+              await client.query('BEGIN');
+              const current = await nativeSourceQuery(client, mixedBookRenewal, {
+                physical_target: consumer.physicalTarget,
+                incarnation: consumer.incarnation,
+                read_definition: resolved.definition.readDefinition,
+                bootstrap: nativeId(replayed.bootstrap),
+                consumer: ports.search.encodeConsumer(consumer),
+                registration: registration.registration.id,
+                observation: displaced.observation,
+                execution: displaced.execution,
+                source_home: displaced.partition,
+                source_epoch: displaced.epoch,
+                source_position: displaced.position.toString(),
+              });
+              if (current?.superseded) replayed.superseded = true;
+              if (!current?.renew || current.superseded) throw new BindingError('owner_unavailable');
+              const opened = await open(client);
+              checkDeadline({ deadline });
+              await client.query('COMMIT');
+              return opened;
             })
-          )[0];
-      if (!inserted) throw new BindingError('configuration_changed');
-      const cut = existing ?? (await loadBootstrap('0:' + inserted, db, resolved.definition));
+          : await open(db));
+      const inserted = cut.row.bootstrap;
       let keyPageAdvanced = false;
       let committed: Awaited<ReturnType<typeof loadBootstrap>> | undefined;
       let readingCommitted = false;
@@ -5343,6 +5638,43 @@ export function createNativePublicFilterSourceBinding(
     return originalSubject && cut.row.ack_protocol === 0 && cut.row.subscription_protocol === 0;
   }
 
+  // A statement facet still needs the original Book scan. It can reuse the
+  // same proof of zero active selections without acquiring a hit window.
+  function preparedStatementFacet(cut: Awaited<ReturnType<typeof loadBootstrap>>) {
+    const { capture, dependencyKeys } = cut.definition;
+    if (cut.row.snapshot_kind !== 'prepared' || 'representation' in capture || !('facetPopulation' in capture))
+      return false;
+    const property = capture.facetPopulation;
+    return (
+      typeof property === 'string' &&
+      property.length > 0 &&
+      dependencyKeys.some((key) => key.kind === 'property' && key.property === property)
+    );
+  }
+
+  // Ordinary prepared Subject cuts can count events inside one open window.
+  // This grants neither a wider home walk nor a packed Subject range.
+  function admitsPreparedSubjectEvents(cut: Awaited<ReturnType<typeof loadBootstrap>>, inputLimit: number) {
+    const { row, definition } = cut;
+    const { capture } = definition;
+    return (
+      inputLimit <= 64 &&
+      row.state === 'adopted' &&
+      row.snapshot_kind === 'prepared' &&
+      row.publication_job === null &&
+      row.coverage_publication === null &&
+      row.held_birth === null &&
+      !('catalogueCoverage' in capture) &&
+      !('representation' in capture) &&
+      !('purpose' in capture) &&
+      !('facetPopulation' in capture)
+    );
+  }
+
+  function admitsRepairHomeBatch(cut: Awaited<ReturnType<typeof loadBootstrap>>, subjectPublication: boolean) {
+    return subjectPublication || 'representation' in cut.definition.capture || preparedStatementFacet(cut);
+  }
+
   type RepairReadScope = {
     input: Omit<NativeSourceRepairStepRead, 'predecessor'>;
     deadline: number;
@@ -5668,18 +6000,46 @@ export function createNativePublicFilterSourceBinding(
             !isDeepStrictEqual(currentDigests, receiptDigests)
           )
             throw new BindingError('binding_mismatch');
+          // An independently verified, complete page can outlive its required head.
+          // This hint is private to the failed settlement, never serving or ACK evidence.
+          const repair =
+            proof &&
+            'representation' in cut.definition.capture &&
+            cut.definition.capture.populationCoverage &&
+            page.status === 'complete'
+              ? bookProjectionRepair.getStore()
+              : undefined;
           if (
             !(await retainedPublicFilterProjectionDependenciesCurrent(
               db,
-              {
-                page,
-                meaning: { digest: cut.definition.meaning.digest },
-              },
+              { page, meaning: { digest: cut.definition.meaning.digest } },
               { deadline },
+              (partition, epoch, position) => {
+                if (
+                  repair?.pool === pool &&
+                  repair.bootstrap === input.bootstrap &&
+                  isDeepStrictEqual(repair.consumer, input.queried.consumer)
+                )
+                  repair.displaced = {
+                    observation: input.queried.snapshot.observation,
+                    execution: input.execution,
+                    partition,
+                    epoch,
+                    position,
+                  };
+              },
             ))
           )
             throw new BindingError('owner_unavailable');
-          await currentRepairHome(input.bootstrap, input.execution, project, page.source, db);
+          const settlement =
+            proof &&
+            stockSubjectRepairAdvance(cut, originalSubject) &&
+            input.queried.snapshot.kind === 'prepared' &&
+            page.status === 'complete' &&
+            page.repairLocators.length > 0
+              ? input.queried.consumer
+              : undefined;
+          await currentRepairHome(input.bootstrap, input.execution, project, page.source, db, settlement);
           // Every locator shares this verified page and its currentness checks.
           repairs = page.repairLocators.map((locator) =>
             producedRepair(input.bootstrap, input.execution, step, page, locator),
@@ -5768,8 +6128,8 @@ export function createNativePublicFilterSourceBinding(
           } else {
             if (
               record.bridgeEvents !== undefined &&
-              !subjectPublication &&
-              !('representation' in cut.definition.capture)
+              !admitsRepairHomeBatch(cut, subjectPublication) &&
+              !admitsPreparedSubjectEvents(cut, row.input_limit)
             )
               throw new BindingError('binding_mismatch');
             const bridge = await advanceCreationBridge(
@@ -5814,7 +6174,12 @@ export function createNativePublicFilterSourceBinding(
                 row.input_limit,
                 db,
                 cost,
+                mixed,
                 record,
+                false,
+                mixed || stockSubjectRepairAdvance(cut, originalSubject) || preparedStatementFacet(cut)
+                  ? cut.definition.meaning.digest
+                  : undefined,
               );
               expected = scanned.next;
               expectedScan = scanned.receipt;
@@ -5980,6 +6345,7 @@ export function createNativePublicFilterSourceBinding(
               record.input.heldBirth === undefined &&
               subjectPublication &&
               record.scan?.kind === 'semantic' &&
+              !record.scan.emptyBooks &&
               subjectHomeScan(record.next)
                 ? {
                     nextScan: {
@@ -6554,7 +6920,7 @@ export function createNativePublicFilterSourceBinding(
           (!Number.isInteger(input.homeLimit) ||
             input.homeLimit < input.inputLimit ||
             input.homeLimit > repairHomeBatchLimit ||
-            (!('representation' in cut.definition.capture) && !boundSubjectPublication(cut, input)))
+            !admitsRepairHomeBatch(cut, boundSubjectPublication(cut, input)))
         )
           throw new BindingError('binding_mismatch');
         if (cut.row.coverage_publication) throw new BindingError('owner_unavailable');

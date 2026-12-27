@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import type {
   IdentityJobRef,
   IdentityReceipt,
   IdentityEpochStore,
-} from '../../src/semantic/identity-epoch-contract.ts';
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { digest, epochFixture, release, type EpochFixture } from './support/identity-epoch.ts';
 
 let f: EpochFixture;
@@ -106,7 +106,8 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
       f.pool,
       {
         partition: store.controlPartition,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         authorization: await f.authorization('subject:merge'),
       },
       (tx) =>
@@ -158,7 +159,7 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
   expect((await store.readJob(f.pool, job))?.mapping?.frontier).toEqual(saved?.mapping?.frontier);
   // No fake Search/Library implementation: STORE/mapping acceptance remains independently runnable.
   await expect(
-    runCommand(f.pool, { partition: store.controlPartition }, (tx) => store.publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: store.controlPartition }, (tx) => store.publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
   expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'pending', job });
 });

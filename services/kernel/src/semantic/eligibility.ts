@@ -19,7 +19,7 @@ import type {
 import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProducer } from '../access/work.ts';
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
-import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { hasPretransactionReadSession, hasQueryAccounting, withBoundedReadConnection } from '../database/pool.ts';
 import {
   prepareReadDecisions,
@@ -43,6 +43,7 @@ import {
 } from '../access/subject-detail-permission-clock.ts';
 import { memoizedValue } from '../memoized.ts';
 import contextPublicEvidence from './context-public-evidence.sql';
+import { standardQuestionPreparation, type StandardQuestionValidator } from './standard-question-preparation.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import detailEligibility from './detail-eligibility.sql';
 import subjectPublicEvidence from './scope-leaf-evidence-eligibility.sql';
@@ -285,18 +286,35 @@ const globalReadActions: ReadonlySet<string> = new Set(['subject:read', 'definit
 
 export function globalReadEligibility(action: GlobalReadAction): ResourceEligibility {
   if (!globalReadActions.has(action)) throw new TypeError('Unsupported global read action');
+  return globalEligibility(action);
+}
 
+export function standardDefinitionEligibility(accept: StandardQuestionValidator) {
+  const question = standardQuestionPreparation(accept);
+  return question && globalEligibility('definitions:read', question);
+}
+
+function globalEligibility(
+  action: GlobalReadAction,
+  question?: ReturnType<typeof standardQuestionPreparation>,
+): ResourceEligibility {
   const resource = { route: 0, id: GLOBAL_CONTEXT };
+  let consumed = false;
   const prepare = measured<Prepare, { kind: string } | null>(
     ({ resource }) => pointWork(resource, bytes({ kind: 'community' }), true),
-    async ({ pool, resource: identity, deadline }) => {
+    async ({ pool, resource: identity, deadline, preparePoint }) => {
       const shared = globalReadPreparation(pool);
       if (shared?.context !== undefined) return { value: shared.context, usage: EMPTY_ACCESS_WORK };
       const row =
         (await withBoundedReadConnection(
           pool,
           deadline,
-          (client) => point(client, contextPublicEvidence, { route: identity.route, context_id: identity.id }),
+          (client) => {
+            const input = { route: identity.route, context_id: identity.id };
+            return preparePoint
+              ? preparePoint(client, contextPublicEvidence, input)
+              : point(client, contextPublicEvidence, input);
+          },
           eligibilityReadOptions(deadline),
         )) ?? null;
       if (row && shared) shared.context = row;
@@ -327,9 +345,29 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
   return createResourcePublicEligibility({
     resource,
     action,
+    point: action === 'definitions:read',
     work: { prepare: prepare.producer, verify: verify.producer },
-    prepare: prepare.run,
-    verify: verify.run,
+    prepare(context) {
+      if (!question) return prepare.run(context);
+      const { pool, deadline, preparePoint } = context;
+      if (consumed || !preparePoint || context.work || context.time || globalReadPreparation(pool))
+        throw new AccessUnavailableError('overloaded');
+      consumed = true;
+      return withBoundedReadConnection(
+        pool,
+        deadline,
+        (client) => preparePoint(client, question, undefined),
+        eligibilityReadOptions(deadline),
+      );
+    },
+    async verify(context) {
+      if (!context.readPoint) return verify.run(context);
+      const current = await context.readPoint<{ public_floor: boolean }>(
+        `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS public_floor`,
+        nativeQueryValues(contextPublicExists, { route: context.resource.route, context_id: context.resource.id }),
+      );
+      return current?.public_floor === true;
+    },
   });
 }
 

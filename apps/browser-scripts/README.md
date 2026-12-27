@@ -37,7 +37,7 @@ Review the manager, permission changes and in-page SDK controls in the shared
 Run `bun run build` from this workspace after installing the repository dependencies. In Chrome
 138 or newer, open `chrome://extensions`, enable developer mode to load an unpacked extension,
 choose this workspace's `dist/` folder and enable **Allow User Scripts** in extension Details.
-Reopen the manager after changing the toggle. Reload the extension if Chrome still reports it paused.
+Choose **Check again** in the manager after changing the toggle. Reload the extension if user scripts remain unavailable.
 
 1. Open **Reading time** in Catalogue. Select version 1.0.0 and read the source. Choose
    en.wikipedia.org, install it and open an article. Reload an existing article to see the estimate.
@@ -45,18 +45,22 @@ Reopen the manager after changing the toggle. Reload the extension if Chrome sti
 2. Follow **Review update**. Compare the lines, the additional site and the storage and menu permissions.
    **Cancel** returns to the installed version without applying your choices.
    Choose the sites for 1.1.0 explicitly. Changing version clears the previous release's values.
-3. **Installed** opens the pinned release. Disable the script, revoke some or all sites, or uninstall.
+3. **Installed** opens the pinned release. **Enable this script** shows the saved preference.
+   **Ready on selected sites** means Chrome registered the script for matching page loads.
+   If it could not start, check **Site access** or choose **Retry start**. A retry checks all installed
+   scripts using saved access. Follow any remaining failure to its own installed version.
+   Disable the script, revoke some or all sites, or uninstall.
    Reload previously open pages to stop existing code and remove any UI it added.
 4. Use **New script** or **Make a copy** to start writing. Save under your own namespace, then download
    the version. Saved releases, site grants and script storage remain independent. Drafts live in the
    editor tab. **Import** adds the selected file to the catalogue for review without running it.
 5. **Share through the REZICS Catalogue** shows file length and SHA-256 for the exported UTF-8 source.
-   Share the file at an authorized location. Search for the [Package](../../packages/definitions/README.md#creative-assets-and-packages)
+   Share the file at an authorized location. Search for the [Package](../../packages/definitions/docs/software.md#creative-assets-and-packages)
    on Web and create a Package Release linked to it with version and file evidence. These links open
    Web's existing contribution flow. No source upload, sign-in or publication happens in Scripts.
    A local digest helps compare files. Check publisher identity and licensing independently.
 
-6. In **Community**, enter a Package Release title or exact ID. Review its evidence and follow the
+6. In **Community**, search by Package Release title or paste its REZICS link or exact ID. Review its evidence and follow the
    publisher link to obtain the file. Select the downloaded file on that row. Scripts rechecks the
    public release, verifies the length, SHA-256 and version, and adds the source for local review.
    A match establishes byte identity. Inspect the source before installation. Community sends a
@@ -79,8 +83,8 @@ all-tab access, arbitrary cross-site requests, external messaging or a connectio
 
 The worker serializes writes and rejects stale catalogue revisions. It saves the updated decision before
 synchronizing registrations. A stale loader cannot launch code. Lost site access or a superseded release
-invalidates both the launch key and the SDK channel. Registration failure shows a paused script with
-retry. Refresh, browser startup and extension update reconcile exact installed registrations.
+invalidates both the launch key and the SDK channel. Settings can be saved even when registration fails.
+Refresh, browser startup and extension update reconcile exact installed registrations.
 A denied Chrome prompt leaves the previous installation intact.
 
 Each registration contains only a manager loader. The dedicated user-script message handler checks the

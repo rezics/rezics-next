@@ -1,12 +1,14 @@
+import { discoveryWindow } from './discovery-window.ts';
 import {
   FEED_CONTINUE_WIDTH,
   FEED_LANES,
-  FeedBoundExceededError,
+  FEED_RECENT_PRIVATE_LIMIT,
   FeedRefusedError,
   type FeedActor,
   type FeedApplicationPorts,
   type FeedContinuationSubject,
   type FeedItem,
+  type PublishedFeedItem,
   type FeedLane,
   type FeedLaneCandidate,
   type FeedLaneLoad,
@@ -22,6 +24,8 @@ import {
   admitFeedCandidateReservation,
   admitFeedPageLimit,
   advanceFeedFrontier,
+  canonicalFeedObject,
+  feedDiscoveryBudget,
   feedHasReadyFrontier,
   feedLaneWidths,
   initialFeedPosition,
@@ -30,6 +34,14 @@ import {
   rejectFeedKindMismatches,
   rewindFeedLanes,
 } from '../core/index.ts';
+
+function publishedItem(item: FeedItem): item is PublishedFeedItem {
+  return (
+    item.source !== 'discovery' ||
+    item.destination.kind !== 'subject' ||
+    ('about' in item.summary && !!item.summary.about?.revision)
+  );
+}
 
 function asAccount(actor: FeedActor) {
   return actor.kind === 'account' ? actor : undefined;
@@ -83,8 +95,13 @@ export function createFeedApplication(
       }
       const personal = actor.kind === 'account';
       if (stream === 'following' && !personal) return ports.refuse('authentication_required');
+      const explore = query.mix === 'explore';
+      if ((explore && stream !== 'home') || (query.focus !== undefined && !explore))
+        return ports.refuse('invalid_request');
+      if (explore && !personal) return ports.refuse('authentication_required');
+      const widths = feedLaneWidths({ stream, personal, limit, explore });
       const account = asAccount(actor);
-      const admissions: Promise<void>[] = [];
+      const admissions: Promise<void | 'global'>[] = [];
       if (account) {
         if (
           !account.scopes.includes('follow:list') ||
@@ -98,19 +115,25 @@ export function createFeedApplication(
           admissions.push(ports.admission.readingProgress(account, deadline));
         }
       }
-      if (stream === 'home') admissions.push(ports.admission.discovery(actor, query.kind, deadline));
+      if (stream === 'home') admissions.push(ports.admission.discovery(actor, query.kind, deadline, explore));
       // Each owner admits its own boundary. Drain all reads and keep the same denial precedence.
-      for (const admission of await Promise.allSettled(admissions))
-        if (admission.status === 'rejected') throw admission.reason;
+      const grants = await Promise.allSettled(admissions);
+      for (const admission of grants) if (admission.status === 'rejected') throw admission.reason;
+      const globalDiscovery = grants.some((grant) => grant.status === 'fulfilled' && grant.value === 'global');
       const now = ports.now();
-      const bindingQuery: FeedReadQuery = {
+      const bindingQuery: FeedReadQuery & { global?: true } = {
         ...query,
+        ...(globalDiscovery && { global: true as const }),
         stream,
         limit,
       };
       const position: FeedPosition = query.cursor
         ? await ports.cursor.decode(actor, bindingQuery, languages, query.cursor, now)
-        : initialFeedPosition({ stream, personal, boundary: now.toISOString() });
+        : {
+            ...initialFeedPosition({ stream, personal, boundary: now.toISOString() }),
+            ...(explore && { continue: false as const }),
+            ...(explore && widths.following === 0 && { following: false as const }),
+          };
       const question =
         query.ratingQuestionId === undefined
           ? undefined
@@ -121,36 +144,24 @@ export function createFeedApplication(
       let realmPopulation: FeedRealmSession | undefined;
       if (query.realmId !== undefined) {
         realm = await ports.realm.open(actor, query.realmId, deadline);
-        if (stream === 'home')
-          realmPopulation = await ports.realm.openPopulation(actor, realm, deadline);
+        if (stream === 'home') realmPopulation = await ports.realm.openPopulation(actor, realm, deadline);
       }
       const sources = mutableSources(initialFeedSources({ stream, personal }));
       const lanes: Record<FeedLane, FeedLaneCandidate[]> = { continue: [], following: [], discovery: [] };
-      const next: {
-        boundary: string;
-        turn: number;
-        discovery: FeedPosition['discovery'];
-        following: FeedPosition['following'];
-        continue: FeedPosition['continue'];
-        resume: FeedPosition['resume'];
-        ratingQuestionRevision?: number;
-      } = { ...position };
+      const next: { -readonly [K in keyof FeedPosition]: FeedPosition[K] } = { ...position };
       if (question) next.ratingQuestionRevision = question.revision;
       let continueFingerprint = '';
       let discoveryAsOf: string | undefined;
       let retainedDiscovery: FeedLaneLoad['retainedDiscovery'];
-      const widths = feedLaneWidths({ stream, personal, limit });
-      try {
-        admitFeedCandidateReservation({
-          discovery: widths.discovery,
-          following: widths.following,
-          continued: widths.continued,
-          realmSelected: realm !== undefined,
-        });
-      } catch (error) {
-        if (error instanceof FeedBoundExceededError) throw error;
-        throw error;
+      if (explore) {
+        sources.continue = 'not_requested';
+        if (!widths.following) sources.following = 'not_requested';
       }
+      admitFeedCandidateReservation({
+        ...widths,
+        focused: !!query.focus,
+        realmSelected: realm !== undefined,
+      });
 
       const failLane = (lane: FeedLane, error: unknown) => {
         lanes[lane] = [];
@@ -162,14 +173,19 @@ export function createFeedApplication(
         if (lane === 'continue') next.resume = position.resume;
       };
 
+      let discoveryReplay: string | undefined;
       const loadLane = async (lane: FeedLane, selectedFollowing?: readonly string[]) => {
         if (position[lane] === false) return;
         try {
           if (lane === 'discovery') {
             if (!ports.discovery) throw new FeedRefusedError('dependency_unavailable');
-            const page = await ports.discovery.page({
+            const page = await discoveryWindow(ports.discovery, {
               actor,
               limit: widths.discovery,
+              candidateLimit: feedDiscoveryBudget(widths.discovery, widths.continued, !!query.focus),
+              ...(position.recentPrivate && { recentPrivate: position.recentPrivate }),
+              ...(globalDiscovery && { global: true as const }),
+              ...(query.focus && { focus: query.focus }),
               languages,
               deadline,
               ...(stream === 'home' &&
@@ -183,6 +199,7 @@ export function createFeedApplication(
             });
             retainedDiscovery = page.retainedDiscovery;
             discoveryAsOf = page.asOf;
+            discoveryReplay = page.replay;
             lanes.discovery = [...page.candidates];
             next.discovery = page.next;
             return;
@@ -249,6 +266,8 @@ export function createFeedApplication(
         for (const outcome of outcomes) if (outcome.status === 'rejected') throw outcome.reason;
       };
       try {
+        // A Discovery position belongs to the last consumed key, so a private
+        // lane need not delay the catalogue or predict how many places it needs.
         await loadLanes(FEED_LANES);
         const qualifyQuestionLanes = async (selected: readonly FeedLane[]) => {
           if (!question) return;
@@ -367,8 +386,7 @@ export function createFeedApplication(
           const selected = [...new Set(feedItems.map((item) => item.source))];
           let discoveryFailure: PromiseRejectedResult | undefined;
           await realm?.finish();
-          if (query.realmId !== undefined)
-            realm = await ports.realm.open(actor, query.realmId, deadline);
+          if (query.realmId !== undefined) realm = await ports.realm.open(actor, query.realmId, deadline);
           const loadCurrentLanes = async (selectedLanes: readonly FeedLane[]) => {
             // The native Following and Continue reads themselves authorize the
             // selected private activity after the viewer read has settled.
@@ -417,14 +435,20 @@ export function createFeedApplication(
           await publishDiscovery();
         };
 
+        const recommendations = ports.finish.prepareRecommendations(feedItems, actor, languages, deadline);
         const cards = enrichCards();
         const [enriched, viewer, admission] = await Promise.allSettled([
           cards,
           viewerRead,
-          cards.then(async ({ advice }) => {
+          Promise.all([cards, recommendations]).then(async ([{ advice }, publishRecommendations]) => {
             const publishCurators = await ports.followingCurators?.prepare(feedItems, languages, deadline);
             if (viewerRead || (stream === 'home' && advice.hasTargets) || publishCurators) await reopenSelected();
             if (publishCurators) feedItems = publishCurators(feedItems);
+            if (publishRecommendations) {
+              const result = await publishRecommendations(feedItems);
+              feedItems = result.items;
+              if (result.rewind) rewind(result.rewind, result.error ?? new FeedRefusedError('dependency_unavailable'));
+            }
           }),
           selectedDiscovery,
         ]);
@@ -436,8 +460,17 @@ export function createFeedApplication(
         if (advice.finish) feedItems = await advice.finish(feedItems);
         await question?.finish();
         await publishDiscovery();
+        // A producer returning a provisional Subject after publication has violated the page contract.
+        if (!feedItems.every(publishedItem)) throw new FeedRefusedError('dependency_unavailable');
         const viewerFollows = account ? await ports.finish.viewerFollows?.(feedItems, account, deadline) : undefined;
 
+        // Only published private objects affect later Discovery pages. A new
+        // activity for that object still belongs in Following.
+        if (personal && next.discovery !== false) {
+          const delivered = feedItems.filter((item) => item.source !== 'discovery').map(canonicalFeedObject);
+          if (delivered.length)
+            next.recentPrivate = [...(position.recentPrivate ?? []), ...delivered].slice(-FEED_RECENT_PRIVATE_LIMIT);
+        }
         return {
           feedItems,
           ...(viewerPersonalActions === undefined ? {} : { viewerPersonalActions }),
@@ -445,6 +478,20 @@ export function createFeedApplication(
           sources,
           asOf: personal ? position.boundary : (discoveryAsOf ?? position.boundary),
           ...(reactionsAsOf === undefined ? {} : { reactionsAsOf }),
+          ...(!query.cursor &&
+            (personal || (sources.discovery === 'ready' && discoveryReplay)) && {
+              replay: await ports.cursor.encode(
+                actor,
+                bindingQuery,
+                languages,
+                {
+                  ...position,
+                  ...(sources.discovery === 'ready' && discoveryReplay && { discovery: discoveryReplay }),
+                  ...(question && { ratingQuestionRevision: question.revision }),
+                },
+                now,
+              ),
+            }),
           next: feedHasReadyFrontier(next, sources)
             ? await ports.cursor.encode(actor, bindingQuery, languages, next, now)
             : null,

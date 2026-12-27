@@ -4,6 +4,9 @@ import { createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
   readRealm,
+  readRealmIdentity,
+  readRealmIdentityAt,
+  snapshotReadActor,
   accessCheck,
   type Access,
   type Actor,
@@ -15,7 +18,7 @@ import {
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
+import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 
@@ -26,27 +29,44 @@ import readIdentity from '../semantic/read-subject-identity.sql';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import readFreshness from './aggregate-read-freshness.sql';
+import { createRankTailSource, readRankTail } from './realm-rank-tail.ts';
+import readRankPrior from './realm-rank-prior.sql';
+import readStandardQuestion from './realm-rank-standard-question.sql';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { readRankFigures } from './realm-rank-packets.ts';
+import { createFigureSource, figureKeys, proveFigureRows, type RealmRankFigureSource } from './realm-rank-figures.ts';
 import {
-  copyScoredCanonicalRequest,
-  readScoredCanonicalPartition,
-  type RealmRankScoredCanonicalRequest,
-  type RealmRankScoredCanonicalPage,
+  createRankCatalogue,
+  withLocalRankPage,
+  type LocalRankPage,
+  type RealmRankCatalogue,
+} from './realm-rank-local.ts';
+import { createRankObservations, type SelectionEvidence } from './realm-rank-observation.ts';
+import type {
+  RealmRankScoredOpening,
+  RealmRankScoredCanonicalRequest,
+  RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 import {
   ratingQuestionIdentity,
   ratingQuestionView,
   readVisibleRatingQuestion,
+  readStandardDefinition,
+  requireGlobalQuestionRead,
   realmRankQuestionEligible,
   type QuestionMetadata,
   type RatingQuestionView,
 } from './question-directory.ts';
 
+export type { RealmRankFigureScope } from './realm-rank-figures.ts';
 export type {
   RealmRankScoredCanonicalKey,
+  RealmRankScoredOpening,
   RealmRankScoredCanonicalRequest,
   RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 
+export type { CatalogueObservation, LocalRankPage } from './realm-rank-local.ts';
 export type RealmRankRequest = Readonly<{
   realmId: string;
   questionId: string;
@@ -118,7 +138,8 @@ export type RealmRankFigureProof = Readonly<{
   figure: RealmRankFigureValue | null;
   updating: boolean;
 }>;
-export interface RealmRankOrderSource {
+export interface RealmRankOrderSource extends RealmRankFigureSource {
+  catalogue: RealmRankCatalogue;
   observe(
     actor: Actor,
     input: Readonly<{ realmId: string; questionId: string }>,
@@ -151,6 +172,8 @@ export interface RealmRankOrderSource {
         }>)[];
     }>
   >;
+  /** Standard-question complement after scored exhaustion. No raw repeats are returned. */
+  readUnscoredCanonicalPartition: RealmRankOrderSource['readCanonicalPartition'];
   listScoredPartitions(
     actor: Actor,
     input: Readonly<{ realmId: string; questionId: string }>,
@@ -177,6 +200,15 @@ export interface RealmRankOrderSource {
       candidates: readonly RealmRankOrderCandidate[];
     }>
   >;
+  /** One page per canonical home followed by each remaining rank home in observation order.
+   * Each page supplies one head or an explicit empty seek under the same global boundary.
+   */
+  readScoredCanonicalHeads(
+    actor: Actor,
+    input: RealmRankScoredOpening,
+    observation: RealmRankOrderObservation,
+    context: { deadline: number },
+  ): Promise<readonly RealmRankScoredCanonicalPage[]>;
   /** Raw internal candidates in score DESC, canonical name ASC (missing last), Subject ID ASC.
    * Continue with a returned candidate.key; Search still owns complete predicate admission and disclosure.
    */
@@ -218,7 +250,7 @@ type Position = {
 
 /** Publication metadata is separate from measurement identity: a caption or provenance
  * change must restart a page without assigning a new meaning to published scores. */
-function questionPublication(question: QuestionMetadata): string {
+function questionPublication(question: QuestionMetadata, home?: { epoch: number; position: string }): string {
   return createHash('sha256')
     .update(
       JSON.stringify([
@@ -231,6 +263,7 @@ function questionPublication(question: QuestionMetadata): string {
         question.labelRevision,
         question.lifecycleState,
         question.lifecycleRevision,
+        ...(home ? [home.epoch, home.position] : []),
       ]),
     )
     .digest('hex');
@@ -339,6 +372,8 @@ export function createRealmRankSource(deps: Dependencies): RealmRankSource {
   const capabilities = ratingCapabilities(deps);
   return {
     async page(actor, input, { deadline }) {
+      actor = snapshotReadActor(actor);
+      input = { ...input };
       if (
         routeOf(input.realmId) === null ||
         input.realmId === GLOBAL_CONTEXT.id ||
@@ -523,6 +558,8 @@ export function createRealmRankSource(deps: Dependencies): RealmRankSource {
 }
 
 type PriorObservation = {
+  present: boolean;
+  epoch: number;
   home: Readonly<{ partition: number; epoch: number; position: string }>;
   generation: string;
   active: boolean;
@@ -530,27 +567,76 @@ type PriorObservation = {
   updating: boolean;
 };
 
-async function readPriorObservation(
-  pool: Pool,
-  realmId: string,
-  questionId: string,
-  deadline: number,
-): Promise<PriorObservation> {
-  const route = routeOf(realmId)!;
-  return observe(pool, partitionOf(route), deadline, async (client, epoch, home) => {
-    const freshness = await readFreshness.run(client, { route, population_id: realmId });
-    if (!freshness) throw new Error('Rating prior freshness is unavailable');
-    const result = await client.query<{ generation: string; active: boolean; identity: string | null }>(
-      `SELECT generation::text,start_count IS NOT NULL AS active,question_identity AS identity
-       FROM rating.population_prior_epoch WHERE route=$1 AND question_id=$2 AND population_id=$3`,
-      [route, questionId, realmId],
-    );
-    return {
-      ...(result.rows[0] ?? { generation: '0', active: false, identity: null }),
-      updating: freshness.updating,
-      home: { partition: partitionOf(route), epoch, position: home.position.toString() },
-    };
+function standardMetadata(row: Awaited<ReturnType<typeof readStandardQuestion.run>>) {
+  const partition = partitionOf(routeOf(STANDARD_QUESTION_ID)!);
+  if (!row) throw new CommandUnavailableError('deadline', partition);
+  if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
+  if (row.id !== STANDARD_QUESTION_ID || row.realmId !== null) throw new ProblemError('not_found');
+  const { revision, label, grain, minimumUnits, maximumUnits, stepUnits } = row;
+  if (
+    revision == null ||
+    label == null ||
+    grain == null ||
+    minimumUnits == null ||
+    maximumUnits == null ||
+    stepUnits == null
+  )
+    throw new ProblemError('index_not_ready');
+  const question: QuestionMetadata = {
+    id: row.id,
+    ownerId: row.ownerId,
+    realmId: row.realmId,
+    meaning: row.meaning,
+    revision,
+    label,
+    grain,
+    minimumUnits,
+    maximumUnits,
+    stepUnits,
+    presentationLabel: row.presentationLabel,
+    labelRevision: row.labelRevision,
+    lifecycleState: row.lifecycleState,
+    lifecycleRevision: row.lifecycleRevision,
+  };
+  return { question, partition, epoch: row.homeEpoch, position: row.homePosition };
+}
+
+async function standardAt(client: PoolClient) {
+  const row = await nativeSourceQuery(client, readStandardQuestion, {
+    question_id: STANDARD_QUESTION_ID,
+    partition_no: partitionOf(routeOf(STANDARD_QUESTION_ID)!),
   });
+  return standardMetadata(row);
+}
+
+/** Complete the live Global check after releasing the metadata checkout on both paths. */
+async function standardRankQuestion(deps: Dependencies, actor: Actor, deadline: number) {
+  const combined = await readStandardDefinition(deps, actor, deadline, standardMetadata);
+  if (combined) return combined;
+  const observed = await withBoundedReadConnection(deps.pool, deadline, standardAt, readOptions);
+  await requireGlobalQuestionRead(deps, actor, deadline);
+  return observed;
+}
+
+async function priorAt(client: PoolClient, realmId: string, questionId: string): Promise<PriorObservation> {
+  const route = routeOf(realmId)!;
+  const partition = partitionOf(route);
+  const row = await nativeSourceQuery(client, readRankPrior, {
+    partition_no: partition,
+    route,
+    question_id: questionId,
+    population_id: realmId,
+  });
+  if (!row || row.writeState === 'moved') throw new ProblemError('partition_unavailable');
+  return {
+    present: row.epoch != null,
+    epoch: row.epoch ?? 0,
+    generation: row.generation ?? '0',
+    active: row.active,
+    identity: row.identity,
+    updating: row.updating,
+    home: { partition, epoch: row.homeEpoch, position: row.position },
+  };
 }
 
 function authorityDigest(actor: Actor): string {
@@ -558,79 +644,139 @@ function authorityDigest(actor: Actor): string {
   return createHash('sha256').update(JSON.stringify(authority)).digest('hex');
 }
 
+type RankSelection = { realmId: string; questionId: string };
+
+async function selectedEvidence(
+  actor: Actor,
+  input: RankSelection,
+  realm: NonNullable<Awaited<ReturnType<typeof readRealmIdentity>>>,
+  standard: Awaited<ReturnType<typeof standardAt>> | undefined,
+  question: QuestionMetadata | null,
+  readPrior: () => Promise<PriorObservation>,
+) {
+  if (!question || (question.realmId !== null && question.realmId !== input.realmId))
+    throw new ProblemError('not_found');
+  if (question.lifecycleState === 'retired') throw new RealmRankQuestionUnavailableError('retired');
+  if (!realmRankQuestionEligible(question)) throw new ProblemError('invalid_request');
+  const questionIdentity = ratingQuestionIdentity(question);
+  const prior = await readPrior();
+  // A pending population cannot prove eligibility, including for an empty scored set.
+  if (prior.updating) throw new ProblemError('index_not_ready');
+  const priorActive = prior.active && prior.identity === questionIdentity;
+  // Deactivation advances generation without starting another active epoch.
+  if (
+    priorActive &&
+    (!Number.isSafeInteger(prior.epoch) ||
+      prior.epoch < 1 ||
+      !Number.isSafeInteger(Number(prior.generation)) ||
+      Number(prior.generation) < 1)
+  )
+    throw new ProblemError('index_not_ready');
+  const live: SelectionEvidence = {
+    populationId: input.realmId,
+    questionPublication: questionPublication(question, standard),
+    questionProvenance: question.realmId ?? GLOBAL_CONTEXT.id,
+    populationHome: prior.home,
+    question: ratingQuestionView(question),
+    questionIdentity,
+    questionRevision: question.revision,
+    priorGeneration: prior.generation,
+    priorEpoch: priorActive ? prior.epoch : null,
+    priorIdentity: prior.identity,
+    priorActive,
+    priorUpdating: prior.updating,
+    realmAuthority: authorityDigest(actor),
+    // Restoration can preserve both the publication head and its visibility.
+    realmRevision: createHash('sha256')
+      .update(
+        JSON.stringify([realm.headRevisionId, realm.state, realm.visibility, realm.contextId, realm.realmVersion]),
+      )
+      .digest('hex'),
+  };
+  return { live, standard, prior };
+}
+
+async function rankSelection(deps: Dependencies, actor: Actor, input: RankSelection, deadline: number) {
+  if (routeOf(input.realmId) === null || input.realmId === GLOBAL_CONTEXT.id || routeOf(input.questionId) === null)
+    throw new ProblemError('invalid_request');
+  const realm = await readRealmIdentity(deps, actor, input.realmId, { deadline });
+  if (!realm) throw new ProblemError('not_found');
+  const standard =
+    input.questionId === STANDARD_QUESTION_ID ? await standardRankQuestion(deps, actor, deadline) : undefined;
+  const question = standard
+    ? standard.question
+    : await readVisibleRatingQuestion(deps, actor, input.questionId, deadline);
+  return selectedEvidence(actor, input, realm, standard, question, () =>
+    withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      (client) => priorAt(client, input.realmId, input.questionId),
+      readOptions,
+    ),
+  );
+}
+
+function catalogueIO(deps: Dependencies) {
+  return {
+    async selection(actor: Actor, input: RankSelection, deadline: number) {
+      return (await rankSelection(deps, actor, input, deadline)).live;
+    },
+    connection<T>(deadline: number, read: (client: PoolClient) => Promise<T>) {
+      return withBoundedReadConnection(deps.pool, deadline, read, readOptions);
+    },
+    snapshot<T>(deadline: number, read: (client: PoolClient) => Promise<T>) {
+      return withBoundedReadOnlyTransaction(deps.pool, deadline, read, readOptions);
+    },
+    figures: readRankFigures,
+  };
+}
+
+/** Installed Search is the sole consumer. Each private window proves the same
+ * selection on its own snapshot, between two live authority decisions. */
+export function withRealmRankPage<T>(
+  deps: Dependencies,
+  actor: Actor,
+  realmId: string,
+  deadline: number,
+  work: (page: LocalRankPage) => Promise<T>,
+) {
+  const clock = ratingCapabilities(deps).clock;
+  return withLocalRankPage(
+    {
+      ...catalogueIO(deps),
+      async current(client, authority, input) {
+        const realm = await readRealmIdentityAt(client, input.realmId, clock().toISOString());
+        if (!realm) throw new ProblemError('not_found');
+        const standard = await standardAt(client);
+        const { live } = await selectedEvidence(authority, input, realm, standard, standard.question, () =>
+          priorAt(client, input.realmId, input.questionId),
+        );
+        return live;
+      },
+    },
+    actor,
+    realmId,
+    deadline,
+    work,
+  );
+}
+
 /** Native observations, canonical score/name/ID and name/ID candidates, and exact figure primitives.
  * Search owns admitted predicate composition and disclosure. The compatibility page remains scored-only.
  */
 export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSource {
+  deps = { ...deps };
+  const io = catalogueIO(deps);
   const canonicalNames = createSubjectCanonicalNames(deps.pool);
-  const reobserve = async (
-    actor: Actor,
-    input: Readonly<{ realmId: string; questionId: string }>,
-    expected: RealmRankOrderObservation,
-    deadline: number,
-  ) => {
-    const current = await source.observe(actor, input, { deadline });
-    if (
-      current.populationId !== expected.populationId ||
-      current.questionIdentity !== expected.questionIdentity ||
-      current.questionRevision !== expected.questionRevision ||
-      current.questionPublication !== expected.questionPublication ||
-      current.questionProvenance !== expected.questionProvenance ||
-      current.priorGeneration !== expected.priorGeneration ||
-      current.priorEpoch !== expected.priorEpoch ||
-      current.priorIdentity !== expected.priorIdentity ||
-      current.priorActive !== expected.priorActive ||
-      current.priorUpdating !== expected.priorUpdating ||
-      current.realmAuthority !== expected.realmAuthority ||
-      current.realmRevision !== expected.realmRevision ||
-      current.publicationGeneration !== expected.publicationGeneration ||
-      JSON.stringify(current.scoredHomes) !== JSON.stringify(expected.scoredHomes) ||
-      current.canonicalPopulation.generation !== expected.canonicalPopulation?.generation ||
-      JSON.stringify(current.canonicalPopulation.homes) !== JSON.stringify(expected.canonicalPopulation?.homes) ||
-      current.populationHome.partition !== expected.populationHome?.partition ||
-      current.populationHome.epoch !== expected.populationHome?.epoch ||
-      current.populationHome.position !== expected.populationHome?.position
-    )
-      throw new ProblemError('search_restart_required');
-  };
-  // Reobserve even empty batches. Caller-held metadata never replaces current Realm/question authority.
-  const checked = async <T>(
-    actor: Actor,
-    input: Readonly<{ realmId: string; questionId: string }>,
-    expected: RealmRankOrderObservation,
-    deadline: number,
-    partition: number,
-    read: (
-      client: PoolClient,
-      epoch: number,
-      home: NonNullable<Awaited<ReturnType<typeof readPartition>>>,
-    ) => Promise<T>,
-  ): Promise<T> => {
-    await reobserve(actor, input, expected, deadline);
-    const result = await observe(deps.pool, partition, deadline, read);
-    await reobserve(actor, input, expected, deadline);
-    return result;
-  };
-  const source: RealmRankOrderSource = {
-    async observe(actor, input, { deadline }) {
-      actor = structuredClone(actor);
-      input = { realmId: input.realmId, questionId: input.questionId };
-      if (routeOf(input.realmId) === null || input.realmId === GLOBAL_CONTEXT.id || routeOf(input.questionId) === null)
-        throw new ProblemError('invalid_request');
-      const realm = await readRealm(deps, actor, input.realmId, { deadline });
-      if (!realm) throw new ProblemError('not_found');
-      const question = await readVisibleRatingQuestion(deps, actor, input.questionId, deadline);
-      if (!question || (question.realmId !== null && question.realmId !== input.realmId))
-        throw new ProblemError('not_found');
-      if (question.lifecycleState === 'retired') throw new RealmRankQuestionUnavailableError('retired');
-      if (!realmRankQuestionEligible(question)) throw new ProblemError('invalid_request');
-      const questionIdentity = ratingQuestionIdentity(question);
-      const prior = await readPriorObservation(deps.pool, input.realmId, input.questionId, deadline);
-      // A pending population cannot prove eligibility, including for an empty scored set.
-      if (prior.updating) throw new ProblemError('index_not_ready');
-      const priorActive = prior.active && prior.identity === questionIdentity;
-      if (priorActive && (!Number.isSafeInteger(Number(prior.generation)) || Number(prior.generation) < 1))
-        throw new Error('Invalid prior generation');
+  const {
+    observe: capture,
+    selection,
+    reobserve,
+    readScoredCanonicalHeads,
+    readScoredCanonicalPartition,
+  } = createRankObservations({
+    selection: io.selection,
+    async inventories(input, deadline) {
       const publication = await withBoundedReadConnection(
         deps.pool,
         deadline,
@@ -686,27 +832,67 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
       });
       const canonicalPopulation = await canonicalNames.observe({ deadline });
       return {
-        populationId: input.realmId,
-        questionPublication: questionPublication(question),
-        questionProvenance: question.realmId ?? GLOBAL_CONTEXT.id,
-        populationHome: prior.home,
-        question: ratingQuestionView(question),
-        questionIdentity,
-        questionRevision: question.revision,
-        priorGeneration: prior.generation,
-        priorEpoch: priorActive ? Number(prior.generation) : null,
-        priorIdentity: prior.identity,
-        priorActive,
-        priorUpdating: prior.updating,
-        realmAuthority: authorityDigest(actor),
-        realmRevision: `${realm.headRevisionId}:${realm.state}:${realm.visibility}`,
         publicationGeneration: createHash('sha256').update(JSON.stringify(scoredHomes)).digest('hex'),
         scoredHomes,
         canonicalPopulation,
       };
     },
+    withHome: (partition, deadline, read) =>
+      observe(deps.pool, partition, deadline, (client, epoch, home) =>
+        read(client, { epoch, position: BigInt(home.position) }),
+      ),
+  });
+  // Reobserve even empty batches. Caller-held metadata never replaces current Realm/question authority.
+  const checked = async <T>(
+    actor: Actor,
+    input: Readonly<{ realmId: string; questionId: string }>,
+    expected: RealmRankOrderObservation,
+    deadline: number,
+    partition: number,
+    read: (
+      client: PoolClient,
+      epoch: number,
+      home: NonNullable<Awaited<ReturnType<typeof readPartition>>>,
+    ) => Promise<T>,
+  ): Promise<T> => {
+    await reobserve(actor, input, expected, deadline);
+    const result = await observe(deps.pool, partition, deadline, read);
+    await reobserve(actor, input, expected, deadline);
+    return result;
+  };
+  const readFigures = io.figures;
+  const source: RealmRankOrderSource = {
+    catalogue: createRankCatalogue({ ...io, routed: capture }),
+    ...createFigureSource({
+      selection,
+      async scopeSelection(actor, input, deadline) {
+        const { live, standard, prior } = await rankSelection(deps, actor, input, deadline);
+        if (!standard) throw new ProblemError('invalid_request');
+        return {
+          live,
+          publication: questionPublication(standard.question),
+          questionHome: { partition: standard.partition, epoch: standard.epoch },
+          rawPrior: { present: prior.present, epoch: prior.epoch, active: prior.active },
+        };
+      },
+      read: (keys, deadline) =>
+        withBoundedReadConnection(deps.pool, deadline, (client) => readFigures(client, keys), readOptions),
+    }),
+    observe: capture,
+    readScoredCanonicalHeads,
+    readScoredCanonicalPartition,
+
+    readUnscoredCanonicalPartition: createRankTailSource(
+      (actor, request, expected, deadline) =>
+        checked(actor, request, expected, deadline, request.partition, (client, epoch, home) =>
+          readRankTail(client, request, expected, { epoch, position: BigInt(home.position) }),
+        ),
+      (...args) => source.proveFigures(...args),
+    ),
 
     async readCanonicalPartition(actor, input, observation, { deadline }) {
+      actor = snapshotReadActor(actor);
+      observation = structuredClone(observation);
       if (input.realmId !== observation.populationId || input.questionId !== observation.question.id)
         throw new ProblemError('invalid_request');
       const request = {
@@ -745,6 +931,9 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     },
 
     async listScoredPartitions(actor, input, observation, { deadline }) {
+      actor = snapshotReadActor(actor);
+      input = { ...input };
+      observation = structuredClone(observation);
       if (
         routeOf(input.realmId) === null ||
         input.realmId === GLOBAL_CONTEXT.id ||
@@ -777,6 +966,9 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     },
 
     async readScoredPartition(actor, input, observation, { deadline }) {
+      actor = snapshotReadActor(actor);
+      input = { ...input, after: input.after === null ? null : { ...input.after } };
+      observation = structuredClone(observation);
       if (
         routeOf(input.realmId) === null ||
         input.realmId === GLOBAL_CONTEXT.id ||
@@ -859,146 +1051,35 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
       });
     },
 
-    async readScoredCanonicalPartition(actor, input, observation, { deadline }) {
-      const request = copyScoredCanonicalRequest(input);
-      if (
-        request.realmId === GLOBAL_CONTEXT.id ||
-        request.realmId !== observation.populationId ||
-        request.questionId !== observation.question.id ||
-        !observation.priorActive ||
-        observation.priorUpdating ||
-        observation.priorEpoch === null ||
-        observation.priorIdentity !== observation.questionIdentity ||
-        !Array.isArray(observation.scoredHomes) ||
-        observation.scoredHomes.length > 4096 ||
-        !Array.isArray(observation.canonicalPopulation?.homes) ||
-        observation.canonicalPopulation.homes.length > 4096
-      )
-        throw new ProblemError('invalid_request');
-      // No caller-owned authority, observation, or continuation remains live across suspension.
-      const expected = structuredClone(observation);
-      const authority = structuredClone(actor);
-      return checked(authority, request, expected, deadline, request.partition, (client, epoch, home) =>
-        readScoredCanonicalPartition(client, request, expected, { epoch, position: BigInt(home.position) }),
-      );
-    },
-
     async proveFigures(actor, input, observation, { deadline }) {
+      const { realmId, questionId, partition } = input;
       if (
-        routeOf(input.realmId) === null ||
-        input.realmId === GLOBAL_CONTEXT.id ||
-        input.questionId !== observation.question.id ||
-        !Number.isInteger(input.partition) ||
-        input.partition < 0 ||
-        input.partition > 4095 ||
-        !Array.isArray(input.subjectIds) ||
-        input.subjectIds.length > 256
+        realmId !== observation.populationId ||
+        questionId !== observation.question.id ||
+        !Number.isInteger(partition) ||
+        partition < 0 ||
+        partition > 4095
       )
         throw new ProblemError('invalid_request');
-      const pairs = input.subjectIds.map((subjectId) => ({ subjectId, route: routeOf(subjectId) }));
-      if (
-        pairs.some(({ route }) => route === null || partitionOf(route!) !== input.partition) ||
-        new Set(input.subjectIds).size !== input.subjectIds.length
-      )
-        throw new ProblemError('invalid_request');
-      return checked(actor, input, observation, deadline, input.partition, async (client, epoch, home) => {
-        if (observation.priorUpdating) throw new ProblemError('index_not_ready');
-        if (pairs.length === 0)
-          return { partition: input.partition, epoch, position: BigInt(home.position), figures: [] };
-        const result = await client.query<{
-          subjectId: string;
-          count: string | null;
-          mean: string | null;
-          score: string | null;
-          priorEpoch: number | null;
-          revision: string | null;
-          asOf: Date | null;
-          identity: string | null;
-          priorGeneration: string | null;
-          pending: boolean;
-          rankIdentity: string | null;
-          rankGeneration: string | null;
-          rankScore: string | null;
-        }>(
-          `WITH requested AS (
-             SELECT * FROM unnest($1::uuid[],$2::integer[]) AS input(subject_id,route)
-           )
-           SELECT requested.subject_id::text AS "subjectId",figure.count::text,figure.mean::text,figure.score::text,
-                  figure.prior_epoch AS "priorEpoch",figure.revision::text,figure.as_of AS "asOf",
-                  figure.question_identity AS identity,figure.published_prior_generation::text AS "priorGeneration",
-                  figure.pending_position IS NOT NULL AS pending,
-                  rank.question_identity AS "rankIdentity",rank.prior_generation::text AS "rankGeneration",
-                  rank.score::text AS "rankScore"
-           FROM requested
-           LEFT JOIN rating.public_figure AS figure
-             ON figure.route=requested.route AND figure.question_id=$3 AND figure.population_id=$4
-            AND figure.subject_id=requested.subject_id
-           LEFT JOIN rating.realm_rank AS rank
-             ON rank.partition_no=$5 AND rank.question_id=$3 AND rank.population_id=$4
-            AND rank.subject_id=requested.subject_id
-           ORDER BY requested.subject_id`,
-          [
-            pairs.map(({ subjectId }) => subjectId),
-            pairs.map(({ route }) => route),
-            input.questionId,
-            input.realmId,
-            input.partition,
-          ],
-        );
-        if (
-          result.rows.length !== pairs.length ||
-          new Set(result.rows.map(({ subjectId }) => subjectId)).size !== pairs.length
-        )
-          throw new Error('Figure eligibility observation is incomplete');
-        const figures = result.rows.map((row): RealmRankFigureProof => {
-          const count = row.count === null ? null : Number(row.count);
-          const figureIdentityMatches = row.identity === observation.questionIdentity;
-          const eligibleByPrior =
-            observation.priorActive &&
-            observation.priorIdentity === observation.questionIdentity &&
-            row.priorGeneration === observation.priorGeneration;
-          const currentRank =
-            eligibleByPrior &&
-            row.rankIdentity === observation.questionIdentity &&
-            row.rankGeneration === observation.priorGeneration &&
-            row.rankScore !== null;
-          const eligibleFigure =
-            eligibleByPrior && figureIdentityMatches && count !== null && count >= 5 && row.score !== null;
-          if (currentRank !== eligibleFigure) throw new Error('Figure and ordered-rank publication disagree');
-          const scored = currentRank && eligibleFigure;
-          if (count !== null && (!Number.isSafeInteger(count) || count < 0)) throw new Error('Invalid figure count');
-          if (row.mean !== null && !Number.isFinite(Number(row.mean))) throw new Error('Invalid figure mean');
-          if (row.score !== null && !Number.isFinite(Number(row.score))) throw new Error('Invalid figure score');
-          if (row.revision !== null && !/^[1-9][0-9]{0,18}$/.test(row.revision))
-            throw new Error('Invalid figure revision');
-          const figure =
-            count === null ||
-            count < 5 ||
-            !figureIdentityMatches ||
-            row.mean === null ||
-            row.revision === null ||
-            !row.asOf
-              ? null
-              : {
-                  subjectId: row.subjectId,
-                  count,
-                  mean: Number(row.mean) * (input.questionId === STANDARD_QUESTION_ID ? 1 : 2),
-                  score: scored ? Number(row.score) * (input.questionId === STANDARD_QUESTION_ID ? 1 : 2) : null,
-                  priorEpoch: scored ? (row.priorEpoch === null ? null : Number(row.priorEpoch)) : null,
-                  revision: row.revision,
-                  asOf: row.asOf.toISOString(),
-                };
-          if (row.pending || observation.priorUpdating || (scored && figure === null))
-            throw new Error('Selected figure publication is incomplete');
-          return {
-            subjectId: row.subjectId,
+      const keys = figureKeys(input, partition);
+      const expected = structuredClone(observation);
+      return checked(
+        snapshotReadActor(actor),
+        { realmId, questionId },
+        expected,
+        deadline,
+        partition,
+        async (client, epoch, home) => {
+          const rows = keys.subject_ids.length ? await readFigures(client, keys) : [];
+          const figures = proveFigureRows(keys, rows, expected).map(({ subjectId, scored, figure, updating }) => ({
+            subjectId,
             scored,
             figure,
-            updating: false,
-          };
-        });
-        return { partition: input.partition, epoch, position: BigInt(home.position), figures };
-      });
+            updating,
+          }));
+          return { partition, epoch, position: home.position, figures };
+        },
+      );
     },
   };
   return source;

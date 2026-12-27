@@ -3,7 +3,7 @@
 ## Review an offer and recover a purchase
 
 A buyer can identify the purchased edition, check a payment and try to read without treating any one of
-those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/commerce-ownership-entitlements-benefits.md)
+those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/membership-and-ownership/purchases.md)
 of 2026-10-31 explains why a receipt can survive loss of access and why Library membership cannot grant use.
 [Commerce](../../../../docs/commerce.md) owns the monetary and authorization rules.
 
@@ -20,15 +20,15 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   A changed revision requires a fresh review. When Commerce confirms an existing purchase or an unresolved
   payment, explain that no new order was placed. Offer each disclosed record separately. Missing read scope
   can leave neither link available without making the purchase retryable.
-- Orders identifies each payment by its recorded title, settlement, placement time and compact order
-  reference. Keep full references in receipt details. The list only has recorded unit prices, so label
+- Orders identifies each payment by its recorded title, settlement, placement time and price.
+  Keep full references in receipt details. The list only has recorded unit prices, so label
   their tax basis and reserve paid totals for the receipt. The row opens the exact payment check, failure
   details or receipt. Only the admitted detail can confirm current access. Returning to the same orders
   window focuses the matching receipt link or the list heading if the order has moved.
-  Purchased access
-  identifies each grant by the disclosed Subject, grant time and current state. Both lists use the captured
-  delivery scope from the sale. Where the same title and scope cover different resources on this page, show
-  their compact references as in offer comparison and distinguish the links. Each row opens its own exact
+  Purchased access identifies each grant by the disclosed Subject, grant time and current state. Both lists
+  use the captured delivery scope from the sale. Only rows with the same visible facts need a compact order
+  reference. Include it in the link name and keep copying independent of navigation. Receipt and access
+  details expose the exact order and captured target together. Each row opens its own exact
   record. Offers, receipts and access records put disclosed cover credits in Sources after the record.
   Keep the image licence separate from edition terms. Leave cover credits out of history rows.
   Use the shared visited-page controls above the history and repeat them below five or more records.
@@ -106,7 +106,7 @@ Existing receipt/Edition departure custody, current admission, no-store/noindex 
 by their existing readers. Synthetic typed consumer fixtures repair old recording shapes without amending recorded
 money evidence. Native, compiler, installed browser and original paired-journey acceptance remain integration work.
 
-Read before this decision: `docs/goals/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
+Read before this decision: `docs/areas/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
 `buyer-current-origin.tsx`; `orders-current.tsx`; `entitlements-current.tsx`; both list pages and route receivers;
 `order-history-address.tsx`; `entitlement-history-address.ts`; `purchase-return.ts`; `reader-origin.ts`;
-`session/observation.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.
+`reader/lifetime/index.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.

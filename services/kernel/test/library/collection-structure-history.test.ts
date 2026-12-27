@@ -90,7 +90,7 @@ test('private history journals actual occurrence edits once and preserves truthf
 
   const skipped = await runCommand(
     f.pool,
-    { partition: partitionOf(routeOf(collection.id)!), deadline: Date.now() + 30000 },
+    { maintenance: true, partition: partitionOf(routeOf(collection.id)!), deadline: Date.now() + 30000 },
     async (tx, context) => {
       const effect = await addCollectionMemberIfAbsentNative(tx, owner.actor, collection.id, subjectId, {
         transactionId: context.transactionId,

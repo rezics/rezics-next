@@ -39,3 +39,23 @@ export function aboutPostStatement(statement: unknown) {
     return;
   return aboutPostTarget(value.content);
 }
+
+/** An ambiguous or malformed selected translation invalidates this placement. */
+export function aboutTranslations(rows: Iterable<{ candidate: string | null; statement: unknown }>) {
+  const translations = new Map<string, NonNullable<ReturnType<typeof aboutPostStatement>> & { candidate: string }>();
+  for (const { candidate, statement } of rows) {
+    if (!statement || typeof statement !== 'object' || !('rank' in statement)) return;
+    if (statement.rank === 'deprecated') continue;
+    const target = aboutPostStatement(statement);
+    if (
+      !target ||
+      !candidate ||
+      (statement.rank !== 'preferred' && statement.rank !== 'normal') ||
+      translations.size >= 32 ||
+      translations.has(target.language)
+    )
+      return;
+    translations.set(target.language, { ...target, candidate });
+  }
+  return translations;
+}

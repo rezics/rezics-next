@@ -1,6 +1,6 @@
 import { AppMark } from '../connected-app-row';
 import { ClientIdentifier, PermissionAccount } from '../permission-identity';
-import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
 import {
   useCallback,
@@ -10,14 +10,13 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
-  type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
 import { createConsentDecision, type ConsentDecision } from '../consent';
 import { ConsentDepartureView } from '../consent-recovery-view';
-import { createConsentRequestReturn, type ConsentNotices, type ConsentOutcome } from '../consent-request-return';
+import { createConsentRequestReturn, type ConsentNotices } from '../consent-request-return';
 import { ConsentRequestReturnView } from '../consent-request-return-view';
 import { ErrorAlert } from '../alert';
 import { ConsentPermissions, ConsentReviewGroups } from '../consent-permissions-view';
@@ -30,7 +29,6 @@ export const Route = createFileRoute('/consent')({
 function ConsentPage() {
   const [notices, setNotices] = useState<ConsentNotices>({});
   const [outcomes] = useState(() => createConsentRequestReturn(setNotices));
-  const current = useRef<HTMLDivElement>(null);
   const { history, options } = useRouter();
   const readQuery = () => history.location.search;
   // The router's normalized location can coerce scope strings such as 1e3.
@@ -44,22 +42,16 @@ function ConsentPage() {
     clients.length !== 1 || scopes.length > 1 || Array.isArray(operands.client_id) || Array.isArray(operands.scope);
   const clientId = invalid ? '' : (clients[0] ?? '');
   const scope = invalid ? '' : (scopes[0] ?? '');
-  const historyFirst = !!notices.first || notices.latest?.outcome === 'refused';
-  const notice = (
-    <ConsentRequestReturnView key="history" notices={notices} dismiss={outcomes.dismiss} current={current} />
-  );
   return (
     <AuthPage heading={m.auth_consent_heading()}>
-      {historyFirst ? notice : null}
       <ConsentRequest
         key={JSON.stringify([clientId, scope, invalid])}
         clientId={clientId}
         scope={scope}
         invalid={invalid}
-        outcome={outcomes.remember}
-        summary={current}
+        notices={notices}
+        outcomes={outcomes}
       />
-      {!historyFirst ? notice : null}
     </AuthPage>
   );
 }
@@ -68,24 +60,26 @@ function ConsentRequest({
   clientId,
   scope,
   invalid,
-  outcome,
-  summary,
+  notices,
+  outcomes,
 }: {
   clientId: string;
   scope: string;
   invalid: boolean;
-  outcome: (value: ConsentOutcome) => void;
-  summary: RefObject<HTMLDivElement | null>;
+  notices: ConsentNotices;
+  outcomes: ReturnType<typeof createConsentRequestReturn>;
 }) {
+  const hasRequest = !invalid && !!clientId;
   const [{ state, consent, approved, pending, message, uncertain, unattributedUncertain, history }, setDecision] =
     useState<ConsentDecision>({
-      state: clientId && !invalid ? 'loading' : 'not-found',
+      state: hasRequest ? 'loading' : 'not-found',
       pending: false,
       uncertain: false,
       unattributedUncertain: false,
       history: 'none',
     });
   const decision = useRef<ReturnType<typeof createConsentDecision> | null>(null);
+  const summary = useRef<HTMLDivElement>(null);
   const alert = useRef<HTMLDivElement>(null);
   const readRetry = useRef<HTMLButtonElement>(null);
   const focusAfterRead = useRef(false);
@@ -109,7 +103,13 @@ function ConsentRequest({
     },
     [],
   );
-  const focusSummary = () => summary.current?.focus();
+  const focusSummary = useCallback(() => {
+    const target = summary.current;
+    if (!target) return;
+    target.focus();
+    // A tall review can receive focus with only its last actions in view.
+    if (target.getBoundingClientRect().top < 0) target.scrollIntoView?.({ block: 'start' });
+  }, []);
   const stay = () => {
     if (decision.current && blocker.status === 'blocked') blocker.reset();
   };
@@ -132,7 +132,7 @@ function ConsentRequest({
       (value) => {
         if (active) setDecision(value);
       },
-      outcome,
+      outcomes.remember,
     );
     decision.current = visit;
     if (!invalid) visit.restore();
@@ -168,15 +168,18 @@ function ConsentRequest({
       visit.dispose();
       decision.current = null;
     };
-  }, [clientId, scope, invalid, outcome]);
+  }, [clientId, scope, invalid, outcomes]);
 
+  const lookupUnavailable = hasRequest && (state === 'not-found' || state === 'failed');
   useLayoutEffect(() => {
     if (state === 'loading' || focusAfterRead.current) {
       if (state === 'failed' && focusAfterRead.current) readRetry.current?.focus();
       else focusSummary();
+      // Focusing the retry alone can leave the separate Connected apps link below the viewport.
+      if (lookupUnavailable) summary.current?.scrollIntoView?.({ block: 'nearest' });
       if (state !== 'loading') focusAfterRead.current = false;
     } else if (document.activeElement === document.body) focusSummary();
-  }, [state, consent]);
+  }, [state, consent, focusSummary, lookupUnavailable]);
 
   useEffect(() => {
     if (message && document.activeElement !== readRetry.current) alert.current?.focus();
@@ -184,11 +187,32 @@ function ConsentRequest({
 
   const returnTo = `/consent?${new URLSearchParams({ client_id: clientId, scope }).toString()}`;
   const signIn = `/login?${new URLSearchParams({ return_to: returnTo })}`;
+  // Only this live decision can pair an approval with the displayed app and account.
+  const historyFirst = state !== 'approved' && (!!notices.first || notices.latest?.outcome === 'refused');
+  const notice = (
+    <ConsentRequestReturnView
+      key="history"
+      notices={notices}
+      dismiss={outcomes.dismiss}
+      focusCurrent={focusSummary}
+      historyFirst={historyFirst}
+    />
+  );
+  const reviewCurrent =
+    hasRequest &&
+    !pending &&
+    state !== 'loading' &&
+    (history !== 'none' || uncertain || unattributedUncertain || lookupUnavailable || state === 'signed-out') ? (
+      <Button ref={readRetry} type="button" variant={state === 'approved' ? 'default' : 'outline'} onClick={retry}>
+        {lookupUnavailable ? m.auth_consent_check_request() : m.auth_consent_review_current()}
+      </Button>
+    ) : null;
 
   return (
     <>
+      {historyFirst ? notice : null}
       <div
-        className="auth-login-form outline-offset-4"
+        className="auth-login-form scroll-my-4 outline-offset-4"
         ref={summary}
         tabIndex={-1}
         aria-label={m.auth_consent_heading()}
@@ -211,19 +235,11 @@ function ConsentRequest({
             <div className="grid gap-4 wrap-anywhere">
               <div className="flex items-center gap-3">
                 <AppMark id={consent.client_id} />
-                <div className="grid min-w-0 gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <h2 className="text-xl font-semibold">
-                    {consent.display_name?.trim() ? (
-                      <bdi>{consent.display_name}</bdi>
-                    ) : (
-                      <ClientIdentifier id={consent.client_id} />
-                    )}
+                    <bdi>{consent.display_name?.trim() || m.auth_inventory_unnamed()}</bdi>
                   </h2>
-                  {consent.display_name?.trim() ? (
-                    <p className="text-sm text-muted-foreground">
-                      <ClientIdentifier id={consent.client_id} />
-                    </p>
-                  ) : null}
+                  <ClientIdentifier id={consent.client_id} />
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -238,14 +254,17 @@ function ConsentRequest({
               </div>
             </div>
             {state === 'approved' ? (
-              <div role="status" className="grid gap-4">
-                <p>{m.auth_consent_approved()}</p>
+              <>
+                <p role="status" className="font-medium">
+                  {m.auth_consent_approved()}
+                </p>
+                {reviewCurrent}
                 {approved?.length ? (
-                  <ConsentPermissions heading={m.auth_consent_approved_permissions()} scopes={approved} />
+                  <ConsentPermissions granted heading={m.auth_consent_approved_permissions()} scopes={approved} />
                 ) : (
                   <p>{m.auth_consent_approved_none()}</p>
                 )}
-              </div>
+              </>
             ) : state === 'declined' ? (
               <p role="status">
                 {uncertain || history === 'unknown' || unattributedUncertain
@@ -282,28 +301,27 @@ function ConsentRequest({
             ) : null}
           </>
         ) : null}
-        {!invalid &&
-        !pending &&
-        state !== 'loading' &&
-        (history !== 'none' ||
-          uncertain ||
-          unattributedUncertain ||
-          state === 'failed' ||
-          state === 'not-found' ||
-          state === 'signed-out') ? (
-          <Button ref={readRetry} type="button" variant="outline" onClick={retry}>
-            {m.auth_consent_review_current()}
-          </Button>
-        ) : null}
         {message ? (
           <ErrorAlert tabIndex={-1} ref={alert}>
             {message}
           </ErrorAlert>
         ) : null}
-        <a className="w-fit py-2 underline underline-offset-4" href="/security" onClick={navigate}>
-          {m.auth_security_heading()}
-        </a>
+        {lookupUnavailable ? <p className="text-sm text-muted-foreground">{m.auth_consent_lookup_limit()}</p> : null}
+        {state !== 'approved' ? reviewCurrent : null}
+        {lookupUnavailable ? (
+          <div className="grid gap-1 border-t pt-4">
+            <p className="text-sm">{m.auth_consent_check_grants()}</p>
+            <Link to="/security" hash="connections" preload={false} className="w-fit py-2 underline underline-offset-4">
+              {m.auth_security_connections()}
+            </Link>
+          </div>
+        ) : (
+          <a className="w-fit py-2 underline underline-offset-4" href="/security" onClick={navigate}>
+            {m.auth_security_heading()}
+          </a>
+        )}
       </div>
+      {!historyFirst ? notice : null}
       <ConsentDepartureView
         open={blocker.status === 'blocked'}
         stay={stay}

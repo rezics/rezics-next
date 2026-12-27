@@ -5,7 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createOwnCountedVoteReader } from '../../../src/rating/own-votes-counted.ts';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { identityEpochStore } from '../../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../../src/semantic/identity-adapters/index.ts';
 import {
   readIdentityEpochCutover,
   runIdentityEpochBootstrapBatch,

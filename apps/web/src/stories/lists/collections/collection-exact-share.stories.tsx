@@ -1,6 +1,9 @@
+import { memberPageLabel } from '../../../library/collection-page-trail';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { exactCollectionShare, exactCollectionShareFixture } from '../../../kernel/fake/collection-exact-share';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareCollectionSave, prepareSavedCollection } from '../../../kernel/fake/favorite-records';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../page';
@@ -337,7 +340,7 @@ export const FindExactOccurrenceInCollection: Story = {
   ),
   play: async ({ canvas, canvasElement, globals, userEvent }) => {
     await expectReadingOrder(canvasElement, [original.id]);
-    const more = await canvas.findByRole('link', { name: m.library_next_page() });
+    const more = await canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
     await userEvent.click(more);
     const [source] = await expectReadingOrder(canvasElement, [duplicate.id]);
     await expect(locator.listCursors).toContain(null);
@@ -446,3 +449,197 @@ function contextUnavailableAfterVisit(disposition: 'withdrawn' | 'private'): Sto
 
 export const WithdrawnContextAfterVisit = contextUnavailableAfterVisit('withdrawn');
 export const PrivateContextAfterVisit = contextUnavailableAfterVisit('private');
+
+const saved = exactCollectionShareFixture();
+const privateNote = 'Bring my translation to the next reading group.';
+const reader = '01a17a3a-20f5-72aa-9f14-f4cc56678189';
+
+let newSave: ReturnType<typeof prepareCollectionSave>;
+
+function savedCollection(start: 'public' | 'private' | 'unsaved'): Story {
+  function prepareVisit() {
+    const release = prepareStoryServerRequests();
+    const closeShare = saved.prepare();
+    if (start === 'private') saved.setDisposition('private', Promise.resolve());
+    let closeFavorites: () => void;
+    if (start === 'unsaved') {
+      newSave = prepareCollectionSave(reader, saved.collectionVisible, exactCollectionShare.namesake);
+      closeFavorites = newSave.close;
+    } else {
+      closeFavorites = prepareSavedCollection(getLocale(), privateNote, saved.collectionVisible);
+    }
+    return () => {
+      closeFavorites();
+      closeShare();
+      release();
+    };
+  }
+  return {
+    parameters: {
+      admitted: [
+        'personal_library',
+        'collections',
+        'content_favorite.list',
+        ...(start === 'unsaved' ? ['content_favorite.save'] : []),
+        'content_favorite.states',
+        'content_favorite.remove',
+        'content_favorite.update',
+        'content_favorite.records',
+      ],
+    },
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        accountId={reader}
+        credentialMode="session"
+        nativeFavorites
+        path={start === 'unsaved' ? `/collections/${collection.id}` : '/favorites'}
+        prepareFixture={prepareVisit}
+        onReady={captureParentVisit}
+      />
+    ),
+  };
+}
+
+export const SavedCollection: Story = {
+  ...savedCollection('public'),
+  name: 'Reader saved another member’s public collection',
+};
+
+export const SavedCollectionNowPrivate: Story = {
+  ...savedCollection('private'),
+  name: 'Reader’s note after the collection becomes private',
+};
+
+export const ReturnToSavedCollection: Story = {
+  ...SavedCollection,
+  name: 'Reopen a shared selection and return to Favorites after access changes',
+  tags: ['!dev', 'interaction'],
+  async play({ canvas, canvasElement, userEvent }) {
+    const row = async () => (await canvas.findByText(privateNote)).closest('li')!;
+    const first = await row();
+    const savedId = first.dataset.favoriteId!;
+    const book = () =>
+      canvasElement.querySelector<HTMLAnchorElement>(`a[data-saved-source][href*="/subjects/${duplicate.subjectId}/"]`);
+    const otherHref = book()!.href;
+    const history = parentHistory!;
+    const source = within(first).getByRole('link', { name: collection.title });
+    const parentHref = `/${getLocale()}/collections/${collection.id}`;
+    await expect(source).toHaveAttribute('href', parentHref);
+    await userEvent.click(source);
+    await canvas.findByRole('button', { name: m.library_follow_privately() });
+    const actions = canvas.getByRole('button', { name: m.library_collection_actions() });
+    await userEvent.click(actions);
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByText(m.favorites_unsave_link(), { exact: true })).toBeVisible());
+    await expect(body.queryByText(m.rwcountshelf_followers())).toBeNull();
+    await expect(canvasElement.querySelector('[data-collection-edit]')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    history.back();
+    await waitFor(() => expect(canvas.getByRole('link', { name: collection.title })).toHaveFocus());
+
+    // The reader also received an exact member link. Their Favorite addresses the parent only.
+    const address = `/${getLocale()}${publicPath}${fragment}`;
+    history.push(address);
+    const reading = within(await canvas.findByRole('region', { name: m.library_collection_members() }));
+    const member = reading.getByRole('listitem');
+    await expect(member).toHaveAttribute('id', fragment.slice(1));
+    await expectSharedNote(member);
+    await expect(canvas.queryByText(privateNote)).toBeNull();
+    await expect(canvas.getByRole('link', { name: collection.title })).toHaveAttribute('href', parentHref);
+    await expect(saved.reads).toContainEqual(pointRead);
+    history.back();
+    await expect(await row()).toHaveAttribute('data-favorite-id', savedId);
+
+    saved.setDisposition('private', Promise.resolve());
+    history.push(address);
+    await canvas.findByRole('heading', { level: 1, name: m.not_found_heading() });
+    await expectNoShareContent(canvas.getByRole('main'));
+    await expect(canvas.queryByText(privateNote)).toBeNull();
+    await expect(saved.reads).toContainEqual({ ...pointRead, status: 404 });
+    history.back();
+    const returned = await row();
+    await expect(returned).toHaveAttribute('data-favorite-id', savedId);
+    const unavailable = within(returned);
+    await expect(await unavailable.findByText(m.favorites_content_unavailable())).toBeVisible();
+    await expect(unavailable.queryByRole('link')).toBeNull();
+    await expect(canvas.queryByText(collection.title)).toBeNull();
+    await expect(canvas.queryByText(duplicateNoteText)).toBeNull();
+    const other = book();
+    await expect(other).toBeVisible();
+    await expect(other?.href).toBe(otherHref);
+    await userEvent.click(
+      unavailable.getByRole('button', { name: (name) => name.startsWith(m.library_copy_more_actions()) }),
+    );
+    await expect(unavailable.getByRole('button', { name: m.favorites_edit_note() })).toBeEnabled();
+  },
+};
+
+export const SavePublicCollection: Story = {
+  ...savedCollection('unsaved'),
+  name: 'Save a public reading list with a familiar title',
+};
+
+export const SaveAndFindCollection: Story = {
+  ...SavePublicCollection,
+  name: 'Find the list just saved among two with the same title',
+  tags: ['!dev', 'interaction'],
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+    const parentHref = `/${getLocale()}/collections/${collection.id}`;
+    const siblingHref = `/${getLocale()}/collections/${exactCollectionShare.namesake.id}`;
+    await canvas.findByRole('button', { name: m.library_follow_privately() });
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_actions() }));
+    const save = await body.findByText(m.favorites_save(), { exact: true });
+    await waitFor(() => expect(save).toBeVisible());
+    await userEvent.click(save);
+    const receipt = await body.findByText([m.favorites_heading(), m.library_visibility_private()].join(' · '));
+    await waitFor(() => expect(receipt).toBeVisible());
+    await expect(canvasElement.ownerDocument.querySelector('[data-slot="toast-title"] bdi')).toHaveTextContent(
+      collection.title,
+    );
+    await expect(newSave.state.writes).toHaveLength(1);
+    const [savedId] = newSave.state.writes;
+
+    // A move from another device changed manual order while the reader was away from Favorites.
+    newSave.moveNamesakeFirst();
+    const account =
+      canvas.queryByRole('button', { name: m.shell_you() }) ?? canvas.getByRole('button', { name: m.account_menu() });
+    await userEvent.click(account);
+    const favorites = await body.findByRole('link', { name: m.favorites_heading() });
+    await waitFor(() => expect(body.getByText('Avery Reader')).toBeVisible());
+    await waitFor(() => expect(favorites).toBeVisible());
+    await userEvent.click(favorites);
+    const marked = async () => (await canvas.findByText(m.favorites_last_save())).closest('li')!;
+    const chosen = await marked();
+    const history = parentHistory!;
+    const source = within(chosen).getByRole('link', { name: collection.title + ' · ' + m.favorites_last_save() });
+    const links = canvas.getAllByRole('link', { name: (name) => name.startsWith(collection.title) });
+    await expect(links).toHaveLength(2);
+    await expect(links[0]).toHaveAttribute('href', siblingHref);
+    await expect(links[0]).toHaveAccessibleName(collection.title);
+    await expect(source).toHaveAttribute('href', parentHref);
+    await expect(chosen).toHaveAttribute('data-favorite-id', savedId);
+    await expect(newSave.state.reads).toBeGreaterThan(0);
+    const reads = newSave.state.reads;
+    await userEvent.click(source);
+    await canvas.findByRole('button', { name: m.library_follow_privately() });
+    await expect(history.location.href).toBe(parentHref);
+    await expect(canvas.getByRole('main')).toHaveTextContent('Mira Okabe');
+
+    saved.setDisposition('private', Promise.resolve());
+    history.back();
+    const hidden = await marked();
+    await waitFor(() => expect(hidden).toHaveFocus());
+    await expect(newSave.state.reads).toBeGreaterThan(reads);
+    await expect(hidden).toHaveAttribute('data-favorite-id', savedId);
+    await expect(within(hidden).getByText(m.favorites_content_unavailable())).toBeVisible();
+    await expect(within(hidden).queryByRole('link')).toBeNull();
+    await expect(hidden).not.toHaveTextContent(collection.title);
+    await expect(canvas.getByRole('main')).not.toHaveTextContent('Mira Okabe');
+    const other = canvas.getByRole('link', { name: collection.title });
+    await expect(other).toHaveAttribute('href', siblingHref);
+    await expect(canvas.getAllByText(m.favorites_last_save())).toHaveLength(1);
+    await expect(newSave.state.writes).toHaveLength(1);
+  },
+};

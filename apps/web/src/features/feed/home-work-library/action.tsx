@@ -1,6 +1,7 @@
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { pillClass } from '../pill-class';
-import { BookmarkIcon, LibraryIcon } from 'lucide-react';
+import { LibraryIcon } from 'lucide-react';
+import { metaText } from '@rezics/ui/meta-line';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
@@ -12,12 +13,14 @@ export function WorkLibraryAction({
   title,
   signedIn,
   entry,
+  shelf,
 }: {
   href: string;
   locale: string;
   title: string;
   signedIn: boolean;
   entry?: 'present' | 'absent' | 'unavailable' | undefined;
+  shelf?: { options: string; target?: string | undefined } | undefined;
 }) {
   const options = { locale: locale as Locale };
   const label = m.feed_action_library({}, options);
@@ -30,41 +33,40 @@ export function WorkLibraryAction({
         trigger={
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             aria-label={`${label}: ${title}`}
             data-slot="feed-library-action"
             className={cn(pillClass, 'h-auto max-w-full whitespace-normal')}
           >
-            <BookmarkIcon aria-hidden />
+            <LibraryIcon aria-hidden />
             <span>{label}</span>
           </Button>
         }
       />
     );
   const saved = entry === 'present';
-  const action = saved
+  const status = saved
     ? m.feed_action_in_library({}, options)
     : entry === 'absent'
       ? label
-      : m.library_heading({}, options);
+      : (shelf?.options ?? m.library_heading({}, options));
+  const action = metaText([shelf?.target, status]);
   return (
     <a
       href={destination}
       className={cn(
-        buttonVariants({ variant: 'secondary', size: 'sm' }),
+        buttonVariants({ variant: 'ghost', size: 'sm' }),
         pillClass,
         'h-auto max-w-full whitespace-normal',
+        shelf &&
+          'scroll-mt-[calc(var(--shell-header-height,0px)+1rem)] scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)]',
       )}
       aria-label={`${action}: ${title}`}
       data-slot="feed-library-action"
     >
-      {saved || entry === 'absent' ? (
-        <BookmarkIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
-      ) : (
-        <LibraryIcon aria-hidden />
-      )}
-      <span>{action}</span>
+      <LibraryIcon aria-hidden />
+      <span className={shelf?.target ? 'text-center text-balance' : undefined}>{action}</span>
     </a>
   );
 }

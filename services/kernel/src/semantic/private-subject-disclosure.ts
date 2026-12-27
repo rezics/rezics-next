@@ -1,16 +1,17 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { accessEvidenceDeadline } from '../access/evidence-deadline.ts';
-import { privateSubjectReader } from '../access/private-subject-reader.ts';
+import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
+import { privateSubjectReader } from '../access/adapters/collection-reader.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../library/collection-native-work.ts';
-import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/presentation.ts';
+import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/index.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import disclosure from './private-subject-disclosure.sql';
+import disclosure, { orderedMemberQuery } from './private-subject-query.ts';
 
 type Pair = Readonly<{ original: string; terminal: string }>;
 type Decision = Readonly<Pair & { state: 'disclosed' | 'withheld' }>;
@@ -21,6 +22,7 @@ type Dependencies = Readonly<{
   ownerId: string;
   deadline: number;
   work: NativeCollectionWork;
+  ordered?: Readonly<{ reader: Readonly<{ validUntil: number }>; source: object }>;
 }>;
 type Row = {
   id: string | null;
@@ -85,7 +87,7 @@ export function privateSubjectDisclosureFootprint(sql: string, values: readonly 
  * and population fences. This observation supplies the independent native Subject and Access guards.
  */
 export async function observePrivateSubjectDisclosure(
-  { pool, access, actor, ownerId, deadline, work }: Dependencies,
+  { pool, access, actor, ownerId, deadline, work, ordered }: Dependencies,
   candidates: readonly Pair[],
   time: AuthoritativeTime,
 ): Promise<PrivateSubjectDisclosure> {
@@ -122,19 +124,45 @@ export async function observePrivateSubjectDisclosure(
     if (!reader) return null;
     const until = accessEvidenceDeadline(Math.min(reader.deadline, deadline));
     const instant = authoritativeTimeValue(at);
+    const batch = () =>
+      ordered ? collectionBatchProfile(ordered.reader, ordered.source, access, actor, pool, Date.parse(instant)) : null;
+    const roles = batch();
+    if (roles === undefined) return null;
     const values = [routeOf(ownerId), ownerId, reader.floor, reader.accountVersion, routes, ids, instant, firstAt];
     const cost = privateSubjectDisclosureFootprint(disclosure.sql, values);
     if (!cost) return null;
+    const sql = roles ? orderedMemberQuery() : disclosure.sql;
+    if (roles) {
+      values.push(roles.pairs, roles.witness);
+      // Two current inverse ranges plus one overflow key. At most three reasons per
+      // exact (target, active recipient) temporal point, including negative originals.
+      const probes = keys.length * roles.probeCount;
+      cost.nativePoints += roles.work.nativePoints + 1 + probes;
+      cost.nativeRows += roles.work.nativeRows + roles.work.witnessKeys + 8 + 8 * probes;
+      cost.witnessKeys += roles.work.witnessKeys;
+      cost.emptySeeks += roles.work.emptySeeks + 1 + probes;
+      cost.bytes +=
+        roles.work.bytes +
+        statementBytes(sql) -
+        statementBytes(disclosure.sql) +
+        Buffer.byteLength(JSON.stringify([roles.pairs, roles.witness]));
+    }
+    const footprint = roles
+      ? (statement: string, params: readonly unknown[]) =>
+          statement === sql && params.length === values.length && values.every((value, i) => value === params[i])
+            ? cost
+            : undefined
+      : privateSubjectDisclosureFootprint;
 
-    const rows = await instrumentNativeCollectionWork(pool, work, privateSubjectDisclosureFootprint, () =>
+    const rows = await instrumentNativeCollectionWork(pool, work, footprint, () =>
       // Each phase gets a fresh statement snapshot, even if pg reuses its connection.
       withBoundedReadConnection(pool, until, async (client) => {
         const held = work.reserve(cost);
         held.dispatch();
         let emptySeeks = cost.emptySeeks;
         try {
-          const result = await held.query(() => client.query<Row>(disclosure.sql, values));
-          emptySeeks = result.rows.length ? 0 : 1;
+          const result = await held.query(() => client.query<Row>(sql, values));
+          if (result.rows.length) emptySeeks--;
           return result.rows;
         } finally {
           // Charge every submitted original, including duplicates, on both success and failure.
@@ -143,6 +171,7 @@ export async function observePrivateSubjectDisclosure(
       }),
     );
     requireAccessDeadline(until);
+    if (batch() !== roles) return null;
     authoritativeTimeValue(at);
     if (!keys.length && (rows.length !== 1 || rows[0]?.id !== null)) return null;
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -178,7 +207,7 @@ export async function observePrivateSubjectDisclosure(
           ownerId,
           actor.clientId,
           actor.requestedBy,
-          actor.scopes,
+          [...new Set(actor.scopes)].sort(),
           actor.authnEpoch,
           reader.accountVersion,
           reader.floor,

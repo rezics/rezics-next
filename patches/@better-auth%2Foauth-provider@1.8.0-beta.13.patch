@@ -1,0 +1,502 @@
+Downstream patch for @better-auth/oauth-provider 1.8.0-beta.13.
+
+The provider now marks grants revoked and checks the mark after issuance.
+Reuse still walks every refresh-token page and rotation still writes the
+parent and child separately. A lost compare-and-swap can leave the winner
+usable. Our two clients use authorization codes, S256 and zero reuse grace.
+
+Keep the consumed code's client and challenge on one oauthRefreshFamily row.
+Lock that row to re-read the parent and serialize the compare-and-swap and
+child insert. Revoke by key on reuse, code replay or explicit revocation.
+Token rows stay available to bounded retention and cannot authorize without
+an active family. The Website layer owns access-token invalidation.
+
+Drop once upstream has atomic rotation and durable grant revocation without
+history scans. See services/auth/scripts/probe-native-refresh.ts.
+diff --git a/dist/metadata-XhHxDUSc.mjs b/dist/metadata-XhHxDUSc.mjs
+index b2ce0a731f740..fda46fc37afe4 100644
+--- a/dist/metadata-XhHxDUSc.mjs
++++ b/dist/metadata-XhHxDUSc.mjs
+@@ -1479,6 +1479,13 @@ const schema = {
+ 			unique: true
+ 		}]
+ 	},
++	oauthRefreshFamily: { fields: {
++		clientId: { type: "string", required: true },
++		codeChallenge: { type: "string", required: false },
++		revoked: { type: "boolean", required: true, defaultValue: false },
++		sequence: { type: "number", required: true, defaultValue: 0 },
++		expiresAt: { type: "date", required: true, index: true }
++	} },
+ 	/**
+ 	* An opaque refresh token created with "offline_access"
+ 	*
+@@ -4831,61 +4838,7 @@ async function revokeOpaqueAccessToken(ctx, opts, accessToken) {
+ 	});
+ }
+ async function revokeRefreshToken(ctx, opts, refreshToken, clientId) {
+-	if (refreshToken.revoked) {
+-		await invalidateRefreshFamily(ctx, opts, clientId, refreshToken, refreshToken.rotatedAt ? "reuse_detected" : "revocation_request");
+-		return;
+-	}
+-	await markGrantRevoked(ctx, opts, {
+-		grantId: refreshToken.grantId,
+-		clientId
+-	});
+-	const iat = Math.floor(Date.now() / 1e3);
+-	if (!await ctx.context.adapter.incrementOne({
+-		model: "oauthRefreshToken",
+-		where: [{
+-			field: "id",
+-			value: refreshToken.id
+-		}, {
+-			field: "revoked",
+-			operator: "eq",
+-			value: null
+-		}],
+-		increment: {},
+-		set: { revoked: /* @__PURE__ */ new Date(iat * 1e3) }
+-	})) {
+-		const current = refreshToken.grantId ? refreshToken : await ctx.context.adapter.findOne({
+-			model: "oauthRefreshToken",
+-			where: [{
+-				field: "id",
+-				value: refreshToken.id
+-			}]
+-		});
+-		await invalidateRefreshFamily(ctx, opts, clientId, {
+-			userId: refreshToken.userId,
+-			grantId: current?.grantId,
+-			authorizationCodeId: refreshToken.authorizationCodeId
+-		}, "revocation_request");
+-		return;
+-	}
+-	await ctx.context.adapter.deleteMany({
+-		model: "oauthAccessToken",
+-		where: refreshToken.grantId ? [{
+-			field: "grantId",
+-			value: refreshToken.grantId
+-		}] : [{
+-			field: "refreshId",
+-			value: refreshToken.id
+-		}]
+-	});
+-	await notifyTokenRevoked(opts, {
+-		type: "refresh_token",
+-		reason: "revocation_request",
+-		clientId,
+-		userId: refreshToken.userId,
+-		grantId: refreshToken.grantId ?? void 0,
+-		expiresAt: grantRevocationExpiresAt(opts),
+-		ctx
+-	});
++	await invalidateRefreshFamily(ctx, opts, clientId, refreshToken, refreshToken.rotatedAt ? "reuse_detected" : "revocation_request");
+ }
+ async function revokeEndpoint(ctx, opts) {
+ 	let { token, token_type_hint } = ctx.body;
+diff --git a/dist/resource-request-DMqXT_7J.mjs b/dist/resource-request-DMqXT_7J.mjs
+index f5e68d85441ef..34c2fd4242a71 100644
+--- a/dist/resource-request-DMqXT_7J.mjs
++++ b/dist/resource-request-DMqXT_7J.mjs
+@@ -11,7 +11,7 @@ import { safeJSONParse } from "@better-auth/core/utils/json";
+ import { DPOP_SIGNING_ALGORITHMS as DPOP_SIGNING_ALGORITHMS$1, createDpopReplayStore, createInsufficientScopeError, enforceDpopBinding, generateCodeChallenge, getConfirmationJkt, getDpopJktFromPayload, getJwks, isDpopBindingError, parseAccessTokenAuthorization, stripAccessTokenAuthorizationScheme } from "better-auth/oauth2";
+ import { resolveSigningKey, signJWT, toExpJWT } from "better-auth/plugins";
+ import { SignJWT, base64url, createLocalJWKSet, decodeProtectedHeader, errors, jwtVerify } from "jose";
+-import { getCurrentRequestState } from "@better-auth/core/context";
++import { getCurrentAdapter, getCurrentRequestState, runWithTransaction } from "@better-auth/core/context";
+ import { shake256 } from "@noble/hashes/sha3.js";
+ // \0rolldown/runtime.js
+ var __defProp = Object.defineProperty;
+@@ -447,16 +447,6 @@ const storedAuthorizationQuerySchema = authorizationQuerySchema.extend({
+ 	claims: claimsRequestParameterSchema.optional()
+ });
+ /**
+-* What the token endpoint keeps about a redeemed authorization code while
+-* tokens derived from it can be valid, so a reuse can be checked against the
+-* client and PKCE challenge the code was issued for.
+-*/
+-const consumedAuthorizationCodeSchema = z.object({
+-	clientId: z.string(),
+-	codeChallenge: z.string().optional(),
+-	codeChallengeMethod: z.enum(["S256"]).optional()
+-});
+-/**
+ * Runtime schema for the authorization code verification value.
+ * Validates structure on deserialization from the JSON blob stored in the DB.
+ * Uses passthrough so future fields (e.g. from authorization challenge) don't break parsing.
+@@ -2157,95 +2147,47 @@ async function revokeGrantTokens(ctx, opts, grants, deleteTokens, { keepTokensOn
+ 	await deleteTokens();
+ 	if (failed) throw failed.reason;
+ }
+-/**
+-* Tears down the grant of a replayed refresh token: its refresh tokens and the
+-* access tokens linked to them, per RFC 9700 §4.14.2. The client's other
+-* grants for the same user stay valid. The grant ID keys the teardown because
+-* every grant has one, including those a device code or a CIBA request
+-* started, which have no authorization code. Access tokens are deleted first
+-* so the parent rows' foreign-key children do not block the refresh-row
+-* delete.
+-*
+-* A refresh gives the rotated token its grant ID but leaves the access tokens
+-* issued before it without one. They are deleted through the grant's refresh
+-* rows, because an adapter without the `refreshId` foreign key would not
+-* remove them with those rows. A token rotated before grant IDs existed, and
+-* before the token that was refreshed after the upgrade, has none either. When
+-* the grant started from an authorization code, those rows are found by the
+-* code and removed the same way.
+-*
+-* A refresh token stored without a grant ID, because it was rotated before
+-* grant IDs existed, names no grant. Its teardown covers every refresh token
+-* of the client and user, and the access tokens linked to them.
+-*
+-* A rotation of the presented token's grant that is still storing its tokens
+-* fails on the grant's revocation mark (see `markGrantRevoked`). A token
+-* stored without a grant ID marks no grant, so on that broader teardown any
+-* in-flight rotation of the client and user can still store a refresh token
+-* after the delete.
+-*
+-* @internal
+-*/
+-async function invalidateRefreshFamily(ctx, opts, clientId, refreshToken, reason) {
+-	const { userId, grantId, authorizationCodeId } = refreshToken;
+-	const pair = [{
+-		field: "clientId",
+-		value: clientId
+-	}, {
+-		field: "userId",
+-		value: userId
+-	}];
+-	const familyWhere = grantId ? [...pair, {
+-		field: "grantId",
+-		value: grantId
+-	}] : pair;
+-	const deleteLinkedAccessTokens = () => ctx.context.adapter.deleteMany({
+-		model: "oauthAccessToken",
+-		where: grantId ? familyWhere : [...pair, {
+-			field: "refreshId",
+-			operator: "ne",
+-			value: null
+-		}]
+-	});
+-	const refreshWheres = [familyWhere];
+-	if (grantId && authorizationCodeId) refreshWheres.push([
+-		...pair,
+-		{
+-			field: "authorizationCodeId",
+-			value: authorizationCodeId
+-		},
+-		{
+-			field: "grantId",
+-			value: null
+-		}
+-	]);
+-	const deletePreGrantAccessTokens = async () => {
+-		for (const where of refreshWheres) await forEachTokenPage(ctx, "oauthRefreshToken", where, ["id"], (rows) => ctx.context.adapter.deleteMany({
+-			model: "oauthAccessToken",
+-			where: [{
+-				field: "refreshId",
+-				operator: "in",
+-				value: rows.map((row) => row.id)
+-			}]
+-		}));
+-	};
+-	await revokeGrantTokens(ctx, opts, [{
+-		grantId,
+-		clientId
+-	}], () => retryIdempotent(async () => {
+-		await deleteLinkedAccessTokens();
+-		if (grantId) await deletePreGrantAccessTokens();
+-		for (const where of refreshWheres) await ctx.context.adapter.deleteMany({
+-			model: "oauthRefreshToken",
+-			where
++/** The Website and Vault grants start with an authorization code. Its stored
++* identifier is both the consumed-code key and the refresh-family lock. */
++async function getRefreshFamily(ctx, id) {
++	if (!id) return null;
++	return ctx.context.adapter.findOne({
++		model: "oauthRefreshFamily",
++		where: [{ field: "id", value: id }]
++	});
++}
++function activeRefreshFamily(family, clientId) {
++	return family && family.clientId === clientId && !family.revoked && family.expiresAt > new Date();
++}
++async function withRefreshFamily(ctx, id, clientId, action) {
++	if (!id) return null;
++	return runWithTransaction(ctx.context.adapter, async () => {
++		const adapter = await getCurrentAdapter(ctx.context.adapter);
++		const family = await adapter.incrementOne({
++			model: "oauthRefreshFamily",
++			where: [{ field: "id", value: id }],
++			increment: { sequence: 1 },
++			set: {}
+ 		});
+-		await deleteLinkedAccessTokens();
+-	}));
++		if (!activeRefreshFamily(family, clientId)) return null;
++		return action(adapter);
++	});
++}
++async function revokeFamily(adapter, id, clientId) {
++	if (!id) return;
++	await adapter.update({
++		model: "oauthRefreshFamily",
++		where: [{ field: "id", value: id }, { field: "clientId", value: clientId }],
++		update: { revoked: true }
++	});
++}
++async function invalidateRefreshFamily(ctx, opts, clientId, refreshToken, reason) {
++	await revokeFamily(ctx.context.adapter, refreshToken.authorizationCodeId, clientId);
+ 	await notifyTokenRevoked(opts, {
+ 		type: "refresh_token",
+ 		reason,
+ 		clientId,
+-		userId,
++		userId: refreshToken.userId,
+ 		grantId: refreshToken.grantId ?? void 0,
+ 		expiresAt: grantRevocationExpiresAt(opts),
+ 		ctx
+@@ -2368,34 +2310,9 @@ async function retryIdempotent(operation) {
+ 		if (attempt >= IDEMPOTENT_RETRY_ATTEMPTS) throw error;
+ 	}
+ }
+-/**
+-* Revokes the grant an authorization code started. Its grant ID derives from
+-* the code, so the mark also fails the redemption this replay raced, even
+-* before that redemption stored any token.
+-*/
+ async function revokeTokensIssuedForAuthorizationCode(ctx, opts, authorizationCodeId, clientId) {
+-	const deleteIssuedTokens = async (model) => {
+-		try {
+-			await ctx.context.adapter.deleteMany({
+-				model,
+-				where: [{
+-					field: "authorizationCodeId",
+-					value: authorizationCodeId
+-				}]
+-			});
+-		} catch (error) {
+-			ctx.context.logger.error("authorization code replay cleanup failed", error);
+-		}
+-	};
++	await revokeFamily(ctx.context.adapter, authorizationCodeId, clientId);
+ 	const grantId = await authorizationCodeGrantId(authorizationCodeId);
+-	await revokeGrantTokens(ctx, opts, [{
+-		grantId,
+-		clientId
+-	}], async () => {
+-		await deleteIssuedTokens("oauthAccessToken");
+-		await deleteIssuedTokens("oauthRefreshToken");
+-		await deleteIssuedTokens("oauthAccessToken");
+-	});
+ 	await notifyTokenRevoked(opts, {
+ 		type: "authorization_code",
+ 		reason: "reuse_detected",
+@@ -2405,62 +2322,32 @@ async function revokeTokensIssuedForAuthorizationCode(ctx, opts, authorizationCo
+ 		ctx
+ 	});
+ }
+-function consumedAuthorizationCodeIdentifier(authorizationCodeId) {
+-	return `oauth_consumed_code:${authorizationCodeId}`;
+-}
+-/**
+-* Tokens derived from a code can outlive the code itself, so the record of a
+-* consumed code lasts as long as the longest token issued alongside it, and
+-* each refresh-token rotation extends it. Per-scope and per-resource lifetimes
+-* only shorten these defaults.
+-*/
+-function consumedAuthorizationCodeExpiresAt(opts) {
+-	const lifetimeSeconds = Math.max(maxAccessTokenExpiresIn(opts), opts.refreshTokenExpiresIn ?? 2592e3);
+-	return new Date(Date.now() + lifetimeSeconds * 1e3);
+-}
++/** The provider has checked the client and its S256 proof. Create the
++* family before consuming the code, while its erasure attribution is available.
++* Concurrent exchanges share the row and only one can consume the code. */
+ async function recordConsumedAuthorizationCode(ctx, opts, authorizationCodeId, query) {
+ 	try {
+-		if (!await ctx.context.internalAdapter.createVerificationValue({
+-			identifier: consumedAuthorizationCodeIdentifier(authorizationCodeId),
+-			value: JSON.stringify({
++		await ctx.context.adapter.create({
++			model: "oauthRefreshFamily",
++			forceAllowId: true,
++			data: {
++				id: authorizationCodeId,
+ 				clientId: query.client_id,
+ 				codeChallenge: query.code_challenge,
+-				codeChallengeMethod: query.code_challenge_method
+-			}),
+-			expiresAt: consumedAuthorizationCodeExpiresAt(opts)
+-		})) ctx.context.logger.error("consumed authorization code record vetoed by a verification hook; a replay of this code will not revoke its grant");
+-	} catch (error) {
+-		ctx.context.logger.error("failed to record consumed authorization code", error);
+-	}
+-}
+-async function extendConsumedAuthorizationCodeRecord(ctx, opts, authorizationCodeId) {
+-	try {
+-		await ctx.context.internalAdapter.updateVerificationByIdentifier(consumedAuthorizationCodeIdentifier(authorizationCodeId), { expiresAt: consumedAuthorizationCodeExpiresAt(opts) });
++				revoked: false,
++				sequence: 0,
++				expiresAt: new Date(Date.now() + Math.max(maxAccessTokenExpiresIn(opts), opts.refreshTokenExpiresIn ?? 2592e3) * 1e3)
++			}
++		});
+ 	} catch (error) {
+-		ctx.context.logger.error("failed to extend consumed authorization code record", error);
++		const family = await getRefreshFamily(ctx, authorizationCodeId);
++		if (!family || family.clientId !== query.client_id || family.codeChallenge !== query.code_challenge) throw error;
+ 	}
+ }
+-/**
+-* Whether a reused code comes from the client it was issued to. The client is
+-* already authenticated, so a code issued without PKCE needs only a matching
+-* `client_id`. A code issued with PKCE also needs the matching
+-* `code_verifier`, or anyone holding a leaked public-client code could revoke
+-* that client's tokens (OAuth 2.1 §7.5.3).
+-*/
+ async function isReuseByIssuingClient(ctx, authorizationCodeId, clientId, codeVerifier) {
+-	let record;
+-	try {
+-		record = await ctx.context.internalAdapter.findVerificationValue(consumedAuthorizationCodeIdentifier(authorizationCodeId));
+-	} catch (error) {
+-		ctx.context.logger.error("failed to read consumed authorization code", error);
+-		return false;
+-	}
+-	if (!record || new Date(record.expiresAt) < /* @__PURE__ */ new Date()) return false;
+-	const consumed = consumedAuthorizationCodeSchema.safeParse(safeJSONParse(record.value));
+-	if (!consumed.success || consumed.data.clientId !== clientId) return false;
+-	const { codeChallenge, codeChallengeMethod } = consumed.data;
+-	if (!codeChallenge) return true;
+-	return matchesCodeChallenge(codeVerifier, codeChallenge, codeChallengeMethod);
++	const family = await getRefreshFamily(ctx, authorizationCodeId);
++	if (!activeRefreshFamily(family, clientId)) return false;
++	return matchesCodeChallenge(codeVerifier, family.codeChallenge, "S256");
+ }
+ /**
+ * Whether `codeVerifier` matches the code's PKCE challenge (RFC 7636 §4.6).
+@@ -2493,54 +2380,51 @@ async function createRefreshToken(ctx, opts, user, referenceId, authorizationCod
+ 		createdAt: /* @__PURE__ */ new Date(iat * 1e3),
+ 		expiresAt: /* @__PURE__ */ new Date(exp * 1e3)
+ 	};
+-	if (!originalRefresh?.id) return {
+-		id: (await ctx.context.adapter.create({
+-			model: "oauthRefreshToken",
+-			data: newRow
+-		})).id,
+-		token: await encodeRefreshToken(opts, token, sessionId)
+-	};
+ 	const rotatedAt = /* @__PURE__ */ new Date(iat * 1e3);
+ 	const rotationUpdate = {
+ 		revoked: rotatedAt,
+ 		rotatedAt
+ 	};
+-	if (grantId && !originalRefresh.grantId) rotationUpdate.grantId = grantId;
++	if (originalRefresh && grantId && !originalRefresh.grantId) rotationUpdate.grantId = grantId;
+ 	const reuseInterval = opts.refreshTokenReuseInterval ?? 0;
+ 	if (reuseInterval > 0) rotationUpdate.rotationReplayExpiresAt = /* @__PURE__ */ new Date((iat + reuseInterval) * 1e3);
+-	if (!await ctx.context.adapter.incrementOne({
+-		model: "oauthRefreshToken",
+-		where: [{
+-			field: "id",
+-			value: originalRefresh.id
+-		}, {
+-			field: "revoked",
+-			operator: "eq",
+-			value: null
+-		}],
+-		increment: {},
+-		set: rotationUpdate
+-	})) {
+-		if (reuseInterval > 0) throwRefreshTokenRotationInFlight(confirmation);
+-		throw new APIError$1("BAD_REQUEST", {
+-			error_description: "invalid refresh token",
+-			error: "invalid_grant"
+-		});
+-	}
+-	try {
+-		const refreshToken = await ctx.context.adapter.create({
++	const created = await withRefreshFamily(ctx, authorizationCodeId, client.clientId, async (adapter) => {
++		if (originalRefresh?.id && !await adapter.incrementOne({
++			model: "oauthRefreshToken",
++			where: [{
++				field: "id",
++				value: originalRefresh.id
++			}, {
++				field: "revoked",
++				operator: "eq",
++				value: null
++			}],
++			increment: {},
++			set: rotationUpdate
++		})) {
++			await revokeFamily(adapter, authorizationCodeId, client.clientId);
++			return null;
++		}
++		const row = await adapter.create({
+ 			model: "oauthRefreshToken",
+ 			data: newRow
+ 		});
+-		if (authorizationCodeId) await extendConsumedAuthorizationCodeRecord(ctx, opts, authorizationCodeId);
+-		return {
+-			id: refreshToken.id,
+-			token: await encodeRefreshToken(opts, token, sessionId)
+-		};
+-	} catch (error) {
+-		if (reuseInterval > 0) await markRefreshTokenRotationReplayUnavailable(ctx, originalRefresh);
+-		throw error;
+-	}
++		await adapter.update({
++			model: "oauthRefreshFamily",
++			where: [{ field: "id", value: authorizationCodeId }],
++			update: { expiresAt: newRow.expiresAt }
++		});
++		return row;
++	});
++	// Return the error outside the transaction so a lost rotation commits revocation.
++	if (!created) throw new APIError$1("BAD_REQUEST", {
++		error_description: "invalid refresh token",
++		error: "invalid_grant"
++	});
++	return {
++		id: created.id,
++		token: await encodeRefreshToken(opts, token, sessionId)
++	};
+ }
+ async function resolveResourceGrantIssuance(ctx, opts, params) {
+ 	const resourcePolicy = await resolveResourcePolicy(ctx, opts, {
+@@ -3366,12 +3250,17 @@ async function handleRefreshTokenGrant(ctx, opts) {
+ 	* `invalid_client`, so resolve it before the refresh token lookup can
+ 	* report `invalid_grant`). */
+ 	const client = await validateClientCredentials(ctx, opts, client_id, client_secret, void 0, preVerified, "refresh_token", authMethod);
+-	const refreshToken = await findRefreshToken(ctx, opts, refresh_token);
+-	if (!refreshToken) throw new APIError$1("BAD_REQUEST", {
++	const presented = await findRefreshToken(ctx, opts, refresh_token);
++	if (!presented) throw new APIError$1("BAD_REQUEST", {
+ 		error_description: "session not found",
+ 		error: "invalid_grant"
+ 	});
+-	if (refreshToken.clientId !== client_id) throw new APIError$1("BAD_REQUEST", {
++	// Wait for an in-flight rotation before classifying reuse or invoking issuance hooks.
++	const refreshToken = presented.clientId === client_id && await withRefreshFamily(ctx, presented.authorizationCodeId, client_id, (adapter) => adapter.findOne({
++		model: "oauthRefreshToken",
++		where: [{ field: "id", value: presented.id }]
++	}));
++	if (!refreshToken || refreshToken.clientId !== client_id) throw new APIError$1("BAD_REQUEST", {
+ 		error_description: "invalid refresh token",
+ 		error: "invalid_grant"
+ 	});
+@@ -3533,6 +3422,7 @@ async function validateJwtAccessToken(ctx, opts, jwtPayload, clientId) {
+ async function validateOpaqueAccessToken(ctx, opts, accessToken, clientId) {
+ 	if (!accessToken.expiresAt || accessToken.expiresAt < /* @__PURE__ */ new Date()) return inactiveAccessToken();
+ 	if (accessToken.revoked) return inactiveAccessToken();
++	if (accessToken.authorizationCodeId && !activeRefreshFamily(await getRefreshFamily(ctx, accessToken.authorizationCodeId), accessToken.clientId)) return inactiveAccessToken();
+ 	const resources = Array.isArray(accessToken.resources) ? accessToken.resources : void 0;
+ 	let client;
+ 	if (accessToken.clientId) {
+@@ -3613,6 +3503,7 @@ async function validateRefreshToken(ctx, opts, refreshToken, clientId) {
+ 	if (!refreshToken.clientId || refreshToken.clientId !== clientId) return { active: false };
+ 	if (!refreshToken.expiresAt || refreshToken.expiresAt < /* @__PURE__ */ new Date()) return { active: false };
+ 	if (refreshToken.revoked) return { active: false };
++	if (!activeRefreshFamily(await getRefreshFamily(ctx, refreshToken.authorizationCodeId), clientId)) return { active: false };
+ 	const { sessionId, ended } = await resolveRefreshTokenSession(ctx, refreshToken);
+ 	if (ended) return { active: false };
+ 	let user = void 0;

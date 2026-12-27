@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import {
+  principalCommandIdentity,
   authoritativeTimeValue,
   runCommand,
   type CommandAuthorization,
@@ -67,9 +68,8 @@ export async function reportSourceUpdate(
       partition: partitionOf(subject.route),
       deadline: options.deadline,
       clock: options.clock,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: REPORT_SOURCE_UPDATE,
         key: options.idempotencyKey,
         digest: options.digest,

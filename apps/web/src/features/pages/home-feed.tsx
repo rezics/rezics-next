@@ -1,3 +1,7 @@
+import { hashKey } from '@tanstack/react-query';
+import { savedFeedPosition, useFeedContinuity } from '../../feeds/continuity';
+import type { FeedPlace } from '../../feeds/reading-place';
+import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';
 import { PageSort, compareDates } from '../feed/page-sort';
@@ -6,6 +10,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
 import {
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -20,11 +25,10 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useContinuousList, type ContinueList } from '@rezics/ui/hooks/use-continuous-list';
 import { readFeedBrowsing, useFeedBrowsing } from '../feed/browsing';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
-import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
-import { ArrowDown } from 'lucide-react';
+import { startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
-import { admittedFeedWorkId } from '../feed/home-work-library/contract';
 import { HomeExplore, HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -35,8 +39,11 @@ import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-em
 import type { HomeWorkLibraryProjection } from '../feed/home-work-library/contract';
 import { HomeBatch, type BatchBindings } from './home-feed-batch';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
-import { useFeedTuning } from '../../feeds/use-tuning';
-import { feedCardLabel, feedCardText } from '../feed/card-presentation';
+import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
+import { positionKey } from '../../feeds/position-key';
+import { SidebarContext } from '../../shell/sidebar-controls';
+import { feedCardLabel, feedTuningText } from '../feed/card-presentation';
+import { graphemePrefix } from '../../threads/prose-prefix';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -58,6 +65,9 @@ import type { MouseEvent, ReactNode, Ref } from 'react';
 import {
   createHomeFeedWindow,
   followingEntryForReader,
+  previousFeedPage,
+  homeReplay,
+  incompleteHomeSource,
   type FeedBatch,
   type FeedPosition,
   HOME_FEED_BATCHES,
@@ -72,6 +82,10 @@ import {
   type FeedWindow,
   type HomeFeedResult,
 } from './home-feed-read';
+
+function idleHome() {
+  return !document.hidden && !globalThis.window.scrollY && document.activeElement === document.body;
+}
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
@@ -134,12 +148,31 @@ function FollowingSort({
   );
 }
 
-function requestIdentity({ stream, cursor, kind, realmId, ratingQuestionId }: FeedInput) {
-  return JSON.stringify([stream, cursor ?? null, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
+function requestIdentity(input: FeedInput) {
+  return hashKey([input]);
 }
 
-function selectionIdentity({ stream, kind, realmId, ratingQuestionId }: FeedInput) {
-  return JSON.stringify([stream, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
+function selectionIdentity({ cursor: _cursor, ...selection }: FeedInput) {
+  return hashKey([selection]);
+}
+
+function readingScope(locale: string, reader: string | null | undefined, tabId: string, input: FeedInput) {
+  return JSON.stringify(['home', locale, reader ?? null, tabId, selectionIdentity(input)]);
+}
+
+function atPosition({ cursor: _cursor, ...selection }: FeedInput, cursor?: string): FeedInput {
+  return cursor ? { ...selection, cursor } : selection;
+}
+
+function restoredNeighbors(input: FeedInput, place: FeedPlace, paged: boolean): FeedPosition {
+  const prior = !paged && place.before && previousPosition(place);
+  return {
+    trail: place.trail,
+    ...(place.replay && { replay: place.replay }),
+    ...(prior && { before: atPosition(input, prior.cursor) }),
+    ...(!paged && place.anchor && !place.cursor && { find: place.anchor.key }),
+    ...(!paged && place.after && { after: true }),
+  };
 }
 
 export function HomeFeed({
@@ -160,6 +193,7 @@ export function HomeFeed({
   applied,
   refreshFailure,
   onSelect,
+  onDirection,
   filterSelections = [],
   selectedKind,
   onClearFilters,
@@ -173,6 +207,8 @@ export function HomeFeed({
   onNext,
   onPage,
   onKeepPage,
+  onPrevious,
+  onVisit,
   onRestart,
 }: {
   result: HomeFeedResult;
@@ -193,6 +229,7 @@ export function HomeFeed({
   /** Explicit continuation may move focus only within the same selection. */
   input?: FeedInput;
   onSelect?: SelectHomeFeed;
+  onDirection?: (focus?: string) => void;
   filterSelections?: readonly HomeFeedFilterSummary[];
   selectedKind?: HomeKindChoice | undefined;
   onClearFilters?: (() => void) | undefined;
@@ -207,6 +244,8 @@ export function HomeFeed({
   onRetry?: () => void;
   onNext?: ContinueList;
   onKeepPage?: (batch: FeedBatch) => void;
+  onPrevious?: (guard?: () => boolean) => void;
+  onVisit?: (target: FeedPlace, latest: boolean) => boolean;
   onPage?: (input: FeedInput, trail: PageTrail) => void;
   onRestart?: () => void;
 }) {
@@ -226,9 +265,18 @@ export function HomeFeed({
   const boundary = useRef<HTMLElement>(null);
   const pageTop = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLButtonElement>(null);
+  const upperEdge = useRef<HTMLButtonElement>(null);
+  const backward = bindings?.snapshot.prepending;
+  const previous = bindings && previousFeedPage(bindings.snapshot);
+  const previousFailure = bindings?.snapshot.prependFailure;
   const appending = bindings?.snapshot.appending === true;
   const failure = bindings?.snapshot.appendFailure;
-  const advancing = useRef<{ button: HTMLButtonElement; selection: string; previous: Set<string> } | null>(null);
+  const advancing = useRef<{
+    button: HTMLButtonElement;
+    selection: string;
+    previous: Set<string>;
+    backwards?: boolean;
+  } | null>(null);
   const requestKey = input ? selectionIdentity(input) : '';
   useLayoutEffect(() => {
     const pending = advancing.current;
@@ -240,19 +288,19 @@ export function HomeFeed({
     if (activeElement !== button && (button.isConnected || activeElement !== body)) return;
     const region = boundary.current;
     if (!region) return;
-    if (failure) {
-      edge.current?.focus({ preventScroll: true });
+    if (pending.backwards ? previousFailure : failure) {
+      (pending.backwards ? upperEdge : edge).current?.focus({ preventScroll: true });
       return;
     }
     const added = Array.from(region.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
       (row) => !previous.has(row.dataset.feedId!),
     );
     // Focusing a cover link here would open its preview over the next title. Tab reaches that link.
-    const target = added ?? edge.current ?? region;
+    const target = added ?? (pending.backwards ? upperEdge.current : edge.current) ?? region;
     target.focus({ preventScroll: true });
     const start = paged ? (pageTop.current ?? target) : target;
     start.scrollIntoView?.({ block: 'start' });
-  }, [busy, appending, failure, result, requestKey, refreshFailure, paged]);
+  }, [busy, appending, failure, previousFailure, result, requestKey, refreshFailure, paged]);
   function restart(event: MouseEvent<HTMLButtonElement>) {
     if (!onRestart || busy || advancing.current) return;
     advancing.current = { button: event.currentTarget, selection: requestKey, previous: new Set() };
@@ -309,6 +357,8 @@ export function HomeFeed({
       returnReading.delete(router);
     }
     restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) => {
+      if (id === 'book-catalogue')
+        return region.querySelector<HTMLAnchorElement>('a[data-history-return-key="book-catalogue"]') ?? undefined;
       const row = Array.from(region.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
         (row) => row.dataset.feedId === id,
       );
@@ -344,7 +394,7 @@ export function HomeFeed({
     const link = event.target.closest<HTMLAnchorElement>(
       'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], a[data-slot="community-activity"], ' +
         '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a, [data-feed-card-parent] a, ' +
-        '[data-slot="post-image-gallery"] a, a[data-collection-return-key]',
+        'a[data-slot="feed-open-subject"], [data-feed-work-authors] a, .feed-passage a, a[data-collection-return-key]',
     );
     const href = link?.getAttribute('href');
     if (!link || !href || link.origin !== browser.location.origin || !hrefForItem) return;
@@ -360,7 +410,8 @@ export function HomeFeed({
       : (event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link);
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: opener, key: item.id }))
       return;
-    if (link.dataset.contentItemLink === 'home-activity') tuning.learn(item);
+    if (link.dataset.contentItemLink === 'home-activity' || link.dataset.slot === 'feed-open-subject')
+      tuning.learn(item);
     const neighbors = readingNeighbors(batch, browser);
     if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
       returnReading.set(router, {
@@ -394,10 +445,11 @@ export function HomeFeed({
       positions.has(row.dataset.feedId!),
     );
     const neighbors: FeedPosition = {
+      ...(replay && { replay }),
       trail:
         batch.input.cursor === displayed?.cursor
           ? trail
-          : advanceTrail(trail, displayed?.cursor, batch.input.cursor, 'previous'),
+          : advanceFeedTrail(trail, displayed?.cursor, batch.input.cursor, 'previous'),
     };
     if (
       previous &&
@@ -415,9 +467,9 @@ export function HomeFeed({
     () => (result.state === 'ready' ? [...(earlier ?? []), { result, input: displayed ?? { stream } }] : []),
     [result, earlier, displayed, stream],
   );
-  const incomplete = batches.find((batch) =>
-    Object.values(batch.result.page.sources).some((state) => state === 'preparing' || state === 'unavailable'),
-  );
+  const replay =
+    bindings?.snapshot.replay ?? (batches[0] && !batches[0].input.cursor ? homeReplay(batches[0].result) : undefined);
+  const incomplete = batches.find((batch) => incompleteHomeSource(batch.result.page));
   const sources = incomplete?.result.page.sources ?? page?.sources;
 
   const dated = batches.some(({ result }) => result.page.feedItems.some((item) => item.occurredAt !== null));
@@ -452,35 +504,67 @@ export function HomeFeed({
     groups: baseGroups,
     enabled: signedIn,
     busy: stale || appending || !!bindings?.snapshot.refreshing,
-    home: onSelect ? { stream, select: (id) => onSelect(stream, id) } : undefined,
-    manual: !!manual,
-    onApply: () => setOrder('default'),
+    home: onSelect ? { stream, select: (id, created) => onSelect(stream, id, created) } : undefined,
+    manual,
+    scope: displayed && signedIn && reader ? readingScope(locale, reader, tabId, displayed) : undefined,
+    position: ({ batch }) => ({ cursor: batch.input.cursor, next: batch.result.page.next }),
+    response: ({ batch }) => batch.result,
+    order,
+    onApply: (focus, reviewed) => {
+      setOrder('default');
+      if (stream === 'home' && !reviewed) onDirection?.(focus);
+    },
     describe: (item: FeedItem) => {
       const label = feedCardLabel(item, locale);
+      const summary = item.summary;
+      const author = 'author' in summary ? summary.author : undefined;
+      const bylines =
+        'label' in summary
+          ? (summary.authors?.map(({ label }) => label.value) ?? [])
+          : [author?.displayName || (author?.handle ? '@' + author.handle : '')].filter(Boolean);
+      const progress = item.source === 'continue' ? m.home_card_source_continue({}, options) : undefined;
       return {
         id: item.id,
         title: homeFeedTitle(item, locale),
         label,
-        group: item.source + ':' + item.key.kind,
-        detail: (feedCardText(item) ?? '').slice(0, 500),
+        group: item.source + ':' + (bylines[0] || item.key.kind),
+        bylines,
+        ...(bylines[0] && { topic: bylines[0] }),
+        reason: [progress, bylines[0]].filter(Boolean).join(' · ') || label,
+        detail: graphemePrefix(feedTuningText(item) ?? '', 500),
       };
     },
   });
-  const groups = manual ?? tuning.groups;
+  const groups = tuning.groups;
   const items = groups.flatMap((group) => group.items);
   const next = page?.next;
   const refreshing = bindings?.snapshot.refreshing;
   const retryBatches = bindings?.snapshot.retryBatches;
   const retryBatch = retryBatches?.[0];
+  const retryIncomplete = !!retryBatch && retryBatch.result === incomplete?.result;
   const canRequest = !!next && !!onNext && !stale && !refreshing && !retryBatch;
   const canContinue = canRequest && !appending;
   const batchLabel = groups.length > 1 ? m.home_feed_batch_sort({}, options) : m.sort_page({}, options);
+  const canReverse = !paged && !!previous && !!onPrevious && !stale && !refreshing && !retryBatch;
   const rememberReadingRow = useContinuousList({
     region: boundary,
     edge,
     next,
     onNext,
     rowAttribute: 'data-feed-id',
+    previous: {
+      edge: upperEdge,
+      enabled:
+        canReverse &&
+        !wantsPages &&
+        !previousFailure &&
+        !incomplete &&
+        !filtersOpen &&
+        (signedIn ? readerReady : signedOut) &&
+        !!groups[0]?.items.length,
+      retiringKeys: groups.length >= HOME_FEED_BATCHES ? groups.at(-1)?.items.map((item) => item.id) : undefined,
+      onPrevious: (guard) => onPrevious?.(guard),
+    },
     retiringKeys: groups.length >= HOME_FEED_BATCHES ? groups[0]?.items.map((item) => item.id) : undefined,
     enabled:
       !paged &&
@@ -492,6 +576,54 @@ export function HomeFeed({
       (signedIn ? readerReady : signedOut) &&
       !incomplete &&
       !!groups.at(-1)?.items.length,
+  });
+  const readingSession = useFeedContinuity({
+    scope:
+      mounted && displayed && bindings && (signedIn ? reader : signedOut || incomplete)
+        ? readingScope(locale, reader, tabId, displayed)
+        : undefined,
+    // The public route can recover even when session discovery is down. Do not touch a reader's saved places.
+    persist: signedIn || signedOut,
+    root: boundary,
+    position: { cursor: displayed?.cursor, trail },
+    rowAttribute: 'data-feed-id',
+    ids: items.map((item) => item.id),
+    headIds: baseGroups[0]?.items.map((item) => item.id),
+    groups: groups.map(({ batch, items }) => ({
+      ids: items.map((item) => item.id),
+      position: {
+        cursor: batch.input.cursor,
+        ...(replay && { replay }),
+        trail:
+          batch.input.cursor === displayed?.cursor
+            ? trail
+            : advanceFeedTrail(trail, displayed?.cursor, batch.input.cursor, 'previous'),
+      },
+    })),
+    order: selection,
+    onOrder: setOrder,
+    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (!signedIn || readerReady),
+    paused: filtersOpen,
+    returning: !!router && returnReading.get(router)?.key === router.history.location.state.__TSR_key,
+    busy: busy || appending || !!refreshing || !!retryBatch,
+    denied: result.state === 'denied' || result.state === 'auth' || result.state === 'closed',
+    readHead: async (signal, unseen) => {
+      if (!bindings || !input) return;
+      const head = await bindings.read(atPosition(input), signal);
+      if (signal.aborted || document.hidden || bindings.window.snapshot() !== bindings.snapshot) return;
+      if (head.state !== 'ready') {
+        if (head.state === 'auth' || head.state === 'denied' || head.state === 'closed' || head.code === 'not_found') {
+          bindings.window.retire(head, input);
+          return 'denied';
+        }
+        return;
+      }
+      const pending = incompleteHomeSource(head.page);
+      if (pending) return pending === 'preparing' ? 'unchanged' : undefined;
+      if (unseen && idleHome() && bindings.window.recoverHead(bindings.snapshot, head)) return 'unchanged';
+      return tuning.visibleIds(head.page.feedItems);
+    },
+    move: (place, latest) => onVisit?.(place, latest),
   });
   // A frozen tab may be reading a previous batch. Keep only its coordinates while every row is replaced.
   const frozen = useRef<{ id: string; owner: string; top: number } | null>(null);
@@ -566,30 +698,41 @@ export function HomeFeed({
       : result.state === 'loading'
         ? { state: 'loading', code: result.code }
         : { state: result.state, code: result.code };
-  const emptyContext: FeedEmptyContext = displayed?.cursor
-    ? 'continuation'
-    : filterSelections.length || displayed?.kind || displayed?.realmId || displayed?.ratingQuestionId
-      ? 'filtered'
-      : stream === 'following'
-        ? 'following'
-        : 'discovery';
-  // The ready personal lanes distinguish this result from the anonymous Home seed.
+  const emptyContext: FeedEmptyContext = tuning.hiddenLabel
+    ? 'filtered'
+    : displayed?.cursor
+      ? 'continuation'
+      : filterSelections.length || displayed?.kind || displayed?.realmId || displayed?.ratingQuestionId
+        ? 'filtered'
+        : stream === 'following'
+          ? 'following'
+          : 'discovery';
+  const emptyDiscovery =
+    !items.length && emptyContext === 'discovery' && page?.next === null && page.sources.discovery === 'ready';
+  // A signed-in reader may briefly have the public seed before the personal lanes arrive.
   const canStartBookDiscovery =
-    signedIn &&
-    emptyContext === 'discovery' &&
-    page?.next === null &&
-    !items.length &&
-    page.sources.discovery === 'ready' &&
-    page.sources.following === 'ready' &&
-    page.sources.continue === 'ready';
+    emptyDiscovery && signedIn && page.sources.following === 'ready' && page.sources.continue === 'ready';
+  const guestCatalogue =
+    emptyDiscovery && signedOut && !signedIn && !stale && !incomplete ? `/${locale}/books?view=catalogue` : undefined;
+  const fallback = emptyContext === 'discovery' && (!page || page.sources.discovery !== 'ready') && catalogue;
+  const searchExit = () => (
+    <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
+      {m.search_heading({}, options)}
+    </a>
+  );
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
+  if (!signedIn && emptyContext === 'discovery' && !incomplete?.input.cursor && !retryIncomplete)
+    resultMessages.retry = m.home_feed_retry_discovery({}, options);
+  if (tuning.hiddenLabel && !items.length) {
+    resultMessages.empty = tuning.hiddenLabel;
+    resultMessages.sparse = tuning.hiddenLabel;
+  }
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
-  const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
   function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
     if (!displayed || !onPage || advancing.current || stale || appending || refreshing || retryBatch) return;
     advancing.current = { button, selection: requestKey, previous: new Set() };
     const { cursor, ...rest } = displayed;
-    onPage(target ? { ...rest, cursor: target } : rest, advanceTrail(trail, cursor, target, movement));
+    onPage(target ? { ...rest, cursor: target } : rest, advanceFeedTrail(trail, cursor, target, movement));
   }
   const pages = (footer = false) =>
     paged &&
@@ -630,10 +773,18 @@ export function HomeFeed({
           signedIn={signedIn}
           busy={busy}
           pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
-          onSelect={onSelect}
+          onSelect={
+            onSelect &&
+            ((target, id) => {
+              if (target === stream && (id ?? target) === tabId && !!input?.cursor && readingSession.refresh)
+                readingSession.latest();
+              else onSelect(target, id);
+            })
+          }
           sort={
             <>
               {tuning.button}
+              {readingSession.refresh}
               {items.length > 1 && stream === 'following' && !tuning.active ? (
                 <FollowingSort
                   batchLabel={batchLabel}
@@ -670,15 +821,56 @@ export function HomeFeed({
       <div className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+0.5rem)]" ref={pageTop}>
         {pages()}
         {!paged && batches[0]?.input.cursor && items.length > 0 && failure?.state !== 'cursor' && onRestart && (
-          <Button variant="ghost" className="ui-control" disabled={busy} onClick={restart}>
-            {resultMessages.restart}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2 py-2">
+            {previousFailure && !backward && (
+              <p role="alert" className="text-sm">
+                {previousFailure.state === 'unavailable'
+                  ? m.home_feed_previous_failed({}, options)
+                  : resultMessages.failure[previousFailure.state]}
+              </p>
+            )}
+            {previous && onPrevious && previousFailure?.state !== 'cursor' && (
+              <Button
+                ref={upperEdge}
+                variant="outline"
+                className="ui-control"
+                aria-disabled={!canReverse || appending}
+                aria-busy={!!backward}
+                onClick={(event) => {
+                  if (!canReverse || appending || advancing.current) return;
+                  advancing.current = {
+                    button: event.currentTarget,
+                    selection: requestKey,
+                    previous: new Set(items.map((item) => item.id)),
+                    backwards: true,
+                  };
+                  onPrevious();
+                }}
+              >
+                <ArrowUp aria-hidden />
+                {backward
+                  ? m.home_feed_loading({}, options)
+                  : previousFailure
+                    ? m.home_feed_retry_previous({}, options)
+                    : m.feeds_reading_previous({}, options)}
+              </Button>
+            )}
+            {(!previous || previousFailure?.state === 'cursor') && (
+              <Button variant="ghost" className="ui-control" disabled={busy || appending} onClick={restart}>
+                {resultMessages.restart}
+              </Button>
+            )}
+          </div>
         )}
+        {readingSession.notice}
+        {(items.length > 0 || !!incomplete) && tuning.hiddenNotice}
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={refreshCard} />
         {signedIn && onSelect ? <h2 className="sr-only">{feedHeading}</h2> : null}
         {refreshFailure && !suppressResultMessage && (
           <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            {resultMessages.failure[refreshFailure.state]}
+            {refreshFailure.state === 'unavailable'
+              ? m.home_feed_page_failed({}, options)
+              : resultMessages.failure[refreshFailure.state]}
             <Button
               className="ui-control"
               variant="outline"
@@ -690,7 +882,7 @@ export function HomeFeed({
                 onRetry();
               }}
             >
-              {resultMessages.retry}
+              {m.home_feed_retry_page({}, options)}
             </Button>
           </div>
         )}
@@ -727,7 +919,6 @@ export function HomeFeed({
               key={requestIdentity(batch.input)}
               batch={batch}
               items={group}
-              lead={lead}
               signedIn={signedIn}
               signedOut={signedOut}
               stale={
@@ -746,7 +937,7 @@ export function HomeFeed({
           onRetry={
             refreshFailure
               ? undefined
-              : incomplete && bindings && earlier?.length
+              : incomplete && bindings && (earlier?.length || retryIncomplete)
                 ? () => void bindings.window.refreshBatch(incomplete)
                 : onRetry
           }
@@ -768,7 +959,9 @@ export function HomeFeed({
               <div className="grid w-full justify-items-center gap-2">
                 {failure && !appending && (
                   <p role="alert" className="text-sm">
-                    {resultMessages.failure[failure.state]}
+                    {failure.state === 'unavailable'
+                      ? m.home_feed_more_failed({}, options)
+                      : resultMessages.failure[failure.state]}
                   </p>
                 )}
                 <Button
@@ -787,14 +980,14 @@ export function HomeFeed({
                     onNext(next);
                   }}
                 >
-                  {appending || (busy && advancing.current)
+                  {(appending && !backward) || (busy && advancing.current)
                     ? m.home_feed_loading({}, options)
                     : failure
-                      ? resultMessages.retry
+                      ? m.home_feed_retry_more({}, options)
                       : stream === 'following'
                         ? m.home_feed_older({}, options)
                         : m.home_feed_more({}, options)}
-                  {!failure && !appending && <ArrowDown aria-hidden className="size-4 shrink-0" />}
+                  {!failure && (!appending || backward) && <ArrowDown aria-hidden className="size-4 shrink-0" />}
                 </Button>
               </div>
             ) : items.length && displayed?.cursor && !incomplete ? (
@@ -805,12 +998,13 @@ export function HomeFeed({
           }
           emptyActions={
             <>
+              {!incomplete && tuning.review}
               {!paged && emptyContext === 'continuation' && !page?.next && onRestart ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={restart}>
                   {m.home_feed_restart({}, options)}
                 </Button>
               ) : null}
-              {emptyContext === 'filtered' && hasFilters ? (
+              {emptyContext === 'filtered' && hasFilters && (!tuning.hiddenLabel || filterSelections.length > 0) ? (
                 <Button
                   className="ui-control"
                   variant="outline"
@@ -837,9 +1031,23 @@ export function HomeFeed({
                   </a>
                 </>
               ) : null}
-              <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
-                {m.search_heading({}, options)}
-              </a>
+              {guestCatalogue ? (
+                <a
+                  href={guestCatalogue}
+                  data-history-return-key="book-catalogue"
+                  className={buttonVariants({ className: 'ui-control' })}
+                  onClick={(event) => {
+                    if (!router || !returnOwner || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner))
+                      return;
+                    event.preventDefault();
+                    void router.navigate({ href: guestCatalogue });
+                  }}
+                >
+                  {m.books_catalogue_title({}, options)}
+                </a>
+              ) : (
+                searchExit()
+              )}
               {stream === 'following' && onSelect ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onSelect('home')}>
                   {m.home_switch_to_home({}, options)}
@@ -848,21 +1056,22 @@ export function HomeFeed({
             </>
           }
         />
-        {retryBatch ? (
+        {retryBatch && !retryIncomplete ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm">
-            {resultMessages.failure.unavailable}
+            {m.home_feed_page_failed({}, options)}
             <Button
               className="ui-control"
               variant="outline"
               disabled={!!refreshing}
               onClick={() => void bindings?.window.refreshBatch(retryBatch)}
             >
-              {resultMessages.retry}
+              {m.home_feed_retry_page({}, options)}
             </Button>
           </div>
         ) : null}
       </div>
-      {emptyContext === 'discovery' && (!page || page.sources.discovery !== 'ready') ? catalogue : null}
+      {fallback && (!page || items.length > 0) && searchExit()}
+      {fallback}
     </Root>
   );
   return (
@@ -904,7 +1113,7 @@ export function HomeFeedConsumer({
   signedIn: boolean;
   /** A settled sign-out can discard a Following entry that an unresolved session must retain. */
   signedOut?: boolean;
-  read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>;
+  read: (input: FeedInput, signal: AbortSignal, focus?: string) => Promise<HomeFeedResult>;
   readKinds: HomeKindsReader;
   readRealm: HomeRealmReader;
   readQuestions: HomeQuestionsReader;
@@ -920,7 +1129,37 @@ export function HomeFeedConsumer({
 }) {
   const router = useRouter({ warn: false });
   const tabs = useHomeTab(locale, signedIn && !!reader);
-  const window = useState(() => createHomeFeedWindow(initial, read))[0];
+  const { settings, feedSession } = useContext(SidebarContext);
+  const directions = useRef(new Map<string, string>());
+  function directionFor(id: string) {
+    return sessionFocus(
+      feedSession,
+      id,
+      settings.feedTuning?.find((rule) => rule.id === id),
+    );
+  }
+  function directed(input: FeedInput, focus?: string): FeedInput {
+    const { profile: prior, ...selection } = input;
+    const profile =
+      signedIn && reader && selection.stream === 'home' && focus
+        ? positionKey(JSON.stringify([reader, focus]))
+        : undefined;
+    if (profile && focus) {
+      const entries = directions.current;
+      entries.delete(profile);
+      entries.set(profile, focus);
+      if (entries.size > 42) entries.delete(entries.keys().next().value!);
+    }
+    if (prior !== profile) delete selection.cursor;
+    return profile ? { ...selection, profile } : selection;
+  }
+  // The window and the background probe always consult the original request's direction.
+  const [readSelection] = useState(() => ({ profile, ...input }: FeedInput, signal: AbortSignal) => {
+    const focus = profile ? directions.current.get(profile) : undefined;
+    if (profile && !focus) return Promise.resolve<HomeFeedResult>({ state: 'cursor', code: 'stale_cursor' });
+    return read(input, signal, focus);
+  });
+  const window = useState(() => createHomeFeedWindow(initial, readSelection))[0];
   const seed = useRef(initial);
   const choices = useState(() => createHomeKindChoices(readKinds))[0];
   const restoreGeneration = useRef(0);
@@ -999,15 +1238,19 @@ export function HomeFeedConsumer({
   const loadSelection = (
     input: FeedInput,
     historyMode: 'push' | 'replace' = 'push',
-    trail?: PageTrail,
+    position?: FeedPosition,
     tabId?: string,
+    focus = tabId === undefined ? undefined : directionFor(tabId),
   ) => {
     restoreGeneration.current++;
+    if (tabId !== undefined) input = directed(input, focus);
     saveNavigation(input, historyMode, tabId);
     choices.retire();
     realms.retire();
     questions.retire();
-    if (!loadRefusal(input)) void window.load(input, false, trail ? { trail } : undefined);
+    if (loadRefusal(input)) return false;
+    void window.load(input, false, position);
+    return true;
   };
   const retry = () => {
     if (!realms.snapshot().available) {
@@ -1062,7 +1305,7 @@ export function HomeFeedConsumer({
     } finally {
       clearingSelections.current = false;
     }
-    loadSelection({ stream });
+    loadSelection(directed({ stream }, directionFor(tabs.active(stream))));
   };
   const filterSelections: HomeFeedFilterSummary[] = [];
   const suppliedKind = kinds.kinds?.values.find((kind) => kind.id === displayed.kind);
@@ -1108,41 +1351,55 @@ export function HomeFeedConsumer({
   const outcome = snapshot.refreshFailure ?? snapshot.result;
   const questionRefused =
     Boolean(questionSnapshot.selected) && outcome.state === 'unavailable' && outcome.code === 'dependency_unavailable';
+  const questionMessage = {
+    none: undefined,
+    ready: questionRefused ? m.home_question_feed_unavailable : undefined,
+    loading: m.home_question_checking,
+    unavailable: m.home_question_unavailable,
+    auth: m.home_feed_auth,
+    denied: m.home_question_denied,
+    closed: m.home_feed_closed,
+    restart: m.home_question_unavailable,
+    invalid: m.home_questions_invalid,
+    lost: m.home_questions_lost,
+  }[questionSnapshot.selection]?.({}, options);
+  function refreshQuestion() {
+    const { input } = window.snapshot();
+    const current = questions.snapshot();
+    if (!input.ratingQuestionId || current.selection === 'loading') return;
+    if (current.selected?.id === input.ratingQuestionId) void questions.refresh();
+    else void restoreSelection(input);
+  }
   if (snapshot.input.ratingQuestionId) {
     const selected = questionSnapshot.selected;
-    const states = {
-      loading: m.home_questions_loading,
-      unavailable: m.home_questions_unavailable,
-      auth: m.home_feed_auth,
-      denied: m.home_questions_denied,
-      closed: m.home_feed_closed,
-      restart: m.home_questions_restart,
-      invalid: m.home_questions_invalid,
-      lost: m.home_questions_lost,
-    };
     // Grain, scale and revision stay in the question control's closed information disclosure.
     filterSelections.push({
       key: 'question',
       label: m.home_question_label({}, options),
       value: selected?.label ?? m.home_filter_metadata_unavailable({}, options),
-      state:
-        questionSnapshot.selection !== 'none' && questionSnapshot.selection !== 'ready'
-          ? states[questionSnapshot.selection]({}, options)
-          : questionRefused
-            ? states.unavailable({}, options)
-            : undefined,
+      state: questionMessage,
+      recovery: questionMessage
+        ? {
+            label: m.home_question_refresh({}, options),
+            busy: questionSnapshot.selection === 'loading',
+            run: refreshQuestion,
+          }
+        : undefined,
       onRemove: () => void questions.select(undefined),
     });
   }
   const currentResult = snapshot.result;
+  const replay = snapshot.replay ?? (!snapshot.input.cursor ? homeReplay(currentResult) : undefined);
   const realmOwnsResultMessage =
     Boolean(realmSnapshot.selected) &&
     !realmSnapshot.available &&
     currentResult.state === 'unavailable' &&
     currentResult.code === 'realm_unavailable';
   const questionFailure = questionSnapshot.failure ? questionFeedFailure(questionSnapshot.failure) : undefined;
+  // Keep the result's sign-in action when a session expires during a question read.
   const questionOwnsResultMessage =
-    Boolean(questionSnapshot.selected) &&
+    Boolean(snapshot.input.ratingQuestionId) &&
+    currentResult.state !== 'auth' &&
     ((questionSnapshot.selection === 'loading' && currentResult.state === 'loading') ||
       questionRefused ||
       (questionFailure !== undefined &&
@@ -1207,7 +1464,9 @@ export function HomeFeedConsumer({
       ? tabs.restore(browser, invalid || replaced ? 'home' : selection?.input.stream)
       : { id: 'home', stream: 'home' as const };
     if (!tab) return;
-    const entry = selection?.input ?? { stream: tab.stream };
+    const entry = directed(selection?.input ?? { stream: tab.stream }, directionFor(tab.id));
+    if (entry.stream === window.snapshot().input.stream && tabs.active(entry.stream) !== tab.id)
+      window.retire(undefined, entry);
     tabs.select(entry.stream, tab.id);
     const saved = router && returnReading.get(router);
     const resume =
@@ -1216,8 +1475,24 @@ export function HomeFeedConsumer({
       saved.key === router.history.location.state.__TSR_key &&
       saved.owner === JSON.stringify([locale, reader ?? null, tab.id, selectionIdentity(entry)]) &&
       !selection?.frontierUnavailable;
-    const input = resume && saved ? saved.input : entry;
-    if (invalid || (following && signedOut) || replaced || (signedIn && !descriptor)) {
+    const place =
+      !resume && !invalid && !replaced && !selection?.frontierUnavailable && (signedIn || signedOut)
+        ? savedFeedPosition(readingScope(locale, reader, tab.id, entry))
+        : undefined;
+    const local =
+      place &&
+      (place.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT &&
+      place.trail.prior.every((cursor) => (cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
+        ? place
+        : undefined;
+    const input = resume && saved ? saved.input : local ? atPosition(entry, local.cursor) : entry;
+    if (
+      invalid ||
+      (following && signedOut) ||
+      replaced ||
+      (signedIn && !descriptor) ||
+      entry.profile !== selection?.input.profile
+    ) {
       saveNavigation(input, 'replace', tab.id);
     }
     const current = window.snapshot();
@@ -1248,6 +1523,8 @@ export function HomeFeedConsumer({
       !force &&
       !signedIn &&
       !resume &&
+      !local?.after &&
+      !local?.replay &&
       !selection?.frontierUnavailable &&
       requestIdentity(current.input) === requestIdentity(input) &&
       current.result.state === 'ready'
@@ -1263,16 +1540,21 @@ export function HomeFeedConsumer({
       !force && requestIdentity(input) === requestIdentity({ stream: 'home' }),
       resume && saved
         ? readFeedBrowsing() === 'pages'
-          ? { trail: saved.neighbors.trail ?? startTrail(saved.input.cursor) }
+          ? {
+              trail: saved.neighbors.trail ?? startTrail(saved.input.cursor),
+              ...(saved.neighbors.replay && { replay: saved.neighbors.replay }),
+            }
           : saved.neighbors
-        : undefined,
+        : local
+          ? restoredNeighbors(input, local, readFeedBrowsing() === 'pages')
+          : undefined,
       resume && saved ? saved.kindLabel : undefined,
     );
   });
   useEffect(() => {
     if (seed.current === initial) return;
     seed.current = initial;
-    if (!signedIn) window.adoptSeed(initial);
+    if (!signedIn) window.adoptSeed(initial, idleHome());
   }, [initial, signedIn, window]);
   useEffect(() => {
     if (tabs.waiting) return;
@@ -1305,7 +1587,15 @@ export function HomeFeedConsumer({
     <HomeFeed
       captureReading={captureReading}
       result={snapshot.result}
-      bindings={{ window, snapshot, reader, credentialEpoch, catalogueObservation, homeWorkLibrary, read }}
+      bindings={{
+        window,
+        snapshot,
+        reader,
+        credentialEpoch,
+        catalogueObservation,
+        homeWorkLibrary,
+        read: readSelection,
+      }}
       as={as}
       catalogue={catalogue}
       verification={verification}
@@ -1332,9 +1622,10 @@ export function HomeFeedConsumer({
         <HomeFeedQuestionControl
           choices={questions}
           snapshot={questionSnapshot}
+          selectionMessage={questionMessage}
           locale={locale}
           selectedId={snapshot.input.ratingQuestionId}
-          onRestore={() => void restoreSelection(window.snapshot().input)}
+          onRefresh={refreshQuestion}
         />
       }
       kindControl={
@@ -1349,15 +1640,32 @@ export function HomeFeedConsumer({
           }}
         />
       }
-      onSelect={(stream, tabId = stream) => {
+      onDirection={(focus) => {
+        const current = window.snapshot();
+        const selection = directed(current.input, focus);
+        if (selection.profile === current.input.profile) return;
+        loadSelection(selection, 'replace');
+      }}
+      onSelect={(stream, tabId = stream, created) => {
         const changedTab = tabId !== tabs.active(stream);
-        if (stream === snapshot.input.stream && (changedTab || !snapshot.input.cursor)) {
-          if (changedTab) saveNavigation(snapshot.input, 'push', tabId);
-          if (snapshot.refreshFailure || result.state !== 'ready') retry();
+        // This mix starts from an already reviewed page. Its cursor keeps the old focus until a fresh read.
+        if (created?.reviewed && stream === snapshot.input.stream && result.state === 'ready') {
+          saveNavigation(snapshot.input, 'push', tabId);
+          return;
+        }
+        if (stream === snapshot.input.stream && !changedTab && !snapshot.input.cursor) {
+          if (
+            snapshot.refreshFailure ||
+            result.state !== 'ready' ||
+            (!result.page.feedItems.length && incompleteHomeSource(result.page))
+          )
+            retry();
           return;
         }
         const { cursor: _cursor, ...selection } = snapshot.input;
-        loadSelection({ ...selection, stream }, 'push', undefined, tabId);
+        // Another tab on this stream may apply different rules to the same native request.
+        if (changedTab && stream === snapshot.input.stream) window.retire(undefined, selection);
+        loadSelection({ ...selection, stream }, 'push', undefined, tabId, created?.focus);
       }}
       onRetry={retry}
       onRestart={() => {
@@ -1367,7 +1675,28 @@ export function HomeFeedConsumer({
       onKeepPage={(batch) => {
         if (window.keepPage(snapshot, batch)) saveNavigation(batch.input, 'replace');
       }}
-      onPage={(input, trail) => loadSelection(input, 'replace', trail)}
+      onPage={(input, trail) => loadSelection(input, 'replace', { trail, ...(replay && { replay }) })}
+      onVisit={(place, latest) => {
+        if (window.snapshot() !== snapshot) return false;
+        const input = latest
+          ? directed(atPosition(snapshot.input), directionFor(tabs.active(snapshot.input.stream)))
+          : atPosition(snapshot.input, place.cursor);
+        return loadSelection(input, 'replace', restoredNeighbors(input, place, readFeedBrowsing() === 'pages'));
+      }}
+      onPrevious={(guard) => {
+        if (window.snapshot() !== snapshot || loadRefusal(snapshot.input)) return;
+        const generation = restoreGeneration.current;
+        void window.prepend(guard).then(() => {
+          const accepted = window.snapshot();
+          if (
+            generation === restoreGeneration.current &&
+            accepted.result.state === 'ready' &&
+            accepted.input.cursor !== snapshot.input.cursor &&
+            router?.state.status !== 'pending'
+          )
+            saveNavigation(accepted.input, 'replace');
+        });
+      }}
       onNext={(cursor, beforeAutomaticCommit) => {
         if (window.snapshot() !== snapshot || loadRefusal(snapshot.input)) return;
         const generation = restoreGeneration.current;

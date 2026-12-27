@@ -1,6 +1,12 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import { ImportDetails, ImportEmpty, ImportReturn, ImportTarget } from '../personal-list-import/presentation';
+import {
+  ImportLabelReferences,
+  ImportDetails,
+  ImportEmpty,
+  ImportReturn,
+  ImportTarget,
+} from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
 import { ImportSourceEvidence, ImportSourceOutcome } from '../rich-private-entry/source-confirm';
@@ -12,6 +18,7 @@ import {
   malOriginalScoreLabel,
   malOutcomeLabel,
   malScoreOutcomeLabel,
+  malTargetFallback,
   malVoteReadKey,
 } from './meaning';
 import { malSourcePreview } from './source';
@@ -64,7 +71,7 @@ function Outcome({
       data-mal-row={outcome.row}
       title={titles.get(outcome.row) ?? `#${outcome.row + 1}`}
     >
-      <ImportTarget target={targetId} />
+      <ImportTarget target={targetId} titleFallback={malTargetFallback()} />
       <p>{m.library_mal_row_outcome({ status: malOutcomeLabel(outcome.status) })}</p>
       <p className="text-sm">
         {m.library_mal_state_effect({
@@ -85,11 +92,13 @@ function Outcome({
         <ul className="h-auto space-y-2 [overflow-wrap:anywhere]" aria-label={m.library_mal_label_results()}>
           {outcome.labels.map((label) => (
             <li key={label.value}>
-              #{label.value}: {malLabelOutcomeStatus(label.status)}
+              {row?.tagEvidence?.values.find((source) => source.index === label.value)?.value ?? '#' + label.value} ·{' '}
+              {malLabelOutcomeStatus(label.status)}
               {label.reason ? ` · ${label.reason}` : null}
-              <p>
-                {label.labelId} · {label.assignment?.id} · {label.assignment?.revision}
-              </p>
+              <ImportLabelReferences
+                label={label.labelId ? { id: label.labelId } : null}
+                assignment={label.assignment}
+              />
             </li>
           ))}
         </ul>

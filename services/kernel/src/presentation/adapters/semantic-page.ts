@@ -1,3 +1,4 @@
+import { readRelatedWorks } from '../../semantic/related-works.ts';
 import { characterDocumentProperties } from '../../semantic/character-public-reading-documents.ts';
 import { activeRelease } from '../../semantic/definitions.ts';
 import { hasVerifiedReleaseDigest } from '../../semantic/definition-release-read.ts';
@@ -13,6 +14,7 @@ import type { PageExecution, SelectedPageSnapshot } from '../page-contract.ts';
 /** Public Semantic producers for configured-page document bindings and metadata observation. */
 export function createNativePageSemanticPort(): PageSemanticPort {
   return Object.freeze({
+    readRelatedWorks,
     characterDocumentProperties,
     activeRelease: (pool: Parameters<PageSemanticPort['activeRelease']>[0], deadline?: number) =>
       activeRelease(pool, undefined, deadline),

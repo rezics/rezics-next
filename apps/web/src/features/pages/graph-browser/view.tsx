@@ -1,9 +1,11 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { ChevronRight } from 'lucide-react';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ResourceDetails } from '../../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { pickText } from '@rezics/composition';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -97,7 +99,13 @@ function relationLabel(relation: GraphRelation | undefined, locale: string) {
   return relation?.label.text || m.graph_explore_relation_unavailable({}, option(locale));
 }
 
+function focusHere(element: HTMLElement | null) {
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView?.({ block: 'center' });
+}
+
 type ExplorationProps = {
+  previews: ReadonlyMap<string, GraphEdge>;
   projection: GraphProjection;
   evidenceId: string;
   selected: string;
@@ -107,6 +115,7 @@ type ExplorationProps = {
 };
 
 function NodeControl({
+  previews,
   node,
   id,
   selected,
@@ -128,18 +137,22 @@ function NodeControl({
       variant={confirmed ? 'secondary' : 'ghost'}
       className={`${actionClass} w-full scroll-mt-36 justify-start px-2 aria-pressed:ring-2 aria-pressed:ring-ring`}
       data-graph-selection={key}
-      aria-pressed={confirmed}
+      aria-pressed={previews.has(key) ? undefined : confirmed}
       onClick={(event) => onSelect({ kind: 'node', id }, event.currentTarget)}
       onKeyDown={onKeyDown}
     >
       <span className="min-w-0 font-semibold" lang={node.summary.label?.language} dir="auto">
         {nodeLabel(node, locale)}
+        {previews.has(key) && (
+          <span className="block text-xs font-medium text-primary">{m.graph_explore_preview({}, option(locale))}</span>
+        )}
       </span>
     </Button>
   );
 }
 
 function EdgeControl({
+  previews,
   row,
   evidenceId,
   onKeyDown,
@@ -160,7 +173,7 @@ function EdgeControl({
       variant={confirmed ? 'secondary' : 'ghost'}
       className={`${actionClass} w-full scroll-mt-36 justify-start gap-2 px-2 aria-pressed:ring-2 aria-pressed:ring-ring max-sm:flex-col max-sm:items-start max-sm:gap-1`}
       data-graph-selection={key}
-      aria-pressed={confirmed}
+      aria-pressed={previews.has(key) ? undefined : confirmed}
       onKeyDown={onKeyDown}
       onClick={(event) => onSelect({ kind: 'edge', ...row.edge }, event.currentTarget)}
     >
@@ -172,6 +185,9 @@ function EdgeControl({
           {m.graph_explore_statement_number({ number: String(row.position + 1) }, option(locale))}:{' '}
         </span>
         {relationLabel(row.relation, locale)}
+        {previews.has(key) && (
+          <span className="block text-xs font-medium text-primary">{m.graph_explore_preview({}, option(locale))}</span>
+        )}
       </span>
     </Button>
   );
@@ -333,7 +349,7 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
     const next = projection.nodes[(node.position + offset + projection.nodes.length) % projection.nodes.length]!;
     const target = nodeRefs.current.get(next.id)?.querySelector('button');
     target?.focus();
-    onSelect({ kind: 'node', id: next.id }, target);
+    if (!props.previews.has(`node:${next.id}`)) onSelect({ kind: 'node', id: next.id }, target);
   }
   function follow(event: KeyboardEvent<HTMLButtonElement>, row: ProjectedEdge) {
     const { key } = event;
@@ -461,7 +477,7 @@ type GraphRoute = GraphBrowserRouteState;
 type GraphRequestKind = 'initial' | 'filter' | 'selection' | 'expansion';
 type GraphRequestInput = Parameters<GraphBrowserTransport['read']>[0];
 type GraphSource = { id: string; locale: string; reader?: string | undefined; transport: GraphBrowserTransport };
-type GraphPresentationDestination = { kind: 'selection'; key: string } | { kind: 'relation' };
+type GraphPresentationDestination = { kind: 'selection'; key: string } | { kind: 'relation' | 'preview' | 'continued' };
 type GraphPresentationIntent = {
   source: GraphSource;
   requestId: number;
@@ -476,7 +492,18 @@ type GraphRequestRecord = {
   kind: GraphRequestKind;
   query: GraphRequestInput;
   selection?: GraphSelection | undefined;
+  baseKeys?: ReadonlySet<string> | undefined;
+  preview?: { selection: GraphSelection; via: GraphEdge } | undefined;
+  restore?: GraphSelection;
 };
+
+function destinationFor(record: GraphRequestRecord): GraphPresentationDestination {
+  if (record.preview) return { kind: 'preview' };
+  if (record.restore) return { kind: 'selection', key: selectedKey(record.restore) };
+  if (record.query.expansion) return { kind: 'continued' };
+  return record.selection ? { kind: 'selection', key: selectedKey(record.selection) } : { kind: 'relation' };
+}
+
 type GraphPageState = {
   source: GraphSource;
   route: GraphRoute;
@@ -491,6 +518,24 @@ type GraphPageState = {
   awaitingRoute?: boolean | undefined;
   localOnly?: boolean | undefined;
 };
+
+// The base keys only determine which controls need an in-page preview. Recheck the exact
+// connecting statement and both endpoints on every preview, even when a title is unchanged.
+function previewTargets(read: GraphSuccess | undefined, record: GraphRequestRecord | undefined) {
+  const targets = new Map<string, GraphEdge>();
+  const branch = record?.query.expansion;
+  const base = record?.baseKeys;
+  if (!read || !branch || !base) return targets;
+  const outgoing = branch.direction === 'out';
+  for (const edge of read.graph.edges) {
+    if (edge.property !== branch.property || (outgoing ? edge.from : edge.to) !== branch.node) continue;
+    const nodeKey = `node:${outgoing ? edge.to : edge.from}`;
+    const edgeKey = `edge:${edge.statement}`;
+    if (!base.has(nodeKey) && !targets.has(nodeKey)) targets.set(nodeKey, edge);
+    if (!base.has(edgeKey)) targets.set(edgeKey, edge);
+  }
+  return targets;
+}
 
 function GraphMeaning({
   read,
@@ -645,44 +690,14 @@ function GraphMeaning({
       )}
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <dl className="mt-2 space-y-3 text-sm">
-          <div>
-            <dt className="text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
-            <dd>
-              <code>{subject.id}</code>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{m.specialist_identity_type({}, o)}</dt>
-            <dd>
-              <code>{subject.type}</code>
-            </dd>
-          </div>
+          <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={subject.id} locale={locale} />
+          <IdentifierDetail label={m.specialist_identity_type({}, o)} value={subject.type} locale={locale} />
           {selection?.kind === 'edge' && statement && (
             <>
-              <div>
-                <dt className="text-muted-foreground">{m.catalogue_statement_id({}, o)}</dt>
-                <dd>
-                  <code>{statement.id}</code>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.graph_explore_relation({}, o)}</dt>
-                <dd>
-                  <code>{statement.property.id}</code>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.graph_explore_from({}, o)}</dt>
-                <dd>
-                  <code>{selection.from}</code>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.graph_explore_to({}, o)}</dt>
-                <dd>
-                  <code>{selection.to}</code>
-                </dd>
-              </div>
+              <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
+              <IdentifierDetail label={m.graph_explore_relation({}, o)} value={statement.property.id} locale={locale} />
+              <IdentifierDetail label={m.graph_explore_from({}, o)} value={selection.from} locale={locale} />
+              <IdentifierDetail label={m.graph_explore_to({}, o)} value={selection.to} locale={locale} />
             </>
           )}
         </dl>
@@ -692,12 +707,16 @@ function GraphMeaning({
 }
 
 function GraphBranches({
+  headingId,
+  onReturn,
   branches,
   projection,
   unavailable,
   onContinue,
   locale,
 }: {
+  headingId: string;
+  onReturn: () => void;
   branches: GraphTruncation[];
   projection: GraphProjection;
   unavailable: boolean;
@@ -705,40 +724,55 @@ function GraphBranches({
   locale: string;
 }) {
   const o = option(locale);
+  const name = (branch: GraphTruncation) => nodeLabel(projection.nodeById.get(branch.node), locale);
+  const relation = (branch: GraphTruncation) => relationLabel(projection.relationById.get(branch.property), locale);
+  const visible = (branch: GraphTruncation) => [name(branch), relation(branch), branch.direction];
+  const nodes = identityPeers(branches, (branch) => branch.node, visible);
+  const properties = identityPeers(branches, (branch) => branch.property, visible);
   return (
-    <section className="min-w-0 space-y-3" aria-label={m.graph_explore_expansions({}, o)}>
-      <h2 className="font-sans text-lg font-semibold">{m.graph_explore_expansions({}, o)}</h2>
+    <section className="min-w-0 space-y-3" aria-labelledby={headingId}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id={headingId} tabIndex={-1} className="scroll-mt-36 font-sans text-lg font-semibold">
+          {m.graph_explore_expansions({}, o)}
+        </h2>
+        <Button type="button" variant="link" className={actionClass} onClick={onReturn}>
+          {m.graph_explore_back_graph({}, o)}
+        </Button>
+      </div>
       <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
-        {branches.map((branch) => (
+        {branches.map((branch, index) => (
           <li
-            key={`${branch.node}:${branch.property}:${branch.direction}`}
+            key={JSON.stringify([branch.node, branch.property, branch.direction])}
             className="min-w-0 space-y-2 border-t border-border pt-3"
           >
-            <p className="text-sm">
-              {nodeLabel(projection.nodeById.get(branch.node), locale)} ·{' '}
-              {relationLabel(projection.relationById.get(branch.property), locale)} ·{' '}
+            <p id={`${headingId}-${index}`} className="text-sm">
+              <bdi className="font-medium">{name(branch)}</bdi>
+              {nodes.has(branch.node) && (
+                <code className="ms-1 text-xs" dir="ltr">
+                  {shortenIdentifier(branch.node, nodes.get(branch.node))}
+                </code>
+              )}
+              {' · '}
+              <bdi>{relation(branch)}</bdi>
+              {properties.has(branch.property) && (
+                <code className="ms-1 text-xs" dir="ltr">
+                  {shortenIdentifier(branch.property, properties.get(branch.property))}
+                </code>
+              )}
+              {' · '}
               {branch.direction === 'in' ? m.graph_explore_in({}, o) : m.graph_explore_out({}, o)}
             </p>
             <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <dl className="space-y-2 text-sm">
-                <div>
-                  <dt>{m.specialist_identity_subject_id({}, o)}</dt>
-                  <dd>
-                    <code>{branch.node}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.graph_explore_relation({}, o)}</dt>
-                  <dd>
-                    <code>{branch.property}</code>
-                  </dd>
-                </div>
+                <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={branch.node} locale={locale} />
+                <IdentifierDetail label={m.graph_explore_relation({}, o)} value={branch.property} locale={locale} />
               </dl>
             </ResourceDetails>
             <Button
               type="button"
               variant="outline"
               className={actionClass}
+              aria-describedby={`${headingId}-${index}`}
               disabled={unavailable}
               onClick={(event) => onContinue(branch, event.currentTarget)}
             >
@@ -884,7 +918,14 @@ function responseMatchesRoute(read: GraphSuccess, route: GraphRoute, anchor: str
   if (!hasRequestedSelection(route)) return !read.detail;
   const selection = requestedSelection(route);
   if (!selection) return false;
-  if (selection.kind === 'node') return !read.detail?.statement && read.detail?.subject.subject.id === selection.id;
+  if (selection.kind === 'node')
+    return (
+      read.public.subject.id === anchor &&
+      !read.detail?.statement &&
+      read.detail?.subject.subject.id === selection.id &&
+      read.detail.subject.subject.context === read.public.subject.context &&
+      read.graph.nodes.some((node) => node.id === selection.id)
+    );
   return (
     read.public.subject.id === anchor &&
     (!route.direction || read.query.direction === route.direction) &&
@@ -893,6 +934,24 @@ function responseMatchesRoute(read: GraphSuccess, route: GraphRoute, anchor: str
     read.query.property.includes(selection.property) &&
     graphContainsEdge(read.graph, selection) &&
     matchesEdgeDetail(read.public, read.detail, selection)
+  );
+}
+
+function matchesRequest(read: GraphSuccess, record: GraphRequestRecord) {
+  const { route, source, selection, preview } = record;
+  if (
+    record.query.expansion &&
+    (read.public.subject.id !== source.id || baseRouteKey(canonicalRoute(read, route)) !== baseRouteKey(route))
+  )
+    return false;
+  if (!preview) return responseMatchesRoute(read, route, source.id);
+  return (
+    graphContainsEdge(read.graph, preview.via) &&
+    (!selection ||
+      (selection.kind === 'node'
+        ? read.graph.nodes.some((node) => node.id === selection.id)
+        : graphContainsEdge(read.graph, selection))) &&
+    responseMatchesRoute(read, routeForSelection(read.query, preview.selection), source.id)
   );
 }
 
@@ -1032,6 +1091,9 @@ export function GraphBrowserPage({
   const depthId = useId();
   const workspaceId = useId();
   const inspectorId = useId();
+  const branchId = useId();
+  const branchShortcut = useRef<HTMLButtonElement>(null);
+  const previewOpener = useRef<HTMLElement | null>(null);
   const lastSelection = useRef<HTMLElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'diagram'>('list');
   const failureRef = useRef<HTMLParagraphElement>(null);
@@ -1067,10 +1129,20 @@ export function GraphBrowserPage({
   ): GraphRequestRecord {
     if (sessionRef.current.source !== source) sessionRef.current = { source };
     const token = sessionRef.current.token;
+    const previous = currentRef.current;
+    const base = previous.source === source && extra.expansion ? previous.read?.graph : undefined;
     return {
       source,
       route: copyRoute(target),
-      routeKey: routeKey(target),
+      // Continuing an implicit (default-filter) route must not require a URL change either.
+      routeKey: base ? previous.routeKey : routeKey(target),
+      baseKeys: base
+        ? (previous.record?.baseKeys ??
+          new Set([
+            ...base.nodes.map((node) => `node:${node.id}`),
+            ...base.edges.map((edge) => `edge:${edge.statement}`),
+          ]))
+        : undefined,
       kind,
       query: { ...queryForRoute(target, token), ...extra },
       selection: requestedSelection(target),
@@ -1084,13 +1156,10 @@ export function GraphBrowserPage({
   ) {
     const previous = currentRef.current;
     if (sessionRef.current.source !== record.source) sessionRef.current = { source: record.source };
-    const retainRead =
-      (record.kind === 'selection' || record.kind === 'expansion') &&
-      previous.source === record.source &&
-      previous.read &&
-      baseRouteKey(previous.route) === baseRouteKey(record.route)
-        ? previous.read
-        : undefined;
+    const samePage = previous.source === record.source && baseRouteKey(previous.route) === baseRouteKey(record.route);
+    let retainRead =
+      samePage && (record.kind === 'selection' || record.kind === 'expansion') ? previous.read : undefined;
+    if (retainRead && (previous.record?.preview || record.preview)) retainRead = { ...retainRead, detail: null };
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -1111,52 +1180,43 @@ export function GraphBrowserPage({
       awaitingRoute,
       localOnly,
     };
+    function fail(failure: GraphFailure) {
+      const refused = failure.clearPrivate || failure.reason === 'denied';
+      if (refused) sessionRef.current = { source: record.source };
+      // A transient failure can leave the sparse branch controls in place for an exact retry.
+      const retrySparse =
+        failure.reason === 'unavailable' && !record.preview && !record.selection && !retainRead?.graph.edges.length;
+      publish({
+        ...pending,
+        status: 'failure',
+        failure,
+        read: refused || (record.query.expansion && !retrySparse) ? undefined : retainRead,
+      });
+    }
     publish(pending);
     void (async () => {
       try {
         const result = await record.source.transport.read(record.query, controller.signal);
         if (controller.signal.aborted || sequenceRef.current !== requestId || sourceRef.current !== record.source)
           return;
-        if (!result.ok) {
-          if (result.clearPrivate || result.reason === 'denied') sessionRef.current = { source: record.source };
-          publish({
-            ...pending,
-            status: 'failure',
-            failure: result,
-            read: result.clearPrivate || result.reason === 'denied' ? undefined : retainRead,
-          });
-          return;
-        }
-        if (!responseMatchesRoute(result, record.route, record.source.id)) {
-          publish({
-            ...pending,
-            status: 'failure',
-            failure: { ok: false, reason: 'stale' },
-            read: retainRead,
-          });
-          return;
-        }
+        if (!result.ok) return fail(result);
+        if (!matchesRequest(result, record)) return fail({ ok: false, reason: 'stale' });
         if (result.session) sessionRef.current = { source: record.source, token: result.session };
         publish({
           ...pending,
           route: canonicalRoute(result, record.route),
           status: 'success',
           read: result,
-          readRevision: requestId,
+          readRevision: record.query.expansion ? previous.readRevision : requestId,
           failure: undefined,
-          record: undefined,
+          record: record.query.expansion ? record : undefined,
           awaitingRoute: false,
           localOnly: pending.localOnly,
         });
       } catch {
         if (controller.signal.aborted || sequenceRef.current !== requestId || sourceRef.current !== record.source)
           return;
-        publish({
-          ...pending,
-          status: 'failure',
-          failure: { ok: false, reason: 'unavailable' },
-          read: retainRead,
-        });
+        fail({ ok: false, reason: 'unavailable' });
       }
     })();
   }
@@ -1208,16 +1268,23 @@ export function GraphBrowserPage({
   useLoadingFeedback(status === 'pending' && !!active && active.kind !== 'initial');
   const activeRoute = active?.route ?? route;
   const baseRead = active?.read;
-  const keepDetail = active?.status === 'success' || (active?.kind === 'expansion' && !activeRoute.edge);
+  const keepDetail =
+    active?.status === 'success' || (active?.status === 'pending' && active.kind === 'expansion' && !activeRoute.edge);
   const read = useMemo(
     () => (baseRead && !keepDetail ? { ...baseRead, detail: null } : baseRead),
     [baseRead, keepDetail],
   );
   const projection = useMemo(() => (read ? projectGraph(read) : undefined), [read]);
+  const branches = useMemo(
+    () => read?.graph.truncated.filter((branch) => projection?.nodeById.has(branch.node)) ?? [],
+    [read, projection],
+  );
   const selection = requestedSelection(activeRoute);
   const selected = selectedKey(selection);
   const evidenceId = `${inspectorId}-evidence-${selected}`;
-  const selectionConfirmed = active?.status === 'success' && !!selection;
+  const preview = active?.record?.preview;
+  const previews = useMemo(() => previewTargets(read, active?.record), [read, active?.record]);
+  const selectionConfirmed = active?.status === 'success' && !!selection && (!preview || selection.kind === 'node');
   const applying = status === 'pending' && active?.kind === 'filter';
   const title = pickText(read?.public.subject.labels ?? {}, locale);
   const origin = subjectHref({ id, label: title.text }, locale);
@@ -1245,7 +1312,9 @@ export function GraphBrowserPage({
     error?.reason === 'denied'
       ? m.graph_explore_denied({}, o)
       : error?.reason === 'invalid' || error?.reason === 'stale'
-        ? m.graph_explore_stale({}, o)
+        ? active?.record?.query.expansion
+          ? m.graph_explore_branch_stale({}, o)
+          : m.graph_explore_stale({}, o)
         : m.graph_explore_unavailable({}, o);
 
   function request(
@@ -1276,16 +1345,10 @@ export function GraphBrowserPage({
       }
     }
     setAddressLimit(false);
-    const nextSelection = requestedSelection(routeTarget);
-    const destination: GraphPresentationDestination =
-      kind === 'selection' || kind === 'expansion'
-        ? nextSelection
-          ? { kind: 'selection', key: selectedKey(nextSelection) }
-          : { kind: 'relation' }
-        : { kind: 'relation' };
+    const record = makeRecord(routeTarget, kind, extra);
     const activeElement = pageRef.current?.ownerDocument.activeElement;
-    runRecord(makeRecord(routeTarget, kind, extra), shouldNavigate, !onNavigate, {
-      destination,
+    runRecord(record, shouldNavigate, !onNavigate, {
+      destination: destinationFor(record),
       opener: opener ?? (activeElement instanceof HTMLElement ? activeElement : null),
     });
     if (shouldNavigate) void onNavigate?.(routeTarget);
@@ -1293,6 +1356,18 @@ export function GraphBrowserPage({
 
   function select(next: GraphSelection, opener?: HTMLElement | null) {
     if (!read) return;
+    const via = previews.get(selectedKey(next));
+    const expansion = active?.record?.query.expansion;
+    if (via && expansion) {
+      if (active?.status !== 'success') return;
+      previewOpener.current = opener ?? null;
+      const record = makeRecord(activeRoute, 'expansion', { expansion });
+      // Keep the public route on the original selection. Only the exact private read targets the preview.
+      record.query = { ...queryForRoute(routeForSelection(read.query, next), record.query.session), expansion };
+      record.preview = { selection: next, via };
+      runRecord(record, false, !onNavigate, { destination: destinationFor(record), opener: previewOpener.current });
+      return;
+    }
     lastSelection.current = opener ?? null;
     request(routeForSelection(read.query, next), 'selection', {}, true, opener);
   }
@@ -1314,12 +1389,25 @@ export function GraphBrowserPage({
     (target ?? relationRef.current)?.focus();
   }
 
+  function closePreview() {
+    if (!preview || !active?.record) return;
+    const record = makeRecord(activeRoute, 'expansion', { expansion: active.record.query.expansion });
+    record.restore = preview.selection;
+    runRecord(record, false, !onNavigate, { destination: destinationFor(record), opener: previewOpener.current });
+  }
+
+  function reloadSelection(opener: HTMLElement) {
+    if (!active) return;
+    const record = makeRecord(activeRoute, 'selection');
+    runRecord({ ...record, routeKey: active.routeKey }, false, !onNavigate, {
+      destination: destinationFor(record),
+      opener,
+    });
+  }
+
   function retry(opener: HTMLElement) {
     if (!active?.record) return;
-    const destination: GraphPresentationDestination = active.record.selection
-      ? { kind: 'selection', key: selectedKey(active.record.selection) }
-      : { kind: 'relation' };
-    runRecord(active.record, false, !onNavigate, { destination, opener });
+    runRecord(active.record, false, !onNavigate, { destination: destinationFor(active.record), opener });
   }
 
   useEffect(() => {
@@ -1345,7 +1433,11 @@ export function GraphBrowserPage({
     }
     let target: HTMLElement | null = null;
     const { destination } = intent;
-    if (destination.kind === 'selection') {
+    if (destination.kind === 'preview') target = detailHeadingRef.current;
+    else if (destination.kind === 'continued') {
+      const first = previews.keys().next().value;
+      target = (first && visibleSelection(first)) || visibleSelection(selected) || branchShortcut.current;
+    } else if (destination.kind === 'selection') {
       target =
         isCurrentVisibleTarget(intent.opener) && intent.opener.dataset.graphSelection === destination.key
           ? intent.opener
@@ -1353,7 +1445,8 @@ export function GraphBrowserPage({
     } else if (isCurrentVisibleTarget(relationRef.current)) target = relationRef.current;
     if (!target && isCurrentVisibleTarget(detailHeadingRef.current)) target = detailHeadingRef.current;
     if (!target && isCurrentVisibleTarget(relationRef.current)) target = relationRef.current;
-    target?.focus();
+    if (active.kind === 'expansion') focusHere(target);
+    else target?.focus();
   }, [active?.requestId, active?.routeKey, active?.status, source]);
 
   return (
@@ -1403,9 +1496,21 @@ export function GraphBrowserPage({
           <p ref={failureRef} role="alert" tabIndex={-1}>
             {failed}
           </p>
-          <Button type="button" className={actionClass} onClick={(event) => retry(event.currentTarget)}>
-            {m.graph_explore_retry({}, o)}
-          </Button>
+          {(!active?.record?.query.expansion || (error.reason === 'unavailable' && !error.clearPrivate)) && (
+            <Button type="button" className={actionClass} onClick={(event) => retry(event.currentTarget)}>
+              {m.graph_explore_retry({}, o)}
+            </Button>
+          )}
+          {active?.record?.query.expansion && (
+            <Button
+              type="button"
+              variant="outline"
+              className={actionClass}
+              onClick={(event) => reloadSelection(event.currentTarget)}
+            >
+              {m.graph_explore_reload_graph({}, o)}
+            </Button>
+          )}
         </div>
       )}
       {read && (
@@ -1537,14 +1642,24 @@ export function GraphBrowserPage({
           )}
           {!read.relations.length && <p>{m.graph_explore_no_relation({}, o)}</p>}
           {read.relations.length > 0 && read.graph.edges.length === 0 && (
-            <p role="status">
-              {read.graph.truncated.length ? m.graph_explore_sparse({}, o) : m.graph_explore_empty({}, o)}
-            </p>
+            <p role="status">{branches.length ? m.graph_explore_sparse({}, o) : m.graph_explore_empty({}, o)}</p>
           )}
-          {read.graph.truncated.length > 0 && (
-            <p className="text-sm text-muted-foreground" role="status">
-              {m.graph_explore_incomplete({ limit: String(GRAPH_LIMIT) }, o)}
-            </p>
+          {branches.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3">
+              <p className="text-sm text-muted-foreground" role="status">
+                {m.graph_explore_incomplete({ limit: String(GRAPH_LIMIT) }, o)}
+              </p>
+              <Button
+                type="button"
+                ref={branchShortcut}
+                variant="outline"
+                className={actionClass}
+                aria-controls={branchId}
+                onClick={(event) => focusHere(event.currentTarget.ownerDocument.getElementById(branchId))}
+              >
+                {m.graph_explore_choose_branch({}, o)}
+              </Button>
+            </div>
           )}
           {!!(read.graph.nodes.length || read.graph.edges.length) && (
             <>
@@ -1580,13 +1695,14 @@ export function GraphBrowserPage({
                   aria-controls={inspectorId}
                   onClick={() => detailHeadingRef.current?.focus()}
                 >
-                  {m.graph_explore_inspect({}, o)}
+                  {preview ? m.graph_explore_preview({}, o) : m.graph_explore_inspect({}, o)}
                 </Button>
               </div>
               <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
                 <div inert={!!applying} id={workspaceId} className="min-w-0 space-y-4">
                   <div hidden={viewMode !== 'list'}>
                     <GraphList
+                      previews={previews}
                       evidenceId={evidenceId}
                       projection={projection!}
                       selected={selected}
@@ -1597,6 +1713,7 @@ export function GraphBrowserPage({
                   </div>
                   <div hidden={viewMode !== 'diagram'}>
                     <GraphDiagram
+                      previews={previews}
                       evidenceId={evidenceId}
                       projection={projection!}
                       selected={selected}
@@ -1609,6 +1726,12 @@ export function GraphBrowserPage({
                 </div>
                 <section
                   className="min-w-0 self-start space-y-4 border-t border-border pt-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:border-s lg:border-t-0 lg:px-5 lg:pt-0"
+                  onKeyDown={(event) => {
+                    if (preview && event.key === 'Escape' && !event.defaultPrevented) {
+                      event.preventDefault();
+                      closePreview();
+                    }
+                  }}
                   aria-labelledby={inspectorId}
                   aria-live="polite"
                 >
@@ -1618,23 +1741,40 @@ export function GraphBrowserPage({
                     tabIndex={-1}
                     className="scroll-mt-36 font-sans text-xl font-semibold"
                   >
-                    {m.graph_explore_inspect({}, o)}
+                    {preview ? m.graph_explore_preview({}, o) : m.graph_explore_inspect({}, o)}
                   </h2>
-                  {selectionConfirmed && (
-                    <Button type="button" variant="link" className={`${actionClass} px-0`} onClick={returnToSelection}>
-                      {m.rw_relations_back_selection({}, o)}
+                  {preview && selection?.kind === 'node' && (
+                    <p className="text-sm text-muted-foreground">
+                      {m.graph_explore_inspect({}, o)} ·{' '}
+                      <bdi>{nodeLabel(projection!.nodeById.get(selection.id), locale)}</bdi>
+                    </p>
+                  )}
+                  {preview ? (
+                    <Button type="button" variant="outline" className={actionClass} onClick={closePreview}>
+                      {m.graph_explore_close_preview({}, o)}
                     </Button>
+                  ) : (
+                    selectionConfirmed && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className={`${actionClass} px-0`}
+                        onClick={returnToSelection}
+                      >
+                        {m.rw_relations_back_selection({}, o)}
+                      </Button>
+                    )
                   )}
                   {read.detail ? (
                     <>
                       <GraphMeaning
                         read={read}
                         projection={projection!}
-                        selection={selection}
+                        selection={preview?.selection ?? selection}
                         locale={locale}
                         evidenceId={evidenceId}
                         returnTo={returnTo}
-                        onReturn={returnToSelection}
+                        onReturn={preview ? closePreview : returnToSelection}
                       />
                       <GraphLinks detail={read.detail} locale={locale} returnTo={returnTo} quotations={quotations} />
                     </>
@@ -1651,9 +1791,11 @@ export function GraphBrowserPage({
               </div>
             </>
           )}
-          {read.graph.truncated.length > 0 && (
+          {branches.length > 0 && (
             <GraphBranches
-              branches={read.graph.truncated}
+              headingId={branchId}
+              onReturn={() => focusHere(branchShortcut.current)}
+              branches={branches}
               projection={projection!}
               locale={locale}
               unavailable={status === 'pending' || status === 'failure'}

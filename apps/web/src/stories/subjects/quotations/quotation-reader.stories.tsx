@@ -42,6 +42,7 @@ function quotationFixture(state: State): Extract<QuotationRead, { ok: true }> {
   const edition = comparing ? originalSource : sourceUrl;
   publicSubject.subject.id = workId;
   publicSubject.subject.labels = { en: title };
+  const { context, release, revision } = publicSubject.subject;
   const row: QuotationRow = {
     id: quoteId,
     state: 'current' as const,
@@ -78,6 +79,50 @@ function quotationFixture(state: State): Extract<QuotationRead, { ok: true }> {
       {
         statementId: textStatementId,
         property: 'schema:text',
+        assertion:
+          state === 'sourced'
+            ? {
+                holder: quoteId,
+                context,
+                release,
+                revision,
+                statement: {
+                  id: textStatementId,
+                  rank: 'normal',
+                  property: { id: 'schema:text', data_type: 'document' },
+                  value: {
+                    type: 'value',
+                    content: {
+                      document: '00000000-0000-4000-8000-000000000929',
+                      digest: '7'.repeat(64),
+                      language: 'en',
+                    },
+                  },
+                  qualifiers: [
+                    {
+                      property: { id: 'schema:creator', data_type: 'wikibase-item' },
+                      value: { type: 'value', content: creditedId },
+                    },
+                  ],
+                  references: [
+                    {
+                      hash: sourceHash,
+                      parts: [
+                        {
+                          property: { id: 'schema:url', data_type: 'url' },
+                          value: { type: 'value', content: edition },
+                        },
+                        {
+                          property: { id: 'schema:publisher', data_type: 'string' },
+                          value: { type: 'value', content: 'Archive scan 42' },
+                        },
+                      ],
+                    },
+                  ],
+                  rezics: { release, revision },
+                },
+              }
+            : undefined,
         status: 'current' as const,
         text: comparing
           ? 'At midnight every clock on the pier stopped. The tide alone kept time.'

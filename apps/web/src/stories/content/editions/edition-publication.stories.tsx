@@ -1,9 +1,20 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { EditionPublicationExample, editionId, fixedText, imageAlt, subjectId } from './edition-publication-fixtures';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import {
+  EditionPublicationExample,
+  editionId,
+  fixedText,
+  imageAlt,
+  otherSubjectId,
+  revisionId,
+  subjectId,
+} from './edition-publication-fixtures';
+import { openResourceDetails } from '../../support/resource-details';
+import { closeEditionDetails } from './close-edition-details';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Content/Editions/Edition Publication Page',
@@ -16,6 +27,30 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const SameTitle: Story = {
+  name: 'Choose between two works with the same name',
+  args: { state: 'namesakes' },
+  tags: ['interaction'],
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('combobox', { name: m.edition_publication_subject() });
+    await userEvent.click(field);
+    const options = await within(canvasElement.ownerDocument.body).findAllByRole('option', { name: /夜の航路/ });
+    await expect(options).toHaveLength(2);
+    await expect(options[0]!.textContent).not.toBe(options[1]!.textContent);
+    const selected = options[1]!.textContent!;
+    await userEvent.click(options[1]!);
+    await expect(field).toHaveTextContent(selected);
+    await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_create() }));
+    const confirmation = await canvas.findByRole('checkbox');
+    await expect(confirmation).toHaveAccessibleName(expect.stringContaining(selected));
+    const draft = canvas.getByRole('region', { name: m.edition_publication_draft_heading() });
+    const details = await openResourceDetails(draft, m.edition_identity_details());
+    await expect(details.getByText(otherSubjectId)).toBeVisible();
+    await closeEditionDetails(canvasElement, m.edition_identity_details());
+  },
+};
+
 export const Selection: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -25,7 +60,7 @@ export const Selection: Story = {
       'href',
       localizeHref('/editions'),
     );
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
     const change = canvas.getByText(m.rw_editions_change_revision());
     await userEvent.click(change);
     const link = canvas.getByRole('textbox', { name: m.edition_publication_source_link() });
@@ -35,14 +70,22 @@ export const Selection: Story = {
     await expect(canvas.getByRole('button', { name: m.edition_publication_create() })).toBeDisabled();
     await expect(canvas.getByText(fixedText)).toBeVisible();
     await userEvent.clear(link);
+    await expect(link).toBeVisible();
     await userEvent.click(change);
+    await expect(canvas.getByRole('button', { name: m.edition_publication_create() })).toBeDisabled();
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: m.edition_publication_keep_preview({ revision: shortenIdentifier(revisionId) }),
+      }),
+    );
     const jump = canvas.queryByRole('button', { name: m.rw_editions_go_to_actions() });
     if (jump) {
       await userEvent.click(jump);
       await expect(canvas.getByRole('group', { name: m.edition_publication_heading() })).toHaveFocus();
     }
     await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_create() }));
-    await canvas.findByRole('heading', { name: m.edition_publication_draft_heading() });
+    const draft = await canvas.findByRole('region', { name: m.edition_publication_draft_heading() });
+    await expect(within(draft).getByText(revisionId)).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.edition_publication_open() })).toBeNull();
     await userEvent.click(canvas.getByRole('checkbox'));
     const publish = canvas.getByRole('button', { name: m.edition_publication_publish() });
@@ -152,7 +195,7 @@ export const ImagePreviewUnavailable: Story = {
     await expect(await canvas.findByRole('img', { name: (label) => label.includes(imageAlt) })).toHaveTextContent(
       m.content_edition_image_unavailable(),
     );
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
     // A missing independent media presentation neither grants nor refuses native edition creation.
     await expect(canvas.getByRole('button', { name: m.edition_publication_create() })).toBeEnabled();
     await expect(canvas.queryByRole('link', { name: m.edition_publication_create_offer() })).toBeNull();

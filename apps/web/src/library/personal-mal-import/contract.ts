@@ -76,7 +76,7 @@ export type MalReviewInput = Omit<NativeMalReviewInput, 'score' | 'labels'> & {
 export type MalQuestion = RatingQuestion;
 export type MalOwnVoteReadback = OwnVoteReadback;
 
-/** Score review accepts only the standard question at revision 1 (docs/library-import-mal.md). */
+/** Score review accepts only the standard question at revision 1 (docs/library/import-mal.md). */
 export const MAL_STANDARD_QUESTION_ID = '00000000-0000-7000-8000-000000000001' as const;
 export const MAL_STANDARD_QUESTION_REVISION = 1 as const;
 
@@ -134,7 +134,7 @@ export type MalReviewResult = { kind: 'reviewed'; id: string } | MalFailure | Ma
 export type MalApplyResult = { kind: 'applied'; result: MalApplyPage } | MalFailure | MalUnknown;
 export type MalMutateResult = { kind: 'done'; id: string } | MalFailure | MalUnknown;
 export type MalAdmitResult = { kind: 'admitted' } | { kind: 'conflict' } | MalFailure | MalUnknown;
-export type MalAssignment = { id: string; labelId: string; subjectId: string; revision: number };
+export type MalAssignment = { name: string; id: string; labelId: string; subjectId: string; revision: number };
 
 export type MalImportPort = {
   source?(id: string): Promise<{ kind: 'source'; xml: string } | MalFailure>;

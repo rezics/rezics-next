@@ -16,8 +16,7 @@ test('a grantor can revoke its own action using permission held before the mutat
   const before = await f.snapshot();
   const result = await commands.revoke(context, {
     resource: f.resource,
-    subjectId: f.actor,
-    subjectRole: '' as const,
+    subject: { kind: 'account' as const, id: f.actor },
     actions: ['subject:update'],
     valid: '(,)',
     key: Bun.randomUUIDv7(),
@@ -44,8 +43,7 @@ test('a recipient keeps the same authenticated bearer while a native grant is cr
   };
   const input = {
     resource: f.resource,
-    subjectId: f.recipient,
-    subjectRole: '' as const,
+    subject: { kind: 'account' as const, id: f.recipient },
     actions: ['subject:update'],
     valid: '(,)',
     key: Bun.randomUUIDv7(),

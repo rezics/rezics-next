@@ -66,73 +66,77 @@ async function mergeActorReaction(
   };
 
   try {
-    await runCommand(deps.pool, { partition: partitionOf(actorRoute), authorization }, async (tx, command) => {
-      const survivorId = resolvedSurvivor;
-      if (!survivorId) throw new Error('Subject reaction merge has no resolved survivor');
-      const survivorRoute = route(survivorId);
-      const slots = await readSlots.run(tx, {
-        route: actorRoute,
-        actor_id: actorId,
-        merged_id: mergedId,
-        survivor_id: survivorId,
-      });
-      const sources = slots.filter((slot) => slot.target_id === mergedId);
-      if (!sources.length) throw new Unchanged();
-      if (slots.some((slot) => slot.target_id === survivorId && slot.kind === null))
-        throw new TypeError('Invalid survivor reaction slot');
-      const events: CommandEvent[] = [];
-      for (const merged of sources) {
-        const kept = slots.find((slot) => slot.target_id === survivorId && slot.is_vote === merged.is_vote);
-        const slotFields = { audience: merged.audience, is_vote: merged.is_vote, like_only: false };
-        const at = authoritativeTimeValue(command.time);
-        await slotStatement.run(tx, {
-          ...slotFields,
+    await runCommand(
+      deps.pool,
+      { maintenance: true, partition: partitionOf(actorRoute), authorization },
+      async (tx, command) => {
+        const survivorId = resolvedSurvivor;
+        if (!survivorId) throw new Error('Subject reaction merge has no resolved survivor');
+        const survivorRoute = route(survivorId);
+        const slots = await readSlots.run(tx, {
           route: actorRoute,
           actor_id: actorId,
-          target_kind: 'subject',
-          target_route: mergedRoute,
-          target_id: mergedId,
-          kind: null,
-          at,
+          merged_id: mergedId,
+          survivor_id: survivorId,
         });
-        events.push({
-          type: 'com.rezics.content.reaction.changed.v1',
-          subject: mergedId,
-          data: {
-            actorId,
-            targetKind: 'subject',
-            targetId: mergedId,
-            previousKind: merged.kind,
-            kind: null,
-          },
-        });
-        if (!kept) {
-          const [inserted] = await slotStatement.run(tx, {
+        const sources = slots.filter((slot) => slot.target_id === mergedId);
+        if (!sources.length) throw new Unchanged();
+        if (slots.some((slot) => slot.target_id === survivorId && slot.kind === null))
+          throw new TypeError('Invalid survivor reaction slot');
+        const events: CommandEvent[] = [];
+        for (const merged of sources) {
+          const kept = slots.find((slot) => slot.target_id === survivorId && slot.is_vote === merged.is_vote);
+          const slotFields = { audience: merged.audience, is_vote: merged.is_vote, like_only: false };
+          const at = authoritativeTimeValue(command.time);
+          await slotStatement.run(tx, {
             ...slotFields,
             route: actorRoute,
             actor_id: actorId,
             target_kind: 'subject',
-            target_route: survivorRoute,
-            target_id: survivorId,
-            kind: merged.kind,
+            target_route: mergedRoute,
+            target_id: mergedId,
+            kind: null,
             at,
           });
-          if (!inserted || inserted.targetConflict) throw new Error('Subject reaction survivor slot is unavailable');
           events.push({
             type: 'com.rezics.content.reaction.changed.v1',
-            subject: survivorId,
+            subject: mergedId,
             data: {
               actorId,
               targetKind: 'subject',
-              targetId: survivorId,
-              previousKind: null,
-              kind: merged.kind,
+              targetId: mergedId,
+              previousKind: merged.kind,
+              kind: null,
             },
           });
+          if (!kept) {
+            const [inserted] = await slotStatement.run(tx, {
+              ...slotFields,
+              route: actorRoute,
+              actor_id: actorId,
+              target_kind: 'subject',
+              target_route: survivorRoute,
+              target_id: survivorId,
+              kind: merged.kind,
+              at,
+            });
+            if (!inserted || inserted.targetConflict) throw new Error('Subject reaction survivor slot is unavailable');
+            events.push({
+              type: 'com.rezics.content.reaction.changed.v1',
+              subject: survivorId,
+              data: {
+                actorId,
+                targetKind: 'subject',
+                targetId: survivorId,
+                previousKind: null,
+                kind: merged.kind,
+              },
+            });
+          }
         }
-      }
-      return { value: null, events };
-    });
+        return { value: null, events };
+      },
+    );
   } catch (error) {
     if (error instanceof Unchanged) return;
     throw error;

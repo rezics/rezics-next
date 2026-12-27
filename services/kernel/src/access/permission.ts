@@ -1,3 +1,4 @@
+import { publishingPrincipal } from './publishing-principal.ts';
 import { bookGlobalRead, checkBookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
 import {
   anonymousSubjectPolicy,
@@ -104,6 +105,7 @@ import {
   recordGovernanceReachUse,
 } from './governance-reach.ts';
 import { prepareAnonymousEligibility, type PreparedEligibilityVerify } from './eligibility.ts';
+import { readPermissionPoint } from './permission-point.ts';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
@@ -126,6 +128,10 @@ const kindOriginalInvocation = new AsyncLocalStorage<boolean>();
 
 const compiledPermissionChecks = new AsyncLocalStorage<'compiled' | 'subject-detail'>();
 const exactReadInverse = new AsyncLocalStorage<'detail' | 'discussion'>();
+
+export function ordinaryPermissionPoint() {
+  return !compiledPermissionChecks.getStore() && !exactReadInverse.getStore();
+}
 
 /** Use compiled wire text and codecs. The signed detail reader also prepares its repeated point statement. */
 export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T {
@@ -365,6 +371,10 @@ export function authorizePreparedReadGate(
 /** Internal evidence lifetime for separately anchored command proofs. This is
  * read from the opaque registry, never from caller-supplied authorization JSON.
  */
+export function hasPublishingPrincipal(evidence: unknown, accountId: string): boolean {
+  return typeof evidence === 'object' && evidence !== null && prepared.get(evidence)?.principalId === accountId;
+}
+
 export function permissionEvidenceDeadline(evidence: unknown): number | undefined {
   return typeof evidence === 'object' && evidence !== null ? prepared.get(evidence)?.deadline : undefined;
 }
@@ -570,10 +580,7 @@ async function checkPreparedPermission(
       !facts ||
       (facts.work !== undefined && facts.time !== time) ||
       facts.binding !== bind(actor, action, resource, page) ||
-      facts.capability !== (resource.eligibility ?? resource.anonymousEligibility) ||
-      (resource.eligibility !== undefined &&
-        resource.anonymousEligibility !== undefined &&
-        resource.eligibility !== resource.anonymousEligibility)
+      facts.capability !== resource.eligibility
     )
       return { allowed: false, explicit: false };
     // Sample one instant for the domain verifier and final ACL. PostgreSQL still
@@ -586,7 +593,26 @@ async function checkPreparedPermission(
       !facts.buyerEvidence &&
       facts.verifyFloor !== undefined &&
       isDiscussionReadSnapshot(client);
+    const point =
+      facts.verifyFloor?.point &&
+      clock &&
+      !time &&
+      !facts.time &&
+      !facts.work &&
+      !page &&
+      !includeExplicit &&
+      !facts.ownAccount &&
+      !facts.buyerEvidence &&
+      !facts.roles.length &&
+      facts.principalId === null &&
+      facts.assignmentRequestId === null &&
+      !compiledPermissionChecks.getStore() &&
+      !hasLiveCommandTransaction(client) &&
+      !isDiscussionReadSnapshot(client)
+        ? facts.verifyFloor.point
+        : undefined;
     const useKernelClock =
+      !!point ||
       emptySelfRead ||
       (discussionRoot() &&
         !facts.work &&
@@ -610,12 +636,7 @@ async function checkPreparedPermission(
       return (
         (!facts.buyerEvidence || validBuyerEvidence(facts.buyerEvidence, time)) &&
         facts.binding === bind(actor, action, resource, page) &&
-        facts.capability === (resource.eligibility ?? resource.anonymousEligibility) &&
-        !(
-          resource.eligibility !== undefined &&
-          resource.anonymousEligibility !== undefined &&
-          resource.eligibility !== resource.anonymousEligibility
-        )
+        facts.capability === resource.eligibility
       );
     };
     const bookRead =
@@ -641,7 +662,21 @@ async function checkPreparedPermission(
       if (!stillValid() || !active || !facts.admitsAnonymous) return { allowed: false, explicit: false };
       return { allowed: live, explicit: false, decisions: Object.freeze({ [resource.id]: live }) };
     }
-    const domainEligible = facts.verifyFloor ? await facts.verifyFloor(client, at, time, facts.work) : false;
+    const policyResourceType = pointCheckPolicyResourceType(facts.policyCatalogue, action, resource, page);
+    const policyCore =
+      policyResourceType !== undefined && hasNativePolicyProfile(facts.policyCatalogue, action, policyResourceType);
+    // Without a candidate lookup this is the first ACL read. Preserve source
+    // unavailability on this same checkout when the ACL query cannot run.
+    const source = !facts.anonymous && !facts.roles.length ? permissionReadTransport(client) : client;
+    // For these two singleton reads the statement intersects the catalogue
+    // operand with the current owner's floor. A veto never dispatches a fallback.
+    const pointFormula = point
+      ? preparedFormula(facts, actor, action, resource, at, facts.admitsAnonymous, policyCore)
+      : undefined;
+    const current =
+      point && pointFormula ? await readPermissionPoint(source, point, pointFormula.input, at, facts.scope) : undefined;
+    if (current === null) return { allowed: false, explicit: false };
+    const domainEligible = current?.floor ?? (await facts.verifyFloor?.(client, at, time, facts.work)) ?? false;
     requireAccessDeadline(facts.deadline);
     const floor = facts.admitsAnonymous && domainEligible;
     // Scope caps only the independent authenticated grant branch. Other token
@@ -649,16 +684,12 @@ async function checkPreparedPermission(
     if (!floor && (facts.anonymous || !facts.scope) && action !== 'collection:read') {
       // A domain may deny from its own evidence without reading the resource client.
       // A normal allowed read observes that client in the final formula.
-      if (facts.anonymous && kernelTime !== undefined) await readPermissionTime(client, () => new Date(kernelTime));
+      if (!current && facts.anonymous && kernelTime !== undefined)
+        await readPermissionTime(client, () => new Date(kernelTime));
       return { allowed: false, explicit: false };
     }
-    requireAccessDeadline(facts.deadline);
-    if (facts.binding !== bind(actor, action, resource, page)) return { allowed: false, explicit: false };
     if (!stillValid()) return { allowed: false, explicit: false };
     const ids = page?.ids ?? [resource.id];
-    const policyResourceType = pointCheckPolicyResourceType(facts.policyCatalogue, action, resource, page);
-    const policyCore =
-      policyResourceType !== undefined && hasNativePolicyProfile(facts.policyCatalogue, action, policyResourceType);
     // The materialized holder has already supplied its visibility and
     // security revision to verifyFloor. The anonymous formula needs no ACL
     // rows. Match the native policy and database deadline on this same cut.
@@ -702,10 +733,8 @@ async function checkPreparedPermission(
       if (!stillValid() || typeof self?.allowed !== 'boolean') return { allowed: false, explicit: false };
       return { allowed: self.allowed, explicit: false, decisions: Object.freeze({ [resource.id]: self.allowed }) };
     }
-    const formula = preparedFormula(facts, actor, action, resource, at, floor, policyCore, page, includeExplicit);
-    // Without a candidate lookup this is the first ACL read. Preserve source
-    // unavailability on this same checkout when the ACL query cannot run.
-    const source = !facts.anonymous && !facts.roles.length ? permissionReadTransport(client) : client;
+    const formula =
+      pointFormula ?? preparedFormula(facts, actor, action, resource, at, floor, policyCore, page, includeExplicit);
     // The inverse has already been read. Only this direct actor and active accounts can
     // supply grant keys. The current snapshot still decides all three grant operands.
     // An ordinary root or Realm sampled its own permission time and verified its
@@ -747,28 +776,30 @@ async function checkPreparedPermission(
       !page &&
       !facts.work &&
       !includeExplicit;
-    const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, async () => {
-      if (directPoint) {
-        const row = await discussionPermissionRead.run(
-          preparedStatementClient(
-            source,
-            discussionPermissionRead['~standard'].query.text,
-            subjectPoint ? 'access_subject_creation_point_v1' : 'access_discussion_point_v1',
-          ),
-          formula.input,
-        );
-        return row ? [row] : [];
-      }
-      return compiledPermissionChecks.getStore()
-        ? nativeSourceQuery(
-            source,
-            permissionRead,
-            formula.input,
-            'compiled',
-            subjectPlan ? 'subject-read-permission' : undefined,
-          )
-        : readFormula(source, formula.input);
-    });
+    const rows = current
+      ? current.rows
+      : await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, async () => {
+          if (directPoint) {
+            const row = await discussionPermissionRead.run(
+              preparedStatementClient(
+                source,
+                discussionPermissionRead['~standard'].query.text,
+                subjectPoint ? 'access_subject_creation_point_v1' : 'access_discussion_point_v1',
+              ),
+              formula.input,
+            );
+            return row ? [row] : [];
+          }
+          return compiledPermissionChecks.getStore()
+            ? nativeSourceQuery(
+                source,
+                permissionRead,
+                formula.input,
+                'compiled',
+                subjectPlan ? 'subject-read-permission' : undefined,
+              )
+            : readFormula(source, formula.input);
+        });
     if (
       !stillValid() ||
       rows.length !== ids.length ||
@@ -887,10 +918,7 @@ function preparedCheckWork(
       input.time !== facts.time ||
       Date.now() >= facts.deadline ||
       facts.binding !== bind(actor, action, resource) ||
-      facts.capability !== (resource.eligibility ?? resource.anonymousEligibility) ||
-      (resource.eligibility !== undefined &&
-        resource.anonymousEligibility !== undefined &&
-        resource.eligibility !== resource.anonymousEligibility)
+      facts.capability !== resource.eligibility
     )
       return undefined;
     let at: string;
@@ -958,6 +986,7 @@ function preparedCheckWork(
 /** Thin Access adapter. Auth and the kernel request hook are separate bindings. */
 type CandidateCapture = { action: string; capture(facts: ActionGrantOperandFacts): void };
 type NativePermissionAccess = Access & {
+  preparePoint: NonNullable<Access['prepare']>;
   readActionGrantFacts(input: PrepareReadDecisionsInput, action: string): Promise<ActionGrantOperandFacts>;
 };
 
@@ -975,6 +1004,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
     context: AccessContext,
     page?: ResourcePage,
     perId = false,
+    point = false,
   ) {
     const evidence = Object.freeze({});
     const shared = globalReadPreparation(context.pool);
@@ -1048,8 +1078,17 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         account = standingAccounts.get(actor) ?? config.accountEvidence(actor, context);
         if (!account || !eligible(account, actor)) return evidence;
       }
+      const target = Object.freeze({ ...resource });
+      const singlePoint =
+        point &&
+        !!config.clock &&
+        !shared &&
+        !benefit &&
+        ordinaryPermissionPoint() &&
+        !isGlobalReachAction(action) &&
+        (actor.kind === 'anonymous' || (actor.requestedBy === null && account?.operatorAccountId === null));
       const verifyFloor = await prepareAnonymousEligibility(
-        { actor, action, resource: Object.freeze({ ...resource }), deadline },
+        { actor, action, resource: target, deadline, point: singlePoint },
         { ...context, ...(time ? { time } : {}) },
       );
       // Every source query has its own bounded checkout before resource checkout.
@@ -1058,6 +1097,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         compiledPermissionChecks.getStore() === 'subject-detail' && action === 'subject:read' && !context.work && !time;
       const inversePlan = exactReadInverse.getStore();
       const boundedRead =
+        !!verifyFloor?.point ||
         (inversePlan === 'detail' && (action === 'collection:read' || action === 'subject:read')) ||
         (inversePlan === 'discussion' &&
           discussionAction(action) &&
@@ -1104,6 +1144,9 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         shared?.clock ??
         admission?.recorded ??
         holderTime ??
+        (actor.kind === 'anonymous' && verifyFloor?.clock && config.clock
+          ? { ...verifyFloor.clock, at: config.clock().toISOString() }
+          : undefined) ??
         (selfRead
           ? await readSelfPreparation(source, resource, config.clock)
           : await readPermissionTime(source, config.clock, context.work, inverseAccount));
@@ -1119,7 +1162,13 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       const members: { accountId: string; automated: boolean }[] = [];
       if (actor.kind === 'account' && account) {
         members.push({ accountId: actor.accountId, automated: account.operatorAccountId !== null });
-        if (actor.requestedBy !== null) {
+        const publishing = attempt && publishingPrincipal(attempt, actor, action, resource);
+        if (publishing) {
+          deadline = Math.min(deadline, publishing.deadline);
+          requireAccessDeadline(deadline);
+          principalId = publishing.publication.accountId;
+          members.push({ accountId: principalId, automated: publishing.automated });
+        } else if (actor.requestedBy !== null) {
           const request = requestedByPattern.exec(actor.requestedBy);
           if (!request) return evidence;
           const principal = request[1]!;
@@ -1384,7 +1433,8 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       if (!Number.isFinite(origin)) return evidence;
       const databaseDeadline = new Date(origin + Math.max(0, deadline - recorded.observedAt)).toISOString();
       requireAccessDeadline(deadline);
-      if (binding !== bind(actor, action, resource, page)) return evidence;
+      if (binding !== bind(actor, action, resource, page) || target.eligibility !== resource.eligibility)
+        return evidence;
       prepared.set(evidence, {
         ...(emptySelfRead ? { emptySelfRead: true } : {}),
         policyCatalogue,
@@ -1421,7 +1471,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         grantRoles,
         scope: actor.kind === 'account' && actor.scopes.includes(action),
         admitsAnonymous: metadata.anonymous,
-        capability: resource.eligibility ?? resource.anonymousEligibility,
+        capability: target.eligibility,
         verifyFloor,
       });
     } catch (error) {
@@ -2103,6 +2153,8 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         throw new AuthenticationError(401, 'Bearer error="invalid_token"');
       }),
     prepare: (actor, action, resource, context) => preparePermission(actor, action, resource, context),
+    preparePoint: (actor, action, resource, context) =>
+      preparePermission(actor, action, resource, context, undefined, false, true),
     preparePage(actor, action, input, context) {
       const page = resourcePage(input);
       return preparePermission(actor, action, { route: page.route, id: page.ids[0]! }, context, page);

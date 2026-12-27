@@ -50,6 +50,14 @@ const stored = serializeDocument(snapshot);
 }
 ```
 
+## Text counts
+
+`countDocumentText(text)` counts non-whitespace Unicode code points and runs of letters or
+numbers in one pass. A single straight or curly apostrophe can join two runs. Supply the
+visible text for the surface, such as `documentText(snapshot)` for a saved document. When
+`needsSegmentation` is true, use a language-aware segmenter for a word estimate or leave
+the estimate unknown. The character count remains usable.
+
 ## Interoperability
 
 `version` and `profile` are required. Text is a subset of Blocks. Core alone
@@ -85,6 +93,14 @@ merges retain one participating ID. `withDocumentIds` preserves existing unique
 IDs and assigns absent/duplicate IDs without changing the source object. IDs
 identify units within a document; precise external references also pin the
 document revision. Ordinary text spans do not receive permanent IDs.
+
+`realmRuleSections` from [`@rezics/document/realm-rules`](src/realm-rules.ts) lists named, top-level
+level-two headings in a valid Text snapshot of at most 65,536 canonical UTF-8 bytes. Each section
+ends at the next top-level heading of level one or two, even if it has no visible title. Nested
+headings stay in the description. Previews exclude
+spoilers and separate footnote definitions. Repeated titles retain distinct block IDs. Use the
+original heading ID with the exact Post revision. A selectable ID contains at least one non-whitespace
+character, at most 256 Unicode scalars and no NUL.
 
 Decision: shared schema tag import rules restore `data-block-id`, `lang` and
 `dir` alongside their existing node attributes. Native DOM serialization and
@@ -224,6 +240,15 @@ Profile changes that alter meaning or reject an existing valid snapshot require
 a new document version. Additional advanced payloads use versioned component
 definitions rather than new basic text models. A consumer unable to represent
 a component retains it as an opaque atom or reports that conversion is lossy.
+
+## Benchmark evidence
+
+Use [`@rezics/document/benchmark-reports`](src/benchmark-reports.ts) for the report command,
+query and page schemas. `compareBenchmarkReports` accepts two disclosed reports and a
+`sameContributor` flag from the account authority. Keep the original reports beside the
+comparison so readers can inspect sample counts and citations. [Task schemas and
+scoring](src/benchmark-tasks.ts) have their own entry. [`@rezics/document/benchmarks`](src/benchmarks.ts)
+combines the two contracts for HTTP.
 
 ## Creation template engine
 

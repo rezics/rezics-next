@@ -17,7 +17,7 @@ export type ProfileSelection =
   | { kind: 'journal'; instanceId: string; id: string; routes: boolean; notes: boolean }
   | { kind: 'mods'; instanceId: string; id: string; loader: string };
 
-export type ProfileChoice = 'push' | 'pull' | 'remove' | 'link' | 'unlink' | 'adjust';
+export type ProfileChoice = 'push' | 'pull' | 'remove' | 'link' | 'unlink' | 'adjust' | 'collect';
 export type ProfileReview = {
   key: string;
   id: string;
@@ -29,13 +29,13 @@ export type ProfileReview = {
   | { kind: 'profile'; local: Profile | null; remote: Profile | null; target: string }
   | { kind: 'collection'; local: Collection | null; remote: Collection | null }
   | { kind: 'journal'; local: Journal; remote: Journal | null; routes: boolean; notes: boolean }
-  | { kind: 'mods'; local: Manifest | null; remote: Manifest | null; adjustment: string | null }
+  | { kind: 'mods'; local: Manifest | null; remote: Manifest | null; adjustment: string | null; requested: number }
 );
 
 export interface CloudApi {
   listPortableProfiles(accountId: string, instanceId: string | null): Promise<ProfileIndex>;
   reviewPortableProfile(accountId: string, selection: ProfileSelection): Promise<ProfileReview>;
-  applyPortableProfile(accountId: string, key: string, choice: ProfileChoice): Promise<string>;
+  applyPortableProfile(accountId: string, key: string, choice: ProfileChoice): Promise<string | { job: string }>;
 }
 
 export const cloudCommands = ['listPortableProfiles', 'reviewPortableProfile', 'applyPortableProfile'] as const;

@@ -1,5 +1,5 @@
 import { websiteSignInHref } from '../session/return-target';
-import { cohortKey } from '@rezics/document/benchmarks';
+import { cohortKey } from '@rezics/document/benchmark-tasks';
 import { ExportAnswers } from './conversation';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import type {
@@ -8,66 +8,19 @@ import type {
   BenchmarkEvidence,
   BenchmarkRanking,
   BenchmarkRun,
-} from '@rezics/document/benchmarks';
+} from '@rezics/document/benchmark-tasks';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { originName, Remove, SourceLink } from './evidence-controls';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SubjectLink, type Labels } from '../subject/public-labels';
-import { columns, date, help, href, link, number, prose, row, type Send } from './shared';
+import { graphemePrefix } from '../threads/prose-prefix';
+import { columns, date, heading, help, href, link, number, prose, row, taskName, type Send } from './shared';
 
 type Model = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;
-type RemoveProps = { id: string; send: Send; locked: boolean; entryId?: string };
-export function Remove({ id, send, locked, entryId }: RemoveProps) {
-  const [open, setOpen] = useState(false);
-  const title = entryId ? m.benchmark_retract() : m.benchmark_withdraw();
-  return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={locked} />}>{title}</AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {entryId ? m.benchmark_retract_help() : m.benchmark_withdraw_help()}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={locked}
-            onClick={() => {
-              setOpen(false);
-              send(entryId ? { kind: 'retract', id, entryId } : { kind: 'withdraw', id });
-            }}
-          >
-            {title}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-export function originName(origin: Model['origin']) {
-  return origin === 'platform'
-    ? m.benchmark_platform()
-    : origin === 'external'
-      ? m.benchmark_external()
-      : m.benchmark_declared();
-}
 export function conditions({ settings }: Model) {
   return (
     m.benchmark_temperature() +
@@ -86,7 +39,7 @@ export function Identity({ model, labels, position }: { model: Model; labels: La
     <div className="grid min-w-0 gap-1 text-sm whitespace-normal">
       <div className="flex min-w-0 items-center gap-2 [&>a]:font-semibold [&>a]:text-base [&>a]:min-w-0">
         {position && <span className="text-muted-foreground tabular-nums">#{position}</span>}
-        <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
+        <SubjectLink id={releaseId} labels={labels} />
       </div>
       <p>
         <bdi>{provider}</bdi> · {originName(origin)}
@@ -142,24 +95,10 @@ function Output({ text, type }: { text: string; type: BenchmarkDetail['outputTyp
 }
 
 function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels?: Labels }) {
-  const source = catalogueWebUrl(evidence.source);
   return (
     <div className="grid gap-2">
       {labels && <Identity model={evidence} labels={labels} />}
-      {source?.protocol === 'https:' && (
-        <a
-          className={link + ' min-w-0 justify-self-start'}
-          target="_blank"
-          rel="noopener noreferrer"
-          href={source.href}
-        >
-          {m.candidate_source()} ·{' '}
-          <bdi className="min-w-0 wrap-anywhere" dir="ltr">
-            {source.href}
-          </bdi>{' '}
-          ↗
-        </a>
-      )}
+      <SourceLink url={evidence.source} />
       <NativeDisclosure label={m.benchmark_settings()}>
         <div className={row + ' ' + help}>
           <span>
@@ -177,6 +116,44 @@ function Provenance({ evidence, labels }: { evidence: BenchmarkEvidence; labels?
         </div>
       </NativeDisclosure>
     </div>
+  );
+}
+
+/** The output is already visible for text and code. Never reveal a media URL or blind attribution here. */
+function AnswerSummary({
+  side,
+  evidence,
+  labels,
+  output,
+  type,
+}: {
+  side: string;
+  evidence: BenchmarkEvidence | undefined;
+  labels: Labels;
+  output: string;
+  type: BenchmarkDetail['outputType'];
+}) {
+  const preview = type === 'text' || type === 'code' ? graphemePrefix(output, 120) : '';
+  return (
+    <span className="grid min-w-0 gap-1">
+      <span className="font-medium text-foreground">
+        {side}
+        {evidence && (
+          <>
+            {' '}
+            · <bdi>{labels.get(evidence.releaseId) ?? shortenIdentifier(evidence.releaseId)}</bdi> ·{' '}
+            <bdi>{evidence.provider}</bdi> · {originName(evidence.origin)}
+          </>
+        )}
+      </span>
+      {evidence && <span>{conditions(evidence)}</span>}
+      {preview && (
+        <bdi className="line-clamp-2 whitespace-pre-wrap text-foreground">
+          {preview}
+          {preview.length < output.length && '…'}
+        </bdi>
+      )}
+    </span>
   );
 }
 
@@ -280,7 +257,10 @@ export function Answer({ detail, labels, run, send, locked, side }: EntryProps &
       )}
       {run.owned && send && (
         <div>
-          <Remove id={detail.id} entryId={run.id} send={send} locked={locked} />
+          <Remove detail={detail} entry={run} send={send} locked={locked}>
+            <AnswerSummary side={side} evidence={run} labels={labels} output={run.output} type={detail.outputType} />
+            <time dateTime={run.createdAt}>{date(run.createdAt)}</time>
+          </Remove>
         </div>
       )}
     </article>
@@ -299,6 +279,7 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
   const reveal = battle.reveal;
   return (
     <article id={'battle-' + battle.id} className="grid min-w-0 gap-4 border-t py-5 scroll-mt-24">
+      <h2 className={heading}>{taskName(battle.task)}</h2>
       <p className={prose} dir="auto">
         {detail.tasks[battle.task]?.input}
       </p>
@@ -355,7 +336,19 @@ export function Battle({ detail, labels, battle, send, locked }: EntryProps & { 
       )}
       {battle.owned && send && (
         <div>
-          <Remove id={detail.id} entryId={battle.id} send={send} locked={locked} />
+          <Remove detail={detail} entry={battle} send={send} locked={locked}>
+            {sides.map((side, index) => (
+              <AnswerSummary
+                key={side}
+                side={index === 0 ? 'A' : 'B'}
+                evidence={reveal?.[side]}
+                labels={labels}
+                output={battle[side]}
+                type={detail.outputType}
+              />
+            ))}
+            <time dateTime={battle.createdAt}>{date(battle.createdAt)}</time>
+          </Remove>
         </div>
       )}
     </article>

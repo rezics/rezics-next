@@ -3,7 +3,7 @@ import { memoizedValue } from '../../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../../database/pool.ts';
 import type { CommandTransaction } from '../../command/command.ts';
-import type { NativeStepWork } from '../../semantic/identity-epoch-contract.ts';
+import type { NativeStepWork } from '../../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerMaintenanceContext } from '../../semantic/identity-source-consumer-maintenance.ts';
 import type { WorkDimensions } from '../../library/contract/work-dimensions.ts';
 import { COMMAND_DISPATCH_ALLOWANCE } from '../../command/dispatch-lifetime.ts';
@@ -392,7 +392,7 @@ export async function identityHistoryCommand<T>(
         withSingleCommandAttempt(
           async () =>
             (
-              await runCommand(pool, { partition, deadline }, async (tx) => {
+              await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => {
                 validate();
                 const answer = await body(tx);
                 validate();
@@ -406,7 +406,7 @@ export async function identityHistoryCommand<T>(
   const answer = await withSingleCommandAttempt(
     async () =>
       (
-        await runCommand(pool, { partition, deadline: context.deadline }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition, deadline: context.deadline }, async (tx) => {
           const close = await guardIdentityHistoryTransaction(pool, context, tx);
           try {
             const answer = await body(tx);

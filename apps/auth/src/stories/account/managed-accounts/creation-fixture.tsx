@@ -1,3 +1,4 @@
+import { operatorCreationFragment } from '@rezics/auth-contract';
 import { openingIdentity } from './opening-fixture';
 import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
@@ -14,6 +15,13 @@ export const operator = {
   handle: null,
   displayName: 'North Atlantic Community Archive and Open Collections Working Group',
 };
+export const atlas = {
+  id: '01a1a000-0000-7000-8000-000000000102',
+  kind: 'organization' as const,
+  displayName: 'Atlas Editors',
+  handle: 'atlas-editors',
+};
+export const operatorLink = '/automated/new' + operatorCreationFragment(atlas.id);
 const profile = {
   account_id: human,
   client_id: AUTOMATED_PROFILE.client_id,
@@ -64,12 +72,21 @@ export function CreationFixture({ mode, children }: { mode: Mode; children?: Rea
         if (mode === 'offline' || (mode === 'unavailable' && pageReads > 1)) return new Response(null, { status: 503 });
         const body = JSON.parse(String(init?.body));
         const selected = body.operatorAccountId !== null;
-        if (mode === 'refused' || (selected && body.operatorAccountId !== operator.id))
+        const identity =
+          body.operatorAccountId === human
+            ? { id: human, kind: 'actor', displayName: 'Avery Reader', handle: 'avery' }
+            : body.operatorAccountId === atlas.id
+              ? atlas
+              : operator;
+        if (mode === 'refused' || (selected && body.operatorAccountId !== identity.id))
           return new Response(null, { status: 403 });
         return Response.json({
           viewer: { accountId: human },
           readiness: mode === 'authentication-needed' ? mode : selected ? 'review' : 'select-operator',
-          operator: selected ? { ...operator, displayName: unnamed ? null : operator.displayName } : null,
+          operator:
+            selected && mode !== 'authentication-needed'
+              ? { ...identity, displayName: unnamed ? null : identity.displayName }
+              : null,
           handleRules: {
             minLength: 3,
             maxLength: 64,
@@ -79,6 +96,35 @@ export function CreationFixture({ mode, children }: { mode: Mode; children?: Rea
           action: mode === 'authentication-needed' ? 'authenticate' : selected ? 'confirm' : 'select-operator',
         });
       }
+      if (path === '/account-management/operators/opening-page')
+        return Response.json({
+          stage: 'current',
+          viewer: { accountId: human },
+          subject: { id: openingIdentity.subject, kind: 'actor' },
+          operator: { id: operator.id, kind: 'organization' },
+          relation: { reservationId: openingIdentity.reservation, version: '7' },
+          disclosure: 'unavailable',
+          allowedActions: ['opening'],
+        });
+      if (path === '/credential-effects/stage') {
+        const { key, subjectId, credential } = JSON.parse(String(init?.body));
+        if (subjectId !== openingIdentity.subject || credential.kind !== 'key' || credential.publicJwk?.d)
+          return new Response(null, { status: 403 });
+        return Response.json({
+          effectRef: crypto.randomUUID(),
+          key,
+          subjectId,
+          purpose: credential.remove ? 'remove-key' : 'add-key',
+          digest: 'a'.repeat(64),
+        });
+      }
+      if (path === '/credential-effects/approve')
+        return Response.json({
+          reference: 'AAAA.' + 'A'.repeat(43),
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        });
+      if (path === '/credential-effects/apply')
+        return Response.json({ receiptId: crypto.randomUUID(), replayed: false });
       if (path === '/account-operations/approve')
         return Response.json({ reference: 'story-reference', expiresAt: new Date(Date.now() + 60_000).toISOString() });
       if (path === '/account-operations/execute' && mode === 'lost') throw new TypeError('Lost creation response');

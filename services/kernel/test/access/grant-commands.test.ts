@@ -15,7 +15,7 @@ beforeEach(() => f.reset());
 afterAll(() => f?.close());
 const key = () => Bun.randomUUIDv7();
 function input(actions = ['subject:update'], valid = '(,)') {
-  return { resource: f.resource, subjectId: f.recipient, subjectRole: '' as const, actions, valid, key: key() };
+  return { resource: f.resource, subject: { kind: 'account' as const, id: f.recipient }, actions, valid, key: key() };
 }
 async function denied(body: () => Promise<unknown>) {
   const before = await f.snapshot();
@@ -26,6 +26,8 @@ async function denied(body: () => Promise<unknown>) {
 test('grant administration requires ordinary permission and cannot exceed grantor actions', async () => {
   const administrator = await f.context();
   const grant = input();
+  const mixed = { ...grant, subjectId: f.actor, subjectRole: '' };
+  await denied(() => commands.create(administrator, mixed));
   const result = await commands.create(administrator, grant);
   expect(result.replayed).toBe(false);
   expect(await f.permitted(f.recipient, 'subject:update')).toBe(true);

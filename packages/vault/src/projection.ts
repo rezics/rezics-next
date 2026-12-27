@@ -1,5 +1,6 @@
 import { localCodeKey, openCode } from './local-otp';
 import { decrypt, safeContent, summary } from './history';
+import { indexVersion } from './credentials';
 import { incomplete, position, root, type Append, type Log, type Reader, type Replica, type Rows } from './storage';
 import type { Platform } from './ports';
 import type { Batch, Commit, Profile } from './protocol';
@@ -202,7 +203,7 @@ export class Timeline {
           const parent = source && (recent.get(source) ?? (await this.describe(source)));
           e =
             parent && parent.item === e.item && !parent.redacted
-              ? { ...e, value: parent.value }
+              ? { ...e, value: parent.value, credential: parent.credential }
               : { ...e, redacted: true };
         }
         if (e.value.spent?.length) {
@@ -215,6 +216,10 @@ export class Timeline {
           for (const code of e.value.spent) codes.add(code);
         }
         e = summary(e);
+        if (e.hasSecret && e.value.kind === 'password') {
+          const parent = e.parents.length === 1 ? e.parents[0] : undefined;
+          e = indexVersion(e, parent ? (recent.get(parent) ?? (await this.describe(parent))) : undefined);
+        }
         recent.set(e.id, e);
         const key = prefix + 'v/' + e.id;
         const data = await seal(this.host, this.profile, key, e);
@@ -337,6 +342,8 @@ export class Timeline {
     return {
       directory: this.directory,
       name,
+      published: this.replica.published,
+      queued: pending.length,
       heads: rows.filter((e) => !e.destroyed && (e.item !== this.directory.id || e.invalid)),
       latest: queued.checkpoint.latest ?? accepted.checkpoint.latest,
       total: commits.length + pending.length,
@@ -439,6 +446,15 @@ export class Timeline {
     this.check();
     return { actors: [...actors], devices: [...devices] };
   }
+  async moment(id: string): Promise<Moment> {
+    const { l, n } = await this.locate(id);
+    const row = await this.reader.json<Point>(index(l) + 'm/' + position(n));
+    if (!row || row.id !== id) throw incomplete();
+    const { ids, ...point } = row;
+    const entries = await this.descriptions(l, ids);
+    this.check();
+    return { ...point, entries };
+  }
   async history(query: HistoryQuery): Promise<HistoryPage> {
     const { pending, commits } = this.replica;
     const page: HistoryPage = { moments: [] };
@@ -454,13 +470,11 @@ export class Timeline {
         return { ...m, entries };
       });
     };
-    if (query.selected) {
-      const { l, n } = await this.locate(query.selected);
-      const m = await this.reader.json<Point>(index(l) + 'm/' + position(n));
-      if (!m || m.id !== query.selected) throw incomplete();
-      page.selected = (await materialize(l, [m]))[0];
-    }
+    if (query.selected) page.selected = await this.moment(query.selected);
     for (const l of [pending, commits]) {
+      if (l === pending && (query.stream === 'accepted' || (query.cutoff !== undefined && this.replica.published)))
+        continue;
+      if (l === commits && query.stream === 'pending') continue;
       const offset = l === pending ? commits.length : 0;
       const end = Math.min((query.before ?? Infinity) - offset, l.length + 1);
       if (end <= 1) continue;

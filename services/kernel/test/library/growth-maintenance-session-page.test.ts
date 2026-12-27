@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { readMaintenanceSessions } from '../../src/library/maintenance-session-page.ts';
 import { newId } from '../../src/route/route.ts';
@@ -25,9 +26,9 @@ afterAll(async () => {
 test('maintenance session pages retain every owner state and exact timestamps at the tail', async () => {
   await db.admin.query(
     `INSERT INTO library.progress_session
-       (route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
+       (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
         started_at, completed_at, last_changed_at, transaction_id)
-     SELECT $1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 2), 8, '0'))::uuid,
+     SELECT ${storedProfilePinSql},$1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 2), 8, '0'))::uuid,
        $2, $3, 'scalar_amount', 'page', 0,
        CASE n % 3 WHEN 0 THEN 'completed' WHEN 1 THEN 'active' ELSE 'abandoned' END, n + 1,
        $4::timestamptz, CASE WHEN n % 3 = 0 THEN $5::timestamptz END,
@@ -39,9 +40,9 @@ test('maintenance session pages retain every owner state and exact timestamps at
   for (const otherRoute of [route, route + 1]) {
     await db.admin.query(
       `INSERT INTO library.progress_session
-         (route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
+         (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
           started_at, transaction_id)
-       SELECT $1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 2 + 1), 8, '0'))::uuid,
+       SELECT ${storedProfilePinSql},$1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 2 + 1), 8, '0'))::uuid,
          $2, $3, 'scalar_amount', 'page', 0, 'active', 1, $4, $2
        FROM generate_series(0, 106) AS n`,
       [otherRoute, id(otherRoute, 2, '20000000'), subjectId, at],
@@ -146,9 +147,9 @@ async function seedSessions(
 ): Promise<void> {
   await db.admin.query(
     `INSERT INTO library.progress_session
-       (route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
+       (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count, state, revision,
         started_at, transaction_id)
-     SELECT $1, ($5 || '-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 10000), 8, '0'))::uuid,
+     SELECT ${storedProfilePinSql},$1, ($5 || '-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 10000), 8, '0'))::uuid,
        $2, $3, 'scalar_amount', 'page', 0, 'active', 1, $4, $2
      FROM generate_series($6::int, $7::int) AS n`,
     [ownerRoute, owner, subjectId, at, prefix, from, to],
@@ -202,9 +203,9 @@ test('maintenance session seeks stay bounded across owners and histories', async
             for (const otherRoute of [ownerRoute, ownerRoute + 1])
               await db.admin.query(
                 `INSERT INTO library.progress_session
-                   (route, session_id, account_id, subject_id, mode, unit, completed_unit_count,
+                   (library_profile_pin,route, session_id, account_id, subject_id, mode, unit, completed_unit_count,
                     state, revision, started_at, transaction_id)
-                 SELECT $1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 10000 + k), 8, '0'))::uuid,
+                 SELECT ${storedProfilePinSql},$1, ('10000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n * 10000 + k), 8, '0'))::uuid,
                    ('20000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n + 1), 8, '0'))::uuid,
                    $2, 'scalar_amount', 'page', 0, 'active', 1, $3, $2
                  FROM generate_series($4::int + 1, $5::int) AS n, generate_series(1, 4) AS k`,

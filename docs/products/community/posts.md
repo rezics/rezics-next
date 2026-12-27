@@ -27,5 +27,73 @@ To return later, open **More** on a Post and choose **Post details** to save you
 **Resume reading** returns to that Post. You can also mark a different Post as the next
 unread one. Both choices are private and independent of your [Inbox](notifications.md).
 
-The first public release targets Posts, replies and discussion boards. Pinned discussions,
-slow mode and watching a thread for new activity are planned for later.
+## Publish for another account
+
+You can let someone start discussions or post replies under your name. Each contributor
+signs in with their own account. Keep your password and sign-in codes to yourself.
+
+### Give or withdraw access
+
+1. In **Settings → Publishing access**, choose **Give access**. Enter the account or
+   organization handle, or paste its profile link.
+2. Choose the general forum or paste a public Realm link. For either destination choose whether
+   to allow opening discussions, posting replies, or both. To limit replies to one discussion,
+   choose **One discussion** and paste its link. A link to a reply selects its whole discussion.
+3. Set the local expiry time within the next 366 days. Choose **Review access** and check
+   the account, destination and actions. For an organization, choose the role. Anyone
+   holding that role can use the invitation while their membership qualifies.
+4. Choose **Grant publishing access**. Send the private invitation to the intended
+   contributor. Access starts immediately for a direct grant, including one given to a bot.
+
+Return here to check a grant or select **Revoke grant**. This ends that permission for future
+posts. Existing posts and any separate grants remain. For example, revoking a personal
+grant leaves access through an organization role in place.
+
+### Use an invitation
+
+Under **Settings → Publishing access → Use an invitation**, paste the entire private
+reference (`accountId.grantId`). Choose **Check invitation**, review the account and limits,
+then choose **Save on this browser**. Other people using that browser may see the saved
+name and reference. The invitation only works for the authorized account or role.
+
+Open a regular public discussion or start one in the agreed place. Under **Publish as**,
+choose the account you represent. Check its name before sending. Each new composition
+starts with **My account**. If the invitation no longer works, choose another account
+explicitly. If delivery is uncertain, retrying sends the original request under the same name.
+
+To forget the reference, select **Remove from this browser** in Settings. Only the owner
+can revoke the grant.
+
+### Connect a Telegram bot
+
+Send `/connect` in a private chat with the bot. Open the link it returns, sign in to the
+account that will appear on the post, and choose the actions, destination and expiry.
+Verify the automated account ID and operator before granting access. If the review
+shows a software link, open it to check the bot’s public entry and related applications.
+A software entry alone does not verify the account. Pairing checks the
+link and command. Anyone who controls this bot can publish within these limits without
+asking you again, even outside Telegram.
+
+Send the copied `/connect accountId.grantId` command back in the same private chat within
+15 minutes of starting the connection. The grant stays pending until the bot completes
+pairing. If the link expires, revoke the unused grant and start again.
+
+For the general forum, a Telegram administrator first sends `/settings on global` in the group.
+Send `/thread Reading the ending | What did you notice?` to start a discussion. Share a link
+with `/share LINK` and reply to the card with `/reply Your text`. Use `/replies on` if you want
+your ordinary replies to marked cards here to publish too. Use `/leave` to stop automatic posts.
+`/disconnect` in private removes the local pairing. Revoke the grant in Settings to end the bot's authority.
+
+See [Run a Telegram bot](../../../services/bot/README.md) for self-hosting, topic sync, short-message
+merging, subscriptions, digests and explicit posting as a group. An independent agent can use a
+[direct publishing invitation](../../../examples/agents/README.md#publish-as-a-designated-author)
+without linking a chat account.
+
+### What readers see
+
+Readers see the author account and **Published by a delegate**. The private invitation
+and the contributor’s identity stay out of the byline. Both accounts must be allowed
+to publish at the destination. The grant covers ordinary public discussions only.
+It excludes questions, polls, reviews, Subject tags, uploads, account drafts and
+protected content. It gives no permission to sign in as the owner, read private messages,
+edit posts or moderate.

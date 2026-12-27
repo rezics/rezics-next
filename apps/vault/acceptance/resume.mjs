@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-import { account, button, click, dialog, field, onboard, pair, save, shown, title, unlock } from './actors.mjs';
+import {
+  choiceField,
+  selectChoice,
+  readChoices,
+  account,
+  button,
+  click,
+  dialog,
+  field,
+  onboard,
+  pair,
+  save,
+  shown,
+  title,
+  unlock,
+} from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 await fixture(async (ctx) => {
@@ -169,23 +184,30 @@ await fixture(async (ctx) => {
   await peer.context().setOffline(true);
   await click(dialog(peer), 'Save');
   await peer.getByRole('heading', { name: draft, exact: true }).waitFor();
-  await peer.getByRole('combobox', { name: 'View' }).selectOption('history');
-  const commits = peer.locator('select').filter({ has: peer.locator('option', { hasText: '#5 ·' }) });
+  await selectChoice(choiceField(peer, 'View'), 'History');
+  const commits = choiceField(peer, 'Commit');
+  await peer.getByRole('button', { name: /On this device · 1/ }).click();
+  const [pending] = await readChoices(commits.filter({ hasText: 'Local ·' }));
+  assert.ok(pending.selected && pending.value);
   const cutoff = await peer.evaluate(() =>
     new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, -1),
   );
   await click(peer, 'Filter commits');
   const time = field(peer, 'At or before local time');
   await time.fill(cutoff);
-  const pending = await commits.inputValue();
-  assert.equal(pending, await commits.locator('option').first().getAttribute('value'));
+  const [latest] = await readChoices(commits.filter({ hasText: '#5 ·' }));
+  assert.ok(latest.selected);
+  assert.notEqual(latest.value, pending.value);
   await peer.context().setOffline(false);
   await owner.getByRole('button', { name: draft }).waitFor();
   await shown(peer, 'Synced');
-  const accepted = commits.locator('option', { hasText: '#6 ·' });
-  assert.equal(await accepted.getAttribute('value'), pending);
-  assert.equal(await commits.inputValue(), await commits.locator('option', { hasText: '#5 ·' }).getAttribute('value'));
+  const before = await readChoices(commits);
+  assert.ok(!before.some(({ label }) => label.startsWith('#6 ·')));
+  assert.equal(before.find(({ selected }) => selected)?.value, latest.value);
   assert.equal(Date.parse(await time.inputValue()), Date.parse(cutoff));
+  await time.fill('');
+  const after = await readChoices(commits.filter({ hasText: '#6 ·' }));
+  assert.equal(after[0].value, pending.value);
   console.info('Passed · the selected instant stayed fixed when an offline draft acquired a later commit time');
 
   await suspend();

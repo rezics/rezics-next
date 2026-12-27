@@ -294,6 +294,11 @@ export type PrivacyReductionObservationRequest =
         | Readonly<{ start: PrivacyReductionStart; execution: string }>
       ));
 export type PrivacyReductionObservation =
+  | (Unready &
+      Readonly<{
+        /** Only an authenticated START whose exact prepared statement cut is obsolete. */
+        changedFacet?: Readonly<{ observation: string; property: string }>;
+      }>)
   | Readonly<{
       status: 'home';
       head: PrivacyReductionHead;
@@ -319,7 +324,6 @@ export type PrivacyReductionObservation =
       }>[];
       cost: PublicFilterCost;
     }>
-  | Unready
   | Unavailable;
 
 /** Native Semantic source, composed additively with the existing subjectSource. */

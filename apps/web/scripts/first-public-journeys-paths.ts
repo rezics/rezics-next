@@ -1,4 +1,4 @@
-/** Performance first-public journey walk paths. The driver and capability table share this catalog. */
+/** Product outcomes for performance diagnostics. Each probe samples part of an outcome. */
 export const FIRST_PUBLIC_JOURNEY_PATHS = [
   {
     id: 'P01',
@@ -124,4 +124,4 @@ export const FIRST_PUBLIC_JOURNEY_PATHS = [
 export type JourneyId = (typeof FIRST_PUBLIC_JOURNEY_PATHS)[number]['id'];
 export type JourneyAuth = (typeof FIRST_PUBLIC_JOURNEY_PATHS)[number]['auth'];
 export type JourneyOwner = (typeof FIRST_PUBLIC_JOURNEY_PATHS)[number]['owner'];
-export type JourneyStatus = 'PASS' | 'FAIL' | 'FAIL-unreached';
+export type JourneyStatus = 'OBSERVED' | 'FAIL' | 'FAIL-unreached';

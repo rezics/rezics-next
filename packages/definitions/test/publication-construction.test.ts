@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import manifest from '../package.json';
 import { bundledRelease } from '../src/bundled.ts';
 import { RELEASE_LIMITS, validateRelease, type Release } from '../src/index.ts';
 import { analyzePattern } from '../src/pattern-safety.ts';
@@ -14,9 +15,8 @@ import {
 
 test('copied native validation and dependency counters preserve full outputs on all independent shapes', async () => {
   const report = await constructionEvidence();
-  expect(report.versions.typebox).toBe('1.4.10');
-  expect(report.versions.recheck).toBe('4.6.2');
-  expect(report.versions.canonicalize).toBe('5.1.0');
+  for (const dependency of ['typebox', 'recheck', 'canonicalize'] as const)
+    expect(report.versions[dependency]).toBe(manifest.dependencies[dependency]);
   for (const entry of Object.values(report.sources)) {
     expect(entry.original).toMatch(/^[a-f0-9]{64}$/);
     expect(entry.instrumented).toMatch(/^[a-f0-9]{64}$/);

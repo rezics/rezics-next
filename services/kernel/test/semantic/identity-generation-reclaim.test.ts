@@ -36,7 +36,7 @@ test('released input retains its slot until a separate indexed empty-range proof
       )
     ).rows[0];
   const allow = () =>
-    runCommand(pool, { partition: 0 }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
       await assertIdentityGenerationCapacity(tx, 0, successor);
       return noEffect(null);
     });

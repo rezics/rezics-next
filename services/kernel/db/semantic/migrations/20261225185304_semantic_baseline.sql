@@ -10958,13 +10958,14 @@ CREATE TABLE semantic.identity_public_output_accepted (
     definition_digest text NOT NULL,
     binding jsonb NOT NULL,
     definition jsonb NOT NULL,
+    definition_bytes integer GENERATED ALWAYS AS (octet_length((definition)::text)) STORED NOT NULL,
     scope_key text NOT NULL,
     reservation_id text NOT NULL,
     native_epoch integer NOT NULL,
     native_position bigint NOT NULL,
     transaction_id uuid NOT NULL,
     CONSTRAINT identity_public_output_accepted_binding_check CHECK ((octet_length((binding)::text) <= 16384)),
-    CONSTRAINT identity_public_output_accepted_definition_check CHECK ((octet_length((definition)::text) <= 2097152)),
+    CONSTRAINT identity_public_output_accepted_definition_check CHECK ((definition_bytes <= 2097152)),
     CONSTRAINT identity_public_output_accepted_native_epoch_check CHECK ((native_epoch > 0)),
     CONSTRAINT identity_public_output_accepted_native_position_check CHECK ((native_position > 0)),
     CONSTRAINT identity_public_output_accepted_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
@@ -13494,6 +13495,8 @@ CREATE UNIQUE INDEX statement_disclosure_erasure_key ON semantic.statement_discl
 CREATE INDEX statement_disclosure_inbound ON semantic.statement_disclosure (target_id, account_id, property, source_order_key, subject_id, candidate_id) WHERE (NOT disclosed);
 
 CREATE INDEX statement_disclosure_outbound ON semantic.statement_disclosure (subject_id, account_id, property, target_order_key, target_id, candidate_id) WHERE (NOT disclosed);
+
+CREATE INDEX subject_canonical_local_seek ON semantic.subject (((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
 
 CREATE INDEX subject_canonical_name_seek ON semantic.subject (((route / 16)), ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
 

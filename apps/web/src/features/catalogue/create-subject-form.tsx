@@ -1,7 +1,9 @@
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
+import { InitialFieldCheck } from './initial-statement';
 import { CreateSubjectChoices } from './create-subject-choices';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
@@ -73,7 +75,7 @@ export type CreateFormTransport = Omit<CreateTransport, 'submit'> & {
 };
 // A dropped response stream can leave the decoded reader promise pending.
 const createdReaderFrameTimeout = 10_000;
-type CreationTarget = { id: string; label?: string; labelId?: string };
+type CreationTarget = { id: string; withdrawnId?: string; label?: string; labelId?: string };
 type CreateItemReview = {
   item: InitialSubject;
   fingerprint: string;
@@ -98,23 +100,35 @@ function isConnectedVisible(element: HTMLElement | null): element is HTMLElement
 
 /** Read the producer's current label after commit; no property meaning is inferred from an endpoint or ID. */
 function CreationCorrection({
-  id,
+  id: preferred,
+  withdrawnId,
   label,
   labelId,
   pointer,
   locale,
 }: {
   id: string | undefined;
+  withdrawnId: string | undefined;
   label: string | undefined;
   labelId: string | undefined;
   pointer: string;
   locale: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [current, setCurrent] = useState({ label: '', language: undefined as string | undefined, available: false });
+  const [current, setCurrent] = useState({
+    label: '',
+    language: undefined as string | undefined,
+    id: undefined as string | undefined,
+  });
   useLayoutEffect(() => {
     const form = ref.current?.closest('form');
-    const target = id ? ref.current?.ownerDocument.getElementById(id) : undefined;
+    const doc = ref.current?.ownerDocument;
+    // Only the original row may stand in for a control that disappeared after rejection.
+    const retired = withdrawnId ? doc?.getElementById(withdrawnId) : null;
+    const target =
+      (preferred ? doc?.getElementById(preferred) : null) ??
+      (retired?.hasAttribute('data-withdrawn-field') ? retired : null);
+    const id = target?.id;
     const mapped = !!target && !!form?.contains(target);
     const available = mapped && !target.closest('[hidden]');
     const labelledBy = mapped ? (labelId ?? target.getAttribute('aria-labelledby'))?.split(/\s+/) : undefined;
@@ -144,18 +158,19 @@ function CreationCorrection({
     const language = label
       ? undefined
       : ((source?.[0] ?? labels?.[0] ?? heading ?? target)?.closest('[lang]')?.getAttribute('lang') ?? undefined);
-    if (text !== current.label || language !== current.language || available !== current.available)
-      setCurrent({ label: text, language, available });
+    const link = available ? id : undefined;
+    if (text !== current.label || language !== current.language || link !== current.id)
+      setCurrent({ label: text, language, id: link });
   });
   return (
     <span ref={ref}>
-      {current.available ? (
+      {current.id ? (
         <a
           className="inline-flex max-w-full items-center whitespace-normal underline [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          href={`#${encodeURIComponent(id ?? '')}`}
+          href={`#${encodeURIComponent(current.id)}`}
           lang={current.label ? current.language : locale}
           onClick={(event) => {
-            const target = id ? event.currentTarget.ownerDocument.getElementById(id) : null;
+            const target = current.id ? event.currentTarget.ownerDocument.getElementById(current.id) : null;
             if (!target || !event.currentTarget.closest('form')?.contains(target)) return;
             // Profile mappings can point to a named field group rather than its inner input.
             for (let parent = target.parentElement; parent; parent = parent.parentElement)
@@ -364,6 +379,7 @@ function CreateSubjectFormLive({
   const [identityConfirmation, setIdentityConfirmation] = useState<{ key: string; unverified: boolean } | null>(null);
   const rowsRef = useRef(rows);
   const form = useRef<HTMLFormElement>(null);
+  const definitionsRetry = useRef<HTMLButtonElement>(null);
   rowsRef.current = rows;
   const typeRows = useRef(new Map<string, TermDraft[]>());
   const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>(() =>
@@ -557,16 +573,10 @@ function CreateSubjectFormLive({
   const currentEdit = useRef<object | null>(null);
   const edit = useMemo(() => {
     const token = {};
-    return {
-      token,
-      active: () =>
-        currentEdit.current === token &&
-        lifetime.active() &&
-        profileEditable &&
-        !running.current &&
-        !request.current &&
-        !confirmed.current,
-    };
+    const current = () =>
+      currentEdit.current === token && lifetime.active() && !running.current && !request.current && !confirmed.current;
+    // A withdrawn Type still needs a read. Editing continues to require current admission.
+    return { token, current, active: () => profileEditable && current() };
   }, [type, session, profileEditable, lifetime]);
   currentEdit.current = edit.token;
   useLayoutEffect(() => {
@@ -839,7 +849,8 @@ function CreateSubjectFormLive({
         // Uncertain delivery and key conflicts retain the exact frozen command. Never silently create a second identity.
         if (!unresolvedDelivery.current && result.reason !== 'unavailable' && result.reason !== 'conflict') {
           request.current = null;
-          invalidateReview();
+          if (result.refreshDefinitions && usesDefinitions) setItemReview(undefined);
+          else invalidateReview();
         }
         if (result.refreshDefinitions) {
           if (directoryMode && directoryType) {
@@ -926,10 +937,7 @@ function CreateSubjectFormLive({
     <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
       {(boundConcept || titleChoices) && typeMeaning}
       <dl className="flex min-w-0 flex-col gap-1 py-2">
-        <dt>{m.catalogue_creation_type_id({}, options)}</dt>
-        <dd>
-          <code className="select-all break-all">{type}</code>
-        </dd>
+        <IdentifierDetail label={m.catalogue_creation_type_id({}, options)} value={type} locale={locale} />
       </dl>
       {titleChoices && typeGuide}
     </ResourceDetails>
@@ -1060,6 +1068,7 @@ function CreateSubjectFormLive({
                 className="ui-control"
                 type="button"
                 variant="outline"
+                ref={definitionsRetry}
                 disabled={(usesDefinitions && definitions.isFetching) || profile?.metadata?.pending}
                 onClick={() => {
                   if (usesDefinitions) void reloadDefinitions();
@@ -1480,7 +1489,27 @@ function CreateSubjectFormLive({
               ) : null}
               {profile && (
                 <CreateSubjectProfileDraft type={type} onDirty={setProfileDirty}>
-                  {profile.fields(type, disabled, edit.active, invalidateReview, discardTypeDraft)}
+                  <InitialFieldCheck.Provider
+                    value={
+                      usesDefinitions
+                        ? {
+                            disabled,
+                            failed: definitionsFailed,
+                            pending: definitions.isFetching || !!profile.metadata?.pending,
+                            retry: definitionsRetry,
+                            check: async () => {
+                              if (disabled || !edit.current() || definitions.isFetching || profile.metadata?.pending)
+                                return;
+                              setFailure(undefined);
+                              setItemReview(undefined);
+                              return reloadDefinitions();
+                            },
+                          }
+                        : null
+                    }
+                  >
+                    {profile.fields(type, disabled, edit.active, invalidateReview, discardTypeDraft)}
+                  </InitialFieldCheck.Provider>
                 </CreateSubjectProfileDraft>
               )}
               {directoryMode && selectedType && !typeAdmission?.identityOnly && (
@@ -1576,6 +1605,7 @@ function CreateSubjectFormLive({
                             id={id}
                             label={target?.label ?? (id ? profile?.errorLabel?.(id) : undefined)}
                             labelId={target?.labelId}
+                            withdrawnId={target?.withdrawnId}
                             pointer={fieldErrors[0]!.pointer}
                             locale={locale}
                           />
@@ -1599,7 +1629,9 @@ function CreateSubjectFormLive({
                       ))}
                     </ul>
                   )}
-                  {failure.refreshDefinitions && <p>{m.catalogue_create_refresh({}, options)}</p>}
+                  {failure.refreshDefinitions && !definitionsFailed && !definitions.isFetching && (
+                    <p>{m.catalogue_create_refresh({}, options)}</p>
+                  )}
                   {failure.reason === 'conflict' && !unresolvedDelivery.current && (
                     <Button
                       className="ui-control"

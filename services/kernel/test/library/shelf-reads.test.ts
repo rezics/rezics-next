@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { locateShelfPage } from '../../src/library/shelf-page-boundary.ts';
@@ -33,9 +34,9 @@ beforeAll(async () => {
     );
   for (const [i, subjectId] of ids.entries())
     await db.admin.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,
+      `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,
       transaction_id,activity_at,finished_at,type_id,type_source_id,type_source_partition,type_source_epoch,type_source_position)
-      VALUES($1,$2,$3,'planned',1,$4,$4,$5,$4,$6,$7,$3,$8,1,0)`,
+      VALUES(${storedProfilePinSql},$1,$2,$3,'planned',1,$4,$4,$5,$4,$6,$7,$3,$8,1,0)`,
       [
         route,
         accountId,
@@ -53,9 +54,9 @@ beforeAll(async () => {
     [newId(route), accountId, entryless, '2026-10-31'],
   ])
     await db.admin.query(
-      `INSERT INTO library.progress_session(route,session_id,account_id,subject_id,mode,unit,
+      `INSERT INTO library.progress_session(library_profile_pin,route,session_id,account_id,subject_id,mode,unit,
       completed_unit_count,state,revision,started_at,transaction_id,last_changed_at)
-      VALUES($1,$2,$3,$4,'completed_units','chapter',3,'active',1,$5,$2,$5)`,
+      VALUES(${storedProfilePinSql},$1,$2,$3,$4,'completed_units','chapter',3,'active',1,$5,$2,$5)`,
       [route, id, owner, subject, time],
     );
   await db.admin.query(

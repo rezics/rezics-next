@@ -1,19 +1,19 @@
 # Manage personal and organization assets
 
-Start in [Library](library-and-collections.md#personal-asset-library) at `/{locale}/library?assets=1`.
+Start in [Library](library/copies.md#personal-asset-library) at `/{locale}/library?assets=1`.
 Use the ordinary shelf for saved Catalogue Subjects, wishes, labels and Copies. Open a Subject
 to see the reviews, ratings and questions about that exact asset or release. Use the shop view to
 check the buyer's current licenses and the [Wallet](asset-shop.md) to review the final price.
 
 Use **Personal and organization assets** for restricted material and coordinated access in
-development. Leave the organization field blank for a personal workspace or enter the organization's
-account UUID. Search titles, types, versions and tags, or choose an exact project. Switch scopes
+development. Leave the organization field blank for a personal workspace or find an organization
+by its handle or exact account reference. Search titles, types, versions and tags, or choose an exact project. Switch scopes
 by submitting a fresh search. Opening one scope never imports another person's data.
 
 | Question | Where to look |
 | --- | --- |
-| Which work, release or file is this? | [Catalogue](../packages/definitions/README.md#creative-assets-and-packages) |
-| Do I want it, have a copy or keep it on a list? | [Library](library-and-collections.md) |
+| Which work, release or file is this? | [Catalogue](../packages/definitions/docs/software.md#creative-assets-and-packages) |
+| Do I want it, have a copy or keep it on a list? | [Library](library/README.md) |
 | Which issued copies or quantities can this account dispose of? | [Inventory](inventory.md), including reservations and sale restrictions |
 | May the buyer obtain the file from the seller? | [Commerce](commerce.md) and current order or subscription terms |
 | Where are my local files and which exact copies changed? | [Local index](../packages/distribution/LOCAL.md) |
@@ -70,7 +70,10 @@ Choose the type of evidence for each immutable release.
   resume from the last contiguous chunk. Only a complete, digest-verified file is available.
 - **Reference** stores metadata, optional external file pins, terms and an owner-declared limit.
   Keep the original source and permission evidence. This entry has no hosted download.
-- **Purchase** links an exact, settled native order belonging to this owner. The owner must have
+- **Purchase** lets an owner browse settled shop orders by title, version, date and seat count,
+  or look up an exact order. The workspace requests `view=licenses` for its current owner. It uses
+  the same purchase admission and delivery rules as linking. Pages can be empty after filtering,
+  so follow the returned cursor to see earlier orders. Linking rechecks the chosen order. The owner must have
   current purchase and Economy admission. Commerce supplies the title, product, release, terms,
   seats and file pins. Linking cannot transfer a personal order to a studio. An organization can
   assign seats on a current commercial multi-seat order. Commercial file delivery stays with

@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -102,13 +103,10 @@ export function ProgressCorrectionReview({
       </h2>
       {children}
       {data.measureId !== undefined ? (
-        <p className="break-all">
-          {m.library_progress_unit()}: {measureLabel ?? data.measureId}
-          {measureLabel && measureLabel !== data.measureId ? (
-            <span className="block text-sm text-muted-foreground">
-              {m.library_progress_unit_identity({ unit: data.measureId })}
-            </span>
-          ) : null}
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {m.library_progress_unit()}
+          {measureLabel && measureLabel !== data.measureId ? <bdi>{measureLabel}</bdi> : null}
+          <ResourceIdentifier full label={m.library_insights_unit_id()} value={data.measureId} />
         </p>
       ) : null}
       {data.clear ? (

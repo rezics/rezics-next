@@ -103,7 +103,7 @@ test('anonymous, replaced and unavailable readers never turn projection omission
   });
   for (const state of ['withheld', 'unavailable'] as const) expect(renderViewer({ state })).toBe('');
   const noQuestion = renderViewer({ ...facts, question: null });
-  expect(noQuestion).toContain('In progress');
+  expect(noQuestion).toContain('Currently reading');
   expect(noQuestion).not.toContain('Your rating');
   expect(renderViewer(facts, 1)).toBe('');
 });
@@ -140,7 +140,7 @@ test('Liked shows a current zero score without inferring write access and withdr
         onCopy() {},
       }),
     );
-    expect(html).toContain('In progress');
+    expect(html).toContain('Currently reading');
     expect(html.match(/Your rating: 0 \/ 10/g)).toHaveLength(1);
     expect(html).toContain('First curator note.');
   }

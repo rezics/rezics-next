@@ -1,9 +1,9 @@
 # Anime publication release acceptance
 
-This document owns the first-public AnimeRelease acceptance scenarios. The actual
-[Definitions README](../README.md) owns released catalogue meaning and adoption;
-[library profiles](library-profile-design.md) own personal capability selection.
-The [grain research](../../../docs/research/anime-release-profile-grain.md) is evidence,
+This document owns the first-public AnimeRelease acceptance scenarios. The
+[release guide](../docs/works.md#anime-publication-releases) defines catalogue meaning and adoption.
+[Library profiles](library-profile-design.md) own personal capability selection.
+The [grain research](../../../docs/research/index/anime-releases.md) is evidence,
 not a release or a competing authority. This specification freezes native cases before
 configuration implementation. An absent required definition is a red, not a scope exclusion.
 
@@ -91,9 +91,9 @@ The first scenario binds these outcomes:
 
 The second scenario binds the exact existing eleven accepting type/profile references and
 complete profile descriptors to the actual HTTP bundle. It reuses the existing
-`launchProfiles`, `libraryProfile`, `compiledProfile` and `legacyProfile` expectations from
+`launchProfiles`, `libraryProfile` and `compiledProfile` expectations from
 `packages/definitions/test/support/library-profiles.ts`, without changing that producer.
-The registry includes eleven tracking profiles, the unattached legacy-fixed-v1 descriptor
+The registry includes eleven tracking profiles
 and the shared catalogue.copies descriptor. All existing states, units, copies and eight-locale labels remain intact.
 TVSeries, TVSeason, Episode and Movie keep anime.series, anime.season, anime.episode and
 anime.film respectively. Book Edition and software release keep book.edition and game.release.

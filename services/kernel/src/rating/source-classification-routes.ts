@@ -18,12 +18,9 @@ import {
 } from './dependencies.ts';
 
 import { withBoundedReadConnection } from '../database/pool.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 
-import { defineRateLimit } from '../http/rate-limit.ts';
-
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { routeOf } from '../route/route.ts';
 import { createSourceClassificationProducer, SOURCE_CLASSIFICATION_WRITE_ACTION } from './source-classification.ts';
@@ -120,7 +117,7 @@ export function sourceClassificationRouteDeclarations() {
         params,
         body: SourceClassificationBatchInputSchema(),
         response: { 200: SourceClassificationBatchSchema(), ...failures() },
-        detail: detail('rating.source_classifications_read'),
+        detail: { ...detail('rating.source_classifications_read'), 'x-read-only': true },
       },
     },
     route2: {
@@ -149,7 +146,7 @@ export function sourceClassificationRouteDeclarations() {
 }
 
 export function sourceClassificationRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: SourceClassificationRouteDependencies,
   declarations = sourceClassificationRouteDeclarations(),
 ) {

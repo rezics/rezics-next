@@ -217,11 +217,31 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
   kindPage?: { limit: number; cursor?: string };
   kindCountLeaf?: number;
 };
+type FeedOpening = Readonly<{
+  after?: string;
+  onFirst?: (address: string) => void;
+}>;
+
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
   /** Local evidence for the optional empty first-page suggestions, never part of a cursor. */
   recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
+  /** Content owns this Home-only reader check. A query hint never authorizes a placement. */
+  feedIntroductions?: Readonly<{
+    scope: 'subjects' | 'mixed';
+    /** Reopen the guest's first page without changing its native Search continuations. */
+    opening?: FeedOpening;
+    select(ids: readonly string[]): Promise<ReadonlySet<string>>;
+  }>;
+  /** Only the owner of an authenticated Feed position supplies a live keyset. */
+  feedWindow?: FeedOpening &
+    Readonly<{
+      onPositions?: (addresses: readonly string[]) => void;
+      candidateLimit?: number;
+      recentObjects?: ReadonlySet<string>;
+      outsideFocus?: true;
+    }>;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{
     session?: import('./public-book-session.ts').BookSessionCapture;
@@ -257,8 +277,12 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
-    /** Worker enrollment also proves intrinsic name order on this physical population. */
-    populationCoverage?: 'intrinsic-v1';
+    /** Root of the private Home candidate population, independent of reader and ranking. */
+    feedIntroductions?: 'subjects' | 'mixed';
+    /** Internal Feed order on the same identifier index. */
+    descendingId?: true;
+    /** Worker enrollment also covers intrinsic name order, Home placement and released Book genres. */
+    populationCoverage?: 'intrinsic-v2';
     /** Credited-creator text matches Persons credited on works; `text` is then the creator-name operand. */
     textField?: 'credited_creator';
     creditQualifiers?: readonly { property: string; value: string }[];

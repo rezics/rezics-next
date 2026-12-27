@@ -589,8 +589,7 @@ export async function createNativeCredentialEffectDriver(
         });
         await bindings.grants.create(await context(owner.caller), {
           resource: { route: routeOf(organizationId)!, id: organizationId },
-          subjectId: human.accountId,
-          subjectRole: '',
+          subject: { kind: 'account', id: human.accountId },
           actions: ['account:manage'],
           valid: '(,)',
           key: randomUUID(),
@@ -854,8 +853,7 @@ export async function createNativeCredentialEffectDriver(
         const organization = required(organizationFixtures.get(f.organizationId), 'Missing organization owner');
         await bindings.grants.revoke(await context(organization.owner), {
           resource: { route: routeOf(f.organizationId)!, id: f.organizationId },
-          subjectId: f.humanId,
-          subjectRole: '',
+          subject: { kind: 'account', id: f.humanId },
           actions: ['account:manage'],
           valid: '(,)',
           key: randomUUID(),

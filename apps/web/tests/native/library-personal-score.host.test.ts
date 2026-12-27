@@ -186,7 +186,13 @@ test('signed-in voters rate a work and read the same current score in Library, L
   const retrySave = editor.getByRole('button', { name: 'Retry original save', exact: true });
   await browserExpect(retrySave).toBeEnabled();
   await browserExpect(rating).not.toContainText('Your rating: 8.00 / 10');
-  await browserExpect(star).toBeDisabled();
+  await browserExpect(star).toBeHidden();
+  const attempted = editor.locator('[data-slot="rating-original-request"]');
+  await browserExpect(attempted).toContainText('8 / 10');
+  await browserExpect(attempted).toContainText('Private');
+  await editor.getByRole('button', { name: 'Check current rating', exact: true }).click();
+  await browserExpect(editor.locator('[data-slot="rating-current-answer"]')).toContainText('0 / 10');
+  await browserExpect(retrySave).toBeEnabled();
   await capture(page, 'alice-subject-uncertain');
   await retrySave.click();
   await browserExpect(retrySave).toHaveCount(0);

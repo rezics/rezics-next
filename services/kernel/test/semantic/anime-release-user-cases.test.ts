@@ -6,7 +6,6 @@ import {
   compiledProfile,
   copyOnlyTypes,
   launchProfiles,
-  legacyProfile,
   libraryProfile,
 } from '../../../../packages/definitions/test/support/library-profiles.ts';
 import { selectLibraryProfile } from '../../src/library/profile.ts';
@@ -297,9 +296,8 @@ test('release grain preserves independent work season episode identities and exi
     expect<unknown>(definition.libraryProfiles?.[id]).toEqual(compiledProfile(libraryProfile(id, unit)));
     expect(selectLibraryProfile(definition, type)?.id).toBe(id);
   }
-  expect<unknown>(definition.libraryProfiles?.['legacy-fixed-v1']).toEqual(compiledProfile(legacyProfile()));
   expect(Object.keys(definition.libraryProfiles ?? {}).sort()).toEqual(
-    [...launchProfiles.map(([, , , id]) => id), 'catalogue.copies', 'legacy-fixed-v1'].sort(),
+    [...launchProfiles.map(([, , , id]) => id), 'catalogue.copies'].sort(),
   );
 
   const work = await fixture.createSubject('schema:TVSeries', 'Independent work without mandatory season');

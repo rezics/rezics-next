@@ -6,7 +6,7 @@ import { IDENTITY_EPOCH_ADMITTED, IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { identityJobPartition, identityHomeAvailable } from './identity-adapters/identity-epoch-contract.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { withReadTransaction } from './read.ts';
 
 const purpose = 'identity-generation-reclaim';
@@ -79,7 +79,7 @@ async function reclaimInputPage(
   const key = [home, job.jobId, generation];
   const range = [home, generation];
   return (
-    await runCommand<Progress>(pool, { partition: home }, async (tx) => {
+    await runCommand<Progress>(pool, { maintenance: true, partition: home }, async (tx) => {
       // Take the same control -> group -> generation locks used for acquisition.
       const control = await tx.query('SELECT 1 FROM semantic.identity_epoch_control WHERE partition_no=$1 FOR UPDATE', [
         home,

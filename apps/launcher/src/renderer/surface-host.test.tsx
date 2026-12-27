@@ -139,6 +139,8 @@ test('public Minecraft and novel overview widgets invoke the host and keep game 
       onMinecraftSignInChanged: () => () => {},
       startMinecraftPreparation: start,
       readMinecraftPreparation: async () => null,
+      readMinecraftDownloadSource: async () => 'official',
+      onMinecraftDownloadSourceChanged: () => () => {},
       readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
       onLaunchReportChanged: () => () => {},
     });
@@ -198,7 +200,7 @@ test('a chosen local mod widget reuses the host revision, lock and manual file a
     await render(false);
     await click('Disable local.jar');
     expect(update).toHaveBeenCalledWith('mc', 'local.jar', false, 'digest');
-    await click('Restore default');
+    await click('Restore default Mods view');
     expect(window.document.activeElement).toBe(button('Mods view')!);
     expect(text()).toContain('Complete manager');
   }));

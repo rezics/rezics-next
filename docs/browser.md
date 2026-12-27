@@ -5,7 +5,7 @@ For the Chromium distribution, see [REZICS Browser](../browser/README.md).
 **Connect** brings a conversation, passage or external work into a reader's research.
 **Scripts** lets a reader choose code for individual sites. Install either extension on its own.
 [Vault](vault.md) keeps separate storage, grants, runtime and credentials. These Chromium clients
-do not share account authority. [Goal and acceptance](goals/browser.md)
+do not share account authority. [Scope and acceptance](areas/browser.md)
 
 Explore the [REZICS Browser Storybook](../apps/browser-extension/README.md#storybook) to try a workspace
 with sample sites, files, servers, notes and agent requests. The **Connect** and **Scripts** groups
@@ -110,9 +110,15 @@ address, first recognized work identifier or title. Use **Link a Subject** to ch
 a clip. Verify the work and edition before linking. Saving the clip keeps the Subject ID and
 the identifying text you chose for offline recognition. The ID controls where links open.
 **Search this device** looks for saved conversation titles, sources, notes and clips without a
-network request. **Look up** sends the reviewed query to REZICS. Links to Library, Knowledge,
-the general forum or a Realm leave the clip on your device. Each destination applies its own access rules. Choose **Read
-public discussions** to read one anonymous Subject page at a time. A short quotation followed
+network request. **Look up** sends the reviewed query to REZICS. Paste a Subject link or exact ID
+in the same field to check a public preview. For a private or offline Subject, verify the destination
+yourself before choosing it without a preview. Link actions leave the clip on your device.
+
+**Discuss this Subject** starts in the general forum. **Choose a Realm** lets you browse public Realms
+and filter the loaded names locally. You can also look up an exact address, link or ID. Connect sends
+only a resource key, address or directory cursor for these requests. Choose a result before opening
+the composer. For a private Realm verify the link yourself. Each destination applies its own access rules.
+Choose **Read public discussions** to read one anonymous Subject page at a time. A short quotation followed
 by its source address can offer **Find quoted passage**. Matching happens on the device. The
 server receives the Subject, publication place and optional cursor. It never needs the visited URL.
 Review a proposed opening before pasting it into a discussion. A public post can reveal the URL.

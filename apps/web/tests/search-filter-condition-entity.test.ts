@@ -38,6 +38,49 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
+test('a pasted operand keeps the released filters and only sends its exact identity', async () => {
+  const calls: URL[] = [];
+  globalThis.fetch = (async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), 'https://rezics.test');
+    calls.push(url);
+    const id = url.searchParams.get('id');
+    if (!id) return Response.json(page);
+    if (id !== first) return Response.json({ state: 'withheld', id });
+    return Response.json({ state: 'ready', id, labels: { ja: '同名' }, type: target, typeLabels: { ja: '作品' } });
+  }) as typeof fetch;
+  const signal = new AbortController().signal;
+  const unscoped = { locale: context.locale, release: context.release!, available: true, languages: ['ja'] };
+  const search = (text: string) => searchConditionEntities(text, [target], unscoped, signal);
+  for (const rejected of [
+    'https://elsewhere.test/work?draft=1',
+    'elsewhere.test/private?token=1',
+    '/en/realms/' + first,
+  ]) {
+    expect(await search(rejected)).toEqual([]);
+  }
+  expect(calls).toHaveLength(0);
+  const [accepted] = await search('/ja/subjects/' + first.toUpperCase() + '/work?draft=1#details');
+  expect(accepted).toMatchObject({ id: first, title: '同名', typeLabel: '作品', types: [target] });
+  const exact = calls[0]!.searchParams;
+  expect(exact.get('q')).toBeNull();
+  expect(exact.get('id')).toBe(first);
+  expect(exact.get('release')).toBe(context.release!);
+  expect(exact.get('filter')).toBe(conditionEntityFilter([target]));
+  expect(exact.get('language')).toBe('ja');
+  expect(await search(second)).toEqual([]);
+  const scoped = await searchConditionEntities('/en/subjects/' + first + '?private=1', [target], context, signal);
+  expect(scoped.map(({ id }) => id)).toEqual([first]);
+  const request = calls[2]!.searchParams;
+  expect(request.get('q')).toBe(first);
+  expect(request.get('id')).toBeNull();
+  expect(request.get('filter')).toBe(conditionEntityFilter([target], scope));
+  expect(await searchConditionEntities(third, [target], context, signal)).toEqual([]);
+  for (const title of ['J. R. R. Tolkien: A life', 'Fate/stay night', 'Web 2.0', 'S.A.O. / A memoir']) {
+    await search(title);
+    expect(calls.at(-1)!.searchParams.get('q')).toBe(title);
+  }
+});
+
 test('native candidates retain localized labels and distinct identities; only selected IDs enter the filter', async () => {
   const calls: { url: URL; init?: RequestInit }[] = [];
   globalThis.fetch = (async (input, init) => {
@@ -50,8 +93,8 @@ test('native candidates retain localized labels and distinct identities; only se
   const candidates = await searchConditionEntities('同', [target], context, signal);
   expect(candidates.map(({ id }) => id)).toEqual([first, second]);
   expect(candidates.map(({ title }) => title[0])).toEqual(['同', '同']);
-  expect(candidates[0]!.title).toContain(first);
-  expect(candidates[1]!.title).toContain(second);
+  expect(candidates[0]!.title).not.toContain(first);
+  expect(candidates[1]!.title).not.toContain(second);
   expect(candidates[0]!.typeLabel).toBe('作品');
   expect(calls[0]!.url.searchParams.get('filter')).toBe(conditionEntityFilter([target], scope));
   expect(calls[0]!.url.searchParams.get('release')).toBe('release-a');

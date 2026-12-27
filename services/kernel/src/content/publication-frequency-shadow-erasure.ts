@@ -40,17 +40,20 @@ export async function reservePublicationShadowWrite(
   if (deadline <= Date.now()) throw new CommandUnavailableError('deadline', accountHome);
 
   const actorKey = Buffer.from(scope.actorKey);
-  const { value: writeUntil } = await runCommand(pool, { partition: accountHome, deadline }, async (tx) => {
-    try {
-      await shareAccount(tx, accountId);
-    } catch (error) {
-      if (!(error instanceof LifecycleDeniedError)) throw error;
-      if (deadline <= Date.now()) throw new CommandUnavailableError('deadline', accountHome);
-      return noEffect(null);
-    }
-    if (await lockErasureFence(tx, accountId)) return noEffect(null);
-    const { rows } = await tx.query<{ write_until: string }>(
-      `WITH permit AS MATERIALIZED (
+  const { value: writeUntil } = await runCommand(
+    pool,
+    { maintenance: true, partition: accountHome, deadline },
+    async (tx) => {
+      try {
+        await shareAccount(tx, accountId);
+      } catch (error) {
+        if (!(error instanceof LifecycleDeniedError)) throw error;
+        if (deadline <= Date.now()) throw new CommandUnavailableError('deadline', accountHome);
+        return noEffect(null);
+      }
+      if (await lockErasureFence(tx, accountId)) return noEffect(null);
+      const { rows } = await tx.query<{ write_until: string }>(
+        `WITH permit AS MATERIALIZED (
            SELECT LEAST($6::timestamptz,clock_timestamp()+interval '30 seconds') AS write_until
          ), locator AS (
            INSERT INTO content.publication_frequency_shadow_locator AS l
@@ -65,10 +68,11 @@ export async function reservePublicationShadowWrite(
          )
          SELECT to_char(p.write_until AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS write_until
          FROM permit p CROSS JOIN locator`,
-      [accountRoute, accountId, boardRoute, boardId, actorKey, new Date(deadline).toISOString()],
-    );
-    return noEffect(rows[0]?.write_until ?? null);
-  });
+        [accountRoute, accountId, boardRoute, boardId, actorKey, new Date(deadline).toISOString()],
+      );
+      return noEffect(rows[0]?.write_until ?? null);
+    },
+  );
   if (!writeUntil) {
     if (deadline <= Date.now()) throw new CommandUnavailableError('deadline', accountHome);
     return null;
@@ -146,7 +150,7 @@ export async function erasePublicationShadowAccountPage(
 ): Promise<ErasurePage> {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Invalid publication shadow erasure identity');
-  const command = { partition: partitionOf(route), deadline };
+  const command = { maintenance: true as const, partition: partitionOf(route), deadline };
   const { value: locator } = await runCommand(pool, command, async (tx) => {
     if (!(await lockErasureFence(tx, accountId)))
       throw new Error('Publication shadow erasure requires a closed Content fence');

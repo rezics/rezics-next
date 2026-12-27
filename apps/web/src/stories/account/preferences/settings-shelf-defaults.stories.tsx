@@ -1,4 +1,4 @@
-import { openResourceDetails } from '../../support/resource-details';
+import { chooseShelfView, openShelfView } from '../../library/navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
@@ -16,12 +16,12 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Library type selection, layout drafts and saved preferences on the installed Display route.',
+        component: 'Library type selection, layout drafts and saved preferences in Shelf settings.',
       },
     },
   },
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
-  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#display" />,
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=default#shelf" />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -31,6 +31,7 @@ const movie = 'schema:Movie';
 
 async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction) {
   const main = within(await canvas.findByRole('main'));
+  await userEvent.click(await main.findByText(m.settings_shelf_types_heading(), { selector: 'summary' }));
   const types = within(await main.findByRole('region', { name: m.settings_shelf_types_heading() }));
   const popup = within(canvasElement.ownerDocument.body);
   const save = main.getByRole('button', { name: m.settings_shelf_save() });
@@ -78,7 +79,7 @@ export const TypeLayoutDraft: Story = {
 export const SaveLayoutReadback: Story = {
   name: 'Retry the layout save and read it back',
   tags: ['!dev', 'interaction'],
-  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=lost#display" />,
+  render: () => <PageStory visitor="Signed In" path="/settings?reading-state=lost#shelf" />,
   play: async (context) => {
     const { userEvent } = context;
     const { main, save, preferences } = await draftMovieTable(context);
@@ -123,6 +124,24 @@ function captureJourneyPage(page: PageStoryContext) {
   };
 }
 
+export const BookOpening: Story = {
+  name: 'Choose how a book opens from the shelf',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={journeyAccount}
+      path="/settings#shelf"
+      prepareFixture={prepareMovieShelfJourney}
+      onReady={captureJourneyPage}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('radio', { name: m.settings_shelf_book_read(), checked: true });
+    const heading = await canvas.findByRole('heading', { name: m.settings_shelf_heading() });
+    await waitFor(() => expect(heading).toHaveFocus());
+  },
+};
+
 export const SaveMovieLayoutAndOpenLibrary: Story = {
   name: 'Save a Movie layout and open Library',
   tags: ['interaction'],
@@ -130,7 +149,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     <PageStory
       visitor="Signed In"
       accountId={journeyAccount}
-      path="/settings#display"
+      path="/settings#shelf"
       prepareFixture={prepareMovieShelfJourney}
       onReady={captureJourneyPage}
     />
@@ -163,28 +182,28 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await expect(preferences.reads()).toBeGreaterThan(readsBeforeLibrary);
 
     const presentation = async (message: string) => {
-      const compact = !library.queryByTestId('shelf-presentation-source');
-      const view = compact ? await openResourceDetails(canvasElement, m.library_shelf_view_details()) : library;
+      const view = await openShelfView(canvasElement);
+      await userEvent.click(view.getByText(m.library_shelf_view_details()));
       const source = await view.findByTestId('shelf-presentation-source');
       await waitFor(() => expect(source).toHaveTextContent(message));
       await expect(source).toBeVisible();
-      if (compact) await userEvent.keyboard('{Escape}');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(library.getByRole('button', { name: m.library_shelf_tools() })).toHaveFocus());
     };
     await presentation(m.library_layout_source_type());
-    if (window.matchMedia('(width < 40rem)').matches) await expect(shelf.queryByRole('table')).not.toBeInTheDocument();
-    else await expect(shelf.getByRole('table')).toBeVisible();
+    await expect(shelf.getByRole('table')).toBeVisible();
 
-    const grid = await library.findByRole('button', { name: m.library_layout_grid() });
-    await userEvent.click(grid);
+    await chooseShelfView(canvasElement, m.library_layout_grid());
     await waitFor(() => expect(address().searchParams.get('layout')).toBe('grid'));
     await presentation(m.library_layout_source_url());
     await expect(preferences.calls).toHaveLength(1);
 
     const readsBeforeSettings = preferences.reads();
-    await router.navigate({ href: `/${getLocale()}/settings#display` });
+    await router.navigate({ href: `/${getLocale()}/settings#shelf` });
     await canvas.findByRole('heading', { level: 1, name: m.settings_heading() });
     await waitFor(() => expect(preferences.reads()).toBeGreaterThan(readsBeforeSettings));
     const reopened = within(canvas.getByRole('main'));
+    await userEvent.click(await reopened.findByText(m.settings_shelf_types_heading(), { selector: 'summary' }));
     const types = within(await reopened.findByRole('region', { name: m.settings_shelf_types_heading() }));
     await userEvent.click(await types.findByRole('combobox', { name: m.settings_shelf_type() }));
     const popup = within(canvasElement.ownerDocument.body);

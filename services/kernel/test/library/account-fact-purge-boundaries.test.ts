@@ -1,3 +1,4 @@
+import { storedProfilePinSql } from './support/stored-profile.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
@@ -35,8 +36,8 @@ test('copy pages preserve exact microseconds and seek strictly by timestamp then
   ];
   for (const [index, copyId] of expected.entries())
     await pool.query(
-      `INSERT INTO library.copy(route,copy_id,account_id,subject_id,status,note,revision,created_at,updated_at,transaction_id)
-       VALUES($1,$2,$3,$3,'disposed','Private payload must never escape',1,$4,$4,$3)`,
+      `INSERT INTO library.copy(kind,library_profile_pin,kind_profile_pin,status_profile_pin,route,copy_id,account_id,subject_id,status,note,revision,created_at,updated_at,transaction_id)
+       VALUES('physical',${storedProfilePinSql},${storedProfilePinSql},${storedProfilePinSql},$1,$2,$3,$3,'disposed','Private payload must never escape',1,$4,$4,$3)`,
       [route, copyId, accountId, times[index]],
     );
   let after: { id: string; createdAt?: string } | null = null;
@@ -83,8 +84,8 @@ test('a full source page removes exactly 100 keys, emits 101 events and binds re
   const accountId = await terminalAccount();
   const subjects = Array.from({ length: 101 }, () => newId(route + 1)).sort();
   await pool.query(
-    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-     SELECT $1,$2,subject_id,'completed',1,$4,$4,$2 FROM unnest($3::uuid[]) AS subject_id`,
+    `INSERT INTO library.entry(library_profile_pin,route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+     SELECT ${storedProfilePinSql},$1,$2,subject_id,'completed',1,$4,$4,$2 FROM unnest($3::uuid[]) AS subject_id`,
     [route, accountId, subjects, time],
   );
   const input = { accountId, kind: 'entry' as const, after: null, limit: 100, stepKey: randomUUID() };

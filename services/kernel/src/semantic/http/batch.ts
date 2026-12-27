@@ -254,7 +254,6 @@ export async function bulkWriteCommandProblem(
   const response = problemResponse(mapped.problem, {
     method: 'POST',
     id: options.requestId,
-    action,
     route: BULK_WRITE_ROUTE,
   });
   const observeCommand = (options.op === 'create' || options.op === 'propose') && isImportCatalogueWalk();

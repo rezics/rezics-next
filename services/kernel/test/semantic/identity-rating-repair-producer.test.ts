@@ -63,7 +63,7 @@ function vote(targetId: string) {
 }
 
 const write = <T>(body: (tx: CommandTransaction) => Promise<T>, homePartition = partition) =>
-  runCommand(f.pool, { partition: homePartition }, async (tx) => ({
+  runCommand(f.pool, { maintenance: true, partition: homePartition }, async (tx) => ({
     value: await body(tx),
     events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: homePartition, generation: '1' } }],
   }));
@@ -148,7 +148,7 @@ test('published same-home originals hold exact terminals through COMMIT and keep
       votes: [vote(original)],
     });
     const commandProducer = createIdentityRatingRepairProducer();
-    const result = await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+    const result = await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const authority = await commandProducer.hold(tx, selected);
       expect(authority.status).toBe('current');
       if (authority.status !== 'current') throw new Error(authority.reason);
@@ -187,7 +187,7 @@ test('published same-home originals hold exact terminals through COMMIT and keep
 test('read-only commands cannot retain a repair obligation', async () => {
   const selected = page();
   await expect(
-    runCommand(f.pool, { partition }, async (tx) => noEffect(await producer.hold(tx, selected))),
+    runCommand(f.pool, { maintenance: true, partition }, async (tx) => noEffect(await producer.hold(tx, selected))),
   ).rejects.toThrow();
 });
 
@@ -215,7 +215,7 @@ test('foreign homes prepare and handoff then hold exact terminals', async () => 
       votes: [vote(foreign)],
     });
     const commandProducer = createIdentityRatingRepairProducer();
-    const held = await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+    const held = await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const authority = await commandProducer.hold(tx, selected);
       expect(authority.status).toBe('pending');
       if (authority.status !== 'pending') throw new Error(authority.status);
@@ -229,7 +229,7 @@ test('foreign homes prepare and handoff then hold exact terminals', async () => 
         ],
       };
     });
-    const prepared = await runCommand(db.pool, { partition: foreignPartition }, async (tx) => {
+    const prepared = await runCommand(db.pool, { maintenance: true, partition: foreignPartition }, async (tx) => {
       const authority = await commandProducer.prepare(tx, {
         obligationId: held.value,
         voterPartition: homePartition,
@@ -244,7 +244,7 @@ test('foreign homes prepare and handoff then hold exact terminals', async () => 
     const preparedAuthority = prepared.value;
     expect(preparedAuthority.status).toBe('current');
     if (preparedAuthority.status !== 'current') throw new Error('expected prepared mappings');
-    await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+    await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const handed = await commandProducer.handoff(tx, {
         obligationId: held.value,
         home: foreignPartition,
@@ -257,7 +257,7 @@ test('foreign homes prepare and handoff then hold exact terminals', async () => 
         events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: homePartition, generation: '1' } }],
       };
     });
-    await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+    await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const authority = await commandProducer.hold(tx, selected);
       expect(authority.status).toBe('current');
       if (authority.status !== 'current') throw new Error(authority.reason);
@@ -306,7 +306,7 @@ test('later mapping writes and later votes drain through bounded owner receipts'
     });
     const commandProducer = createIdentityRatingRepairProducer();
     const obligationId = (
-      await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+      await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
         const authority = await commandProducer.hold(tx, selected);
         if (authority.status !== 'current') throw new Error(authority.reason);
         expect(
@@ -332,7 +332,7 @@ test('later mapping writes and later votes drain through bounded owner receipts'
         )
       ).rows[0]?.later_change,
     ).toBe(true);
-    const drained = await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+    const drained = await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const result = await commandProducer.drain(tx);
       return {
         value: result,
@@ -415,7 +415,7 @@ test('mapping later_change trigger marks at most 64 obligations then drain conti
       ).rows[0]?.overflow,
     ).toBe(true);
     const commandProducer = createIdentityRatingRepairProducer();
-    await runCommand(db.pool, { partition: homePartition }, async (tx) => {
+    await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const result = await commandProducer.drain(tx);
       return {
         value: result,

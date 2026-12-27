@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { PublicFilterSourceBinding } from '../semantic/index.ts';
+import type { PublicFilterSourceBinding, PublicFilterSourceDefinition } from '../semantic/index.ts';
 import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerUnavailable,
@@ -51,6 +51,10 @@ export type PublicFilterConsumerCaptureInput = Readonly<
     catalogueProperties?: readonly string[];
     /** Exact public Book type/name page, without advanced Search projections. */
     bookTypeList?: true;
+    /** Private statement-value observation. The Semantic owner supplies all contributors. */
+    facetPopulation?: string;
+    /** The unscoped Type facet owns this prepared Subject capture, including its hit window. */
+    typeFacet?: true;
   }
 >;
 
@@ -115,6 +119,19 @@ export type PublicFilterConsumerQuery =
   | Readonly<{ status: 'preparing'; queried: PublicFilterQueriedObservation; cost: PublicFilterCost }>
   | PublicFilterConsumerUnavailable;
 
+/** A page keeps its original START and every contributor and target, including lookahead. */
+export type PublicFacetPopulationSupport = Readonly<{
+  execution: string;
+  rows: readonly Readonly<{ original: string; terminal: string }>[];
+}>;
+/** A population-only execution has no ordered hit window or hit total. */
+export type PublicFacetPopulationExecution =
+  | (Omit<Extract<PublicFilterConsumerQuery, { status: 'queried' }>, 'result' | 'window'> & {
+      /** Original native join, valid only for this execution's first preparation step. */
+      readonly preparedDefinition?: PublicFilterSourceDefinition;
+    })
+  | Exclude<PublicFilterConsumerQuery, { status: 'queried' }>;
+
 /** Diagnostic only. None of these fields lets a caller publish an ACK or a public response. */
 export type PublicFilterConsumerStatus =
   | Readonly<{
@@ -133,12 +150,21 @@ export type PublicFilterConsumerStatus =
     }>
   | PublicFilterConsumerUnavailable;
 
+/** Internal identity from a verified cursor or a fresh page's confirmed invalidation. */
+export type FacetObservation = Readonly<{ kind: 'continuation' | 'retirement' | 'replacement'; observation: string }>;
+
 export type BookViewSettlement = Readonly<{ registration: string; releaseDigest: string; bootstrap: string }>;
 
 export type PublicFilterConsumerRepair =
   | Readonly<{
       status: 'progress' | 'settled';
       job: PublicFilterConsumerJob;
+      /** A native prepared step committed. Scheduling only, never a serving verdict. */
+      preparedAdvanced?: true;
+      /** Reuse the lease for a committed Type page within the ordinary four turns only. */
+      typeFacetPage?: true;
+      /** An operational hint. The builder independently verifies the exact adopted Book capture. */
+      bookFacet?: import('./facet-discovery-native.ts').BookFacetProperty;
       /** The original background Book settlement can wake publication. */
       bookView?: { target: import('./account-discovery.ts').DiscoveryTarget; settlement: BookViewSettlement };
       cost: PublicFilterCost;
@@ -161,6 +187,9 @@ export interface PublicFilterConsumerOperations {
       plan: PublicCanonicalCaptureInput;
       snapshot: 'pit' | 'prepared';
       predecessor?: PublicFilterConsumer;
+      /** Host has installed the durable preparation worker for statement facets. */
+      scheduleFacet?: true;
+      facetObservation?: FacetObservation;
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture>;
@@ -169,6 +198,12 @@ export interface PublicFilterConsumerOperations {
     context: PublicFilterConsumerContext,
     refill?: PublicFilterConsumerRefill,
   ): Promise<PublicFilterConsumerQuery>;
+  executeFacetPopulation?(
+    queried: PublicFilterQueriedObservation,
+    property: string,
+    context: PublicFilterConsumerContext,
+    support?: PublicFacetPopulationSupport,
+  ): Promise<PublicFacetPopulationExecution>;
   repairStep(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): Promise<PublicFilterConsumerRepair>;
   readStatus(
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,

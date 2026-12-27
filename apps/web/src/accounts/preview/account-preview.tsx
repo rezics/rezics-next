@@ -7,11 +7,16 @@ import { readProfilePreview } from './read';
 import { useProfileArtwork } from './artwork';
 import { isCanonicalPublicHandle } from '../public-profile/handle';
 
-type Props = ProfileCardProps & { handle: string; beside?: boolean };
+type Props = ProfileCardProps & { handle: string; beside?: boolean; previewOnTouch?: boolean };
 
-export function AccountPreview({ children, beside, ...props }: Props & { children: ReactElement }) {
+export function AccountPreview({ children, beside, previewOnTouch, ...props }: Props & { children: ReactElement }) {
   return (
-    <ProfilePreview beside={!!beside} name={props.name} card={<AccountCard {...props} />}>
+    <ProfilePreview
+      beside={!!beside}
+      previewOnTouch={!!previewOnTouch}
+      name={props.name}
+      card={<AccountCard {...props} />}
+    >
       {children}
     </ProfilePreview>
   );

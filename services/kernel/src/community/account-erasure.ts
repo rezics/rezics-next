@@ -10,7 +10,7 @@ import type { Effect } from '../events/effects.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import type { CommunityAmbient } from './ambient.ts';
-import { COMMUNITY_PLATFORM_BASIS } from './party-locator.ts';
+import { COMMUNITY_PLATFORM_IDENTITY } from './contract/index.ts';
 import { closeErasureFence } from './erasure-fence.ts';
 import { eraseAccountMembershipsPage, type MembershipErasureCursor } from './account-erasure-memberships.ts';
 import { eraseAccountRevisionsPage } from './account-erasure-revisions.ts';
@@ -160,9 +160,8 @@ async function start(pool: Pool, accountId: string): Promise<Continuation> {
     pool,
     {
       partition: partitionOf(route),
-      basis: COMMUNITY_PLATFORM_BASIS,
+      ...COMMUNITY_PLATFORM_IDENTITY,
       receipt: {
-        actorAccountId: COMMUNITY_PLATFORM_BASIS.actorAccountId,
         kind: 'community.account-erasure.start',
         key: accountId,
         digest: createHash('sha256').update(status.at).digest(),
@@ -215,9 +214,8 @@ async function persist(
     pool,
     {
       partition: partitionOf(route),
-      basis: COMMUNITY_PLATFORM_BASIS,
+      ...COMMUNITY_PLATFORM_IDENTITY,
       receipt: {
-        actorAccountId: COMMUNITY_PLATFORM_BASIS.actorAccountId,
         kind: 'community.account-erasure.progress',
         key: receiptKey,
         digest: createHash('sha256').update(JSON.stringify(next)).digest(),

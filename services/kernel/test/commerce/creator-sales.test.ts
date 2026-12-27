@@ -87,7 +87,8 @@ async function seed(creatorAccountId: string, buyerAccountId = people.bob.accoun
     db.pool,
     {
       partition: partitionOf(route),
-      basis: { actorAccountId: buyerAccountId, clientId: 'creator-sales-source-fixture', requestedBy: null },
+      principal: { kind: 'account', id: buyerAccountId },
+      basis: { clientId: 'creator-sales-source-fixture', requestedBy: null },
     },
     async (tx, command) => ({
       value: await insertOrder(
@@ -299,7 +300,8 @@ test('duplicate and late events use fresh exact source revisions and cannot roll
     db.pool,
     {
       partition: partitionOf(locator.route),
-      basis: { actorAccountId: people.bob.accountId, clientId: 'creator-sales-source-fixture', requestedBy: null },
+      principal: { kind: 'account', id: people.bob.accountId },
+      basis: { clientId: 'creator-sales-source-fixture', requestedBy: null },
     },
     async (tx, command) => {
       await tx.query(

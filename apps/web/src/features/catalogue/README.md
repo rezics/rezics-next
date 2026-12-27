@@ -5,7 +5,9 @@
 [My withdrawn proposals](../../routes/my/withdrawn-proposals.tsx) opens from Encyclopedia, the withdrawal
 receipt or Account settings. The signed-in author sees the first page after the current reader and
 credential are available. No background prefetch, directory search or public candidate read supplies it.
-A row identifies a proposal by Subject, field and candidate ID.
+Lead with the Subject, field and restore deadline. Keep the short proposal reference beside the field
+for matching a withdrawal receipt. Group the exact Subject, property and proposal IDs in the details.
+A restoration must address the same candidate that the person reviewed.
 The restore receipt settles the original command even if the follow-up read fails. Only a current, visible
 candidate on that same reader and address can offer a return. One separate Subject and Global Context action
 read checks `subject.list_candidates` for the exact editor link. The editor reads the candidate again.
@@ -87,6 +89,25 @@ Return here to check again after editing. **Reviewed this visit** is a reversibl
 only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
 discard removed rows, ignore late responses and clear on page departure or reader replacement.
 
+## Comparing two entries
+
+**Compare with another entry** opens on an ordinary Subject overview. Pick an entry by name,
+site link or exact ID. Both [page reads](subject-comparison/query.ts) must still return the selected
+Subjects in the same Global or Realm Context. Replacing the selection, closing the panel or retiring
+the page or viewer clears the comparison. Account, Board and embedded pages have no comparison entry.
+
+The [comparison](subject-comparison/model.ts) uses the disclosed, top-ranked statements and linked
+Subjects in those two readings. A shared target keeps each role, position and statement. Equal names
+on distinct IDs receive separate identifiers. Text retains its language, dates retain precision and
+calendar, and quantities retain units and bounds. A one-sided row describes only these readings.
+Relation previews can be incomplete. Spoilers, inaccessible targets, unsupported values and fields
+without a disclosed label stay out. Each side is limited to 512 facts and 512 KiB.
+
+**Show sources** exposes a **Why this value** link for every occurrence. Returning from its dialog
+reads both entries again and restores focus to the same statement if it remains visible. Try the
+[album and concert](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
+for a complete overview visit and the film and recording for two people with the same name.
+
 ## Choosing a fact to correct
 
 Keep the public work, volume or release and its context visible when choosing a correction. A Realm book
@@ -94,11 +115,23 @@ visits the literary editor with its own return address. Opening Global starts a 
 page requests correction access on demand for the same Global subject, type, revision and definitions.
 A mismatch before editing requires a fresh release read. A change of reader or target ends that access.
 
+In the literary editor, open **Published values and sources** to choose an estimate by its disclosed
+quantity. Equal amounts keep their numbered positions. **Inspect original assertion** checks the selected
+statement again before showing its qualifiers and citations. Choosing a different statement clears the
+previous evidence. See [Count Sources](../../stories/catalogue/literary-works/catalogue-literary-profile.stories.tsx).
+
 Use `CorrectionSubject` for one linked identity in a correction header. `WorkIdentity` and
 `SubjectEditHeading` share the public cover, title and type. Only the current matching summary can
 supply artwork. Keep inspection details separate from the name, and keep the name independent of the
 proposal. In a mixed form, show current facts before unfilled fields. Keep any stronger edition or
 identifier ordering and never reorder a field because someone opened a draft.
+
+In the indexed facts editor, keep public statements, targeted fields and drafts in place. For three or
+more fields, offer unstated choices through [Add a field](subject-edit-layout.tsx). Search by translated
+name or property and keep the current editor mounted. A permitted choice starts a private draft.
+Otherwise reveal the row for inspection or sign-in. Keep it reachable after removing the draft.
+Preserve the dedicated release and identifier layouts and all recovery messages. See
+[Add Missing Field](../../stories/catalogue/literary-works/catalogue-literary-profile.stories.tsx).
 
 A signed-out reader can check the same published subject, current value and citations before choosing
 the usual correction action. Link that action to sign-in in its normal place. Read public evidence without
@@ -148,6 +181,12 @@ The fixed add-on Type is inspectable. The base statement can be reopened from re
 
 ## Catalogue reading and creation decisions
 
+Open a reference or evidence panel to check the exact address behind a name. Use
+[`IdentifierDetail`](../../resource-identifier.tsx) in a details list. In game and music evidence,
+[`StatementEvidenceDetails`](statement-evidence-details.tsx) pairs the statement with the release
+that accepted it and keeps its recorded rank. Show each address once in that panel. Keep copy controls
+outside action links and disclosure triggers. Published identifiers, units and licence names stay readable.
+
 When adding an edition, show the selected work and its cover with `CorrectionSubject`.
 Keep the link to existing editions beside the choice. Put identifiers and alternative names in
 the identity details. Explain access when a decision, pending check or recovery needs attention.
@@ -194,10 +233,11 @@ The shared statement summary projects values through `PartValue`, preserves evid
 translated normal, preferred or deprecated rank meanings without reconstructing command operands.
 
 Album, Character, People, Literary, Screen, Addon, publication and changed-fact reviews adopt
-`statement-summary.tsx` directly within the catalogue UI boundary. Released property labels and identifiers
-remain visible for the main assertion, ordered qualifiers and each original reference group, including empty
-groups; `PartValue` owns value states, time precision, calendars and uncertainty. Missing labels retain their
-property identifiers. Each reference value is labelled by its own citation number and disclosed field in
+`statement-summary.tsx` directly within the catalogue UI boundary. Lead with the released labels on the main assertion, ordered qualifiers and each original
+reference group, including empty groups. Keep names and dates in the proposed column when a person picked
+a new target. Never use draft labels as current facts or as command operands. `PartValue` owns value states,
+time precision, calendars and uncertainty. Missing labels retain their property identifiers. Keep exact
+field IDs and normal rank in the technical disclosure. Keep preferred and deprecated ranks visible. Each reference value is labelled by its own citation number and disclosed field in
 that review. Only the caller's value renderer supplies links, even when a source title looks like a URL.
 Consumers retain their profile headings, admission notices, related labels and exact
 field-return controls. Album and Character still apply `creationStatement` before rendering; changed-fact

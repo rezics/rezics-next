@@ -1,3 +1,4 @@
+import { storedProfilePin } from './support/stored-profile.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { newId } from '../../src/route/route.ts';
 import { insertSession, readSession } from '../../src/library/progress-store.ts';
@@ -30,6 +31,7 @@ test('retained published snapshots survive source detachment without accepting s
       total: null,
     },
     { transactionId: newId(route), time },
+    storedProfilePin,
   );
   const draft = {
     id,

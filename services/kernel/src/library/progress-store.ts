@@ -2,8 +2,6 @@ import { validateHostedProgressSource } from './hosted-reading-validate.ts';
 import type { HostedProgressSource } from './contract/hosted-reading.ts';
 import { jsonParameter } from '../database/json.ts';
 import {
-  consumeSessionWork,
-  sessionProfileMigrationWork,
   sessionInsertPlan,
   sessionReadPlan,
   sessionUpdatePlan,
@@ -22,7 +20,6 @@ import {
   sessionMeaningRefreshPlan,
 } from './session-operation-bounds.ts';
 
-import { assertPreProfileLibraryRead } from './profile-source.ts';
 import type { PoolClient } from 'pg';
 import type { ProgressMode, ProgressState } from './progress.ts';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
@@ -55,7 +52,7 @@ import {
 type Client = Pick<PoolClient, 'query'>;
 type WriteContext = { transactionId: string; time: string };
 type PositionedSession = { session: ProgressSession; cursorStartedAt: string };
-export type ProgressDiscoveryFact = PositionedSession & { profilePin: LibraryProfilePin | null };
+export type ProgressDiscoveryFact = PositionedSession & { profilePin: LibraryProfilePin };
 export type ProgressDiscoveryFilter = {
   subjectId?: string;
   state?: Exclude<ProgressState, 'retired'>;
@@ -93,7 +90,6 @@ type JournalColumns = Pick<
 >;
 
 const MODES = new Set<ProgressMode>(['scalar_amount', 'cursor_position', 'completed_units']);
-const UNITS = new Set<string>(['page', 'chapter', 'episode', 'volume', 'minute', 'percent']);
 const STATES = new Set<ProgressState>(['active', 'completed', 'abandoned', 'retired']);
 
 function iso(value: string): string {
@@ -211,9 +207,8 @@ function assertMode(mode: string): void {
   if (!MODES.has(mode as ProgressMode)) throw new TypeError('Unknown progress mode');
 }
 
-function assertUnit(unit: string, pinned: boolean): void {
-  if (typeof unit !== 'string' || (pinned ? unit.length === 0 : !UNITS.has(unit)))
-    throw new TypeError('Unknown progress unit');
+function assertUnit(unit: string): void {
+  if (typeof unit !== 'string' || unit.length === 0) throw new TypeError('Unknown progress unit');
 }
 
 function assertState(state: string): void {
@@ -243,13 +238,13 @@ export async function insertSession(
   route: number,
   session: ProgressSessionDraft,
   context: WriteContext,
-  pin?: LibraryProfilePin,
+  pin: LibraryProfilePin,
   meaningDescriptors?: readonly Readonly<{ mode: ProgressMode; descriptor: LibraryProgressUnitDescriptor }>[],
   sourceTimes?: { startedAt: string; lastChangedAt: string },
 ): Promise<ProgressSession> {
   assertMode(session.mode);
-  const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
-  assertUnit(session.unit, acceptedPin !== null);
+  const acceptedPin = decodeLibraryProfilePin(pin);
+  assertUnit(session.unit);
   const row = await sessionInsertPlan({
     route,
     session_id: session.id,
@@ -272,7 +267,6 @@ export async function insertSession(
   }).run(client);
   if (!row) throw new Error('Library session insert returned no row');
   if (meaningDescriptors?.length) {
-    if (!acceptedPin) throw new TypeError('Accepted progress meaning requires a profile pin');
     const meanings = meaningDescriptors.map(({ mode, descriptor }) => ({
       unit_id: descriptor.id,
       mode,
@@ -295,12 +289,6 @@ export async function insertSession(
 
 export async function readSession(client: Client, route: number, sessionId: string): Promise<ProgressSession | null> {
   const row = await sessionReadPlan({ route, session_id: sessionId }).run(client);
-  if (row && decodeLibraryProfilePin(row.libraryProfilePin) === null) {
-    await consumeSessionWork('legacy-profile', sessionProfileMigrationWork(route, row.accountId), () =>
-      assertPreProfileLibraryRead(client, row.accountId),
-    );
-    assertUnit(row.unit, false);
-  }
   return row ? asSession(row) : null;
 }
 
@@ -308,7 +296,7 @@ export async function readSessionFact(
   client: Client,
   route: number,
   sessionId: string,
-): Promise<{ session: ProgressSession; pin: LibraryProfilePin | null; hostedSource?: HostedProgressSource } | null> {
+): Promise<{ session: ProgressSession; pin: LibraryProfilePin; hostedSource?: HostedProgressSource } | null> {
   const row = await sessionReadPlan({ route, session_id: sessionId }).run(client);
   return row
     ? {
@@ -485,12 +473,6 @@ export async function pageSessionsWithCursor(
     has_cursor: page.after !== null,
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
   }).run(client);
-  if (rows.some((row) => row.libraryProfilePin === null)) {
-    await consumeSessionWork('legacy-profile', sessionProfileMigrationWork(route, accountId), () =>
-      assertPreProfileLibraryRead(client, accountId),
-    );
-    for (const row of rows) if (row.libraryProfilePin === null) assertUnit(row.unit, false);
-  }
   return rows.map((row) => ({ session: asSession(row), cursorStartedAt: sessionCursorTime(row.startedAt) }));
 }
 
@@ -540,12 +522,6 @@ export async function pageProgressDiscovery(
     has_cursor: after !== null,
     limit,
   }).run(client);
-  if (rows.some((row) => row.libraryProfilePin === null)) {
-    await consumeSessionWork('legacy-profile', sessionProfileMigrationWork(route, accountId), () =>
-      assertPreProfileLibraryRead(client, accountId),
-    );
-    for (const row of rows) if (row.libraryProfilePin === null) assertUnit(row.unit, false);
-  }
   return rows.map((row) => ({
     session: asSession(row),
     cursorStartedAt: sessionCursorTime(row.startedAt),

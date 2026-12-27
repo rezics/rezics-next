@@ -48,27 +48,31 @@ export async function prepareRecordHistoryPurge(
   const locator = recordHistoryPurgeLocator(source.reference);
   const partition = locator.partition_no;
   const key = locator.source_key;
-  const saved = await runCommand(deps.pool, { partition, deadline, clock: deps.clock }, async (tx) => {
-    const current = await lockRecordPurgeAuthoritySource(tx, authority);
-    if (!current || !sameRecordPurgeSource(current, source)) return noEffect(false);
-    await tx.query(
-      `INSERT INTO core.record_history_purge
+  const saved = await runCommand(
+    deps.pool,
+    { maintenance: true, partition, deadline, clock: deps.clock },
+    async (tx) => {
+      const current = await lockRecordPurgeAuthoritySource(tx, authority);
+      if (!current || !sameRecordPurgeSource(current, source)) return noEffect(false);
+      await tx.query(
+        `INSERT INTO core.record_history_purge
        (source_key,deletion_generation,partition_no,reference_kind,resource_id,subject_id,candidate_id,revision,document_id)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
-      [
-        key,
-        locator.deletion_generation,
-        partition,
-        locator.reference_kind,
-        locator.resource_id,
-        locator.subject_id,
-        locator.candidate_id,
-        locator.revision,
-        locator.document_id,
-      ],
-    );
-    return noEffect(true);
-  });
+        [
+          key,
+          locator.deletion_generation,
+          partition,
+          locator.reference_kind,
+          locator.resource_id,
+          locator.subject_id,
+          locator.candidate_id,
+          locator.revision,
+          locator.document_id,
+        ],
+      );
+      return noEffect(true);
+    },
+  );
   if (!saved.value) return null;
   const handle = Object.freeze(Object.create(null)) as PreparedRecordHistoryPurge;
   issued.set(handle, Object.freeze({ pool: deps.pool, authority, source, key, partition, deadline }));
@@ -133,7 +137,7 @@ async function releaseReceiving(
   if (released.state !== 'released') return false;
   await runCommand(
     deps.pool,
-    { partition: copy.partition_no, deadline: context.deadline, clock: deps.clock },
+    { maintenance: true, partition: copy.partition_no, deadline: context.deadline, clock: deps.clock },
     async (tx) => {
       await recordRecordHistoryCopyProgress(tx, saved.key, copy, null);
       return noEffect(undefined);
@@ -168,8 +172,8 @@ async function minimizeReceiving(
       partition: copy.partition_no,
       deadline: context.deadline,
       clock: deps.clock,
+      principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
       basis: {
-        actorAccountId: '00000000-0000-8000-8000-000000000001',
         clientId: 'internal-record-history-purge',
         requestedBy: null,
       },
@@ -229,7 +233,7 @@ export async function minimizeRecordHistoryPurge(
   );
   const outcome = await runCommand(
     deps.pool,
-    { partition: saved.partition, deadline: boundedContext.deadline, clock: deps.clock },
+    { maintenance: true, partition: saved.partition, deadline: boundedContext.deadline, clock: deps.clock },
     async (tx) => {
       const source = await lockRecordPurgeAuthoritySource(tx, saved.authority);
       if (!source || !sameRecordPurgeSource(source, saved.source))

@@ -6,11 +6,10 @@ import { withConnection } from '../database/pool.ts';
 import { PARTITIONS } from '../route/route.ts';
 
 export const REALM_DISCOVERY_DEPENDENCY_PAGE = 50;
-export const REALM_DISCOVERY_DEPENDENCY_BASIS = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-community',
-  requestedBy: null,
-};
+export const REALM_DISCOVERY_DEPENDENCY_IDENTITY = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-community', requestedBy: null },
+} as const;
 
 type SourceFenceCapability = 'preparing' | 'unavailable' | 'connected';
 type DependencyCapabilities<T extends SourceFenceCapability> = Readonly<{
@@ -223,7 +222,7 @@ export async function initializeRealmDiscoveryDependencies(
   dependencyPageLimit(limit);
   if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
     throw new RangeError('Invalid Realm dependency partition');
-  const result = await runCommand(pool, { partition, basis: REALM_DISCOVERY_DEPENDENCY_BASIS }, async (tx) => {
+  const result = await runCommand(pool, { partition, ...REALM_DISCOVERY_DEPENDENCY_IDENTITY }, async (tx) => {
     const row = (
       await tx.query<{
         cursor_route: number;

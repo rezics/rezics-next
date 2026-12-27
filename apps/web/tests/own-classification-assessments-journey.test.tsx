@@ -55,7 +55,7 @@ test('a promoted selection is the supplied occurrence in native order with techn
     const item = occurrences[index]!;
     if (row.state === 'available') expect(item.querySelector('h2')?.textContent).toContain(row.target.label!);
     const expanded = row === promoted;
-    expect(item.querySelector('button')?.getAttribute('aria-expanded')).toBe(String(expanded));
+    expect(item.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(String(expanded));
     expect(!!item.querySelector('section')).toBe(expanded);
   });
   const references = document.querySelector('section details') as HTMLDetailsElement;
@@ -120,7 +120,9 @@ test('withheld rows disclose only own-state and never promise withdrawal before 
   );
   const item = renderedDocument(html).querySelector('li')!;
   expect(item.querySelector('h2')?.textContent).toBe(m.own_classifications_withheld());
-  expect(item.textContent).toContain(m.subject_classification_assessment_own_support());
+  expect(item.querySelector('[data-assessment="saved"]')?.textContent).toContain(
+    m.subject_classification_assessment_support(),
+  );
   expect(item.querySelector('a, button')).toBeNull();
   for (const concealed of ['Own-page subject', 'Own-page concept', subjectId, 'supportCount'])
     expect(html).not.toContain(concealed);
@@ -378,14 +380,16 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
     expect(retired).toBe(0);
     await act(async () => openers[1]!.click());
     await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
-    await act(async () => button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click());
+    await act(async () =>
+      button(host.querySelector('[role="group"]')!, m.subject_classification_assessment_confirm()).click(),
+    );
     await act(async () => button(host, m.own_classifications_close()).click());
     expect(body.querySelector('[role="alertdialog"]')?.textContent).toContain(m.library_my_ratings_departure_locked());
     expect([...body.querySelectorAll('button')].some((node) => node.textContent === m.library_my_ratings_leave())).toBe(
       false,
     );
     await act(async () => button(body, m.library_my_ratings_stay()).click());
-    expect(host.querySelector('[role="combobox"]')).toBeNull();
+    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
     await act(async () => button(host, m.subject_classification_assessment_retry()).click());
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);

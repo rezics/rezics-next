@@ -5,7 +5,7 @@ import { notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readWithin } from '../kernel/read-deadline';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
@@ -69,6 +69,7 @@ export type ZonePageRouteOutcome = ZoneWindow &
         directory?:
           | { kind: 'catalogue'; occupations: ReturnType<typeof occupationIds> }
           | { kind: 'realms' }
+          | { kind: 'books' }
           | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
         common?: {
           page: SubjectPageData;
@@ -375,9 +376,9 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
           occupations: occupationIds((env as { DISCOVER_OCCUPATIONS?: string }).DISCOVER_OCCUPATIONS),
         },
       };
-    if (role === 'realms') outcome = { ...outcome, directory: { kind: role } };
+    if (role === 'realms' || role === 'books') outcome = { ...outcome, directory: { kind: role } };
     if (role === 'zones') {
-      const { readZoneDirectoryPage } = await import('./directory/server');
+      const { readZoneDirectoryPage } = await import('./directory/read.server');
       const listing = await capturePageRead(async () => ({
         kind: 'ready' as const,
         page: await readZoneDirectoryPage(input.locale, request.signal, {

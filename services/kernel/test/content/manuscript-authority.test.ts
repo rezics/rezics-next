@@ -89,8 +89,15 @@ test('a new author with only manuscript scopes receives one private catalogue ro
   expect(system.actions.get('manuscript:revise')?.['x-resource-types']).toContain('content.media');
   expect(resourceRoleCatalogue(system.access)?.roles.get('content.manuscript.owner')).toEqual([
     'manuscript:erase',
+    'manuscript:manage_editors',
     'manuscript:read',
     'manuscript:revise',
+  ]);
+  expect(resourceRoleCatalogue(system.access)?.roles.get('content.manuscript.title_editor')).toEqual([
+    'manuscript:edit_title',
+  ]);
+  expect(resourceRoleCatalogue(system.access)?.roles.get('content.manuscript.order_editor')).toEqual([
+    'manuscript:reorder_chapters',
   ]);
   expect(author.actor.scopes).not.toContain('post:revise');
   expect(author.actor.scopes).not.toContain('thread:create');
@@ -131,6 +138,7 @@ test('a new author with only manuscript scopes receives one private catalogue ro
       'hosted_catalogue.revise',
       'hosted_catalogue.bind_chapter_language',
       'hosted_catalogue.history',
+      'hosted_catalogue.review_gamebook',
       'hosted_catalogue.publish_chapter',
       'hosted_catalogue.prepare_release_activate',
     ]),
@@ -262,7 +270,16 @@ test('a published opening stays out of private reader APIs and closing the autho
     crypto.randomUUID(),
     revisionId,
   );
-  expect(response.status, await response.text()).toBe(200);
+  const published = (await response.json()) as { revisionId: string };
+  expect(response.status).toBe(200);
+  const pending = await request(
+    other.bearer,
+    '/' + catalogueId + '/documents/' + catalogueId,
+    { ...input, title: 'Unpublished correction' },
+    crypto.randomUUID(),
+    published.revisionId,
+  );
+  expect(pending.status).toBe(200);
   expect(await publicOpening(catalogueId)).toBe(true);
   const reader = await system.access.authenticate(author.bearer, { pool, deadline: deadline() });
   expect(await publicOpening(catalogueId, reader)).toBe(true);

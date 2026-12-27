@@ -161,6 +161,7 @@ export async function purgeExpiredCollectionPage(
     runCommand<CollectionCleanupPage>(
       pool,
       {
+        maintenance: true,
         partition: partitionOf(key.route),
         deadline,
         clock,
@@ -279,7 +280,7 @@ export async function reinspectFrozenCollection(
 ) {
   const partition = partitionOf(requireRoute(input.accountId));
   return (
-    await runCommand(pool, { partition, deadline }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => {
       const page = await purgeTerminalCollectionPage(tx, input);
       if (!page.removed) return noEffect(page);
       return {

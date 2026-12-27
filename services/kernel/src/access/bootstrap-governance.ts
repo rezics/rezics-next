@@ -34,19 +34,13 @@ export type BootstrapGovernanceResult = {
 };
 
 /** Local fixture grants are recorded by native commands after governance is established. */
-async function bootstrapLocalDeveloperGrant<const Actions extends readonly string[]>(
-  pool: Pool,
-  accountId: string,
-  kind: 'access.local-showcase.board-create' | 'access.local-catalogue.reviewed-person-merge',
-  actions: Actions,
-): Promise<Readonly<{ resource: typeof PLATFORM_RESOURCE; subjectId: string; actions: Actions }>> {
+export async function bootstrapLocalReviewedPersonMerge(pool: Pool, accountId: string) {
   if (routeOf(accountId) === null) throw new BootstrapGovernanceUnavailableError();
   const deadline = deadlineFor(BOOTSTRAP_GOVERNANCE_DEADLINE_MS);
   const value = {
     resource: PLATFORM_RESOURCE,
-    subjectId: accountId,
-    subjectRole: '' as const,
-    actions,
+    subject: { kind: 'account' as const, id: accountId },
+    actions: ['subject:merge', 'gate:subject_identity'] as const,
   };
   const authorization: CommandAuthorization = {
     action: 'access:grant',
@@ -66,12 +60,13 @@ async function bootstrapLocalDeveloperGrant<const Actions extends readonly strin
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: 0,
       deadline,
       authorization,
       receipt: {
-        actorAccountId: accountId,
-        kind,
+        kind: 'access.local-catalogue.reviewed-person-merge',
         key: accountId,
         digest,
       },
@@ -97,14 +92,7 @@ async function bootstrapLocalDeveloperGrant<const Actions extends readonly strin
       };
     },
   );
-  return { resource: value.resource, subjectId: value.subjectId, actions: value.actions };
-}
-
-export function bootstrapLocalReviewedPersonMerge(pool: Pool, accountId: string) {
-  return bootstrapLocalDeveloperGrant(pool, accountId, 'access.local-catalogue.reviewed-person-merge', [
-    'subject:merge',
-    'gate:subject_identity',
-  ]);
+  return value;
 }
 
 // Private control flow ends the native read transaction without a receipt,
@@ -154,22 +142,26 @@ export async function bootstrapGovernance(pool: Pool, accountId: string): Promis
   let replayed = false;
   for (let conflict = 0; conflict < 3; conflict++) {
     try {
-      await runCommand(pool, { partition: 0, deadline, authorization }, async (tx, { transactionId }) => {
-        const installed = await install.run(tx, {
-          route: PLATFORM_RESOURCE.route,
-          resource_id: PLATFORM_RESOURCE.id,
-          account_id: accountId,
-          role: PLATFORM_GOVERNANCE_ROLE,
-          transaction_id: transactionId,
-        });
-        if (!installed) throw new BootstrapGovernanceUnavailableError();
-        return {
-          value,
-          events: [
-            { type: 'com.rezics.access.governance.bootstrapped.v1', subject: PLATFORM_RESOURCE.id, data: value },
-          ],
-        };
-      });
+      await runCommand(
+        pool,
+        { maintenance: true, partition: 0, deadline, authorization },
+        async (tx, { transactionId }) => {
+          const installed = await install.run(tx, {
+            route: PLATFORM_RESOURCE.route,
+            resource_id: PLATFORM_RESOURCE.id,
+            account_id: accountId,
+            role: PLATFORM_GOVERNANCE_ROLE,
+            transaction_id: transactionId,
+          });
+          if (!installed) throw new BootstrapGovernanceUnavailableError();
+          return {
+            value,
+            events: [
+              { type: 'com.rezics.access.governance.bootstrapped.v1', subject: PLATFORM_RESOURCE.id, data: value },
+            ],
+          };
+        },
+      );
       break;
     } catch (error) {
       if (error instanceof AlreadyBootstrapped) {

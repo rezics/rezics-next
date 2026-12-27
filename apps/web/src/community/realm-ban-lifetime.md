@@ -11,7 +11,8 @@ On the bans page, Ban account and Inspect current ban precede the successfully l
 disclosure is local. The former accepts an exact handle or local profile URL. Enter in that field can
 request lookup only. Review the returned name, current handle and any alias change before selecting.
 Selection focuses the reason field. Confirmation exposes the exact account key beside the reviewed identity.
-Inspection uses an exact account ID. A command refusal that retires access removes the private controls and
+Inspection accepts the same handle or profile link as well as an exact account ID.
+Retry the resolved account address so a changed alias cannot silently change the subject. A command refusal that retires access removes the private controls and
 receipts and announces the denial once.
 
 The browser Panel requires both `useSession` and its actual QueryClient session cache to describe the same
@@ -97,6 +98,8 @@ admitted visit's addresses and independent receipts. Stay preserves the page and
 Leave still retires the entire visit. Sending/uncertain commands exclude all browse controls. Read generation
 retires selected inspection, confirmation and old callbacks even for equal successful replacements. Keyboard
 Previous/Next/Refresh/Restart/Retry use the existing read-focus intent; pointer or moved focus never steals focus.
+When the list read is forbidden, signed out or closed, the explanation receives that handoff.
+These states offer no pagination recovery. The enclosing member visit keeps its own Back to roster action.
 Revocation and source/Realm/session/locale/management retirement clear private navigation with the visit.
 
 ## Cost and verification boundary
@@ -122,7 +125,7 @@ cannot lift a replacement restriction.
 The installed `KernelClient.realms({ realmId }).bans.get` admits the composed response and original
 `selectedAccountId` query through the shared client owner's normal integration. Web derives its response,
 query, identities, episode advice and selection types from that installed route. The native owner remains
-[Current ban review page](../../../../services/kernel/src/community/README.md#current-ban-review-page) and
+[Current ban review page](../../../../services/kernel/src/community/docs/bans.md#current-ban-review-page) and
 [the mounted schemas](../../../../services/kernel/src/community/ban-review-page-schemas.ts).
 Web does not import the native schema or modify generated delivery.
 
@@ -160,10 +163,15 @@ account offers one explicit current check when the exact reader is available. It
 account ID and the current page frontier without moving the list. The receipt keeps its own identity
 evidence even if another observation discloses a name.
 
+An unban may repeat the label and handle shown at confirmation for that exact Realm, account and episode.
+This visit retains them separately from the request, as plain text alongside the key. Retry uses the same
+evidence. A concealed, missing or mismatched review leaves only the key. A subsequent list or exact observation
+that conceals or changes the identity removes the label and handle permanently from that receipt. A missing
+row alone says nothing about identity disclosure.
+
 Rows and receipts use shared short identifiers with disclosure and exact copy. Compare the supplied
 account and moderator IDs across the window and receipts so that collisions show the full key.
-A confirmation always shows the full target key. An uncertain unban can repeat a disclosed name from
-the list only for the same account and episode.
+A confirmation always shows the full target key.
 
 Each retained receipt keeps its original immutable command and idempotency key and a copied native result.
 Starting another command, an uncertain retry, exact absence or a replacement current episode does not erase

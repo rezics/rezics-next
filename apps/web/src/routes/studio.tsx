@@ -18,9 +18,14 @@ import { pageHeadContext } from '../shell/head-context';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 
 const StudioVisit = lazy(() => import('./-studio-visit'));
+const StudioHandoffVisit = lazy(() => import('./-studio-handoff'));
 
 const searchSchema = v.pipe(
   v.strictObject({
+    title: v.optional(hostedId),
+    titleEditor: v.optional(hostedId),
+    order: v.optional(hostedId),
+    orderEditor: v.optional(hostedId),
     catalogueId: v.optional(hostedId),
     postId: v.optional(hostedId),
     section: v.optional(v.picklist(['drafts', 'history', 'create'])),
@@ -28,7 +33,7 @@ const searchSchema = v.pipe(
     chapter: v.optional(v.union([v.picklist(['new', 'drafts']), hostedId])),
     outlineRevision: v.optional(hostedId),
     append: v.optional(v.literal('1')),
-    points: v.optional(v.literal('1')),
+    points: v.optional(v.picklist(['1', 'publish'])),
     prepare: v.optional(v.literal('1')),
     import: v.optional(v.literal('1')),
     stageId: v.optional(hostedId),
@@ -45,6 +50,13 @@ const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
+  // A handoff link must never enter the full Book loader or carry an owner observation.
+  v.check(
+    ({ title, titleEditor, order, orderEditor, ...other }) => {
+      const targets = [title, titleEditor, order, orderEditor].filter(Boolean);
+      return !targets.length || (targets.length === 1 && Object.values(other).every((value) => value === undefined));
+    },
+  ),
   v.check(
     ({ catalogueId, ownerAccount, ownerEpoch, eraseDocument, eraseRevision, ...other }) =>
       (eraseDocument === undefined && eraseRevision === undefined) ||
@@ -68,6 +80,7 @@ const searchSchema = v.pipe(
     if (!catalogueId || !ownerAccount || append || points || prepare || importing || draftCursor) return false;
     return chapter === 'new' || chapter === 'drafts' ? !outlineRevision : Boolean(outlineRevision);
   }),
+  v.check((value) => value.points !== 'publish' || Boolean(value.ownerAccount && !value.append && !value.draftCursor)),
   v.check((value) => !value.prepare || !(value.append || value.points || value.import)),
   v.check((value) => !value.import || !(value.append || value.points)),
   v.check((value) => !value.stageId || value.prepare === '1'),
@@ -87,6 +100,8 @@ export const Route = createFileRoute('/studio')({
   staleTime: 0,
   validateSearch: (search: unknown) => v.parse(searchSchema, search),
   loaderDeps: ({ search }) => ({
+    // The author can repin a translation inline before entering private preparation.
+    prepare: search.prepare,
     chapter: search.chapter,
     outlineRevision: search.outlineRevision,
     catalogueId: search.catalogueId ?? null,
@@ -242,6 +257,28 @@ function StudioRoute() {
   const book = Route.useLoaderData();
   const session = useSession();
   const locale = getLocale();
+
+  const handoffBook = search.titleEditor ?? search.title ?? search.orderEditor ?? search.order;
+  if (handoffBook) {
+    const scope = search.orderEditor || search.order ? 'order' : 'title';
+    const manage = Boolean(search.titleEditor || search.orderEditor);
+    if (session.state === 'unknown') return <StudioPreparing />;
+    if (session.state !== 'signed-in' || !session.subject || !session.csrfToken)
+      return <StudioMessage message={m.studio_authorization_changed({}, { locale })} />;
+    return (
+      <Suspense fallback={<StudioPreparing />}>
+        <StudioHandoffVisit
+          key={JSON.stringify([handoffBook, scope, manage, locale])}
+          catalogueId={handoffBook}
+          scope={scope}
+          manage={manage}
+          accountId={session.subject}
+          csrfToken={session.csrfToken}
+          locale={locale}
+        />
+      </Suspense>
+    );
+  }
 
   if (search.catalogueId) {
     const ended =

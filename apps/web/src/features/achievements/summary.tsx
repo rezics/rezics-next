@@ -4,14 +4,20 @@ import { m } from '../../paraglide/messages.js';
 import { AchievementDate } from './achievement-date';
 import type { AchievementBadge, AchievementUnlockNotice } from './contracts';
 
-function AchievementSummary({ children }: { children: ReactNode }) {
+function AchievementSummary({ children, description }: { children: ReactNode; description?: string }) {
   const headingId = useId();
+  const descriptionId = description ? `${headingId}-description` : undefined;
   return (
-    <section aria-labelledby={headingId}>
+    <section aria-labelledby={headingId} aria-describedby={descriptionId}>
       <h2 className="flex items-center gap-2 text-lg font-semibold" id={headingId}>
         <Award aria-hidden="true" className="size-5 shrink-0 text-primary" />
         {m.rwearned_title()}
       </h2>
+      {description && (
+        <p id={descriptionId} className="mt-1 text-sm text-balance wrap-anywhere text-muted-foreground">
+          {description}
+        </p>
+      )}
       <ul className="mt-3 divide-y divide-border border-y border-border">{children}</ul>
     </section>
   );
@@ -43,7 +49,7 @@ export function AchievementUnlockNotices({
 }) {
   if (!notices.length) return null;
   return (
-    <AchievementSummary>
+    <AchievementSummary description={m.rwearned_inbox_scope()}>
       {notices.map((notice) => (
         <li
           key={notice.id}

@@ -8,7 +8,7 @@ import type { SaveTransport } from '../../../settings/adapters/game-saves';
 import { createSettingsShellPort, SettingsShellProvider } from '../../../settings/adapters/shell';
 import { GameSaveSettings } from '../../../settings/game-save-settings';
 import { SettingsSessionOwner } from '../../../settings/settings-session-owner';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Account/Security/Browser Game Saves',
@@ -65,7 +65,7 @@ function Example({ readOnly = false }: { readOnly?: boolean }) {
 async function inspect(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   await userEvent.click(view.getByText(m.settings_game_save_heading()));
-  await selectSharedOption(await view.findByRole('combobox'), /The Lake/);
+  await chooseSelectOptionByName(await view.findByRole('combobox'), /The Lake/);
   await expect(await view.findByText('camp')).toBeVisible();
   await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_game_save_retired());
   return view;

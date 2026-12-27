@@ -11,7 +11,7 @@ import {
   ImageIcon,
   ArrowUpRightIcon,
 } from 'lucide-react';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -111,9 +111,8 @@ type RemovalEpisode = {
 type Selection = { id: string; identity: string; viewKey: string };
 type Feedback = {
   kind: 'acknowledged' | 'uncertain' | 'denied' | 'concealed' | 'stale' | 'signed-out';
-  id: string;
-  purpose: OwnMediaInventoryEntry['purpose'];
-  short: string;
+  file: string;
+  short: string | null;
 };
 const emptyRows = new Map<string, OwnMediaInventoryEntry>();
 
@@ -198,6 +197,14 @@ function variantLabel(variant: string, locale: string) {
   return (encoding === 'webp' ? 'WebP' : 'AVIF') + ' · ' + new Intl.NumberFormat(locale).format(Number(width)) + ' px';
 }
 
+function previewHref(destinations: ReturnType<typeof advisedMediaDestinations>) {
+  // Only derivatives are inline images. The original is a separate attachment.
+  const width = (variant: string) => Number(variant.split('-')[1]);
+  return destinations
+    .filter(({ variant }) => variant !== 'original')
+    .sort((a, b) => width(a.variant) - width(b.variant))[0]?.href;
+}
+
 function stateText(state: OwnMediaInventoryEntry['state']): string {
   switch (state) {
     case 'reserved':
@@ -238,6 +245,16 @@ function sizeText(value: number | null, locale: string): string | null {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(amount)} ${unit}`;
 }
 
+function fileDescription(entry: OwnMediaInventoryEntry, locale: string, brief = false) {
+  return [
+    purposeText(entry.purpose),
+    dateText(entry.createdAt, locale, brief),
+    sizeText(entry.actualByteCount ?? entry.declaredByteCount, locale),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function containerText(kind: NonNullable<OwnMediaInventoryEntry['container']>['kind']): string {
   switch (kind) {
     case 'thread':
@@ -249,6 +266,147 @@ function containerText(kind: NonNullable<OwnMediaInventoryEntry['container']>['k
     case 'account':
       return m.own_media_container_account();
   }
+}
+
+function KnowledgeUploadGuidance({ canRetry }: { canRetry: boolean }) {
+  return (
+    <dl className="grid gap-3 @min-[42rem]/media:grid-cols-2 @min-[42rem]/media:gap-6">
+      {canRetry && (
+        <div>
+          <dt className="font-medium">{m.own_media_knowledge_editor_open()}</dt>
+          <dd>
+            {m.own_media_knowledge_processing({
+              retry: m.editor_retry_upload(),
+              dismiss: m.editor_dismiss_upload(),
+            })}
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt className="font-medium">{m.own_media_knowledge_editor_closed()}</dt>
+        <dd>{m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() })}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function RemovalConfirmation({
+  entry,
+  locale,
+  short,
+  preview,
+  isCurrent,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  entry: OwnMediaInventoryEntry;
+  locale: string;
+  short: string | null;
+  preview: string | undefined;
+  isCurrent: () => boolean;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const [state, setState] = useState<'closed' | 'loading' | 'ready' | 'failed'>('closed');
+  const requested = state !== 'closed';
+  const open = requested && state !== 'failed';
+  const description = fileDescription(entry, locale);
+  const target = useId();
+  const review = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    cancel.current?.focus();
+  }, []);
+  useLayoutEffect(() => {
+    // Keep the file and both decisions above the phone navigation when the image opens.
+    review.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [requested]);
+
+  return (
+    <div
+      ref={review}
+      className="grid min-w-0 scroll-mt-20 scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)] justify-items-start gap-2"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <div id={target}>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <strong>{m.own_media_confirm_target()}</strong>
+          {short && <bdi className="font-mono text-xs">{short}</bdi>}
+        </div>
+        <p>{description}</p>
+        {entry.purpose === 'knowledge-image' && <p className="mt-2 max-w-prose">{m.own_media_knowledge_remove()}</p>}
+      </div>
+      {preview ? (
+        <Button
+          variant="outline"
+          className="ui-control"
+          aria-expanded={open}
+          aria-controls={open ? target + '-preview' : undefined}
+          aria-describedby={target}
+          onClick={() => {
+            if (isCurrent()) setState(open ? 'closed' : 'loading');
+          }}
+        >
+          <ImageIcon aria-hidden="true" />
+          {open ? m.own_media_preview_hide() : m.own_media_preview_image()}
+        </Button>
+      ) : null}
+      {preview && open ? (
+        <div
+          id={target + '-preview'}
+          className="grid h-[min(12rem,30svh)] w-full max-w-80 grid-cols-1 grid-rows-1 items-center"
+        >
+          {state === 'loading' ? <span role="status">{m.own_media_preview_loading()}</span> : null}
+          <img
+            className="max-h-full max-w-full rounded-lg object-contain"
+            src={preview}
+            alt={short ? description + ' · ' + short : description}
+            hidden={state !== 'ready'}
+            onLoad={() => setState(isCurrent() ? 'ready' : 'closed')}
+            onError={() => setState('failed')}
+          />
+        </div>
+      ) : state === 'failed' || (!preview && entry.state === 'available') ? (
+        // Keep Confirm out of the spot just tapped to check the image, even on a quick failure.
+        <p
+          role="status"
+          className={
+            preview ? 'grid min-h-[min(12rem,30svh)] w-full max-w-80 items-center rounded-lg bg-muted p-3' : undefined
+          }
+        >
+          {m.own_media_preview_unavailable()}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          className="ui-control"
+          ref={cancel}
+          variant="outline"
+          aria-describedby={target}
+          onClick={onCancel}
+          disabled={busy}
+        >
+          {m.own_media_cancel()}
+        </Button>
+        <Button
+          className="ui-control"
+          variant="destructive"
+          aria-describedby={target}
+          onClick={onConfirm}
+          disabled={!isCurrent() || busy}
+        >
+          {busy ? m.own_media_removing() : m.own_media_confirm_remove()}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function OwnMediaInventoryWorkspace({
@@ -287,7 +445,6 @@ export function OwnMediaInventoryWorkspace({
   const outcome = useRef<HTMLDivElement>(null);
   const focusOutcome = useRef(false);
   const retryFocus = useRef(false);
-  const cancelRemoval = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const restoreRemove = useRef(false);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -309,6 +466,12 @@ export function OwnMediaInventoryWorkspace({
   }
   const rows = indexed?.entries ?? emptyRows;
   const ids = [...rows.keys()];
+  // Several uploads can have the same purpose, day and displayed size. Keep those rows distinct.
+  const ambiguous = identityPeers(
+    [...rows.values()],
+    (entry) => entry.id,
+    (entry) => [fileDescription(entry, locale, true)],
+  );
   const selectedEntry = selection ? (rows.get(selection.id) ?? null) : null;
   const selectedCurrent = Boolean(
     selection &&
@@ -320,8 +483,10 @@ export function OwnMediaInventoryWorkspace({
   );
   const activeEntry = selectedCurrent ? selectedEntry : null;
   useLayoutEffect(() => {
-    if (confirmingId) cancelRemoval.current?.focus();
-    else if (restoreRemove.current) removeButton.current?.focus();
+    if (restoreRemove.current) {
+      removeButton.current?.focus();
+      removeButton.current?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
+    }
     restoreRemove.current = false;
   }, [confirmingId]);
 
@@ -419,7 +584,11 @@ export function OwnMediaInventoryWorkspace({
     }
     if (episodeRef.current !== original || original.retired || !original.current() || !isCurrent()) return;
     setBusy(false);
-    setFeedback({ kind: result, id: next.mediaId, purpose: row.purpose, short: shortenIdentifier(row.id, ids) });
+    setFeedback({
+      kind: result,
+      file: result === 'acknowledged' ? fileDescription(row, locale) : (purposeText(row.purpose) ?? ''),
+      short: result !== 'acknowledged' || ambiguous.has(row.id) ? shortenIdentifier(row.id, ids) : null,
+    });
     if (result !== 'uncertain') {
       episodeRef.current = null;
       setEpisode(null);
@@ -501,7 +670,7 @@ export function OwnMediaInventoryWorkspace({
               </h2>
               {episodeAuthority && episodeRow ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  {purposeText(episodeRow.purpose)}
+                  {fileDescription(episodeRow, locale)}
                   <ResourceIdentifier value={episodeRow.id} peers={ids} locale={locale} />
                 </div>
               ) : null}
@@ -533,7 +702,10 @@ export function OwnMediaInventoryWorkspace({
             </>
           ) : feedback && subject && state === 'ready' ? (
             <p>
-              <strong>{purposeText(feedback.purpose)}</strong> <bdi className="font-mono">{feedback.short}</bdi>
+              <strong>{feedback.file}</strong>{' '}
+              {feedback.short && (
+                <bdi className="inline-block font-mono text-xs text-muted-foreground">{feedback.short}</bdi>
+              )}
               {' · '}
               {feedback.kind === 'acknowledged' ? m.own_media_removed() : m.own_media_removal_refused()}
             </p>
@@ -588,16 +760,19 @@ export function OwnMediaInventoryWorkspace({
                 const declaredSize = sizeText(entry.declaredByteCount, locale);
                 const actualSize = sizeText(entry.actualByteCount, locale);
                 const destinations = advisedMediaDestinations(entry);
+                const preview = confirmingId === entry.id ? previewHref(destinations) : undefined;
                 const Icon = fileIcon(entry.purpose);
-                const short = shortenIdentifier(entry.id, ids);
+                const short = ambiguous.has(entry.id) ? shortenIdentifier(entry.id, ids) : null;
                 const unavailable = entry.collectionPending || entry.takenDown;
+                const processingKnowledge =
+                  entry.purpose === 'knowledge-image' && entry.state === 'uploaded' && !unavailable;
                 const linked = !unavailable && entry.container;
                 const usage = linked ? containerText(linked.kind) : null;
                 const linkProps = {
                   className:
                     'inline-flex min-h-10 items-center gap-1 max-w-full text-sm font-medium text-destination hover:text-foreground aria-disabled:opacity-50',
                   preload: false as const,
-                  'aria-label': usage + ' · ' + short,
+                  'aria-label': usage + ' · ' + (short ?? fileDescription(entry, locale)),
                   'aria-disabled': !!episode,
                   onClick: (event: MouseEvent<HTMLAnchorElement>) => {
                     if (!subject || episodeRef.current || !isCurrent()) {
@@ -611,7 +786,7 @@ export function OwnMediaInventoryWorkspace({
                   },
                 };
                 return (
-                  <li key={entry.id} className="min-w-0 py-1">
+                  <li key={entry.id} className="min-w-0 scroll-my-20 py-1">
                     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 @min-[42rem]/media:grid-cols-[1fr_7.5rem] @min-[42rem]/media:gap-x-4">
                       <h2 className={linked ? 'min-w-0' : 'col-span-full min-w-0 @min-[42rem]/media:col-auto'}>
                         <Button
@@ -632,7 +807,9 @@ export function OwnMediaInventoryWorkspace({
                           <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 @min-[42rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
                             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 @min-[42rem]/media:grid">
                               <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
-                              <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
+                              {short && (
+                                <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
+                              )}
                             </span>
                             <span className="flex items-center gap-1.5 text-sm">
                               <span aria-hidden="true" className={stateDot(entry.state)} />
@@ -687,7 +864,7 @@ export function OwnMediaInventoryWorkspace({
                           {created ? <span>{m.own_media_created({ date: created })}</span> : null}
                           {claimed ? <span>{m.own_media_claimed({ date: claimed })}</span> : null}
                         </div>
-                        {!linked ? (
+                        {!linked && !processingKnowledge ? (
                           <p className="text-muted-foreground">
                             {unavailable ? m.own_media_container_unavailable() : m.own_media_container_withheld()}
                           </p>
@@ -720,7 +897,9 @@ export function OwnMediaInventoryWorkspace({
                         {entry.state === 'reserved' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_reserved_note()}</p>
                         ) : null}
-                        {entry.state === 'uploaded' ? (
+                        {processingKnowledge ? (
+                          <KnowledgeUploadGuidance canRetry={entry.actions.resume?.mode === 'processing'} />
+                        ) : entry.state === 'uploaded' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_processing_note()}</p>
                         ) : null}
                         {entry.state === 'available' && !linked ? (
@@ -732,7 +911,7 @@ export function OwnMediaInventoryWorkspace({
                         {entry.state === 'erased' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_erased_note()}</p>
                         ) : null}
-                        {entry.actions.resume ? (
+                        {entry.actions.resume && !processingKnowledge ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_resume_note()}</p>
                         ) : null}
                         {entry.actions.retry ? (
@@ -745,40 +924,20 @@ export function OwnMediaInventoryWorkspace({
                         entry.state !== 'erased' &&
                         !entry.collectionPending ? (
                           confirmingId === entry.id ? (
-                            <div
-                              className="flex flex-wrap items-center gap-2"
-                              onKeyDown={(event) => {
-                                if (event.key !== 'Escape') return;
-                                event.preventDefault();
-                                event.stopPropagation();
+                            <RemovalConfirmation
+                              key={preview}
+                              entry={entry}
+                              locale={locale}
+                              short={short}
+                              preview={preview}
+                              isCurrent={() => !episode && isCurrent()}
+                              busy={busy}
+                              onCancel={() => {
                                 restoreRemove.current = true;
                                 setConfirmingId(null);
                               }}
-                            >
-                              <strong className="w-full">
-                                {m.own_media_confirm_target({ name: purposeText(entry.purpose) ?? '', id: short })}
-                              </strong>
-                              <Button
-                                className="ui-control"
-                                variant="destructive"
-                                onClick={() => confirmErase(entry)}
-                                disabled={!isCurrent() || !!episode}
-                              >
-                                {busy ? m.own_media_removing() : m.own_media_confirm_remove()}
-                              </Button>
-                              <Button
-                                className="ui-control"
-                                ref={cancelRemoval}
-                                variant="outline"
-                                onClick={() => {
-                                  restoreRemove.current = true;
-                                  setConfirmingId(null);
-                                }}
-                                disabled={busy}
-                              >
-                                {m.own_media_cancel()}
-                              </Button>
-                            </div>
+                              onConfirm={() => confirmErase(entry)}
+                            />
                           ) : (
                             <Button
                               ref={removeButton}

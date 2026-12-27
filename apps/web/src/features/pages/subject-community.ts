@@ -18,12 +18,14 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/pla
 import { conversationActivity, threadActivity } from '../../threads/activity';
 import type { ReactionKind } from '../../threads/reaction-request';
 import { GLOBAL } from './subject-ratings';
+import { activeRealmQuestion } from '../../ratings/work-sources-config';
+import { readQuestionPoint, type HomeQuestion } from './home-feed-questions';
 import { pageContext, type SubjectPageData } from './page-model';
 import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
-import { discussionSpoilerPreview, documentExcerpt, publicPostText } from './document-excerpt';
+import { discussionOpening, documentExcerpt } from './document-excerpt';
 import {
   COMMUNITY_POSITION_LIMIT,
   COMMUNITY_PROJECTED_BYTES,
@@ -61,12 +63,15 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   reviewTarget?: NonNullable<NativeCommunityThread['reviewContext']>['target'];
   parentContext?: NativeCommunityThread['card']['parentContext'];
   summary: string;
-  spoilerPreview?: { postId: string; revisionId: string; text: string };
+  continuation?: { postId: string; revisionId: string };
+  spoilerPreview?: { postId: string; revisionId: string; text: string; truncated?: true };
   reviewBody?: DocumentSnapshot;
   reviewBodyTruncated?: true;
   licence: string;
   postRevisionId?: string;
   voteCitation?: CommunityVoteCitation | null;
+  /** Undefined without a criterion. Null keeps an unproven match from falling back to another score. */
+  matchedCitation?: CommunityVoteCitation | null;
   bookRating?: number;
   reactions?: CommunityReactionCounts;
   viewerReaction?: ReactionKind | null;
@@ -107,6 +112,8 @@ export type CommunityRegion = (
       reviewTotal?: ReviewTotal;
       reviewTags?: ReviewTheme[];
       selectedReviewTagName?: string;
+      /** Current metadata for this reader's edition window. Null means the selected question was not disclosed. */
+      editionQuestion?: HomeQuestion | null;
       entry?: CommunityEntry;
     }
 ) & { request?: CommunityRequest };
@@ -212,6 +219,22 @@ function communityCitation(value: unknown): value is CommunityVoteCitation {
     (value.revision as number) <= 2_147_483_647 &&
     Object.keys(value).every((key) => key === 'questionId' || key === 'units' || key === 'revision')
   );
+}
+
+function matchingCitation(questionId: string, primary: unknown, citations: unknown) {
+  if (citations === undefined) return communityCitation(primary) && primary.questionId === questionId ? primary : null;
+  if (!Array.isArray(citations) || citations.length > 5 || !citations.every(communityCitation)) return null;
+  const first = citations[0];
+  if (
+    primary !== undefined &&
+    (!communityCitation(primary) ||
+      first?.questionId !== primary.questionId ||
+      first.units !== primary.units ||
+      first.revision !== primary.revision)
+  )
+    return null;
+  const matches = citations.filter((citation) => citation.questionId === questionId);
+  return matches.length === 1 ? matches[0]! : null;
 }
 
 function historicalCardInput(thread: unknown): unknown {
@@ -395,7 +418,8 @@ function project(
   const card = projectCommunityCard(historicalCardInput(thread), {
     id: thread.id,
     postRevisionId: post.revisionId,
-    mediaIds: [...referencedMedia.keys()],
+    mediaIds,
+    images: referencedMedia,
     citation: citationPresent ? (post.voteCitation as CommunityVoteCitation | null) : undefined,
   });
   const nativeCard = projectNativeCommunityCard(thread.card, {
@@ -430,11 +454,9 @@ function project(
         .map(standardBookReviewRating)
         .find((rating) => rating !== undefined)
     : undefined;
-  const summary = review
-    ? reviewBodyAdmitted
-      ? documentExcerpt(post.body, 280).text
-      : ''
-    : publicPostText({ availability: post.availability, body: post.body }).replace(/\s+/g, ' ').trim().slice(0, 280);
+  const criterion = review && expected.reviewQuery?.ratingQuestionId;
+  const opening = !review && (!nativeCard || nativeCard.presentation) ? discussionOpening(post.body) : undefined;
+  const summary = reviewBodyAdmitted ? documentExcerpt(post.body, 280).text : (opening?.text ?? '');
   const projected: CommunityThread = {
     ...(reviewTarget ? { reviewTarget } : {}),
     ...(parentContext ? { parentContext } : {}),
@@ -449,9 +471,15 @@ function project(
       ? { publishedAt: thread.publishedAt }
       : {}),
     summary,
+    ...(opening &&
+      !opening.complete &&
+      nativeId(post.revisionId) && {
+        continuation: { postId: post.id, revisionId: post.revisionId },
+      }),
     licence: post.licence,
     ...(nativeId(post.revisionId) ? { postRevisionId: post.revisionId } : {}),
     ...(standardRating === undefined ? {} : { bookRating: standardRating }),
+    ...(criterion && { matchedCitation: matchingCitation(criterion, post.voteCitation, post.voteCitations) }),
     ...(citationPresent ? { voteCitation: post.voteCitation as CommunityVoteCitation | null } : {}),
     ...(reactionsPresent ? { reactions: reactions! } : {}),
     ...(admitViewer && viewerPresent ? { viewerReaction: thread.viewerReaction as ReactionKind | null } : {}),
@@ -461,7 +489,13 @@ function project(
   };
   if (!withinCommunityBytes(projected, COMMUNITY_PROJECTED_BYTES)) return null;
   if (!review && nativeCard?.presentation?.spoiler && nativeId(post.revisionId)) {
-    const spoilerPreview = { postId: post.id, revisionId: post.revisionId, text: discussionSpoilerPreview(post.body) };
+    const revealed = discussionOpening(post.body, true);
+    const spoilerPreview = {
+      postId: post.id,
+      revisionId: post.revisionId,
+      text: revealed.text,
+      ...(!revealed.complete && { truncated: true as const }),
+    };
     const withPreview = { ...projected, spoilerPreview };
     if (withinCommunityBytes(withPreview, COMMUNITY_PROJECTED_BYTES)) return withPreview;
   }
@@ -702,6 +736,7 @@ function literaryCommunityOverview(page: SubjectPageData): boolean {
 
 type ReviewVisit = {
   place: string;
+  editionId?: string;
   cursor: string | undefined;
   node: string | undefined;
   sort: CommunityRequest['sort'];
@@ -730,11 +765,25 @@ async function readPlacedReviews(
       fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
     });
     signal?.throwIfAborted();
-    return composedCommunityRegion(
+    const region = composedCommunityRegion(
       { status: result.status, body: result.error ? result.error.value : result.data },
       request,
       !!visit.authorization,
     );
+    const id = visit.reviewQuery?.ratingQuestionId;
+    if (region.state === 'ready' && id && visit.authorization && visit.editionId === request.id) {
+      // Only the admitted window can request its selected meaning. No question directory or vote read.
+      const result = await readQuestionPoint(client, id, visit.authorization, signal);
+      signal?.throwIfAborted();
+      const question = result.status === 'ready' ? result.question : undefined;
+      region.editionQuestion =
+        question &&
+        (activeRealmQuestion(question, visit.place, 'release') ||
+          (question.realmId === undefined && question.grain === 'work'))
+          ? question
+          : null;
+    }
+    return region;
   } catch (error) {
     signal?.throwIfAborted();
     return { state: isPlatformClosedError(error) ? 'closed' : 'unavailable', request } satisfies CommunityRegion;

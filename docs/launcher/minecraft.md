@@ -7,8 +7,8 @@ select a destination by instance and loader. Two installations on the same versi
 
 Use the selected instance's [Mods](minecraft-mods.md), [Resources & shaders](minecraft-content.md) and
 [Mod resources](minecraft-models.md) for different kinds of content. The latter resolves the owning
-mod inside the selected installation before offering a file change. [Creation research](../research/launcher-minecraft-journey.md)
-and [account and content research](../research/launcher-minecraft-capabilities.md) cover PCL-CE, HMCL,
+mod inside the selected installation before offering a file change. [Creation research](../research/launcher/minecraft-creation.md)
+and [account and content research](../research/launcher/minecraft-installation.md) cover PCL-CE, HMCL,
 Prism, Modrinth App and XMCL.
 
 The Windows x64 maturity target is the complete common Java player journey. A player chooses and retains an
@@ -77,7 +77,7 @@ On Linux and Windows, duplication, version copies, pack imports and archive move
 instance directory. A directory created during staging stays in place, even when empty. Launcher clears
 its unpublished copy or import so the operation can be retried. Linux reuses the same exclusive directory
 operation as world import.
-[Minecraft instance commands](../../apps/launcher/README.md#minecraft-instance-management-without-a-window)
+[Minecraft instance commands](../../apps/launcher/minecraft.md#manage-instances)
 
 Open **Version** on the instance to change the release or loader. Mod compatibility links and interrupted upgrades open this page even when a custom view replaces it.
 After a failed, cancelled or interrupted version change, **Overview → View version change** shows
@@ -122,7 +122,7 @@ The Host CLI uses the same checks and preparation process. It previews the exact
 selections, selected worlds, Java policy and any blocker or version warning. Starting a reviewed change
 rechecks those choices and admits the attempt against the reviewed source selection. The existing preparation
 events keep the desktop current when an agent makes a change.
-[Minecraft version change commands](../../apps/launcher/README.md#minecraft-version-changes-without-a-window)
+[Minecraft version change commands](../../apps/launcher/minecraft.md#change-the-minecraft-version)
 
 Players can save several Microsoft Minecraft profiles when the host has protected storage. They choose a
 default profile and can select a different saved profile for an instance. The host keeps tokens encrypted,
@@ -136,7 +136,7 @@ before the profile is saved. Cancelling stops the authorization and leaves saved
 The Minecraft plugin exposes the same release selection, Java policy, account authorization, install, repair
 and progress through the profile's host CLI. Preparation cancellation uses the selected attempt ID. The account
 holder completes sign-in through Microsoft's verification page. A terminal-owned host retains authorized
-profiles in memory until it closes. [Minecraft commands](../../apps/launcher/README.md#minecraft-without-a-window)
+profiles in memory until it closes. [Minecraft commands](../../apps/launcher/minecraft.md)
 
 The game picker labels the latest stable release from Mojang's catalogue. Selecting it pins its exact version
 to the instance. Forge uses the exact Minecraft release group from its official catalogue starting with the
@@ -161,7 +161,7 @@ Qualify the current stable Vanilla lane, Fabric on 1.21.1, Forge on 1.20.1, and 
 releases. Record Windows packaged results for initial installation, authorized sign-in, world entry, failure
 recovery and second launch in each lane. Java requirements come from the game metadata and the supported
 loader combination.
-See the [maturity comparison](../research/minecraft-launcher-maturity-codex.md) for source and acceptance detail.
+See the [maturity comparison](../research/launcher/minecraft-repair.md) for source and acceptance detail.
 
 A [Modrinth archive](https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack) preview
 shows the game's exact version, loader and the client files that will be installed.
@@ -171,7 +171,7 @@ used for a local archive before it changes game files.
 The Host CLI can perform the same local or online pack operations. Its preview revision binds the archive
 digest, destination, requested world IDs and Java choice. Install rechecks those choices and the bytes.
 Interrupting the CLI before publication cancels staging, including when the desktop owns the profile.
-[Minecraft pack commands](../../apps/launcher/README.md#minecraft-packs-without-a-window)
+[Minecraft pack commands](../../apps/launcher/minecraft.md#install-and-update-packs)
 Import creates a new instance. Applying a different pack release to an existing instance requires the same
 exact Minecraft and loader versions. A new instance uses managed Java by default. The pack preview also accepts
 a local Java executable through the desktop picker. Before publishing, Launcher checks its major version and
@@ -207,17 +207,33 @@ the user's local changes and saves outside the archive.
 
 ## Use BMCLAPI for Minecraft downloads
 
-Launcher uses the original download sources by default. To try [BMCLAPI](https://bmclapidoc.bangbang93.com/)
-first, set `REZICS_MINECRAFT_MIRROR=bmclapi` before starting the host that owns the profile. For example,
-with the desktop closed, start a [Host CLI](../../apps/launcher/README.md#minecraft-without-a-window)
-session from the repository root.
+Open an instance’s **Overview → Installation → Download source**. Choose **Official sources** (the default)
+or **BMCLAPI first**, then **Save source**. The same choice appears on **Version** when preparing a change.
+You can change it offline. The setting applies to every Minecraft instance in this Launcher profile, including
+new ones. An install, repair or version change keeps the source it had when queued. A retry uses the current
+setting. Changing the source starts no downloads and leaves verified files in place.
+
+During preparation and when you return, **Overview** shows the last install or repair for this instance.
+**Version** shows a version change on its source instance. Task Hub links back to the instance and panel.
+Check the result above the file count. If the repair finished **Ready**, a rejected mirror file alone
+does not require another repair. Expand the count for download details when available.
+The report separates files verified in the cache from files verified after transfer.
+It shows how many files came from each source, how often Launcher
+tried [BMCLAPI](https://bmclapidoc.bangbang93.com/), rejected mirror files that failed verification or
+retried the original source. A cache-only repair can finish without a mirror request. A cancelled or failed
+attempt can include verified files, and an interrupted attempt shows the last saved counts.
+
+The [Host CLI](../../apps/launcher/minecraft.md) reads and changes the same setting
+without a restart, including when the desktop owns the profile.
 
 ```sh
-REZICS_MINECRAFT_MIRROR=bmclapi bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data minecraft-download-source
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data set-minecraft-download-source bmclapi
+bun run --cwd apps/launcher host --data-dir /absolute/launcher-data set-minecraft-download-source official
 ```
 
-Restart the owning host with the variable unset or set to `official` to turn it off. A CLI connected to
-an already running desktop uses that desktop's choice. The setting applies to installs, repairs and version changes.
+Until a source is saved, the owning host can supply the initial choice with
+`REZICS_MINECRAFT_MIRROR=bmclapi` or `REZICS_MINECRAFT_MIRROR=official`. A saved choice takes precedence.
 
 Mojang and loader providers still supply the catalogues, profiles, asset index, Java manifest and checksums.
 For supported files with a published SHA-1, Launcher can request the client, logging files, assets, Java files,
@@ -237,10 +253,14 @@ failed preparation.
 
 ## Recover launch profiles offline
 
-If **Play** reports a missing or damaged game or loader profile, choose **Open installation**.
-**Overview** and **Version** check the profiles of the installed release even when the version
-catalogue is unavailable. The check reads local descriptors only. It does not run Java, sign in or
-verify other installation files.
+When you open a prepared instance, Launcher checks its game and loader profiles locally, even if
+the version catalogue is unavailable. **Overview** and **Version** share this result. The check
+does not run Java, sign in or verify other installation files.
+
+If a profile is missing or damaged, **Open Installation** replaces **Play**. It takes you to the
+recovery control without starting a repair. Cancelling a repair leaves this shortcut available
+if the profile is still missing. Once the profiles match, a previous launch failure alone does
+not prevent you from playing.
 
 If **Restore launch profiles** appears, check the release and loader shown and choose that action.
 Launcher restores the matching copies to the shared cache, then checks the profile chain again.
@@ -251,7 +271,8 @@ The previous failure remains in Logs until another launch.
 The host requires the recorded SHA-256 of each normalized descriptor and a valid inheritance chain.
 It checks all replacement sources before writing, binds the reviewed repair to the instance, selection,
 profile digests and affected files, and rechecks under the shared Minecraft resource lock. Each cache
-entry is written by atomic replacement. If interrupted, choose **Check again** to identify the remaining
-files. A changed or absent local source cannot supply a replacement. Use **Review full repair** on
-Version to reach **Verify and repair** once connected. An installation without recorded checksums also
-needs an online verification to record them.
+entry is written by atomic replacement. If interrupted, choose **Recheck local profiles** to identify
+the remaining files. A changed or absent local source cannot supply a replacement. On **Version**,
+choose **Open Installation for repair** to go to **Overview** without starting a download. Once
+connected, choose **Verify and repair** to check the installation and replace missing or damaged
+files. An installation without recorded checksums also needs an online verification to record them.

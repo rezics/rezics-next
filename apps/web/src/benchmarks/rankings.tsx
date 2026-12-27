@@ -1,16 +1,18 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   benchmarkPriceFrontier,
   cohortKey,
   type BenchmarkDetail,
   type BenchmarkRanking,
-} from '@rezics/document/benchmarks';
+} from '@rezics/document/benchmark-tasks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pageBand, pageBody, useRankingPages } from './ranking-pages';
 import { useId, useRef, useLayoutEffect } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
-import { conditions, Identity, originName, Summary } from './evidence';
+import { originName } from './evidence-controls';
+import { conditions, Identity, Summary } from './evidence';
 import { help, number, row, Select, Text } from './shared';
 
 export const defaults = { source: '', cost: '', time: '', efficient: false };
@@ -124,8 +126,8 @@ export function Rankings({
             <Select
               label={m.library_sort_by()}
               value={sort}
-              onChange={(e) => {
-                order(e.currentTarget.value as typeof sort);
+              onValueChange={(value) => {
+                order(value as typeof sort);
                 locate(anchor && selected.includes(anchor) ? anchor : selected[0]);
               }}
               options={{
@@ -139,7 +141,7 @@ export function Rankings({
             <Select
               label={m.candidate_source()}
               value={source}
-              onChange={(e) => apply({ source: e.currentTarget.value })}
+              onValueChange={(source) => apply({ source })}
               options={{
                 '': m.favorites_filter_all(),
                 platform: m.benchmark_platform(),
@@ -232,7 +234,12 @@ export function Rankings({
               }}
             >
               <strong className="underline">
-                {side} · #{index + 1} · {labels.get(item.releaseId) ?? item.releaseId}
+                {side} · #{index + 1} ·{' '}
+                {labels.get(item.releaseId) ??
+                  shortenIdentifier(
+                    item.releaseId,
+                    filtered.map((entry) => entry.releaseId),
+                  )}
               </strong>
               {' · '}
               <bdi>{item.provider}</bdi> · {originName(item.origin)} · {conditions(item)}

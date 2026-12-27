@@ -1,6 +1,6 @@
 /** Mechanical Source work leaf. Capability hubs and Source consumers import this entry. */
 import { discardConnection, withQueryAccounting } from '../database/pool.ts';
-import { AccessWorkAccounting, type AccessWork } from '../access/work.ts';
+import { AccessWorkAccounting, isAccessWorkDispatch, type AccessWork } from '../access/work.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient, QueryConfig, QueryResult } from 'pg';
@@ -755,8 +755,15 @@ export class CollectionSourceLedger {
       throw error;
     }
   }
-  async authorize<T>(operation: (access: AccessWorkAccounting) => Promise<T>): Promise<T> {
+  async authorize<T>(operation: (access: AccessWorkAccounting) => Promise<T>, command?: WorkDimensions): Promise<T> {
     const native = new NativeCollectionWork(this.allowance(), this.deadline);
+    // A request command reserves its executor controls (including rollback) and
+    // body before opening the transaction. Access still pays on this same ledger.
+    if (command) {
+      const held = native.reserve(command);
+      held.dispatch();
+      held.settle();
+    }
     // Access's keys account for permission lookups. Native Collection probes charge the candidate keys.
     const dimensions = (access: AccessWork): WorkDimensions => ({
       ...zero(),
@@ -781,6 +788,7 @@ export class CollectionSourceLedger {
         {
           connection: (dispatch) => dispatch(),
           async query(sql, _values, dispatch) {
+            if (command && !isAccessWorkDispatch()) return dispatch();
             // The owner already charges its keyed reads, parameters and results.
             const held = native.reserve({ ...zero(), statements: 1, bytes: Buffer.byteLength(sql) });
             held.dispatch();

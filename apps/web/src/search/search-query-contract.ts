@@ -3,7 +3,7 @@ import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import type { SearchLoaderDeps } from './search-params';
 import type { SearchResourceScope } from './advanced-scope';
 import type { ConditionMetadata, SearchProblem } from './condition-editor-model';
-import type { DiscoveryState, LegacySearchPage } from './discovery';
+import type { DiscoveryState, CatalogueSearchPage } from './discovery';
 import type { SearchRecoveryState } from './search-recovery';
 import type { ResourceLanguageRefinement } from './language-refinement';
 import type { RefinementApplicability, RefinementData } from './refinement/model';
@@ -25,9 +25,9 @@ export type SearchRequestParams = {
   filter?: string | undefined;
   resourceScope?: SearchResourceScope | undefined;
   ratingPopulation?: string | undefined;
-  representation?: 'subjects-v1';
   kindCursor?: string;
   panel?: 'editor' | 'preview';
+  standalone?: true;
   deferBookFacets?: true;
   bookFamilyRecovery?: true;
   reader?: string | undefined;
@@ -45,7 +45,7 @@ export type SearchPageData = {
   resourceLanguage?: ResourceLanguageRefinement;
   ranges?: Record<string, FilterRange>;
   condition?: FilterDocument | undefined;
-  result?: LegacySearchPage;
+  result?: CatalogueSearchPage;
   discovery?: DiscoveryState;
   refinementApplicability?: RefinementApplicability;
   type?: string | undefined;

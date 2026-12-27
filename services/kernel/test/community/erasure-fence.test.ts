@@ -91,7 +91,7 @@ async function ban(target: Person, ownerRealmId = realmId, actor = moderator()):
 
 async function closeFence(accountId: string): Promise<void> {
   const route = routeOf(accountId)!;
-  await runCommand(system.database.pool, { partition: partitionOf(route) }, async (tx) =>
+  await runCommand(system.database.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) =>
     noEffect(await closeErasureFence(tx, accountId)),
   );
 }

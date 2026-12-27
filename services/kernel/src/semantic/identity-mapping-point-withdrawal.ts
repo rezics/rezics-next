@@ -1,6 +1,6 @@
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import begin from './identity-mapping-point-withdraw-begin.sql';
 import complete from './identity-mapping-point-withdraw-complete.sql';

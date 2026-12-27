@@ -6,7 +6,8 @@ import { HeaderSearchView } from '../src/search/header-search/header-search';
 import { initialHeaderSearchState, reduceHeaderSearchState } from '../src/search/header-search/state';
 import { SearchTextMeaning } from '../src/search/search-text-meaning';
 import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../src/search/search-params';
-import { discoveryRequest } from '../src/search/search-request';
+import { refineSearch } from '../src/search/query-refinement';
+import { bookCatalogueSearchRequest, discoveryRequest } from '../src/search/search-request';
 import { scopedRefinementRequests } from '../src/search/refinement/scoped-refinement';
 
 test('the normal form sends the original words, while an explicit operator visit submits a tree to hits and facets', () => {
@@ -88,4 +89,39 @@ test('the expanded header submits operator syntax without an inline preference o
   expect(advanced).not.toContain('排除 (red)');
   expect(advanced).toContain('role="searchbox"');
   expect(advanced).not.toContain('role="listbox"');
+});
+
+test('ordinary titles in the operator-enabled header keep native spelling recovery', () => {
+  const q = 'The Atlas of Quiet Harbuors';
+  const visit = searchUrlIntake({ q, type: 'schema:Book', syntax: 'advanced' });
+  if (visit.kind !== 'ready') throw new Error('Missing Book title');
+  expect(bookCatalogueSearchRequest(visit.request, ['en'])?.text).toBe(q);
+  expect(discoveryRequest(visit.request, ['en']).text).toBe(q);
+});
+
+test('an exclusion is an explicit correction of the text alone, even for a Collection search', () => {
+  const q = '我想看点建筑，但不要二次元';
+  const visit = searchUrlIntake({
+    q,
+    filter: JSON.stringify({ collection: { id: '0193ca00-0000-7000-8000-000000000111' } }),
+    language: ['zh-Hans', 'en'],
+    'f.schema:genre': ['history', 'biography'],
+  });
+  if (visit.kind !== 'ready') throw new Error('Missing scoped visit');
+  const state = visit.request;
+  expect(refineSearch(state)).toEqual({ ...state, query: '建筑 -二次元', syntax: 'advanced' });
+  expect(discoveryRequest(state, ['en']).text).toBe(q);
+  expect(refineSearch({ ...state, query: 'Books about medieval cities without urban fantasy' })).toEqual({
+    ...state,
+    query: 'medieval cities -(urban fantasy)',
+    syntax: 'advanced',
+    type: 'schema:Book',
+  });
+  for (const query of [
+    '"books about medieval cities"',
+    'architecture -anime',
+    'architecture without anime except manga',
+  ]) {
+    expect(refineSearch({ ...state, query })).toBeUndefined();
+  }
 });

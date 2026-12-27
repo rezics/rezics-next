@@ -199,8 +199,12 @@ test('read failures are unavailable and the real closed page offers no mutation 
   expect(markup).not.toContain('/access/');
   expect(markup).not.toContain(m.exposure_grants_link());
   expect(markup).toContain('/platform/staff');
-  expect(markup).not.toContain('aria-label="Open collections"');
-  expect(markup).not.toContain('aria-label="Close collections"');
+  expect(markup).not.toContain(
+    'aria-label="' + m.exposure_action_group({ action: m.exposure_open(), group: m.library_nav_collections() }) + '"',
+  );
+  expect(markup).not.toContain(
+    'aria-label="' + m.exposure_action_group({ action: m.exposure_close(), group: m.library_nav_collections() }) + '"',
+  );
 });
 
 test('native management links to the ordinary fixed Global grant journey without inferring grant authority', async () => {
@@ -219,6 +223,8 @@ test('native management links to the ordinary fixed Global grant journey without
   expect(markup).toContain('Review tester grants');
   expect(markup).toContain(m.exposure_grants_help());
   expect(markup).not.toContain('exposure-management');
-  expect(markup).not.toContain('aria-label="Open collections"');
+  expect(markup).not.toContain(
+    'aria-label="' + m.exposure_action_group({ action: m.exposure_open(), group: m.library_nav_collections() }) + '"',
+  );
   expect(native.calls.every((call) => call.method === 'GET')).toBe(true);
 });

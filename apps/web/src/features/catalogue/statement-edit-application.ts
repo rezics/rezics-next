@@ -35,16 +35,17 @@ export type {
   StatementScalarRead,
 } from './statement-editor-contract';
 
+export const editorUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 /** A proposal carries a native statement object; an editor read address carries its selected statement id. */
 export function proposalInput(value: unknown): ProposalCommand | { invalid: true } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { invalid: true };
   const input = value as Record<string, unknown>;
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (
     typeof input.id !== 'string' ||
-    !uuid.test(input.id) ||
+    !editorUuid.test(input.id) ||
     typeof input.key !== 'string' ||
-    !uuid.test(input.key) ||
+    !editorUuid.test(input.key) ||
     Object.keys(input).some((key) => !['id', 'key', 'statement'].includes(key)) ||
     validateStatement(input.statement).length
   )
@@ -122,6 +123,33 @@ const terms = new Set(['schema:name', 'schema:description', 'schema:alternateNam
 export function editableScalar(definition: PropertyDefinition | undefined): definition is PropertyDefinition {
   return !!definition && !definition.relation && scalarTypes.has(definition.datatype);
 }
+
+export const bookCountProperties = ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'] as const;
+
+export function bookCountProperty(property: string): property is (typeof bookCountProperties)[number] {
+  return bookCountProperties.some((id) => id === property);
+}
+
+export function bookCountDefinition(property: string, definition: PropertyDefinition | undefined) {
+  return (
+    bookCountProperty(property) &&
+    definition?.datatype === 'quantity' &&
+    definition.minimum === 0 &&
+    !definition.multivalued &&
+    !definition.relation &&
+    !definition.disclosure &&
+    definition.units?.length === 1 &&
+    definition.units[0] === '1'
+  );
+}
+
+/** Use plain digits for released book and edition counts. Leave conflicting units visible for repair. */
+export function bookCountInput(part: SnakInput, definition: PropertyDefinition) {
+  if (!bookCountDefinition(part.property.id, definition)) return false;
+  const value = part.value.type === 'value' ? part.value.content : undefined;
+  return !value || typeof value !== 'object' || !('unit' in value) || value.unit === '1';
+}
+
 export function correctionProperty(
   release: Pick<Release, 'types' | 'properties'>,
   type: string,
@@ -200,11 +228,18 @@ export async function readStatementEditor(
   client: KernelClient,
   address: EditorAddress,
   authorization?: string,
+  session?: string,
 ): Promise<EditorRead> {
   try {
     // Independent public reads begin together; no privileged fallback or per-field requests.
     const [subject, active, actions] = await Promise.all([
-      client.subjects({ id: address.id }).get(),
+      client.subjects({ id: address.id }).get({
+        ...(authorization && (!address.property || address.property === 'schema:wordCount')
+          ? { query: { includeCountMaintenance: true } }
+          : {}),
+        ...(session ? { headers: { 'rezics-session-token': session } } : {}),
+        fetch: { cache: 'no-store', redirect: 'manual' },
+      }),
       client.definitions.active.get(),
       readCorrectionActions(client, authorization, address.id),
     ]);
@@ -229,7 +264,7 @@ export async function readStatementEditor(
   }
 }
 
-function violations(body: unknown): Violation[] | undefined {
+export function violations(body: unknown): Violation[] | undefined {
   if (!body || typeof body !== 'object' || !('errors' in body) || !Array.isArray(body.errors)) return;
   const codes = new Set(['required', 'unknown_field', 'invalid_type', 'invalid_format', 'out_of_range', 'unsupported']);
   return body.errors

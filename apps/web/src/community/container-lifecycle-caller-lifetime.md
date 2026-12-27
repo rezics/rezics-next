@@ -28,9 +28,10 @@ A validated removal acknowledgement immediately marks its exact submitted reason
 
 ## Restore from a removal receipt
 
-A manager can keep the removal receipt and private recovery link in view while deciding whether to
-restore. Show Restore directly only after the same visit's fresh read returns a removed Realm with
-restore advice. Waiting, unavailable and read-only results offer no restore command. Acknowledgement
+Group the name already visible to the manager, the confirmed target's full copyable ID and the private
+recovery link in the removal receipt. Ask the manager to keep these together privately. The name belongs
+only to the admitted management visit. Show Restore directly only after the same visit's fresh read
+returns a removed Realm with restore advice. Waiting, unavailable and read-only results offer no restore command. Acknowledgement
 alone never grants it. Cancel returns focus to Restore without another read or write. Confirm uses
 the freshly read head and lifecycle version with a new request key. Refusals and conflicts still
 require refresh and explicit review before a new request.
@@ -49,9 +50,12 @@ route accepts only the Realm kind and UUID. The URL carries no title, public add
 or draft. Your Realms is always the way back to the membership list. A fresh authorized read supplies
 the lifecycle state and permits showing the reference. A denied visit offers only a new check and return.
 
-Show Restore only with current advice for a removed Realm. The confirmation replaces that action.
+Show Restore only with current advice for a removed Realm. Put the full authorized Realm ID in the
+confirmation. Ask the reader to match it against the removal receipt and cancel if unsure. Explain the
+effect of restoration and the separate page access check. Focus Cancel first.
 Cancel returns focus to Restore. Recovery rejects removal advice. After a conflict, require a fresh
-read and deliberate review before a new request. An uncertain retry reuses the original command.
+read and deliberate review before a new request. For an unconfirmed restoration, offer a read-only
+refresh first. Even an active state cannot confirm the request. Explicit retry reuses the original command.
 
 Show a confirmed restoration immediately while checking the destination. A fresh same-target active read
 must match the restored head and successor lifecycle version. The destination reader verifies current

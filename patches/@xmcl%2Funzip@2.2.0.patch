@@ -1,0 +1,8 @@
+# The unpublished 2.2.1 source matches 2.2.0. Drop both XMCL overrides and this patch after the package is republished.
+--- a/package.json
++++ b/package.json
+@@ -4 +4,3 @@
+-  "main": "./index.ts",
++  "main": "./dist/index.js",
++  "module": "./dist/index.mjs",
++  "types": "./dist/index.d.ts",

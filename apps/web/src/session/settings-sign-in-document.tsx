@@ -1,3 +1,4 @@
+import { pairingPrefix, pairingStorageKey } from '../accounts/publishing/pairing';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { isLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -8,7 +9,15 @@ import { settingsReturnSections, websiteSignInHref } from './return-target';
 
 // The browser supplies the part of its own address that is absent from the document request.
 const resumeSignIn = `{
-  const section = ${JSON.stringify(settingsReturnSections)}.includes(location.hash) ? location.hash : '';
+  let section = ${JSON.stringify(settingsReturnSections)}.includes(location.hash) ? location.hash : '';
+  if (location.hash.startsWith(${JSON.stringify('#' + pairingPrefix)}) && location.hash.length <= 161) {
+    section = '#publishing';
+    try {
+      sessionStorage.setItem(${JSON.stringify(pairingStorageKey)}, JSON.stringify({
+        hash: location.hash.slice(1), expires: Date.now() + 900000
+      }));
+    } catch {}
+  }
   location.replace('/auth/sign-in?return_to=' + encodeURIComponent(location.pathname + location.search + section));
 }`;
 

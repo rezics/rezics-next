@@ -557,6 +557,9 @@ export async function readContentHistoryPage(
     revisionId: headRevisionId,
     state: selected.currentHead.availability === 'available' ? ('current' as const) : ('erased' as const),
     authorId: 'authorId' in selected.currentHead ? selected.currentHead.authorId : null,
+    ...('publishedByDelegate' in selected.currentHead && selected.currentHead.publishedByDelegate
+      ? { publishedByDelegate: true as const }
+      : {}),
     createdAt: 'createdAt' in selected.currentHead ? selected.currentHead.createdAt : null,
     revisedAt: 'revisedAt' in selected.currentHead ? selected.currentHead.revisedAt : null,
   };
@@ -617,6 +620,7 @@ export async function readContentHistoryPage(
       kind: initialThread.kind,
       title: initialThread.title,
       authorId: initialThread.authorId,
+      ...(initialThread.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
       boardId: initialThread.boardId,
       placeId: initialThread.placeId,
       subjectIds: [...initialThread.subjectIds],

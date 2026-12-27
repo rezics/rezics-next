@@ -342,7 +342,7 @@ test('verified paid disposition remains available without a benefit change', () 
   ).toBeNull();
 });
 
-test('the complete paid disposition preserves refund precedence and the admitted refresh fence', () => {
+test('a refund takes precedence over a dispute even when the observation clock regresses', () => {
   const state = paid();
   const activeDispute = { id: 'du_one', status: 'under_review', amountMinor: 1100 };
   const adverse = snapshot({
@@ -350,11 +350,10 @@ test('the complete paid disposition preserves refund precedence and the admitted
     refunds: [{ id: 're_one', status: 'pending', amountMinor: 1100 }],
     disputes: [activeDispute],
   });
-  expect(decideCheckoutWithPaidDisposition(state, adverse)).toEqual({
-    decision: { changed: false },
-    paidDisposition: null,
+  expect(decideCheckoutWithPaidDisposition(state, adverse)).toMatchObject({
+    decision: { changed: true, entitlement: { kind: 'revoke', reason: 'refund' } },
+    paidDisposition: 'refund',
   });
-  expect(decideCheckoutWithPaidDisposition(state, adverse, 'admitted-revision').paidDisposition).toBe('refund');
   expect(
     decideCheckoutWithPaidDisposition(state, { ...adverse, observedAt: time(2), refunds: [] }).paidDisposition,
   ).toBe('dispute');
@@ -417,19 +416,14 @@ test('won restores a dispute revocation; a full refund takes priority and update
   ).toBe('refund');
 });
 
-test('stale snapshots are ignored and applying the same snapshot twice is idempotent', () => {
-  const state = paid();
-  expect(decideCheckout(state, snapshot({ observedAt: time(0), transactions: [transaction('txn_old')] }))).toEqual({
-    changed: false,
-  });
-  expect(decideCheckout(state, snapshot())).toEqual({ changed: false });
-});
-
-test('new transactions alone change the decision, retain order and exclude recorded IDs', () => {
+test('new movements apply once in order even when the observation clock regresses', () => {
   const state = paid();
   state.transactionIds = ['txn_old'];
   state.retainedTransactions = [{ ...transaction('txn_old'), orderId: state.order.id }];
-  const current = snapshot({ transactions: [transaction('txn_two'), transaction('txn_old'), transaction('txn_one')] });
+  const current = snapshot({
+    observedAt: time(0),
+    transactions: [transaction('txn_two'), transaction('txn_old'), transaction('txn_one')],
+  });
   const decision = decideCheckout(state, current);
   expect(decision).toMatchObject({
     changed: true,

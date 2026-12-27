@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Check, Users } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { csrfHeaders } from '../../session/browser-state';
-import type { BrowserReader } from '../../session/observation';
+import type { BrowserReader } from '../../reader/lifetime/index';
 import { saveReadingEntry } from '../../shell/reading-history';
 import type { CommunityRegion, CommunityRequest, SubjectCommunity } from './subject-community';
 import { readFollowedReviews } from './followed-reviews-action';

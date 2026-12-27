@@ -1,8 +1,12 @@
-import { withBoundedReadOnlyTransaction } from '../../database/pool.ts';
+import { classifyUnavailability } from '../../access/unavailable.ts';
+import { BOOK_TOPIC_PROPERTIES, BOOK_TOPIC_SAMPLE_SIZE } from '../../semantic/book-topics.ts';
+import type { CopyWorkListPresentationResult } from '../../semantic/copy-work-reader-port.ts';
+import { hasQueryAccounting, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import { composedBookSummaries } from '../composed-book-reads.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { SearchFreshnessSchema } from '../search-context.ts';
 import { chooseLabel } from '../../semantic/language.ts';
+import { readListPresentationFacts } from '../../semantic/copy-work-application.ts';
 import { compileKinds } from '../query.ts';
 import {
   prepareSummaryDecisions,
@@ -188,12 +192,58 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
     });
   }
 
+  /** Optional topics can spend only the time left after credits and the reserve for Search's closing proof. */
+  async function readBookTopics(
+    ids: string[],
+    languages: readonly string[],
+    release: { digest: string; head: number },
+    authority: { access: Access; actor: Actor },
+    original: number,
+    available: () => boolean,
+  ) {
+    const deadline = Date.now() + 150;
+    if (
+      !ids.length ||
+      original - deadline < 600 ||
+      !available() ||
+      hasQueryAccounting(pool) ||
+      pool.waitingCount > 0 ||
+      pool.totalCount - pool.idleCount >= (pool.options.max ?? 10) - 1
+    )
+      return;
+    // Draw evenly from the admitted order. A rejected or unlabelled topic cannot trigger another seek.
+    const width = Math.min(BOOK_TOPIC_SAMPLE_SIZE, ids.length);
+    const sample = Array.from({ length: width }, (_, index) => ids[Math.floor((index * ids.length) / width)]!);
+    try {
+      const result = await readListPresentationFacts(
+        { pool, routeKey, ...authority, deadline, coLocatedHomes: true },
+        sample,
+        { languages, bookTopics: { digest: release.digest, head: release.head } },
+      );
+      if (Date.now() < deadline && available()) return result;
+    } catch (error) {
+      if (classifyUnavailability(error)) return;
+      if (
+        error instanceof ProblemError &&
+        ['semantic_not_ready', 'deadline_exceeded', 'overloaded'].includes(error.code)
+      )
+        return;
+      throw error;
+    }
+  }
+
   async function fill<T extends { subjects: { id: string; type: string; labels: Record<string, string> }[] }>(
     page: T,
     authorize: (resource: Resource) => Promise<AccessCheck>,
     languages: readonly string[] = [],
     active: Awaited<ReturnType<typeof activeRelease>> | undefined = undefined,
-    options: { deadline?: number; authority?: { access: Access; actor: Actor }; bookPage?: object } = {},
+    options: {
+      deadline?: number;
+      authority?: { access: Access; actor: Actor };
+      bookPage?: object;
+      bookIdentity?: boolean;
+      topicSample?: () => boolean;
+    } = {},
   ): Promise<Omit<T, 'subjects'> & { subjects: (T['subjects'][number] & { summary: SubjectSummary | null })[] }> {
     return completeCatalogue(options.deadline, async (original) => {
       // Close metadata custody before native SubjectReading prepares authorization and owns its snapshot.
@@ -238,9 +288,76 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
             })
           : undefined;
       const summaries = await (batch ?? read(ids, original));
+      // Typed Book and Edition candidates can contain terms alone. Read display facts once for the selected
+      // originals, with the same native disclosure as mixed results, after ranking and pagination.
+      const books =
+        options.bookIdentity && options.authority
+          ? page.subjects.flatMap(({ id, type }) => {
+              const summary = summaries.get(id);
+              return (type === 'schema:Book' || type === 'bf:Instance') && summary?.id === id && summary.type === type
+                ? [id]
+                : [];
+            })
+          : [];
+      const identities =
+        books.length && options.authority
+          ? await readListPresentationFacts(
+              { pool, routeKey, ...options.authority, deadline: original, coLocatedHomes: true },
+              books,
+              { ...(languages.length ? { languages } : {}), bookCounts: [] },
+            ).catch((error: unknown) => {
+              // A changing optional credit must not hide an otherwise readable result.
+              if (error instanceof ProblemError && error.code === 'semantic_not_ready') return;
+              throw error;
+            })
+          : undefined;
+      let topics: CopyWorkListPresentationResult | undefined;
+      if (
+        options.topicSample &&
+        !options.bookPage &&
+        options.authority?.actor.kind === 'anonymous' &&
+        release &&
+        identities &&
+        page.subjects.length <= 20
+      ) {
+        const eligible = page.subjects.flatMap((subject) => {
+          const identity = identities.get(subject.id);
+          return subject.type === 'schema:Book' &&
+            !('facts' in subject) &&
+            identity?.id === subject.id &&
+            Object.keys(identity.facts).length < 4
+            ? [subject.id]
+            : [];
+        });
+        topics = await readBookTopics(eligible, languages, release, options.authority, original, options.topicSample);
+      }
       return {
         ...page,
-        subjects: page.subjects.map((subject) => ({ ...subject, summary: summaries.get(subject.id) ?? null })),
+        subjects: page.subjects.map((subject) => {
+          const row = { ...subject, summary: summaries.get(subject.id) ?? null };
+          const identity = identities?.get(subject.id);
+          if (identity?.id !== subject.id || 'facts' in subject) return row;
+          const facts = Object.fromEntries(
+            Object.entries(identity.facts).filter(
+              ([property]) =>
+                property === 'schema:author' ||
+                property === 'schema:datePublished' ||
+                (subject.type === 'bf:Instance' && property === 'schema:exampleOfWork') ||
+                property === 'rezics:characterCount' ||
+                property === 'rezics:chapterCount' ||
+                property === 'schema:wordCount',
+            ),
+          );
+          const topic = topics?.get(subject.id);
+          if (topic?.id === subject.id) {
+            for (const property of BOOK_TOPIC_PROPERTIES) {
+              if (Object.keys(facts).length >= 4) break;
+              const value = topic.facts[property]?.[0];
+              if (value?.kind === 'item') facts[property] = [value];
+            }
+          }
+          return Object.keys(facts).length ? { ...row, facts } : row;
+        }),
       };
     });
   }

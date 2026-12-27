@@ -1,5 +1,5 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
-import { FilterError, parseDiscoveryFilter, parseFilter } from '@rezics/filter';
+import { FilterError, parseSubjectFilter } from '@rezics/filter';
 import { parseGeoSearchCriteria } from '@rezics/geo-contract';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
@@ -21,7 +21,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const publicBookSearchFields = new Set(['filter', 'text', 'sort', 'limit', 'cursor', 'languages', 'descriptions']);
+const publicBookSearchFields = new Set([
+  'filter',
+  'text',
+  'sort',
+  'limit',
+  'cursor',
+  'languages',
+  'descriptions',
+  'bookPreviewDay',
+]);
 
 /** The public slice accepts one positive predicate over exact released bibliographic Types. */
 export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unknown }): boolean {
@@ -38,6 +47,37 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
     types.length <= BOOK_CATALOGUE_TYPES.length &&
     types.every((type) => BOOK_CATALOGUE_TYPES.some((catalogueType) => catalogueType === type)) &&
     new Set(types).size === types.length
+  );
+}
+
+/** Only the opening of an explicit preview can request optional topic facts. */
+export function isBookTopicSample(request: object): boolean {
+  return isRecord(request) && request.cursor === undefined && isBookPreviewWindow(request);
+}
+
+/** The same ordered Book window can continue, without requesting more optional facts. */
+export function isBookPreviewWindow(request: object): boolean {
+  if (!isRecord(request) || !hasPublicBookSearchShape(request)) return false;
+  const { filter, bookPreviewDay, sort, descriptions, languages, text, limit = 20 } = request;
+  return (
+    typeof bookPreviewDay === 'number' &&
+    Number.isInteger(bookPreviewDay) &&
+    bookPreviewDay >= 0 &&
+    bookPreviewDay <= 100_000_000 &&
+    sort === undefined &&
+    descriptions === true &&
+    text === undefined &&
+    Array.isArray(languages) &&
+    languages.length === 1 &&
+    typeof limit === 'number' &&
+    Number.isInteger(limit) &&
+    limit >= 1 &&
+    limit <= 20 &&
+    isRecord(filter) &&
+    isRecord(filter.type) &&
+    Array.isArray(filter.type.in) &&
+    filter.type.in.length === 1 &&
+    filter.type.in[0] === 'schema:Book'
   );
 }
 
@@ -72,7 +112,8 @@ export function containsRealmPredicate(value: unknown): boolean {
 }
 
 /** Parse and admit the caller's Search JSON once, before it reaches execution or cursor planning. */
-export function admitSearchRequest(request: SearchRequest): AdmittedSearchRequest {
+export function admitSearchRequest(request: SearchRequest, cataloguePage = false): AdmittedSearchRequest {
+  if (request.bookPreviewDay !== undefined && !isBookPreviewWindow(request)) unsupported('/bookPreviewDay');
   const text = request.text === undefined ? undefined : admitText(request.text);
   let geo: AdmittedSearchRequest['geo'];
   if (request.geo !== undefined) {
@@ -84,10 +125,14 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
   }
 
   let filter: SearchFilterDocument | undefined;
+  let collection: AdmittedSearchRequest['collection'];
   try {
     if (request.filter !== undefined) {
-      const discovery = parseDiscoveryFilter(request.filter);
-      filter = containsRealmPredicate(discovery) ? discovery : parseFilter(request.filter);
+      const parsed = parseSubjectFilter(request.filter);
+      if (parsed.kind === 'collection') {
+        if (!cataloguePage) unsupported('/filter');
+        collection = parsed;
+      } else filter = parsed.filter;
     }
   } catch (error) {
     if (error instanceof FilterError)
@@ -109,6 +154,12 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
   )
     invalid('/sort', 'invalid_format');
   if (sort === 'relevance' && !text) unsupported('/sort');
+  if (collection) {
+    if (geo) unsupported('/geo');
+    if (request.kindCursor !== undefined) unsupported('/kindCursor');
+    if (request.textField !== undefined || request.creditQualifiers !== undefined) unsupported('/textField');
+    if (sort !== 'name' && sort !== 'relevance' && sort !== 'rating') unsupported('/sort');
+  }
   if (sort === 'distance' && geo?.window.kind !== 'radius') unsupported('/sort');
   if (geo && sort === 'rating') unsupported('/sort');
   if (geo && realmFilter) unsupported('/filter');
@@ -119,7 +170,7 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
     if (!Number.isSafeInteger(value) || value < 0 || value > 2) invalid('/spoilerThreshold', 'invalid_format');
     spoilerThreshold = value as NonNullable<typeof spoilerThreshold>;
   }
-  if (spoilerThreshold !== undefined && !filter) unsupported('/spoilerThreshold');
+  if (spoilerThreshold !== undefined && !filter && !collection?.residual) unsupported('/spoilerThreshold');
   if (realmFilter && sort !== 'name') unsupported('/sort');
   if (request.population !== undefined) {
     const population = request.population;
@@ -139,6 +190,7 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
   const hitOptions: HitOptions = validateHitOptions(request);
 
   return {
+    ...(collection ? { collection } : {}),
     ...(text === undefined ? {} : { text }),
     ...(filter === undefined ? {} : { filter }),
     ...(geo === undefined ? {} : { geo }),
@@ -149,9 +201,11 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
     // Keep the validated JSON, rather than the compiler's internal representation, in the binding.
     bindingRequest: {
       ...(request.text === undefined ? {} : { text: bindTextOperand(request.text) }),
+      ...(collection ? { filter: collection.filter } : {}),
       ...(filter ? { filter } : {}),
       ...(geo === undefined ? {} : { geo }),
       sort,
+      ...(request.bookPreviewDay === undefined ? {} : { bookPreviewDay: request.bookPreviewDay }),
       ...(spoilerThreshold !== undefined ? { spoilerThreshold } : {}),
       ...(request.population ? { population: request.population } : {}),
       limit,
@@ -172,10 +226,11 @@ export function isBasicSearchText(node: TextNode): boolean {
 
 /** Classify the same bounded parser trees used by execution; never infer syntax from raw text. */
 export function requiresAdvancedSearch(request: SearchRequest): boolean {
-  const { text, filter, sort } = admitSearchRequest(request);
+  const { text, filter, sort, collection } = admitSearchRequest(request, true);
   const basicFilter = (node: NonNullable<typeof filter>): boolean =>
     'type' in node || ('and' in node && node.and.every(basicFilter)) || ('or' in node && node.or.every(basicFilter));
   return (
+    collection !== undefined ||
     sort === 'rating' ||
     sort === 'collections' ||
     (text !== undefined && !isBasicSearchText(text)) ||

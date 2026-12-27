@@ -1415,6 +1415,24 @@ $_$;
 
 
 --
+-- Name: discovery_window_prefix(text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_window_prefix(encoded text) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    AS $_$
+BEGIN
+  -- Placeholder and unrelated encodings have no route. Keep the cast
+  -- behind a procedural guard even when the planner inlines a constant.
+  IF encoded IS NOT JSON ARRAY THEN RETURN NULL; END IF;
+  RETURN substring(jsonb_path_query_first(encoded::jsonb,
+    'strict $[1][*] ? (@[0] == "consumer")[1][1][*] ? (@[0] == "physicalTarget")[1][1]','{}'::jsonb,true)#>>'{}'
+    FROM '^([a-z0-9][a-z0-9-]{0,47})discovery-g[1-9][0-9]*$');
+END
+$_$;
+
+
+--
 -- Name: enqueue_identity_receiving_scope(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1608,18 +1626,39 @@ BEGIN
     WITH changed AS MATERIALIZED (
       SELECT consumer, partition_no, b.position AS prior, a.position AS next
       FROM checkpoints_before b FULL JOIN checkpoints_after a USING (consumer,partition_no)
-      WHERE starts_with(consumer,'search_') AND b.position IS DISTINCT FROM a.position
+      WHERE b.position IS DISTINCT FROM a.position
     ), slots AS (
-      SELECT consumer,partition_no,coalesce(next,0) AS value
-      FROM changed WHERE next>0 OR prior>0
+      SELECT 0 AS phase, '' AS consumer,partition_no,max(next) AS value
+      FROM changed WHERE next>0 GROUP BY partition_no
       UNION ALL
-      SELECT '',partition_no,0 FROM changed WHERE next IS NOT NULL GROUP BY partition_no
+      SELECT 1,consumer,partition_no,coalesce(next,0)
+      FROM changed WHERE starts_with(consumer,'search_') AND (next>0 OR prior>0)
+      UNION ALL
+      SELECT 2,'',partition_no,0 FROM changed
+      WHERE starts_with(consumer,'search_') AND next IS NOT NULL GROUP BY partition_no
     )
-    SELECT * FROM slots ORDER BY consumer='', consumer COLLATE "C", partition_no
+    SELECT * FROM slots ORDER BY phase, consumer COLLATE "C", partition_no
   LOOP
-    IF slot.consumer='' THEN
-      UPDATE search.freshness_positions SET pending=false
-        WHERE consumer='' AND shard=slot.partition_no AND pending RETURNING positions INTO folded;
+    IF slot.phase=0 THEN
+      INSERT INTO search.freshness_home AS h(partition_no, checkpoint_ceiling)
+      SELECT slot.partition_no,slot.value WHERE NOT EXISTS (
+        SELECT FROM search.freshness_home prior
+        WHERE prior.partition_no=slot.partition_no AND prior.checkpoint_ceiling>=slot.value
+      )
+      ON CONFLICT (partition_no) DO UPDATE SET checkpoint_ceiling=EXCLUDED.checkpoint_ceiling
+        WHERE h.checkpoint_ceiling<EXCLUDED.checkpoint_ceiling;
+    ELSIF slot.phase=2 THEN
+      -- A concurrent ceiling writer may own this individual head before
+      -- requesting the group we already hold for a neighbouring home. The
+      -- pending value still overrides its folded slot in every reader.
+      WITH ready AS MATERIALIZED (
+        SELECT consumer,shard FROM search.freshness_positions
+        WHERE consumer='' AND shard=slot.partition_no AND pending
+        FOR NO KEY UPDATE SKIP LOCKED
+      )
+      UPDATE search.freshness_positions p SET pending=false
+        FROM ready r WHERE (p.consumer,p.shard)=(r.consumer,r.shard)
+        RETURNING p.positions INTO folded;
       IF FOUND THEN
         PERFORM search.write_freshness_slot('',slot.partition_no,coalesce((folded->>slot.partition_no::text)::bigint,0));
         IF folded='{}'::jsonb THEN
@@ -5260,6 +5299,7 @@ CREATE TABLE search.public_filter_observation (
     prepared_generation numeric,
     book_rank_copy_cut jsonb,
     stock_rank_execution uuid,
+    window_retry_after bigint,
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
@@ -5556,10 +5596,11 @@ CREATE TABLE search.public_filter_prepared (
     verified_output integer DEFAULT 0 NOT NULL,
     CONSTRAINT public_filter_prepared_check CHECK (((output_count >= 0) AND (output_count <= raw_count))),
     CONSTRAINT public_filter_prepared_check1 CHECK (((verified_output >= 0) AND (verified_output <= verified_raw))),
+    CONSTRAINT public_filter_prepared_facet_shape CHECK (((segment_state <> 'facet'::text) OR ((raw_count = 0) AND (output_count = 0) AND (NOT raw_exhausted) AND (source_cursor IS NULL) AND (population_job IS NULL) AND (NOT population_verified) AND (verified_raw = 0) AND (verified_output = 0)))),
     CONSTRAINT public_filter_prepared_generation_check CHECK (((generation > (0)::numeric) AND (scale(generation) = 0))),
     CONSTRAINT public_filter_prepared_raw_count_check CHECK (((raw_count >= 0) AND ((population_job IS NOT NULL) OR (raw_count <= 1000)))),
     CONSTRAINT public_filter_prepared_rows_check CHECK ((octet_length(rows) <= 1048576)),
-    CONSTRAINT public_filter_prepared_segment_state_check CHECK ((segment_state = ANY (ARRAY['legacy'::text, 'building'::text, 'complete'::text, 'erasing'::text]))),
+    CONSTRAINT public_filter_prepared_segment_state_check CHECK ((segment_state = ANY (ARRAY['legacy'::text, 'building'::text, 'complete'::text, 'erasing'::text, 'facet'::text]))),
     CONSTRAINT public_filter_prepared_source_cursor_check CHECK ((octet_length(source_cursor) <= 4096)),
     CONSTRAINT public_filter_prepared_state_check CHECK ((state = ANY (ARRAY['active'::text, 'erasing'::text]))),
     CONSTRAINT public_filter_prepared_verified_raw_check CHECK ((verified_raw >= 0))
@@ -7052,6 +7093,13 @@ CREATE INDEX discovery_population_uncertified ON search.discovery_population USI
 
 
 --
+-- Name: discovery_window_due; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_window_due ON search.public_filter_observation USING btree (search.discovery_window_prefix(queried), GREATEST(expires_at, window_retry_after), observation) WHERE ((partition_no = 0) AND (consumer_bootstrap = observation) AND (prepared_build IS NULL) AND (prepared_rows IS NULL) AND (stock_rank_execution IS NULL) AND (book_rank_copy_cut IS NULL));
+
+
+--
 -- Name: facet_expiry; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -7245,6 +7293,13 @@ CREATE INDEX public_filter_coverage_page_observation ON search.public_filter_cov
 --
 
 CREATE UNIQUE INDEX public_filter_execution_page ON search.public_filter_execution USING btree (partition_no, page_id, page_ordinal) WHERE (page_id IS NOT NULL);
+
+
+--
+-- Name: public_filter_mixed_receivers; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_mixed_receivers ON search.public_filter_coverage_home USING btree (partition_no, registration) INCLUDE (baseline_bootstrap) WHERE ((source_home = 0) AND (NOT behind) AND (acknowledged_baseline = baseline_bootstrap));
 
 
 --
@@ -7539,6 +7594,13 @@ CREATE INDEX trending_term_rank ON search.trending_term USING btree (route, lang
 --
 
 CREATE INDEX trending_term_source ON search.trending_term USING btree (route, source_id, term_key);
+
+
+--
+-- Name: type_book_preview_page; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX type_book_preview_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, hashtext((subject)::text), subject) INCLUDE (security_revision) WHERE (subject_type = 'schema:Book'::text);
 
 
 --

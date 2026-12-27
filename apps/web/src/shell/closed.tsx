@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import { pageHead, type HeadContext } from './head.ts';
-import { routeRetry } from './error-state';
+import { needsModuleReload, routeRetry } from './error-state';
 import { RouteState } from './route-state';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { sessionQuery } from '../session/query';
 import { isDependencyUnavailableError, isSessionUnavailableError, isPreparingReadError } from '../session/unavailable';
 import { SessionUnavailablePrompt } from '../session/private-page';
@@ -69,6 +69,12 @@ export function ClosedErrorPage({
   async function retry() {
     if (active.current || pendingRouteRetries.get(router)?.current() || !policy.allowed || waiting || policy.deferred)
       return;
+    // A route retry reuses the rejected module. The reader's explicit click can retry the current
+    // document while preserving its address, history entry and the previous reading position.
+    if (needsModuleReload(error)) {
+      window.location.reload();
+      return;
+    }
     active.current = true;
     let owner: RecoveryOwner = { visit: router.latestLocation.state.key, reader: observation.getSnapshot() };
     let leftVisit = false;

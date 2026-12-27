@@ -40,7 +40,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     KERNEL_ORIGIN: 'https://kernel.test',
     AUTH_ISSUER: 'https://auth.test',
     API_RESOURCE: 'https://kernel.test',
-    WEBSITE_SCOPES: 'library_entry:read library_entry:update',
+    WEBSITE_SCOPES: 'library_entry:list library_entry:read library_entry:update progress_session:list',
     WEBSITE_CLIENT_ID: 'selection-test',
     WEBSITE_CLIENT_KEY: '{}',
     SESSIONS: { idFromName: (value: string) => value, get: () => ({ credential, credentialIfFresh: credential }) },
@@ -273,6 +273,18 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     entries = page.entries;
     const initial = entries;
     expect(commonShelfStates(entries.slice(0, 2))).toEqual(options);
+    const game = {
+      subjectId: id(8),
+      subject: { id: id(8), type: 'schema:VideoGame' },
+      stateOptions: libraryStateOptions(definitions.release as unknown as Release, 'schema:VideoGame', 'en'),
+    };
+    expect(commonShelfStates([initial[0]!, game]).map(({ label }) => label.text)).toEqual([
+      'Planned',
+      'In progress',
+      'Completed',
+      'Paused',
+      'Dropped',
+    ]);
     expect(
       commonShelfStates([
         initial[0]!,
@@ -317,6 +329,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     expect(host.textContent).toContain(
       m.library_bulk_status_review_summary({ count: 5, status: options[1]!.label.text }),
     );
+    expect(host.textContent).toContain(m.library_bulk_status_estimate({ changes: 4, already: 1 }));
     expect(button(m.library_bulk_status_confirm())).toBeDefined();
 
     // A requested status change retires the current review before confirmation.

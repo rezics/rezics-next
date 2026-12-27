@@ -128,7 +128,7 @@ function Editor({ inline }: { inline: boolean }) {
         <CopyForm
           key={mode}
           inline={inline}
-          {...(mode === 'edit' && copy ? { copy } : { profile, sendKind: true })}
+          {...(mode === 'edit' && copy ? { copy } : { profile })}
           subjectId={original.subjectId}
           selectedSubject={fixture.subject}
           addKey={key}
@@ -253,9 +253,67 @@ export const HistoricalClose: Story = {
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(control.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     }
-    within(dialog as HTMLElement).getByRole('button', { name: m.library_copy_cancel() }).focus();
+    within(dialog as HTMLElement)
+      .getByRole('button', { name: m.library_copy_cancel() })
+      .focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(body.queryByRole('form')).not.toBeInTheDocument());
+  },
+};
+
+async function editPaperback(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body);
+  const [first, second] = pairedCopies;
+  const row = (id: string) => canvasElement.querySelector<HTMLElement>('[data-copy-row="' + id + '"]')!;
+  await waitFor(() => expect(row(second.id)).toHaveTextContent(m.library_loans_overdue()), { timeout: 15_000 });
+  expect(row(first.id)).toHaveTextContent(m.library_copy_no_loan());
+  const trigger = () => within(row(second.id)).getByRole('button', { name: m.library_copy_more_actions() });
+  await userEvent.click(trigger());
+  const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+  const menu = await body.findByRole(sheet ? 'dialog' : 'menu', { name: m.library_copy_more_actions() });
+  await userEvent.click(within(menu).getByRole(sheet ? 'button' : 'menuitem', { name: m.library_copy_edit() }));
+  const location = await body.findByRole('textbox', { name: m.library_copy_location() });
+  expect(location).toHaveValue(second.location);
+  const form = within(body.getByRole('form', { name: m.library_copy_edit() }));
+  expect(form.getByRole('button', { name: m.library_copy_delete() })).toBeDisabled();
+  await userEvent.clear(location);
+  await userEvent.type(location, 'Archive · shelf 8');
+  return { body, row, trigger, location, form };
+}
+
+export const ReturnWithDraft: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Inventory />,
+  async play({ canvasElement }) {
+    const { body, trigger, location, row } = await editPaperback(canvasElement);
+    const paperback = pairedCopies[1];
+    const scope = m.library_copy_loan_scope();
+    const inspect = await body.findByRole('button', { name: m.library_loans_inspect() });
+    await userEvent.click(inspect);
+    const review = await body.findByRole('heading', { name: m.library_loans_inspect() });
+    await expect(review).toHaveAccessibleDescription(scope);
+    await userEvent.click(body.getByRole('button', { name: m.library_loans_return() }));
+    const confirm = await body.findByRole('button', { name: m.library_loans_return() });
+    await expect(confirm).toHaveAccessibleDescription(scope);
+    await expect(confirm.closest('form')).toHaveTextContent(paperback.location);
+    confirm.focus();
+    await userEvent.keyboard('{Enter}');
+    await body.findByText(m.library_loans_receipt());
+    await userEvent.click(body.getByRole('button', { name: m.library_loans_refresh() }));
+    await body.findByText(m.library_loans_no_open_copy());
+    await userEvent.click(body.getByRole('button', { name: m.library_copy_loan_back() }));
+    await expect(body.getByRole('button', { name: m.library_loans_inspect() })).toHaveFocus();
+    await expect(location).toHaveValue('Archive · shelf 8');
+    await userEvent.click(body.getByRole('button', { name: m.library_copy_loan_cancel_edit() }));
+    const prompt = await body.findByRole('alertdialog');
+    await expect(prompt).toHaveAccessibleDescription(scope);
+    await waitFor(() =>
+      expect(within(prompt).getByRole('button', { name: m.library_copy_draft_navigation_stay() })).toHaveFocus(),
+    );
+    await userEvent.click(within(prompt).getByRole('button', { name: m.library_copy_draft_navigation_discard() }));
+    await waitFor(() => expect(trigger()).toHaveFocus());
+    await waitFor(() => expect(row(paperback.id)).toHaveTextContent(m.library_copy_no_loan()));
+    await expect(row(paperback.id)).toHaveTextContent(paperback.location);
   },
 };
 
@@ -263,24 +321,9 @@ export const RecoverSecondCopy: Story = {
   tags: ['interaction'],
   render: () => <Inventory recovery />,
   async play({ canvasElement }) {
-    const page = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
     const [first, second] = pairedCopies;
-    const row = (id: string) => canvasElement.querySelector<HTMLElement>('[data-copy-row="' + id + '"]')!;
-    await userEvent.click(await page.findByRole('button', { name: m.library_loans_refresh() }));
-    await waitFor(() => expect(row(second.id)).toHaveTextContent(m.library_loans_overdue()));
-    expect(row(first.id)).toHaveTextContent(m.library_copy_no_loan());
-    const trigger = () => within(row(second.id)).getByRole('button', { name: m.library_copy_more_actions() });
-    await userEvent.click(trigger());
-    const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
-    const menu = await body.findByRole(sheet ? 'dialog' : 'menu', { name: m.library_copy_more_actions() });
-    await userEvent.click(within(menu).getByRole(sheet ? 'button' : 'menuitem', { name: m.library_copy_edit() }));
-    const location = await body.findByRole('textbox', { name: m.library_copy_location() });
-    expect(location).toHaveValue(second.location);
-    const form = within(body.getByRole('form', { name: m.library_copy_edit() }));
-    expect(form.getByRole('button', { name: m.library_copy_delete() })).toBeDisabled();
-    await userEvent.clear(location);
-    await userEvent.type(location, 'Archive · shelf 8');
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: m.library_loans_refresh() }));
+    const { row, trigger, form } = await editPaperback(canvasElement);
     await userEvent.click(form.getByRole('button', { name: m.library_copy_save() }));
     await userEvent.click(await form.findByRole('button', { name: m.library_copy_editor_retry_save() }));
     await waitFor(() => expect(trigger()).toHaveFocus());

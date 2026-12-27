@@ -36,6 +36,9 @@ export function manuscriptReaderCurrent({ viewer, source, csrfToken }: Manuscrip
 }
 
 export type ManuscriptPlacement = {
+  sourceJump?: import('./narrata-source-address').StoryJump | undefined;
+  translation?: boolean;
+  language?: string | null | undefined;
   chapterNumber?: number | undefined;
   occurrenceId: string;
   title: string;
@@ -52,10 +55,22 @@ type Ports = {
   books: Pick<HostedBookNative, 'readOwn'> & HostedRootAppendNative & HostedDraftPointNative;
 };
 type Intent =
-  | { kind: 'save'; body: ManuscriptInput; base: ManuscriptView | null }
+  | { kind: 'save'; body: ManuscriptInput; base: ManuscriptView | null; titleFromRevisionId?: string }
   | { kind: 'visibility'; base: ManuscriptView; visibility: 'published' | 'draft' }
   | { kind: 'append' | 'repin'; base: ManuscriptView; title: string; occurrenceId: string; expectedRevisionId: string };
 type Command = Intent & { idempotencyKey: string };
+
+export type OpeningReview = {
+  kind: 'opening';
+  action: 'publish' | 'withdraw' | 'discard';
+  base: ManuscriptView;
+  published: ManuscriptView | null;
+  /** Withdrawal affects every release. This observed pointer is context only, never a write target. */
+  releaseId?: string | null;
+  idempotencyKey: string;
+};
+
+type Review = Extract<Command, { kind: 'append' | 'repin' }> | OpeningReview;
 
 type EditorState = {
   phase:
@@ -79,10 +94,11 @@ type EditorState = {
   saved: ManuscriptView | null;
   copiedFrom: ManuscriptView | null;
   error: StudioFailure | null;
-  review: Exclude<Command, { kind: 'save' }> | null;
+  review: Review | null;
   created: HostedOwnedBook | null;
   placed: { revisionId: string; title: string } | null;
   acknowledged: boolean;
+  openingResult: OpeningReview['action'] | null;
 };
 
 const blank = (): ManuscriptInput => ({
@@ -119,6 +135,7 @@ export class ManuscriptEditorVisit {
     created: null,
     placed: null,
     acknowledged: false,
+    openingResult: null,
   };
   private readonly listeners = new Set<() => void>();
   private readonly request = new AbortController();
@@ -127,7 +144,18 @@ export class ManuscriptEditorVisit {
   private readonly address;
   private command: Command | null = null;
   private receipt: ManuscriptReceipt | null = null;
-  private visibility: ManuscriptView['visibility'] = 'draft';
+  // Only a confirmed root append can advance the draft without changing the placement under edit.
+  private appendedHead: string | undefined;
+  get outlineAdvanced() {
+    return this.appendedHead !== undefined;
+  }
+  acceptAppend = (expected: string, revisionId: string) => {
+    if (!this.isCurrent() || this.selection.kind !== 'chapter' || this.state.phase !== 'editing') return false;
+    if ((this.appendedHead ?? this.selection.placement?.revisionId ?? expected) !== expected) return false;
+    this.appendedHead = revisionId;
+    return true;
+  };
+  private publishedRevisionId: string | undefined;
   private readonly unsubscribe: () => void;
 
   constructor(
@@ -145,8 +173,7 @@ export class ManuscriptEditorVisit {
 
   snapshot = () => this.state;
   /** A first save can identify the draft even if another device wins the race to read it back. */
-  savedTarget = (): ManuscriptReceipt | null =>
-    this.isCurrent() ? this.receipt ?? this.state.saved : null;
+  savedTarget = (): ManuscriptReceipt | null => (this.isCurrent() ? (this.receipt ?? this.state.saved) : null);
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -181,9 +208,9 @@ export class ManuscriptEditorVisit {
     this.update({ error, phase: 'editing', review: null });
   }
 
-  private async owner(catalogueId: string) {
+  private async owner(catalogueId: string, signal = this.signal) {
     const viewer = this.address.expectedViewer;
-    const result = await this.ports.books.readOwn(viewer.accountId, catalogueId, this.request.signal, viewer);
+    const result = await this.ports.books.readOwn(viewer.accountId, catalogueId, signal, viewer);
     if (!result.ok) return result;
     const { item, viewer: actual } = result.value;
     if (item.threadId !== null || item.catalogueId !== catalogueId || !sameHostedViewer(viewer, actual))
@@ -242,7 +269,11 @@ export class ManuscriptEditorVisit {
         if (!result.ok) return failed(result.error);
         // A replay can acknowledge the original creation after a later edit or publication.
         const { item } = result.value;
-        if (item.threadId !== null || item.documentRevisionId !== this.receipt?.revisionId || item.visibility !== 'draft')
+        if (
+          item.threadId !== null ||
+          item.documentRevisionId !== this.receipt?.revisionId ||
+          item.visibility !== 'draft'
+        )
           return failed(stale);
         this.update({ phase: 'created', created: result.value });
         return;
@@ -252,7 +283,11 @@ export class ManuscriptEditorVisit {
       if (!result.ok) return failed(result.error);
       if (
         this.receipt &&
-        (!sameHostedTarget(result.value, this.receipt) || this.visibility !== result.value.visibility)
+        (!sameHostedTarget(result.value, this.receipt) ||
+          result.value.publishedRevisionId !== this.publishedRevisionId ||
+          result.value.visibility !== (this.publishedRevisionId ? 'published' : 'draft') ||
+          ((this.state.openingResult === 'discard' || this.state.openingResult === 'publish') &&
+            result.value.openingChanged !== false))
       )
         return failed(stale);
       const { title, body, licence, subjectIds } = result.value;
@@ -271,13 +306,14 @@ export class ManuscriptEditorVisit {
   }
 
   edit = (patch: Partial<ManuscriptInput>, snapshot = this.state.snapshot, recovery = this.state.recovery) => {
-    if (!this.isCurrent() || this.state.phase !== 'editing' || this.state.saved?.visibility === 'published') return;
+    if (!this.isCurrent() || this.state.phase !== 'editing') return;
     this.update({
       working: { ...this.state.working, ...patch },
       snapshot,
       recovery: snapshot === 'invalid' ? recovery : null,
       dirty: true,
       acknowledged: false,
+      openingResult: null,
       error: this.state.error?.kind === 'stale' ? this.state.error : null,
     });
   };
@@ -289,32 +325,32 @@ export class ManuscriptEditorVisit {
     if (!this.isCurrent() || this.state.phase !== 'editing' || this.state.saved !== head) return;
     if (head.revisionId !== revisionId) this.fail(stale);
   };
-  canCopyVersion = () => {
+  private reviewBase() {
     const { phase, saved, dirty, snapshot, uploading, error } = this.state;
-    return (
-      this.isCurrent() &&
+    return this.isCurrent() &&
       phase === 'editing' &&
-      saved?.visibility === 'draft' &&
       !dirty &&
       !uploading &&
       snapshot === 'ready' &&
       error?.kind !== 'stale'
-    );
-  };
+      ? saved
+      : null;
+  }
+
+  canCopyVersion = () => this.reviewBase() !== null;
 
   /** Recheck the inspected bytes and the current head. Save still targets the original editing baseline. */
   copyVersion = async (
     source: ManuscriptView,
     imagesAvailable: (view: ManuscriptView, signal: AbortSignal) => Promise<boolean>,
   ) => {
-    const { saved } = this.state;
+    const saved = this.reviewBase();
     if (
       !saved ||
-      !this.canCopyVersion() ||
       source.authorId !== this.address.expectedViewer.accountId ||
       source.catalogueId !== saved.catalogueId ||
       source.documentId !== saved.documentId ||
-      source.visibility !== 'draft' ||
+      source.visibility !== saved.visibility ||
       source.revisionId === saved.revisionId
     )
       return;
@@ -331,7 +367,8 @@ export class ManuscriptEditorVisit {
       if (!result.ok) return this.fail(result.error);
       const version = result.value;
       if (version.authorId !== source.authorId || !sameHostedTarget(version, source)) return this.dispose();
-      if (version.headRevisionId !== saved.revisionId || version.visibility !== 'draft') return this.fail(stale);
+      if (version.headRevisionId !== saved.revisionId || version.visibility !== saved.visibility)
+        return this.fail(stale);
       const ready = await imagesAvailable(version, signal);
       if (!this.isCurrent()) return;
       if (!ready) return this.fail(unavailable);
@@ -342,6 +379,7 @@ export class ManuscriptEditorVisit {
         copiedFrom: version,
         dirty: true,
         acknowledged: false,
+        openingResult: null,
       });
     } catch {
       if (this.isCurrent()) this.fail(unavailable);
@@ -349,13 +387,12 @@ export class ManuscriptEditorVisit {
   };
 
   canSave = () => {
-    const { phase, dirty, working, snapshot, saved, error } = this.state;
+    const { phase, dirty, working, snapshot, error } = this.state;
     return (
       phase === 'editing' &&
       !this.state.uploading &&
       dirty &&
       snapshot === 'ready' &&
-      saved?.visibility !== 'published' &&
       error?.kind !== 'stale' &&
       validManuscriptTitle(working.title) &&
       Boolean(working.licence.trim()) &&
@@ -369,38 +406,100 @@ export class ManuscriptEditorVisit {
     if (!this.isCurrent() || !this.canSave()) return;
     const { working, saved } = this.state;
     const body = structuredClone({ ...working, title: working.title.trim(), licence: working.licence.trim() });
-    await this.send({ kind: 'save', body, base: saved, idempotencyKey: crypto.randomUUID() });
+    const source = this.selection.kind === 'opening' ? this.state.copiedFrom : null;
+    await this.send({
+      kind: 'save',
+      body,
+      base: saved,
+      idempotencyKey: crypto.randomUUID(),
+      ...(source?.title ? { titleFromRevisionId: source.revisionId } : {}),
+    });
   };
 
-  /** Check the current outline before review. An observed occurrence stays bound to its original outline revision. */
-  review = async (title?: string) => {
-    const { phase, dirty, saved, error } = this.state;
-    if (!this.isCurrent() || phase !== 'editing' || !saved || dirty || this.state.uploading || error?.kind === 'stale')
+  reviewOpening = async (action: OpeningReview['action']) => {
+    const base = this.reviewBase();
+    if (!base || this.selection.kind !== 'opening' || (action === 'publish' && !base.title)) return;
+    if (base.visibility === 'draft') {
+      if (action !== 'publish') return;
+    } else if (!base.publishedRevisionId || (action !== 'withdraw' && !base.openingChanged)) return;
+    await this.prepareOpening(action, base);
+  };
+
+  retryWithdrawalDetails = async (review: OpeningReview) => {
+    if (!this.isCurrent() || review.action !== 'withdraw' || this.state.phase !== 'review' || this.state.review !== review)
       return;
+    await this.prepareOpening('withdraw', review.base);
+  };
+
+  private async prepareOpening(action: OpeningReview['action'], base: ManuscriptView) {
+    const { catalogueId, documentId, publishedRevisionId } = base;
     const idempotencyKey = crypto.randomUUID();
-    if (this.selection.kind === 'opening') {
-      this.update({
-        phase: 'review',
-        error: null,
-        review: {
-          kind: 'visibility',
-          base: saved,
-          idempotencyKey,
-          visibility: saved.visibility === 'draft' ? 'published' : 'draft',
-        },
-      });
-      return;
+    const review: OpeningReview = { kind: 'opening', base, published: null, idempotencyKey, action };
+    if (!publishedRevisionId) return this.update({ phase: 'review', error: null, review });
+
+    this.update({ phase: 'preparing', review: null, error: null });
+    // Optional details must not leave an urgent withdrawal waiting on a stalled request.
+    const signal = action === 'withdraw' ? AbortSignal.any([this.signal, AbortSignal.timeout(5_000)]) : this.signal;
+    const missing = { ok: false, error: unavailable } as const;
+    const [exact, book] = await Promise.all([
+      publishedRevisionId === base.revisionId
+        ? { ok: true as const, value: base }
+        : this.ports.native
+            .readDocument({ ...this.address, catalogueId, documentId, revisionId: publishedRevisionId }, signal)
+            .catch(() => missing),
+      action === 'withdraw' ? this.owner(catalogueId, signal).catch(() => missing) : undefined,
+    ]);
+    if (!this.isCurrent()) return;
+    // Missing context must not block an urgent withdrawal. A revoked visit or an observed change still wins.
+    if (book && !book.ok && book.error.kind !== 'unavailable') return this.fail(book.error);
+    if (!exact.ok && (action !== 'withdraw' || exact.error.kind !== 'unavailable')) return this.fail(exact.error);
+    if (book?.ok) {
+      const { item } = book.value;
+      if (
+        item.threadId !== null ||
+        item.documentRevisionId !== base.revisionId ||
+        item.visibility !== 'published' ||
+        item.publishedRevisionId !== publishedRevisionId
+      )
+        return this.fail(stale);
+      review.releaseId = item.publicationId;
     }
-    if (this.selection.kind !== 'chapter' || !title || !validManuscriptTitle(title)) return;
+    if (exact.ok) {
+      const published = exact.value;
+      if (
+        published.authorId !== this.address.expectedViewer.accountId ||
+        published.catalogueId !== catalogueId ||
+        published.documentId !== documentId ||
+        published.revisionId !== publishedRevisionId
+      )
+        return this.dispose();
+      if (
+        published.headRevisionId !== base.revisionId ||
+        published.visibility !== 'published' ||
+        published.publishedRevisionId !== publishedRevisionId
+      )
+        return this.fail(stale);
+      if (action === 'discard' && !published.title) return this.fail(stale);
+      review.published = published;
+    }
+    this.update({ phase: 'review', error: null, review });
+  }
+
+  /** Check the current outline before review. An observed occurrence stays bound to its original outline revision. */
+  review = async (title: string) => {
+    const saved = this.reviewBase();
+    if (!saved || this.selection.kind !== 'chapter' || !validManuscriptTitle(title)) return;
+    const idempotencyKey = crypto.randomUUID();
     const placement = this.selection.placement;
-    if (placement && sameHostedTarget(placement.target, saved)) return;
+    // A language body can be saved here. Only the language association command may replace its pin.
+    if (placement?.translation || (placement && sameHostedTarget(placement.target, saved))) return;
     this.update({ phase: 'preparing', error: null });
     try {
       const owner = await this.owner(saved.catalogueId);
       if (!this.isCurrent()) return;
       if (!owner.ok) return this.fail(owner.error);
       const expectedRevisionId = owner.value.item.headRevisionId;
-      if (placement && placement.revisionId !== expectedRevisionId) return this.fail(stale);
+      if (placement && (this.appendedHead ?? placement.revisionId) !== expectedRevisionId) return this.fail(stale);
       const occurrenceId = placement?.occurrenceId ?? (await hostedOccurrenceId(saved.catalogueId, idempotencyKey));
       if (!this.isCurrent()) return;
       this.update({
@@ -424,17 +523,35 @@ export class ManuscriptEditorVisit {
   };
   confirm = async (review: EditorState['review']) => {
     if (!review || !this.isCurrent() || this.state.phase !== 'review' || this.state.review !== review) return;
-    if (review.kind !== 'visibility') {
-      // This is the last observation before pinning. An uncertain write retries the reviewed exact target directly.
-      this.update({ phase: 'preparing' });
-      const result = await this.head(review.base.catalogueId, review.base.documentId).catch(() => ({
-        ok: false as const,
-        error: unavailable,
-      }));
-      if (!this.isCurrent()) return;
-      if (!result.ok) return this.fail(result.error);
-      if (!sameHostedTarget(result.value, review.base)) return this.fail(stale);
+    if (review.kind === 'opening') {
+      const { base, action, published, idempotencyKey } = review;
+      if (action === 'discard') {
+        if (!published?.title) return;
+        const { title, body, licence, subjectIds } = published;
+        return this.send({
+          kind: 'save',
+          titleFromRevisionId: published.revisionId,
+          base,
+          idempotencyKey,
+          body: structuredClone({ title, body, licence, subjectIds }),
+        });
+      }
+      return this.send({
+        kind: 'visibility',
+        base,
+        idempotencyKey,
+        visibility: action === 'publish' ? 'published' : 'draft',
+      });
     }
+    // This is the last observation before pinning. An uncertain write retries the reviewed exact target directly.
+    this.update({ phase: 'preparing' });
+    const result = await this.head(review.base.catalogueId, review.base.documentId).catch(() => ({
+      ok: false as const,
+      error: unavailable,
+    }));
+    if (!this.isCurrent()) return;
+    if (!result.ok) return this.fail(result.error);
+    if (!sameHostedTarget(result.value, review.base)) return this.fail(stale);
     await this.send(review);
   };
 
@@ -462,6 +579,8 @@ export class ManuscriptEditorVisit {
           catalogueId: base.catalogueId,
           documentId: base.documentId,
           expectedRevisionId: base.revisionId,
+          ...(command.titleFromRevisionId ? { titleFromRevisionId: command.titleFromRevisionId } : {}),
+          ...(!base.title && base.documentId === base.catalogueId ? { replaceErasedTitle: true as const } : {}),
           body,
         },
         signal,
@@ -518,8 +637,18 @@ export class ManuscriptEditorVisit {
         return uncertain();
       this.command = null;
       this.receipt = receipt;
-      this.visibility = command.kind === 'visibility' ? command.visibility : 'draft';
-      this.update({ review: null, acknowledged: true, dirty: false });
+      this.publishedRevisionId =
+        command.kind === 'visibility'
+          ? command.visibility === 'published'
+            ? receipt.revisionId
+            : undefined
+          : command.base?.publishedRevisionId;
+      this.update({
+        review: null,
+        acknowledged: true,
+        dirty: false,
+        openingResult: this.state.review?.kind === 'opening' ? this.state.review.action : null,
+      });
       await this.readSaved(catalogueId, documentId);
     } catch {
       if (this.isCurrent() && this.command === command) uncertain();

@@ -15,7 +15,7 @@ import {
   readPublicFilterSourceDefinition,
 } from './native-bindings.ts';
 import type { IdentitySourceSupportReaderFactory } from '../semantic/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { searchIdentityWriterChanged } from './identity-epoch-participant-events.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type {
@@ -524,7 +524,7 @@ export function createSearchIdentityReceivingNative(
           work.reserve({ rows: 3, points: 3, statements: 14, bytes: 1024, engineRequests: 0 });
           await runCommand(
             config.pool,
-            { partition: locator.partition, deadline: work.context.deadline, clock: config.clock },
+            { maintenance: true, partition: locator.partition, deadline: work.context.deadline, clock: config.clock },
             async (tx) => {
               await call((c) => store.reconcileOriginal(tx, locator, [observation], c));
               return { value: null, events: searchIdentityWriterChanged() };

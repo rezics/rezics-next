@@ -2908,7 +2908,6 @@ CREATE TABLE access.membership_inverse (
     group_id uuid NOT NULL,
     reservation_id uuid NOT NULL,
     transaction_id uuid NOT NULL,
-    source_transaction_id uuid,
     CONSTRAINT membership_inverse_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT membership_inverse_kind_check CHECK ((kind = ANY (ARRAY['organization'::text, 'realm'::text]))),
     CONSTRAINT membership_inverse_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -3142,27 +3141,6 @@ CREATE TABLE access.realm_erasure_succession (
     CONSTRAINT realm_erasure_succession_pkey PRIMARY KEY (route, resource_id, account_id)
 );
 
-CREATE TABLE access.realm_membership_reconciliation (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    barrier_id text NOT NULL,
-    after_id uuid,
-    completed boolean DEFAULT false NOT NULL,
-    CONSTRAINT realm_membership_reconciliation_pkey PRIMARY KEY (route, account_id, barrier_id)
-);
-
-CREATE TABLE access.realm_membership_reconciliation_item (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    barrier_id text NOT NULL,
-    reservation_id uuid NOT NULL,
-    realm_id uuid NOT NULL,
-    hold_transaction_id uuid CONSTRAINT realm_membership_reconciliation_it_hold_transaction_id_not_null NOT NULL,
-    state text NOT NULL,
-    CONSTRAINT realm_membership_reconciliation_item_state_check CHECK ((state = ANY (ARRAY['published'::text, 'cancelled'::text, 'pending'::text, 'uncertain'::text]))),
-    CONSTRAINT realm_membership_reconciliation_item_pkey PRIMARY KEY (route, account_id, barrier_id, reservation_id)
-);
-
 CREATE TABLE access.realm_membership_transition (
     route integer NOT NULL,
     account_id uuid NOT NULL,
@@ -3171,7 +3149,6 @@ CREATE TABLE access.realm_membership_transition (
     generation_id uuid NOT NULL,
     operation_id text NOT NULL,
     hold_transaction_id uuid NOT NULL,
-    legacy boolean DEFAULT false NOT NULL,
     proof_transaction_id uuid,
     outcome text,
     consumed_transaction_id uuid,
@@ -3656,8 +3633,6 @@ CREATE INDEX realm_erasure_succession_account ON access.realm_erasure_succession
 CREATE INDEX realm_erasure_succession_candidate ON access.realm_erasure_succession (best_account_id, route, resource_id, account_id) WHERE (best_account_id IS NOT NULL);
 
 CREATE INDEX realm_erasure_succession_cursor ON access.realm_erasure_succession (cursor_subject_id, route, resource_id, account_id) WHERE (cursor_subject_id IS NOT NULL);
-
-CREATE INDEX realm_membership_reconciliation_pending ON access.realm_membership_reconciliation_item (route, account_id, barrier_id, reservation_id) WHERE (state = ANY (ARRAY['pending'::text, 'uncertain'::text]));
 
 CREATE UNIQUE INDEX realm_membership_transition_open ON access.realm_membership_transition (route, account_id, realm_id) WHERE (proof_transaction_id IS NULL);
 

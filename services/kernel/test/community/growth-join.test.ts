@@ -223,7 +223,7 @@ beforeAll(async () => {
   });
   await createAccountsWorkModule({ realm: workerMembership }).register(context);
   await communityWorkModule.register(context);
-  registerEffects(effects);
+  registerEffects(effects, db.pool);
   await DBOS.launch();
   workServices = [];
   for (const start of starters) workServices.push(await start());

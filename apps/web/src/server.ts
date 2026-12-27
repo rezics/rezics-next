@@ -36,6 +36,7 @@ import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
 import { scriptRelease, scriptReleasePath } from './features/pages/script-release.server';
+import { connectChoices, connectChoicesPath } from './features/pages/connect-choices.server';
 import { connectDiscussions, connectDiscussionsPath } from './features/pages/connect-discussions.server';
 import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
 import {
@@ -420,6 +421,18 @@ async function nativeMediaStorageRequest(request: Request): Promise<Response | u
   return new Response(null, { status: 405, headers: { allow: 'GET, PUT, DELETE' } });
 }
 
+// Each of these endpoints bypasses page redirects and uses session-aware read admission.
+function sessionApiHandler(pathname: string) {
+  switch (pathname) {
+    case '/api/search/trending':
+      return trendingResponse;
+    case '/api/search/suggestions':
+      return suggestionResponse;
+    case '/api/catalogue/identity-intake':
+      return identityIntakeResponse;
+  }
+}
+
 async function fetchRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const nativeStorage = await nativeMediaStorageRequest(request);
@@ -448,13 +461,22 @@ async function fetchRequest(request: Request): Promise<Response> {
       )
     );
   }
-  if (url.pathname === connectDiscussionsPath || url.pathname === scriptReleasePath) {
+  if (
+    url.pathname === connectDiscussionsPath ||
+    url.pathname === connectChoicesPath ||
+    url.pathname === scriptReleasePath
+  ) {
     const refused = await limitRead(
       request,
       env as typeof env & ReadRateLimitEnv,
       'connect:' + (request.headers.get('CF-Connecting-IP') ?? ''),
     );
-    const read = url.pathname === connectDiscussionsPath ? connectDiscussions : scriptRelease;
+    const read =
+      url.pathname === connectDiscussionsPath
+        ? connectDiscussions
+        : url.pathname === connectChoicesPath
+          ? connectChoices
+          : scriptRelease;
     return refused ?? read(request, () => kernelClient('en'));
   }
   if (url.pathname.startsWith(publicSubjectAdmissionPrefix)) {
@@ -611,15 +633,8 @@ async function fetchRequest(request: Request): Promise<Response> {
     });
   const isServerFn = url.pathname === '/_serverFn' || url.pathname.startsWith('/_serverFn/');
   const isMedia = url.pathname === '/media' || url.pathname.startsWith('/media/');
-  if (
-    isRead &&
-    !isMedia &&
-    !isServerFn &&
-    !url.pathname.startsWith('/auth/') &&
-    url.pathname !== '/api/search/suggestions' &&
-    url.pathname !== '/api/search/trending' &&
-    url.pathname !== '/api/catalogue/identity-intake'
-  ) {
+  const sessionApi = sessionApiHandler(url.pathname);
+  if (isRead && !isMedia && !isServerFn && !url.pathname.startsWith('/auth/') && !sessionApi) {
     const redirect = await pageRedirect(request, url);
     if (redirect) return redirect;
   }
@@ -635,12 +650,7 @@ async function fetchRequest(request: Request): Promise<Response> {
         mediaSessionError = error;
       }
       subject = sessionSubject(request);
-    } else if (
-      isServerFn ||
-      url.pathname === '/api/search/suggestions' ||
-      url.pathname === '/api/search/trending' ||
-      url.pathname === '/api/catalogue/identity-intake'
-    ) {
+    } else if (isServerFn || sessionApi) {
       const identity = await readSessionState(request, sessionEnv);
       if (identity.state === 'signed-in') subject = identity.subject;
     }
@@ -685,12 +695,8 @@ async function fetchRequest(request: Request): Promise<Response> {
     }
     return documentResponse(request, await authRequest(request, sessionEnv));
   }
-  if (url.pathname === '/api/search/trending') return trendingResponse(request, sessionEnv);
-  if (url.pathname === '/api/search/suggestions') {
-    return suggestionResponse(request, sessionEnv);
-  }
-  if (url.pathname === '/api/catalogue/identity-intake') return identityIntakeResponse(request, sessionEnv);
-  if (url.pathname !== '/media' && !url.pathname.startsWith('/media/')) return siteRequest(request);
+  if (sessionApi) return sessionApi(request, sessionEnv);
+  if (!isMedia) return siteRequest(request);
   try {
     if (!isRead) clearSessionCookie = await prepareSession(request, env as Partial<SessionEnv>);
     const response = await mediaRequest(request, env as Partial<MediaEnv>);

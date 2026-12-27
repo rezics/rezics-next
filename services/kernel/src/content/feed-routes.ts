@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import type { OperationCatalogue } from '@rezics/operations';
-import type { definitionRoutes } from '../semantic/http/definitions.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { Access } from '../request/access.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -11,7 +11,7 @@ import { FEED_CURSOR_BYTES } from './feed-cursor.ts';
 import { createFeedReads, type FeedDependencies } from './feed.ts';
 
 export function feedRoutes(
-  app: ReturnType<typeof definitionRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: Omit<FeedDependencies, 'access' | 'contentAccess' | 'workClient'> & {
     access: () => Access;
     contentAccess: () => Access;
@@ -33,6 +33,8 @@ export function feedRoutes(
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1, default: 20 })),
             cursor: t.Optional(t.String({ minLength: 1, maxLength: FEED_CURSOR_BYTES })),
             kind: t.Optional(FeedKindSchema),
+            mix: t.Optional(t.Literal('explore')),
+            focus: t.Optional(t.String({ minLength: 1, maxLength: 512 })),
             realmId: t.Optional(FeedSelectionIdSchema),
             ratingQuestionId: t.Optional(FeedSelectionIdSchema),
           },
@@ -68,9 +70,9 @@ export function feedRoutes(
         if (request.headers.has('authorization')) set.headers['cache-control'] = 'private, no-store';
         const parameters = new URL(request.url).searchParams;
         for (const name of parameters.keys())
-          if (!['stream', 'limit', 'cursor', 'kind', 'realmId', 'ratingQuestionId'].includes(name))
+          if (!['stream', 'limit', 'cursor', 'kind', 'realmId', 'ratingQuestionId', 'mix', 'focus'].includes(name))
             throw new ProblemError('invalid_request');
-        for (const name of ['kind', 'realmId', 'ratingQuestionId'])
+        for (const name of ['stream', 'limit', 'cursor', 'kind', 'realmId', 'ratingQuestionId', 'mix', 'focus'])
           if (parameters.getAll(name).length > 1) throw new ProblemError('invalid_request');
       },
     },

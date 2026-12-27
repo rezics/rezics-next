@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
-import { runCommand, type CommandOutcome } from '../command/command.ts';
+import { principalCommandIdentity, runCommand, type CommandOutcome } from '../command/command.ts';
 import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
@@ -88,7 +88,6 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
       )
         throw new GrantDeniedError();
       const partition = partitionOf(route);
-      const basis = { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy };
       const digest = reinstatementRequestDigest(actor, input);
       const authorization = resourceAuthorization({
         access: config.access,
@@ -110,11 +109,11 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
         config.pool,
         {
           partition,
-          basis,
+          ...principalCommandIdentity(actor),
           deadline: context.deadline,
           clock: config.clock,
           authorization,
-          receipt: { actorAccountId: actor.accountId, kind: 'access.account.reinstate', key: input.key, digest },
+          receipt: { kind: 'access.account.reinstate', key: input.key, digest },
         },
         async (tx, { transactionId }) => {
           await requireReviewedAccount(tx, route, input.accountId, context.adminReview);

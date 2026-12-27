@@ -21,7 +21,7 @@ import {
   seriesEpisodeEntry,
   episodeMembershipAdmission,
   seasonType,
-} from '../../features/catalogue/screen-episode-membership';
+} from '../../features/catalogue/screen-episode-membership.ts';
 import type { WorkPartsTransport } from '../../features/catalogue/work-parts-page';
 import recording from '../recorded/subject.json';
 import type { FakeRoute } from '../fake-modules';

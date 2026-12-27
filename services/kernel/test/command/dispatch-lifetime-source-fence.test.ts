@@ -113,7 +113,7 @@ function fixture(statements = 8, id = account) {
   const scope = <T>(body: () => Promise<T>) =>
     ownerContext.run(original, () => withSourceFenceCommandDispatchLifetime(pool, deadline, owner, id, body));
   const run = <T>(body: (tx: CommandTransaction) => Promise<CommandResult<T>> = async () => response(1 as T)) =>
-    scope(() => runCommand(pool, { partition, deadline }, body));
+    scope(() => runCommand(pool, { maintenance: true, partition, deadline }, body));
   return {
     owner,
     deadline,
@@ -138,8 +138,8 @@ beforeAll(async () => {
   }
   // Learn the actual mapped native statements, never a replacement fence or executor.
   const observer = observe();
-  await runCommand(pool, { partition }, async () => response(0));
-  await runCommand(pool, { partition }, async () => noEffect(null));
+  await runCommand(pool, { maintenance: true, partition }, async () => response(0));
+  await runCommand(pool, { maintenance: true, partition }, async () => noEffect(null));
   eventFence = texts(observer).find((sql) => sql.includes('INSERT INTO core.outbox'))!;
   noEffectFence = texts(observer).find((sql) => sql.includes('FOR SHARE OF p'))!;
   await observer.close();
@@ -358,7 +358,9 @@ for (const option of ['actor', 'basis', 'principal', 'receipt', 'authorization',
     const observer = observe();
     await expect(
       f.scope(() =>
-        runCommand(pool, { partition, deadline: f.deadline, [option]: undefined }, async () => response(1)),
+        runCommand(pool, { maintenance: true, partition, deadline: f.deadline, [option]: undefined }, async () =>
+          response(1),
+        ),
       ),
     ).rejects.toThrow('Unsupported');
     expect(f.reservations()).toBe(0);
@@ -374,6 +376,7 @@ test('options getters and prototypes refuse before reading an unsupported option
       runCommand(
         pool,
         {
+          maintenance: true,
           partition,
           get deadline(): number {
             throw new Error('getter executed');
@@ -388,7 +391,11 @@ test('options getters and prototypes refuse before reading an unsupported option
     g.scope(() =>
       runCommand(
         pool,
-        Object.assign(Object.create({ clock: () => new Date() }), { partition, deadline: g.deadline }),
+        Object.assign(Object.create({ clock: () => new Date() }), {
+          maintenance: true,
+          partition,
+          deadline: g.deadline,
+        }),
         async () => response(1),
       ),
     ),
@@ -404,7 +411,7 @@ for (const mismatch of ['Pool', 'deadline']) {
       f.scope(() =>
         runCommand(
           mismatch === 'Pool' ? foreign : pool,
-          { partition, deadline: f.deadline + (mismatch === 'deadline' ? 1 : 0) },
+          { maintenance: true, partition, deadline: f.deadline + (mismatch === 'deadline' ? 1 : 0) },
           async () => response(1),
         ),
       ),
@@ -477,24 +484,28 @@ test('one association refuses nested, concurrent, repeated and escaped invocatio
     ).rejects.toThrow();
     const entered = barrier();
     const hold = barrier();
-    const first = runCommand(pool, { partition, deadline: f.deadline }, async () => {
+    const first = runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => {
       entered.release();
       await hold.waiting;
       return response(1);
     });
     await entered.waiting;
     try {
-      await expect(runCommand(pool, { partition, deadline: f.deadline }, async () => response(2))).rejects.toThrow();
+      await expect(
+        runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => response(2)),
+      ).rejects.toThrow();
       await expect(f.run()).rejects.toThrow();
     } finally {
       hold.release();
     }
     await first;
-    await expect(runCommand(pool, { partition, deadline: f.deadline }, async () => response(3))).rejects.toThrow();
+    await expect(
+      runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => response(3)),
+    ).rejects.toThrow();
     escaped = failed(
       (async () => {
         await resume.waiting;
-        return runCommand(pool, { partition, deadline: f.deadline }, async () => response(4));
+        return runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async () => response(4));
       })(),
     );
     return 1;
@@ -702,7 +713,7 @@ test('the outer callback closes descendant effects and escaped exact native quer
   const scope = failed(
     f.scope(async () => {
       child = failed(
-        runCommand(pool, { partition, deadline: f.deadline }, async (tx) => {
+        runCommand(pool, { maintenance: true, partition, deadline: f.deadline }, async (tx) => {
           escaped = tx;
           await tx.query(bodySQL);
           return response(1);
@@ -758,13 +769,13 @@ test('the old no-effect adapter receives exactly its frozen allowance and still 
   };
   await expect(
     withCommandDispatchLifetime(pool, deadline, owner, () =>
-      runCommand(pool, { partition, deadline }, async () => response(1)),
+      runCommand(pool, { maintenance: true, partition, deadline }, async () => response(1)),
     ),
   ).rejects.toThrow('Unsupported dispatch lifetime');
   expect(
     (
       await withCommandDispatchLifetime(pool, deadline, owner, () =>
-        runCommand(pool, { partition, deadline }, async () => noEffect(7)),
+        runCommand(pool, { maintenance: true, partition, deadline }, async () => noEffect(7)),
       )
     ).value,
   ).toBe(7);
@@ -779,24 +790,24 @@ test('the old no-effect adapter receives exactly its frozen allowance and still 
 
 test('ordinary events, schema refusal, noEffect and callback rules retain their genuine outcomes', async () => {
   const before = await position();
-  const outcome = await runCommand(pool, { partition }, async () => response(3));
+  const outcome = await runCommand(pool, { maintenance: true, partition }, async () => response(3));
   expect(outcome.position).toBe(before + 1n);
   await expect(
-    runCommand(pool, { partition }, async () => ({
+    runCommand(pool, { maintenance: true, partition }, async () => ({
       value: 1,
       events: [{ ...event(), data: { accountId: 'invalid' } }],
     })),
   ).rejects.toThrow('Invalid event data');
-  await expect(runCommand(pool, { partition }, async () => ({ value: 1, events: [] }))).rejects.toThrow(
-    'at least one event',
-  );
   await expect(
-    runCommand(pool, { partition }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition }, async () => ({ value: 1, events: [] })),
+  ).rejects.toThrow('at least one event');
+  await expect(
+    runCommand(pool, { maintenance: true, partition }, async (tx) => {
       registerCommandCallback(tx, () => {});
       return noEffect(1);
     }),
   ).rejects.toThrow('no-effect command registers no work');
-  expect((await runCommand(pool, { partition }, async () => noEffect(9))).value).toBe(9);
+  expect((await runCommand(pool, { maintenance: true, partition }, async () => noEffect(9))).value).toBe(9);
 });
 
 test('independent literal branch derivation uses max alternatives plus disjoint cleanup on every axis', () => {
@@ -897,7 +908,7 @@ test('expiry across reservation and changed immutable invocation refuse without 
   }
   expect(expired.ledger.receipt().used.statements).toBe(8);
   const changed = fixture();
-  const options = { partition, deadline: changed.deadline };
+  const options = { maintenance: true as const, partition, deadline: changed.deadline };
   changed.afterReserve(() => {
     options.deadline++;
   });

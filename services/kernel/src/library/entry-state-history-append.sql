@@ -3,7 +3,7 @@ WITH input AS (
          :incarnation_id::uuid AS incarnation_id, :prior_revision::nullable(integer) AS prior_revision,
          :revision::integer AS revision, :before_state::nullable(text) AS before_state,
          :before_profile_pin::nullable(jsonb) AS before_profile_pin, :after_state::text AS after_state,
-         :after_profile_pin::nullable(jsonb) AS after_profile_pin, :command_id::uuid AS command_id,
+         :after_profile_pin::jsonb AS after_profile_pin, :command_id::uuid AS command_id,
          :command_kind::text AS command_kind, :changed_at::timestamptz AS changed_at
 ), prior AS MATERIALIZED (
   SELECT history.coverage_complete

@@ -2,13 +2,11 @@ WITH input AS NOT MATERIALIZED (
   SELECT :settlement::text AS next_settlement, :time::timestamptz AS written_at,
          :observed_at::timestamptz AS observation_at, :transaction_id::uuid AS receipt_id,
          :record_first_paid::boolean AS record_first_paid,
-         NULLIF(:paid_disposition::text, '') AS disposition, :claimed_refresh::boolean AS claimed_refresh
+         NULLIF(:paid_disposition::text, '') AS disposition
 ), disposition AS NOT MATERIALIZED (
   SELECT o.route, o.order_id, o.revision,
          input.disposition IS NOT NULL AND input.next_settlement = 'paid'
-           AND (o.first_paid_at IS NOT NULL OR (input.record_first_paid AND o.settlement <> 'paid'))
-           AND (input.claimed_refresh OR o.paid_disposition_at IS NULL
-                OR input.observation_at >= o.paid_disposition_at) AS applies
+           AND (o.first_paid_at IS NOT NULL OR (input.record_first_paid AND o.settlement <> 'paid')) AS applies
   FROM commerce.purchase_order o CROSS JOIN input
   WHERE o.route = :route::integer AND o.order_id = :id::uuid AND o.revision = :revision::integer
 ), applied AS (

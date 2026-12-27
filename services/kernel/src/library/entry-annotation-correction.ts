@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import type { Pool, PoolClient } from 'pg';
 import { readAccount } from './access-port.ts';
 import { GrantDeniedError, LifecycleDeniedError } from '../access/contract/errors.ts';
@@ -161,16 +162,9 @@ function parse(value: unknown): ParsedSelection[] {
   return items;
 }
 
-function requireOwner(
-  actor: Actor,
-  action: 'library_entry:read' | 'library_entry:update',
-  alsoRead = false,
-): AccountActor {
-  if (
-    actor.kind !== 'account' ||
-    !actor.scopes.includes(action) ||
-    (alsoRead && !actor.scopes.includes('library_entry:read'))
-  )
+function requireOwner(actor: Actor, action: 'library_entry:read' | 'library_entry:update'): AccountActor {
+  const required = action === 'library_entry:update' ? ENTRY_REVIEW_ACTIONS : [action];
+  if (actor.kind !== 'account' || !required.every((scope) => actor.scopes.includes(scope)))
     throw new GrantDeniedError();
   requireRoute(actor.accountId);
   return actor;
@@ -278,7 +272,7 @@ export function createEntryAnnotationCorrectionCommands(dependencies: Dependenci
   }
 
   async function insertReview(actor: Actor, selections: ParsedSelection[]) {
-    const owner = requireOwner(actor, 'library_entry:update', true);
+    const owner = requireOwner(actor, 'library_entry:update');
     const route = requireRoute(owner.accountId);
     if (selections.some((selected) => routeOf(selected.incarnationId) !== route)) throw invalid();
     const now = nowOf(clock);
@@ -545,7 +539,7 @@ export function createEntryAnnotationCorrectionCommands(dependencies: Dependenci
     position: number,
     outcome: EntryAnnotationCorrectionItem['outcome'],
   ) {
-    const owner = requireOwner(actor, 'library_entry:update', true);
+    const owner = requireOwner(actor, 'library_entry:update');
     const route = requireRoute(owner.accountId);
     await withConnection(pool, async (client) => {
       await client.query('BEGIN');
@@ -575,7 +569,7 @@ export function createEntryAnnotationCorrectionCommands(dependencies: Dependenci
   }
 
   async function confirmItem(actor: Actor, reviewId: string, epoch: string, position: number) {
-    const owner = requireOwner(actor, 'library_entry:update', true);
+    const owner = requireOwner(actor, 'library_entry:update');
     const id = routedId(reviewId);
     if (!Number.isInteger(position) || position < 0 || position >= ENTRY_ANNOTATION_CORRECTION_LIMITS.selection)
       throw invalid();
@@ -647,7 +641,7 @@ export function createEntryAnnotationCorrectionCommands(dependencies: Dependenci
   }
 
   async function cancel(actor: Actor, reviewId: string, epoch: string) {
-    const owner = requireOwner(actor, 'library_entry:update', true);
+    const owner = requireOwner(actor, 'library_entry:update');
     const id = routedId(reviewId);
     const review = await readHeader(actor, id);
     if (review.epoch !== routedId(epoch)) throw new EntryAnnotationCorrectionConflictError('epoch');
@@ -778,6 +772,7 @@ export async function purgeExpiredEntryAnnotationReviews(
         const outcome = await runCommand(
           pool,
           {
+            maintenance: true,
             partition,
             deadline,
             clock,

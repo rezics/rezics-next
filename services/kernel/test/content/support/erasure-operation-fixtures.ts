@@ -557,7 +557,8 @@ async function writeBulkPosts(
       partition: partitionOf(input.route),
       deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account', id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     },
     async (tx, command) => {
       const at = authoritativeTimeValue(command.time);

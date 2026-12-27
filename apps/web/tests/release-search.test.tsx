@@ -15,7 +15,7 @@ import { locales } from '../src/paraglide/runtime.js';
 import { hitCalendarDate, releaseDateText } from '../src/search/release-search-date';
 const { ResultRow } = await import('../src/search/results');
 import { listKeyFacts } from '../src/media/type-presentation';
-const { parseDiscoveryPage, parseLegacySearchPage, readDiscovery } = await import('../src/search/discovery');
+const { parseDiscoveryPage, parseCatalogueSearchPage, readDiscovery } = await import('../src/search/discovery');
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { admittedReleaseSearchControls, admittedReleaseSearchTypes, type FilterRelease } from '@rezics/filter';
 import {
@@ -189,7 +189,7 @@ function releasePages(date: object) {
       next: null,
       as_of: '2026-11-04T00:00:00Z',
     },
-    legacy: {
+    catalogue: {
       subjects: [{ id: releaseId, type: releaseType, summary, ...fields }],
       next: null,
       as_of: '2026-11-04T00:00:00Z',
@@ -255,9 +255,9 @@ test('both public response readers preserve recorded precision through localized
     const pages = releasePages(date);
     const hit = parseDiscoveryPage(pages.discovery)!.hits[0]!;
     if (hit.summary.kind !== 'subject') throw new Error('Expected a subject');
-    const legacy = parseLegacySearchPage(pages.legacy)!.subjects[0]!;
-    for (const facts of [hit.facts, legacy.facts]) {
-      expect(facts).toEqual(pages.legacy.subjects[0]!.facts);
+    const catalogue = parseCatalogueSearchPage(pages.catalogue)!.subjects[0]!;
+    for (const facts of [hit.facts, catalogue.facts]) {
+      expect(facts).toEqual(pages.catalogue.subjects[0]!.facts);
       for (const locale of locales) {
         const html = renderToStaticMarkup(
           createElement(ResultRow, {
@@ -284,7 +284,8 @@ test('malformed wire dates make the response unavailable instead of silently bec
   ]) {
     const pages = releasePages(date);
     expect(parseDiscoveryPage(pages.discovery)).toBeUndefined();
-    expect(parseLegacySearchPage(pages.legacy)).toBeUndefined();
+    expect(parseCatalogueSearchPage(pages.catalogue)).toBeUndefined();
+    expect(parseReleaseSearchGroupsPage(groupedPage(date))).toBeUndefined();
     const response = await readDiscovery({ representation: 'discovery-v1', languages: ['en'] }, async () => ({
       status: 200,
       data: pages.discovery,
@@ -829,6 +830,9 @@ test('grouped responses retain current cards and render independent work expansi
     [{ ...response.groups[0], releases: [groupedCard({ year: 2024 }), groupedCard({ year: 2024 })] }],
   ])
     expect(parseReleaseSearchGroupsPage({ ...response, groups })).toBeUndefined();
+  expect(
+    parseReleaseSearchGroupsPage({ ...response, groups: [{ ...standalone, workLink: ['unproven'] }] }),
+  ).toBeUndefined();
   expect(parseReleaseSearchGroupsPage({ ...response, status: 'preparing' })).toBeUndefined();
   expect(
     parseReleaseSearchChildrenPage({
@@ -1039,7 +1043,8 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
     expect(work(firstWork).textContent).not.toContain('First edition');
     expect(work(secondWork).textContent).not.toContain('Second edition');
     expect(continueButton(firstWork)).toBeNull();
-    expect(work(firstWork).textContent).toContain(m.release_search_terminal({}, { locale: 'en' }));
+    expect(work(firstWork).textContent).toContain(m.release_search_child_terminal({}, { locale: 'en' }));
+    expect(work(firstWork).textContent).not.toContain(m.release_search_terminal({}, { locale: 'en' }));
     expect(window.document.activeElement).toBe(work(firstWork).querySelector('details'));
     expect(work(firstWork).querySelector('a')?.getAttribute('href')).toContain(firstLater);
   } finally {
@@ -1076,7 +1081,7 @@ test('current release visits retire pending windows and bound cursor progress wi
   };
   let reader = makeReader();
   const parsed = parseReleaseSearch(
-    { subtype: releaseType, language: 'ja, en', gte: '2024-02', threshold: '1' },
+    { subtype: releaseType, language: 'ja, en', gte: '2024-02', threshold: '1', cursor: 'later-group' },
     bundledRelease,
     'en',
   );
@@ -1230,8 +1235,10 @@ test('current release visits retire pending windows and bound cursor progress wi
     expect(button()).toBeNull();
     expect(group().textContent).toContain(m.release_search_child_window({ count: 0 }, { locale: 'ja' }));
     expect(group().textContent).toContain(m.release_search_child_restart_needed({}, { locale: 'ja' }));
-    expect(group().textContent).not.toContain(m.release_search_terminal({}, { locale: 'ja' }));
-    expect(group().querySelector('a')!.getAttribute('href')).not.toContain('cursor=');
+    expect(group().textContent).not.toContain(m.release_search_child_terminal({}, { locale: 'ja' }));
+    const firstResults = group().querySelector('a')!;
+    expect(firstResults.textContent).toBe(m.release_search_child_first({}, { locale: 'ja' }));
+    expect(firstResults.getAttribute('href')).toBe(releaseSearchHref('ja', parsed.form));
 
     currentPage = { ...currentPage, as_of: '2026-11-06T00:00:00Z' };
     await render();

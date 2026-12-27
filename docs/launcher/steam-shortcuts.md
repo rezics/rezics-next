@@ -1,11 +1,41 @@
 # Start an installed game from Steam
 
-Use the [local host module](../../examples/launcher/steam-shortcuts.mjs) to add a non-Steam shortcut for
-an existing Launcher installation. The packaged Windows host can start a local game or visual novel
-with Launcher closed. For Minecraft, prepare the instance and keep Launcher open with a signed-in
-account, or sign in on a running [terminal host](../../apps/launcher/README.md#game-sessions-without-a-window).
+In the installed Windows Launcher, add a game to one Steam account as a non-Steam shortcut.
+The installed host can start local games and visual novels with Launcher closed. For Minecraft,
+install the instance first and keep Launcher open with a signed-in Minecraft account, or sign in
+on a running [terminal host](../../apps/launcher/games.md#start-and-stop-a-game).
+
+For a [BepInEx game](thunderstore.md#choose-what-play-loads), the shortcut follows the setup
+currently approved for the installation. It uses direct process tracking. If the executable hands
+off to another program, start from Launcher with [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game).
 
 ## Add a shortcut
+
+1. In **Library**, right-click an installed game or open its **…** menu and select **Add to Steam**.
+   For keyboard access, Tab to the game’s options button, press Enter and select the action with
+   the arrow keys. Compare the edition labels or short references when titles match.
+2. Choose the Steam account on this PC. Launcher checks the default Windows Steam folder for
+   local display names and numeric account folders. If Steam is elsewhere, choose **Browse** and
+   select the Steam folder, its `userdata` folder or one account’s `userdata\<number>\config`.
+   Accounts sharing a name or missing a name show their numbers. If no account appears, sign in
+   to the Steam client on this PC first.
+3. Set the title to show in Steam and choose **Review shortcut**. Compare the account number with
+   the destination folder. **Launch command and backup** shows the installed host, working directory,
+   launch options and any backup path. **Edit** returns to the account and title without writing.
+4. In Steam, choose **Steam → Exit**. Close other shortcut editors. Confirm they are closed and
+   choose **Add to Steam**. Keep them closed until Launcher confirms the addition.
+5. Start Steam with the selected account and play the new title from its Library. The shortcut
+   records the Launcher profile path and installation ID. It leaves your game files and Launcher
+   title in place and copies no game arguments, account credentials or tokens.
+
+If the file or installation changes, review the updated destination and backup before confirming again.
+For a conflicting app ID, choose a different shortcut title. If this account already has the same
+installation, use its existing shortcut or select another account. To replace an old shortcut, remove
+it from Steam, exit Steam and review the new one in Launcher.
+
+## Add from a terminal
+
+The [local host module](../../examples/launcher/steam-shortcuts.mjs) also supports a terminal review.
 
 1. Find your installation with `list-installed`. In PowerShell, set the path to your installed host
    and the profile you use to play.
@@ -17,7 +47,7 @@ account, or sign in on a running [terminal host](../../apps/launcher/README.md#g
    ```
 
 2. Exit Steam completely. Quit Launcher from the tray and close any terminal host using this profile.
-   The [run command](../../apps/launcher/README.md#headless-launcher-host) needs exclusive access.
+   The [run command](../../apps/launcher/host.md) needs exclusive access.
    Set the instance ID from step 1 and choose the existing config folder for the Steam account you want.
    Run the following from the repository root, replacing both example values.
 
@@ -48,7 +78,15 @@ to desktop credentials. Minecraft sign-in and entitlement checks still apply.
 
 ## Review and recovery
 
-Trusted local modules can use `host.core.steamShortcuts.preview(request)` with a
+The desktop reads only local account folders and uses
+[the local display name](https://steamcommunity.com/sharedfiles/filedetails/?id=628406428)
+from `UserLocalConfigStore → friends → PersonaName` in `config/localconfig.vdf` when available.
+Linked, oversized or unreadable metadata leaves the number available. It never uses a friend’s nested
+name or reads Steam login files. The desktop passes a one-use review ticket back to Main. Main keeps the
+selected folder and derives `rezics-launcher-host.exe` from the installed Launcher executable.
+
+Trusted local modules can list local choices with `host.core.steamShortcuts.accounts(folder)` and
+use `host.core.steamShortcuts.preview(request)` with a
 [`SteamShortcutRequest`](../../packages/launcher-core/src/steam-shortcuts.ts). Use the installed
 host's `process.execPath` for `hostExecutable`. After approval, call
 `host.core.steamShortcuts.apply(request, { revision: preview.revision, confirmWrite: true, steamStopped: true })`.

@@ -42,6 +42,28 @@ function offline(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
+  if (mode === 'provider') {
+    // System providers run without a network origin. Ship one classic script
+    // so WebKit can load signed bundle resources without module fetches.
+    return {
+      base: './',
+      publicDir: 'provider',
+      plugins: [tailwindcss()],
+      define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+      worker: { format: 'es' as const },
+      build: {
+        outDir: 'dist-provider',
+        target: 'es2022',
+        lib: {
+          entry: 'src/provider-entry.tsx',
+          name: 'VaultProviderUI',
+          formats: ['iife' as const],
+          fileName: () => 'provider.js',
+          cssFileName: 'provider',
+        },
+      },
+    };
+  }
   const extension = mode === 'extension';
   const host = process.env.TAURI_DEV_HOST || '127.0.0.1';
   const port = 1470;

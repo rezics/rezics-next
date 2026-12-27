@@ -125,9 +125,10 @@ async function operation(bearer: string, receiptKey = Bun.randomUUIDv7()) {
     {
       partition: partitionOf(resource.route),
       deadline: ctx.deadline,
-      basis,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
       authorization,
-      receipt: { actorAccountId: actor.accountId, kind: 'test.delegated.update', key: receiptKey, digest },
+      receipt: { kind: 'test.delegated.update', key: receiptKey, digest },
     },
     async (tx) => {
       await tx.query('UPDATE delegated_operation SET executions=executions+1 WHERE id=1');

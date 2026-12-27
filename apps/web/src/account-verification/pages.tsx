@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { ApplicationEvidence, Evidence } from './evidence';
@@ -231,7 +232,8 @@ function ReviewPageViewContent({
                     {command && operation.result?.state !== 'accepted' && (
                       <div className="space-y-2 break-words">
                         <p>
-                          {m.av_application()}: {command.targetId}
+                          {m.av_application()}{' '}
+                          <ResourceIdentifier value={command.targetId} label={m.av_application()} />
                         </p>
                         <p>
                           {m.av_decision()}: {actionLabel(command.action)}
@@ -394,16 +396,6 @@ function ReviewPageViewContent({
   );
 }
 
-function EntryId({ id, other }: { id: string; other: string }) {
-  const offset = [...id].findIndex((character, index) => character !== other[index]);
-  return (
-    <p dir="ltr" className="font-mono text-sm text-muted-foreground">
-      {id.slice(0, offset)}
-      <strong className="text-foreground">{id.slice(offset)}</strong>
-    </p>
-  );
-}
-
 function subjectKind(type?: string | null) {
   if (type === 'schema:Person') return m.settings_verification_person();
   if (type === 'schema:Organization') return m.settings_verification_organization();
@@ -457,7 +449,9 @@ function AccountVerificationPageViewContent({
   const requestedKind = subjectKind(value?.requestedType) ?? subjectKind(publishedSubject?.type);
   const ambiguous =
     different && (!requestedLabel || (requestedLabel === publicSubject.label && requestedKind === publicKind));
-  const currentId = ambiguous ? <EntryId id={publicSubject.id} other={request.catalogueSubjectId} /> : null;
+  const currentId = ambiguous ? (
+    <ResourceIdentifier value={publicSubject.id} peers={[request.catalogueSubjectId]} />
+  ) : null;
   const detailedState = request?.state === 'approving' || request?.state === 'failed';
   const authorized = !!viewerId && actions.length > 0;
   const operation = useOperationAttempt(
@@ -570,8 +564,13 @@ function AccountVerificationPageViewContent({
                       {requestedLabel ?? m.av_requested_subject()}
                     </VerificationLink>
                     {requestedKind && <span className="text-sm text-muted-foreground">{requestedKind}</span>}
+                    {(!requestedLabel || ambiguous) && (
+                      <ResourceIdentifier
+                        value={request.catalogueSubjectId}
+                        peers={ambiguous ? [publicSubject.id] : undefined}
+                      />
+                    )}
                   </div>
-                  {ambiguous && <EntryId id={request.catalogueSubjectId} other={publicSubject.id} />}
                   <RequestDetails request={request} />
                   <ApplicationEvidence request={request} />
                 </>

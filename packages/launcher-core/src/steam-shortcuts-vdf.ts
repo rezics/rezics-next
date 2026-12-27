@@ -68,7 +68,9 @@ function availableIndex(bytes: Buffer, shortcut: Shortcut, exe: string, appId: n
       entry.get('rezicsinstance') === shortcut.instanceId ||
       (program === exe && entry.get('launchoptions') === shortcut.launchOptions)
     )
-      throw new Error('Steam already has a shortcut for this installation.');
+      throw new Error(
+        'Steam already has a shortcut for this installation. Use it in your Steam Library or choose another account.',
+      );
     const id =
       entry.get('appid') ??
       (typeof program === 'string' && typeof name === 'string' ? steamAppId(program, name) : undefined);

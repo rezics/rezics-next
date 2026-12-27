@@ -169,7 +169,7 @@ async function pendingReservation(pool: pg.Pool, partition: number, target: stri
      SELECT partition_no,$2,CASE WHEN position>0 THEN epoch END,position FROM core.partition WHERE partition_no=$1`,
     [partition, consumer],
   );
-  const birth = await runCommand(pool, { partition }, async () => ({
+  const birth = await runCommand(pool, { maintenance: true, partition }, async () => ({
     value: null,
     events: [{ type: 'com.rezics.subject.created.v1', subject: original, data: { id: original } }],
   }));
