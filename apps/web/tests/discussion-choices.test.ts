@@ -96,6 +96,55 @@ test('inherited manager rules and the complete restricted combination protect bo
   expect(validDiscussionChoices(page, pair)).toBe(true);
 });
 
+test('a writer can replace one branch of a protected combination when neither single toggle is legal', () => {
+  const page = discussionForm(realmWithForm);
+  const section = page.fields[0]!;
+  section.maximum = 2;
+  section.options.push(
+    { ...option(2), parentId: optionId },
+    { ...option(3), parentId: optionId },
+    { ...option(4), managerOnly: true },
+    option(5),
+    { ...option(6), parentId: optionId, managerOnly: true },
+    { id: id(7), parentId: optionId, managerOnly: false },
+  );
+  page.fields.push({
+    ...section,
+    id: id(21),
+    name: 'Status',
+    required: false,
+    options: [
+      { ...option(8), restrictedWith: [optionId] },
+      { ...option(9), restrictedWith: [id(2), id(3)] },
+    ],
+  });
+  page.thread = thread([id(2), id(4), id(8)]);
+  const working = [...page.thread.choices];
+  const row = (n: number) =>
+    discussionChoices(page)
+      .operations(working, section)
+      .find(({ option }) => option.id === id(n));
+  expect(row(2)?.blocked).toBe('manager');
+  expect(row(3)?.blocked).toBe('maximum');
+  expect(row(2)?.replacements.map(({ id }) => id)).toEqual([optionId, id(3)]);
+  working.push(id(9));
+  expect(row(4)?.replacements).toEqual([]);
+  expect(row(7)).toBeUndefined();
+  const next = [id(3), id(4), id(8), id(9)];
+  expect(row(2)?.replacements).toEqual([
+    { id: optionId, next: [optionId, id(4), id(8), id(9)] },
+    { id: id(3), next },
+  ]);
+  expect(validDiscussionChoices(page, next)).toBe(true);
+
+  // Even with a spare slot, adding the sibling first would enter a second protected combination.
+  section.maximum = 3;
+  expect(row(3)?.blocked).toBe('manager');
+  expect(row(2)?.replacements).toContainEqual({ id: id(3), next });
+  page.thread.canClassify = false;
+  expect(row(2)?.replacements).toEqual([]);
+});
+
 test('only an unambiguous current direct selection can prefill, and approvals require an exact published reference', () => {
   const page = discussionForm(realmWithForm);
   const subjectId = id(12);

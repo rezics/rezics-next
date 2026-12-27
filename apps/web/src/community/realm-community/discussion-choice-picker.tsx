@@ -1,9 +1,12 @@
 import type { DiscussionClassificationsPage } from '@rezics/client';
+import { Menu } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { classificationLabels, fullLabel } from './classification-labels';
 import { discussionChoices } from './discussion-choices';
 
 export { validDiscussionChoices } from './discussion-choices';
@@ -57,17 +60,32 @@ export function DiscussionChoicePicker({
 }) {
   const prefix = useId();
   const rules = discussionChoices(page);
+  const region = useRef<HTMLDivElement>(null);
+  // Replacing removes the opener. Focus the new choice only after its edit was accepted.
+  const focus = useRef<{ id: string; next: string[] } | null>(null);
+  useLayoutEffect(() => {
+    const pending = focus.current;
+    focus.current = null;
+    if (pending?.next !== choices) return;
+    region.current?.querySelector<HTMLButtonElement>(`[data-replace-choice="${pending.id}"]`)?.focus();
+  }, [choices]);
+
+  // Use the same disambiguated paths as the Thread labels, without navigation.
+  let names: ReturnType<typeof classificationLabels> | undefined;
+  function label(id: string) {
+    names ??= classificationLabels(page);
+    return names.get(id)!;
+  }
   return (
-    <div className="min-w-0 space-y-4">
+    <div ref={region} className="min-w-0 space-y-4">
       {page.fields.map((field) => {
-        const selected = field.options.filter((option) => choices.includes(option.id));
-        const options = field.options.filter((option) => rules.paths.has(option.id));
+        const options = rules.operations(choices, field);
+        const selected = options.filter((row) => row.checked);
         const missing = field.required && !selected.length;
         // A different selection can release a combination or limit. Only a missing
         // path or an inherited management requirement rules out a choice entirely.
         const needsRepair =
-          missing &&
-          !options.some((option) => page.canManage || !rules.paths.get(option.id)!.some((value) => value.managerOnly));
+          missing && !options.some(({ path }) => page.canManage || !path.some((value) => value.managerOnly));
         const hint = !options.length
           ? m.rfc_no_choices()
           : missing
@@ -87,12 +105,24 @@ export function DiscussionChoicePicker({
                 : hint}
             </p>
             <div className="grid min-w-0 gap-x-4 sm:grid-cols-2">
-              {options.map((option) => {
-                const checked = choices.includes(option.id);
-                const next = rules.toggle(choices, field, option.id);
-                const blocked = rules.blocked(next, choices);
+              {options.map(({ option, path, checked, next, blocked, replacements }) => {
                 const id = `${prefix}-${option.id}`;
-                const path = rules.paths.get(option.id)!;
+                const source = replacements.length ? fullLabel(label(option.id)) : null;
+                const restriction =
+                  blocked === 'approval'
+                    ? m.rfc_approval()
+                    : blocked === 'unavailable'
+                      ? m.rfc_unavailable()
+                      : blocked === 'manager'
+                        ? source
+                          ? m.rfc_replace_hint()
+                          : m.rfc_manager()
+                        : null;
+                const alternatives = replacements.map(({ id, next }) => ({
+                  id,
+                  next,
+                  name: label(id).path.join(' › '),
+                }));
                 return (
                   <Field key={option.id} orientation="horizontal" className="min-h-11 min-w-0 gap-2">
                     <Checkbox
@@ -118,17 +148,48 @@ export function DiscussionChoicePicker({
                         {option.description ? (
                           <bdi className="block text-xs font-normal text-muted-foreground">{option.description}</bdi>
                         ) : null}
-                        {blocked && blocked !== 'maximum' ? (
-                          <span className="block text-xs font-normal text-muted-foreground">
-                            {blocked === 'approval'
-                              ? m.rfc_approval()
-                              : blocked === 'manager'
-                                ? m.rfc_manager()
-                                : m.rfc_unavailable()}
-                          </span>
+                        {restriction ? (
+                          <span className="block text-xs font-normal text-muted-foreground">{restriction}</span>
                         ) : null}
                       </span>
                     </FieldLabel>
+                    {source && !disabled && (
+                      <Menu
+                        key={JSON.stringify([
+                          page.policyRevision,
+                          page.thread?.revision,
+                          choices,
+                          source,
+                          alternatives.map(({ id, name }) => [id, name]),
+                        ])}
+                        title={m.rfc_replace()}
+                        sheetDescription={
+                          <span className="line-clamp-4" dir="auto">
+                            {source}
+                          </span>
+                        }
+                        closeOnNavigation
+                        trigger={
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="ui-control-sm"
+                            aria-label={m.rfc_replace_choice({ name: source })}
+                            data-replace-choice={option.id}
+                          >
+                            {m.rfc_replace()}
+                          </Button>
+                        }
+                        entries={alternatives.map(({ id, next, name }) => ({
+                          type: 'item',
+                          label: name,
+                          onSelect: () => {
+                            focus.current = { id, next };
+                            onChange(next);
+                          },
+                        }))}
+                      />
+                    )}
                   </Field>
                 );
               })}
