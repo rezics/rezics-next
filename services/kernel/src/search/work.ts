@@ -20,6 +20,7 @@ import { createScopePreparation } from './scope-preparation.ts';
 import { createScopePreparationStore, SCOPE_PREPARATION_WORKFLOW } from './scope-preparation-store.ts';
 import { drainVisitorOrders } from './collection-visit-store.ts';
 import { retireVisitorPit } from './collection-visit-pit.ts';
+import { startCollectionTitleMaintenance } from './collection-title-maintenance.ts';
 import { createPublicPreparationStore, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
@@ -404,6 +405,8 @@ export function createSearchWorkModule(
             })
           : undefined;
       const creditSearch = composeCreditSearch?.(context.pool, routeKey);
+      if (!context.drainOriginals)
+        context.addService(() => startCollectionTitleMaintenance(context.pool, search, searchConfig.prefix));
       context.addService(() =>
         startServingPitRetirement(context.pool, search, searchConfig.prefix, (deadline) =>
           retireVisitorPit(context.pool, search, searchConfig.prefix, deadline),
