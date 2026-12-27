@@ -22,6 +22,7 @@ import {
   readKnowledgeCollaborativeComparison,
   readKnowledgeCollaborativeHead,
   readKnowledgeCollaborativeOutline,
+  readNotebookTitles,
   readKnowledgeCollaborationVisit,
   readKnowledgeCollaboratorsVisit,
   reviseKnowledgeCollaborativeHead,
@@ -175,6 +176,11 @@ function navigationOperations(visit: Visit): KnowledgeNavigationOperations {
   return {
     current: visit.current,
     subscribeRetirement: visit.subscribeRetirement,
+    findTitles: (request) =>
+      readNotebookTitles({
+        data: { ...request, notebookId: visit.notebookId, expected: visit.expected, collaboration: true },
+        headers: headers(visit.expected.csrfToken),
+      }),
     async read(request) {
       if (request.kind !== 'outline') return { state: 'denied' };
       const result = await readKnowledgeCollaborativeOutline({

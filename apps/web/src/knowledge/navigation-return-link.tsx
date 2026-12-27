@@ -76,7 +76,9 @@ export function KnowledgeNavigationReturnLink({
         }}
       >
         <ArrowLeft aria-hidden className="size-4 shrink-0" />
-        {m.knowledge_navigation_return({}, { locale: locale as never })}
+        {returning.hasTitleSearch
+          ? m.knowledge_find_return({}, { locale: locale as never })
+          : m.knowledge_navigation_return({}, { locale: locale as never })}
       </Link>
     </div>
   );

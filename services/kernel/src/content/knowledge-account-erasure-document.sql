@@ -11,7 +11,7 @@ WITH input AS MATERIALIZED (
   FOR UPDATE OF document
 )
 UPDATE content.knowledge_document document
-SET account_erased=true,head_revision_id=NULL,created_transaction_id=NULL,created_at=NULL,
+SET account_erased=true,head_revision_id=NULL,title_key=NULL,created_transaction_id=NULL,created_at=NULL,
     retained_public_generation=CASE WHEN selected.keep_public THEN document.retained_public_generation ELSE NULL END,
     current_publication_id=CASE WHEN selected.keep_public THEN document.current_publication_id ELSE NULL END,
     deleted_at=NULL,

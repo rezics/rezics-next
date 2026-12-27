@@ -44,6 +44,7 @@ import {
   type KnowledgeOwnedNotebookRow,
 } from './knowledge-store.ts';
 import { admitsKnowledgeAncestorPath } from './knowledge-tree.ts';
+import { knowledgeTitlePage } from './knowledge-title-page.ts';
 import { readKnowledgeOrderPage } from './knowledge-order.ts';
 import { readKnowledgeOwnedSubjectNotebookPage } from './knowledge-subject-notebooks.ts';
 
@@ -452,23 +453,34 @@ export async function readKnowledgeOutline(
   const parentId = page.parentPlacementId ?? null;
   const limit = page.limit;
   const appliedSubjectId = query.appliedSubjectId;
+  const prefix = query.titlePrefix?.trim();
+  if (
+    query.titlePrefix !== undefined &&
+    (!prefix ||
+      prefix.includes('\0') ||
+      prefix.length > 512 ||
+      parentId !== null ||
+      appliedSubjectId ||
+      query.revisionId ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > KNOWLEDGE_PAGE_LIMIT)
+  )
+    throw new KnowledgeInvalidInputError();
   const binding = knowledgeCursorBinding(
     notebookRead
       ? 'GET /v1/knowledge/notebooks/:id/collaboration/outline'
       : 'GET /v1/accounts/:accountId/knowledge/notebooks/:notebookId/outline',
     readContext.actor.accountId,
-    { limit, notebookId, parentPlacementId: parentId, ...(appliedSubjectId ? { appliedSubjectId } : {}) },
+    {
+      limit,
+      notebookId,
+      parentPlacementId: parentId,
+      ...(prefix ? { titlePrefix: prefix } : {}),
+      ...(appliedSubjectId ? { appliedSubjectId } : {}),
+    },
   );
   const cursor = await readCursor(deps, binding, page.cursor);
-  if (
-    cursor &&
-    (cursor.after.length !== 3 ||
-      !validRoutedKey(cursor.after[0], sourceRoute) ||
-      !validCursorPosition(cursor.after[1]) ||
-      !validRoutedKey(cursor.after[2], sourceRoute))
-  )
-    invalidCursor();
-  const after = cursor?.after as readonly string[] | undefined;
   const check =
     notebookRead ??
     (await accessCheck(
@@ -478,6 +490,61 @@ export async function readKnowledgeOutline(
       { route: sourceRoute, id: accountId },
       { pool: deps.pool, deadline: readContext.deadline },
     ));
+  if (prefix) {
+    const [structure, titles, document] = cursor?.after ?? [];
+    if (
+      cursor &&
+      (cursor.after.length !== 3 ||
+        !validRoutedKey(structure, sourceRoute) ||
+        typeof titles !== 'string' ||
+        !validRoutedKey(document, sourceRoute))
+    )
+      invalidCursor();
+    const result = await snapshot(deps, notebookId, readContext, async (client) => {
+      if (!(await check(client))) return null;
+      const notebook = await knowledgeNotebookSelection(client, sourceRoute, notebookId);
+      if (!notebook || notebook.owner_account_id !== accountId) return null;
+      const { structure_revision_id: structureRevisionId, title_revision_id: titleRevisionId } = notebook;
+      if (cursor && (structure !== structureRevisionId || titles !== titleRevisionId))
+        throw new KnowledgeStaleCursorError();
+      const page = await knowledgeTitlePage(
+        client,
+        sourceRoute,
+        notebookId,
+        prefix,
+        typeof document === 'string' ? document : undefined,
+        limit,
+      );
+      return { structureRevisionId, titleRevisionId, ...page };
+    });
+    if (!result.value) throw new KnowledgeNotFoundError();
+    if (cursor && cursor.epoch !== result.anchor.epoch) throw new KnowledgeStaleCursorError();
+    const { last, ...page } = result.value;
+    const next = last
+      ? encodeCursor(
+          deps.tokens,
+          binding,
+          {
+            epoch: result.anchor.epoch,
+            after: [page.structureRevisionId, page.titleRevisionId, last],
+          },
+          deps.clock().getTime(),
+        )
+      : null;
+    return {
+      value: { notebookId, titlePrefix: prefix, parentPlacementId: null, ...page, next },
+      anchors: [result.anchor],
+    };
+  }
+  if (
+    cursor &&
+    (cursor.after.length !== 3 ||
+      !validRoutedKey(cursor.after[0], sourceRoute) ||
+      !validCursorPosition(cursor.after[1]) ||
+      !validRoutedKey(cursor.after[2], sourceRoute))
+  )
+    invalidCursor();
+  const after = cursor?.after as readonly string[] | undefined;
   const verifyAppliedSubject = appliedSubjectId
     ? await prepareKnowledgeSubjectDisclosure(deps, [appliedSubjectId], readContext)
     : undefined;

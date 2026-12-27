@@ -86,6 +86,8 @@ test('current outlines read one parent path per nested page and skip hidden chil
   }
   await f.command(`/v1/knowledge/documents/${parent.documentId}:trash`, w.input('0'), 200);
   expect((await f.call('GET', branch)).status).toBe(404);
+  // A live leaf's index entry remains after the parent is hidden.
+  expect((await f.call('GET', `${outline}?titlePrefix=First`)).value).toMatchObject({ placements: [], next: null });
 });
 
 test('the private notebook trash lists searchable recoverable roots and reuses document recovery', async () => {
