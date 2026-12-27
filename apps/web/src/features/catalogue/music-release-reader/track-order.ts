@@ -138,7 +138,8 @@ export function align(left: Entry[], right: Entry[]) {
     const candidates = labels[1].get(row.title);
     if (labels[0].get(row.title)?.size !== 1 || candidates?.size !== 1) continue;
     const [id] = candidates;
-    const other = id && groups.get(id);
+    if (!id) continue;
+    const other = groups.get(id);
     if (!other || other.left.length || other.right.length !== 1) continue;
     group.right = other.right;
     groups.delete(id);
