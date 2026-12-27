@@ -1,4 +1,3 @@
-import type { DiscussionClassificationsPage } from '@rezics/client';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Label } from '@rezics/ui/shadcn/label';
 import { searchContentSubjects } from '../../threads/content-subject-search';
@@ -13,7 +12,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { choiceIds, managedHref, type ManagedFilters } from './managed-address';
-import type { ClassificationLabel } from './classification-labels';
+import type { ClassificationLabel, ManagedPage } from './classification-labels';
 
 function Toggle({
   checked,
@@ -41,7 +40,7 @@ function Toggle({
 }
 
 type FilterProps = {
-  page: DiscussionClassificationsPage;
+  page: ManagedPage;
   labels: Map<string, ClassificationLabel>;
   query: ManagedFilters;
   path: string;
@@ -122,7 +121,11 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
   const hasChildren = selected.some((key) =>
     page.fields.some((field) => field.options.some((option) => option.parentId === key && labels.has(option.id))),
   );
-  const emptyFields = page.fields.filter((field) => field.options.every((option) => labels.has(option.id)));
+  const emptyFields = page.fields.filter(
+    (field) =>
+      ('canFilterEmpty' in field ? field.canFilterEmpty : true) &&
+      field.options.every((option) => labels.has(option.id)),
+  );
   function toggle(key: string, checked: boolean) {
     if (checked && labels.get(key)?.field.id === empty) without('');
     select(checked ? [...selected, key] : selected.filter((item) => item !== key));

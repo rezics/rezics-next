@@ -1,4 +1,4 @@
-import type { RealmDiscussionSubjectsPage } from '@rezics/client';
+import type { LinkedDiscussionPage } from './linked-subject-address';
 import { pickText } from '@rezics/composition';
 import { useLayoutEffect, useState } from 'react';
 import { readWithin } from '../../kernel/read-deadline';
@@ -11,7 +11,7 @@ import { useSubjectFilter } from './linked-subject-filter';
 
 type Choice = { id: string; name: string; language: string | null };
 type Lookup = {
-  page: RealmDiscussionSubjectsPage;
+  page: LinkedDiscussionPage;
   current: () => boolean;
   controller: AbortController;
   result: 'pending' | 'unavailable' | Choice[];
@@ -28,7 +28,7 @@ function feedback(tooLong: boolean, result: Lookup['result'] | undefined) {
 export type DirectoryFilter = { query: string; change: (text: string) => void };
 
 export function useSubjectLookup(
-  page: RealmDiscussionSubjectsPage,
+  page: LinkedDiscussionPage,
   subjectType: string | undefined,
   locale: string,
   current: () => boolean,

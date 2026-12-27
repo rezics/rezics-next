@@ -27,7 +27,7 @@ export const readViewerExposure = createServerFn({ method: 'GET' })
       const { env } = await import('cloudflare:workers');
       const { prepareSession, sessionSubject, viewerCredential } = await import('../session/request');
       const request = getRequest();
-      await prepareSession(request, env as Partial<SessionEnv>);
+      if (await prepareSession(request, env as Partial<SessionEnv>)) return { ...closedExposure, state: 'denied' };
       const subject = sessionSubject(request);
       const authorization = viewerCredential(request);
       // The expected subject can reject a read, but only the prepared request establishes its identity.

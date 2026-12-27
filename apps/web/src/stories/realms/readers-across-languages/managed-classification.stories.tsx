@@ -20,7 +20,7 @@ const comparison = interfaceRealmDiscussionThreads[4]!;
 function render(
   query: ManagedFilters | 'thread',
   scenario: Parameters<typeof prepareManagedDiscussions>[0] = 'current',
-  accountId = realmSettingsOwnerId,
+  accountId: string | null = realmSettingsOwnerId,
 ) {
   const path = query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
   const prepareFixture = () => {
@@ -33,9 +33,9 @@ function render(
   };
   return () => (
     <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      accountId={accountId}
+      visitor={accountId ? 'Signed In' : 'Signed Out'}
+      credentialMode={accountId ? 'session' : 'anonymous'}
+      {...(accountId ? { accountId } : {})}
       path={path}
       prepareFixture={prepareFixture}
     />
@@ -51,6 +51,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Directory: Story = {};
+const publicDirectory = { admitted: ['realm_discussion_directory'] };
+const combined = { filters: comparingEditions + ',' + featured, subjectId: linkedModel.id };
+export const Guest: Story = { parameters: publicDirectory, render: render(combined, 'current', null) };
+export const GuestClosed: Story = { parameters: { admitted: [] }, render: render(combined, 'current', null) };
+export const PublicForMember: Story = {
+  parameters: publicDirectory,
+  render: render(combined, 'current', first.authorId),
+};
 export const Section: Story = { render: render({ filters: comparingEditions }) };
 export const Combined: Story = {
   render: render({ filters: comparingEditions + ',' + featured, subjectId: linkedModel.id }),

@@ -5,12 +5,14 @@ type Field = Page['fields'][number];
 type Option = Field['options'][number];
 type Lock = 'manager' | 'approval' | 'maximum' | 'unavailable';
 
-export function discussionChoices(page: Page) {
-  const original = new Set(page.thread?.choices ?? []);
+type DisplayOption = Pick<Option, 'id' | 'parentId' | 'subjectId' | 'label'>;
+
+export function discussionPaths<T extends DisplayOption>(page: {
+  subjects: Page['subjects'];
+  fields: { options: T[] }[];
+}) {
   const subjects = new Map(page.subjects.map((subject) => [subject.id, subject]));
-  const paths = new Map<string, Option[]>();
-  const restrictions: string[][] = [];
-  const fieldOf = new Map<string, Field>();
+  const paths = new Map<string, T[]>();
   for (const field of page.fields) {
     const options = new Map(field.options.map((option) => [option.id, option]));
     for (const option of field.options) {
@@ -25,6 +27,18 @@ export function discussionChoices(page: Page) {
       if (!parent && path.every((item) => (item.subjectId ? subjects.has(item.subjectId) : !!item.label))) {
         paths.set(option.id, path);
       }
+    }
+  }
+  return { paths, subjects };
+}
+
+export function discussionChoices(page: Page) {
+  const original = new Set(page.thread?.choices ?? []);
+  const { paths, subjects } = discussionPaths<Option>(page);
+  const restrictions: string[][] = [];
+  const fieldOf = new Map<string, Field>();
+  for (const field of page.fields) {
+    for (const option of field.options) {
       fieldOf.set(option.id, field);
       if (option.restrictedWith) restrictions.push([option.id, ...option.restrictedWith]);
     }

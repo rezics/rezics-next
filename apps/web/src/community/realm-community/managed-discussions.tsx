@@ -1,4 +1,4 @@
-import type { DiscussionClassificationsPage } from '@rezics/client';
+import type { ManagedPage } from './classification-labels';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -22,6 +22,7 @@ import { classificationHref } from './linked-subject-address';
 import { directoryPaging } from './linked-subject-directory';
 import { useSubjectTrail } from './linked-subject-trail';
 import { managedAddress, managedHref, sharedManagedHref, choiceIds, type ManagedFilters } from './managed-address';
+import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
 
 type Props = { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
@@ -44,7 +45,7 @@ function Conditions({
   path: string;
   query: ManagedFilters;
   labels: Map<string, ClassificationLabel>;
-  page: DiscussionClassificationsPage;
+  page: ManagedPage;
 }) {
   const { cursor, filters, subjectId, emptyFieldId, ...rest } = query;
   const selected = choiceIds(filters);
@@ -135,7 +136,7 @@ function Directory({
   path,
   query,
 }: {
-  page: DiscussionClassificationsPage;
+  page: ManagedPage;
   labels: Map<string, ClassificationLabel>;
   path: string;
   query: ManagedFilters;
@@ -192,7 +193,7 @@ function Results({
   coverSrc,
 }: {
   coverSrc: CommunityVisitApplication['coverSrc'];
-  page: DiscussionClassificationsPage;
+  page: ManagedPage;
   labels: Map<string, ClassificationLabel>;
   path: string;
   current: () => boolean;
@@ -203,7 +204,7 @@ function Results({
 }) {
   const heading = useId();
   const { cursor, sort, ...selection } = query;
-  const { realmId, policyRevision } = page;
+  const { realmId } = page;
   const first = { ...selection, ...(sort ? { sort } : {}) };
   const selected = choiceIds(query.filters);
   const only =
@@ -273,10 +274,10 @@ function Results({
               </a>
             ))}
           </nav>
-          {only?.field.source === 'assignment' ? (
+          {only?.field.source === 'assignment' && 'policyRevision' in page ? (
             <ClassificationWatchEntry
               realmId={realmId}
-              policyRevision={policyRevision}
+              policyRevision={page.policyRevision}
               choiceId={only.id}
               displayName={fullLabel(only)}
               returnTo={origin}
@@ -364,7 +365,7 @@ function Results({
           ) : null}
         </nav>
       ) : null}
-      {page.canManage ? (
+      {'canManage' in page && page.canManage ? (
         <a
           className={cn(textLink, 'text-muted-foreground')}
           data-history-return-key="manage"
@@ -395,10 +396,13 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     session,
     settled,
     state,
-    viewer,
+    reader,
+    publicRead,
   } = useClassificationVisit(realmId, {
     operation: 'realm.discussion_classifications',
     expired: !query,
+    readPublic: ({ subject, locale, signal }) =>
+      readPublicDiscussionClassifications({ data: { realmId, subject, locale, ...query }, signal }),
     read: ({ subject, locale, signal }) =>
       readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
   });
@@ -407,7 +411,8 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
   const trail = useSubjectTrail({
     client,
     router,
-    reader: viewer,
+    reader,
+    publicRead,
     owner,
     path,
     address: {},
@@ -457,7 +462,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
   return (
     <section aria-label={m.rcm_managed()} className="space-y-3 text-sm text-muted-foreground">
       <h2 className="font-heading text-2xl font-semibold text-foreground">{m.rcm_managed()}</h2>
-      {session.state === 'signed-out' ? (
+      {session.state === 'signed-out' && admission === 'denied' ? (
         <a
           href={websiteSignInHref(query ? sharedManagedHref(path, query) : managedHref(path))}
           className={directoryPaging}

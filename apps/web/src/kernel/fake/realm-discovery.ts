@@ -206,6 +206,16 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/publicDiscussionSubjects`,
+    story: ({ request }) => {
+      if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
+      const page = discussionSubjects(new URL(request.url).searchParams);
+      if (!('discussions' in page)) return page;
+      return { ...page, discussions: page.discussions.map(({ id, title }) => ({ id, title })) };
+    },
+  },
+  {
+    method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/discussionSubjects`,
     story: ({ request }) => {
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_thread_tags')) return { status: 403 };

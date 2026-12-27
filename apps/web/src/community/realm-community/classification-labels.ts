@@ -1,9 +1,10 @@
-import type { DiscussionClassificationsPage } from '@rezics/client';
+import type { DiscussionClassificationsPage, PublicDiscussionClassificationsPage } from '@rezics/client';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { discussionChoices } from './discussion-choices';
+import { discussionPaths } from './discussion-choices';
 
-type Field = DiscussionClassificationsPage['fields'][number];
-type Value = Field['options'][number];
+export type ManagedPage = DiscussionClassificationsPage | PublicDiscussionClassificationsPage;
+type Field = ManagedPage['fields'][number];
+type Value = PublicDiscussionClassificationsPage['fields'][number]['options'][number];
 
 export type ClassificationLabel = {
   id: string;
@@ -12,8 +13,8 @@ export type ClassificationLabel = {
   path: string[];
 };
 
-export function classificationLabels(page: DiscussionClassificationsPage) {
-  const { paths, subjects } = discussionChoices(page);
+export function classificationLabels(page: ManagedPage) {
+  const { paths, subjects } = discussionPaths<Value>(page);
   const labels = new Map<string, ClassificationLabel>();
   const label = (option: Value) => {
     if (!option.subjectId) return option.label!;

@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router';
-import { managedHref } from './managed-address';
+import { classificationDestination, managedHref } from './managed-address';
 import { useClassificationVisit } from './classification-visit';
-import type { RealmDiscussionSubjectsPage } from '@rezics/client';
+import type { LinkedDiscussionPage } from './linked-subject-address';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -18,6 +18,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
 import { useDiscoveryNavigation } from './discovery-navigation';
+import { readPublicDiscussionSubjects } from './public-discussion-transport';
 import { readDiscussionSubjects } from './linked-subject-transport';
 import { useSubjectFilter } from './linked-subject-filter';
 import { LinkedSubjectReference } from './discovery-reference';
@@ -35,7 +36,7 @@ function LinkedDiscussions({
   remember,
   current,
 }: {
-  page: RealmDiscussionSubjectsPage;
+  page: LinkedDiscussionPage;
   typeLabel: string;
   path: string;
   address: LinkedSubjectAddress;
@@ -200,7 +201,10 @@ function LinkedDiscussions({
 
 export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
   const { id: realmId } = realm;
-  const address = linkedSubjectAddress(new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams);
+  const url = new URL(useLocation().publicHref, 'https://rezics.invalid');
+  const parsed = linkedSubjectAddress(url.searchParams);
+  const shared = classificationDestination(url.pathname, url.searchParams, true);
+  const address = shared ? parsed : { ...parsed, expired: true as const };
   const {
     admitted,
     admission,
@@ -210,7 +214,6 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
     enabled,
     loaded,
     locale,
-    origin,
     owner,
     path,
     result,
@@ -219,10 +222,13 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
     session,
     settled,
     state,
-    viewer,
+    reader,
+    publicRead,
   } = useClassificationVisit(realmId, {
     operation: 'realm.discussion_subjects',
     expired: !!address.expired,
+    readPublic: ({ subject, locale, signal }) =>
+      readPublicDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
     read: ({ subject, locale, signal }) =>
       readDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
   });
@@ -231,7 +237,8 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
   const trail = useSubjectTrail({
     client,
     router,
-    reader: viewer,
+    reader,
+    publicRead,
     owner,
     path,
     address,
@@ -323,8 +330,8 @@ export function RealmDiscussionSubjects({ realm }: { realm: RealmHome }) {
   return (
     <section aria-label={m.realm_linked_subjects()} className="space-y-3 text-sm text-muted-foreground">
       <h2 className="font-heading text-2xl font-semibold text-foreground">{m.realm_linked_subjects()}</h2>
-      {session.state === 'signed-out' ? (
-        <a className={directoryPaging} href={websiteSignInHref(origin)}>
+      {session.state === 'signed-out' && admission === 'denied' ? (
+        <a className={directoryPaging} href={websiteSignInHref(shared ?? classificationHref(path))}>
           {m.realm_linked_sign_in()}
         </a>
       ) : admission === 'unknown' || (enabled && (loaded.isPending || loaded.isFetching)) ? (

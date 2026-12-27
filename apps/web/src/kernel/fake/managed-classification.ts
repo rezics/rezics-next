@@ -95,6 +95,63 @@ function allowed(request: Request) {
   return request.headers.has('authorization') && fakeAdmitted.includes('realm_thread_tags');
 }
 
+function discussionPage(params: URLSearchParams) {
+  const page = managedDiscussionFixture(interfaceRealmId);
+  if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
+  if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
+  const threadId = params.get('threadId');
+  const filters = params.get('filters')?.split(',') ?? [];
+  const subjectId = params.get('subjectId');
+  const field = page.fields.find((row) => row.id === params.get('emptyFieldId'));
+  const cursor = params.get('cursor');
+  if (cursor && !['more_discussions', 'past_hidden_rows'].includes(cursor))
+    return { status: 400, code: 'invalid_cursor' };
+  for (const item of newestRealmDiscussions) {
+    const index = interfaceRealmDiscussionThreads.findIndex((row) => row.id === item.id);
+    const choices = active?.changed.get(item.id) ?? assigned[index] ?? [];
+    const linked = linkedModel.discussions.some((row) => row.id === item.id);
+    const { id, boardId, title } = item;
+    const row = { id, boardId, title, choices };
+    if (threadId) {
+      if (threadId === id)
+        page.thread = {
+          ...row,
+          revision: active?.changed.has(id) ? 2 : 1,
+          openingRevisionId: item.firstPost.revisionId,
+          canClassify: page.canManage || storyAccountId() === item.authorId,
+          approvable: linked ? [key(10)] : [],
+        };
+      continue;
+    }
+    if (params.has('questionsOnly') && index !== 4 && index !== 0) continue;
+    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== (index === 0 || index === 2))
+      continue;
+    if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
+    if (field?.options.some((value) => choices.includes(value.id))) continue;
+    const matches = (filter: string) =>
+      choices.includes(filter) ||
+      (filter === readingSection &&
+        params.get('descendants') === 'yes' &&
+        choices.some((id) => [comparingEditions, other].includes(id)));
+    if (filters.length && !(params.get('match') === 'any' ? filters.some(matches) : filters.every(matches))) continue;
+    page.discussions.push(row);
+  }
+  if (threadId && !page.thread) return { status: 404 };
+  if (params.get('sort') === 'oldest') page.discussions.reverse();
+  if (!threadId) {
+    if (active?.scenario === 'sparse' && !cursor) {
+      page.discussions = [];
+      page.nextCursor = 'past_hidden_rows';
+    } else if (cursor === 'more_discussions') {
+      page.discussions = page.discussions.slice(3);
+    } else if (page.discussions.length > 3) {
+      page.discussions = page.discussions.slice(0, 3);
+      page.nextCursor = 'more_discussions';
+    }
+  }
+  return { status: 200, ...page };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -103,61 +160,63 @@ export const routes: FakeRoute[] = [
       const params = new URL(request.url).searchParams;
       if (params.has('fieldsOnly')) return;
       if (!allowed(request)) return { status: 403 };
-      const page = managedDiscussionFixture(interfaceRealmId);
-      if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
-      if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
-      const threadId = params.get('threadId');
-      const filters = params.get('filters')?.split(',') ?? [];
-      const subjectId = params.get('subjectId');
-      const field = page.fields.find((row) => row.id === params.get('emptyFieldId'));
-      const cursor = params.get('cursor');
-      if (cursor && !['more_discussions', 'past_hidden_rows'].includes(cursor))
-        return { status: 400, code: 'invalid_cursor' };
-      for (const item of newestRealmDiscussions) {
-        const index = interfaceRealmDiscussionThreads.findIndex((row) => row.id === item.id);
-        const choices = active?.changed.get(item.id) ?? assigned[index] ?? [];
-        const linked = linkedModel.discussions.some((row) => row.id === item.id);
-        const { id, boardId, title } = item;
-        const row = { id, boardId, title, choices };
-        if (threadId) {
-          if (threadId === id)
-            page.thread = {
-              ...row,
-              revision: active?.changed.has(id) ? 2 : 1,
-              openingRevisionId: item.firstPost.revisionId,
-              canClassify: page.canManage || storyAccountId() === item.authorId,
-              approvable: linked ? [key(10)] : [],
-            };
-          continue;
-        }
-        if (params.has('questionsOnly') && index !== 4 && index !== 0) continue;
-        if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== (index === 0 || index === 2))
-          continue;
-        if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
-        if (field?.options.some((value) => choices.includes(value.id))) continue;
-        const matches = (filter: string) =>
-          choices.includes(filter) ||
-          (filter === readingSection &&
-            params.get('descendants') === 'yes' &&
-            choices.some((id) => [comparingEditions, other].includes(id)));
-        if (filters.length && !(params.get('match') === 'any' ? filters.some(matches) : filters.every(matches)))
-          continue;
-        page.discussions.push(row);
-      }
-      if (threadId && !page.thread) return { status: 404 };
-      if (params.get('sort') === 'oldest') page.discussions.reverse();
-      if (!threadId) {
-        if (active?.scenario === 'sparse' && !cursor) {
-          page.discussions = [];
-          page.nextCursor = 'past_hidden_rows';
-        } else if (cursor === 'more_discussions') {
-          page.discussions = page.discussions.slice(3);
-        } else if (page.discussions.length > 3) {
-          page.discussions = page.discussions.slice(0, 3);
-          page.nextCursor = 'more_discussions';
-        }
-      }
-      return { status: 200, ...page };
+      return discussionPage(params);
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/publicDiscussionClassifications`,
+    story: ({ request }) => {
+      if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
+      const page = discussionPage(new URL(request.url).searchParams);
+      if (!('fields' in page)) return page;
+      const { realmId, coverage, supportsAnswerStatus, fields, subjects, discussions, nextCursor } = page;
+      return {
+        status: 200,
+        realmId,
+        coverage,
+        supportsAnswerStatus,
+        subjects,
+        nextCursor,
+        fields: fields.map(({ id, name, source, options }) => ({
+          id,
+          name,
+          source,
+          canFilterEmpty: true,
+          options: options.map(({ managerOnly, restrictedWith, ...display }) => display),
+        })),
+        discussions: discussions.map(({ id, title, choices }) => ({ id, title, choices })),
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/v1/realms/${interfaceRealmId}/publicDiscussionLabels/([^/]+)$`),
+    story: ({ request, match }) => {
+      if (!fakeAdmitted.includes('realm_discussion_directory')) return { status: 403 };
+      const threadId = match?.[1];
+      if (!threadId) return;
+      const page = discussionPage(new URLSearchParams({ threadId }));
+      const openingRevisionId = new URL(request.url).searchParams.get('openingRevisionId');
+      if (!('fields' in page) || !page.thread || page.thread.openingRevisionId !== openingRevisionId)
+        return { status: 404 };
+      const selected = new Set(page.thread.choices);
+      return {
+        status: 200,
+        realmId: interfaceRealmId,
+        threadId,
+        openingRevisionId,
+        labels: page.fields.flatMap((field) =>
+          field.options
+            .filter((item) => selected.has(item.id))
+            .map((item) => ({
+              choiceId: item.id,
+              fieldName: field.name,
+              source: field.source,
+              name: item.label ?? page.subjects.find((value) => value.id === item.subjectId)!.name,
+            })),
+        ),
+      };
     },
   },
   {

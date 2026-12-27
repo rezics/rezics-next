@@ -1,13 +1,14 @@
-import type { RealmDiscussionSubjectsPage } from '@rezics/client';
+import type { LinkedDiscussionPage } from './linked-subject-address';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
-import { operationIsAdmitted } from '../../kernel/exposure';
+import { operationIsAdmitted, publicDiscussionExposureKey, publicDiscussionOpen } from '../../kernel/exposure';
 import {
   viewerExposureLifetime,
   viewerExposureQuery,
   type ViewerExposure,
   type ViewerObservation,
+  type ViewerExposureSnapshot,
 } from '../../kernel/viewer-exposure';
 import { managedAddress, managedHref, sharedManagedHref, type ManagedFilters } from './managed-address';
 import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
@@ -18,7 +19,7 @@ type Trail = { directory?: string; view?: SubjectView; windows: readonly string[
 type Entry = { href: string; trail: Trail };
 type History = {
   router: AnyRouter;
-  reader: ViewerObservation;
+  reader: ViewerExposureSnapshot;
   owner: string;
   entries: Map<string, Entry>;
   subscribe: (listener: () => void) => () => void;
@@ -45,20 +46,39 @@ export function hasSubjectAccess(
 }
 
 // A Realm remount can temporarily remove the exposure query. An observed refusal retires the entire trail.
-function start(client: QueryClient, router: AnyRouter, reader: ViewerObservation, owner: string) {
+function start(
+  client: QueryClient,
+  router: AnyRouter,
+  reader: ViewerExposureSnapshot,
+  owner: string,
+  publicRead: boolean,
+) {
   histories.get(client)?.clear();
   const readers = viewerExposureLifetime(client);
-  const exposure = viewerExposureQuery(reader).queryKey;
+  const account = reader.state === 'signed-in' ? reader.observation : undefined;
+  const exposure = account && viewerExposureQuery(account).queryKey;
   const listeners = new Set<() => void>();
+  const retire = readers.subscribeRetirement(clear);
   const stop = client.getQueryCache().subscribe(({ type, query }) => {
     if (type !== 'updated' && type !== 'removed') return;
-    const active = readers.getSnapshot();
-    if (active.state !== 'signed-in' || active.observation !== reader) return clear();
-    if (!exposure.every((part, index) => part === query.queryKey[index])) return;
-    if (type === 'removed' && query.getObserversCount()) clear();
-    if (type === 'updated' && query.state.status !== 'pending' && !hasSubjectAccess(client, reader)) clear();
+    const matches = (key: readonly unknown[]) =>
+      key.length === query.queryKey.length && key.every((part, index) => part === query.queryKey[index]);
+    if (!(exposure && matches(exposure)) && !(publicRead && matches(publicDiscussionExposureKey))) return;
+    if (type === 'removed') {
+      if (query.getObserversCount()) clear();
+      return;
+    }
+    if (query.state.status === 'pending') return;
+    if (
+      query.state.isInvalidated ||
+      query.state.status === 'error' ||
+      (query.state.fetchStatus === 'idle' &&
+        !(publicRead ? publicDiscussionOpen(client) : account && hasSubjectAccess(client, account)))
+    )
+      clear();
   });
   function clear() {
+    retire();
     stop();
     if (histories.get(client) === history) histories.delete(client);
     for (const notify of listeners) readers.publish(notify);
@@ -90,17 +110,18 @@ function move(before: readonly string[], cursor: string | undefined, target: str
 export function useSubjectTrail(options: {
   client: QueryClient;
   router: AnyRouter;
-  reader: ViewerObservation | undefined;
+  reader: ViewerExposureSnapshot;
+  publicRead: boolean;
   owner: string;
   path: string;
   address: LinkedSubjectAddress;
-  page: RealmDiscussionSubjectsPage | null;
+  page: LinkedDiscussionPage | null;
   managed?: { query: ManagedFilters; nextCursor: string | null } | undefined;
   retired: boolean;
   current: () => boolean;
   visit: (event: MouseEvent<HTMLElement>) => void;
 }) {
-  const { client, router, reader, owner, path, address, page, managed, retired, current, visit } = options;
+  const { client, router, reader, publicRead, owner, path, address, page, managed, retired, current, visit } = options;
   const location = router.state.location;
   const key = location.state.__TSR_key;
   const cancellation = useRef<(() => void) | undefined>(undefined);
@@ -117,12 +138,12 @@ export function useSubjectTrail(options: {
 
   const [, refresh] = useReducer((value: number) => value + 1, 0);
   function remember(update: { view: SubjectView } | { directory: string }) {
-    if (!key || !reader || !page || ('view' in update && !page.selection) || !current()) return;
+    if (!key || !page || ('view' in update && !page.selection) || !current()) return;
     const active = histories.get(client);
     const store =
       active?.owner === owner && active.reader === reader && active.router === router
         ? active
-        : start(client, router, reader, owner);
+        : start(client, router, reader, owner, publicRead);
     storeEntry(store, key, location.publicHref, { windows: [], results: [], ...trail, ...update });
     refresh();
   }
@@ -132,7 +153,7 @@ export function useSubjectTrail(options: {
     if (trail && histories.get(client) !== history) return event.preventDefault();
     const link = event.target instanceof Element ? event.target.closest('a[data-discovery-focus]') : null;
     const href = link?.getAttribute('href');
-    if (!href || (!page && !managed) || !reader || !key || event.defaultPrevented || !current()) return visit(event);
+    if (!href || (!page && !managed) || !key || event.defaultPrevented || !current()) return visit(event);
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     const target = linkedSubjectAddress(params);
     let windows: readonly string[] = [];
@@ -176,16 +197,17 @@ export function useSubjectTrail(options: {
         !destination ||
         destination === key ||
         histories.get(client) !== saved ||
-        observed.state !== 'signed-in' ||
-        observed.observation !== reader ||
-        !hasSubjectAccess(client, reader) ||
+        observed !== reader ||
+        !(publicRead
+          ? publicDiscussionOpen(client)
+          : reader.state === 'signed-in' && hasSubjectAccess(client, reader.observation)) ||
         !fromLocation ||
         fromLocation.state.__TSR_key !== key ||
         fromLocation.publicHref !== location.publicHref ||
         toLocation.publicHref !== href
       )
         return;
-      const active = history ?? start(client, router, reader, owner);
+      const active = history ?? start(client, router, reader, owner, publicRead);
       const next: Trail = { windows, results };
       if (directory) next.directory = directory;
       if (view) next.view = address.threadCursor === target.threadCursor ? view : { ...view, query: '' };

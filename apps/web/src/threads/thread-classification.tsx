@@ -1,4 +1,5 @@
 import type { DiscussionClassificationsPage } from '@rezics/client';
+import { readPublicDiscussionLabels } from '../community/realm-community/public-discussion-transport';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { ListTree } from 'lucide-react';
@@ -24,12 +25,14 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
     operation: 'realm.discussion_classifications',
     target: threadId + '/' + openingRevisionId,
     isCurrent,
+    readPublic: ({ subject, locale, signal }) =>
+      readPublicDiscussionLabels({ data: { realmId, threadId, openingRevisionId, subject, locale }, signal }),
     read: ({ subject, locale, signal }) =>
       readManagedClassifications({ data: { realmId, threadId, subject, locale }, signal }),
   });
   const { enabled, viewer, session, loaded, result } = visit;
   const action = useOperationAdmission('realm.discussion_classifications.set', undefined, true);
-  if (!enabled || !viewer || session.state !== 'signed-in') return null;
+  if (!enabled) return null;
   if (loaded.isError || result?.kind === 'unavailable')
     return (
       <Button
@@ -44,8 +47,30 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
         {m.rcm_retry()}
       </Button>
     );
-  if (result?.kind !== 'ready' || !result.page.fields.length || !result.page.thread) return null;
+  if (result?.kind !== 'ready') return null;
   const { page } = result;
+  if ('labels' in page) {
+    if (
+      !page.labels.length ||
+      loaded.isFetching ||
+      !visit.resultCurrent() ||
+      page.openingRevisionId !== openingRevisionId
+    )
+      return null;
+    return (
+      <div data-slot="thread-classification" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {page.labels.map((item) => (
+          <ClassificationLink
+            key={item.choiceId}
+            href={managedHref('/' + visit.locale + '/realms/' + realmId, { filters: item.choiceId })}
+            current={visit.resultCurrent}
+            label={item.fieldName + ' › ' + item.name}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (!viewer || session.state !== 'signed-in' || !page.fields.length || !page.thread) return null;
   if (page.thread?.openingRevisionId !== openingRevisionId) return null;
   const allowed = action === 'available' && page.thread.canClassify && !!session.csrfToken;
   return (
@@ -62,6 +87,30 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
         if (visit.current()) void loaded.refetch();
       }}
     />
+  );
+}
+
+function ClassificationLink({ href, current, label }: { href: string; current: () => boolean; label: string }) {
+  const router = useRouter();
+  return (
+    <a
+      href={href}
+      className="inline-flex ui-control min-w-0 items-center gap-1.5 text-muted-foreground wrap-anywhere underline-offset-4 hover:underline"
+      onClick={(event) => {
+        if (!current()) return event.preventDefault();
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        void router.navigate({ href });
+      }}
+      onAuxClick={(event) => {
+        if (!current()) event.preventDefault();
+      }}
+      onContextMenu={(event) => {
+        if (!current()) event.preventDefault();
+      }}
+    >
+      <bdi>{label}</bdi>
+    </a>
   );
 }
 
@@ -87,7 +136,6 @@ function ClassificationEditor({
   sameReader: () => boolean;
   reload: () => void;
 }) {
-  const router = useRouter();
   const { realmId, policyRevision, thread } = page;
   const labels = classificationLabels(page);
   const heading = useId();
@@ -234,21 +282,7 @@ function ClassificationEditor({
             const label = labels.get(key);
             if (!label) return null;
             const href = managedHref(path, { filters: key });
-            return (
-              <a
-                key={key}
-                href={href}
-                className="inline-flex ui-control min-w-0 items-center gap-1.5 text-muted-foreground underline-offset-4 hover:underline"
-                onClick={(event) => {
-                  if (!current()) return event.preventDefault();
-                  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  void router.navigate({ href });
-                }}
-              >
-                <bdi>{fullLabel(label)}</bdi>
-              </a>
-            );
+            return <ClassificationLink key={key} href={href} current={current} label={fullLabel(label)} />;
           })}
           {canEdit && !edit ? (
             <Button

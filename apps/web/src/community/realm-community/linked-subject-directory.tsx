@@ -1,4 +1,4 @@
-import type { RealmDiscussionSubjectsPage } from '@rezics/client';
+import type { LinkedDiscussionPage } from './linked-subject-address';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -13,7 +13,7 @@ import { selectSubject, classificationHref, type LinkedSubjectAddress } from './
 export const directoryPaging = cn(buttonVariants({ variant: 'outline' }), 'ui-control scroll-my-28');
 
 type DirectoryProps = {
-  page: RealmDiscussionSubjectsPage;
+  page: LinkedDiscussionPage;
   path: string;
   typeLabels: Record<string, string>;
   address: LinkedSubjectAddress;
