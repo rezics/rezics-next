@@ -75,6 +75,9 @@ export function appendListing(
           : [],
       );
     const names = text('wdt:P1932');
+    const position = text('schema:position').join(' / ');
+    const identity = musicListingIdentity(row, page, locale);
+    const sourcePage = m.subject_connections_page_status({ page: cursors.length }, { locale: locale as never });
     const named = !!(names.length || summary.label?.value.trim());
     entries.push({
       address: page.address,
@@ -83,8 +86,8 @@ export function appendListing(
       title:
         names.join(' / ') || summary.label?.value.trim() || m.subject_value_unlabelled({}, { locale: locale as never }),
       named,
-      identity: musicListingIdentity(row, page, locale),
-      position: text('schema:position').join(' / '),
+      identity: position ? identity : sourcePage + ' · ' + identity,
+      position,
     });
   }
 

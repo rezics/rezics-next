@@ -76,7 +76,10 @@ function SideHeading({ side, letter, visit }: { side: Side; letter: string; visi
     <div className="min-w-0">
       <a
         ref={heading}
-        href={destination(visit, edition)}
+        href={destination(
+          visit,
+          list.limited && list.next ? { ...edition, address: { ...edition.address, cursor: list.next } } : edition,
+        )}
         className="ui-touch-target inline-flex items-center font-semibold text-destination hover:underline"
       >
         <bdi>
