@@ -492,6 +492,11 @@ export const Discussion: Story = {
       expect.stringMatching(/\/questions$/),
     );
     const discussions = within(feed);
+    const picker = await discussions.findByText(m.discussion_reply_search_page());
+    const next = discussions.getByRole('link', { name: m.subject_community_more() });
+    const first = feed.querySelector('ol > li')!;
+    await expect(picker.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(first.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(discussions.getByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
     await expect(discussions.getByRole('link', { name: openingReview })).toBeVisible();
     await expect(discussions.getByRole('link', { name: 'Truth within illusion' })).toHaveAttribute(

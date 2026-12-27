@@ -28,6 +28,7 @@ export function TagDirectory(props: DirectoryProps) {
 function DirectoryWindow({ page, path, address, locale, previous, current, filter }: DirectoryProps) {
   const heading = useId();
   const scope = useId();
+  const switchHint = useId();
   const numbers = new Intl.NumberFormat(locale);
   const { matches, control, text, enabled, pending, status, choices, find } = useTagLookup(
     page,
@@ -47,9 +48,13 @@ function DirectoryWindow({ page, path, address, locale, previous, current, filte
           data-discovery-heading="tags"
           className="scroll-my-28 rounded-sm font-heading text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {m.subject_tags()}
+          {page.selection ? m.realm_tags_switch() : m.subject_tags()}
         </h2>
-        {!page.selection && !text ? (
+        {page.selection ? (
+          <p id={switchHint} className="max-w-prose text-sm leading-5 wrap-anywhere text-muted-foreground">
+            {m.realm_tags_switch_hint({ name: page.selection.name })}
+          </p>
+        ) : !text ? (
           <p className="max-w-prose text-sm leading-5 text-muted-foreground">{m.rw_discover_tags()}</p>
         ) : null}
       </div>
@@ -63,6 +68,9 @@ function DirectoryWindow({ page, path, address, locale, previous, current, filte
           {matches.map(({ id, name, minimumTopicCount }) => {
             const selected = page.selection?.id === id;
             const label = `${heading}-${id}`;
+            const descriptions = [minimumTopicCount && `${label}-count`, page.selection && !selected && switchHint]
+              .filter(Boolean)
+              .join(' ');
             return (
               <ListRow
                 key={id}
@@ -78,7 +86,7 @@ function DirectoryWindow({ page, path, address, locale, previous, current, filte
                   data-history-return-key={`tag-${id}`}
                   data-discovery-focus="results"
                   aria-labelledby={label}
-                  aria-describedby={minimumTopicCount ? `${label}-count` : undefined}
+                  aria-describedby={descriptions || undefined}
                   className="scroll-my-28"
                 />
                 <Hash aria-hidden="true" className={cn('size-5 shrink-0', !selected && 'text-muted-foreground')} />

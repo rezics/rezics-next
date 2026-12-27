@@ -177,7 +177,9 @@ test('a fresh signed-in visit restores the exact Realm version and receives the 
     await act(async () => cancel.click());
     expect(document.activeElement).toBe(restoreButton());
     await act(async () => restoreButton()!.click());
-    await act(async () => getByRole(page.host, 'button', { name: m.container_lifecycle_confirm() }).click());
+    const confirmation = getByRole(page.host, 'group', { name: m.rw_claims_confirm_restore() });
+    expect(confirmation.textContent).toContain(realm.id);
+    await act(async () => getByRole(confirmation, 'button', { name: m.container_lifecycle_restore_realm() }).click());
     await until(() => !!queryByRole(page.host, 'link', { name: m.container_lifecycle_open() }));
     expect(restore).toHaveBeenCalledTimes(1);
     expect(page.host.textContent).toContain(m.container_lifecycle_restored());

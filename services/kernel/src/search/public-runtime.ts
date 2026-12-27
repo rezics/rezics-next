@@ -74,6 +74,7 @@ import {
   type BookCandidateCoverage,
   type DiscoveryCandidateRegistration,
 } from './discovery-candidate-coverage.ts';
+import { assetPopulationPlan } from './asset-population.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
@@ -101,7 +102,7 @@ export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
   capture: PublicFilterConsumerCapture;
 }>;
-export type DiscoveryPopulation = 'home' | 'mixed-home' | 'book-filters';
+export type DiscoveryPopulation = 'home' | 'mixed-home' | 'book-filters' | 'asset-numbers';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
 type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
 type BookViewPublication =
@@ -710,10 +711,13 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     )
       return;
     const active = scope.state === 'active';
+    const assets = population === 'asset-numbers';
+    if (assets && (!active || role !== 'enrollment')) return;
+    const serving = active && (home || assets) && role === 'enrollment';
     const owners = await resolveDiscoveryOwnerAdapters(
       producers,
       scope.metadataKinds,
-      active && home && role === 'enrollment' ? undefined : 'population',
+      serving ? undefined : 'population',
     );
     // Pre-activation Home enrollment waits for the full configured owner set. Book uses every owner bound to its copy.
     if (
@@ -725,7 +729,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     )
       return;
     const release = await requestMeaning(context);
-    const matches = active && home && role === 'enrollment' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+    const matches = serving ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
     if (release === null || !(await matches(requestSearch(context), scope))) return;
     const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, producers.subjects, {
       release: release.release,
@@ -733,7 +737,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       accounts: producers.accounts,
       omittedKinds: owners.omittedKinds,
     });
-    const plan = home ? defaultHomeDiscoveryPlan(registry, home) : bookFilterPopulationPlan(registry, release.release);
+    const plan = home
+      ? defaultHomeDiscoveryPlan(registry, home)
+      : assets
+        ? assetPopulationPlan(registry, release.release)
+        : bookFilterPopulationPlan(registry, release.release);
     return plan && { scope, release, registry, plan };
   }
 

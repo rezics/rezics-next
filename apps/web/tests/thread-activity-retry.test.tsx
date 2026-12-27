@@ -103,7 +103,7 @@ test('mounted activity retry keeps the reader request and retires late UI on rep
       ),
     );
     const button = host.querySelector('button')!;
-    expect(button.textContent).toBe(m.thread_answer_refresh());
+    expect(button.textContent).toBe(m.thread_activity_refresh_count());
     button.focus();
     expect(document.activeElement).toBe(button);
     await act(async () => {
