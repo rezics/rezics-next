@@ -3,6 +3,7 @@ import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/r
 import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-return';
 import { admittedPublicationReturn } from './publication-return';
 import { parseHistoryReturnToken } from './revision-return/history-return';
+import { parseBoardIntent } from './subject-boards/board-source';
 
 const memoryKey = '__rezicsThreadSlugs';
 
@@ -39,6 +40,7 @@ export function threadLocation(
   pollReturn?: string,
   subjectReturn?: string,
   sort?: 'new',
+  board?: string,
 ): string {
   // With no title projection, use the ID route so its normal reader can canonicalize after reading.
   const route =
@@ -50,6 +52,7 @@ export function threadLocation(
   if (sort) search.push('sort=new');
   if (cursor !== undefined) search.push(`cursor=${encodeURIComponent(cursor)}`);
   if (post !== undefined) search.push(`post=${encodeURIComponent(post)}`);
+  if (board && parseBoardIntent(post, board)) search.push(`board=${encodeURIComponent(board)}`);
   const origin = admittedPublicationReturn(placeReturn);
   if (origin) search.push(`placeReturn=${encodeURIComponent(origin)}`);
   const pollOrigin = admittedPollDirectoryReturn(pollReturn);
@@ -70,6 +73,7 @@ export function threadSearch(search: Record<string, unknown>): {
   sort?: 'new';
   cursor?: string;
   post?: string;
+  board?: string;
   historyReturn?: string;
   historyRevision?: string;
   placeReturn?: string;
@@ -86,6 +90,7 @@ export function threadSearch(search: Record<string, unknown>): {
     ...(subjectReturn ? { subjectReturn } : {}),
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
     ...(typeof search.post === 'string' && search.post.length <= 128 ? { post: search.post } : {}),
+    ...(typeof search.board === 'string' && parseBoardIntent(search.post, search.board) ? { board: search.board } : {}),
     ...(parseHistoryReturnToken(search.historyReturn)
       ? { historyReturn: parseHistoryReturnToken(search.historyReturn)! }
       : {}),

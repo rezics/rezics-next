@@ -129,7 +129,7 @@ export function Preview({
       className="max-w-full rounded-sm underline-offset-4 hover:underline"
       title={heading}
       href={subjectHref({ id: record.id, label: record.title }, getLocale()).href}
-      aria-label={heading}
+      aria-label={caption ? undefined : [heading, entry.note].filter(Boolean).join(' ')}
     >
       {content}
     </a>

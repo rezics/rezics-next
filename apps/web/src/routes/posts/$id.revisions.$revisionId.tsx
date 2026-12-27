@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router';
+import { boardFromHash } from '../../threads/subject-boards/board-source';
 import { m } from '../../paraglide/messages.js';
 import { historicalReaderSource } from '../../threads/historical-reader-provenance';
 import { parseHistoryReturnToken, resolveHistoryReturnTarget } from '../../threads/revision-return/history-return';
@@ -68,6 +69,7 @@ function ExactRevisionPage() {
   const { historyReturn } = Route.useSearch();
   const router = useRouter();
   const { credentialMode } = Route.useRouteContext();
+  const board = boardFromHash(useRouterState({ select: (state) => state.location.hash }));
   const loading = useRouterState({ select: (state) => state.isLoading });
   const locale = getLocale();
   return (
@@ -77,6 +79,7 @@ function ExactRevisionPage() {
       locale={locale}
       credentialMode={credentialMode}
       loading={loading}
+      board={board}
       onRetry={() => void router.invalidate()}
       {...(historyReturn ? { historyReturnToken: historyReturn } : {})}
     />

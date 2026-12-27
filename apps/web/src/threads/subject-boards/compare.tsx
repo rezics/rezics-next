@@ -120,16 +120,22 @@ function Movement({ delta }: { delta: number | null }) {
   );
 }
 
+export function DraftComparison({ original, draft }: { original: SubjectBoard; draft: SubjectBoard }) {
+  const source = useMemo(() => ({ board: original, key: 'original' }), [original]);
+  const peer = useMemo(() => ({ board: draft, key: 'draft' }), [draft]);
+  return <Comparison source={source} peer={peer} />;
+}
+
 function Comparison({
   choices,
   source,
   peer,
   choose,
 }: {
-  choices: ComparisonEntry[];
-  source: ComparisonEntry;
-  peer: ComparisonEntry;
-  choose: (entry: ComparisonEntry) => void;
+  choices?: ComparisonEntry[];
+  source: Pick<ComparisonEntry, 'board' | 'key'>;
+  peer: Pick<ComparisonEntry, 'board' | 'key'>;
+  choose?: (entry: ComparisonEntry) => void;
 }) {
   const [query, setQuery] = useState('');
   const [different, setDifferent] = useState(false);
@@ -140,16 +146,16 @@ function Comparison({
   );
   const batch = usePreviews(ids);
   const counts = new Map<string, number>();
-  for (const entry of choices) counts.set(entryName(entry), (counts.get(entryName(entry)) ?? 0) + 1);
+  for (const entry of choices ?? []) counts.set(entryName(entry), (counts.get(entryName(entry)) ?? 0) + 1);
   const names = new Map(
-    choices.map((entry, index) => {
+    (choices ?? []).map((entry, index) => {
       const name = entryName(entry);
       const label = name
         ? counts.get(name) === 1
           ? name
           : `${name} (${index + 1})`
         : m.board_compare_board({ number: index + 1 });
-      return [entry, label] as const;
+      return [entry.key, label] as const;
     }),
   );
   const search = query.trim().normalize('NFKC').toLowerCase();
@@ -163,13 +169,13 @@ function Comparison({
   const failed = ids.some((id) => batch.error(id));
   return (
     <div className="grid min-w-0 gap-3 wrap-anywhere">
-      {choices.length > 2 ? (
+      {choices && choose && choices.length > 2 ? (
         <Menu
           title={m.board_compare_with()}
           trigger={
             <Button type="button" variant="outline" className="ui-control justify-self-start">
               <span className="min-w-0">
-                {m.board_compare_with()} · {names.get(peer)}
+                {m.board_compare_with()} · {names.get(peer.key)}
               </span>
               <ChevronDownIcon aria-hidden="true" />
             </Button>
@@ -180,7 +186,7 @@ function Comparison({
               type: 'item',
               current: entry === peer,
               onSelect: () => choose(entry),
-              label: names.get(entry)!,
+              label: names.get(entry.key)!,
             }))}
         />
       ) : null}
@@ -233,10 +239,10 @@ function Comparison({
                 {m.board_compare_item()}
               </TableHead>
               <TableHead scope="col" className={cell}>
-                {names.get(source)}
+                {choices ? names.get(source.key) : m.board_rerank_original()}
               </TableHead>
               <TableHead scope="col" className={cell}>
-                {names.get(peer)}
+                {choices ? names.get(peer.key) : m.board_rerank_yours()}
               </TableHead>
             </TableRow>
           </TableHeader>

@@ -156,7 +156,7 @@ test('closing disclosure retires the selected comparison and the action on its p
         <ConversationPostVisible.Provider value={disclosed}>
           {renderSubjectExtension(
             { ...boardInput(other), id: 'y', context: 'standalone' },
-            { postId: 'two', revisionId: 'revision', author: 'Mira' },
+            { threadId: 'discussion', postId: 'two', revisionId: 'revision', author: 'Mira' },
           )}
         </ConversationPostVisible.Provider>
       </ComparisonScope>

@@ -5,6 +5,7 @@ import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { EditionCreateEntry } from '../content-editions/edition-create-entry';
 import { ExactRevisionView } from './exact-revision-view';
+import type { BoardCitation } from './subject-boards/board-source';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
 import { resolveHistoryReturnTarget, retireHistoryReturnReceiptOnDeparture } from './revision-return/history-return';
 import {
@@ -221,6 +222,7 @@ export function ExactRevisionCaller({
   loading,
   onRetry,
   historyReturnToken,
+  board,
   render,
 }: {
   visit: ExactRevisionVisit;
@@ -230,6 +232,7 @@ export function ExactRevisionCaller({
   loading: boolean;
   onRetry: () => void;
   historyReturnToken?: string;
+  board?: BoardCitation | undefined;
   render?: (page: ExactRevisionState, current: () => boolean, retry: () => void) => ReactNode;
 }) {
   const queryClient = useQueryClient();
@@ -332,6 +335,7 @@ export function ExactRevisionCaller({
       <ExactRevisionView
         identity={identity}
         page={page}
+        board={board}
         {...(historyReturnToken ? { historyReturn: historyReturn ?? null } : {})}
         onRetry={retry}
         readingIdentity={visit}

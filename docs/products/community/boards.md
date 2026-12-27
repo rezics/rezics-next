@@ -18,10 +18,21 @@ of these interactive formats may vary during development.
    unplaced entries too. Choose **Apply** to put the board in your draft, then publish
    when ready.
 
-On someone else's board, **Rank my own** resets the placements and clears individual notes.
-**Edit a copy** keeps them. Both put an independent copy in your reply draft. You can
-compare compatible boards on the same thread page. A placement contributes no rating to
-the character's Subject page.
+## Try a shared ranking
+
+1. Choose **Rank my own** on the board. If asked, sign in and choose it again when you
+   return. If the Post changed, you can open the original board or start from a current one.
+2. Start with every item unplaced and the author's notes cleared. Select one or more
+   items and choose **Move to**, or drag them into place. You can leave items unplaced.
+3. Choose **Compare with original** to see both answers, then **Differences only** to
+   find what changed. Choose **Keep ranking** to adjust yours. You can stop here without
+   sharing. Closing and discarding the ranking removes your work.
+4. Choose **Add to reply** to keep your ranking and a link to the exact original board
+   in your draft. Existing text and the reply target stay in place. Only sending the
+   reply shares the ranking. Placements never affect public ratings.
+
+**Edit a copy** adds the author's placements and notes directly to your draft.
+You can also compare compatible published boards on the same discussion page.
 
 ## Map a scene
 

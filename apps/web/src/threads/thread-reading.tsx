@@ -53,6 +53,7 @@ import { conversationPageModel } from './conversation-page-model';
 import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
+import { boardArrivalTarget } from './subject-boards/board-arrival';
 import { ComparisonScope } from './subject-boards/compare';
 import { PreviewScope } from './subject-boards/preview-scope';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
@@ -103,6 +104,7 @@ export function focusThreadPostLocation(
   pageCurrent: boolean,
   isPageCallbackCurrent?: () => boolean,
   arrival?: ReturnType<typeof beginPostArrival>,
+  board?: string,
 ) {
   if (!pageCurrent || isPageCallbackCurrent?.() === false) return arrival?.release();
   const fragment = hash.replace(/^#/, '');
@@ -122,7 +124,12 @@ export function focusThreadPostLocation(
   const HTMLElementConstructor = list.ownerDocument.defaultView?.HTMLElement;
   const target = conversationPostElement(list, fragment);
   if (!HTMLElementConstructor || !(target instanceof HTMLElementConstructor)) return arrival?.release();
-  if (arrival) return arrival.place(target, () => list.contains(target) && isPageCallbackCurrent?.() !== false);
+  if (arrival)
+    return arrival.place(
+      target,
+      () => list.contains(target) && isPageCallbackCurrent?.() !== false,
+      board ? boardArrivalTarget(target) : undefined,
+    );
   target.scrollIntoView({ block: 'start' });
   target.focus({ preventScroll: true });
 }
@@ -291,7 +298,15 @@ export function ThreadReading({
   const location = useLocation();
   const visitRealm = useDiscussionRealmVisit();
   const router = useRouter();
-  const { cursor, sort, post: linkedPost, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
+  const {
+    cursor,
+    sort,
+    post: linkedPost,
+    board,
+    placeReturn,
+    pollReturn,
+    subjectReturn,
+  } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -361,6 +376,9 @@ export function ThreadReading({
     const current = permalinkPage.current;
     const visit = JSON.stringify([location.state.__TSR_key, location.href]);
     if (focusedLocation.current === visit || !current.pageCurrent || !current.isPageCallbackCurrent()) return;
+    // The public document can be replaced when the personal read admits the chosen board action.
+    // Keep the same cancellable arrival until that read settles, including a refusal.
+    if (board && exactPost && (session === 'unknown' || replyReadPending)) return;
     focusedLocation.current = visit;
     if (location.hash.replace(/^#/, '') === threadPostsHeadingId) {
       postsRegion.current?.focus({ preventScroll: true });
@@ -385,8 +403,18 @@ export function ThreadReading({
         permalinkPage.current.posts === current.posts &&
         postList.current === list,
       arrival.current,
+      exactPost ? board : undefined,
     );
-  }, [location, pageCurrent, pageCallbackRevision, exactPost, page.linkedPostUnavailable]);
+  }, [
+    location,
+    pageCurrent,
+    pageCallbackRevision,
+    exactPost,
+    page.linkedPostUnavailable,
+    board,
+    session,
+    replyReadPending,
+  ]);
   const displayTitle = thread.title;
   function setPosts(update: (posts: ThreadReadingPage['posts']) => ThreadReadingPage['posts']) {
     setReading((current) => {
@@ -1333,7 +1361,8 @@ export function ThreadReading({
                     replyParentReader={parentReader}
                     replyPending={replyPending || !replyAvailable}
                     replyUnavailable={guestReplyBlocked || !pageCurrent || (session !== 'signed-in' && !guestReply)}
-                    guestReplyHref={!firstPost && guestReply && row.readable ? replyDestination(post.id) : undefined}
+                    guestReplyHref={guestReply && row.readable ? replyDestination(post.id) : undefined}
+                    boardIntent={pageCurrent && exactPost === post.id ? board : undefined}
                     onReply={() => {
                       if (replyAvailable) selectReplyParent(post.id);
                     }}
@@ -1348,8 +1377,9 @@ export function ThreadReading({
                             )
                               return false;
                             if (!quoteReplyRef.current?.(quote)) return false;
-                            // The first citation can start a targeted reply. Further citations never redirect it.
-                            selectReplyParent(replyTarget.parentId ?? post.id);
+                            // A started board reply can also be addressed to the discussion itself.
+                            const keepTarget = 'board' in quote && replyState !== 'idle';
+                            selectReplyParent(keepTarget ? replyTarget.parentId : (replyTarget.parentId ?? post.id));
                             return true;
                           }
                         : undefined

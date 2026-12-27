@@ -108,7 +108,7 @@ const Route = getRouteApi('/threads/$id_/$slug');
 
 export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & { fromInbox: boolean }) {
   const { id } = Route.useParams();
-  const { placeReturn, pollReturn, subjectReturn, post, sort, cursor } = Route.useSearch();
+  const { placeReturn, pollReturn, subjectReturn, post, board, sort, cursor } = Route.useSearch();
   // A replacement credential can retire the first load before any page has been admitted.
   const loaded = Route.useLoaderData();
   if (
@@ -132,6 +132,7 @@ export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & 
       sort={sort}
       threadId={id}
       post={post}
+      board={board}
       placeReturn={placeReturn}
       pollReturn={pollReturn}
       subjectReturn={subjectReturn}
@@ -139,7 +140,7 @@ export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & 
   ) : (
     <ClosedErrorPage
       {...props}
-      genericRecovery={fromInbox ? null : threadSignInRecovery(props.error, id, post, sort)}
+      genericRecovery={fromInbox ? null : threadSignInRecovery(props.error, id, post, sort, board)}
     />
   );
 }
@@ -380,6 +381,7 @@ export function ThreadPage() {
     pollReturn,
     search.subjectReturn,
     sort,
+    search.board,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
   const routeSearch = JSON.stringify(location.search);
@@ -711,6 +713,7 @@ export function ThreadPage() {
         pollReturn,
         search.subjectReturn,
         sort,
+        search.board,
       );
       if (!current()) throw new Error('Thread reader changed');
       accepted = true;
@@ -1005,6 +1008,7 @@ export function ThreadReadingPost({
   replyPending,
   replyUnavailable = false,
   guestReplyHref,
+  boardIntent,
   onQuoteReply,
   onReply,
   acceptedAnswerAction,
@@ -1055,6 +1059,7 @@ export function ThreadReadingPost({
   replyPending: boolean;
   replyUnavailable?: boolean;
   guestReplyHref?: string | undefined;
+  boardIntent?: string | undefined;
   onQuoteReply?: ReplyQuoteReceiver | undefined;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
@@ -1911,6 +1916,8 @@ export function ThreadReadingPost({
           ) : null}
           <ThreadPostReadingBody
             post={post}
+            boardIntent={boardIntent}
+            guestBoardHref={guestReplyHref && !replyUnavailable && !titleReadbackCurrent ? guestSaveHref : undefined}
             translationAuthor={
               ownsPost && post.visibility === 'published' && signedIn && personalReady && !titleReadbackCurrent
                 ? {
