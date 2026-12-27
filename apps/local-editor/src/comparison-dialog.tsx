@@ -256,13 +256,13 @@ export function ComparisonDialog({
           )}
         </div>
         {recoveryName && (
-          <p className="overflow-auto text-muted-foreground">
+          <p className="min-h-12 overflow-auto text-muted-foreground">
             Recovery copy beside your manuscript at <code>{recoveryName}</code>. The selected file may already contain
             the submitted text.
           </p>
         )}
         {!selected && (
-          <p className="text-muted-foreground" role="status">
+          <p className={whole ? 'sr-only' : 'text-muted-foreground'} role="status">
             {status(result, label)}
           </p>
         )}

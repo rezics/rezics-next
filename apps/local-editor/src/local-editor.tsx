@@ -1,15 +1,27 @@
 import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
-import { Eye, FilePlus2, FolderOpen, ListTree, Pencil, SavePen, TriangleAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Search,
+  Eye,
+  FilePlus2,
+  FolderOpen,
+  ListTree,
+  Pencil,
+  SavePen,
+  TriangleAlert,
+} from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type FileComparison, type LocalFailure, type LocalFilePort } from './local-session.ts';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
+import { ManuscriptNavigation } from './manuscript-navigation.ts';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
   if (operation === 'new') {
@@ -38,7 +50,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | FileComparison;
+type Dialog = 'new' | 'open' | 'close' | 'find' | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: LocalFilePort }) {
@@ -47,6 +59,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [windowError, setWindowError] = useState(false);
   const manuscript = useRef<ManuscriptControls>(null);
+  const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
   const [outlineVisit, setOutlineVisit] = useState<number | null>(null);
   const open = outlineVisit === session.visit;
   const state = useRef({ dialog, session });
@@ -57,12 +70,17 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     manuscript.current?.focusView();
   }
 
-  function show(mode: 'source' | 'preview') {
+  function present(mode: 'source' | 'preview') {
     flushSync(() => {
+      setDialog(null);
       session.show(mode);
       if (manuscript.current?.covered()) setOutlineVisit(null);
       render();
     });
+  }
+
+  function show(mode: 'source' | 'preview') {
+    present(mode);
     manuscript.current?.focusView();
   }
 
@@ -91,10 +109,27 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
   }
 
   useEffect(() => {
+    // CodeMirror also binds Alt+Arrow to syntax motion. Reserve these
+    // combinations for manuscript navigation on Windows and Linux.
+    function onNavigate(event: KeyboardEvent) {
+      if (isMac || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !state.current.dialog && !session.pending) {
+        manuscript.current?.go(event.key === 'ArrowLeft' ? 'back' : 'forward');
+      }
+    }
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || (!event.ctrlKey && !event.metaKey)) return;
       const { dialog, session } = state.current;
       const key = event.key.toLowerCase();
+      if (key === 'f' && !event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)) {
+        event.preventDefault();
+        if (!event.repeat && !dialog && !session.pending) setDialog('find');
+        return;
+      }
       if (key !== 'n' && key !== 's' && key !== 'o') return;
       const outline = key === 'o' && event.shiftKey;
       if (key === 'n' || outline) {
@@ -112,6 +147,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     function protectUnload(event: BeforeUnloadEvent) {
       if (session.dirty && !isTauri()) event.preventDefault();
     }
+    globalThis.addEventListener('keydown', onNavigate, true);
     globalThis.addEventListener('keydown', onKeyDown);
     globalThis.addEventListener('beforeunload', protectUnload);
 
@@ -137,6 +173,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     return () => {
       disposed = true;
       unlisten?.();
+      globalThis.removeEventListener('keydown', onNavigate, true);
       globalThis.removeEventListener('keydown', onKeyDown);
       globalThis.removeEventListener('beforeunload', protectUnload);
     };
@@ -151,6 +188,32 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           className="gap-x-1 lg:flex-nowrap lg:[&>div:first-child]:flex-nowrap max-lg:justify-between max-lg:[&>div:first-child]:basis-full"
           context={
             <>
+              <div role="group" aria-label="Manuscript navigation" className="flex shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ui-touch-target"
+                  aria-label="Back"
+                  disabled={busy || !navigation.canGoBack}
+                  aria-keyshortcuts={isMac ? undefined : 'Alt+ArrowLeft'}
+                  title={isMac ? 'Back' : 'Back (Alt+Left)'}
+                  onClick={() => manuscript.current?.go('back')}
+                >
+                  <ArrowLeft aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ui-touch-target"
+                  aria-label="Forward"
+                  disabled={busy || !navigation.canGoForward}
+                  aria-keyshortcuts={isMac ? undefined : 'Alt+ArrowRight'}
+                  title={isMac ? 'Forward' : 'Forward (Alt+Right)'}
+                  onClick={() => manuscript.current?.go('forward')}
+                >
+                  <ArrowRight aria-hidden />
+                </Button>
+              </div>
               <h1 className="min-w-0 flex-1 truncate text-base font-semibold lg:flex-initial" title={session.name}>
                 <bdi>{session.name}</bdi>
               </h1>
@@ -181,6 +244,15 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           }
         >
           <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Editor view">
+            <ToolbarButton
+              label="Find"
+              icon={<Search />}
+              compact
+              disabled={busy}
+              aria-keyshortcuts={isMac ? 'Meta+F' : 'Control+F'}
+              title={isMac ? 'Find in manuscript (⌘F)' : 'Find in manuscript (Ctrl+F)'}
+              onClick={() => setDialog('find')}
+            />
             <ToolbarButton
               label="Outline"
               icon={<ListTree />}
@@ -287,12 +359,16 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         key={session.visit}
         ref={manuscript}
         session={session}
+        navigation={navigation}
+        present={present}
+        finding={dialog === 'find'}
+        cancelFind={() => setDialog(null)}
         open={open}
         onClose={closeOutline}
         render={render}
       />
 
-      {typeof dialog === 'string' && (
+      {typeof dialog === 'string' && dialog !== 'find' && (
         <DiscardDialog
           action={dialog}
           name={session.name}
@@ -306,12 +382,6 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           onCancel={() => setDialog(null)}
           onSource={(line) => {
             if (!session.isCurrent(dialog)) return setDialog(null);
-            flushSync(() => {
-              setDialog(null);
-              if (manuscript.current?.covered()) setOutlineVisit(null);
-              session.show('source');
-              render();
-            });
             manuscript.current?.revealLine(line);
           }}
           onSave={() => {

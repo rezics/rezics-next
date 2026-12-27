@@ -5,8 +5,9 @@ import { useDeferredValue, useLayoutEffect, useMemo, useState, type RefObject } 
 import { PassageNavigation } from './passage-navigation.tsx';
 import type { Heading } from './outline-index.ts';
 import { fullPreview } from './markdown-buffer.ts';
+import type { PreviewPosition } from './manuscript-navigation.ts';
 
-export type PreviewTarget = { doc: Text; heading: Heading; levels: string };
+export type PreviewTarget = { doc: Text; heading: Heading; levels: string } | { doc: Text; position: PreviewPosition };
 
 // Bound both the number of blocks mounted and the cost of a single huge line.
 // The excerpt is a reading aid only. File commands always use the full buffer.
@@ -68,6 +69,7 @@ function project(source: string, visit: number) {
 
 export default function ManuscriptPreview({
   panel,
+  position,
   doc,
   visit,
   caret,
@@ -75,6 +77,7 @@ export default function ManuscriptPreview({
   onMissing,
 }: {
   panel: RefObject<HTMLElement | null>;
+  position: RefObject<Pick<PreviewPosition, 'at' | 'previous'> | null>;
   doc: Text;
   visit: number;
   caret: number;
@@ -83,8 +86,13 @@ export default function ManuscriptPreview({
 }) {
   const [page, setPage] = useState<{ doc: Text; target: PreviewTarget | null; at: number; previous: boolean }>();
   const browsing = page?.doc === doc && page.target === target;
-  const at = browsing ? page.at : target ? doc.line(target.heading.line).from : doc.lineAt(caret).from;
-  const previous = browsing && page.previous;
+  const restore = target && 'position' in target ? target.position : undefined;
+  const at = browsing
+    ? page.at
+    : target && 'heading' in target
+      ? doc.line(target.heading.line).from
+      : (restore?.at ?? doc.lineAt(caret).from);
+  const previous = browsing ? page.previous : (restore?.previous ?? false);
   const reading = useMemo(() => ({ doc, ...excerpt(doc, at, previous) }), [doc, at, previous]);
   const deferredReading = useDeferredValue(reading);
   const { doc: deferred, from, to } = deferredReading;
@@ -93,7 +101,19 @@ export default function ManuscriptPreview({
   const partial = from !== 0 || to !== deferred.length;
 
   useLayoutEffect(() => {
+    if (deferredReading === reading) position.current = { at, previous };
+    return () => {
+      position.current = null;
+    };
+  }, [deferredReading, reading, at, previous, position]);
+
+  useLayoutEffect(() => {
     if (deferredReading !== reading || browsing || !target) return;
+    if ('position' in target) {
+      panel.current?.scrollTo(0, target.position.scrollTop);
+      panel.current?.focus({ preventScroll: true });
+      return;
+    }
     const { heading, levels } = target;
     const index = partial ? 0 : heading.previewIndex;
     const id = projection?.ids[index];
@@ -107,7 +127,7 @@ export default function ManuscriptPreview({
     }
     anchor.focus({ preventScroll: true });
     anchor.scrollIntoView({ block: 'start' });
-  }, [deferredReading, reading, browsing, target, projection, partial, onMissing]);
+  }, [deferredReading, reading, browsing, target, projection, partial, onMissing, panel]);
 
   function show(at: number, previous = false) {
     setPage({ doc, target, at, previous });
