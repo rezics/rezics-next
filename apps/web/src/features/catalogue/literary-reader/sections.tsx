@@ -176,7 +176,7 @@ export function LiteraryNativeWindow({
   showVolumeGaps = false,
   compact = false,
 }: {
-  editionVisit?: { digest: string; viewer: string | null; cursor: string | undefined } | undefined;
+  editionVisit?: { digest: string; viewer: string | null } | undefined;
   comparison?: ((rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => ReactNode) | undefined;
   searchEditions: boolean;
   window: LiteraryWindow;
@@ -230,7 +230,7 @@ export function LiteraryNativeWindow({
         reader.spoilerLevel,
         reader.suitability,
       ]),
-      cursor: editionVisit.cursor,
+      cursor: native.cursor,
       focus: currentFocus,
     },
   );
@@ -260,6 +260,8 @@ export function LiteraryNativeWindow({
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
   const showRestart = restartHref && (continued || state === 'unavailable');
   const visible = comparison ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
+  const { selection } = filter;
+  const nextCursor = native.next;
   const readingKeyFor = (row: LiteraryRow) => JSON.stringify([row.key, row.id, filter.selectionKey]);
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
@@ -285,12 +287,12 @@ export function LiteraryNativeWindow({
             </span>
           </NativeDisclosureSummary>
           {filter.controls}
-          {filter.selection && visit.next && nextHref && native.next && (
+          {selection && visit.next && nextHref && nextCursor && (
             <Button
               variant="outline"
               type="button"
               className="ui-control max-w-full whitespace-normal"
-              onClick={() => visit.next?.(nextHref, native.next!, filter.selection!)}
+              onClick={() => visit.next?.(nextHref, nextCursor, selection)}
             >
               {m.literary_edition_next_page({}, o)}
             </Button>
@@ -398,7 +400,7 @@ export function LiteraryNativeWindow({
                   {edition ? (
                     <div
                       className="flex min-w-0 items-start gap-4"
-                      onClickCapture={(event) => visit.remember(event, rowFocus, filter.selection)}
+                      onClickCapture={(event) => visit.remember(event, rowFocus, selection)}
                     >
                       <Cover
                         subject={{ id: row.id, title: label, types: [row.type] }}

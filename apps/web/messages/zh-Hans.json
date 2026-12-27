@@ -12212,7 +12212,7 @@
   "literary_edition_online_contents": "本站目录",
   "literary_edition_reading": "阅读选项",
   "literary_edition_search": "搜索《{title}》的各个版本",
-  "literary_edition_search_scope": "按版本的语言和篇幅筛选。标签和完结状态请另看作品资料。",
+  "literary_edition_search_scope": "跨页搜索各版本，可按语言和篇幅筛选。标签和完结状态请另看作品资料。",
   "literary_edition_unconfirmed": "暂时无法确认此版本能否在线阅读。",
   "literary_grain": "作品、译本和各个版本的篇幅分开填写。ISBN 和页数填在对应版本上。",
   "literary_grain_direction_forward": "向外",

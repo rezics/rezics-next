@@ -12212,7 +12212,7 @@
   "literary_edition_online_contents": "本站目錄",
   "literary_edition_reading": "閱讀選項",
   "literary_edition_search": "搜尋《{title}》的各個版本",
-  "literary_edition_search_scope": "依版本的語言和篇幅篩選。標籤和完結狀態請另見作品資料。",
+  "literary_edition_search_scope": "跨頁搜尋各版本，可依語言和篇幅篩選。標籤和完結狀態請另見作品資料。",
   "literary_edition_unconfirmed": "暫時無法確認此版本能否線上閱讀。",
   "literary_grain": "作品、譯本和各版本的篇幅請分開填寫。ISBN 和頁數請填在對應的版本上。",
   "literary_grain_direction_forward": "向外",

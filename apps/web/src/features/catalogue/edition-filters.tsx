@@ -221,9 +221,17 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     const distinct = new Map<string, Attribute>();
     for (const item of items) for (const option of values(item, property) ?? []) distinct.set(option.value, option);
     const carried = initial?.filters[property];
-    if (carried && !distinct.has(carried))
-      distinct.set(carried, { value: carried, label: m.literary_edition_absent({}, o) });
-    if (!carried && (!distinct.size || (distinct.size === 1 && items.every((item) => values(item, property)?.length))))
+    if (carried && filters[property] === carried && !distinct.has(carried)) {
+      // Language and year have their own labels. Avoid replaying another window’s target summaries.
+      const name =
+        property === 'schema:inLanguage'
+          ? languageName(carried, locale)
+          : property === 'schema:datePublished'
+            ? carried
+            : undefined;
+      distinct.set(carried, { value: carried, label: name || m.literary_edition_absent({}, o) });
+    }
+    if (!distinct.size || (!carried && distinct.size === 1 && items.every((item) => values(item, property)?.length)))
       return [];
     const options = [...distinct.values()].sort((left, right) =>
       property === 'schema:datePublished'
