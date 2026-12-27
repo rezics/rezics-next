@@ -54,7 +54,7 @@ export function question(round: Round) {
   return { item, peer, place, prefer, pool, cells };
 }
 
-function identity(item: BoardItem) {
+export function identity(item: BoardItem) {
   return JSON.stringify([item.subjectId ?? null, item.label?.trim().normalize('NFC') ?? '']);
 }
 
