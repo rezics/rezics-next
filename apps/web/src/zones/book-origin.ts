@@ -4,6 +4,19 @@ import { isZoneSubjectId } from './destinations';
 import { zoneMemberHref, type ZoneVisit } from './visit';
 
 const key = 'zoneBookOrigin';
+export const sectionSelector = '[data-book-section], [data-zone-list]';
+
+export function sectionId(element: HTMLElement) {
+  return element.dataset.bookSection ?? element.dataset.zoneList;
+}
+
+export function mountedSection(root: HTMLElement, id: string | undefined) {
+  if (!id) return;
+  return [...root.querySelectorAll<HTMLElement>(sectionSelector)].find(
+    (element) => sectionId(element) === id && !element.closest('[hidden], [inert]'),
+  );
+}
+
 export type BookOrigin = { section: string; row: string | null; target: string };
 
 /** The preview lives in a portal. Its return belongs to the same link as the title in the list. */
@@ -28,7 +41,8 @@ export function rememberBookOrigin(
   )
     return;
   const host = link.ownerDocument.defaultView;
-  const section = link.closest<HTMLElement>('[data-book-section]')?.dataset.bookSection;
+  const container = link.closest<HTMLElement>(sectionSelector);
+  const section = container && sectionId(container);
   if (!host || !section || link.origin !== host.location.origin) return;
   const row = link.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow ?? null;
   const target = link.dataset.bookTarget ?? link.pathname;
@@ -40,7 +54,10 @@ export function rememberBookOrigin(
     const state: unknown = host.history.state;
     if (state !== null && !isRecord(state)) return;
     const point = { address: host.location.href, section, row, target };
-    host.history.replaceState({ ...state, [key]: point }, '');
+    const other: Record<string, unknown> = { ...state };
+    delete other.zoneReadingSection;
+    host.history.replaceState({ ...other, [key]: point }, '');
+    return true;
   } catch {
     // A document without writable history can still follow the normal link.
   }
@@ -62,4 +79,55 @@ export function takeBookOrigin(root: HTMLElement): BookOrigin | undefined {
   } catch {
     return;
   }
+}
+
+/** Resolve focus only against mounted links from this read. A URL never supplies a title or grants a link. */
+export function restoreZoneFocus(
+  root: HTMLElement,
+  visit: ZoneVisit,
+  origin?: BookOrigin,
+  options?: { move: boolean },
+): boolean {
+  if (!origin && !visit.focus) return false;
+  const [node, subject, row] = visit.focus?.split('.') ?? [];
+  const id = origin?.section ?? node;
+  const scope = mountedSection(root, id);
+  // A previously mixed page can return with just the original ordinary list.
+  const ordinary =
+    !scope && (origin || subject)
+      ? [...root.querySelectorAll<HTMLElement>('[data-slot="type-list"]')].find(
+          (item) => item.getAttribute('aria-labelledby') === id + '-title' && !item.closest('[hidden], [inert]'),
+        )
+      : undefined;
+  const section = scope ?? ordinary;
+  const link =
+    section &&
+    [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find((element) => {
+      if (
+        element.tabIndex < 0 ||
+        element.closest('[hidden], [inert], [data-slot=book-interests]') ||
+        element.origin !== root.ownerDocument.location.origin ||
+        (scope ? element.closest(sectionSelector) !== scope : element.closest('[data-slot="type-list"]') !== ordinary)
+      )
+        return false;
+      const candidate = element.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow ?? null;
+      if (origin) return candidate === origin.row && (element.dataset.bookTarget ?? element.pathname) === origin.target;
+      return !!subject && candidate === (row ?? null) && element.pathname === zoneMemberHref(visit, { id: subject });
+    });
+  // A failed or preparing read has its own explanation and cannot settle a row's absence.
+  const missing =
+    Boolean(origin || subject) &&
+    !link &&
+    (section
+      ? !section.querySelector('[data-page-read-state]')
+      : ![...root.querySelectorAll('[data-page-read-state]')].some((state) => !state.closest(sectionSelector)));
+  if (options?.move !== false && (section || subject || origin)) {
+    const heading = (scope?.dataset.zoneList ? scope : ordinary)?.querySelector('h2');
+    if (heading) heading.tabIndex = -1;
+    const target = link ?? heading ?? section ?? root;
+    target.focus({ preventScroll: true });
+    // A row aligned to the viewport edge can sit behind the phone's fixed navigation.
+    target.scrollIntoView({ block: link ? 'center' : 'start', inline: 'nearest' });
+  }
+  return missing;
 }

@@ -32,6 +32,26 @@ Keep the heading in the document. When Home has just one other disclosed destina
 after the introduction. A static subpage ends with a return to the named Zone only when its navigation
 discloses Home.
 
+## Return within a mixed page
+
+A guide can contain prose, a list of novels, a list of games and a closing section. Give the
+reader one **On this page** index in document order. Keep the ordinary heading anchors. Include
+the mounted list and editorial headings once, including one destination for an active tab group.
+A folded preview shares its displayed heading. Skip hidden slots and unavailable list results.
+
+A list selection changes the named list and its dependent blocks. It leaves the guide and other
+headings in place. A fresh selection starts the shared page window again. On a page with several
+lists, keep the issuing node in the next link and the Subject return even when two lists share a
+read. The same-Zone return retains the disclosed route, locale, selection, actual cursor and a
+focus locator. The reader checks the route and reopens the page under current authority.
+
+On Back, prefer the link or heading the reader just left over an older focus in the address.
+Resolve a row only in its own mounted section. Repeated editorial items also require the
+[exact occurrence](../catalogue/book-discovery-queries.md#a-bounded-native-page). A missing item
+in a completed window falls back to its section or the page. A failed read keeps its retry.
+A focus locator alone never selects a layout, starts a read or grants a link. Leave keyboard
+focus in place if the reader has already moved it.
+
 ## Shared page response and no-leak reads
 
 Send `POST /v1/zones/{id}:readPage` with either `{"target":{"route":"guide/start"}}`

@@ -11,6 +11,7 @@ export type ZoneSlotProjection = {
   currentHref: string;
   statistic: ReturnType<typeof catalogueStatistic>;
   readableLists: ReadonlySet<string>;
+  multipleLists: boolean;
   listHref: (node: string, cursor?: string) => string | undefined;
   memberHref: (subject: { id: string; label: string }) => string;
   canonicalHref: (subject: { id: string; label: string }) => string;
@@ -101,6 +102,7 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
     currentHref,
     statistic: catalogueStatistic(page, visit, plan),
     readableLists,
+    multipleLists: listNodes.length > 1,
     listHref: (node, cursor) => {
       if (visit.target.kind !== 'route') return undefined;
       // A routed TypeList is already open. A failed window retries the current route address.

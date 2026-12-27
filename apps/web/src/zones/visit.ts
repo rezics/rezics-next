@@ -8,6 +8,7 @@ import {
   type BookSelection,
   type View,
 } from '@rezics/composition';
+import type { ZonePublic } from './appearance';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -209,6 +210,22 @@ export function zoneLocationSearch(search: unknown): ZonePageSearch {
 
 export function zoneMemberHref(visit: ZoneVisit, subject: { id: string }): string {
   return zoneSubjectHref(visit.locale, visit.zoneId, subject.id);
+}
+
+export function zoneListMemberHref(
+  { visit, page }: { visit: ZoneVisit; page: { zone: ZonePublic } },
+  node: string,
+  id: string,
+  row?: string,
+) {
+  const href = zoneMemberHref(visit, { id });
+  if (visit.target.kind !== 'route') return href;
+  const route = visit.target.route;
+  if (!page.zone.navigation.some((entry) => entry.route === route)) return href;
+  const focus = [node, id, row].filter(Boolean).join('.');
+  // History keeps the full row. A partial URL locator could select another occurrence of the same Subject.
+  const via = zoneVisitHref({ ...visit, focus: validZoneFocus(focus) ? focus : node });
+  return href + '?' + new URLSearchParams({ via });
 }
 
 function decodeSegment(value: string): string | undefined {

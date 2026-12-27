@@ -262,6 +262,8 @@ async function response(request: Request, match: RegExpExecArray | null): Promis
   if (edition !== undefined)
     return edition ? { status: 200, ...edition } : problem(404, { 'cache-control': 'no-store' });
   if (id === staticZoneId) {
+    if (target.route === '' && cursor === staticHome.reads.r0.body.next)
+      return { status: 200, ...staticHome, reads: typeListReads(subjectId, { en: 'Kokoro', 'zh-Hans': '心' }) };
     const recording = target.route === '' ? staticHome : target.route === 'guide' ? staticGuide : undefined;
     return recording ? { status: 200, ...recording } : problem(404, { 'cache-control': 'no-store' });
   }
