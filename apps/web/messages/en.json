@@ -12214,6 +12214,7 @@
   "notes_import_exclude": "Deselect matches",
   "notes_import_exported": "Exported {date}",
   "notes_import_formats": "One Memos 1.x ZIP up to 32 MiB, one Notes JSON up to 8 MiB or up to {count} UTF-8 files (.md, .markdown, .txt or Memos .md and .json pairs). Up to 1 MiB per text file and 16 MiB expanded.",
+  "notes_import_group_compare": "Compare all active memos to review up to 100 unmatched items at a time.",
   "notes_import_group_hint": "{count} items without matches or warnings. Save includes checked items on every page in this group.",
   "notes_import_in_notes": "Saved memo",
   "notes_import_incomplete": "The archive count differs from the files found. Check for missing memos before saving.",

@@ -12214,6 +12214,7 @@
   "notes_import_exclude": "Desmarcar coincidencias",
   "notes_import_exported": "Exportación del {date}",
   "notes_import_formats": "Un ZIP de Memos 1.x de hasta 32 MiB, un JSON de Notas de hasta 8 MiB o hasta {count} archivos UTF-8 (.md, .markdown, .txt o pares .md y .json de Memos). Hasta 1 MiB por archivo de texto y 16 MiB en total tras descomprimir.",
+  "notes_import_group_compare": "Compara todas las notas activas para revisar hasta 100 elementos sin coincidencias a la vez.",
   "notes_import_group_hint": "{count} elementos sin coincidencias ni avisos. Se guardará lo marcado en todas las páginas de este grupo.",
   "notes_import_in_notes": "Nota guardada",
   "notes_import_incomplete": "El recuento del archivo no coincide con los archivos encontrados. Comprueba si faltan notas antes de guardar.",

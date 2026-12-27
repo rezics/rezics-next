@@ -62,6 +62,9 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const saved = state.saved.size;
   const pendingRow = [...state.results].find(([, result]) => result === 'uncertain')?.[0];
   const uncertain = pendingRow !== undefined;
+  useLayoutEffect(() => {
+    if (pendingRow !== undefined) setOpened(pendingRow);
+  }, [pendingRow]);
   const saving = working === 'saving' || working === 'stopping';
   const locked = !!working || uncertain;
   const unsaved = visit.rows('remaining').filter((row) => row.preview);
@@ -100,7 +103,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   useLayoutEffect(() => {
     onBusyChange(protectedNow);
     return () => onBusyChange(false);
-  }, [onBusyChange, protectedNow]);
+  }, [onBusyChange, protectedNow, working]);
   const wasReview = useRef(false);
   useLayoutEffect(() => {
     if (review) {
@@ -141,12 +144,12 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
         </Button>
         {working === 'reading' ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span role="status">
-              {state.progress ? m.notes_import_reading(state.progress) : m.thread_portable_reading()}
-            </span>
             <Button type="button" variant="outline" className={knowledgeControl} onClick={clear}>
               {m.thread_portable_cancel()}
             </Button>
+            <span role="status" className="tabular-nums">
+              {state.progress ? m.notes_import_reading(state.progress) : m.thread_portable_reading()}
+            </span>
           </div>
         ) : state.issue ? (
           <p role="alert">
@@ -315,6 +318,11 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
               >
                 {m.notes_import_stage({ count: next.length })}
               </Button>
+            )}
+            {!comparison && !review.incomplete && unsaved.length > memoPortableLimit && (
+              <p className="basis-full text-xs leading-relaxed text-muted-foreground">
+                {m.notes_import_group_compare()}
+              </p>
             )}
             {state.compareFailed && <p role="alert">{m.notes_import_compare_failed()}</p>}
             {comparison && (

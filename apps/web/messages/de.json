@@ -12214,6 +12214,7 @@
   "notes_import_exclude": "Treffer abwählen",
   "notes_import_exported": "Exportiert am {date}",
   "notes_import_formats": "Eine Memos-ZIP (1.x, bis 32 MiB), eine Notizen-JSON (bis 8 MiB) oder bis zu {count} UTF-8-Dateien (.md, .markdown, .txt oder Memos-Paare aus .md und .json). Bis zu 1 MiB je Textdatei und 16 MiB insgesamt nach dem Entpacken.",
+  "notes_import_group_compare": "Vergleiche alle aktiven Memos, um bis zu 100 Einträge ohne Treffer auf einmal zu prüfen.",
   "notes_import_group_hint": "{count} Einträge ohne Treffer oder Warnungen. Gespeichert werden markierte Einträge auf allen Seiten dieser Gruppe.",
   "notes_import_in_notes": "Gespeicherte Notiz",
   "notes_import_incomplete": "Die Anzahl im Archiv stimmt nicht mit den gefundenen Dateien überein. Prüfe vor dem Speichern, ob Notizen fehlen.",

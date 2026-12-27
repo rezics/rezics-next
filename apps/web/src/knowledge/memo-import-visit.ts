@@ -203,7 +203,8 @@ export class MemoImportVisit {
   /** Stage only unambiguous captures after an explicit comparison through the last active page. */
   nextGroup() {
     const { comparison, selected, group, results, edits, compareFailed } = this.value;
-    if (group || selected.size || !comparison || comparison.next || compareFailed) return [];
+    if (this.value.review?.incomplete || group || selected.size || !comparison || comparison.next || compareFailed)
+      return [];
     return this.rows('remaining')
       .filter(
         (row) =>
@@ -410,18 +411,23 @@ export class MemoImportVisit {
     if (!this.owns(job)) return;
     this.job = undefined;
     const group = this.value.group;
+    // A group can be launched from any of its pages. Bring the lost request or first unsent
+    // selection back into view without changing the set of rows the writer reviewed.
+    const resume = group?.findIndex((row) =>
+      this.retry ? this.retry.row === row : this.value.selected.has(row.number),
+    );
     this.publish({
       working: undefined,
       current: undefined,
       stopped: job.signal.aborted,
-      ...(!this.retry && {
-        batch: undefined,
-        ...(group
-          ? this.value.selected.size
-            ? {}
-            : { group: undefined, scope: 'all' as const, page: 1 }
-          : this.location()),
-      }),
+      ...(group
+        ? {
+            batch: undefined,
+            ...(resume !== undefined && resume >= 0
+              ? { page: 1 + Math.floor(resume / memoPortableLimit) }
+              : { group: undefined, scope: 'all' as const, page: 1 }),
+          }
+        : !this.retry && { batch: undefined, ...this.location() }),
     });
     if (changed) onImported();
   }

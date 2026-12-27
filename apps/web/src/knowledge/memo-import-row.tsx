@@ -79,7 +79,10 @@ export function ReviewedRow({
   const warnings = [
     row.issue && issueText(row.issue),
     match && m.notes_import_duplicate({ number: match }),
-    candidate && !open && (verdict || m.notes_import_possible()),
+    matches &&
+      !open &&
+      (verdict || m.notes_import_possible()) +
+        (matches.total > 1 ? ' (' + matches.position + '/' + matches.total + ')' : ''),
     row.archived && m.notes_import_archived(),
     row.reply && m.notes_import_comment(),
     row.attachment && m.notes_import_attachment(),

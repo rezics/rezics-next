@@ -170,3 +170,48 @@ test('stop during preparation keeps unsent text available only for the same admi
   expect(writes).toBe(1);
   expect(visit.snapshot().review).toBeUndefined();
 });
+
+test('a failed read beyond twenty identical openings retries the same candidate and finds the exact copy', async () => {
+  const excerpt = 'x'.repeat(160);
+  const createdAt = '2026-03-09T03:59:59.000Z';
+  const summaries = Array.from({ length: 21 }, (_, i) => ({
+    ...receipt,
+    memoId: String(i),
+    createdAt,
+    originalCapturedAt: null,
+    savedAt: createdAt,
+    deletedAt: null,
+    restoreUntil: null,
+    pinned: false,
+    tags: [],
+    excerpt,
+  }));
+  let older = 0;
+  const visit = new MemoImportVisit({
+    current: allowed,
+    can: allowed,
+    prepare: read,
+    write: read,
+    read: async (query) => {
+      if (query.kind === 'active') {
+        if (!query.cursor) return { state: 'page', page: { items: summaries.slice(0, 20), next: 'older' } };
+        if (query.cursor !== 'older' || ++older === 2) return { state: 'unavailable' };
+        return { state: 'page', page: { items: summaries.slice(20), next: null } };
+      }
+      if (query.kind !== 'read' || query.resolveLinks !== false) return { state: 'unavailable' };
+      const body = fromMarkdown(excerpt + (query.memoId === '20' ? 'east' : 'west'), 'text');
+      return { state: 'detail', detail: { ...summaries[Number(query.memoId)]!, body, links: [] } };
+    },
+  });
+  await visit.choose([new File([excerpt + 'east'], 'crossing.txt')]);
+  const row = visit.visible()[0]!;
+  const match = () => visit.snapshot().comparison?.matches.get(row.number);
+  await visit.compare();
+  await visit.compare();
+  await visit.check(row);
+  for (let i = 1; i < 20; i++) await visit.check(row, true);
+  await visit.check(row, true);
+  expect(match()).toMatchObject({ position: 20, total: 21, interrupted: true, current: { check: 'different' } });
+  await visit.check(row, true);
+  expect(match()).toMatchObject({ position: 21, total: 21, current: { check: 'same' } });
+});

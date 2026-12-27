@@ -12214,6 +12214,7 @@
   "notes_import_exclude": "取消選取相符項目",
   "notes_import_exported": "匯出於 {date}",
   "notes_import_formats": "可選擇一個 Memos 1.x ZIP（最多 32 MiB）、一個隨記 JSON（最多 8 MiB），或最多 {count} 個 UTF-8 檔案（.md、.markdown、.txt 或成對的 Memos .md 與 .json）。每個文字檔最多 1 MiB，展開後合計最多 16 MiB。",
+  "notes_import_group_compare": "與所有有效隨記比較後，每組最多可檢查 100 筆無相符項目的記錄。",
   "notes_import_group_hint": "{count} 筆無相符項目或警告的記錄。儲存時會包含本組所有頁面中勾選的項目。",
   "notes_import_in_notes": "已儲存的隨記",
   "notes_import_incomplete": "壓縮檔標示的數量與找到的檔案不符。儲存前請檢查是否缺少隨記。",
