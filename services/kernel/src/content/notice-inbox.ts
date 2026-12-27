@@ -2,6 +2,10 @@ import type { Pool } from 'pg';
 import { readAccount, accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { withConnection } from '../database/pool.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { pg } from '../database/pg-fragment.ts';
+import lockAcknowledgement from './lock-notice-acknowledgement.sql';
+import recordAcknowledgement from './acknowledge-notice.sql';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -32,10 +36,10 @@ export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export const DEFAULT_INBOX_SELECTION: InboxSelection = 'all';
 // Literal predicates keep the partial recipient indexes usable with generic plans.
 const kindPredicates = {
-  reply: "AND n.kind='reply'",
-  mention: "AND n.kind='mention'",
-  moderation_decision: "AND n.kind='moderation_decision'",
-} satisfies Partial<Record<NoticeCandidate['kind'], string>>;
+  reply: pg`AND n.kind='reply'`,
+  mention: pg`AND n.kind='mention'`,
+  moderation_decision: pg`AND n.kind='moderation_decision'`,
+} satisfies Partial<Record<NoticeCandidate['kind'], ReturnType<typeof pg>>>;
 export type InboxKindFilter = keyof typeof kindPredicates;
 const LIST_CURSOR_EPOCH = 2;
 const MARK_SEEN_METHOD = 'POST' as const;
@@ -157,16 +161,41 @@ function dependenciesForDisclosure(dependencies: InboxReadVisit) {
   };
 }
 
-function unacknowledgedSql(): string {
-  return `NOT EXISTS (
-           SELECT 1 FROM content.notice_ack AS ack
-           WHERE ack.route=n.route AND ack.account_id=n.recipient_id AND ack.notice_id=n.notice_id
-         )`;
-}
+const noticeColumns = pg`n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
+    n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id, n.geo_context`;
 
-function unreadSql(): string {
-  return `${unacknowledgedSql()} AND (s.seen_notice_id IS NULL OR
-           (n.created_at,n.notice_id) > (s.seen_created_at,s.seen_notice_id))`;
+const noticeWithReadState = pg`SELECT ${noticeColumns},
+    n.acknowledged_at IS NULL AND (s.seen_notice_id IS NULL OR
+      (n.created_at,n.notice_id) > (s.seen_created_at,s.seen_notice_id)) AS unread
+  FROM content.notice AS n
+  LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id`;
+
+// The arms are exclusive. A saved frontier is a strict lower index bound at full
+// PostgreSQL precision, including when retention has removed the marked notice.
+function unreadRange(
+  accountRoute: number,
+  accountId: string,
+  request: 'summary' | { filter: ReturnType<typeof pg>; limit: number },
+) {
+  const home = pg`${accountRoute}`;
+  const recipient = pg`${accountId}`;
+  const order = request === 'summary' ? pg`created_at,notice_id` : pg`created_at DESC,notice_id DESC`;
+  const filter = request === 'summary' ? pg`` : request.filter;
+  const limit = request === 'summary' ? SUMMARY_CANDIDATE_LIMIT + 1 : request.limit;
+  const candidates = pg`SELECT ${noticeColumns}, true AS unread
+    FROM content.notice AS n
+    WHERE n.route=${home} AND n.recipient_id=${recipient} AND n.acknowledged_at IS NULL ${filter}`;
+  const bound = pg`ORDER BY ${order} LIMIT ${limit}`;
+  return pg`WITH frontier AS MATERIALIZED (
+      SELECT seen_created_at,seen_notice_id FROM content.notice_seen WHERE route=${home} AND account_id=${recipient}
+    )
+    SELECT notices.* FROM (
+      (${candidates} AND NOT EXISTS (SELECT 1 FROM frontier) ${bound})
+      UNION ALL
+      SELECT tail.* FROM frontier f CROSS JOIN LATERAL (
+        ${candidates} AND (n.created_at,n.notice_id) > (f.seen_created_at,f.seen_notice_id) ${bound}
+      ) tail
+    ) notices ORDER BY ${order}`.compile();
 }
 
 function inboxSelection(value: InboxSelection | undefined): InboxSelection {
@@ -251,25 +280,16 @@ export async function listNoticeInbox(
   }
   const candidateLimit = inboxCandidateScanLimit(input.limit);
   const rows = await withNoticeInboxReadConnection(visit.pool, visit.deadline, async (client) => {
-    const values: unknown[] = [accountRoute, accountId];
-    let seek = '';
-    if (after !== null) {
-      values.push(after[0], after[1]);
-      seek = `AND (n.created_at,n.notice_id) < ($${values.length - 1}::timestamptz,$${values.length}::uuid)`;
-    }
-    const unreadSeek = selection === 'unread' ? `AND ${unreadSql()}` : '';
-    const kindSeek = kind === undefined ? '' : kindPredicates[kind];
-    values.push(candidateLimit);
-    const result = await client.query(
-      `SELECT n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
-              n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id, n.geo_context,
-              ${unreadSql()} AS unread
-       FROM content.notice AS n
-       LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id
-       WHERE n.route=$1 AND n.recipient_id=$2 ${kindSeek} ${seek} ${unreadSeek}
-       ORDER BY n.created_at DESC,n.notice_id DESC LIMIT $${values.length}`,
-      values,
-    );
+    const seek =
+      after === null ? pg`` : pg`AND (n.created_at,n.notice_id) < (${after[0]}::timestamptz,${after[1]}::uuid)`;
+    const page = pg`${kind === undefined ? pg`` : kindPredicates[kind]} ${seek}`;
+    const query =
+      selection === 'unread'
+        ? unreadRange(accountRoute, accountId, { filter: page, limit: candidateLimit })
+        : pg`${noticeWithReadState}
+           WHERE n.route=${accountRoute} AND n.recipient_id=${accountId} ${page}
+           ORDER BY n.created_at DESC,n.notice_id DESC LIMIT ${candidateLimit}`.compile();
+    const result = await client.query(query);
     return result.rows as NoticeCandidate[];
   });
 
@@ -321,14 +341,9 @@ export async function readNoticeInboxItem(
   await assertCurrentInboxViewer(visit, accountId);
   const rows = await withNoticeInboxReadConnection(visit.pool, visit.deadline, async (client) => {
     const result = await client.query(
-      `SELECT n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
-              n.source_id, n.actor_id, n.thread_id, n.post_id, n.decision_id, n.report_id, n.geo_context,
-              ${unreadSql()} AS unread
-       FROM content.notice AS n
-       LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id
-       WHERE n.route=$1 AND n.notice_id=$3 AND n.recipient_id=$2
-       LIMIT 1`,
-      [accountRoute, accountId, noticeId],
+      pg`${noticeWithReadState}
+       WHERE n.route=${accountRoute} AND n.recipient_id=${accountId} AND n.notice_id=${noticeId}
+       LIMIT 1`.compile(),
     );
     return result.rows as NoticeCandidate[];
   });
@@ -341,23 +356,6 @@ export async function readNoticeInboxItem(
   if (!projection) throw new RangeError('Unknown notice');
   return { viewer: { state: 'current' }, notice: buildInboxItem(accountId, row, projection) };
 }
-
-// The two branches are exclusive. An existing frontier becomes an index seek with its exact PostgreSQL timestamp.
-const unreadCandidatesAfter = (condition: string) => `
-    SELECT n.notice_id,n.kind,n.created_at,n.created_at::text AS created_at_key,
-           n.source_id,n.actor_id,n.thread_id,n.post_id,n.decision_id,n.report_id,n.geo_context,true AS unread
-    FROM content.notice n WHERE n.route=$1 AND n.recipient_id=$2 AND ${condition} AND ${unacknowledgedSql()}
-    ORDER BY n.created_at,n.notice_id LIMIT $3`;
-
-const unreadFrontierSql = `WITH frontier AS MATERIALIZED (
-         SELECT seen_created_at,seen_notice_id FROM content.notice_seen WHERE route=$1 AND account_id=$2
-       )
-       SELECT notices.* FROM (
-         (${unreadCandidatesAfter('NOT EXISTS (SELECT 1 FROM frontier)')})
-         UNION ALL
-         SELECT tail.* FROM frontier f CROSS JOIN LATERAL
-           (${unreadCandidatesAfter('(n.created_at,n.notice_id) > (f.seen_created_at,f.seen_notice_id)')}) tail
-       ) notices ORDER BY created_at,notice_id`;
 
 export async function countUnreadNotices(
   dependencies: InboxDependencies,
@@ -374,16 +372,15 @@ export async function countUnreadNotices(
       // this snapshot already witnesses the complete disclosure.
       await checkViewer(client);
       const result = await client.query({
-        name: 'content_unread_frontier_v2',
-        text: unreadFrontierSql,
-        values: [accountRoute, accountId, SUMMARY_CANDIDATE_LIMIT + 1],
+        name: 'content_unread_frontier_v3',
+        ...unreadRange(accountRoute, accountId, 'summary'),
       });
       return result.rows as NoticeCandidate[];
     },
     { repeatableRead: true },
   );
   const truncated = rows.length > SUMMARY_CANDIDATE_LIMIT;
-  const candidates = rows.slice(0, SUMMARY_CANDIDATE_LIMIT).filter((row) => row.unread);
+  const candidates = rows.slice(0, SUMMARY_CANDIDATE_LIMIT);
   let visible = 0;
   if (rows.length) {
     const projections = await discloseNoticeCandidates(dependenciesForDisclosure(visit), accountId, candidates, {
@@ -448,19 +445,17 @@ export async function acknowledgeNotice(
   await withConnection(pool, async (client) => {
     await client.query('BEGIN');
     try {
-      const target = await client.query(
-        `SELECT notice_id FROM content.notice
-         WHERE route=$1 AND recipient_id=$2 AND notice_id=$3
-         FOR SHARE`,
-        [accountRoute, accountId, noticeId],
-      );
-      if (target.rowCount !== 1) throw new RangeError('Unknown notice');
-      await client.query(
-        `INSERT INTO content.notice_ack(route,account_id,notice_id,acknowledged_at)
-         VALUES($1,$2,$3,$4)
-         ON CONFLICT(route,account_id,notice_id) DO NOTHING`,
-        [accountRoute, accountId, noticeId, at],
-      );
+      const key = { route: accountRoute, recipient_id: accountId, notice_id: noticeId };
+      // Acquire the writer lock first so two replays cannot deadlock upgrading a shared lock.
+      const target = await lockAcknowledgement.run(client, key);
+      if (!target) throw new RangeError('Unknown notice');
+      if (target.pending) {
+        const recorded = await client.query(
+          recordAcknowledgement.sql,
+          nativeQueryValues(recordAcknowledgement, { ...key, acknowledged_at: at.toISOString() }),
+        );
+        if (recorded.rowCount !== 1) throw new RangeError('Unknown notice');
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

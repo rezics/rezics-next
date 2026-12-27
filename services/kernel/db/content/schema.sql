@@ -5000,26 +5000,12 @@ CREATE TABLE content.notice (
     source_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
     geo_context jsonb,
+    acknowledged_at timestamp with time zone,
     CONSTRAINT notice_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
     CONSTRAINT notice_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
     CONSTRAINT notice_geo_context_check CHECK ((((kind = 'geo_subscription'::text) AND (geo_context IS NOT NULL) AND (jsonb_typeof(geo_context) = 'object'::text)) OR ((kind <> 'geo_subscription'::text) AND (geo_context IS NULL)))),
     CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
     CONSTRAINT notice_route_check CHECK (((route >= 0) AND (route <= 65535)))
-);
-
-
---
--- Name: notice_ack; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.notice_ack (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    notice_id uuid NOT NULL,
-    acknowledged_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
-    CONSTRAINT notice_ack_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
-    CONSTRAINT notice_ack_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
-    CONSTRAINT notice_ack_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -7820,14 +7806,6 @@ ALTER TABLE ONLY content.moderation_directory_reference
 
 
 --
--- Name: notice_ack notice_ack_pkey; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.notice_ack
-    ADD CONSTRAINT notice_ack_pkey PRIMARY KEY (route, account_id, notice_id);
-
-
---
 -- Name: notice_finalization notice_finalization_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9332,6 +9310,20 @@ CREATE INDEX notice_recipient_moderation_idx ON content.notice USING btree (rout
 --
 
 CREATE INDEX notice_recipient_reply_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'reply'::text);
+
+
+--
+-- Name: notice_recipient_unread_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_unread_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (acknowledged_at IS NULL);
+
+
+--
+-- Name: notice_recipient_unread_kind_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_unread_kind_idx ON content.notice USING btree (route, recipient_id, kind, created_at DESC, notice_id DESC) WHERE (acknowledged_at IS NULL);
 
 
 --
@@ -11580,14 +11572,6 @@ ALTER TABLE ONLY content.moderation_decision
 
 ALTER TABLE ONLY content.moderation_decision
     ADD CONSTRAINT moderation_decision_route_manuscript_revision_id_fkey FOREIGN KEY (route, manuscript_revision_id) REFERENCES content.manuscript_revision(route, revision_id);
-
-
---
--- Name: notice_ack notice_ack_route_notice_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.notice_ack
-    ADD CONSTRAINT notice_ack_route_notice_id_fkey FOREIGN KEY (route, notice_id) REFERENCES content.notice(route, notice_id) ON DELETE CASCADE;
 
 
 --

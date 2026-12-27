@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
+import { acknowledgeNotice } from '../../src/content/notice-inbox.ts';
 import { readDueContentRetention } from '../../src/content/retention-routes.ts';
 import {
   deleteAccountNoticePage,
@@ -47,9 +48,11 @@ test("writeNotices stores each notice once on the recipient's route, and a repla
   const second = newId(firstRoute);
   const third = newId(secondRoute);
   const input = [notice(first), notice(second), notice(third)];
+  const acknowledgedAt = new Date();
   const trace = observeSql(db.pool);
   try {
     expect(await writeNotices(db.pool, input)).toBe(3);
+    await acknowledgeNotice(db.pool, first, input[0]!.noticeId, acknowledgedAt);
     expect(await writeNotices(db.pool, input)).toBe(0);
     expect(trace.records.filter((record) => /INSERT INTO content\.notice/i.test(record.statement))).toHaveLength(4);
   } finally {
@@ -57,11 +60,12 @@ test("writeNotices stores each notice once on the recipient's route, and a repla
   }
 
   const rows = await db.admin.query(
-    `SELECT route, recipient_id, notice_id, kind, source_id
+    `SELECT route, recipient_id, notice_id, kind, source_id, acknowledged_at = $2::timestamptz AS preserved
      FROM content.notice WHERE recipient_id = ANY($1::uuid[]) ORDER BY recipient_id, notice_id`,
-    [[first, second, third]],
+    [[first, second, third], acknowledgedAt],
   );
   expect(rows.rows).toHaveLength(3);
+  expect(rows.rows.find((row) => row.recipient_id === first)?.preserved).toBe(true);
   const routesByRecipient = new Map(rows.rows.map((row) => [row.recipient_id, Number(row.route)]));
   expect(routesByRecipient).toEqual(
     new Map([

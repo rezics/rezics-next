@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import {
+  acknowledgeNotice,
   DEFAULT_INBOX_SELECTION,
   inboxCandidateScanLimit,
   INBOX_CANDIDATE_FACTOR,
@@ -56,7 +57,7 @@ function list(input: { limit: number; cursor?: string; selection?: 'all' | 'unre
 }
 
 async function seed(count: number) {
-  await fixture.db.admin.query('TRUNCATE TABLE content.notice_ack, content.notice, content.notice_seen');
+  await fixture.db.admin.query('TRUNCATE TABLE content.notice, content.notice_seen');
   const recipient = fixture.accountId;
   const r = routeOf(recipient)!;
   const ids = Array.from({ length: count }, (_, i) => newId(r));
@@ -111,6 +112,11 @@ test('All and Unread bind selection into the cursor, admit displayed through, an
   const sameRange = await list({ limit: 1, selection: 'unread', cursor: continuing.next! });
   expect(sameRange.items.map((item) => item.id)).toEqual([unreadOlder]);
   expect(sameRange.selection).toBe('unread');
+  await acknowledgeNotice(fixture.db.pool, fixture.accountId, unreadOlder);
+  expect(await list({ limit: 1, selection: 'unread', cursor: continuing.next! })).toMatchObject({
+    items: [],
+    next: null,
+  });
 
   const allFirst = await list({ limit: 1, selection: 'all' });
   await expect(list({ limit: 1, selection: 'unread', cursor: allFirst.next! })).rejects.toBeInstanceOf(
@@ -134,7 +140,6 @@ test('list candidate LIMIT is min(4×page size, 200) at three page sizes for All
           (record) => record.statement.includes('FROM content.notice AS n') && record.statement.includes('DESC LIMIT'),
         )!;
         expect(listed.parameters.at(-1)).toBe(inboxCandidateScanLimit(limit));
-        expect(listed.statement.split('s.seen_notice_id IS NULL').length - 1).toBe(selection === 'unread' ? 2 : 1);
         observed.push(listed.parameters.at(-1) as number);
       } finally {
         await trace.close();
