@@ -3181,7 +3181,9 @@ function PrivateKnowledgeEditor({
                   backlinks: {
                     admission: access.backlinks ?? 'unavailable',
                     ownedAdmission: access.listNotebooks,
-                    repairAdmission: access.revise,
+                    repairAdmission: formLocked || readBusy || publicationBusy ? 'unavailable' : access.revise,
+                    returnToDocument,
+                    source: operations,
                     ...operations.backlinks,
                   },
                 }

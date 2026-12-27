@@ -546,19 +546,17 @@ export const ExactBacklinks: Story = {
     await expect(duplicates).toHaveLength(2);
     await expect(duplicates[0]).toHaveAccessibleDescription(/000076/);
     await expect(duplicates[1]).toHaveAccessibleDescription(/000078/);
-    const repairs = () => canvas.getAllByRole('link', { name: m.knowledge_reference_repair_action() });
-    await expect(repairs()).toHaveLength(3);
-    const selected = repairs()[1]!;
-    const destination = selected.getAttribute('href');
-    await expect(destination).toContain('/documents/0192f3a0-6c1e-7b2a-9d4e-000000000078?referenceRepair=');
+    const contexts = () => canvas.getAllByRole('button', { name: m.knowledge_backlinks_context() });
+    await expect(contexts()).toHaveLength(3);
+    const selected = contexts()[1]!;
     await chooseSelectOptionByName(chooser, m.rwkbsource_copies());
     await expect(canvas.queryByRole('link', { name: 'The promise in the next scene' })).not.toBeInTheDocument();
-    await expect(repairs()).toHaveLength(2);
+    await expect(contexts()).toHaveLength(2);
     await chooseSelectOptionByName(chooser, m.knowledge_reference_role_uses());
     await expect(canvas.getAllByRole('link', { name: repeated })).toHaveLength(1);
-    await expect(repairs()).toHaveLength(1);
-    await expect(repairs()[0]).toHaveAttribute('href', destination);
-    await expect(repairs()[0]).toHaveAccessibleDescription(/closing-example/);
+    await expect(contexts()).toHaveLength(1);
+    await expect(contexts()[0]).toBe(selected);
+    await expect(contexts()[0]).toHaveAccessibleDescription(/closing-example/);
     await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_first() }));
     await expect(selected).toHaveFocus();
     await userEvent.keyboard('{Escape}');
@@ -570,6 +568,6 @@ export const ExactBacklinks: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_return() }));
     await expect(chooser).toHaveFocus();
     await chooseSelectOptionByName(chooser, m.rwkbsource_all());
-    await expect(repairs()).toHaveLength(3);
+    await expect(contexts()).toHaveLength(3);
   },
 };
