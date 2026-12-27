@@ -1,6 +1,6 @@
 import { hasPublicBookSearchShape } from './request.ts';
 import type { PublicFilterDependencyKey } from '../semantic/index.ts';
-import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
+import type { PublicCanonicalCaptureInput, PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
 import type { compileFilter } from './filter.ts';
 import type { FilterRelease } from '@rezics/filter';
 import { admitFacets, codeFacet } from './facets.ts';
@@ -37,8 +37,31 @@ export function publicFilterCaptureDependencies(
   ];
 }
 
+/** Type is also a dependency of ordinary hits. Only the explicit facet marker binds this purpose. */
+export function isTypeFacetCapture(input: PublicCanonicalCaptureInput) {
+  return (
+    'typeFacet' in input &&
+    input.typeFacet === true &&
+    !('representation' in input) &&
+    !('purpose' in input) &&
+    !('scope' in input) &&
+    !('facetPopulation' in input) &&
+    input.bookTypeList === undefined &&
+    input.catalogueCoverage === undefined &&
+    input.catalogueNameSort === undefined &&
+    input.catalogueProperties === undefined &&
+    input.sort === 'id' &&
+    input.size === 1 &&
+    input.after === undefined &&
+    input.pageSize === undefined &&
+    input.rating === undefined &&
+    input.ratingPhase === undefined
+  );
+}
+
 /** Only an unfiltered ID population can enroll the complete native catalogue. */
 export function validateCatalogueCoverage(input: PublicFilterConsumerCaptureInput, release: FilterRelease): void {
+  if ('typeFacet' in input && !isTypeFacetCapture(input)) throw new TypeError('Invalid Type facet capture');
   if (input.facetPopulation !== undefined) {
     const property = input.facetPopulation;
     if (

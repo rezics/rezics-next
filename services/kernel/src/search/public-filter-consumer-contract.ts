@@ -53,6 +53,8 @@ export type PublicFilterConsumerCaptureInput = Readonly<
     bookTypeList?: true;
     /** Private statement-value observation. The Semantic owner supplies all contributors. */
     facetPopulation?: string;
+    /** The unscoped Type facet owns this prepared Subject capture, including its hit window. */
+    typeFacet?: true;
   }
 >;
 

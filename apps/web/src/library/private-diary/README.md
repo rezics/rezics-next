@@ -25,6 +25,11 @@ Web serializes string search values. History, Insights and Goals keep year and m
 route validation, navigation and return. Convert to numbers for the selected period and native reads.
 A saved target and a failed refresh appear together. Refresh reads the year without resending the change.
 
+Every populated timeline states the newest-first order by recorded start time, including visits from one
+entry and later pages. Name the recorded UTC start day on each group and distinguish the start time from
+the session state. The selected month describes reported finishes. Label a month-only finish as such on
+the row and in recording details, preserving the original precision even across calendar years.
+
 Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
 identifiers, revisions and the private assessment. A supported null score shows no assessment. The
 projection cannot tell a first reading without a score from one whose score was removed. The member’s reported dates never reorder entries.
