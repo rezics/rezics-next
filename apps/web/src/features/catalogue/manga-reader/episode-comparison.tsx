@@ -202,10 +202,7 @@ export function EpisodeComparison({ screen, picker }: { screen: Screen; picker: 
         const number = printedChapterPosition(row.number);
         if (!number) return kind + ' · ' + shortenIdentifier(row.statement);
         if (row.type === 'schema:Chapter') return m.atlas_reader_chapter({ chapter: row.number! }, o);
-        return m.screen_episode_reader_numbered(
-          { kind: kind + ' · ' + m.screen_episode_position({}, o), position: row.number! },
-          o,
-        );
+        return kind + ' · ' + m.screen_episode_position({}, o) + ' ' + row.number;
       }}
       render={(row, caption) => {
         if (row.type !== 'schema:Chapter')
