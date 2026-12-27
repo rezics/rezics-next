@@ -1,0 +1,204 @@
+import { useQuery } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import type { SubjectRead } from '@rezics/client';
+import { pickText } from '@rezics/composition';
+import { catalogueDestinationUrl } from '@rezics/definitions/contract';
+import { Button } from '@rezics/ui/shadcn/button';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { m } from '../../../../paraglide/messages.js';
+import { subjectHref } from '../../../../subject/subject-href';
+import { loadGameContent } from '../actions';
+import { packageRequirement, packageRequirementsAdmitted, type GameDefinitions } from '../contents';
+import { gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
+
+type Props = {
+  subject: SubjectRead['subject'];
+  definitions: GameDefinitions;
+  locale: string;
+  realm?: string | undefined;
+  visitHref?: string | undefined;
+  current: () => boolean;
+  version: string | undefined;
+  versionSources: URL[];
+};
+
+function Sources({ urls, locale, title }: { urls: string[]; locale: string; title: string }) {
+  return urls.map((href) => {
+    const source = catalogueDestinationUrl(href);
+    if (!source) return null;
+    return (
+      <a
+        key={href}
+        href={source.href}
+        aria-label={[m.subject_source({}, { locale: locale as never }), title, source.host].join(' · ')}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="ui-touch-target inline-flex min-h-9 min-w-0 flex-wrap items-center gap-x-1 text-sm text-destination underline-offset-4 hover:underline"
+      >
+        {m.subject_source({}, { locale: locale as never })} <bdi dir="ltr">{source.host}</bdi>
+      </a>
+    );
+  });
+}
+
+export function ReleasePackages(props: Props) {
+  const { definitions, subject, locale, visitHref } = props;
+  const returning = gameReturnAt(visitHref);
+  const [open, setOpen] = useState(returning?.group === 'package');
+  if (!packageRequirementsAdmitted(definitions, subject.type)) return null;
+  return (
+    <details
+      data-slot="game-release-packages"
+      className="min-w-0 border-y border-border text-sm wrap-anywhere"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <NativeDisclosureSummary className="min-h-11 py-3 font-semibold">
+        {m.game_reader_packages({}, { locale: locale as never })}
+      </NativeDisclosureSummary>
+      {open && <PackageWindow {...props} />}
+    </details>
+  );
+}
+
+function PackageWindow({ subject, definitions, locale, realm, visitHref, current, version, versionSources }: Props) {
+  const o = { locale: locale as never };
+  const { id, context } = subject;
+  const returning = gameReturnAt(visitHref);
+  const slot = returning?.group === 'package' ? returning : undefined;
+  const origin = gameOrigin({ id, context, label: pickText(subject.labels, locale).text }, locale, realm, visitHref);
+  const instance = useId();
+  const section = useRef<HTMLDivElement>(null);
+  const [history, setHistory] = useState<(string | undefined)[]>([slot?.cursor]);
+  const cursor = history.at(-1);
+  const query = useQuery({
+    queryKey: ['game-packages', instance, id, context, locale, cursor],
+    queryFn: ({ signal }) =>
+      loadGameContent({ data: { id, context, group: 'packages', ...(cursor ? { cursor } : {}) }, signal }),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const page = query.isSuccess && !query.isFetching && query.data.ok ? query.data : undefined;
+  const rows =
+    page?.rows.flatMap(({ summary, statement, requirement }) =>
+      summary?.label && requirement && definitions.types[summary.type]?.properties.includes(packageRequirement)
+        ? [{ holder: summary.id, label: summary.label, requirement, statement }]
+        : [],
+    ) ?? [];
+  const match =
+    slot && slot.cursor === cursor
+      ? rows.find((row) => row.holder === slot.holder && row.statement === slot.statement)
+      : undefined;
+  const ref = useGameReturnFocus(!!match);
+  const next = page?.next;
+  const restart = next && (history.includes(next) || history.length >= 64);
+  function turn(pages: (string | undefined)[]) {
+    if (!current()) return;
+    setHistory(pages);
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView({ block: 'nearest' });
+  }
+  return (
+    <div ref={section} tabIndex={-1} className="min-w-0 space-y-2 pb-3" aria-busy={query.isFetching}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+        <p className="font-medium">
+          {m.game_reader_external_version({}, o)} <bdi>{version || m.asset_versions_missing({}, o)}</bdi>
+        </p>
+        <Sources
+          title={m.game_reader_external_version({}, o)}
+          urls={versionSources.map((source) => source.href)}
+          locale={locale}
+        />
+      </div>
+      {query.isFetching ? (
+        <p role="status">{m.candidate_loading({}, o)}</p>
+      ) : !page ? (
+        <div role="alert" className="space-y-2">
+          <p>{m.subject_relation_unavailable({}, o)}</p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!current()) return;
+              section.current?.focus({ preventScroll: true });
+              void query.refetch();
+            }}
+          >
+            {m.album_tracks_retry({}, o)}
+          </Button>
+        </div>
+      ) : rows.length ? (
+        <>
+          <p className="text-muted-foreground">{m.game_reader_packages_scope({}, o)}</p>
+          <ul className="divide-y divide-border border-t border-border">
+            {rows.map((row) => {
+              const { holder, label, requirement } = row;
+              const href = gameVisit(
+                subjectHref({ id: holder, label: label.value }, locale).href,
+                origin,
+                locale,
+                realm,
+                {
+                  group: 'package',
+                  holder,
+                  statement: row.statement,
+                  ...(cursor ? { cursor } : {}),
+                },
+              );
+              return (
+                <li
+                  key={holder + row.statement}
+                  className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 py-2"
+                >
+                  <a
+                    href={href}
+                    lang={label.language}
+                    ref={row === match ? ref : undefined}
+                    className="ui-touch-target inline-flex min-h-10 min-w-0 items-center font-semibold text-destination underline underline-offset-4"
+                  >
+                    {label.value}
+                  </a>
+                  <p className="min-w-0">
+                    {requirement.versions.length ? (
+                      <>
+                        {m.game_reader_required_version({}, o)}{' '}
+                        <bdi className="font-medium">{requirement.versions.join(' · ')}</bdi>
+                      </>
+                    ) : (
+                      m.game_reader_version_unspecified({}, o)
+                    )}
+                  </p>
+                  <Sources title={label.value} urls={requirement.sources} locale={locale} />
+                  {requirement.digest !== subject.release && (
+                    <p className="w-full text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : page.caughtUp ? (
+        <p role="status">{m.game_reader_packages_empty({}, o)}</p>
+      ) : null}
+      {page && (!page.caughtUp || restart) && <p role="status">{m.game_reader_packages_partial({}, o)}</p>}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {history.length > 1 && (
+          <Button variant="outline" onClick={() => turn(history.slice(0, -1))}>
+            {m.album_tracks_previous({}, o)}
+          </Button>
+        )}
+        {cursor && (history.length === 1 || restart || !page) && (
+          <Button variant="outline" onClick={() => turn([undefined])}>
+            {m.asset_versions_first({}, o)}
+          </Button>
+        )}
+        {next && !restart && (
+          <Button variant="outline" onClick={() => turn([...history, next])}>
+            {m.work_parts_more({}, o)}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
