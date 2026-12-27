@@ -84,7 +84,7 @@ const stylesheet = `
     padding: 0 !important;
     overflow: visible !important;
     background: white !important;
-    color-scheme: light;
+    color-scheme: only light !important;
   }
   body > :not([data-studio-print]) { display: none !important; }
   [data-studio-print] { display: block; color: black; }
