@@ -314,6 +314,8 @@ test('Memo alone requires Content erasure, including recent trash and held revis
   await f.call(person, 'PUT', `${base}/${live.memoId}`, {
     expectedVersionId: live.versionId,
     body: fromPlainText('Private replacement'),
+    pinned: true,
+    tags: ['Travel', 'Ideas'],
   });
   const trash = await create('Within the restore window');
   await f.call(person, 'POST', `${base}/${trash.memoId}:trash`, { expectedVersionId: trash.versionId });
@@ -327,10 +329,15 @@ test('Memo alone requires Content erasure, including recent trash and held revis
     (
       await pool.query(
         `SELECT memo_id FROM content.knowledge_memo WHERE route=$1 AND owner_account_id=$2
+         UNION ALL SELECT memo_id FROM content.knowledge_memo_tag WHERE route=$1 AND owner_account_id=$2
          UNION ALL SELECT memo_id FROM content.knowledge_memo_revision WHERE route=$1 AND memo_id=ANY($3::uuid[])`,
         [route, person.accountId, [held.memoId, live.memoId, trash.memoId]],
       )
     ).rows;
+  expect(
+    (await pool.query('SELECT 1 FROM content.knowledge_memo_tag WHERE route=$1 AND memo_id=$2', [route, live.memoId]))
+      .rowCount,
+  ).toBe(2);
   await hold(true);
   await erase(person);
   await f.waitUntil(async () => {

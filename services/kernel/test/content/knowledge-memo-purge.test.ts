@@ -71,7 +71,7 @@ test('Memo expiry rechecks the deadline, preserves holds between pages and resum
     const trash = (memo: Record<string, string>) =>
       f.command(`${base}/${memo.memoId}:trash`, { expectedVersionId: memo.versionId }, 200);
     const key = crypto.randomUUID();
-    const input = { body: fromPlainText('Preserve this memo') };
+    const input = { body: fromPlainText('Preserve this memo'), pinned: true, tags: ['Stored privately'] };
     const saved = await f.call('POST', base, input, { key });
     expect(saved.status).toBe(200);
     const current = saved.value;
@@ -125,6 +125,8 @@ test('Memo expiry rechecks the deadline, preserves holds between pages and resum
     const cursor = await purgeKnowledgeMemoPage(f.pool, clock);
     expect(cursor).not.toBeNull();
     expect(await inspect(due.memoId)).toEqual({ present: true, detached: true, revisions: 1 });
+    const partial = await f.command(`${base}:search`, { q: 'Private revision' }, 200);
+    expect(partial.items).toEqual([]);
     await hold(due.memoId, true);
     expect(await purgeKnowledgeMemoPage(f.pool, clock, cursor!)).toBeNull();
     expect(await inspect(due.memoId)).toEqual({ present: true, detached: true, revisions: 1 });

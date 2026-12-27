@@ -34,6 +34,15 @@ A signed-in person can save one line from Notes without choosing a title, notebo
 shows the original capture date and an excerpt of the current text. Editing or linking keeps that date.
 Opening an older save shows the text and links from that save under current permissions.
 
+Pin work you want to revisit or give it personal labels. Pins and labels apply to the memo across saves.
+Changing them leaves the writing history and the original capture time intact. Combine a label, pinned status
+and capture dates to narrow the list. Read oldest or newest first.
+
+A private text search looks for a literal phrase anywhere in the current plain text. It ignores case and
+repeated spaces. It excludes old revisions, Trash, notebooks and linked Subject details. The reader checks
+a limited range at a time. If more remains, a page without matches tells you only about that range.
+Continue with the same filters or narrow the dates. Start again after edits to see earlier matches.
+
 A book link points from the memo to an existing Subject. The link gives the book and its readers no access to
 the memo. If the book becomes unavailable, keep the text readable and let the owner remove the unavailable
 link. A link can become visible again when the owner regains access. No memo appears on a public Subject page,

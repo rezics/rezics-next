@@ -248,6 +248,7 @@ const ownerKnowledgeReadOperations = [
   'knowledge_memo.history',
   'knowledge_memo.list',
   'knowledge_memo.read',
+  'knowledge_memo.search',
   'knowledge_notebook.metadata',
   'knowledge_notebook.outline',
   'knowledge_notebook.owned_list',
