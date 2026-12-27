@@ -130,7 +130,7 @@ function Preview({ tab = false }: { tab?: boolean }) {
         <NoteTab key={id} id={id} />
       ) : (
         <main className="work">
-          <h1>Knowledge</h1>
+          <h1>Notes</h1>
           <Notes space={library.spaces[0]!} run={(action) => void action().catch((e) => report(errorText(e)))} />
           {failure && <p role="alert">{failure}</p>}
         </main>
@@ -140,7 +140,8 @@ function Preview({ tab = false }: { tab?: boolean }) {
 }
 
 const meta = {
-  title: 'Workspace/Knowledge',
+  title: 'Workspace/Notes',
+  id: 'workspace-knowledge',
   component: Preview,
   parameters: {
     docs: {

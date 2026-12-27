@@ -49,7 +49,7 @@ export function CopyText({ text, label }: { text: string; label: string }) {
 export function KnowledgeCopy({ text }: { text: string }) {
   return (
     <div className="row">
-      <CopyText text={text} label="Copy Markdown for Knowledge" />
+      <CopyText text={text} label="Copy Markdown for Notes" />
       <a href={import.meta.env.REZICS_WEB_ORIGIN + '/en/knowledge/new'} target="_blank" rel="noreferrer">
         Open a new note ↗
       </a>

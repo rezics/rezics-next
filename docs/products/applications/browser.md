@@ -11,19 +11,20 @@ are independent extensions.
 
 ## Save a thought offline
 
-On a new tab, choose **Knowledge → New note**. Write an observation and choose
-**Create and open**. You can start with just a title, too.
+On a new tab, choose **Notes → New note**. Write an observation and choose
+**Create and open**. You can start with just a title, too. To open **Notes**
+from the keyboard, press `/`, type `>notes` and press **Enter**.
 
 When you leave the title empty, Workspace shows up to 32 characters from the
 first nonblank line as a label. The title field stays empty and the note keeps
-the full text. Find it in **Recent notes** or search **Knowledge** for words
+the full text. Find it in **Recent notes** or search **Notes** for words
 in the text. To name it, fill in **Title** and choose **Save** or press
 **Ctrl+S**. If another tab changed the note, **Save a copy** keeps your draft
 separately.
 
 ## Take one note to Web Notes and back
 
-In **Knowledge → Export**, expand similar titles to compare their text. Select
+In **Notes → Export**, expand similar titles to compare their text. Select
 one saved note and choose **Review selection → Save .txt**. The file contains
 only the body. Check for private details before sharing any download. Files
 are unencrypted. Linked resources, permissions and browsing history stay here.
@@ -34,20 +35,24 @@ option off and choose **Save page (1)**. Web Notes keeps the first line in the
 body and normalizes Windows line endings.
 
 As a guest on the web, choose **Keep a copy → Download .txt** before leaving.
-In Browser, open the destination workspace and choose **Knowledge → Import**.
+In Browser, open the destination workspace and choose **Notes → Import**.
 Pick a UTF-8 `.txt` file up to 2 MiB. Check the preview and choose
 **Review selection → Import 1 → Open copy**. You get one editable, untitled
 note with all the blank lines and dividers. Edits leave the file and the
-original note alone. Switching workspaces cancels a pending review.
+original note alone.
+
+Switching workspaces, even in another window, closes a pending review.
+Return to the original workspace and choose **Notes → Import** or
+**Notes → Export** to start again.
 
 ## Take notes to another device
 
-In **Knowledge → Export**, select the notes and choose **Review selection**.
+In **Notes → Export**, select the notes and choose **Review selection**.
 For several notes, **Save text** combines titles and writing for reading.
 Choose **Save backup** to keep titles and restore the notes separately.
 
 Move the JSON backup to the other device. In the destination workspace, choose
-**Knowledge → Import**. Picking the file opens a preview. Review the selection
+**Notes → Import**. Picking the file opens a preview. Review the selection
 and confirm the count to add independent notes. Previously imported entries
 start unchecked. Select one to recover another copy. Use **Add links** in each
 note to choose local sources. This works offline. Vault snapshots exclude notes.
@@ -102,7 +107,7 @@ its pins and notes in place.
 
 Workspaces in one browser profile share site sign-ins. Anyone using the profile
 can read its notes. Removing a workspace deletes them. The shortcut to
-[REZICS Knowledge](../personal/knowledge.md) opens the website without sending the
+[Web Notes](../personal/knowledge.md) opens the website without sending the
 note or its references. See the [research guide](../guides/research.md) for ways
 to use a source in your writing.
 

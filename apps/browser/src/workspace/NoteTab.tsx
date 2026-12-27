@@ -150,12 +150,12 @@ export function NoteTab({ id }: { id: string }) {
               onClick={(event) => {
                 if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
                 event.preventDefault();
-                report('Save or discard your draft before returning to Knowledge.');
+                report('Save or discard your draft before returning to Notes.');
               }}
             >
               <RezicsMark product="browser" />
               <span className="min-w-0">
-                Knowledge
+                Notes
                 <small className="block truncate">
                   <bdi>{active?.name}</bdi>
                 </small>

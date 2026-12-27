@@ -167,7 +167,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           rel="noreferrer"
           className="inline-flex min-h-11 items-center gap-1 font-medium"
         >
-          REZICS Knowledge <ArrowUpRight className="size-4" />
+          Web Notes <ArrowUpRight className="size-4" />
         </a>
       </footer>
       {dialog === 'new' && (

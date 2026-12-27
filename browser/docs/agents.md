@@ -155,7 +155,7 @@ are offered. If a saved link changes during review, deselect it or reopen the re
 
 **Save note** keeps the title, text and selected references as plain text in this browser
 profile. Anyone using the profile can read them. **Open note** opens the result in its own
-tab. Find it later in **Knowledge** (**Notes** on narrow screens). Clearing the answer leaves
+tab. Find it later in **Notes**. Clearing the answer leaves
 the saved note in place.
 
 ### Keep source links
