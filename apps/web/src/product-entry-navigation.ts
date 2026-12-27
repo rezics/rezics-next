@@ -11,7 +11,7 @@ import { sourceObservationSelection } from './features/catalogue/source-observat
 import { comparisonSearch } from './features/catalogue/subject-comparison/address';
 import { valueCitations, valueEvidenceFragment, valueField, valueRequest } from './features/catalogue/value-address';
 import { validatePageNode, validatePageRealm } from './features/pages/view-cursor';
-import { knowledgeDocumentRequest, knowledgeExactHref } from './knowledge/public-address';
+import { isKnowledgeStart, knowledgeDocumentRequest, knowledgeExactHref } from './knowledge/public-address';
 import { publicNoteStart, sharedPublicationSources } from './knowledge/public-reference';
 import { seriesEntries, seriesSearch } from './knowledge/series/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
@@ -209,7 +209,7 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
     return new URL(hostedBookHref(book.catalogueId, book.locale, reading), localOrigin);
   } else if (path === '/knowledge') {
     const { view } = select(url, 'view');
-    if (view === 'notebooks' || view === 'table') target.searchParams.set('view', view);
+    if (isKnowledgeStart(view)) target.searchParams.set('view', view);
   } else if (path === '/knowledge/new') {
     const start = publicNoteStart(select(url, 'subjectId', 'citation', 'chapter', 'destination'));
     if (!start) return;

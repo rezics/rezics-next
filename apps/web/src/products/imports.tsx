@@ -40,6 +40,7 @@ function sources(locale: Locale): Source[] {
   } as const;
   return [
     { ...memo, id: 'memos', name: 'Memos', format: 'ZIP', terms: 'usememos' },
+    { ...memo, id: 'flomo', name: 'flomo', format: 'HTML', terms: '浮墨' },
     { ...memo, id: 'text', name: 'Markdown · ' + notes, format: 'MD, TXT, JSON', terms: 'Markdown text Notes REZICS' },
     {
       id: 'folder',
@@ -61,10 +62,11 @@ function sources(locale: Locale): Source[] {
     },
     {
       id: 'zotero',
-      name: 'Zotero',
+      name: 'Zotero · EndNote',
       path: productPaths.cite,
       next: cite + ' · ' + m.cite_intake_open({}, o),
-      format: 'CSL-JSON',
+      format: 'CSL-JSON, RIS',
+      terms: 'library catalogue',
     },
     {
       id: 'project',

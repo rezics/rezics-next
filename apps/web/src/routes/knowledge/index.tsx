@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
+import { isKnowledgeStart } from '../../knowledge/public-address';
 import { KnowledgeHome } from '../../knowledge/memo-route';
 import { ResearchTablePage } from '../../knowledge/table/workspace';
 import { productHead } from '../../shell/head';
@@ -13,7 +14,7 @@ export const Route = createFileRoute('/knowledge/')({
     if (!Object.keys(search).length) return {};
     const { view } = search;
     if (Object.keys(search).length !== 1) throw notFound();
-    if (view === 'notebooks' || view === 'table' || view === 'journal' || view === 'templates') return { view };
+    if (isKnowledgeStart(view)) return { view };
     throw notFound();
   },
   component: () => {

@@ -1,3 +1,8 @@
+// Only fixed start names can travel between product sites. A name never conveys access.
+export function isKnowledgeStart(view: unknown): view is 'notebooks' | 'table' | 'journal' | 'templates' {
+  return view === 'notebooks' || view === 'table' || view === 'journal' || view === 'templates';
+}
+
 /** Native Knowledge identifiers are lowercase UUID strings. */
 export const knowledgeIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const sha256Pattern = /^[0-9a-f]{64}$/;

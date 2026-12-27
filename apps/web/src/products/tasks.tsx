@@ -44,14 +44,13 @@ function task(
     search?: Record<string, string>;
     via?: string;
     next?: string;
-    action?: string;
     terms?: string;
     privateAction?: boolean;
   } = {},
 ) {
-  const { search, action } = options;
+  const { search } = options;
   const address = search ? path + '?' + new URLSearchParams(search) : path;
-  return { id: action ?? address, address, path, label, Icon, ...options };
+  return { address, path, label, Icon, ...options };
 }
 
 // A second line names the action inside the destination. Only stable starts belong in a URL.
@@ -66,13 +65,13 @@ function tasks(locale: Locale) {
         next: m.knowledge_body_open({}, o),
       }),
       task(productPaths.notes, m.notes_daily_journal({}, o), CalendarDays, {
-        action: 'journal',
+        search: { view: 'journal' },
         via: notes,
         privateAction: true,
         terms: 'memo diary',
       }),
       task(productPaths.notes, m.notes_form_title({}, o), FileText, {
-        action: 'templates',
+        search: { view: 'templates' },
         via: notes,
         privateAction: true,
         terms: 'memo',
@@ -116,9 +115,7 @@ function tasks(locale: Locale) {
 
 export function taskAddresses(locale: Locale) {
   const all = tasks(locale);
-  return taskGroups.flatMap((group) =>
-    all[group].filter(({ action }) => !action).map(({ address, label }) => ({ value: address, label })),
-  );
+  return taskGroups.flatMap((group) => all[group].map(({ address, label }) => ({ value: address, label })));
 }
 
 export function taskSections(locale: Locale, matches: (...fields: (string | undefined)[]) => boolean) {
@@ -127,8 +124,8 @@ export function taskSections(locale: Locale, matches: (...fields: (string | unde
   return taskGroups
     .map((group) => ({
       group,
-      rows: all[group].filter(({ id, label, next, via, terms }) => {
-        const alias = english[group].find((entry) => entry.id === id);
+      rows: all[group].filter(({ address, label, next, via, terms }) => {
+        const alias = english[group].find((entry) => entry.address === address);
         return matches(
           directoryCopy[locale][group],
           label,
@@ -182,16 +179,16 @@ export function TaskLinks({
               sections.length > 1 && '@min-[46rem]:grid-cols-1',
             )}
           >
-            {rows.map(({ id, address, path, search, label, via, next, privateAction, Icon }) => {
+            {rows.map(({ address, path, search, label, via, next, privateAction, Icon }) => {
               const signIn = guest && (privateAction || isSignedInPath(path));
               const destination = localizeHref(address, { locale });
               return (
-                <li key={id} className="min-w-0">
+                <li key={address} className="min-w-0">
                   <ShellPathLink
                     path={signIn ? undefined : path}
                     search={signIn ? undefined : search}
                     href={signIn ? websiteSignInHref(destination) : destination}
-                    data-history-return-key={id}
+                    data-history-return-key={address}
                     onClick={(event) => rememberHistoryReturnFocus(router, 'products', event)}
                     className="group flex min-h-11 items-center gap-2 rounded-lg px-1.5 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground"
                   >
