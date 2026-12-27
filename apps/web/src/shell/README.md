@@ -79,11 +79,9 @@ feeds and their pins. If the layout or feeds change elsewhere, cancel and reopen
 Collapsing section options preserves unfinished shortcut fields until the dialog closes or the section is removed.
 The desktop panel and phone menu share the current disclosure state.
 
-The [site selection](guest-zone-navigation.ts) uses the Zone directory, Realm directory and Books
-Zone roles in order. Set `GUEST_SIDEBAR_ZONE_IDS` to append distinct public Zone UUIDs in the given
-order. The whole group has twelve places. Unbound roles use their built-in routes. Configured
-identities require anonymous public disclosure with a three-second deadline per read. A withheld
-identity contributes no shortcut. Signing in retires this list even when the reader has no follows.
+The [guest selection](guest-zone-navigation.ts) uses the [Web site entries](../../../../docs/zones.md#public-directory).
+Show a configured Zone only with a current anonymous public Home and a readable localized name.
+Use its own name, avatar and UUID address. Signing in retires this list even when the reader has no follows.
 
 [Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/zones.md#public-directory)
 when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `writers`, `video`,

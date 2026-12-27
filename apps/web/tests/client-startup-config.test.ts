@@ -278,7 +278,7 @@ const routeSplitOptions = {
 
 const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['index', '/routes/-home'],
-  ['books', '/books/catalogue/route.tsx', ['loadBooksZone', 'loadBookCatalogue']],
+  ['books', '/books/catalogue/route.tsx', ['loadSiteZone', 'loadBookCatalogue']],
   ['drafts', '/threads/index.ts'],
   ['editions/new', '/content-editions/edition-create-route'],
   ['editions/index', '/content-editions/creator-editions-route'],

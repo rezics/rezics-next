@@ -19,12 +19,8 @@ import { isolatePublicZonePage, receiveZonePage, receiveZonePublic, type Receive
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
 import { readBookSelection, validZoneCursor, zoneConfiguredRoute } from './visit.ts';
-import {
-  admittedDirectoryZoneRole,
-  validDirectoryCursor,
-  validDirectoryLanguage,
-  type DirectoryZoneEnvironment,
-} from './directory/role';
+import { validDirectoryCursor, validDirectoryLanguage } from './directory/role';
+import { admittedSiteHome, type SiteZoneEnvironment } from './site-entry';
 
 export { zoneConfiguredRoute, zoneLocationSearch, zonePageSearch } from './visit';
 
@@ -66,10 +62,10 @@ export type ZonePageRouteOutcome = ZoneWindow &
     | {
         kind: 'page';
         page: ReceivedZonePage;
-        directory?:
+        siteHome?:
           | { kind: 'catalogue'; occupations: ReturnType<typeof occupationIds> }
           | { kind: 'realms' }
-          | { kind: 'books' }
+          | { kind: 'authored' }
           | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
         common?: {
           page: SubjectPageData;
@@ -367,16 +363,16 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
     if (genreLabel) outcome = { ...outcome, page: { ...outcome.page, genreLabel } };
   }
   if (outcome.kind === 'page') {
-    const role = admittedDirectoryZoneRole(env as DirectoryZoneEnvironment, input, outcome.page);
+    const role = admittedSiteHome(env as SiteZoneEnvironment, input, outcome.page);
     if (role === 'catalogue')
       outcome = {
         ...outcome,
-        directory: {
+        siteHome: {
           kind: role,
           occupations: occupationIds((env as { DISCOVER_OCCUPATIONS?: string }).DISCOVER_OCCUPATIONS),
         },
       };
-    if (role === 'realms' || role === 'books') outcome = { ...outcome, directory: { kind: role } };
+    if (role === 'realms' || role === 'authored') outcome = { ...outcome, siteHome: { kind: role } };
     if (role === 'zones') {
       const { readZoneDirectoryPage } = await import('./directory/read.server');
       const listing = await capturePageRead(async () => ({
@@ -386,7 +382,7 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
           ...(input.directoryPrimaryLanguage ? { primaryLanguage: input.directoryPrimaryLanguage } : {}),
         }),
       }));
-      outcome = { ...outcome, directory: { kind: role, listing } };
+      outcome = { ...outcome, siteHome: { kind: role, listing } };
     }
   }
   if (

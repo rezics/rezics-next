@@ -31,7 +31,9 @@ export const exactCollectionShare = {
   collection,
   original,
   duplicate,
+  sparseCursor: 'exact-share-hidden-page',
   laterPageCursor: 'exact-share-later-page',
+  movedCursor: 'exact-share-moved-page',
   absentId: '01a17a3b-6e78-73b5-9efd-f4cc070cc9e7',
   restricted: { id: collectionStoryPaths.readerPrivate, title: 'A private shelf' },
 };
@@ -49,14 +51,16 @@ type ShareState = {
   reads: PointRead[];
   contextReads: PointRead[];
   listCursors: (string | null)[];
-  paginated: boolean;
+  paginated: boolean | 'sparse';
   reordered: boolean;
+  moved?: 'empty' | 'restart';
   disposition: Disposition;
   pendingDenial: Promise<void> | undefined;
+  deniedListReads: number;
 };
 let active: ShareState | undefined;
 
-export function exactCollectionShareFixture({ paginated = false } = {}) {
+export function exactCollectionShareFixture({ paginated = false }: { paginated?: boolean | 'sparse' } = {}) {
   const state: ShareState = {
     reads: [],
     contextReads: [],
@@ -65,14 +69,19 @@ export function exactCollectionShareFixture({ paginated = false } = {}) {
     reordered: false,
     disposition: 'public',
     pendingDenial: undefined,
+    deniedListReads: 0,
   };
   return {
     reads: state.reads,
     contextReads: state.contextReads,
     listCursors: state.listCursors,
     collectionVisible: () => state.disposition !== 'private',
+    deniedListReads: () => state.deniedListReads,
     reorder() {
       state.reordered = true;
+    },
+    moveLaterEntry(result: 'empty' | 'restart') {
+      state.moved = result;
     },
     setDisposition(disposition: Exclude<Disposition, 'public'>, pendingDenial: Promise<void>) {
       state.disposition = disposition;
@@ -83,8 +92,10 @@ export function exactCollectionShareFixture({ paginated = false } = {}) {
       state.contextReads.length = 0;
       state.listCursors.length = 0;
       state.reordered = false;
+      delete state.moved;
       state.disposition = 'public';
       state.pendingDenial = undefined;
+      state.deniedListReads = 0;
       active = state;
       return () => {
         if (active === state) active = undefined;
@@ -108,8 +119,8 @@ function admittedMembers({ disposition, reordered }: ShareState) {
   return reordered ? [duplicate, original] : publicMembers;
 }
 
-function collectionRevision({ reordered }: ShareState) {
-  return reordered ? revision + 1 : revision;
+function collectionRevision({ reordered, moved }: ShareState) {
+  return reordered || moved ? revision + 1 : revision;
 }
 
 function occurrenceRead(request: Request, collectionId: string, memberId: string, status: number): PointRead {
@@ -140,9 +151,13 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/collections/${id}`,
-    story: () => {
+    story: async () => {
       if (!active) return;
       const members = admittedMembers(active);
+      if (!members) {
+        active.deniedListReads++;
+        await active.pendingDenial;
+      }
       return members
         ? {
             status: 200,
@@ -161,6 +176,16 @@ export const routes: FakeRoute[] = [
       const members = admittedMembers(active);
       if (!members) return missing;
       if (!active.paginated) return { status: 200, members, next: null };
+      if (active.paginated === 'sparse') {
+        const { sparseCursor, laterPageCursor, movedCursor } = exactCollectionShare;
+        if (!cursor) return { status: 200, members: members.slice(0, 1), next: sparseCursor };
+        if (cursor === sparseCursor)
+          return { status: 200, members: [], next: active.moved === 'restart' ? movedCursor : laterPageCursor };
+        if (cursor === laterPageCursor && active.moved === 'restart') return { status: 409, code: 'stale_cursor' };
+        if (cursor === laterPageCursor && active.moved === 'empty')
+          return { status: 200, members: [], next: movedCursor };
+        if (cursor === movedCursor) return { status: 200, members: members.slice(1), next: null };
+      }
       if (cursor === exactCollectionShare.laterPageCursor)
         return { status: 200, members: members.slice(1), next: null };
       return {
@@ -207,7 +232,8 @@ export const routes: FakeRoute[] = [
         status: 200,
         collection: { ...collection, revision: collectionRevision(active) },
         anchorMemberId: memberId,
-        members,
+        // More than four undisclosed positions separate the occurrences.
+        members: active.paginated === 'sparse' ? members.filter((member) => member.id === memberId) : members,
         headers,
       };
     },

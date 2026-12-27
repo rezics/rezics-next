@@ -4,7 +4,7 @@ Books opens Search, the chosen work or edition and personal shelves in the curre
 Use Back to return through the reader and the Search results to Books.
 
 `/{locale}/books` opens the [Books Zone](../../../../../docs/book-discovery.md#visiting-the-books-zone).
-The optional `BOOKS_ZONE_ID` shortcut resolves the current public Zone identity before routing.
+The optional `BOOKS_ZONE_ID` binding uses [shared Zone admission](../../../../../docs/zones.md#public-directory).
 A valid configured Zone owns its own Search scope and list destinations. A direct ISBN URL keeps
 the explicit lookup and a path back to the Zone. Losing an explicit binding withholds catalogue
 choices and offers recovery.

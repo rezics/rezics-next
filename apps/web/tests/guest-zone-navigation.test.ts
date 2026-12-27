@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
-import { guestSidebarZoneIds, loadShellGuestZones, siteZoneShortcuts } from '../src/shell/guest-zone-navigation';
+import { siteZoneBindings } from '../src/zones/site-entry';
+import { loadShellGuestZones, siteZoneShortcuts } from '../src/shell/guest-zone-navigation';
 import { refreshFollowing, shellFollowingQueryKey } from '../src/library/mine-following-refresh';
 import { zoneImageSrc } from '../src/zones/appearance';
 import { anonymousZoneFetch } from '../src/zones/public-zone-read';
@@ -14,6 +15,7 @@ const unlisted = id(13);
 const wrongIdentity = id(14);
 const failed = id(15);
 const unlabelled = id(16);
+const noHome = id(17);
 const avatar = { id: id(32), format: 'webp' as const, width: 32, height: 32 };
 
 test('a confirmed follow change refreshes shell and Work rating sources for the acting viewer', () => {
@@ -39,12 +41,11 @@ test('a confirmed follow change refreshes shell and Work rating sources for the 
 
 test('guest selection preserves ordered distinct native Zone IDs and caps fan-out at twelve', () => {
   const many = Array.from({ length: 15 }, (_, index) => id(index + 1));
-  expect(guestSidebarZoneIds(` ,${catalogue.toUpperCase()}, invalid, ${catalogue}, ${many.join(',')}`)).toEqual([
-    catalogue,
-    ...many.filter((value) => value !== catalogue).slice(0, 11),
-  ]);
-  expect(guestSidebarZoneIds(undefined)).toEqual([]);
-  expect(guestSidebarZoneIds('x'.repeat(4097))).toEqual([]);
+  const input = ` ,${catalogue.toUpperCase()}, invalid, ${catalogue}, ${many.join(',')}`;
+  const { guest } = siteZoneBindings({ GUEST_SIDEBAR_ZONE_IDS: input });
+  expect(guest).toHaveLength(12);
+  expect(guest.slice(3)).toEqual([catalogue, ...many.slice(0, 8)]);
+  expect(siteZoneBindings({ GUEST_SIDEBAR_ZONE_IDS: 'x'.repeat(4097) }).guest).toHaveLength(3);
 });
 
 test('guest rows use current anonymous Zone identity, locale and avatar in configured order', async () => {
@@ -56,6 +57,7 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
     [unlisted]: { labels: { en: 'Withheld from the public sidebar' }, visibility: 'unlisted' },
     [wrongIdentity]: { id: id(98), labels: { en: 'Another Zone' } },
     [unlabelled]: { labels: {} },
+    [noHome]: { labels: { en: 'Withheld Home' }, navigation: [] },
   };
   const client = createKernelClient('https://kernel.test', {
     fetch: anonymousZoneFetch((async (input, init) => {
@@ -77,13 +79,13 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
           revision: '1',
           visibility: 'public',
           appearance: {},
-          navigation: [],
+          navigation: [{ route: '' }],
           ...records[selected],
         },
       });
     }) as typeof fetch),
   });
-  const ordered = [catalogue, failed, zones, wrongIdentity, realms, unlisted, unlabelled];
+  const ordered = [catalogue, failed, zones, wrongIdentity, realms, unlisted, unlabelled, noHome];
   expect(await loadShellGuestZones(client, ordered, 'ja')).toEqual([
     {
       id: catalogue,
@@ -113,4 +115,17 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
     'ja',
   );
   expect(selected.map((row) => row.id)).toEqual([zones, realms, catalogue]);
+  requested.length = 0;
+  const authored = await siteZoneShortcuts(
+    client,
+    { BOOKS_ZONE_ID: catalogue, GUEST_SIDEBAR_ZONE_IDS: [catalogue, realms, noHome].join(',') },
+    'ja',
+  );
+  expect(authored.map((row) => row.path)).toEqual([
+    '/zones',
+    '/realms/directory',
+    `/zones/${catalogue}`,
+    `/zones/${realms}`,
+  ]);
+  expect(requested.toSorted()).toEqual([catalogue, realms, noHome].toSorted());
 });

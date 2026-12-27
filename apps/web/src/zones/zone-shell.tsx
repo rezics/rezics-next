@@ -1,4 +1,3 @@
-import { BooksZoneBar } from '../books/catalogue/zone-bar';
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -674,7 +673,7 @@ function ZonePageLinks({
 }
 
 export function ZoneComposedPage({
-  booksHome,
+  siteHome,
   page,
   visit,
   nonce,
@@ -682,7 +681,7 @@ export function ZoneComposedPage({
   embedded,
 }: {
   embedded?: boolean;
-  booksHome?: boolean;
+  siteHome?: boolean;
   page: ReceivedZonePage;
   visit: ZoneVisit;
   nonce?: string;
@@ -690,7 +689,7 @@ export function ZoneComposedPage({
 }) {
   const slots = projectZoneSlots(page, visit);
   const withdrawn = useZoneWithdrawal(slots.statistic && page);
-  const books = bookPageContext(page, visit);
+  const books = bookPageContext(page, visit, siteHome ? slots : undefined);
   const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
   // Keep the shared link's accessible name and keyboard controls in the current Zone tab.
@@ -742,7 +741,6 @@ export function ZoneComposedPage({
       statistic={slots.statistic}
       navigationAfterContent={navigationAfterContent}
     >
-      {booksHome && <BooksZoneBar />}
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
           const routeContent = (

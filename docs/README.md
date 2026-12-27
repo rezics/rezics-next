@@ -9,6 +9,7 @@ result that must survive a change. Use the same revision for the rule, code and 
 ## Start a change
 
 - **[Product model](product-model.md)** Which record or service owns this decision?
+- **[Product entry plan](product-entries.md)** Which task should someone be able to start without visiting Home?
 - **[Engineering reference](reference.md)** Which contract and entry point serve this task?
 - **[Design for scale](architecture.md#bounded-operations)** Can the same reader finish after one request runs out of work?
 - **[Acceptance](areas/README.md)** What would show that the change failed?

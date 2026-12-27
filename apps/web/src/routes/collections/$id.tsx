@@ -76,11 +76,17 @@ export const Route = createFileRoute('/collections/$id')({
     cursor: search.cursor,
     filters: search.filters,
   }),
-  loader: ({ params, deps, context }) => {
-    return context.queryClient.fetchQuery({
-      ...collectionPageQuery(params.id, deps.cursor, 'anonymous', deps.filters),
-      staleTime: 0,
-    });
+  // A returning reader must not see the previous membership while visibility is rechecked.
+  // Keep the loader object inline so route splitting preserves the blocking mode.
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
+  preload: false,
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: ({ params, deps, context }) =>
+      context.queryClient.fetchQuery({
+        ...collectionPageQuery(params.id, deps.cursor, 'anonymous', deps.filters),
+        staleTime: 0,
+      }),
   },
   head: ({ loaderData, match }) => {
     if (!loaderData)

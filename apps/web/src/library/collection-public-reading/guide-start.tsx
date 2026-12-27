@@ -1,12 +1,12 @@
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowRight, LibraryBig } from 'lucide-react';
+import { LibraryBig } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { collectionSharedMemberAddress } from '../../subject/collection-return';
 import { copyCollectionMemberReference } from '../collection-member-details';
-import { CollectionReadMembers } from '../collection-reading';
+import { CollectionContextLink, CollectionReadMembers } from '../collection-reading';
 import type { SharedCollectionContext, SharedCollectionMember } from './guide-start-query';
+import { usePublicCollectionRestore } from './document';
 
 export function CollectionGuideStart({
   page,
@@ -21,12 +21,10 @@ export function CollectionGuideStart({
   const point = 'member' in page ? page.member : undefined;
   const anchorId = 'anchorMemberId' in page ? page.anchorMemberId : undefined;
   const currentHref = point && collectionSharedMemberAddress(collectionAddress, point.id);
-  const contextHref =
-    point &&
-    `${collectionHref}/members/${encodeURIComponent(point.id)}?view=context${layout ? `&layout=${layout}` : ''}`;
   const members = useMemo(() => ('members' in page ? page.members : [page.member]), [page]);
   const copy = (href: string) => navigator.clipboard.writeText(new URL(href, window.location.origin).href);
   const surface = useRef<HTMLDivElement>(null);
+  usePublicCollectionRestore(surface);
 
   useEffect(() => {
     const container = surface.current;
@@ -37,22 +35,6 @@ export function CollectionGuideStart({
     row.scrollIntoView?.({ block: 'nearest' });
   }, [anchorId, page]);
 
-  useEffect(() => {
-    // A restored document must repeat public admission before it shows the occurrence again.
-    const hide = (event: PageTransitionEvent) => {
-      if (event.persisted && surface.current) surface.current.hidden = true;
-    };
-    const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    window.addEventListener('pagehide', hide);
-    window.addEventListener('pageshow', restore);
-    return () => {
-      window.removeEventListener('pagehide', hide);
-      window.removeEventListener('pageshow', restore);
-    };
-  }, []);
-
   return (
     <div ref={surface} className="mx-auto w-full max-w-4xl min-w-0 space-y-3" data-collection-shared-member>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -62,25 +44,14 @@ export function CollectionGuideStart({
             {page.collection.title}
           </a>
         </h1>
-        {contextHref && (
-          <a
-            href={contextHref}
-            className={buttonVariants({
-              variant: 'link',
-              className: 'ui-control max-w-full py-1.5 text-start whitespace-normal wrap-anywhere has-[>svg]:px-0',
-            })}
-          >
-            {m.collection_reading_find_in_collection()}
-            <ArrowRight aria-hidden className="rtl:rotate-180" />
-          </a>
-        )}
+        {currentHref && <CollectionContextLink entryHref={currentHref} />}
       </div>
       <h2 className="sr-only">{m.library_collection_members()}</h2>
       <CollectionReadMembers
         key={point ? `point:${point.id}` : `context:${anchorId}`}
         members={members}
         {...(layout ? { layout } : {})}
-        exactOccurrence={Boolean(point)}
+        exactOccurrence={members.length === 1}
         currentHref={currentHref}
         {...(anchorId
           ? {

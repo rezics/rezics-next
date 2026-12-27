@@ -3,25 +3,17 @@ import { env } from 'cloudflare:workers';
 import { pageReadError, PageReadError } from '../../features/pages/page-read-failure';
 import { kernelClient } from '../../kernel/client';
 import { readWithin } from '../../kernel/read-deadline';
-import { anonymousZoneFetch, readCurrentPublicZone } from '../public-zone-read';
-import {
-  configuredDirectoryZoneId,
-  type BooksZone,
-  type DirectoryZoneEnvironment,
-  type DirectoryZoneRole,
-  type ZoneDirectorySearch,
-} from './role';
+import { anonymousZoneFetch, readPublicZoneHome } from '../public-zone-read';
+import { siteZoneBindings, type SiteZone, type SiteZoneEnvironment, type SiteZoneKey } from '../site-entry';
+import type { ZoneDirectorySearch } from './role';
 
-export async function publicDirectoryZoneId(
-  role: DirectoryZoneRole | 'catalogue' | 'books',
-  locale: string,
-  signal: AbortSignal,
-) {
-  const id = configuredDirectoryZoneId(env as DirectoryZoneEnvironment, role);
-  if (!id) return;
+export async function resolveSiteZone(key: SiteZoneKey, locale: string, signal: AbortSignal): Promise<SiteZone> {
+  const host = siteZoneBindings(env as SiteZoneEnvironment).targets.get(key);
+  if (!host) return { kind: 'unavailable' };
+  if (host.kind !== 'configured') return host;
   const client = kernelClient(locale, undefined, anonymousZoneFetch);
-  const zone = await readCurrentPublicZone(client, id, signal);
-  if (zone?.navigation.some(({ route }) => route === '')) return id;
+  const home = await readPublicZoneHome(client, host.id, signal);
+  return home ? { kind: 'zone', id: home.id } : { kind: 'unavailable' };
 }
 
 export async function readZoneDirectoryPage(
@@ -44,11 +36,4 @@ export async function readZoneDirectoryPage(
     throw pageReadError(result.error?.value, result.status, result.headers);
   }
   return result.data;
-}
-
-/** An explicit binding never widens to the built-in catalogue if its host disappears. */
-export async function resolveBooksZone(locale: string, signal: AbortSignal): Promise<BooksZone> {
-  if ((env as DirectoryZoneEnvironment).BOOKS_ZONE_ID === undefined) return { kind: 'builtin' };
-  const id = await publicDirectoryZoneId('books', locale, signal);
-  return id ? { kind: 'zone', id } : { kind: 'unavailable' };
 }

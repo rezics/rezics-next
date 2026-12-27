@@ -78,24 +78,42 @@ signed-out reader can sign in and return to the same address without learning th
 
 ## Public directory
 
-The [Web directory settings](../apps/web/src/zones/directory/role.ts) can bind ordinary public
-Zone homes to `ZONES_DIRECTORY_ZONE_ID`, `REALMS_DIRECTORY_ZONE_ID` and `CATALOGUE_ZONE_ID`.
-Give each a distinct identity. The homes keep their own name, avatar, address and access checks.
-[Feeds](feeds.md#sidebar-source-groups) owns the sidebar. Guests start with the
-Zone directory, Realm directory and Books. Signed-in readers see their followed Zones in
-their chosen order. The sidebar’s **All Zones** opens their complete followed list in My
-Library. Guests have no such item. Following a Zone and [saving one of its lists as a feed](feeds.md#save-a-zone-list)
-are independent. A shortcut never adds a follow. An empty followed list stays empty.
+[Web site entries](../apps/web/src/zones/site-entry.ts) bind an application shortcut to an
+existing public Zone. A [dedicated address](product-entries.md#roll-out-addresses-separately)
+can also lead directly to an admitted public Home. The Zone keeps its own UUID, name, avatar,
+navigation and access checks. A starter, translated title or Subject type cannot claim a site address.
 
-Set `CATALOGUE_ZONE_ID` to a public Zone to host Browse by type on its home route. Conflicting bindings have no effect.
-The `/discover` shortcut opens this Zone after a current public metadata read, or serves the
-standalone index when no eligible binding exists. The Zone reader checks the exact admitted public
-home again before displaying the catalogue. Subpages retain their own authored composition.
+| Shortcut | Optional Web setting | When the setting is absent | On an admitted Zone Home |
+| --- | --- | --- | --- |
+| `/zones` | `ZONES_DIRECTORY_ZONE_ID` | Zone directory | Public Zone directory |
+| `/realms/directory` | `REALMS_DIRECTORY_ZONE_ID` | Realm directory | Public Realm directory |
+| `/discover` | `CATALOGUE_ZONE_ID` | Browse by type | Browse by type |
+| `/books` | `BOOKS_ZONE_ID` | [Books discovery and catalogue](book-discovery.md#visiting-the-books-zone) | The site's authored Home |
 
-[Books is a Zone](book-discovery.md#visiting-the-books-zone) with a direct public entrance at
-`/books`. Without a binding the built-in view uses the public catalogue. With `BOOKS_ZONE_ID`
-set, resolve the unique current public identity and open its authored Home. If that identity
-disappears, withhold the bound content. Offer retry and direct ISBN lookup without a Global fallback.
+Leave a setting absent to use the built-in destination. An empty value is invalid. Each configured
+shortcut requires a distinct current public Zone UUID. A malformed value, a conflict between
+shortcuts, missing Home, failed read or withdrawn identity leaves the affected shortcuts unavailable.
+Retry checks the same address. Never serve a Global listing in place of a failed binding. An
+[explicit ISBN lookup](book-discovery.md#entry-points-and-current-data) remains available separately.
+
+To feature a games guide and a reading room, publish each site independently and add both UUIDs
+to `GUEST_SIDEBAR_ZONE_IDS` in the intended order. Neither needs a new Web route. Each opens its own
+`/zones/{id}`. Use [Paths](paths.md#how-names-resolve) for a name such as `z/reading-room`.
+The [guest sidebar](../apps/web/src/shell/README.md#global-sidebar) starts with the Zone directory,
+Realm directory and Books. It appends distinct configured homes up to twelve places in total.
+A failed, conflicting or unnamed public target supplies no row. Signed-in readers see their
+[followed Zones](feeds.md#sidebar-source-groups) instead. **All Zones** opens their full list
+in My Library. A shortcut never adds a follow or [saves a list as a feed](feeds.md#save-a-zone-list).
+
+Absent, malformed and conflicting settings need no metadata reads. Each valid binding needs one
+[anonymous metadata read](../apps/web/src/zones/public-zone-read.ts) with a three-second deadline.
+Require the exact public identity and Home in navigation. The sidebar
+reads at most twelve distinct identities in parallel from at most 4096 characters of extra IDs.
+It never walks a directory or refills hidden rows. Opening a shortcut replaces the history entry
+with the localized UUID address. The [native page read](../apps/web/src/zones/zone-read.ts)
+checks the current viewer and sources again. Only the same public UUID, empty requested route,
+empty route template key and disclosed Home can receive the configured presentation. Subpages
+and Subjects keep their ordinary readers. A public link never grants source access.
 
 The default public directories have separate Zones and Realms homes at `/zones` and `/realms/directory`. Each shows the
 first few entries from its own public window in the [featured carousel](../apps/web/src/discovery/featured-carousel.tsx).

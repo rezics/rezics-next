@@ -16,9 +16,12 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { linkKey } from '../../../shell/sidebar-model';
 import { zoneImageSrc, type ZonePageResponse, type ZonePublic } from '../../../zones/appearance';
+import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage } from '../../../zones/candidates/book';
 import { PageStory } from '../../page';
 import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
 
+const gamesIntroduction =
+  'On Friday we play a game twice, once with a map and once with only the landmarks we remember. This week we start at the old harbour.';
 const catalogue: ZonePublic = {
   id: '0193ca00-0000-7000-8000-000000000010',
   revision: '2',
@@ -70,12 +73,7 @@ function prepareSidebarFixture() {
           template: { scope: 'route', key: '' },
           document: {
             root: { props: {} },
-            content: [
-              {
-                type: 'Heading',
-                props: { id: 'title', text: pickZoneName(catalogue, getLocale()).text },
-              },
-            ],
+            content: [{ type: 'Text', props: { id: 'intro', text: { en: gamesIntroduction } } }],
           },
           reads: {},
         };
@@ -173,6 +171,56 @@ async function openSidebar(canvasElement: HTMLElement) {
 }
 
 const zonePath = `/zones/${directoryZoneFixtureIds.zones}`;
+
+let checkpointReads = 0;
+
+function prepareSiteEntries(reading: boolean) {
+  checkpointReads = 0;
+  const release = prepareSidebarFixture();
+  const worker = env as { BOOKS_ZONE_ID?: string; GUEST_SIDEBAR_ZONE_IDS?: string };
+  const prior = worker.BOOKS_ZONE_ID;
+  const readingId = BOOK_CANDIDATE_ZONE_IDS.admitted;
+  worker.BOOKS_ZONE_ID = reading ? readingId : catalogue.id;
+  worker.GUEST_SIDEBAR_ZONE_IDS = [catalogue.id, readingId].join(',');
+  const previous = globalThis.fetch;
+  const fixture = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    if (url.pathname === '/v1/libraryHostedReading/checkpoints') checkpointReads++;
+    if (method === 'GET' && url.href === `${storyKernelOrigin}/v1/zones/${readingId}`) {
+      const home = readBookCandidatePage(readingId, { route: '' });
+      if (home.kind === 'page') return Response.json({ zone: home.response.zone });
+    }
+    return previous(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fixture;
+  return () => {
+    if (globalThis.fetch === fixture) globalThis.fetch = previous;
+    if (prior === undefined) delete worker.BOOKS_ZONE_ID;
+    else worker.BOOKS_ZONE_ID = prior;
+    release();
+  };
+}
+
+export const AuthoredHome: Story = {
+  render: () => <PageStory visitor="Signed In" path="/books" prepareFixture={() => prepareSiteEntries(false)} />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await expect(await main.findByText(gamesIntroduction)).toBeVisible();
+    await expect(main.queryByRole('link', { name: m.feeds_updates() })).toBeNull();
+    expect(checkpointReads).toBe(0);
+  },
+};
+
+export const ReadingHome: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/books" prepareFixture={() => prepareSiteEntries(true)} />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const updates = await main.findByRole('link', { name: m.feeds_updates() });
+    await expect(updates).toHaveAttribute('href', `/${getLocale()}/feeds/books`);
+    await expect(main.queryByRole('link', { name: m.books_discovery_catalogue() })).toBeNull();
+  },
+};
 
 export const GuestSelection: Story = {
   name: 'Guest Zone selection',
