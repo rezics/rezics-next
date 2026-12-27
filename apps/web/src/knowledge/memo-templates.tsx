@@ -71,7 +71,7 @@ export function MemoTemplates(props: Props) {
   );
 }
 
-function TemplatePicker({ operations, locale, head, disabled, insert }: Props) {
+export function TemplatePicker({ operations, locale, head, disabled, insert }: Omit<Props, 'editor'>) {
   const [template, setTemplate] = useState<Template>();
   const [id, setId] = useState('');
   const [notice, setNotice] = useState<string>();
