@@ -72,7 +72,7 @@ export function withScopePreparationConnection<T>(
 }
 
 /** A failed CAS rolls back its rows as well as its frontier; cleanup uses the same deadline. */
-function withScopePreparationTransaction<T>(
+export function withScopePreparationTransaction<T>(
   pool: Pool,
   deadline: number,
   run: (client: PoolClient) => Promise<T>,
