@@ -25,6 +25,7 @@ import {
   type EpisodeSender,
 } from './commands';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
+import { episodeNames, markedPage } from './episode-return';
 import { EpisodeChecklistRecovery } from './states';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -125,7 +126,7 @@ export function EpisodeChecklistVisit({
   const activityRef = useRef<VisitActivity | null>(null);
   const visitRef = useRef(visit);
   visitRef.current = visit;
-  const admittedFacts = useRef(new Map<string, { label: string | null; ordinal: string | null }>());
+  const admittedFacts = useRef(new Map<string, string>());
   const bindingRef = useRef(binding);
   bindingRef.current = binding;
 
@@ -269,7 +270,7 @@ export function EpisodeChecklistVisit({
     }
   }, [activity, position, failed, current]);
 
-  async function moveCatalogue(direction: PageMovement) {
+  async function moveCatalogue(direction: PageMovement, seek = false) {
     const previous = visitRef.current;
     if (
       !current() ||
@@ -283,40 +284,55 @@ export function EpisodeChecklistVisit({
       (previous.kind !== 'ready' && previous.kind !== 'empty')
     )
       return;
-    const requested = destination(position, direction, previous.catalogue.next);
-    if (!requested) {
-      moving.current = document.activeElement;
-      setFailed({ expired: true, retry: null });
-      return;
-    }
     const operation = beginActivity('catalogue');
     if (!operation) return;
     moving.current = document.activeElement;
-    const unavailable = { expired: failed?.expired ?? false, retry: { direction, number: requested.number } };
-    const active = () => activityIsCurrent(operation) && visitRef.current === previous;
+    let page = previous;
+    let address = position;
+    const active = () => activityIsCurrent(operation) && visitRef.current === page;
     try {
-      const page = await load({
-        ...(requested.cursor ? { cursor: requested.cursor } : {}),
-        ...(direction !== 'first' && previous.catalogue.session ? { session: previous.catalogue.session } : {}),
-      });
-      if (!active()) return;
-      if (page.kind === 'denied' || page.kind === 'retired') {
+      // A deliberate search can pass four fully marked windows. Commit each address so a
+      // failure always retries the immediate successor of the last inspected page.
+      for (let remaining = seek ? 4 : 1; remaining > 0; remaining--) {
+        const requested = destination(address, direction, page.catalogue?.next ?? null);
+        if (!requested) {
+          setFailed({ expired: true, retry: null });
+          return;
+        }
+        const unavailable = { expired: failed?.expired ?? false, retry: { direction, number: requested.number } };
+        let next: ChecklistVisit;
+        try {
+          next = await load({
+            ...(requested.cursor ? { cursor: requested.cursor } : {}),
+            ...(direction !== 'first' && page.catalogue?.session ? { session: page.catalogue.session } : {}),
+          });
+        } catch {
+          if (active()) setFailed(unavailable);
+          return;
+        }
+        if (!active()) return;
+        if (next.kind === 'denied' || next.kind === 'retired') {
+          setFailed(null);
+          setPosition(firstPage);
+          admittedFacts.current.clear();
+          updateVisit(next);
+          return;
+        }
+        if (next.kind === 'stale') {
+          setFailed({ expired: true, retry: null });
+          return;
+        }
+        if (!next.catalogue || (next.kind !== 'ready' && next.kind !== 'empty')) {
+          setFailed(unavailable);
+          return;
+        }
         setFailed(null);
-        setPosition(firstPage);
         admittedFacts.current.clear();
-        updateVisit(page);
-      } else if (page.kind === 'stale') {
-        setFailed({ expired: true, retry: null });
-      } else if (!page.catalogue || (page.kind !== 'ready' && page.kind !== 'empty')) {
-        setFailed(unavailable);
-      } else {
-        setFailed(null);
-        admittedFacts.current.clear();
-        setPosition(requested);
-        updateVisit(page);
+        address = requested;
+        setPosition(address);
+        page = updateVisit(next);
+        if (!next.catalogue.next || !markedPage(next)) return;
       }
-    } catch {
-      if (active()) setFailed(unavailable);
     } finally {
       finishActivity(operation);
     }
@@ -559,8 +575,10 @@ export function EpisodeChecklistVisit({
           embedded
           visit={visit}
           busy={editingUnavailable}
+          expired={!!failed?.expired}
+          {...(visit.catalogue?.next && load && !failed ? { find: () => void moveCatalogue('next', true) } : {})}
           onUndo={
-            pages
+            visit.catalogue
               ? () => {
                   if (
                     !current() ||
@@ -571,18 +589,18 @@ export function EpisodeChecklistVisit({
                     return;
                   admittedFacts.current.clear();
                   updateVisit((page) => ({ ...page, selection: { add: [], remove: [] } }));
-                  focusStatus(root.current, current, '[data-episode-page]');
+                  focusStatus(root.current, current, '[data-episode-page], input[type=checkbox]');
                 }
               : undefined
           }
           onToggle={(id, completed) => {
             if (!current() || activityRef.current || visitRef.current.pending) return;
-            const row = visit.rows.find((item) => item.episodeSubjectId === id);
+            const name = episodeNames(visit.rows).get(id)?.text;
             updateVisit((currentVisit) => {
               const next = toggleRow(currentVisit, id, completed);
               if (next === currentVisit) return next;
               if (next.selection.add.includes(id) || next.selection.remove.includes(id)) {
-                admittedFacts.current.set(id, { label: row?.label ?? null, ordinal: row?.ordinal ?? null });
+                if (name) admittedFacts.current.set(id, name);
               } else {
                 admittedFacts.current.delete(id);
               }

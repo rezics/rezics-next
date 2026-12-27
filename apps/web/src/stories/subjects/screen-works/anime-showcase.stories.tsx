@@ -743,6 +743,14 @@ export const EpisodesWithheld: Story = {
   },
 };
 export const FailedPageRetry: Story = { render: () => <AnimeStory scenario="failure" /> };
+export const EpisodeReturn: Story = {
+  name: 'Unmarked episode and special',
+  render: () => <AnimeStory entry="progress" scenario="episode-return" />,
+};
+export const EpisodeSearch: Story = {
+  name: 'Unmarked episode on page four',
+  render: () => <AnimeStory entry="progress" scenario="episode-search" />,
+};
 export const MemberProgress: Story = {
   name: 'Viewing progress',
   render: () => <AnimeStory entry="progress" />,

@@ -7,6 +7,7 @@ type Definitions = Pick<Release, 'types' | 'properties'>;
 export type MembershipCandidate = {
   id: string;
   label: string | null;
+  language?: string;
   ordinal: string | null;
   type: string;
 };
@@ -41,8 +42,20 @@ function labelOf(row: PartRow): string | null {
 function episodeIdFromRow(row: PartRow, stream: PartStream, release: Definitions): MembershipCandidate | undefined {
   if (stream.direction === 'inverse' && stream.property === 'schema:isPartOf') {
     const type = row.summary?.type;
-    if (!type || !CANONICAL_ID.test(row.holder) || !isCanonicalEpisodeType(release, type)) return undefined;
-    return { id: row.holder, label: labelOf(row), ordinal: positionOf(row), type };
+    if (
+      !type ||
+      row.summary?.id !== row.holder ||
+      !CANONICAL_ID.test(row.holder) ||
+      !isCanonicalEpisodeType(release, type)
+    )
+      return undefined;
+    return {
+      id: row.holder,
+      label: labelOf(row),
+      ...(row.summary.label?.language ? { language: row.summary.label.language } : {}),
+      ordinal: positionOf(row),
+      type,
+    };
   }
   if (stream.direction === 'forward') {
     const summaryType = row.summary?.type;
@@ -105,9 +118,10 @@ export function labelledRows(
 ): ChecklistRow[] {
   const labels = membershipLabels(candidates);
   return rows.map((row) => {
-    if (!row.episodeSubjectId) return row;
+    if (!row.episodeSubjectId || row.membership !== 'member') return row;
     const candidate = labels.get(row.episodeSubjectId);
     if (!candidate) return row;
-    return { ...row, label: candidate.label, ordinal: row.ordinal ?? candidate.ordinal };
+    // Only the current inspection can supply an ordinal for this parent.
+    return { ...row, label: candidate.label, ...(candidate.language ? { language: candidate.language } : {}) };
   });
 }

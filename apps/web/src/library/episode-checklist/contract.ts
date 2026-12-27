@@ -28,6 +28,7 @@ export type EpisodeProgressView = {
 
 export type ChecklistRow = EpisodeCompletion & {
   label: string | null;
+  language?: string;
   source: 'membership' | 'retained' | 'inspect';
 };
 
