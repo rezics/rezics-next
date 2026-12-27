@@ -1,5 +1,6 @@
 import {
   isCatalogueDetailViewDocument,
+  PAGE_GLOBAL_CONTEXT,
   planReads,
   pickText,
   platformRegistry,
@@ -135,6 +136,14 @@ export function SubjectCatalogueDetail({
     );
   }
   const window = relationWindow(page, 'software-releases');
+  const globalDigest =
+    !realm &&
+    !page.requestedRealm &&
+    subject.context === PAGE_GLOBAL_CONTEXT &&
+    (!page.context || (page.context.id === PAGE_GLOBAL_CONTEXT && page.context.population.kind === 'global')) &&
+    subject.release === digest
+      ? digest
+      : undefined;
   const address = new URL(
     currentHref ??
       contextHref(
@@ -147,12 +156,13 @@ export function SubjectCatalogueDetail({
   address.searchParams.set('node', 'software-releases');
   return (
     <SoftwareReleaseHistory
-      key={address.href + '/' + (cursor ?? '')}
+      key={JSON.stringify([address.href, cursor, subject.context, page.requestedReader, digest])}
       current={page.softwareCurrent}
       currentLabel={pickText(definitions.properties[currentSoftwareRelease]?.labels ?? {}, locale)}
       history={projectSoftwareReleaseHistory(window?.result?.body, {
         definitions,
         application: subject.id,
+        globalDigest,
         withheldSelection: page.softwareCurrent?.state === 'withheld' ? subject : undefined,
         status: window?.result?.status ?? 503,
         limit: window?.limit ?? 12,
