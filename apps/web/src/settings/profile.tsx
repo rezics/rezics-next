@@ -599,13 +599,14 @@ export function ProfileCard({
                 title={m.profile_showdraft_review()}
                 description={m.profile_showdraft_disclosure()}
                 closeLabel={m.action_cancel()}
-                className="sm:max-w-2xl"
+                className="sm:max-w-3xl"
               >
                 {review === state && (
                   <div className="grid min-w-0 gap-4 text-sm">
-                    {guestLinks}
-                    <LinkList title={m.profile_showdraft_saved()} links={state.known.links} />
-                    <LinkList title={m.profile_showdraft_live()} links={profile.links} />
+                    <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+                      <LinkList title={m.profile_showdraft_saved()} links={state.known.links} />
+                      <LinkList title={m.profile_showdraft_live()} links={profile.links} showcase={showcase} />
+                    </div>
                     {(profilePatch.displayName !== undefined ||
                       profilePatch.biography !== undefined ||
                       profilePatch.avatar !== undefined) && (

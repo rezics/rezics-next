@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Files } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -73,7 +73,14 @@ function DraftChoices({
   const [message, setMessage] = useState('');
   const [reading, setReading] = useState(false);
   const choice = selected !== undefined ? file?.links[selected] : undefined;
+  const destination = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!choice) return;
+    destination.current?.focus({ preventScroll: true });
+    destination.current?.scrollIntoView({ block: 'nearest' });
+  }, [choice, selected]);
   const editing = !sameLinks(saved.links, draft.links);
+  const savedOrder = sameLinks(working, saved.links);
   const changed = !sameLinks(working, draft.links);
   function useLinks(links: ProfileLink[]) {
     setWorking(links);
@@ -166,45 +173,60 @@ function DraftChoices({
           </div>
         </div>
       )}
-      {(editing || changed) && <LinkList title={m.profile_showdraft_saved()} links={saved.links} />}
-      {choice && selected !== undefined && (
-        <p role="status" className="font-medium wrap-anywhere">
-          {m.profile_showdraft_place({ number: selected + 1 })} <bdi>{choice.label}</bdi>
-        </p>
-      )}
-      <LinkList
-        title={m.settings_profile_preview_draft()}
-        links={working}
-        action={(i) =>
-          choice ? (
+      {!savedOrder && !choice && <LinkList title={m.profile_showdraft_saved()} links={saved.links} />}
+      <div ref={destination} tabIndex={-1} className="min-w-0 space-y-3 focus:outline-none">
+        {choice && selected !== undefined && (
+          <p role="status" className="border-s-2 ps-3 wrap-anywhere">
+            <span className="block font-medium">
+              {m.settings_profile_link_named_row({ number: selected + 1, label: choice.label })}
+            </span>
+            <bdi dir="ltr" className="block text-muted-foreground">
+              {choice.url}
+            </bdi>
+            {working.length === 5
+              ? m.settings_profile_links_limit()
+              : m.profile_showdraft_place({ number: selected + 1 })}
+          </p>
+        )}
+        <LinkList
+          title={savedOrder ? m.profile_showdraft_saved() : m.settings_profile_preview_draft()}
+          links={working}
+          action={(i) =>
+            choice ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                aria-label={m.profile_showdraft_replace({ number: i + 1 })}
+                onClick={() => useLinks(working.map((link, at) => (i === at ? choice : link)))}
+              >
+                {m.catalogue_terms_replace()}
+              </Button>
+            ) : null
+          }
+        />
+        {choice && working.length < 5 && (
+          <div>
             <Button
               type="button"
               variant="outline"
               className="ui-control"
-              aria-label={m.profile_showdraft_replace({ number: i + 1 })}
-              onClick={() => useLinks(working.map((link, at) => (i === at ? choice : link)))}
+              onClick={() => useLinks([...working, choice])}
             >
-              {m.catalogue_terms_replace()}
+              {m.settings_profile_add_link()}
             </Button>
-          ) : null
-        }
-      />
-      {choice && working.length < 5 && (
-        <div>
-          <Button type="button" variant="outline" className="ui-control" onClick={() => useLinks([...working, choice])}>
-            {m.settings_profile_add_link()}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-        {editing && !sameLinks(working, saved.links) && (
+        {editing && !savedOrder && (
           <Button variant="outline" type="button" className="ui-control" onClick={() => useLinks(saved.links)}>
             {m.profile_showdraft_discard()}
           </Button>
         )}
         {changed && (
           <Button variant="outline" type="button" className="ui-control" onClick={() => useLinks(draft.links)}>
-            {m.rm_edit_undo()}
+            {m.collection_discovery_restart()}
           </Button>
         )}
         <Button
