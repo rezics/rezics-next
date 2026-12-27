@@ -263,7 +263,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   function focusSource(ordinal: number) {
     const heading = list.current?.querySelector<HTMLElement>(`[data-source-row="${ordinal}"] h3`);
     heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView?.({ block: 'center' });
+    heading?.scrollIntoView?.({ block: 'start' });
   }
 
   function locate(ordinal: number) {
@@ -567,6 +567,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           {stage === 'review' && retryPage}
           {comparison && (
             <SavedRows
+              decisions={decisions}
               comparison={comparison}
               busy={busy}
               onLocate={(ordinal) => read(Math.floor(ordinal / GOODREADS_PAGE_SIZE) * GOODREADS_PAGE_SIZE - 1, ordinal)}
@@ -593,10 +594,10 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                     onLocate={locate}
                   />
                 </div>
-                {decisions.size > 0 && source.current && (
+                {decisions.size > 0 && (
                   <SaveProgress
                     reader={visit.subject}
-                    csv={source.current}
+                    source={source}
                     total={page.total}
                     decisions={decisions}
                     comparison={comparison}
@@ -680,7 +681,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       ) : null}
       {stage === 'confirm' && confirmation ? (
         <section className="space-y-3">
-          <h2 ref={stageHeading} tabIndex={-1} className="text-lg font-semibold">
+          <h2 ref={stageHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
             {m.library_import_confirm()}
           </h2>
           <p className="text-sm text-muted-foreground">{m.library_goodreads_confirm_help()}</p>
@@ -706,7 +707,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       ) : null}
       {stage === 'results' && confirmation ? (
         <section className="space-y-3">
-          <h2 ref={stageHeading} tabIndex={-1} className="text-lg font-semibold">
+          <h2 ref={stageHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
             {m.library_import_results()}
           </h2>
           <p role="status" className="font-medium tabular-nums">

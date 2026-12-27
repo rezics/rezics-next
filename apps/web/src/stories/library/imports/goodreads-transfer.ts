@@ -52,7 +52,7 @@ function csv(data: string[][]) {
   ].join('\r\n');
 }
 export const transferCsv = csv(rows);
-// Move the tied printings beyond the first twenty pages. Keep catalogue IDs stable across sorting.
+// Move the tied printings to page twenty. Keep catalogue IDs stable across sorting.
 const order = rows.map((_, index) => index);
 [order[0], order[159]] = [159, 0];
 [order[3], order[8]] = [8, 3];

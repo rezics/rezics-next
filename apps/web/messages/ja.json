@@ -9969,6 +9969,7 @@
   "library_following_kind_zone": "ゾーン",
   "library_following_page_empty": "このページにはフォロー中の項目は表示されていません。",
   "library_following_subjects": "主題",
+  "library_goodreads_next_saved": "次の保存済みの選択 · 行 {position}",
   "library_goodreads_resume": "保存した進捗から再開",
   "library_goodreads_progress_file": "進捗ファイル（JSON）",
   "library_goodreads_resume_help": "このアカウントで保存したファイルと現在の CSV を選択し、各選択を再確認します。",

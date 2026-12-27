@@ -173,7 +173,7 @@ function GoodreadsStory({
           prepareFixture={prepareCatalogue}
         />
         {resume && (
-          <aside className="mx-auto flex max-w-4xl flex-wrap gap-4 px-4 pb-24 text-sm">
+          <aside className="mx-auto flex max-w-4xl flex-wrap justify-center gap-4 px-4 pb-24 text-sm">
             <a className="underline" download="original.csv" href={`data:text/csv,${encodeURIComponent(transferCsv)}`}>
               Original CSV
             </a>

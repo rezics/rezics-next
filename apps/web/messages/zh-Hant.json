@@ -9969,6 +9969,7 @@
   "library_following_kind_zone": "Zone",
   "library_following_page_empty": "這一頁沒有顯示追蹤中的項目。",
   "library_following_subjects": "條目",
+  "library_goodreads_next_saved": "下一個已儲存的選擇 · 第 {position} 列",
   "library_goodreads_resume": "從已儲存的進度繼續",
   "library_goodreads_progress_file": "進度檔案（JSON）",
   "library_goodreads_resume_help": "選擇用此帳號儲存的檔案和目前的 CSV。你需要重新審核每個選擇。",
