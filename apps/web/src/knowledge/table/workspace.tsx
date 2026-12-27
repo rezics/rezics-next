@@ -101,6 +101,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   const pages = Math.ceil(matches.length / pageSize);
   const start = (page - 1) * pageSize;
   const rows = matches.slice(start, start + pageSize);
+  const here = rows.filter((row) => selected.has(row.id)).length;
   const full = table.rows.length >= capacity || table.nextId === Number.MAX_SAFE_INTEGER;
 
   useLayoutEffect(() => {
@@ -213,16 +214,16 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           pageSize={pageSize}
           copy={copy}
           close={closePanel}
-          apply={(next, included, status, changes, count) => {
+          apply={({ next, included, status, count, pages }) => {
             setChange({
               before: table,
               previous: view,
               resume: { page, selected: included },
-              message: `${m.library_filtered_status_applied()} · ${copy[status]} × ${changes}`,
+              message: `${m.library_filtered_status_applied()} · ${copy[status]} × ${count}`,
             });
             setTable(next);
             setSelected(included);
-            setPage(Math.max(1, Math.min(page, count)));
+            setPage(Math.max(1, Math.min(page, pages)));
             setPanel(undefined);
             focus.current = 'results';
           }}
@@ -377,10 +378,9 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                   {!!rows.length && (
                     <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-3.5 font-medium">
                       <Checkbox
-                        checked={rows.every((row) => selected.has(row.id))}
-                        indeterminate={
-                          rows.some((row) => selected.has(row.id)) && !rows.every((row) => selected.has(row.id))
-                        }
+                        className="data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
+                        checked={here === rows.length}
+                        indeterminate={here > 0 && here < rows.length}
                         onCheckedChange={(checked) => setSelected(pick(selected, rows, checked))}
                       />
                       {m.library_selection_page()}
@@ -407,29 +407,18 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                     variant="ghost"
                     className={knowledgeControl}
                     onClick={() => {
-                      // An undone addition may have been selected after it was created.
-                      if (change.before.nextId !== table.nextId) {
-                        setSelected(new Set([...selected].filter((id) => id < change.before.nextId)));
-                      }
+                      // Retire all numbers issued by an addition or import, including later selections.
+                      const issued = change.before.nextId !== table.nextId;
+                      const before = issued ? { ...change.before, nextId: table.nextId } : change.before;
+                      if (issued) setSelected(new Set([...selected].filter((id) => id < change.before.nextId)));
                       if ('previous' in change) {
-                        // An undone import retires every number it issued.
-                        setTable(
-                          change.before.nextId === table.nextId
-                            ? change.before
-                            : { ...change.before, nextId: table.nextId },
-                        );
+                        setTable(before);
                         setView(change.previous);
                         setPage(change.resume?.page ?? 1);
                         if (change.resume) setSelected(change.resume.selected);
                         focus.current = 'results';
                       } else {
-                        // Undo restores the rows without reissuing a previously displayed record number.
-                        show(
-                          change.before.nextId === table.nextId
-                            ? change.before
-                            : { ...change.before, nextId: table.nextId },
-                          change.row.id,
-                        );
+                        show(before, change.row.id);
                       }
                       setChange(undefined);
                     }}
@@ -472,7 +461,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
             {!!selected.size && (
               <SelectionBar
                 copy={copy}
-                rows={rows}
+                here={here}
                 matches={matches}
                 selected={selected}
                 clear={() => {

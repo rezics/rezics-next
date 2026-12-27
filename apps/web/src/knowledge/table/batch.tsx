@@ -7,6 +7,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
+import { describeView } from './controls';
 import { matchingRows, stages, type ResearchTable, type Stage, type Study, type View } from './records';
 
 const includeHidden = {
@@ -52,24 +53,23 @@ export function RecordCheck({
 }
 
 type SelectionProps = {
-  rows: Study[];
   matches: Study[];
   copy: TableCopy;
   selected: Selection;
 };
 
 export function SelectionBar({
-  rows,
+  here,
   matches,
   copy,
   selected,
   clear,
   review,
 }: SelectionProps & {
+  here: number;
   clear: () => void;
   review: () => void;
 }) {
-  const here = rows.filter((row) => selected.has(row.id)).length;
   const outside = selected.size - matches.filter((row) => selected.has(row.id)).length;
   return (
     <div className="z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-background py-2 text-sm [@media(min-height:36rem)]:sticky bottom-0">
@@ -82,7 +82,7 @@ export function SelectionBar({
           </span>
         )}
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="flex w-full flex-wrap justify-between gap-1 @md:w-auto">
         <Button className={knowledgeControl} variant="ghost" onClick={clear}>
           {m.library_selection_clear()}
         </Button>
@@ -105,12 +105,12 @@ export function StatusReview({
   pageSize,
   close,
   apply,
-}: Omit<SelectionProps, 'rows'> & {
+}: SelectionProps & {
   table: ResearchTable;
   view: View;
   pageSize: number;
   close: () => void;
-  apply: (table: ResearchTable, selection: Selection, status: Stage, changes: number, pages: number) => void;
+  apply: (edit: { next: ResearchTable; included: Selection; status: Stage; count: number; pages: number }) => void;
 }) {
   const [included, setIncluded] = useState(selected);
   const [status, setStatus] = useState<Stage | ''>('');
@@ -123,17 +123,20 @@ export function StatusReview({
   const records = table.rows.filter((row) => selected.has(row.id));
   const start = (page - 1) * reviewSize;
   const visible = records.slice(start, start + reviewSize);
-  const changes = status ? records.filter((row) => included.has(row.id) && row.status !== status) : [];
+  const changes = new Set(
+    records.filter((row) => status && included.has(row.id) && row.status !== status).map((row) => row.id),
+  );
   const next = {
     ...table,
-    rows: table.rows.map((row) => (status && included.has(row.id) && row.status !== status ? { ...row, status } : row)),
+    rows: table.rows.map((row) => (status && changes.has(row.id) ? { ...row, status } : row)),
   };
-  const after = changes.length ? matchingRows(next, view) : matches;
+  const after = changes.size ? matchingRows(next, view) : matches;
+  const summary = [view.text, describeView(view, table.properties ?? [], copy).summary].filter(Boolean).join(' · ');
   const locations = (rows: Study[]) => new Map(rows.map((row, i) => [row.id, Math.floor(i / pageSize) + 1]));
   const current = locations(matches);
   const future = locations(after);
-  const hidden = changes.filter((row) => !current.has(row.id)).length;
-  const allowed = changes.length > 0 && (!hidden || confirmed);
+  const hidden = [...changes].filter((id) => !current.has(id)).length;
+  const allowed = changes.size > 0 && (!hidden || confirmed);
   const position = (page?: number) => (page ? m.library_window_number({ page }) : copy.hidden);
 
   useLayoutEffect(() => {
@@ -167,12 +170,16 @@ export function StatusReview({
         />
         <div role="status" className="space-y-1 tabular-nums">
           <p className="font-medium">
-            {m.board_layout_selected({ count: included.size })} · {copy.records} {matches.length} → {after.length}
+            {m.board_layout_selected({ count: included.size })} · {m.notes_workspace_results()} {matches.length}
+            {changes.size > 0 && after.length !== matches.length && ` → ${after.length}`}
           </p>
-          {status && (
-            <p>
-              {m.library_bulk_status_estimate({ changes: changes.length, already: included.size - changes.length })}
+          {summary && (
+            <p className="text-muted-foreground">
+              <bdi>{summary}</bdi>
             </p>
+          )}
+          {status && (
+            <p>{m.library_bulk_status_estimate({ changes: changes.size, already: included.size - changes.size })}</p>
           )}
         </div>
       </div>
@@ -181,7 +188,6 @@ export function StatusReview({
       </p>
       <ul className="divide-y divide-border border-y border-border">
         {visible.map((row) => {
-          const changed = status && included.has(row.id) && row.status !== status;
           const beforePage = current.get(row.id);
           const afterPage = future.get(row.id);
           return (
@@ -207,7 +213,7 @@ export function StatusReview({
                 </div>
                 <span>
                   {copy[row.status]}
-                  {status && changed && (
+                  {status && changes.has(row.id) && (
                     <>
                       {' '}
                       → <strong>{copy[status]}</strong>
@@ -254,11 +260,12 @@ export function StatusReview({
         className={knowledgeControl}
         disabled={!allowed}
         onClick={() => {
-          if (allowed && status) apply(next, included, status, changes.length, Math.ceil(after.length / pageSize));
+          if (allowed && status)
+            apply({ next, included, status, count: changes.size, pages: Math.ceil(after.length / pageSize) });
         }}
       >
         {m.editor_apply()}
-        {status && ` · ${copy[status]} × ${changes.length}`}
+        {status && ` · ${copy[status]} × ${changes.size}`}
       </Button>
     </section>
   );
