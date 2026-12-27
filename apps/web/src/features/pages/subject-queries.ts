@@ -53,7 +53,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { assertSubjectPageReadActive } from './subject-page-read-lifetime';
 import { includeReleasedWorkCatalogue } from './subject-page-composition';
-import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
+import { enrichWorkCharacters } from './character-directory/read';
 import { subjectViewPaths, subjectUrlForView } from '../../subject/subject-href';
 import { subjectPageType } from './subject-page-summary';
 import { subjectTabs } from './views';
@@ -435,13 +435,12 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         authorization,
         signal,
       );
-      const page = await enrichVisualNovelCharacters(
+      const page = await enrichWorkCharacters(
         client,
         cataloguePage,
         data.locale,
         authorization,
         signal,
-        subjectRead(loaded.overview)?.subject.type,
         loaded.overview,
       );
       const overview =

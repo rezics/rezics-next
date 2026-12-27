@@ -40,6 +40,17 @@ export type ViewTab = { view: View; count?: Count };
 type Node = { type: string; props: Record<string, unknown> };
 type Read = { status: number; body: unknown };
 
+/** A work's own characters, distinct from the inverse roles on an actor or voice artist. */
+export function isWorkCharacterList(node: Node) {
+  return (
+    node.type === 'Appearances' && node.props.direction === 'forward' && node.props.property === 'schema:character'
+  );
+}
+
+export function isWorkCharacterPreview(node: Node) {
+  return isWorkCharacterList(node) && !node.props.paged;
+}
+
 /** One finite relation page already included in the ordinary composed read. */
 export type ProfileRelationPage = {
   property: string;
@@ -416,7 +427,7 @@ function previewCount(
  * The tabs a subject page offers in the documented order. Overview and Details are offered whenever a template
  * defines them. Reviews and Discussion require an open read, including when that read is empty. A list view is omitted
  * when every preview that feeds it was read and every item in those lists fits in the overview. Populated Credits
- * stay reachable for role grouping, ordering and inspection.
+ * and a work's Characters stay reachable for role grouping and inspection.
  */
 export function subjectTabs(page: {
   subject: string | null;
@@ -498,6 +509,7 @@ export function subjectTabs(page: {
     }
   >();
   const openReads = new Set<View>();
+  let hasWorkCharacters = false;
   for (const node of walk(document.content)) {
     // The rating headline can lead to Reviews but supplies no review rows.
     if (node.type === 'RatingSummary') continue;
@@ -506,6 +518,7 @@ export function subjectTabs(page: {
         ? 'works'
         : previewedView(node);
     if (!view || !defined.has(view)) continue;
+    if (!page.account && isWorkCharacterPreview(node)) hasWorkCharacters = true;
     const sum = sums.get(view) ?? {
       items: 0,
       lists: new Map<string | undefined, (Count | undefined)[]>(),
@@ -568,7 +581,8 @@ export function subjectTabs(page: {
       return [{ view, ...(count?.value ? { count } : {}) }];
     }
     if (!sum || (sum.items === 0 && !sum.more && !sum.unavailable)) return [];
-    if (view !== 'credits' && !readingOverview && !ALWAYS.has(view) && sum.fits) return [];
+    const directory = view === 'credits' || (view === 'characters' && hasWorkCharacters);
+    if (!directory && !readingOverview && !ALWAYS.has(view) && sum.fits) return [];
     const count = navigationCount(sum.lists.values());
     return [{ view, ...(count ? { count } : {}) }];
   });

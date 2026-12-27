@@ -754,6 +754,10 @@ export const LightingKitCredits: Story = {
 };
 
 export const ArtworkConsent: Story = { args: { artwork: 'blur' } };
+export const Characters: Story = {
+  name: 'Harbour Lights characters',
+  args: { view: 'characters' },
+};
 export const Credits: Story = {
   args: { view: 'credits' },
   async play({ canvasElement }) {
@@ -764,7 +768,7 @@ export const Credits: Story = {
       'href',
       expect.stringContaining(gameId(62)),
     );
-    const voice = canvas.getByRole('region', { name: 'Iona, the lighthouse keeper' });
+    const voice = canvas.getByRole('region', { name: gameSummary(gameId(50), getLocale()).label.value });
     await expect(within(voice).getByRole('link', { name: 'Sam Rivera' })).toBeVisible();
   },
 };

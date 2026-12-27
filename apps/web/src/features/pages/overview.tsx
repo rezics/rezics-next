@@ -51,6 +51,9 @@ import type { AccountProfile } from './account-profile-reading';
 import { CreditList } from './credit-directory';
 import { CoverCarousel } from '@rezics/ui/cover-carousel';
 import { CoverList, ItemCard } from './cover-list';
+import { CharacterPreviewRows } from './work-character-preview';
+import { characterProperty, characterTarget } from './character-directory/model';
+import { spoilerLevel as appearanceSpoilerLevel } from './character-directory/profile';
 import { creditAssertion, creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
 import { listView, profileWorkStream, readerViewLabel } from './views';
 import { subjectStreamHref } from './subject-streams';
@@ -132,6 +135,7 @@ export type OverviewValue = {
   reviewNode?: string | undefined;
   hasSynopsis?: boolean;
   reviewsHref?: string | undefined;
+  charactersHref?: string | undefined;
   contentLanguage?: string;
   /** The actual routed address, retained for Subject region returns. */
   currentHref?: string;
@@ -346,11 +350,16 @@ export function statementItems(
   value: OverviewValue,
 ): { items: Item[]; count: Count | undefined; more?: boolean } | undefined {
   if (section?.ok && section.read.kind === 'relations') {
+    const appearances = property === characterProperty;
+    if (appearances && section.read.property !== property) return;
     const rows = relationItemRows(section.body.relations, 'relations');
-    if (!rows) return;
+    if (!rows || (appearances && rows.length > section.read.limit)) return;
     const items = rows.slice(0, limit).flatMap((row): Item[] => {
       if (typeof row.target !== 'string' || !isRecord(row.statement) || !isRecord(row.summary)) return [];
+      if (appearances && !characterTarget(row)) return [];
       const statement = row.statement;
+      const level = (appearances ? appearanceSpoilerLevel : spoilerLevel)(statement as unknown as Stmt);
+      if (level > 2) return [];
       const evidenceProperty = typeof property === 'string' ? property : undefined;
       const evidenceSlot = selectedRelationEvidence(
         evidenceProperty,
@@ -381,7 +390,7 @@ export function statementItems(
           ...(originalCredit ? { credit: originalCredit } : {}),
           ...(evidenceSlot ? { evidenceSlot } : {}),
           qualified: qualifiedNotes(statement as unknown as Stmt, row.related, value.locale),
-          gated: spoilerLevel(statement as unknown as Stmt) > value.reader.spoilerLevel,
+          gated: level > value.reader.spoilerLevel,
         },
       ];
     });
@@ -477,8 +486,18 @@ function LinkSection(
   const { value, section } = state;
   const id = String(props.id);
   const definition = typeof props.property === 'string' ? value.relations[props.property] : undefined;
+  const workCharactersHref =
+    forward &&
+    view === 'characters' &&
+    props.property === characterProperty &&
+    !props.paged &&
+    !value.account &&
+    value.readingView === 'overview'
+      ? value.charactersHref
+      : undefined;
   // A routed reader destination has a familiar name; property labels still qualify its rows.
   title =
+    (workCharactersHref && title) ||
     (forward ? definition?.forwardReaderLabel : definition?.readerLabel) ||
     title ||
     fieldLabel({ text: (forward ? definition?.forwardLabel : definition?.label) || '' }, value.locale).text ||
@@ -513,7 +532,7 @@ function LinkSection(
         {props.paged === true && <StreamLink value={value} view={view} node={id} />}
       </>
     );
-  const limit = props.paged === true ? Number.POSITIVE_INFINITY : limitOf(props);
+  const limit = workCharactersHref ? Math.min(6, limitOf(props)) : limitOf(props);
   const found = forward ? statementItems(section, props.property, limit, value) : linkItems(section, limit, value);
   if (!found)
     return <Failed slot={slot} id={id} title={text.text || title} titleLang={text.lang} locale={value.locale} />;
@@ -668,7 +687,7 @@ function LinkSection(
       ? profileWorkStream(value.subjectType, section.read.property)
       : undefined;
   const destination = workStream ? 'works' : view;
-  const href = viewHref(value, destination, propertyView);
+  const href = workCharactersHref ?? viewHref(value, destination, propertyView);
   const currentCreditVisit = creditVisit(value, workStream ?? id, section, destination);
   const more = props.paged !== true && (listed.more ?? hasMore(listed.count, listed.items.length));
   const character =
@@ -677,12 +696,12 @@ function LinkSection(
       : null;
   return (
     <Preview
-      slot={slot}
+      slot={workCharactersHref ? 'work-character-preview' : slot}
       id={id}
       title={text.text || title}
       titleLang={text.text ? text.lang : undefined}
-      count={listed.count}
-      more={more}
+      count={workCharactersHref && listed.items.some((item) => item.gated) ? undefined : listed.count}
+      more={!!workCharactersHref || more}
       href={workStream && href ? subjectStreamHref(href, workStream) : href}
       locale={value.locale}
     >
@@ -706,6 +725,10 @@ function LinkSection(
           preview
           creditVisit={currentCreditVisit}
         />
+      ) : workCharactersHref ? (
+        <div className="@container">
+          <CharacterPreviewRows items={listed.items} value={value} />
+        </div>
       ) : (
         <CoverList
           items={character && more && href ? listed.items.slice(0, 6) : listed.items}

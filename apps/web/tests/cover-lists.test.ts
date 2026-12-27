@@ -77,7 +77,7 @@ const statement = (property: string, content: string, qualifiers: unknown[] = []
 });
 const spoiler = {
   property: { id: SPOILER_PROPERTY, data_type: 'quantity' },
-  value: { type: 'value', content: { amount: '2' } },
+  value: { type: 'value', content: { amount: '2', unit: '1' } },
 };
 const characters = [
   { target: characterId, label: 'The Fox' },
@@ -146,6 +146,7 @@ function subjectPage(): SubjectPageData {
     subject: subjectId,
     profile: 'sha256:0',
     template: { scope: 'base', key: 'schema:CreativeWork' },
+    views: ['overview', 'characters'],
     document: document as never,
     reads,
   };
@@ -167,11 +168,15 @@ function secondary(card: Element) {
   return card.querySelector('[data-slot="cover-card-secondary"]')?.textContent?.replace(/\s+/g, ' ').trim();
 }
 
-test('subject previews name each destination once, keep relation context and conceal spoilers', () => {
+test('subject previews keep the complete character directory reachable and conceal spoilers', () => {
+  const work = subjectPage();
   const page = renderedDocument(
     renderToString(
       createElement(SubjectPage, {
-        page: subjectPage(),
+        page: work,
+        tabs: subjectTabs(work),
+        tabLabels: { views: 'Subject views', names: { overview: 'Overview', characters: 'Characters' } },
+        base: `/en/subjects/${subjectId}/the-little-prince`,
         subjectLabel: 'The Little Prince',
         locale: 'en',
         messages,
@@ -180,7 +185,7 @@ test('subject previews name each destination once, keep relation context and con
       } as never),
     ),
   );
-  for (const slot of ['subject-list', 'relation-groups', 'appearances', 'credits']) {
+  for (const slot of ['subject-list', 'relation-groups', 'credits']) {
     const previews = page.querySelectorAll(`[data-slot="${slot}"] [data-slot="cover-preview"]`);
     expect(previews.length).toBeGreaterThan(0);
     for (const preview of previews) {
@@ -212,11 +217,13 @@ test('subject previews name each destination once, keep relation context and con
   expect(secondary(sequel)).toBe('Sequel · 2012');
   expect(sequel.querySelector('[data-slot="cover-card-secondary"] [aria-hidden=true]')?.textContent).toBe('·');
   expect(groups.textContent).toContain('Adaptations');
-  const cast = page.querySelector('[data-slot="appearances"]')!;
-  expect(title(cards(cast)[0]!).textContent).toBe('The Fox');
-  expect(cast.querySelector('[data-slot="spoiler-blur-content"][inert][aria-hidden="true"]')?.textContent).toContain(
-    'The Snake',
+  const cast = page.querySelector('[data-slot="work-character-preview"]')!;
+  expect(cast.querySelector('h2 a')?.getAttribute('href')).toBe(
+    `/en/subjects/${subjectId}/the-little-prince/characters`,
   );
+  expect(cast.querySelector(`li a[href*="${characterId}"]`)?.textContent).toBe('The Fox');
+  expect(cast.querySelector('[data-slot="cover"]')).toBeNull();
+  expect(cast.textContent).not.toContain('The Snake');
   expect(cast.querySelector(`a[href*="${hiddenId}"]`)).toBeNull();
   expect(cast.querySelector('button[aria-expanded=false]')?.getAttribute('aria-label')).toBe(messages.spoilerShow);
 });

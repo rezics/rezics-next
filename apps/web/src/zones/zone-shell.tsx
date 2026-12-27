@@ -1148,7 +1148,7 @@ function ZoneSubjectPage({
             <SubjectViewPage
               page={zonePage}
               detailNavigation={
-                view === 'details'
+                view === 'details' || view === 'characters'
                   ? { base, locale, tabs, labels: tabLabels, zoneListReturn: listReturn?.href }
                   : undefined
               }

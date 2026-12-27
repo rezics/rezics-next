@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { releaseDigest } from '@rezics/definitions';
+import { ageInYears, appearanceRoles, characterProfiles, term } from './character-profiles';
 import synopsis from './anime-synopsis.json';
 import variants from './anime-synopsis-choices.json';
 import filmSynopsis from './anime-film-synopsis.json';
@@ -16,7 +17,8 @@ export const animeVoice = { id: animeId(14), label: 'Hana Mori' };
 export const animeCoDirector = { id: animeId(15), label: 'Yui Kagawa' };
 const dubbedVoice = { id: animeId(16), label: 'Mara Hart' };
 const actor = { id: animeId(17), label: 'Kota Fujii' };
-const driver = { id: animeId(18), label: 'The night bus driver' };
+export const driver = { id: animeId(18), label: 'The night bus driver' };
+const teacher = { id: animeId(19), label: 'The retired music teacher' };
 export const animeCharacter = { id: animeId(20), label: 'Nagi' };
 export const animeFriend = { id: animeId(21), label: 'Toma' };
 export const animeSpecial = { id: animeId(30), label: 'A Letter to the Morning Star' };
@@ -86,14 +88,22 @@ const productionCredits = () => [
     snak('schema:inLanguage', 'ja'),
   ]),
 ];
+const roles = appearanceRoles.map((labels, n) => ({
+  ...subject(animeId(26 + n), 'skos:Concept', labels[0]),
+  labels: term(labels),
+}));
+const appearance = (id: string, role: number, qualifiers: Snak[] = []) =>
+  animeStatement('schema:character', id, [snak('wdt:P3831', roles[role]!.id), ...qualifiers]);
 const appearances = () => [
-  animeStatement('schema:character', animeCharacter.id),
-  animeStatement('schema:character', animeFriend.id, [spoiler(1)]),
+  appearance(animeCharacter.id, 0, [snak('wdt:P3629', ageInYears(24))]),
+  appearance(animeFriend.id, 1, [spoiler(1)]),
 ];
 const series = subject(anime.id, 'schema:TVSeries', anime.label, [
   ...productionCredits(),
   animeStatement('schema:director', animeCoDirector.id, position('2')),
   ...appearances(),
+  appearance(driver.id, 2, [snak('wdt:P518', animeId(205))]),
+  appearance(teacher.id, 2, [snak('wdt:P518', animeId(206))]),
   animeStatement('schema:datePublished', date('2023-00-00', 9)),
   animeStatement('schema:startDate', date('2023-04-00', 10)),
   animeStatement('schema:endDate', date('2025-09-27')),
@@ -274,8 +284,8 @@ const special = subject(animeSpecial.id, 'schema:Movie', animeSpecial.label, [
   ...filmPeople.map(({ person, role }, index) =>
     animeStatement('wdt:P725', person.id, [...position(String(index + 3)), snak('wdt:P453', role.id)]),
   ),
-  animeStatement('schema:character', driver.id),
-  animeStatement('schema:character', animeCharacter.id),
+  appearance(driver.id, 0),
+  appearance(animeCharacter.id, 1, [snak('wdt:P3629', ageInYears(25))]),
   ...filmStills.map(({ id, title }, index) =>
     animeStatement('rezics:galleryImage', id, [
       ...position(String(index + 1)),
@@ -309,20 +319,126 @@ const people = [
   subject(actor.id, 'schema:Person', actor.label),
   subject(animeStudio.id, 'schema:Organization', animeStudio.label),
 ];
-const characters = [
-  subject(animeCharacter.id, 'wd:Q95074', animeCharacter.label),
-  subject(animeFriend.id, 'wd:Q95074', animeFriend.label),
-  subject(driver.id, 'wd:Q95074', driver.label),
-];
-characters[0]!.descriptions = {
-  en: 'An apprentice observer who knows every path up the hill and is learning to ask for help.',
-};
-characters[1]!.descriptions = { en: 'A letter carrier who takes the long way home.' };
+const characters = [animeCharacter, animeFriend, driver, teacher].map(({ id, label }) =>
+  subject(id, 'wd:Q95074', label),
+);
+export const animeProfiles = characterProfiles(
+  animeId,
+  (n, label) => subject(animeId(n), 'skos:Concept', label),
+  animeStatement,
+  spoiler,
+  [
+    {
+      subject: characters[0]!,
+      portrait: 80,
+      name: ['Nagi', '凪', '凪', '星野凪'],
+      alias: ['Nagi Hoshino', '星野凪', '星野凪', 'ほしの なぎ'],
+      summary: [
+        'Apprentice observer at the hilltop observatory',
+        '山顶天文台的见习观测员',
+        '山頂天文台的見習觀測員',
+        '丘の上の天文台で働く見習い観測員',
+      ],
+      birthday: '--08-12',
+      height: 164,
+      gender: ['Woman', '女性', '女性', '女性'],
+      bloodType: 'A',
+      traits: [
+        ['Short dark hair', '深色短发', '深色短髮', '黒いショートヘア'],
+        ['Amber eyes', '琥珀色眼睛', '琥珀色眼睛', '琥珀色の瞳'],
+        ['Star hairpin', '星形发夹', '星形髮夾', '星の髪留め'],
+        ['Windbreaker', '防风外套', '防風外套', 'ウィンドブレーカー'],
+        ['Meticulous', '一丝不苟', '一絲不苟', '几帳面'],
+        ['Stargazing', '观星', '觀星', '天体観測'],
+      ],
+      spoilerTrait: ['Keeper of the last key', '最后一把钥匙的保管人', '最後一把鑰匙的保管人', '最後の鍵の持ち主'],
+      biography: [
+        'On her first shift, Nagi finds a brass key under a broken telescope. She hangs it by the dome door and starts a log of everything visitors leave behind. On cloudy nights she takes them outside to hunt for constellations in the windows of the city below.',
+        '第一次值夜班时，凪在一架坏掉的望远镜下捡到了一把黄铜钥匙。她把钥匙挂在穹顶门边，从那天起开始记录访客遗落的物件。遇上阴天，她就带大家去露台，在山下亮着灯的窗口之间寻找星座。',
+        '第一次值夜班時，凪在一架壞掉的望遠鏡下撿到了一把黃銅鑰匙。她把鑰匙掛在穹頂門邊，從那天起開始記錄訪客遺落的物件。遇上陰天，她就帶大家去露臺，在山下亮著燈的窗口之間尋找星座。',
+        '初めての夜勤で、凪は壊れた望遠鏡の下に真鍮の鍵を見つける。鍵をドームの扉の脇に掛けたその日から、来館者の忘れ物を帳面につけ始めた。曇りの夜はみんなをテラスに誘い、麓の町の窓明かりをつないで星座を探す。',
+      ],
+    },
+    {
+      subject: characters[1]!,
+      portrait: 81,
+      name: ['Toma', '冬马', '冬馬', '冬馬'],
+      summary: [
+        'A letter carrier who takes the long way home',
+        '总爱绕远路回家的邮递员',
+        '總愛繞遠路回家的郵差',
+        'いつも遠回りして帰る郵便配達員',
+      ],
+      birthday: '--03-03',
+      height: 178,
+      gender: ['Man', '男性', '男性', '男性'],
+      traits: [
+        ['Chestnut hair', '栗色头发', '栗色頭髮', '栗色の髪'],
+        ['Mailbag', '邮差包', '郵差包', '郵便かばん'],
+        ['Easygoing', '随和', '隨和', 'おおらか'],
+      ],
+      biography: [
+        'Toma delivers letters along the coast. He still calls the streets by their old names and can find a house from a sketch of its gate. The last stop on his route is the observatory.',
+        '冬马负责沿海一带的投递。他习惯用旧街名，凭一幅门口的速写就能认出收信人的家。天文台是他每天的最后一站。',
+        '冬馬負責沿海一帶的投遞。他習慣用舊街名，憑一幅門口的速寫就能認出收信人的家。天文臺是他每天的最後一站。',
+        '海沿いの町で郵便を配る冬馬は、今でも通りを昔の名前で呼ぶ。玄関のスケッチが一枚あれば届け先がわかる。毎日、最後に立ち寄るのは天文台だ。',
+      ],
+    },
+    {
+      subject: characters[2]!,
+      portrait: 82,
+      name: [driver.label, '夜班公交司机', '夜班公車司機', '夜行バスの運転手'],
+      summary: [
+        'Driver on the last coastal service',
+        '海岸线末班车司机',
+        '海岸線末班車司機',
+        '海沿いを走る最終バスの運転手',
+      ],
+      alias: ['The night owl', '夜猫子', '夜貓子', '夜ふかしさん'],
+      traits: [
+        ['Peaked cap', '大檐帽', '大簷帽', '制帽'],
+        ['Night shift', '夜班', '夜班', '夜勤'],
+        ['Observant', '善于观察', '善於觀察', '観察力が鋭い'],
+      ],
+      biography: [
+        'The driver knows which passengers will board at each stop. After the last run, a slow walk down the aisle turns up all sorts of lost things, from a music score to a letter without a stamp.',
+        '每一站会有哪些乘客上车，司机都记得。收车后，他总会沿着走道慢慢检查一遍，捡到过乐谱，也捡到过一封没有邮票的信。',
+        '每一站會有哪些乘客上車，司機都記得。收車後，他總會沿著走道慢慢檢查一遍，撿到過樂譜，也撿到過一封沒有郵票的信。',
+        'どの停留所から誰が乗ってくるか、運転手は覚えている。終点に着くと、車内をゆっくり歩いて忘れ物を確かめる。楽譜や切手のない手紙を拾ったこともある。',
+      ],
+    },
+    {
+      subject: characters[3]!,
+      portrait: 83,
+      name: [teacher.label, '退休音乐老师', '退休音樂老師', '元音楽教師'],
+      summary: [
+        'Pianist and former schoolteacher',
+        '从学校退休的钢琴家',
+        '從學校退休的鋼琴家',
+        '教職を退いたピアニスト',
+      ],
+      traits: [
+        ['Silver hair', '银发', '銀髮', '銀髪'],
+        ['Round glasses', '圆框眼镜', '圓框眼鏡', '丸眼鏡'],
+        ['Piano', '钢琴', '鋼琴', 'ピアノ'],
+      ],
+      biography: [
+        'She brings a tuning fork to the observatory and asks the visitors to listen to the dome as it turns.',
+        '她带着一把音叉来到天文台，请访客仔细听穹顶转动时发出的声音。',
+        '她帶著一把音叉來到天文臺，請訪客仔細聽穹頂轉動時發出的聲音。',
+        '音叉を手に天文台を訪れ、回転するドームの音にそっと耳を澄ませるよう、みんなに呼びかける。',
+      ],
+    },
+  ],
+);
 const concepts = [
   subject(animeId(22), 'skos:Concept', 'Coming of age'),
   subject(animeId(23), 'skos:Concept', 'Astronomy'),
   subject(animeId(24), 'skos:Concept', 'Animated feature'),
-  subject(animeId(25), 'skos:Concept', 'Live-action prologue'),
+  {
+    ...subject(animeId(25), 'skos:Concept', 'Live-action prologue'),
+    labels: term(['Live-action prologue', '真人序幕', '真人序幕', '実写プロローグ']),
+  },
 ];
 export const animeSubjects = [
   ...filmClips.map(({ id, title, href }) =>
@@ -335,6 +451,8 @@ export const animeSubjects = [
   ...people,
   ...filmPeople.flatMap(({ person, role }) => [person, role]),
   ...characters,
+  ...roles,
+  ...animeProfiles.concepts,
   ...concepts,
 ];
 for (const item of animeSubjects)
@@ -355,12 +473,15 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
   const isEpisode = item.type === 'schema:Episode';
   const media = animeId(id === animeSpecial.id ? 73 : isEpisode ? 74 : seasonIndex >= 0 ? 71 + seasonIndex : 70);
   const sparse = id === animeSeasons[2]!.id;
+  const descriptionLanguage = item.descriptions[locale] ? locale : 'en';
+  const description = item.type === 'wd:Q95074' && item.descriptions[descriptionLanguage];
   return {
     id,
     type: item.type,
     types: [item.type, ...type.bases],
     creativeWork,
     label: { value: item.labels[language]!, language },
+    ...(description && { description: { value: description, language: descriptionLanguage } }),
     cover:
       creativeWork && !sparse
         ? {
@@ -383,7 +504,7 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
               },
             },
           }
-        : null,
+        : (animeProfiles.portraits.get(id) ?? null),
   };
 }
 export function animeRelated(statements: readonly Statement[], locale: string): SubjectRead['related'] {
@@ -436,6 +557,9 @@ export function animeSubjectRead(id: string, locale = 'en', context = animeGloba
       ...animeSynopsisChoices.map(({ statement }) => statement),
     ];
   const related = animeRelated(Object.values(statements).flat(), locale);
+  if (item.type === 'wd:Q95074')
+    for (const property of Object.keys(statements))
+      related[property] = { labels: animeRelease.properties[property]!.labels };
   return { subject: { ...item, context, statements }, summary: animeSummary(id, locale), related, account: null };
 }
 export function animeSynopsisDocument(id = anime.id): AnimeDocument {
@@ -458,6 +582,8 @@ export function animeSynopsisDocument(id = anime.id): AnimeDocument {
 }
 export function animePageSubjectRead(id: string, locale: string, context: string, withSynopses = false) {
   const read = animeSubjectRead(id, locale, context, withSynopses);
+  const biography = animeProfiles.bySubject.get(id);
+  if (biography) return { ...read, documents: biography };
   if (id !== anime.id && id !== animeSpecial.id) return read;
   const document = animeSynopsisDocument(id);
   const documents: Record<string, AnimeDocument> = { [document.candidateId]: document };

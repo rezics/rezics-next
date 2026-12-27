@@ -43,6 +43,10 @@ export function subjectStreamHref(href: string, node: string): string {
   return `${url.pathname}${url.search}#${node}`;
 }
 
+export function creditStreamHref(base: string, property: string) {
+  return subjectStreamHref(base, `credit-${property.replace(':', '-')}`);
+}
+
 /** A URL-backed role directory works with keyboard navigation and without JavaScript. */
 type SubjectStreamDirectoryProps = {
   streams: SubjectStreams | undefined;
