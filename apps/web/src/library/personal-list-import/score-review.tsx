@@ -43,6 +43,7 @@ function sourceText(row: VndbRow): string {
 }
 
 function noticeText(notice: VndbScoreNotice): string {
+  if (notice.reason === 'native-score-basis-changed') return m.library_vndb_score_review_notice_basis();
   if (notice.reason === 'native-current-vote-changed') return m.library_vndb_score_review_notice_changed();
   if (notice.reason === 'native-current-vote-unavailable') return m.library_vndb_score_review_notice_vote();
   return m.library_vndb_score_review_notice_question();

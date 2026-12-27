@@ -483,6 +483,60 @@ test('bfcache refresh is reader-local and two mounted readers cannot consume one
   }
 });
 
+test('My ratings retries the failed sign-in check before it can retry a page without a prepared reader', async () => {
+  reads.length = 0;
+  readWaiters.length = 0;
+  const view = await mounted('/library/ratings?cursor=page%2Btwo%2F%3D');
+  let checks = 0;
+  const stop = view.client.getQueryCache().subscribe((event) => {
+    if (
+      event.type === 'updated' &&
+      event.action.type === 'fetch' &&
+      event.query.queryKey[0] === sessionQuery.queryKey[0]
+    )
+      checks++;
+  });
+  try {
+    await view.perform(() => {
+      view.client.setQueryData(sessionQuery.queryKey, { state: 'unavailable', subject: null, csrfToken: null });
+    });
+    expect(view.host.textContent).toContain(m.session_check_unavailable());
+    expect(view.host.textContent).not.toContain('Kokoro');
+    await view.click(bodyButton(view, m.subject_view_retry()));
+    await view.perform(async () => {
+      await view.client
+        .getQueryCache()
+        .find({ queryKey: sessionQuery.queryKey, exact: true })
+        ?.promise?.catch(() => {});
+    });
+    expect(checks).toBe(1);
+    expect(reads).toHaveLength(0);
+
+    await view.expose(account, 'restored');
+    const first = await waitForRead(0);
+    first.resolve({
+      state: 'unavailable',
+      subject: null,
+      page: null,
+      source: null,
+      cursor: first.cursor,
+      locale: getLocale(),
+    });
+    await act(async () => first.promise);
+    expect(await waitForText(view.host, m.library_my_ratings_unavailable())).toBe(true);
+    await view.click(bodyButton(view, m.library_my_ratings_retry_page()));
+    const retry = await waitForRead(1);
+    expect(reads.map((read) => read.cursor)).toEqual(['page+two/=', 'page+two/=']);
+    expect(checks).toBe(1);
+    ready(retry);
+    await act(async () => retry.promise);
+    expect(await waitForText(view.host, 'Kokoro')).toBe(true);
+  } finally {
+    stop();
+    await view.close();
+  }
+});
+
 test('real route pagination retries the exact cursor, preserves sparse and terminal pages, and truncates a branch', async () => {
   reads.length = 0;
   readWaiters.length = 0;

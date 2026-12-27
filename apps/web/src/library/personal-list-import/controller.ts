@@ -112,18 +112,32 @@ function rowEffects(row: VndbRow): VndbEffect[] {
   return effects;
 }
 
-function scoreReviewMatchesPreview(row: VndbRow): boolean {
-  const decision = scoreDecision(row);
+type VoteObservation = VndbRow['nativeScore']['currentVote'];
+
+// Stored decisions and live previews need not serialize object keys in the same order.
+function sameVote(left: VoteObservation, right: VoteObservation): boolean {
+  if (left.state === 'set' && right.state === 'set')
+    return left.units === right.units && left.revision === right.revision && left.at === right.at;
+  if (left.state === 'cleared' && right.state === 'cleared')
+    return left.revision === right.revision && left.at === right.at;
+  return left.state === 'absent' && right.state === 'absent';
+}
+
+function scoreReviewMismatch(row: VndbRow, decision: VndbScoreDecision) {
   const question = row.nativeScore.question;
-  if (!decision || decision.status !== 'reviewed' || !question || !row.target) return false;
-  return (
-    decision.targetId === row.target.targetId &&
-    decision.question.id === question.id &&
-    decision.question.revision === question.revision &&
-    decision.question.meaning === question.meaning &&
-    JSON.stringify(decision.question.scale) === JSON.stringify(question.scale) &&
-    JSON.stringify(decision.currentVote) === JSON.stringify(row.nativeScore.currentVote)
-  );
+  if (
+    !question ||
+    decision.targetId !== row.target?.targetId ||
+    decision.question.id !== question.id ||
+    decision.question.revision !== question.revision ||
+    decision.question.meaning !== question.meaning ||
+    decision.question.grain !== question.grain ||
+    decision.question.scale.min !== question.scale.min ||
+    decision.question.scale.max !== question.scale.max ||
+    decision.question.scale.step !== question.scale.step
+  )
+    return 'native-score-basis-changed';
+  return sameVote(decision.currentVote, row.nativeScore.currentVote) ? null : 'native-current-vote-changed';
 }
 
 function scoreDecision(row: VndbRow): VndbScoreDecision | null {
@@ -508,13 +522,14 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         row = { ...row, decision: null };
       }
       const decision = scoreDecision(row);
+      const mismatch = decision?.status === 'reviewed' && scoreReviewMismatch(row, decision);
       if (decision?.status === 'reviewed' && decision.reviewId === withdrawnScores.get(row.ordinal)) {
         row = { ...row, scoreDecision: null };
-      } else if (decision?.status === 'reviewed' && !scoreReviewMatchesPreview(row)) {
+      } else if (decision && mismatch) {
         withdrawnScores.set(row.ordinal, decision.reviewId);
         scoreNotices.set(row.ordinal, {
           ordinal: row.ordinal,
-          reason: 'native-current-vote-changed',
+          reason: mismatch,
           reviewId: decision.reviewId,
           targetId: decision.targetId,
         });
@@ -692,7 +707,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         // A refreshed vote basis can differ from the preview the reader approved.
         // Require another explicit review before this new basis can be selected.
         const prior = row.nativeScore.currentVote;
-        if (JSON.stringify(prior) !== JSON.stringify(response.value.currentVote)) {
+        if (!sameVote(prior, response.value.currentVote)) {
           withdrawnScores.set(row.ordinal, response.value.reviewId);
           scoreNotices.set(row.ordinal, {
             ordinal: row.ordinal,

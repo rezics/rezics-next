@@ -1,5 +1,6 @@
 import { AuthIdentifier } from './auth-identifier';
 import { AccountIdentifier } from './private-account';
+import { AdminActivityList } from './platform-admin-activity';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowLeft, Fingerprint, History, Search, ShieldCheck } from 'lucide-react';
@@ -556,41 +557,14 @@ function AdminWorkspace({ session, leave }: { session: Session; leave: (reason: 
           </AuthActions>
           {pending && <p role="status">{m.auth_inventory_loading()}</p>}
           {!activity.items.length && <p role="status">{m.auth_admin_empty()}</p>}
-          <ol className="platform-admin-rows text-sm">
-            {activity.items.map((item, index) => (
-              <li key={index}>
-                <time dateTime={item.at} className="text-muted-foreground">
-                  {new Date(item.at).toLocaleString(locale)}
-                </time>
-                <p className="font-medium">
-                  <bdi>
-                    {item.action} · {item.result}
-                  </bdi>
-                </p>
-                <div dir="ltr" className="flex min-w-0 flex-wrap items-center gap-2">
-                  {[item.actorId, item.targetId].map((value, index) => (
-                    <span key={index}>
-                      {index === 1 && '→ '}
-                      {account?.accountId === value && account.handle ? (
-                        <bdi>@{account.handle}</bdi>
-                      ) : (
-                        <AccountIdentifier
-                          accountId={value}
-                          peers={activity.items.flatMap((row) => [row.actorId, row.targetId])}
-                        />
-                      )}
-                    </span>
-                  ))}
-                </div>
-                {item.permissions.length > 0 && (
-                  <code dir="ltr">
-                    {item.permissions.join(', ')}
-                    {item.omitted > 0 && ` +${item.omitted}`}
-                  </code>
-                )}
-              </li>
-            ))}
-          </ol>
+          <AdminActivityList
+            key={activity.next}
+            items={activity.items}
+            viewerId={viewerId}
+            account={account}
+            productNames={productNames}
+            locale={locale}
+          />
           {activity.items.length > 4 && (
             <AuthActions>
               <Button variant="outline" disabled={pending} onClick={back}>

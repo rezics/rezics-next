@@ -102,7 +102,8 @@ function archive() {
     const id = storyId(300 + index);
     const createdAt = at(index + 1);
     const replies = index === 22 ? 3 : index % 3 === 0 ? 0 : 1;
-    const lastActivityAt = index === 22 ? at(0) : replies ? at(index) : null;
+    // The public opening is also a contribution, even when no one has replied.
+    const lastActivityAt = index === 22 ? at(0) : replies ? at(index) : createdAt;
     const conversationActivity =
       index % 5 === 2 && index !== 22
         ? { state: 'withheld' as const }
@@ -625,6 +626,9 @@ export const ArchiveReturn: Story = {
     const earlier = await destination(page, rows[20]!);
     await waitFor(() => expect(earlier).toHaveFocus());
     const activity = page.getByRole('button', { name: m.rwcreatorreply_activity() });
+    await expect(activity).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText(m.rwcreatorreply_activity_help())).toBeVisible();
+    await expect(activity).toHaveAccessibleDescription(m.rwcreatorreply_activity_help());
     await userEvent.click(activity);
     const target = rows.at(-1)!;
     const opening = await destination(page, target);
