@@ -25,7 +25,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { discussionWindowHref } from '../../../threads/publication-discussions';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { threadLocation } from '../../../threads/thread-href';
-import { PageStory, type PageStoryContext } from '../../page';
+import { PageStory, pageReady, type PageStoryContext } from '../../page';
 import { setStoryRequestContext } from '../../../../.storybook/react-start';
 import { sessionQuery } from '../../../session/query';
 
@@ -339,10 +339,15 @@ export const FindAnswerInReplies: Story = {
   name: 'Find a phrase from an answer after opening posts have no matches',
   args: { path: '/discussions?sort=hot&questionStatus=answered&questionsOnly=yes' },
   render: (args) => <PageStory {...args} path={answerDestination() ?? args.path} previewNewTabs={answerTab} />,
-  play: async ({ canvasElement }) => {
+  play: async (story) => {
     if (answerDestination()) return;
-    const canvas = within(canvasElement);
-    const opening = await canvas.findByRole('searchbox', { name: m.board_discussion_search_label() });
+    await pageReady(story);
+    const canvas = within(story.canvasElement);
+    const opening = await waitFor(() => {
+      const field = canvas.getByRole('searchbox', { name: m.board_discussion_search_label() });
+      expect(field.closest('header')).toBeTruthy();
+      return field;
+    });
     await userEvent.type(opening, replyPhrase + '{Enter}');
     await canvas.findByText(m.board_discussion_search_open_empty());
     await userEvent.click(await canvas.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
