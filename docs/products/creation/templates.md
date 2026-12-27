@@ -18,7 +18,12 @@ on your account.
    its title and address to readers of the Post. Insert the copy, edit it and publish
    the [Post](../community/posts.md) separately.
 
-If the template changes later, your completed Post stays as you wrote it.
+If a version becomes unavailable while you write, choose **Check the latest version**. Review
+the questions and open that version with your earlier answers for reference. Copy only what
+still fits. Check the source link again. The earlier answers disappear when you insert the
+copy or discard your work.
+
+Later changes to the template leave your completed Post as you wrote it.
 
 ## Share a starting point
 
