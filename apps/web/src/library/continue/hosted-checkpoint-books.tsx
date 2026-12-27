@@ -606,3 +606,5 @@ export function HostedCheckpointBooksView({
     </section>
   );
 }
+
+export { SavedChapterEnding } from './hosted-checkpoint-ending';

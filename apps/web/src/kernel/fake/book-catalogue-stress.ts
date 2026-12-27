@@ -216,7 +216,29 @@ const catalogueBySubject = new Map(catalogues.filter((book) => book.threadId).ma
 const originalBySubject = new Map(catalogues.filter((book) => !book.threadId).map((book) => [book.subject, book]));
 const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
 
+export type SerialVisit = 'appended' | 'waiting' | 'withdrawn' | 'interrupted';
+const serialSubject = catalogueStressVolumeSubject(novelCatalogueStress, 1).id;
+const serialBook = catalogueBySubject.get(serialSubject)!;
+const previousSerial = {
+  ...serialBook,
+  revision: {
+    ...serialBook.revision,
+    revisionId: catalogueStressId(980001),
+    sourceRevisionId: catalogueStressId(980002),
+  },
+};
+const extendedSerial = { ...serialBook };
+let serialVisit: { mode: SerialVisit } | undefined;
+export function prepareSerialChapters(mode: SerialVisit) {
+  const visit = { mode };
+  serialVisit = visit;
+  return () => {
+    if (serialVisit === visit) serialVisit = undefined;
+  };
+}
+
 function storyCatalogue(subject: string) {
+  if (serialVisit && subject === serialSubject) return serialVisit.mode === 'waiting' ? previousSerial : extendedSerial;
   const original = readingEditions?.originals ? originalBySubject.get(subject) : undefined;
   return original ?? catalogueBySubject.get(subject);
 }
@@ -233,7 +255,8 @@ export function prepareNumberedChapters() {
 
 /** The reader and Library fixtures disclose the same placement in the same publication. */
 export async function savedStoryChapter(subject: string, occurrenceId: string | number, request: Request) {
-  const catalogue = storyCatalogue(subject);
+  const catalogue =
+    serialVisit && subject === serialSubject && occurrenceId === 4 ? previousSerial : storyCatalogue(subject);
   if (!catalogue) return;
   const placements = cataloguePlacements(catalogue);
   const placement =
@@ -267,7 +290,14 @@ function placementsFor(catalogue: Catalogue) {
         title: series.kind === 'tide' ? seriesVolumes[volume - 1]!.labels.en! : catalogueStressVolume(volume),
       });
 
-    const sections = series.kind === 'novel' ? [24, series.chaptersPerVolume - 24] : [series.chaptersPerVolume];
+    const sections =
+      catalogue === previousSerial
+        ? [4]
+        : catalogue === extendedSerial
+          ? [5]
+          : series.kind === 'novel'
+            ? [24, series.chaptersPerVolume - 24]
+            : [series.chaptersPerVolume];
     let first = (volume - 1) * series.chaptersPerVolume + 1;
     for (const [partIndex, length] of sections.entries()) {
       const partId = series.kind === 'novel' ? placementId(50 + volume * 2 + partIndex) : null;
@@ -497,7 +527,18 @@ const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) =>
 };
 
 const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request }) => {
-  const catalogue = catalogueById.get(match?.[1] ?? '');
+  let catalogue = catalogueById.get(match?.[1] ?? '');
+  if (serialVisit && catalogue === serialBook) {
+    const release = new URL(request.url).searchParams.get('revisionId');
+    if (serialVisit.mode === 'interrupted' && !release && match?.[4] === 'metadata') {
+      serialVisit.mode = 'appended';
+      return { status: 503, code: 'unavailable' };
+    }
+    catalogue =
+      release === previousSerial.revision.revisionId || serialVisit.mode === 'waiting'
+        ? previousSerial
+        : extendedSerial;
+  }
   if (
     !catalogue ||
     ('chapters' in catalogue.series && (!readingEditions || storyCatalogue(catalogue.subject) !== catalogue))
@@ -576,6 +617,13 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   if (operation === 'navigation') {
     const index = placement.kind === 'chapter' ? placed.chapters.indexOf(placement) : -1;
     const adjacent = placed.chapters[index + (query.get('direction') === 'previous' ? -1 : 1)];
+    if (catalogue === extendedSerial && serialVisit?.mode === 'withdrawn' && adjacent?.chapter === 5)
+      return {
+        status: 200,
+        ...identity,
+        items: [{ kind: 'chapter', availability: 'unavailable', occurrenceId: adjacent.id }],
+        nextCursor: null,
+      };
     return {
       status: 200,
       ...identity,

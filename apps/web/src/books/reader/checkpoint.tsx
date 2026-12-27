@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
@@ -34,6 +35,10 @@ import {
 } from './checkpoint-intent';
 import type { BookPage } from './source';
 import { matchesResolvedCheckpoint, type CheckpointPosition, type ReaderPassagePosition } from './checkpoint-position';
+
+const SavedChapterEnding = lazy(async () => ({
+  default: (await import('../../library/continue/hosted-checkpoint-books')).SavedChapterEnding,
+}));
 
 const nativeTransport: CheckpointTransport = {
   read: (request) => readNativeHostedCheckpoint(request),
@@ -76,6 +81,7 @@ function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page
   );
 }
 export type HostedBookCheckpointProps = {
+  ending?: HTMLElement | null;
   subjectId: string;
   viewer: string;
   page: BookPage;
@@ -94,6 +100,7 @@ export type HostedBookCheckpointProps = {
 
 /** A private checkpoint belongs to one admitted reading, never to a replacement visit. */
 export function HostedBookCheckpoint({
+  ending,
   subjectId,
   viewer,
   page,
@@ -592,49 +599,83 @@ export function HostedBookCheckpoint({
     ) : null;
 
   const replacement = reading.replacement?.command;
+  // Share the live observation with the chapter ending. Never start a second checkpoint owner.
+  const updates =
+    ending &&
+    page.kind === 'chapter' &&
+    page.next.state === 'end' &&
+    value &&
+    !comparison &&
+    !needsRecovery &&
+    !owner.intent &&
+    !replacement
+      ? createPortal(
+          sameChapter && value.state === 'saved' ? (
+            <Suspense fallback={null}>
+              <SavedChapterEnding
+                key={value.revision}
+                subjectId={subjectId}
+                viewer={viewer}
+                locale={locale}
+                language={page.address.selection.bodyLanguage}
+                revision={value.revision}
+                isCurrent={owner.current}
+                refresh={reload}
+                navigate={navigate}
+              />
+            </Suspense>
+          ) : !blocked ? (
+            <p className="text-sm text-muted-foreground">{m.library_serial_save({}, options)}</p>
+          ) : null,
+          ending,
+        )
+      : null;
   return (
-    <HostedBookCheckpointControls
-      key={controlVisit.key}
-      {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
-        ? {
-            replacement: {
-              next: describe(
-                page.title,
-                replacement.address,
-                replacement.address.bodyLanguage,
-                reading.replacement?.nextExcerpt,
-              ).details,
-              chapterOnly: !replacement.address.documentPosition,
-              resolve: (accept: boolean) => {
-                if (!owner.current()) return;
-                setReading((previous) => (previous === reading ? { ...previous, replacement: null } : previous));
-                if (accept) start(replacement, { kind: 'save', title: page.title });
+    <>
+      {updates}
+      <HostedBookCheckpointControls
+        key={controlVisit.key}
+        {...(replacement && value?.state === 'saved' && page.kind === 'chapter' && !comparison && !blocked
+          ? {
+              replacement: {
+                next: describe(
+                  page.title,
+                  replacement.address,
+                  replacement.address.bodyLanguage,
+                  reading.replacement?.nextExcerpt,
+                ).details,
+                chapterOnly: !replacement.address.documentPosition,
+                resolve: (accept: boolean) => {
+                  if (!owner.current()) return;
+                  setReading((previous) => (previous === reading ? { ...previous, replacement: null } : previous));
+                  if (accept) start(replacement, { kind: 'save', title: page.title });
+                },
               },
-            },
-          }
-        : {})}
-      controlsRef={controls}
-      locale={locale}
-      chapter={page.kind === 'chapter'}
-      message={message}
-      passageSaved={outcome?.state === 'saved' && command?.kind === 'save' && !!command.address.documentPosition}
-      saved={value?.state === 'saved'}
-      withheld={withheldResume !== null}
-      resume={resume}
-      navigate={navigate}
-      publicContentsHref={withheldResume?.publicContentsHref}
-      busy={busy}
-      waiting={waiting}
-      blocked={blocked}
-      isCurrent={current}
-      originalAction={originalAction}
-      observed={observed}
-      positionReview={positionReview}
-      {...(value && page.kind === 'chapter' && !comparison ? { save } : {})}
-      {...(value?.state === 'saved' && !comparison ? { clear } : {})}
-      {...(replay ? { replay } : {})}
-      {...(retry ? { retry } : {})}
-      {...(recoverCurrent ? { recoverCurrent } : {})}
-    />
+            }
+          : {})}
+        controlsRef={controls}
+        locale={locale}
+        chapter={page.kind === 'chapter'}
+        message={message}
+        passageSaved={outcome?.state === 'saved' && command?.kind === 'save' && !!command.address.documentPosition}
+        saved={value?.state === 'saved'}
+        withheld={withheldResume !== null}
+        resume={resume}
+        navigate={navigate}
+        publicContentsHref={withheldResume?.publicContentsHref}
+        busy={busy}
+        waiting={waiting}
+        blocked={blocked}
+        isCurrent={current}
+        originalAction={originalAction}
+        observed={observed}
+        positionReview={positionReview}
+        {...(value && page.kind === 'chapter' && !comparison ? { save } : {})}
+        {...(value?.state === 'saved' && !comparison ? { clear } : {})}
+        {...(replay ? { replay } : {})}
+        {...(retry ? { retry } : {})}
+        {...(recoverCurrent ? { recoverCurrent } : {})}
+      />
+    </>
   );
 }

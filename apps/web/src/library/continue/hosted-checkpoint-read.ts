@@ -70,13 +70,19 @@ export const checkLibraryHostedChapter = createServerFn({ method: 'POST' })
       data.revision,
       data.locale,
     );
-    if (result.state !== 'ready' || result.next.state !== 'end') return result;
+    if (result.state !== 'ready') return result;
+    // A URL Subject is a hint. Only a disclosed save and its direct, labelled Subject can offer Follow.
+    const subjects = await readWorkLabels(client, authorization, new Set([data.subjectId]), request.signal);
+    const work = subjects.get(data.subjectId);
+    if (!work?.kind) return result;
+    const follow = { kind: work.kind, title: work.value, language: work.language };
+    if (result.next.state !== 'end' || work.kind === 'series') return { ...result, follow };
     // Catalogue discovery must not replace the confirmed chapter result on failure.
-    const books = await readRelatedBooks(client, data.subjectId, data.locale, request.signal).catch(() => {
+    const books = await readRelatedBooks(client, data.subjectId, work.kind, data.locale, request.signal).catch(() => {
       request.signal.throwIfAborted();
       return [];
     });
-    return { ...result, next: { state: 'end', books } };
+    return { ...result, follow, next: { state: 'end', books } };
   });
 
 /** Prepare once, before connecting or disclosing any checkpoint data to a claimed viewer. */
@@ -103,7 +109,9 @@ export async function loadHostedCheckpointState(
     ...page,
     items: page.items.map((item) => {
       const work = item.availability === 'available' && labels.get(item.subjectId);
-      return work ? { ...item, work } : item;
+      if (!work) return item;
+      const { kind: _, ...label } = work;
+      return { ...item, work: label };
     }),
   };
 }
@@ -124,7 +132,7 @@ const preview = v.object({
 
 /** One optional Subject read for the admitted page. Never substitute a redirect for a pinned work. */
 async function readWorkLabels(client: KernelClient, authorization: string, ids: Set<string>, signal: AbortSignal) {
-  const labels = new Map<string, CheckpointWork>();
+  const labels = new Map<string, CheckpointWork & { kind?: 'book' | 'edition' | 'series' }>();
   try {
     const response = await client.subjects.previews.get({
       query: { ids: [...ids].join(',') },
@@ -146,10 +154,19 @@ async function readWorkLabels(client: KernelClient, authorization: string, ids: 
         const clue =
           (type === 'bf:Instance' || types?.includes('bf:Instance')) &&
           editionDescriptionLabel(description, label.value);
-        labels.set(
-          original,
-          clue && description ? { ...label, edition: { value: clue, language: description.language } } : label,
-        );
+        const kind =
+          type === 'schema:Book'
+            ? 'book'
+            : type === 'bf:Instance'
+              ? 'edition'
+              : type === 'schema:BookSeries'
+                ? 'series'
+                : null;
+        labels.set(original, {
+          ...label,
+          ...(clue && description && { edition: { value: clue, language: description.language } }),
+          ...(kind && { kind }),
+        });
       }
       seen.add(original);
     }
