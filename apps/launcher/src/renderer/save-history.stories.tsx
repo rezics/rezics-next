@@ -120,6 +120,7 @@ function interrupted(): Partial<DesktopApi> {
         minecraft,
       });
       current = { files: snapshot.files, bytes: snapshot.bytes };
+      return { recoverySnapshotId: String(updatedAt) };
     },
   };
 }

@@ -311,6 +311,28 @@ export const FindCollection: Story = {
   },
 };
 
+const interruptedAdd = () => prepareCollectionVisit(false, 'lost-reply');
+
+export const UnconfirmedCollectionAdd: Story = {
+  name: 'Retry the same add to one of three collections with the same name',
+  globals: { viewport: { value: 'phone390' } },
+  render: () => (
+    <PageStory visitor="Signed In" {...currentLike} prepareFixture={interruptedAdd} path={pagePaths.subject} />
+  ),
+  play: async (context) => {
+    const sheet = await openCollectionMenu(context);
+    const choices = within(sheet);
+    const clue = await choices.findByText('Compare the translations.');
+    await userEvent.click(clue.closest('li')!.querySelector('button[aria-pressed]')!);
+    await userEvent.click(await choices.findByRole('button', { name: m.library_subject_chooser_repeat() }));
+    const retry = await choices.findByRole('button', { name: m.library_subject_retry_add() });
+    await expect(retry).toHaveAccessibleDescription(/Compare the translations/);
+    await userEvent.keyboard('{Escape}');
+    const outside = await within(context.canvasElement).findByRole('button', { name: m.library_subject_retry_add() });
+    await expect(outside).toHaveAccessibleDescription(/Compare the translations/);
+  },
+};
+
 function firstCollectionVisit() {
   const releaseLike = member.prepareFixture();
   const releaseCollections = prepareSubjectCollections(false, 'first');

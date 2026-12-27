@@ -433,9 +433,11 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/rating-questions',
     story: ({ request }) => {
+      if (requestUrl(request).searchParams.has('realm')) return;
       const fixture = selectedFixture(request);
       if (
         fixture === ratingsFixtures['book-showcase-ratings'] ||
+        fixture === ratingsFixtures['subject-ratings-global'] ||
         fixture === ratingsFixtures['subject-ratings-below-threshold']
       )
         return { status: 200, ratingQuestions: [...reviewQuestions], next: null };

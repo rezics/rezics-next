@@ -86,6 +86,15 @@ admits alternatives. A minus in a text expression excludes text. Only the native
 [negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
 Keep other clauses and saved references intact when removing one tag, including on an empty page.
 
+Typing in **Find a tag** only searches for suggestions. A [picked tag](book-tag-draft.tsx) stays
+with the current filter draft across surfaces. Until the reader chooses **Require**, **Exclude**
+or **Cancel tag**, submission returns to that choice and preview stays unavailable. A single
+scheme can be selected automatically. Multiple schemes require a choice. The check mark shows
+the direction already in the draft for that exact Concept, scheme and match mode. Changing it
+replaces just that clause. Cancel tag drops only the pending choice. Revert edits restores
+the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
+shares the picker and keeps its fixed source Concept separate.
+
 Released fields describe the request. Adding a range or Concept requires advanced search
 access. If the service reports closed and only these additions separate the request from a
 plain Book search, offer an explicit link that removes them, preserving text, exact Type and
@@ -97,6 +106,13 @@ operators, saved conditions and other refinements to their existing controls.
 [Browse](../discovery/browse.tsx) submits CreativeAsset and AssetVersion together in one
 Type alternative. Keep that group editable in the released picker. Every selected statement
 and the text constrain the hit itself. A parent cannot supply a version's missing property.
+
+While loading or waiting to retry, keep the explicit type pair together as one removable
+choice. Check the selected kind against the released field's finite string choices. When
+definitions are missing, only the [fixed Browse choices](../features/catalogue/asset-codes.ts)
+have known names, even after removing the type pair. A package code pasted as an asset kind
+has no such label. Keep its exact value in technical details. These names establish no result
+or filter availability.
 
 [Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
 for a single model or sprite kind. Share the Filters draft, option recovery and submission.

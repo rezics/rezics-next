@@ -315,7 +315,7 @@ export const MixedPreparing: Story = {
   render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20preparing" />,
   play: async (context) => {
     await pageReady(context);
-    await expect(await within(context.canvasElement).findByText(m.discovery_not_ready())).toBeVisible();
+    await expect(await within(context.canvasElement).findByText(m.search_reader_results_not_ready())).toBeVisible();
   },
 };
 

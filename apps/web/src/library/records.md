@@ -94,6 +94,12 @@ title, saved status and available update time. Selecting a new status here creat
 commits it against the displayed revision and incarnation. A changed account, Subject or access retires old
 controls. An uncertain write can retry only its original request.
 
+On a Book or Edition with an existing status, identify the exact Subject beside the status control.
+Use the displayed date, original title or available edition details. Keep that identity through private
+review and recovery. Retrying an unavailable private read fetches the details again. It does not submit
+the status, annotations or a Collection addition. An unconfirmed addition keeps the original destination,
+visibility and request. The receipt can locate the confirmed occurrence even after the chooser closes.
+
 Use the shelf's State filter to change the list. The status on a row applies only to that work.
 A confirmed private status offers immediate choices and a link to the full editor. Keep those actions
 together in the same submenu when opening an item from the cover. A public or unknown

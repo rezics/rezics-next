@@ -150,6 +150,12 @@ Choose **Share opening** after publication or when reopening the Book in Works. 
 and Book ID, then copy the link. Readers reach the current introduction and any available contents
 at that address, even before a catalogue entry exists. The separate chapter links retain their release.
 
+**Full title lookup settings** loads the author's [discovery decision](../../../../services/kernel/src/content/manuscript.md#find-an-independent-opening-by-full-title)
+on demand. Compare the exact published revision and title before offering consent. A changed
+decision requires a fresh read. Withdrawal of consent leaves the public opening link intact.
+**Check this title in Books** opens a separate catalogue search with only the published title
+and the Book type. Review the [reference](#link-a-public-work-to-the-opening) independently.
+
 Opening the dialog and choosing **Copy link** each check the same public opening revision anonymously.
 Use publication metadata when there is a release. Before the first release only the public opening
 point read is available. Return just the title to Studio. A changed or withheld opening retires the

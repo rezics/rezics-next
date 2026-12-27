@@ -234,16 +234,6 @@ export function rawIdentifier(statement: Statement): { raw: string; display: str
   return;
 }
 
-export function quantityDisplay(statement: Pick<Statement, 'value'>, related: SubjectRead['related'], locale: string) {
-  if (statement.value.type !== 'value' || !statement.value.content || typeof statement.value.content !== 'object')
-    return;
-  const content = statement.value.content as { amount?: unknown; unit?: unknown };
-  if (typeof content.amount !== 'string') return;
-  const unitId = typeof content.unit === 'string' ? content.unit : undefined;
-  const unit = unitId ? pickText(related[unitId]?.labels ?? {}, locale).text : undefined;
-  return { amount: content.amount, unit: unit || unitId, raw: content.amount };
-}
-
 export { historicalStatement, relatedReadable, relatedTarget, selectedStatements };
 export const FILE_VISIT_CAPS = RELEASE_VISIT_CAPS;
 export const FILE_VISIT_COMPONENTS = RELEASE_VISIT_COMPONENTS;

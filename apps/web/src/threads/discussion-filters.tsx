@@ -1,3 +1,4 @@
+import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -25,7 +26,10 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
   const router = useRouter();
   const options = { locale: locale as Locale };
   const label = m.board_discussion_search_label({}, options);
-  const scopeLabel = m.board_discussion_search_scope({}, options);
+  const scopeLabel = useIsMobile()
+    ? m.board_discussion_search_compact({}, options)
+    : m.board_discussion_search_scope({}, options);
+  const hint = m.board_discussion_search_hint({}, options);
   const visit = origin?.key;
   // The route supplies fresh callbacks on each render. Register once per admitted window.
   const latest = useRef({ origin, href, value });
@@ -41,6 +45,9 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
         label,
         scopeLabel,
         placeholder: label,
+        matchControl: (
+          <span className="min-w-0 flex-1 basis-40 px-2 text-sm text-muted-foreground wrap-anywhere">{hint}</span>
+        ),
         query: value.query ?? '',
         maxLength: discussionQueryLimit,
         onSubmit(query: string) {
@@ -50,7 +57,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
         },
       },
     };
-  }, [visit, router, label, scopeLabel, value.query]);
+  }, [visit, router, label, scopeLabel, hint, value.query]);
   const mounted = useRegisterHeaderSearchPreset(preset);
   const clear = href(mounted ? discussionFilters({ query: value.query }) : {});
   const listing = new URL(clear, 'https://rezics.invalid');

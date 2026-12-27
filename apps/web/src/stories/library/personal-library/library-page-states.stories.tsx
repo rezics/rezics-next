@@ -4,6 +4,11 @@ import { subjectHref } from '../../../subject/subject-href';
 import { bookShelfState } from '../../support/book-shelf';
 import { chooseSelectValue } from '../../support/select-option';
 import { prepareFirstLibrary } from './first-library';
+import {
+  markedParagraph,
+  passageScenario,
+  preparePassageDirectory,
+} from '../../../kernel/fake/library-passage-directory';
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -150,6 +155,74 @@ export const EmptyWithCollectionRetry: Story = {
       'data-collections-state',
       'loaded',
     );
+  },
+};
+
+export const AccountBookmarks: Story = {
+  name: 'Account bookmarks without tracked books or saved chapters',
+  render: () => {
+    setLibraryMemberStoryState('first-use');
+    setContinueStorySize(0);
+    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={chapterReaderId}
+        credentialMode="session"
+        path="/library"
+        prepareFixture={preparePassageDirectory}
+      />
+    );
+  },
+};
+
+export const OpenEarlierPassage: Story = {
+  ...AccountBookmarks,
+  name: 'Compare matching bookmark names, open the earlier release and return to the second page',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const fixture = passageScenario();
+    const label = m.book_reader_bookmarks();
+    const button = (name: string | RegExp) => canvas.findByRole('button', { name });
+    const jump = () => button(m.library_passage_open());
+    await userEvent.click(await canvas.findByRole('link', { name: label }));
+    await userEvent.click(await button(`${m.library_window_number({ page: 2 })} · ${label}`));
+    const names = () => canvas.findAllByRole('button', { name: /^The key/ });
+    const [first, second] = await names();
+    expect(fixture.reads).toBe(0);
+    await userEvent.click(first!);
+    await expect(await canvas.findByText('The locksmith')).toBeVisible();
+    await userEvent.click(second!);
+    await expect(await canvas.findByText('The last boat')).toBeVisible();
+    await expect(canvas.getByText('A Key to the Station')).toBeVisible();
+    expect(fixture.bodies).toEqual([]);
+    await userEvent.click(await jump());
+    await waitFor(() => expect(context.canvasElement.ownerDocument.activeElement).toHaveTextContent(markedParagraph));
+    expect(fixture.reads).toBe(3);
+    expect(new Set(fixture.bodies)).toEqual(new Set([fixture.savedRelease]));
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));
+    const returned = (await names())[1]!;
+    await waitFor(() => expect(returned).toHaveFocus());
+    const count = fixture.bodies.length;
+    await userEvent.click(returned);
+    const open = await jump();
+    fixture.withdrawn = true;
+    await userEvent.click(open);
+    await expect(await canvas.findByText(m.library_passage_notebook_target_unavailable())).toBeVisible();
+    expect(canvas.queryByText('The last boat')).toBeNull();
+    fixture.withdrawn = false;
+    await userEvent.click(returned);
+    const again = await jump();
+    fixture.removed = true;
+    await userEvent.click(again);
+    await expect(await canvas.findByText(m.library_passage_missing())).toBeVisible();
+    expect(fixture.bodies).toHaveLength(count);
+    fixture.denied = true;
+    await userEvent.click((await names())[0]!);
+    await expect(await canvas.findByText(m.library_passage_denied())).toBeVisible();
+    expect(canvas.queryAllByRole('button', { name: /^The key/ })).toHaveLength(0);
   },
 };
 
