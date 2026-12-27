@@ -13,21 +13,12 @@ import { focusCommandSearch } from './editor-command-aria.ts';
 import { draftSections, splitsSelection, type DraftSection } from './editor-section-range.ts';
 
 export type SectionLabels = Record<
-  | 'arrange'
-  | 'description'
-  | 'find'
-  | 'move'
-  | 'after'
-  | 'before'
-  | 'previous'
-  | 'next'
-  | 'split'
-  | 'stale'
-  | 'empty'
-  | 'close'
-  | 'cancel',
+  'arrange' | 'description' | 'find' | 'move' | 'previous' | 'next' | 'split' | 'stale' | 'empty' | 'close' | 'cancel',
   string
->;
+> & {
+  before: (title: string) => string;
+  after: (title: string) => string;
+};
 
 type Props = {
   editor: Editor;
@@ -184,12 +175,13 @@ function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & {
                         ) : null}
                       </span>
                       <span className="line-clamp-2 wrap-anywhere">
-                        {source ? (
-                          <span className="text-muted-foreground">
-                            {source.from > section.from ? labels.before : labels.after}{' '}
-                          </span>
-                        ) : null}
-                        <bdi>{section.title}</bdi>
+                        <bdi>
+                          {!source
+                            ? section.title
+                            : source.from > section.from
+                              ? labels.before(section.title)
+                              : labels.after(section.title)}
+                        </bdi>
                       </span>
                       {section.excerpt ? (
                         <bdi className="truncate text-xs font-normal text-muted-foreground">{section.excerpt}</bdi>
