@@ -36,7 +36,14 @@ import {
   shellUrl,
   shellStateChannel,
 } from './shell-bridge';
-import { workspaces, workspaceUrl, type WorkspacePath } from './workspace-menu';
+import {
+  workspaceForKey,
+  workspaceLocale,
+  workspaces,
+  workspaceUrl,
+  type WorkspaceKey,
+  type WorkspacePath,
+} from './workspace-menu';
 import {
   maximumWorkspacePins,
   readWorkspaceState,
@@ -89,8 +96,7 @@ if (app.requestSingleInstanceLock()) {
   void app
     .whenReady()
     .then(() => {
-      openWindow = start();
-      openWindow(pending);
+      openWindow = start(pending);
       pending = undefined;
     })
     .catch(() => {
@@ -123,7 +129,7 @@ function readDevelopmentOrigins(): typeof productionOrigins {
   return { webOrigin: loopback(value.webOrigin), authOrigin: loopback(value.authOrigin) };
 }
 
-function start(): (route?: LaunchRoute) => void {
+function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void {
   if (!app.isPackaged) app.dock?.setIcon(icon);
   registerShell();
   const webSession = session.fromPartition('persist:rezics-web', { cache: false });
@@ -181,7 +187,8 @@ function start(): (route?: LaunchRoute) => void {
     });
   });
 
-  let state: WorkspaceState = readWorkspaceState(checkpoint) ?? { version: 1 };
+  const saved = readWorkspaceState(checkpoint);
+  let state: WorkspaceState = saved ?? { version: 1 };
   let current: BrowserWindow | undefined;
   let actions:
     | {
@@ -192,7 +199,7 @@ function start(): (route?: LaunchRoute) => void {
         setLinkEntry(visible: boolean): void;
         paste(): void;
         openLink(input: unknown): boolean;
-        pinSubject(source: BrowserWindow): Promise<void>;
+        visibleWebsite(): Electron.WebContents | undefined;
         openPin(pin: WorkspacePin): Promise<void>;
         openDownloads(): Promise<void>;
         back(): void;
@@ -236,32 +243,113 @@ function start(): (route?: LaunchRoute) => void {
     else contents.navigationHistory.goForward();
   }
 
-  function openWorkspace(focused: Electron.BaseWindow | undefined, path: WorkspacePath) {
-    const source = focused ?? BrowserWindow.getFocusedWindow();
-    if (!source || source === current) {
-      openMainWindow(workspaceUrl(origins.webOrigin, path, actions?.websiteUrl()));
-      return;
+  function workspaceSource(focused: Electron.BaseWindow | undefined) {
+    const source = focused ?? BrowserWindow.getFocusedWindow() ?? current;
+    if (source && source !== current) {
+      if (!(source instanceof BrowserWindow) || source.isDestroyed() || !productContents.has(source.webContents))
+        return;
+      return { popup: source, locale: workspaceLocale(origins.webOrigin, source.webContents.getURL()) };
     }
-    if (!(source instanceof BrowserWindow) || source.isDestroyed() || !productContents.has(source.webContents)) return;
-    const href = workspaceUrl(origins.webOrigin, path, source.webContents.getURL());
-    void source.loadURL(href).catch(() => {});
+    return { locale: workspaceLocale(origins.webOrigin, actions?.websiteUrl()) };
+  }
+
+  function openWorkspace(focused: Electron.BaseWindow | undefined, path: WorkspacePath, target: 'current' | 'new') {
+    const source = workspaceSource(focused);
+    if (!source) return;
+    const href = workspaceUrl(origins.webOrigin, path, source.locale);
+    if (target === 'new' && current) {
+      // Let the native menu return focus to its owner before showing the new window.
+      setImmediate(() => openProductWindow(href));
+    } else if (target === 'current' && source.popup) {
+      void source.popup.loadURL(href).catch(() => {});
+    } else openMainWindow(href);
+  }
+
+  function setStartup(focused: Electron.BaseWindow | undefined, key?: WorkspaceKey) {
+    const next = { ...state };
+    if (key) {
+      const locale = workspaceSource(focused)?.locale;
+      next.startup = locale ? { key, locale } : { key };
+    } else delete next.startup;
+    if (!persist(next)) {
+      setMenu();
+      dialog.showErrorBox('REZICS Desktop', 'The startup choice could not be saved.');
+    }
+  }
+
+  // Independent workspaces can outlive the shell. Only shell commands need to reopen it.
+  function mainFileActions() {
+    if (!current) createWindow(origins.webOrigin);
+    else current.show();
+    return actions;
   }
 
   const pinTitles = new Map<string, string>();
+  let pinCheck: AbortController | undefined;
+  const hasPin = (pin: WorkspacePin) => state.pins?.some((item) => sameSubjectPin(pin, item));
   function clearPinTitle(pin: WorkspacePin) {
     if (pinTitles.delete(pinMenuId(pin))) setMenu();
   }
+  const cancelPinCheck = () => {
+    pinCheck?.abort();
+    pinCheck = undefined;
+  };
+  const verifyPin = async (pin: WorkspacePin, owner: BrowserWindow) => {
+    cancelPinCheck();
+    clearPinTitle(pin);
+    const check = new AbortController();
+    pinCheck = check;
+    const outcome = await checkPublicSubjectPin(origins.webOrigin, pin, check.signal);
+    if (pinCheck !== check) return;
+    pinCheck = undefined;
+    if (!owner.isDestroyed()) return outcome;
+  };
+
+  async function pinSubject(source: BrowserWindow) {
+    const currentPin = () => {
+      if (source.isDestroyed()) return;
+      const page = source === current ? actions?.visibleWebsite() : source.webContents;
+      if (!page || page.isDestroyed() || !admittedPages.has(page) || page.isLoadingMainFrame()) return;
+      return subjectPinAt(page.getURL(), origins.webOrigin);
+    };
+    const pin = currentPin();
+    if (!pin) {
+      pinNotice(source, 'Open a public Subject overview to pin it.');
+      return;
+    }
+    if (hasPin(pin)) return;
+    if ((state.pins?.length ?? 0) >= maximumWorkspacePins) {
+      pinNotice(source, `Remove a pin before adding more than ${maximumWorkspacePins}.`);
+      return;
+    }
+    const outcome = await verifyPin(pin, source);
+    if (!outcome || hasPin(pin) || !sameSubjectPin(pin, currentPin())) return;
+    if (outcome.status !== 'public') {
+      pinNotice(
+        source,
+        outcome.status === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
+      );
+      return;
+    }
+    if (outcome.title) pinTitles.set(pinMenuId(pin), outcome.title);
+    if (!updatePins([...(state.pins ?? []), pin])) {
+      pinTitles.delete(pinMenuId(pin));
+      pinNotice(source, 'The pin could not be saved.');
+    }
+  }
+
   function setMenu() {
     const pins: Electron.MenuItemConstructorOptions[] = pinMenuEntries(state.pins ?? [], pinTitles).map(
       ({ pin, id, label }) => ({
         id,
         label,
         submenu: [
-          { label: 'Open', click: () => void actions?.openPin(pin) },
+          { label: 'Open', click: () => void mainFileActions()?.openPin(pin) },
           {
             label: 'Remove Pin',
-            click: () => {
-              if (!forgetPin(pin) && current) pinNotice(current, 'The pin could not be removed.');
+            click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
+              if (!forgetPin(pin) && source instanceof BrowserWindow)
+                pinNotice(source, 'The pin could not be removed.');
             },
           },
         ],
@@ -275,25 +363,22 @@ function start(): (route?: LaunchRoute) => void {
           {
             label: 'Open REZICS Link…',
             accelerator: 'CmdOrCtrl+L',
-            click: () => {
-              current?.show();
-              actions?.setLinkEntry(true);
-            },
+            click: () => mainFileActions()?.setLinkEntry(true),
           },
           {
             label: 'Pin Current Subject',
             click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
-              if (source instanceof BrowserWindow) void actions?.pinSubject(source);
+              if (source instanceof BrowserWindow) void pinSubject(source);
             },
           },
           { label: 'Pinned Subjects', enabled: pins.length !== 0, submenu: pins },
           ...(offlineBooks.available
-            ? [{ label: 'Downloaded Chapters', click: () => void actions?.openDownloads() }]
+            ? [{ label: 'Downloaded Chapters', click: () => void mainFileActions()?.openDownloads() }]
             : []),
           {
             label: 'Open Collection Export…',
-            click: () => {
-              if (current) void chooseCollectionExport(current);
+            click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
+              if (source instanceof BrowserWindow) void chooseCollectionExport(source);
             },
           },
           { type: 'separator' },
@@ -303,10 +388,37 @@ function start(): (route?: LaunchRoute) => void {
       { role: 'editMenu' },
       {
         label: accessKey('Workspace'),
-        submenu: workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
-          label: accessKey(label),
-          click: (_item, window) => openWorkspace(window, path),
-        })),
+        submenu: [
+          ...workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
+            label: accessKey(label) + ' in This Window',
+            click: (_item, window) => openWorkspace(window, path, 'current'),
+          })),
+          {
+            label: 'Open in ' + accessKey('New Window'),
+            submenu: workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
+              label: accessKey(label),
+              click: (_item, window) => openWorkspace(window, path, 'new'),
+            })),
+          },
+          { type: 'separator' },
+          {
+            label: accessKey('At Startup'),
+            submenu: [
+              {
+                label: accessKey('Resume Reading or Open Home'),
+                type: 'radio',
+                checked: !state.startup,
+                click: (_item, window) => setStartup(window),
+              },
+              ...workspaces.map<Electron.MenuItemConstructorOptions>(({ label, key }) => ({
+                label: accessKey(label),
+                type: 'radio',
+                checked: state.startup?.key === key,
+                click: (_item, window) => setStartup(window, key),
+              })),
+            ],
+          },
+        ],
       },
       {
         label: 'View',
@@ -322,14 +434,21 @@ function start(): (route?: LaunchRoute) => void {
   }
   setMenu();
 
+  // Apply the preference only on cold launch. Activation must never retry a cancelled sign-in.
+  const startup = workspaceForKey(state.startup?.key);
+  if (initial) openMainWindow(initial.href);
+  else if (startup) openMainWindow(workspaceUrl(origins.webOrigin, startup.path, state.startup?.locale));
+  else openMainWindow(saved?.invalidStartup ? origins.webOrigin : undefined);
   return (requested) => openMainWindow(requested?.href);
 
   function openMainWindow(href?: string) {
-    if (current) {
+    let window = current;
+    if (!window && !href) window = BrowserWindow.getAllWindows().find((item) => productContents.has(item.webContents));
+    if (window) {
       if (href) actions?.navigate(href);
-      if (current.isMinimized()) current.restore();
-      current.show();
-      current.focus();
+      if (window.isMinimized()) window.restore();
+      window.show();
+      window.focus();
     } else {
       createWindow(href);
     }
@@ -359,6 +478,21 @@ function start(): (route?: LaunchRoute) => void {
     const pins = state.pins ?? [];
     const remaining = pins.filter((item) => !sameSubjectPin(pin, item));
     return remaining.length === pins.length || updatePins(remaining, concealed ? pin : undefined);
+  }
+
+  function openProductWindow(href: string, parent?: BrowserWindow) {
+    const popup = new BrowserWindow({
+      ...(parent ? { parent } : {}),
+      icon,
+      width: 1100,
+      height: 760,
+      title: 'REZICS Desktop',
+      webPreferences: productPreferences,
+    });
+    guardProductContents(popup.webContents, popup);
+    void popup.loadURL(href).catch(() => {
+      if (!popup.isDestroyed() && !popup.webContents.getURL()) popup.close();
+    });
   }
 
   function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
@@ -395,18 +529,7 @@ function start(): (route?: LaunchRoute) => void {
         if (window.isDestroyed() || contents.isDestroyed() || !isTrustedNavigation(contents.getURL(), websiteOnly)) {
           return;
         }
-        const popup = new BrowserWindow({
-          parent: window,
-          icon,
-          width: 1100,
-          height: 760,
-          title: 'REZICS Desktop',
-          webPreferences: productPreferences,
-        });
-        guardProductContents(popup.webContents, popup);
-        void popup.loadURL(url).catch(() => {
-          if (!popup.isDestroyed() && !popup.webContents.getURL()) popup.close();
-        });
+        openProductWindow(url, window);
       });
       return { action: 'deny' };
     });
@@ -467,7 +590,6 @@ function start(): (route?: LaunchRoute) => void {
     const restoredChapter = requested ? undefined : state.chapter;
     let lastWebsiteUrl = requested ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
     let checkpointTimer: NodeJS.Timeout | undefined;
-    let pinCheck: AbortController | undefined;
     let chapterCheck: AbortController | undefined;
     let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
     let linkEntry = false;
@@ -551,21 +673,6 @@ function start(): (route?: LaunchRoute) => void {
       const next = { ...state, subject: locale ? { id, locale } : { id } };
       delete next.chapter;
       persist(next);
-    };
-
-    const cancelPinCheck = () => {
-      pinCheck?.abort();
-      pinCheck = undefined;
-    };
-    const verifyPin = async (pin: WorkspacePin) => {
-      cancelPinCheck();
-      clearPinTitle(pin);
-      const check = new AbortController();
-      pinCheck = check;
-      const outcome = await checkPublicSubjectPin(origins.webOrigin, pin, check.signal);
-      if (pinCheck !== check || window.isDestroyed()) return;
-      pinCheck = undefined;
-      return outcome;
     };
 
     contents.on('did-start-navigation', (event) => {
@@ -655,7 +762,6 @@ function start(): (route?: LaunchRoute) => void {
       retired: showRecovery,
       retryOnline: returnToWebsite,
     });
-    const hasPin = (pin: WorkspacePin) => state.pins?.some((item) => sameSubjectPin(pin, item));
     const openPin = async (pin: WorkspacePin, restoring = false) => {
       if (!hasPin(pin)) return;
       if (!restoring) {
@@ -663,7 +769,7 @@ function start(): (route?: LaunchRoute) => void {
         navigationIntent++;
         offlineBooks.close();
       }
-      const outcome = await verifyPin(pin);
+      const outcome = await verifyPin(pin, window);
       if (!outcome || !hasPin(pin)) return;
       if (outcome.status === 'public') {
         if (outcome.title) {
@@ -708,38 +814,7 @@ function start(): (route?: LaunchRoute) => void {
         navigate(route.href);
         return true;
       },
-      async pinSubject(source) {
-        const currentPin = () => {
-          if (source.isDestroyed() || (source === window && !view.getVisible())) return;
-          const page = source === window ? contents : source.webContents;
-          if (page.isDestroyed() || !admittedPages.has(page) || page.isLoadingMainFrame()) return;
-          return subjectPinAt(page.getURL(), origins.webOrigin);
-        };
-        const pin = currentPin();
-        if (!pin) {
-          pinNotice(source, 'Open a public Subject overview to pin it.');
-          return;
-        }
-        if (hasPin(pin)) return;
-        if ((state.pins?.length ?? 0) >= maximumWorkspacePins) {
-          pinNotice(source, `Remove a pin before adding more than ${maximumWorkspacePins}.`);
-          return;
-        }
-        const outcome = await verifyPin(pin);
-        if (!outcome || hasPin(pin) || !sameSubjectPin(pin, currentPin())) return;
-        if (outcome.status !== 'public') {
-          pinNotice(
-            source,
-            outcome.status === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
-          );
-          return;
-        }
-        if (outcome.title) pinTitles.set(pinMenuId(pin), outcome.title);
-        if (!updatePins([...(state.pins ?? []), pin])) {
-          pinTitles.delete(pinMenuId(pin));
-          pinNotice(source, 'The pin could not be saved.');
-        }
-      },
+      visibleWebsite: () => (view.getVisible() ? contents : undefined),
       openPin,
       async openDownloads() {
         cancelPinCheck();

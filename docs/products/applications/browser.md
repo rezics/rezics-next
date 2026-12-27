@@ -21,6 +21,20 @@ in the text. To name it, fill in **Title** and choose **Save** or press
 **Ctrl+S**. If another tab changed the note, **Save a copy** keeps your draft
 separately.
 
+## Take notes to another device
+
+In **Knowledge → Export**, select the saved notes you want and choose
+**Review selection**. Expand similar entries to check the full text. Choose
+**Save text** for reading or **Save backup** to restore editable notes later.
+Both files contain unencrypted titles and text. Check for private details
+before sharing. References and file permissions stay on this device.
+
+Move the JSON backup to the other device. In the destination workspace, choose
+**Knowledge → Import**. Picking the file opens a preview. Review the selection
+and confirm the count to add independent notes. Previously imported entries
+start unchecked. Select one to recover another copy. Use **Add links** in each
+note to choose local sources. This works offline. Vault snapshots exclude notes.
+
 ## Return to a comparison
 
 1. In the same workspace, save a reference site, add a local file or save a

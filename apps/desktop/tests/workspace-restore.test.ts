@@ -19,6 +19,12 @@ test('checkpoints the exact Subject and window without retaining page or session
     expect(readWorkspaceState(path)).toBeUndefined();
     const snapshot = {
       version: 1,
+      startup: {
+        key: 'conversations',
+        locale: 'fr',
+        href: '/studio/conversations?draft=secret',
+        title: 'Private work title',
+      },
       bounds: { ...bounds, screenTitle: 'Private work title' },
       maximized: false,
       subject: { id: subjectId, locale: 'zh-Hant', href: '/private?token=secret', title: 'Private work title' },
@@ -27,6 +33,7 @@ test('checkpoints the exact Subject and window without retaining page or session
     writeWorkspaceState(path, snapshot);
     expect(readWorkspaceState(path)).toEqual({
       version: 1,
+      startup: { key: 'conversations', locale: 'fr' },
       bounds,
       maximized: false,
       subject: { id: subjectId, locale: 'zh-Hant' },
@@ -37,6 +44,26 @@ test('checkpoints the exact Subject and window without retaining page or session
     writeWorkspaceState(path, { version: 1, bounds, maximized: true });
     expect(readWorkspaceState(path)).toEqual({ version: 1, bounds, maximized: true });
     expect(readdirSync(profile)).toEqual(['workspace.json']);
+  });
+});
+
+test('drops a retired or malformed startup choice without losing reading state or pins', async () => {
+  await withWorkspace((path) => {
+    const subject = { id: subjectId, locale: 'fr' };
+    const saved = { version: 1, bounds, subject, pins: [subject] };
+    for (const startup of [
+      null,
+      'studio',
+      { key: '/studio' },
+      { key: 'retired' },
+      { key: 'studio', locale: '../en' },
+    ]) {
+      writeFileSync(path, JSON.stringify({ ...saved, startup }));
+      const restored = readWorkspaceState(path);
+      expect(restored).toEqual({ ...saved, invalidStartup: true });
+      writeWorkspaceState(path, restored!);
+      expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(saved);
+    }
   });
 });
 
@@ -79,6 +106,7 @@ test('accepts only a canonical Book chapter locator alongside the existing Subje
     const chapter = `/fr/books/${subjectId}/read?${query}`;
     const snapshot: WorkspaceState = {
       version: 1,
+      startup: { key: 'conversations', locale: 'zh-Hant' },
       subject: { id: subjectId, locale: 'fr' },
       chapter,
       bounds,
