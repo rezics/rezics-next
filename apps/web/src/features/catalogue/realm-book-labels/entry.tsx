@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { changeRealmLabel, readRealmLabels } from '../../../community/realm-book-label-actions';
-import { useOperation } from '../../../kernel/exposure';
+import { useOperationAdmission } from '../../../kernel/exposure';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { useSession } from '../../../session/query';
 import { searchContentSubjects } from '../../../threads/content-subject-search';
@@ -8,8 +8,8 @@ import { pollSubjectLookup } from '../../../threads/community-poll-subject';
 import { RealmBookLabelView, type RealmLabelTransport } from './view';
 
 export function RealmBookLabels({ book, title }: { book: string; title: string }) {
-  const admitted = useOperation('realm.book_labels');
-  const canWrite = useOperation('realm.decide_book_label');
+  const admitted = useOperationAdmission('realm.book_labels', undefined, true) === 'available';
+  const canWrite = useOperationAdmission('realm.decide_book_label', undefined, true) === 'available';
   const { state, subject, csrfToken } = useSession();
   const transport = useMemo<RealmLabelTransport | null>(() => {
     if (!admitted || state !== 'signed-in' || !subject) return null;

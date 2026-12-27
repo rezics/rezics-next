@@ -138,7 +138,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/subjects:suggest',
     story: ({ request }) => {
-      if (!lookups || !fakeAdmitted.includes('realm_discussion_classification')) return;
+      if (!lookups || !fakeAdmitted.includes('realm.discussion_subjects')) return;
       const params = new URL(request.url).searchParams;
       const query = params.get('q')?.trim() ?? '';
       lookups.push(query);
@@ -219,7 +219,8 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/discussionSubjects`,
     story: ({ request }) => {
-      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_discussion_classification')) return { status: 403 };
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.discussion_subjects'))
+        return { status: 403 };
       const params = new URL(request.url).searchParams;
       return discussionSubjects(params);
     },

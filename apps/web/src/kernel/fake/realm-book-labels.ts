@@ -49,7 +49,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/realms/' + bookRealm,
     story: () =>
-      fakeAdmitted.includes('realm_book_labels')
+      fakeAdmitted.includes('realm.book_labels')
         ? {
             status: 200,
             realm: { ...realm, realmId: bookRealm, headRevisionId: realm.head, state: 'active', contextId: null },
@@ -59,13 +59,13 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/realmAddresses/night-ferry',
-    story: () => (fakeAdmitted.includes('realm_book_labels') ? { status: 200, realmId: bookRealm } : undefined),
+    story: () => (fakeAdmitted.includes('realm.book_labels') ? { status: 200, realmId: bookRealm } : undefined),
   },
   {
     method: 'GET',
     path,
     story: ({ request }) => {
-      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_book_labels')) return { status: 403 };
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.book_labels')) return { status: 403 };
       const query = new URL(request.url).searchParams;
       const property = query.get('property') === 'schema:genre' ? 'schema:genre' : 'schema:keywords';
       const concept = concepts.find((item) => item.id === query.get('conceptId'));
@@ -96,7 +96,8 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path,
     story: async ({ request }) => {
-      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_book_labels')) return { status: 403 };
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.decide_book_label'))
+        return { status: 403 };
       const change = (await request.json()) as RealmBookLabelChange;
       const key = change.bookId + '/' + change.property + '/' + change.conceptId;
       if (

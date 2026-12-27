@@ -44,7 +44,15 @@ function render(
 const meta = {
   title: 'Realms/Realm - Readers Across Languages/Realm classifications',
   id: 'realms-readers-across-languages-managed',
-  parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: [
+      'realm.discussion_subjects',
+      'realm.discussion_classifications',
+      'realm.discussion_classifications_set',
+      'realm.discussion_fields_set',
+    ],
+  },
   render: render({}),
   play: async (context) => {
     await pageReady(context);
@@ -65,6 +73,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Directory: Story = {};
+export const ReadOnlyManager: Story = {
+  parameters: {
+    admitted: ['realm_discussion_classification', 'realm.discussion_subjects', 'realm.discussion_classifications'],
+  },
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await expect(await view.findByRole('navigation', { name: m.rcm_browse() })).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.rcm_configure() })).toBeNull();
+  },
+};
 const publicDirectory = { admitted: ['realm_discussion_directory'] };
 const combined = { filters: comparingEditions + ',' + featured, subjectId: linkedModel.id };
 export const Guest: Story = { parameters: publicDirectory, render: render(combined, 'current', null) };
@@ -139,7 +158,7 @@ export const RefileAsAuthor: Story = {
     await expect(await view.findByText(m.rcm_change_denied())).toBeVisible();
     await userEvent.click(await edit());
     const protectedStatus = await view.findByRole('checkbox', { name: /Featured/ });
-    await expect(protectedStatus).toBeDisabled();
+    await expect(protectedStatus).toHaveAttribute('aria-disabled', 'true');
     await expect(protectedStatus).not.toBeChecked();
     await userEvent.click(view.getByRole('checkbox', { name: /Open for suggestions/ }));
     await userEvent.click(save());

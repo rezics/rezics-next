@@ -46,7 +46,10 @@ classification associations and their validated source evidence.
 On a Book, open **Categories** and choose **Realm labels**. The separate **Assess tags**
 action records a reader’s view of an existing statement. Realm labels use the club’s
 [own decision](../../../../../../services/kernel/src/community/docs/book-labels.md), even with no
-catalogue tags or ballots. Only signed-in readers admitted to the operation see the control.
+catalogue tags or ballots. The control requires a signed-in session with the `realm.book_labels`
+[operation marker](../../../../../../services/kernel/src/access/gates/README.md#admission).
+Search and Review also need the independent `realm.decide_book_label` marker and the
+selected Realm's current management permission.
 
 [Choose a Realm](../../../community/realm-picker.tsx) from My Realms or check its address,
 link or ID. The page’s editorial Context never selects the club. Choose Genre or Topic.

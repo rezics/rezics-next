@@ -36,7 +36,7 @@ const selectedPath = `${conceptsPath}&subject=${translationConcept.id}`;
 const meta = {
   title: 'Realms/Realm - Readers Across Languages/Classification',
   id: 'realms-readers-across-languages-classification',
-  parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
+  parameters: { layout: 'fullscreen', admitted: ['realm.discussion_subjects', 'realm.discussion_classifications'] },
   render: () => <PageStory {...member} path={conceptsPath} prepareFixture={prepareSubjectSuggestions} />,
 } satisfies Meta;
 export default meta;

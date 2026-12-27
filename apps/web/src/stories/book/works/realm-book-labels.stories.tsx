@@ -8,7 +8,7 @@ const meta = {
   title: 'Book/Works/Realm labels',
   parameters: {
     layout: 'fullscreen',
-    admitted: ['realm_book_labels', 'personal_library', 'collections', 'reading_progress'],
+    admitted: ['realm.book_labels', 'realm.decide_book_label', 'personal_library', 'collections', 'reading_progress'],
     docs: {
       description: {
         component:
@@ -30,6 +30,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Club: Story = {
   render: () => <BookStory />,
+};
+
+export const ReadOnlyManager: Story = {
+  ...Club,
+  parameters: {
+    admitted: ['realm_book_labels', 'realm.book_labels', 'personal_library', 'collections', 'reading_progress'],
+    docs: {
+      description: {
+        story:
+          'Open night-ferry to browse its labels with a read-only session. Search and Review are unavailable even for the Realm manager.',
+      },
+    },
+  },
 };
 
 export const Unclassified: Story = {

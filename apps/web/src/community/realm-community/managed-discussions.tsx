@@ -6,6 +6,7 @@ import { useLocation } from '@tanstack/react-router';
 import { ArrowLeft, X } from 'lucide-react';
 import { useContext, useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { DiscussionToolbar } from '../../threads/discussion-sort';
 import { m } from '../../paraglide/messages.js';
 import { browserSessionOwner } from '../../reader/lifetime';
@@ -212,6 +213,7 @@ function Directory({
 }
 
 function Results({
+  canConfigure,
   listing,
   labels,
   path,
@@ -226,6 +228,7 @@ function Results({
   coverSrc,
 }: {
   coverSrc: CommunityVisitApplication['coverSrc'];
+  canConfigure: boolean;
   listing: DiscussionStarters & { page: ManagedPage };
   labels: Map<string, ClassificationLabel>;
   path: string;
@@ -452,7 +455,7 @@ function Results({
           ) : null}
         </nav>
       ) : null}
-      {'canManage' in page && page.canManage ? (
+      {canConfigure && 'canManage' in page && page.canManage ? (
         <a
           className={cn(textLink, 'text-muted-foreground')}
           data-history-return-key="manage"
@@ -496,6 +499,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     read: ({ subject, locale, signal }) =>
       readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
   });
+  const writeFields = useOperationAdmission('realm.discussion_fields_set', undefined, true);
   const listing = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result : null;
   const updating = useContext(ReadingUpdateContext);
   const replySearch =
@@ -553,6 +557,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
           )}
         >
           <Results
+            canConfigure={!publicRead && !!session.csrfToken && writeFields === 'available'}
             path={path}
             listing={listing}
             query={query}

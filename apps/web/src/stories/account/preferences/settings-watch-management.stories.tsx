@@ -56,7 +56,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Inventory: Story = {
   name: 'Switch between thread and discussion watches',
-  parameters: { admitted: ['realm_discussion_classification'] },
+  parameters: { admitted: ['realm.discussion_classifications'] },
   play: async ({ canvas, loaded, userEvent }) => {
     const fixture = loaded.fixture as WatchesFixture;
     const watches = within(await canvas.findByRole('region', { name: m.settings_watches_heading() }));

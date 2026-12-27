@@ -1219,7 +1219,7 @@ async function mountModelFilter() {
   if (viewer.state !== 'signed-in') throw new Error('Missing writer');
   client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
     subject: ownerA.subject,
-    admitted: ['realm_discussion_classification'],
+    admitted: ['realm.discussion_classifications'],
   });
   const model = { id: id(115), type: 'rezics:AIModel', name: 'Translation model' };
   const ready = { kind: 'ready' as const, page: { ...discussionForm(realmWithForm), subjects: [model] } };
