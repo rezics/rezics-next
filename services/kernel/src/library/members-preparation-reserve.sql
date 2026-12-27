@@ -1,7 +1,7 @@
 WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route, :owner_account_id::uuid AS owner_account_id,
   :collection_id::uuid AS collection_id),
 retired AS (
-  UPDATE library.members_preparation AS h SET state = 'retired'
+  UPDATE library.members_preparation AS h SET state = 'retired', ordered_reader = NULL, lease_id = NULL, lease_until = NULL
   FROM unnest(:retired_collections::uuid[], :retired_episodes::uuid[]) AS old(collection_id, episode_id)
   WHERE h.route = (SELECT route FROM input) AND h.owner_account_id = (SELECT owner_account_id FROM input)
     AND h.collection_id = old.collection_id AND h.episode_id = old.episode_id AND h.state = 'live'

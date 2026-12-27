@@ -32,5 +32,5 @@ WHERE h.route = i.route AND h.owner_account_id = i.owner_account_id
   AND h.collection_id = e."collectionId" AND h.episode_id = e."episodeId"
   AND h.reserved_incarnation = e."reservedIncarnation" AND h.reserved_generation::text = e."reservedGeneration"
   AND h.canonical_basis = e."canonicalBasis" AND encode(h.basis_digest, 'hex') = e."basisDigest"
-  AND h.state = 'live' AND h.original_custody_id IS NULL
+  AND h.mode = 'queued' AND h.state = 'live' AND h.original_custody_id IS NULL
 RETURNING h.episode_id AS "episodeId";

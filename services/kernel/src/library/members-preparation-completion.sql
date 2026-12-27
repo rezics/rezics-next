@@ -11,7 +11,7 @@ JOIN core.operational_work_original AS o
   ON o.partition_no = s.partition_no AND o.custody_id = s.custody_id
 WHERE h.route = :route::integer AND h.owner_account_id = :owner_account_id::uuid
   AND h.collection_id = :collection_id::uuid AND h.episode_id = :episode_id::uuid
-  AND h.state = 'live' AND h.complete AND h.source_exhausted AND h.failure_code IS NULL
+  AND h.mode = 'queued' AND h.state = 'live' AND h.complete AND h.source_exhausted AND h.failure_code IS NULL
   AND s.original_digest = o.request_digest AND o.sealed
   AND s.restore_generation::text = o.sdk_writer->>'restoreGeneration'
   AND s.result->>'kind' = 'complete' AND s.result->>'version' = h.progress_version::text

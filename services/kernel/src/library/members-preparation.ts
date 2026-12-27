@@ -5,6 +5,13 @@ import type { KeyRing } from '../tokens/seal.ts';
 import ownerFence from './owner-filter-native-binding-fence.sql';
 import { requireLibraryMembersPreparation } from './domain-binding.ts';
 import { collectionReadEligibility } from './collection-read-eligibility.ts';
+import {
+  ensureOwnerControl,
+  LIVE_LIMIT,
+  retireHeaders,
+  retireOldest,
+  setLiveCount,
+} from './members-preparation-quota.ts';
 import readHeader from './members-preparation-read.sql';
 import readResults from './members-preparation-results.sql';
 import step from './members-preparation-step.sql';
@@ -55,7 +62,6 @@ import {
 import type { OperationalWorkRegistration, OperationalWorkTransfer } from '../history/contract/index.ts';
 import type { LibraryDomain } from './contract/index.ts';
 
-const LIVE_LIMIT = 32;
 const IDLE_MS = 24 * 60 * 60 * 1000;
 const MAX_DEFINITIONS = 16;
 const BASIS_VERSION = 1;
@@ -207,7 +213,6 @@ type Header = {
   reserved_incarnation: string;
   reserved_generation: string;
 };
-type Retired = Readonly<{ collectionId: string; episodeId: string }>;
 
 function unsupported(): ProblemError {
   return new ProblemError('unsupported_query');
@@ -335,52 +340,10 @@ function currentCollectionSQL() {
     FOR SHARE`;
 }
 
-async function ensureOwnerControl(tx: OperationalTransaction, route: number, ownerAccountId: string) {
-  let row = (
-    await tx.query<{ live_count: number }>(
-      'SELECT live_count FROM library.members_preparation_owner WHERE route=$1 AND owner_account_id=$2 FOR UPDATE',
-      [route, ownerAccountId],
-    )
-  ).rows[0];
-  if (!row) {
-    await tx.query(
-      'INSERT INTO library.members_preparation_owner(route,owner_account_id,live_count) VALUES($1,$2,0) ON CONFLICT DO NOTHING',
-      [route, ownerAccountId],
-    );
-    row = (
-      await tx.query<{ live_count: number }>(
-        'SELECT live_count FROM library.members_preparation_owner WHERE route=$1 AND owner_account_id=$2 FOR UPDATE',
-        [route, ownerAccountId],
-      )
-    ).rows[0];
-  }
-  if (!row || !Number.isSafeInteger(row.live_count) || row.live_count < 0 || row.live_count > LIVE_LIMIT)
-    throw new ProblemError('dependency_unavailable');
-  return row.live_count;
-}
-
 function expired(row: Header, now: string): boolean {
   const readAt = row.last_read_at instanceof Date ? row.last_read_at.getTime() : Date.parse(row.last_read_at);
   const nowAt = Date.parse(now);
   return !Number.isFinite(readAt) || !Number.isFinite(nowAt) || readAt <= nowAt - IDLE_MS;
-}
-
-async function retireHeaders(
-  tx: OperationalTransaction,
-  route: number,
-  ownerAccountId: string,
-  episodeIds: readonly string[],
-): Promise<Retired[]> {
-  if (!episodeIds.length) return [];
-  const rows = (
-    await tx.query<Retired>(
-      `UPDATE library.members_preparation SET state='retired'
-       WHERE route=$1 AND owner_account_id=$2 AND episode_id=ANY($3::uuid[]) AND state='live'
-       RETURNING collection_id::text AS "collectionId",episode_id::text AS "episodeId"`,
-      [route, ownerAccountId, [...episodeIds]],
-    )
-  ).rows;
-  return rows;
 }
 
 /** Native private episode admission. Work starts only after Core and Access have admitted the current owner. */
@@ -500,7 +463,7 @@ export function createMembersPreparationNative(config: {
                 requested.canonical_basis AS requested_basis
                FROM unnest($3::bytea[],$4::text[]) AS requested(basis_digest,canonical_basis)
                JOIN library.members_preparation h ON h.route=$1 AND h.owner_account_id=$2
-                 AND h.basis_digest=requested.basis_digest AND h.state='live'
+                 AND h.basis_digest=requested.basis_digest AND h.mode='queued' AND h.state='live'
                FOR UPDATE OF h`,
               [route, actor.accountId, digestBytes, exactBases],
             )
@@ -521,7 +484,12 @@ export function createMembersPreparationNative(config: {
                 row.reserved_generation !== collection.generation,
             )
             .map(([, row]) => row.episode_id);
-          const cleanups: Retired[] = await retireHeaders(tx, route, actor.accountId, obsoleteIds);
+          const cleanups = await retireHeaders(
+            tx,
+            route,
+            actor.accountId,
+            obsoleteIds.map((episodeId) => ({ collectionId, episodeId })),
+          );
           liveCount -= cleanups.length;
           const obsolete = new Set(obsoleteIds);
           for (const [key, row] of found) if (obsolete.has(row.episode_id)) found.delete(key);
@@ -533,24 +501,7 @@ export function createMembersPreparationNative(config: {
             // read-only: protecting them for this admission does not advance their LRU time.
             // The owner has at most 32 live headers, so skipping these exact keys remains bounded.
             const retainedIds = [...found.values()].map((row) => row.episode_id);
-            const lru = (
-              await tx.query<{ episode_id: string }>(
-                `SELECT episode_id::text FROM library.members_preparation
-                 WHERE route=$1 AND owner_account_id=$2 AND state='live'
-                   AND NOT (episode_id=ANY($4::uuid[]))
-                 ORDER BY last_read_at ASC,episode_id ASC LIMIT $3 FOR UPDATE`,
-                [route, actor.accountId, need, retainedIds],
-              )
-            ).rows;
-            if (lru.length !== need) throw new ProblemError('dependency_unavailable');
-            cleanups.push(
-              ...(await retireHeaders(
-                tx,
-                route,
-                actor.accountId,
-                lru.map((row) => row.episode_id),
-              )),
-            );
+            cleanups.push(...(await retireOldest(tx, route, actor.accountId, need, retainedIds)));
             liveCount -= need;
           }
 
@@ -587,10 +538,7 @@ export function createMembersPreparationNative(config: {
           }
 
           if (cleanups.length || newKeys.length) {
-            await tx.query(
-              'UPDATE library.members_preparation_owner SET live_count=$3 WHERE route=$1 AND owner_account_id=$2',
-              [route, actor.accountId, liveCount],
-            );
+            await setLiveCount(tx, route, actor.accountId, liveCount);
           }
 
           const episodes = requestOrder.map((key) => {
@@ -617,7 +565,16 @@ export function createMembersPreparationNative(config: {
                 .sort((a, b) => a.collectionId.localeCompare(b.collectionId) || a.episodeId.localeCompare(b.episodeId)),
             ),
             cleanup: Object.freeze(
-              [...new Map(cleanups.map((item) => [`${item.collectionId}:${item.episodeId}`, item])).values()]
+              [
+                ...new Map(
+                  cleanups
+                    .filter((item) => item.mode === 'queued')
+                    .map(({ collectionId, episodeId }) => [
+                      `${collectionId}:${episodeId}`,
+                      { collectionId, episodeId },
+                    ]),
+                ).values(),
+              ]
                 .sort((a, b) => a.collectionId.localeCompare(b.collectionId) || a.episodeId.localeCompare(b.episodeId))
                 .map((item) => Object.freeze(item)),
             ),
@@ -721,7 +678,7 @@ export function createMembersPreparationNative(config: {
               `SELECT route,owner_account_id::text,collection_id::text,episode_id::text,canonical_basis,basis_digest,
                 state,last_read_at,workflow_id,reserved_incarnation,reserved_generation
                FROM library.members_preparation WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3
-                 AND episode_id=$4 AND state='live' FOR UPDATE`,
+                 AND episode_id=$4 AND mode='queued' AND state='live' FOR UPDATE`,
               [locator.route, locator.ownerAccountId, locator.collectionId, locator.episodeId],
             )
           ).rows;
@@ -734,7 +691,7 @@ export function createMembersPreparationNative(config: {
             return false;
           const changed = await tx.query(
             `UPDATE library.members_preparation SET last_read_at=GREATEST(last_read_at,$5::timestamptz)
-             WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3 AND episode_id=$4 AND state='live'`,
+             WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3 AND episode_id=$4 AND mode='queued' AND state='live'`,
             [locator.route, locator.ownerAccountId, locator.collectionId, locator.episodeId, now],
           );
           return changed.rowCount === 1;
@@ -783,7 +740,7 @@ export function createMembersPreparationNative(config: {
           `SELECT h.route,h.owner_account_id::text,h.collection_id::text,h.episode_id::text,h.canonical_basis,
             h.basis_digest,h.state,h.last_read_at,h.workflow_id,h.reserved_incarnation,h.reserved_generation
            FROM library.members_preparation h
-           WHERE h.route=$1 AND h.owner_account_id=$2 AND h.collection_id=$3 AND h.episode_id=$4 AND h.state='live'
+           WHERE h.route=$1 AND h.owner_account_id=$2 AND h.collection_id=$3 AND h.episode_id=$4 AND h.mode='queued' AND h.state='live'
              AND h.last_read_at>$5::timestamptz-interval '24 hours'
              AND h.reserved_incarnation=$6 AND h.reserved_generation=$7
            FOR UPDATE OF h`,
@@ -815,7 +772,7 @@ export function createMembersPreparationNative(config: {
         await tx.query<{ canonicalBasis: string; basisDigest: Buffer }>(
           `SELECT canonical_basis AS "canonicalBasis",basis_digest AS "basisDigest"
            FROM library.members_preparation
-           WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3 AND episode_id=$4 AND state='live'`,
+           WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3 AND episode_id=$4 AND mode='queued' AND state='live'`,
           [locator.route, locator.ownerAccountId, locator.collectionId, locator.episodeId],
         )
       ).rows;
@@ -849,7 +806,7 @@ export function createMembersPreparationNative(config: {
         await tx.query<{ canonicalBasis: string; basisDigest: Buffer }>(
           `SELECT canonical_basis AS "canonicalBasis",basis_digest AS "basisDigest"
            FROM library.members_preparation
-           WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3 AND episode_id=$4 AND state='live'`,
+           WHERE route=$1 AND owner_account_id=$2 AND collection_id=$3 AND episode_id=$4 AND mode='queued' AND state='live'`,
           [locator.route, locator.ownerAccountId, locator.collectionId, locator.episodeId],
         )
       ).rows;
