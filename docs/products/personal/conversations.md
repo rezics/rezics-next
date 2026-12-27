@@ -39,6 +39,25 @@ are separate actions. If the result is uncertain, choose **Retry the same operat
 The saved copy opens with its private draft ID. Use that ID in **Private drafts** when
 titles and message counts repeat. A new import leaves saved drafts untouched.
 
+## Compare two exports
+
+Choose both files together. Use **Compare** beside a result to keep its displayed
+message. You can also open a conversation and choose **Compare** on a particular
+message. Search again and choose a message from another conversation. Even when
+titles match, each side has its own conversation number, message number and path.
+
+Read the questions first. The nearest earlier human message may be missing.
+Step through the changed words and check each side’s sources and warnings.
+**Return to result** restores that search. Remove either choice to change it.
+
+Choose **Review only** on one side. Check the numbers before including a question
+that might identify someone. The JSON preview from this comparison leaves out
+spoilers and converts affected messages to plain text. Add replacements and check
+the exact copy. Use **Review TXT** for a handout without model details. To compare
+again later, export each reviewed JSON separately. Reopen `conversation-A.json` and
+`conversation-B.json` together and search for the words you kept.
+Keep the originals for omitted history and attachments.
+
 ## Compare branches
 
 In a long exchange, use **Shared prompts** to find questions with several answers.

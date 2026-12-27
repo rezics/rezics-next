@@ -1,7 +1,7 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
@@ -30,20 +30,42 @@ function differences(answers: Props['answers']) {
   const same = a.text === b.text;
   const passages = comparePassages(a.text, b.text, getLocale());
   const runs = [passages.before, passages.after];
-  const gaps = new Map<number, string[]>();
+  const gaps = new Map<number, { text: string; mark: number }[]>();
   if (!same && !passages.limited)
     runs.forEach((side, i) => {
       let offset = 0;
+      let mark = 0;
       for (const run of side) {
         if (!run.changed) offset += run.text.length;
         else {
-          const pair = gaps.get(offset) ?? ['', ''];
-          pair[i] = run.text;
+          const pair = gaps.get(offset) ?? [
+            { text: '', mark: -1 },
+            { text: '', mark: -1 },
+          ];
+          pair[i] = { text: run.text, mark: mark++ };
           gaps.set(offset, pair);
         }
       }
     });
   return { same, runs, changes: [...gaps.entries()].sort(([x], [y]) => x - y).map(([, pair]) => pair) };
+}
+
+// Scroll the two readings independently. Moving the document would hide
+// the controls or the opposite reading, especially when the columns stack.
+function AnswerBody({ runs, mark }: { runs: ReturnType<typeof comparePassages>['before']; mark: number | undefined }) {
+  const area = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = area.current;
+    if (!box || mark === undefined || mark < 0 || box.scrollHeight <= box.clientHeight) return;
+    const target = box.querySelectorAll('mark')[mark];
+    if (target)
+      box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+  }, [mark]);
+  return (
+    <div ref={area} className="max-h-[45dvh] min-w-0 overflow-y-auto">
+      <ComparedText runs={runs} />
+    </div>
+  );
 }
 
 function Evidence({ turn }: { turn: NonNullable<ArchiveAnswer['prompt']> }) {
@@ -105,6 +127,7 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
                 variant="outline"
                 size="icon"
                 aria-label={m.search_window_previous()}
+                focusableWhenDisabled
                 disabled={!change}
                 onClick={() => jump(change - 1)}
               >
@@ -116,6 +139,7 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
                 variant="outline"
                 size="icon"
                 aria-label={m.search_window_next()}
+                focusableWhenDisabled
                 disabled={change + 1 === changes.length}
                 onClick={() => jump(change + 1)}
               >
@@ -126,7 +150,7 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
         </div>
         {changes[change] && (
           <div className={columns} role="status">
-            {changes[change].map((text, i) => (
+            {changes[change].map(({ text }, i) => (
               <div key={i} className="min-w-0 text-sm">
                 <span className={help}>{pickLabel(picks[i]!)} · </span>
                 <bdi className="font-semibold whitespace-pre-wrap">
@@ -143,18 +167,22 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
       <div className={columns + ' divide-y sm:divide-x sm:divide-y-0'}>
         {answers.map((answer, i) => {
           const pick = picks[i]!;
-          const { prompt, generation, path, turn } = answer;
-          const reviewButton = (turns: number[]) => (
-            <Button
-              type="button"
-              disabled={disabled}
-              className="ui-control shrink"
-              variant={turns.length === 1 ? 'default' : 'outline'}
-              onClick={() => review(pick.index, turns)}
-            >
-              {m.conversation_compare_review({ turns: turns.map((n) => '#' + (n + 1)).join(' + ') })}
-            </Button>
-          );
+          const { prompt, model, provenance, path, turn } = answer;
+          const reviewButton = (turns: number[]) => {
+            const label = m.conversation_compare_review({ turns: turns.map((n) => '#' + (n + 1)).join(' + ') });
+            return (
+              <Button
+                type="button"
+                aria-label={label + ' · ' + pickLabel(pick)}
+                disabled={disabled}
+                className="ui-control shrink"
+                variant={turns.length === 1 ? 'default' : 'outline'}
+                onClick={() => review(pick.index, turns)}
+              >
+                {label}
+              </Button>
+            );
+          };
           return (
             <section
               key={pick.index}
@@ -203,7 +231,7 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
                   <p className={help}>
                     #{prompt.turn + 1} · <bdi>{prompt.speaker}</bdi>
                   </p>
-                  <p dir="auto" className="whitespace-pre-wrap">
+                  <p dir="auto" className="max-h-[30dvh] overflow-y-auto whitespace-pre-wrap">
                     {prompt.text}
                   </p>
                   <Evidence turn={prompt} />
@@ -214,19 +242,19 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
               <div className="grid min-w-0 gap-1">
                 <p className="text-sm font-semibold">
                   #{turn + 1} · <bdi>{answer.speaker}</bdi>
-                  {generation?.sourceModelName && (
+                  {(model || answer.agent) && (
                     <>
                       {' '}
-                      · <bdi>{generation.sourceModelName}</bdi>
+                      · <bdi>{model || m.conversation_model() + ' · ' + m.library_rich_source_unknown()}</bdi>
                     </>
                   )}
                 </p>
-                {generation && (
+                {provenance && (
                   <p className={help}>
-                    {generation.provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}
+                    {provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}
                   </p>
                 )}
-                <ComparedText runs={runs[i]!} />
+                <AnswerBody runs={runs[i]!} mark={changes[change]?.[i]?.mark} />
                 <Evidence turn={answer} />
               </div>
               <div className="flex flex-wrap gap-2">

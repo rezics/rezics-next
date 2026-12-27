@@ -110,13 +110,16 @@ export function ArchiveList({
       {!page.total && <p role="status">{m.search_no_results()}</p>}
       <ol className="min-w-0 divide-y">
         {page.rows.map((entry) => (
-          <li key={entry.position} className="flex min-w-0 items-center gap-1">
+          <li
+            key={entry.position}
+            className="flex min-w-0 flex-col items-end gap-1 pb-2 sm:flex-row sm:items-center sm:pb-0"
+          >
             <Button
               type="button"
               variant="ghost"
               data-entry={entry.position}
               disabled={disabled}
-              className="h-auto min-w-0 flex-1 justify-start gap-3 rounded-lg px-2 py-3 text-start whitespace-normal"
+              className="h-auto w-full min-w-0 justify-start gap-3 rounded-lg px-2 pt-3 pb-1 text-start whitespace-normal sm:flex-1 sm:pb-3"
               onClick={() => read({ kind: 'open', position: entry.position })}
             >
               <span className="self-start shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">

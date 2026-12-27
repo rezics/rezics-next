@@ -66,6 +66,38 @@ and literal replacements. An intact record preserves silent addressees too. The 
 download receive only the reviewed copy. Original media, parser diagnostics and replacement rules
 stay outside it. Opening the editor issues no save or publication command.
 
+### Compare separate exports
+
+A [student comparing two answers](research/product-visits/coursearchive.md) can pick the
+displayed turn in a result or a different turn inside an open conversation. The local
+[comparison](../apps/web/src/conversations/archive-comparison.tsx) requires two distinct
+records from one read. Store each record and turn position independently of its search
+query, page and row. Changing a filter invalidates the search positions in the worker.
+Returning to the first hit reruns its search when needed and focuses the original row.
+Clearing, cancelling the read or leaving releases both choices.
+
+Follow each retained parent path independently. Show the nearest earlier human turn on
+that path, even when a tool or another speaker intervenes. Keep directed replies separate.
+A linear import such as Claude follows retained transcript order. Original ancestry and
+missing files cannot be reconstructed. Compare visible body text only. Show omissions,
+attachment titles and source counts without fetching their destinations.
+
+The worker indexes the two chosen records in linear time, at most 2,000 messages and
+2 MiB each. Send two answers with at most two prompts and their path numbers. Avoid a
+second archive or an index of pairs. Reuse [Studio’s word comparison](../apps/web/src/studio/manuscript-text-diff.tsx)
+with at most 8,192 UTF-16 units and 1,024 segments per aligned region and 65,536 cells
+in total. Group changed runs by common text offset. Moving to a change scrolls
+each affected reading to its mark. Longer changes still show both complete visible
+texts, without word marks.
+
+**Review only** opens a single source with the indicated numbers selected and aliases on.
+Only a direct edge between selected turns survives projection. A JSON preview from this
+comparison flattens bodies containing concealed content to visible text before applying
+replacements and marks the copy edited. Limit this conversion to 20,000 line breaks
+across the selected bodies. The ordinary import retains native spoilers.
+Review and download each copy independently. Reopening two reviewed files starts a new
+batch with new positions and only the context each file kept.
+
 ## Identify the answer's model
 
 A participant can switch models between replies. Attach generation evidence to the **individual answer**.

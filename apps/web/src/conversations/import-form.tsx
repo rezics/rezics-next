@@ -40,10 +40,10 @@ export function ImportForm({ start, visitor }: ImportProps) {
   const [comparison, compare] = useState<Extract<ArchiveResult, { kind: 'comparison' }>>();
   const anchor = useRef<HTMLDivElement>(null);
   const returning = useRef<number | 'paste' | 'file' | 'top' | null>(null);
-  function forgetPicks() {
+  const forgetPicks = useCallback(() => {
     setPicks([]);
     compare(undefined);
-  }
+  }, []);
   const reset = useCallback(() => {
     reader.stop();
     returning.current = 'file';
@@ -56,7 +56,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
     report(undefined);
     warn([]);
     wait(false);
-  }, [reader]);
+  }, [reader, forgetPicks]);
   const active = !!text || !!page || !!chosen || busy;
   const { release, requestDiscard, requestNavigation } = useAuthoringDeparture(
     active,
@@ -142,6 +142,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
       if (busy || !page) return;
       if (chosen) back();
       if (picks.some((pick) => pick.index === index)) {
+        returning.current = 'top';
         setPicks(picks.filter((pick) => pick.index !== index));
         return;
       }
@@ -219,7 +220,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
       {chosen ? (
         <ImportReview
           item={chosen.item}
-          review={chosen.turns ? { index: chosen.position, turns: chosen.turns } : undefined}
+          review={chosen.review && { ...chosen.review, side: picks[0]!.index === chosen.review.index ? 'A' : 'B' }}
           control={page && !comparison ? control : undefined}
           entry={comparison ? undefined : page?.rows.find((entry) => entry.position === chosen.position)}
           matched={!!page?.phrase}
