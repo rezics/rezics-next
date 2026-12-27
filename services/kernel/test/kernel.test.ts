@@ -598,6 +598,8 @@ const typed = [
   'PUT /v1/subjects/:id/ratings/:questionId/vote',
   'DELETE /v1/subjects/:id/ratings/:questionId/vote',
   'GET /v1/subjects/:id/ratings/:questionId/vote',
+  'POST /v1/me/rating-questions/$directory',
+  'POST /v1/me/rating-questions/$answers',
   'GET /v1/me/rating-questions',
   'POST /v1/me/rating-questions',
   'PUT /v1/me/rating-questions/:questionId/lifecycle',

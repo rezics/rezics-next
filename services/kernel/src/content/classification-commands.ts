@@ -220,7 +220,7 @@ export async function classifyDiscussion(
       if (body.asManager && !canManage) throw new GrantDeniedError();
       const current = await classificationPolicy(home, realm);
       if (current.boardId !== policy.boardId || current.revision !== policy.revision) conflict();
-      const row = await source.run(tx, { route, thread_id: threadId });
+      const row = await source.run(tx, { route, thread_id: threadId, term: '', headline: '' });
       if (
         !row ||
         row.board_id !== policy.boardId ||
@@ -242,7 +242,7 @@ export async function classifyDiscussion(
     },
     async (tx) => {
       const { fields, boardId, revision: policyRevision } = await classificationPolicy(tx, realm);
-      const row = await source.run(tx, { route, thread_id: threadId });
+      const row = await source.run(tx, { route, thread_id: threadId, term: '', headline: '' });
       if (!row || !row.first_post_id || !row.head_revision_id || !row.created_at) throw new ContentNotFoundError();
       if (
         policyRevision !== body.policyRevision ||

@@ -9,6 +9,7 @@ const yes = t.Optional(t.Literal('yes'));
 export const PublicDiscussionClassificationsQuery = t.Object(
   {
     filters: t.Optional(t.String({ minLength: 36, maxLength: 1183 })),
+    query: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
     questionsOnly: yes,
     answerStatus: t.Optional(t.Union([t.Literal('accepted'), t.Literal('no-accepted-answer')])),
     descendants: yes,
