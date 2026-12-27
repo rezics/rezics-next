@@ -1,4 +1,5 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { BacklinkPassage, citedPassage } from './backlink-passage';
 import { ReferencePassages, savedPassages } from './reference-passages';
 import { knowledgeLiveHref } from './public-read';
 import { PassagePreview } from './passage-preview';
@@ -96,6 +97,13 @@ type ReferenceRepairOperations = {
 
 type BacklinkVisit = {
   opener: HTMLButtonElement;
+  sourceDetail: string | null;
+  occurrenceDetail: string | null;
+  position: number;
+  total: number;
+  move: (position: number) => void;
+  returnToDocument: () => void;
+  canInspect: boolean;
   targetTitle: string;
   onRetire: (state: 'signed-out' | 'retired') => void;
   notebookId: string;
@@ -240,6 +248,8 @@ export function ReferenceRepairVisit({
   const [busy, setBusy] = useState(false);
   const active = useRef(false);
   const running = useRef(false);
+  const resume = useRef(false);
+  const stepped = useRef(false);
   const lastField = useRef<InputName>('documentId');
   const form = useRef<HTMLFormElement>(null);
   const feedback = useRef<HTMLHeadingElement>(null);
@@ -264,8 +274,13 @@ export function ReferenceRepairVisit({
     if (view.state === 'editing') {
       if (view.issue) focusField(view.issue.field);
       else if (previousState.current === 'review' || previousState.current === 'context') focusField(lastField.current);
-    } else if (view.state !== 'loading' && (view.state !== 'context' || previousState.current !== 'loading'))
+    } else if (
+      view.state !== 'loading' &&
+      (view.state !== 'context' || previousState.current !== 'loading' || stepped.current)
+    ) {
       feedback.current?.focus();
+      stepped.current = false;
+    }
     previousState.current = view.state;
   }, [view, busy]);
 
@@ -387,16 +402,7 @@ export function ReferenceRepairVisit({
     const result = await inspect(old, notebookId);
     if (!current()) return null;
     if (retired(result.state)) return null;
-    if (
-      result.state !== 'ready' ||
-      result.mediaSelection?.representation !== 'authoring' ||
-      result.documentId !== old.documentId ||
-      result.revisionId !== old.revisionId ||
-      result.sha256 !== old.sha256 ||
-      !old.blockId
-    )
-      return '';
-    return inspectedPassage(result.body, referenceBlock(result.body, old.blockId));
+    return citedPassage(result, old, 'authoring')?.excerpt ?? '';
   }
 
   async function preview(source: Source, address = link) {
@@ -661,6 +667,13 @@ export function ReferenceRepairVisit({
     }
   }
 
+  function step(offset: number) {
+    if (!backlink || !current() || running.current || !open || view.state !== 'context') return;
+    stepped.current = true;
+    setView({ state: 'loading' });
+    backlink.move(backlink.position + offset);
+  }
+
   const content = (
     <div
       className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
@@ -678,6 +691,31 @@ export function ReferenceRepairVisit({
         }
       }}
     >
+      {backlink && view.state === 'context' && backlink.total > 1 && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className={knowledgeControl}
+            disabled={busy || backlink.position === 0}
+            onClick={() => step(-1)}
+          >
+            {m.knowledge_backlinks_before({}, options)}
+          </Button>
+          <span className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+            {backlink.position + 1} / {backlink.total}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            className={knowledgeControl}
+            disabled={busy || backlink.position + 1 === backlink.total}
+            onClick={() => step(1)}
+          >
+            {m.knowledge_backlinks_after({}, options)}
+          </Button>
+        </div>
+      )}
       {status && (
         <p
           ref={feedback}
@@ -721,6 +759,11 @@ export function ReferenceRepairVisit({
             ref={view.state === 'context' && !view.failed ? feedback : null}
           >
             <bdi>{source.title}</bdi>
+            {backlink?.sourceDetail && (
+              <bdi dir="ltr" className="ms-2 font-mono text-xs font-normal text-muted-foreground">
+                {backlink.sourceDetail}
+              </bdi>
+            )}
           </h2>
           {source.excerpt ? (
             <PassagePreview text={source.excerpt} />
@@ -735,13 +778,34 @@ export function ReferenceRepairVisit({
             <span className="tabular-nums">[{source.number}] </span>
             <span className="sr-only">{copy.role} </span>
             {copy.roles[source.reference.role]}{' '}
+            {backlink?.occurrenceDetail && (
+              <bdi dir="ltr" className="me-1 font-mono text-xs">
+                {backlink.occurrenceDetail}
+              </bdi>
+            )}
             {source.label && <bdi className="whitespace-pre-wrap text-foreground">{source.label}</bdi>}
           </p>
-          {view.state === 'context' && backlink && (
-            <p className="text-sm">
-              <span className="text-muted-foreground">{wasPassage ? copy.passage : copy.whole}</span> ·{' '}
-              <bdi>{backlink.targetTitle}</bdi>
-            </p>
+          {view.state === 'context' && backlink && before?.kind === 'revision' && (
+            <div className="min-w-0 space-y-2 border-t border-border pt-3">
+              <p className="text-sm">
+                <span className="text-muted-foreground">{wasPassage ? copy.passage : copy.whole}</span> ·{' '}
+                <bdi>{backlink.targetTitle}</bdi>{' '}
+                <ResourceIdentifier locale={locale} label={copy.revisionId} value={before.revisionId} />
+              </p>
+              {backlink.canInspect && (
+                <BacklinkPassage
+                  target={before}
+                  locale={locale}
+                  busy={busy}
+                  check={(reading, receive) =>
+                    void during(async () => {
+                      const result = await inspect(before, reading === 'authoring' ? backlink.notebookId : null);
+                      if (current() && !retired(result.state)) receive(result);
+                    })
+                  }
+                />
+              )}
+            </div>
           )}
           <KnowledgeDetails label={copy.details}>
             <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-3">
@@ -776,9 +840,10 @@ export function ReferenceRepairVisit({
             type="button"
             className={knowledgeControl}
             disabled={busy}
+            variant="outline"
             onClick={() => void during(() => chooseSaved(view.source))}
           >
-            {busy ? m.knowledge_private_readback({}, options) : m.knowledge_backlinks_choose({}, options)}
+            {m.knowledge_backlinks_choose({}, options)}
           </Button>
           <Button
             type="button"
@@ -1029,9 +1094,24 @@ export function ReferenceRepairVisit({
       )}
       {!backlink && <SourceLink address={selection.address} locale={locale} />}
       {backlink && view.state !== 'loading' && view.state !== 'choosing' && (
-        <Button type="button" variant="ghost" className={knowledgeControl} onClick={dismiss} disabled={busy}>
-          {m.knowledge_backlinks_return({}, options)}
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button type="button" variant="ghost" className={knowledgeControl} onClick={dismiss} disabled={busy}>
+            {m.knowledge_backlinks_return({}, options)}
+          </Button>
+          {view.state === 'context' && (
+            <Button
+              type="button"
+              className={knowledgeControl}
+              disabled={busy}
+              onClick={() => {
+                resume.current = true;
+                dismiss();
+              }}
+            >
+              {m.knowledge_history_return({}, options)}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1041,7 +1121,7 @@ export function ReferenceRepairVisit({
       open={open}
       title={m.knowledge_backlinks_heading({}, options)}
       description={
-        view.state === 'context'
+        view.state === 'context' || view.state === 'loading' || view.state === 'missing' || view.state === 'stale'
           ? m.knowledge_backlinks_source_revision({}, options)
           : m.knowledge_reference_repair_heading({}, options)
       }
@@ -1052,7 +1132,9 @@ export function ReferenceRepairVisit({
         if (!next) dismiss();
       }}
       onOpenChangeComplete={(next) => {
-        if (!next) backlink.close(['saved', 'stale', 'not-found', 'denied', 'uncertain'].includes(view.state));
+        if (next) return;
+        backlink.close(['saved', 'stale', 'not-found', 'denied', 'uncertain'].includes(view.state));
+        if (resume.current && current()) backlink.returnToDocument();
       }}
     >
       {content}

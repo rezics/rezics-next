@@ -1,6 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Link } from '@tanstack/react-router';
@@ -47,11 +48,13 @@ export type KnowledgeHistoryBacklinks = Readonly<{
 type Selection = Pick<KnowledgeNotebookRow, 'notebookId' | 'title'> & { detail?: string };
 type Ready = Extract<KnowledgeBacklinksRead, { state: 'ready' }>;
 type Relationship = 'all' | 'references' | 'copies' | KnowledgeReference['role'];
+type Filter = { relationship: Relationship; query: string };
+type Occurrence = Ready['page']['items'][number]['references'][number];
 type ReadView =
   | { state: 'idle' | 'loading' }
   | Exclude<KnowledgeBacklinksRead, { state: 'ready' | 'unavailable' }>
-  | (Ready & { navigation: KnowledgeHistoryNavigation; relationship: Relationship })
-  | { state: 'unavailable'; navigation: KnowledgeHistoryNavigation };
+  | (Ready & Filter & { navigation: KnowledgeHistoryNavigation })
+  | { state: 'unavailable'; navigation: KnowledgeHistoryNavigation; filter?: Filter | undefined };
 type NotebookRead =
   | Exclude<KnowledgeNavigationResult, { state: 'ready' }>
   | { state: 'ready'; page: Extract<KnowledgeNavigationPage, { kind: 'owned' }> };
@@ -137,9 +140,10 @@ export function KnowledgeBacklinksPanel({
   const heading = useId();
   const pickerHeading = useId();
   const relationshipId = useId();
+  const controls = useRef(new Map<Occurrence, HTMLButtonElement>());
+  const filter = useRef<HTMLInputElement>(null);
   const chooser = useRef<HTMLButtonElement>(null);
   const jump = useRef<HTMLButtonElement>(null);
-  const firstContext = useRef<HTMLButtonElement>(null);
   const [inspection, setInspection] = useState<ComponentProps<typeof ReferenceRepairVisit> | null>(null);
   const options = { locale: locale as never };
   const [view, setView] = useState<ReadView>({ state: 'idle' });
@@ -203,7 +207,7 @@ export function KnowledgeBacklinksPanel({
     }
     return true;
   }
-  async function read(navigation: KnowledgeHistoryNavigation, event?: MouseEvent<HTMLElement>, keep?: Relationship) {
+  async function read(navigation: KnowledgeHistoryNavigation, event?: MouseEvent<HTMLElement>, keep?: Filter) {
     const ticket = begin(event);
     if (ticket === null) return;
     const request: KnowledgeBacklinksRequest = {
@@ -223,11 +227,14 @@ export function KnowledgeBacklinksPanel({
       setView({
         ...result,
         navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
+        query: result.page.items.length > 1 && keep ? keep.query : '',
         relationship:
-          keep && sourceChoices(result.page.items, locale).some((choice) => choice.value === keep) ? keep : 'all',
+          keep && sourceChoices(result.page.items, locale).some((choice) => choice.value === keep.relationship)
+            ? keep.relationship
+            : 'all',
       });
     } else if (result.state === 'unavailable') {
-      setView({ state: 'unavailable', navigation });
+      setView({ state: 'unavailable', navigation, filter: keep });
     } else {
       setView(result);
     }
@@ -270,17 +277,19 @@ export function KnowledgeBacklinksPanel({
 
   const common = { type: 'button' as const, variant: 'outline' as const };
   const roleCopy = referenceCopy(locale);
-  const { page, navigation, relationship } =
-    view.state === 'ready' ? view : { page: null, navigation: null, relationship: 'all' };
+  const { page, navigation, relationship, query } =
+    view.state === 'ready' ? view : { page: null, navigation: null, relationship: 'all' as const, query: '' };
   const next = page?.next ?? null;
   const choices = page ? sourceChoices(page.items, locale) : [];
   const hasFilter = choices.length > 1;
   const role = referenceRoles.find((role) => role === relationship);
+  const needle = query.trim().toLocaleLowerCase(locale);
   const rows =
     page?.items.map((item) => {
       const references = role ? item.references.filter((ref) => ref.role === role) : item.references;
       const visible =
-        relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0);
+        (!needle || item.title.toLocaleLowerCase(locale).includes(needle) || item.documentId.includes(needle)) &&
+        (relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0));
       return { item, references, visible };
     }) ?? [];
   const duplicates = identityPeers(
@@ -288,12 +297,28 @@ export function KnowledgeBacklinksPanel({
     ({ item }) => item.documentId,
     ({ item }) => [item.title],
   );
-  const first =
-    rows.length > 1 || (rows[0]?.item.references.length ?? 0) > 1
-      ? rows.find((row) => row.visible && row.references.length)?.references[0]
-      : undefined;
-  function inspect(selection: ReferenceRepairSelection, opener: HTMLButtonElement) {
-    if (!current() || running.current || !navigation) return;
+  // Keep the source and occurrence together. Reference IDs are only unique within their source.
+  const matches = rows.filter((row) => row.visible);
+  const occurrences = matches.flatMap(({ item, references }) => references.map((reference) => ({ item, reference })));
+  const first = rows.length > 1 || occurrences.length > 1 ? occurrences[0]?.reference : undefined;
+  function inspect(position: number) {
+    const entry = occurrences[position];
+    if (!entry || !current() || running.current || !navigation) return;
+    const { item, reference } = entry;
+    const opener = controls.current.get(reference);
+    if (!opener?.isConnected) return;
+    const selection: ReferenceRepairSelection = {
+      address: { notebookId: sourceNotebookId, documentId: item.documentId },
+      sourceRevisionId: item.revisionId,
+      sourceSha256: item.sha256,
+      ...reference,
+      target: {
+        kind: 'revision',
+        documentId: address.documentId,
+        revisionId: target.revisionId,
+        sha256: target.sha256,
+      },
+    };
     focus.cancel();
     const canRevise = operations.repairAdmission === 'available';
     // Freeze the clicked occurrence. A parent render must not restart the visit or lose an exact retry.
@@ -313,6 +338,21 @@ export function KnowledgeBacklinksPanel({
       },
       backlink: {
         opener,
+        position,
+        total: occurrences.length,
+        move: inspect,
+        returnToDocument: operations.returnToDocument,
+        occurrenceDetail:
+          item.references.length > 1
+            ? shortenIdentifier(
+                reference.referenceId,
+                item.references.map((ref) => ref.referenceId),
+              )
+            : null,
+        sourceDetail: duplicates.has(item.documentId)
+          ? shortenIdentifier(item.documentId, duplicates.get(item.documentId))
+          : null,
+        canInspect: !!operations.source.inspectReference,
         targetTitle: target.title,
         onRetire,
         notebookId: address.notebookId,
@@ -326,7 +366,7 @@ export function KnowledgeBacklinksPanel({
           setInspection(null);
           if (refresh) {
             results.current?.focus();
-            void read(navigation, undefined, relationship);
+            void read(navigation, undefined, { relationship, query });
           }
         },
       },
@@ -338,7 +378,7 @@ export function KnowledgeBacklinksPanel({
     control.focus();
   }
   function returnToSources() {
-    moveTo(chooser.current ?? jump.current);
+    moveTo(filter.current ?? chooser.current ?? jump.current);
   }
   const back = (
     <Button className={knowledgeControl} {...common} variant="ghost" onClick={returnToSources}>
@@ -473,8 +513,34 @@ export function KnowledgeBacklinksPanel({
                 {page.items.length ? (
                   <>
                     <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_source_current({}, options)}</p>
-                    {(hasFilter || first) && (
+                    {(rows.length > 1 || hasFilter || first) && (
                       <div className="flex min-w-0 flex-wrap items-end gap-2">
+                        {rows.length > 1 && (
+                          <Field className="min-w-0 sm:w-auto sm:min-w-52 sm:flex-1">
+                            <FieldLabel htmlFor={`${relationshipId}-query`}>
+                              {m.knowledge_backlinks_titles({}, options)}
+                            </FieldLabel>
+                            <Input
+                              id={`${relationshipId}-query`}
+                              ref={filter}
+                              type="search"
+                              autoComplete="off"
+                              spellCheck={false}
+                              maxLength={512}
+                              value={query}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value;
+                                if (!current() || running.current) return;
+                                focus.cancel();
+                                setView((previous) =>
+                                  previous.state === 'ready' && previous.page === page
+                                    ? { ...previous, query: value }
+                                    : previous,
+                                );
+                              }}
+                            />
+                          </Field>
+                        )}
                         {hasFilter && (
                           <Field className="min-w-0 sm:w-auto sm:min-w-52">
                             <FieldLabel htmlFor={relationshipId}>{m.rwkbsource_filter({}, options)}</FieldLabel>
@@ -514,12 +580,17 @@ export function KnowledgeBacklinksPanel({
                             {...common}
                             ref={jump}
                             className={`${knowledgeControl} scroll-mt-24`}
-                            onClick={() => moveTo(firstContext.current)}
+                            onClick={() => moveTo(controls.current.get(first) ?? null)}
                           >
                             {m.rwkbsource_first({}, options)}
                           </Button>
                         )}
                       </div>
+                    )}
+                    {rows.length > 1 && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {m.knowledge_backlinks_count({ sources: matches.length, links: occurrences.length }, options)}
+                      </p>
                     )}
                     <ul
                       className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]"
@@ -535,13 +606,13 @@ export function KnowledgeBacklinksPanel({
                         }
                       }}
                     >
-                      {rows.map(({ item, references, visible }, index) => {
+                      {matches.map(({ item, references }, index) => {
                         const id = `${relationshipId}-source-${index}`;
                         const repeated = duplicates.get(item.documentId);
                         const occurrenceIds = item.references.map((reference) => reference.referenceId);
 
                         return (
-                          <li key={item.documentId} hidden={!visible} className="min-w-0 space-y-1 py-2">
+                          <li key={item.documentId} className="min-w-0 space-y-1 py-2">
                             <div id={id} className="flex flex-wrap items-baseline gap-x-2">
                               <Link
                                 to="/knowledge/notebooks/$notebookId/documents/$documentId"
@@ -567,11 +638,11 @@ export function KnowledgeBacklinksPanel({
                             )}
                             {item.references.length > 0 && (
                               <ul className="min-w-0 space-y-1 text-sm">
-                                {item.references.map((reference, position) => {
+                                {references.map((reference, position) => {
                                   const occurrence = `${id}-reference-${position}`;
                                   const isFirst = reference === first;
                                   return (
-                                    <li key={reference.referenceId} hidden={!!role && role !== reference.role}>
+                                    <li key={reference.referenceId}>
                                       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                                         <span id={occurrence} className="min-w-0">
                                           {roleCopy.roles[reference.role]}
@@ -589,24 +660,13 @@ export function KnowledgeBacklinksPanel({
                                           variant="outline"
                                           className={`${knowledgeControl} scroll-mt-24`}
                                           aria-haspopup="dialog"
-                                          ref={isFirst ? firstContext : null}
+                                          ref={(button) => {
+                                            if (button) controls.current.set(reference, button);
+                                            else controls.current.delete(reference);
+                                          }}
                                           aria-describedby={`${id} ${occurrence}`}
-                                          onClick={(event) =>
-                                            inspect(
-                                              {
-                                                address: { notebookId: sourceNotebookId, documentId: item.documentId },
-                                                sourceRevisionId: item.revisionId,
-                                                sourceSha256: item.sha256,
-                                                ...reference,
-                                                target: {
-                                                  kind: 'revision',
-                                                  documentId: address.documentId,
-                                                  revisionId: target.revisionId,
-                                                  sha256: target.sha256,
-                                                },
-                                              },
-                                              event.currentTarget,
-                                            )
+                                          onClick={() =>
+                                            inspect(occurrences.findIndex((entry) => entry.reference === reference))
                                           }
                                         >
                                           {m.knowledge_backlinks_context({}, options)}
@@ -665,7 +725,7 @@ export function KnowledgeBacklinksPanel({
                         );
                       })}
                     </ul>
-                    {hasFilter && !first && back}
+                    {(rows.length > 1 || hasFilter) && !first && back}
                   </>
                 ) : (
                   <p role="status">
@@ -712,7 +772,11 @@ export function KnowledgeBacklinksPanel({
             {view.state === 'unavailable' && (
               <>
                 <p role="alert">{m.knowledge_backlinks_unavailable({}, options)}</p>
-                <Button className={knowledgeControl} {...common} onClick={(event) => void read(view.navigation, event)}>
+                <Button
+                  className={knowledgeControl}
+                  {...common}
+                  onClick={(event) => void read(view.navigation, event, view.filter)}
+                >
                   {m.knowledge_navigation_retry({}, options)}
                 </Button>
               </>
