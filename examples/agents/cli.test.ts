@@ -33,7 +33,26 @@ test('one host serves the installed guides offline and denies a direct call outs
   const index = await rpc('tools/call', { name: 'rezics_capabilities', arguments: {} });
   expect(JSON.stringify(index)).not.toContain('private-test-value');
   const capabilities = JSON.parse(index.result.content[0].text);
+  expect(index.result.structuredContent).toEqual(capabilities);
   expect(capabilities.tools.map(({ name }: { name: string }) => name)).toEqual(names);
+  const describe = async (tool: string) =>
+    (
+      await rpc('tools/call', {
+        name: 'rezics_capabilities',
+        arguments: { tool },
+      })
+    ).result;
+  const detail = await describe('knowledge_publish');
+  expect(detail.structuredContent).toMatchObject({
+    access: 'publish',
+    annotations: { destructiveHint: true },
+    inputSchema: { type: 'object' },
+  });
+  const denied = await describe('subject_create');
+  expect(denied.isError).toBe(true);
+  expect(denied.structuredContent).toEqual(JSON.parse(denied.content[0].text));
+  expect(denied.structuredContent.error).toMatchObject({ code: 'tool_unavailable', next: 'list_tools' });
+  expect(JSON.stringify(denied)).not.toContain('inputSchema');
   const resources = (await rpc('resources/list')).result.resources;
   for (const { topic, href } of capabilities.guides) {
     const uri = 'rezics://skills/' + topic;

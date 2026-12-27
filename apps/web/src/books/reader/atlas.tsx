@@ -1,6 +1,6 @@
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
 import { lazy, Suspense } from 'react';
-import { atlasBlock } from '../../atlas/embed-model';
+import { atlasBlock } from '../../atlas/atlas-block';
 
 const AtlasEmbed = lazy(() => import('../../atlas/embed').then(({ AtlasEmbed }) => ({ default: AtlasEmbed })));
 

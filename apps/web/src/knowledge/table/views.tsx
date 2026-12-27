@@ -1,6 +1,7 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { knowledgeActionLink } from '../workspace';
-import { stages, type Study } from './records';
+import { m } from '../../paraglide/messages.js';
+import { stages, withAnswer, type Property, type Study, type View } from './records';
 import type { TableCopy } from './copy';
 
 type Actions = {
@@ -12,9 +13,10 @@ type Actions = {
 export function StudyViews({
   rows,
   matches,
-  board,
+  view,
+  properties,
   ...actions
-}: Actions & { rows: Study[]; matches: Study[]; board: boolean }) {
+}: Actions & { rows: Study[]; matches: Study[]; view: View; properties: Property[] }) {
   const { copy, edit, move } = actions;
   function identity(row: Study) {
     return (
@@ -47,17 +49,41 @@ export function StudyViews({
       }}
     />
   );
-  if (board)
+  const groupBy = properties.find((p) => p.key === view.group);
+  const choice = groupBy?.type === 'choice' ? groupBy : undefined;
+  const answers = (row: Study) => {
+    const fields = properties.filter((p) => !(view.board && p === choice) && row.answers?.[p.key] !== undefined);
+    if (!fields.length) return null;
+    return (
+      <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {fields.map(({ key, name }) => (
+          <div className="min-w-0" key={key}>
+            <dt className="inline text-muted-foreground">
+              <bdi>{name}</bdi> ·{' '}
+            </dt>
+            <dd className="inline font-medium">
+              <bdi>{row.answers?.[key]}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  };
+  if (view.board) {
+    const groups = choice
+      ? [...choice.options.map((value) => ({ value, label: value })), { value: '', label: m.subject_value_none() }]
+      : stages.map((value) => ({ value, label: copy[value] }));
+    const groupValue = (row: Study) => (choice ? (row.answers?.[choice.key] ?? '') : row.status);
     return (
       <div className="grid min-w-0 gap-5 @2xl:grid-cols-3">
-        {stages.map((stage) => {
-          const group = rows.filter((row) => row.status === stage);
-          const total = matches.filter((row) => row.status === stage).length;
+        {groups.map(({ value, label }) => {
+          const group = rows.filter((row) => groupValue(row) === value);
+          const total = matches.filter((row) => groupValue(row) === value).length;
           return (
-            <section key={stage} className="min-w-0 space-y-2">
-              <h2 className="flex items-center justify-between border-b border-border pb-2 font-semibold">
-                {copy[stage]}
-                <span className="text-sm font-normal tabular-nums text-muted-foreground">
+            <section key={value} className="min-w-0 space-y-2">
+              <h2 className="flex items-center justify-between gap-2 border-b border-border pb-2 font-semibold">
+                <bdi>{label}</bdi>
+                <span className="shrink-0 text-sm font-normal tabular-nums text-muted-foreground">
                   {group.length}
                   {matches.length > rows.length && ` / ${total}`}
                 </span>
@@ -73,11 +99,25 @@ export function StudyViews({
                       {row.finding}
                     </p>
                   )}
+                  {answers(row)}
                   <div className="grid grid-cols-[1fr_minmax(7rem,46%)] items-center gap-2">
-                    <span className="text-muted-foreground">
+                    <div className="text-muted-foreground">
                       {copy.year} {row.year ?? '—'}
-                    </span>
-                    {status(row)}
+                      {choice && <div className="text-foreground">{copy[row.status]}</div>}
+                    </div>
+                    {choice ? (
+                      <ChoiceField
+                        wrap
+                        aria-label={`${choice.name} #${row.id} · ${row.title}`}
+                        items={groups}
+                        value={value}
+                        onValueChange={(next) => {
+                          if (next !== value) move({ ...row, answers: withAnswer(row.answers, choice.key, next) });
+                        }}
+                      />
+                    ) : (
+                      status(row)
+                    )}
                   </div>
                 </article>
               ))}
@@ -86,6 +126,7 @@ export function StudyViews({
         })}
       </div>
     );
+  }
   return (
     <table className="block w-full table-fixed text-start text-sm @2xl:table">
       <thead className="sr-only @2xl:not-sr-only">
@@ -96,7 +137,10 @@ export function StudyViews({
           <th scope="col" className="w-[10%]">
             {copy.year}
           </th>
-          <th scope="col">{copy.finding}</th>
+          <th scope="col">
+            {copy.finding}
+            {properties.length > 0 && ` · ${copy.properties}`}
+          </th>
           <th scope="col" className="w-[22%]">
             {copy.status}
           </th>
@@ -119,6 +163,7 @@ export function StudyViews({
               <p dir="auto" className="line-clamp-3 whitespace-pre-wrap">
                 {row.finding}
               </p>
+              {answers(row)}
             </td>
             <td className="row-start-3">{status(row)}</td>
           </tr>

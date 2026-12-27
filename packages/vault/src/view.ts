@@ -1,4 +1,5 @@
 // These operations work on a projected view without opening a device, database or worker.
+export { vaultStatus, type VaultStatus } from './status';
 export { at, heads, safeContent, summary } from './history';
 export {
   restorable,

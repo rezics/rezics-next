@@ -4,6 +4,7 @@ Start with the [product model](product-model.md) for the boundaries between the 
 data, analytics, applications and services. Use the [module map](architecture/README.md) to
 find the code owner. Use the [product guide](products/index.md) to reproduce a journey.
 Check [release scope](scope.md) before treating an implemented capability as publicly available.
+For supported programmatic entry points and gaps, see [agent-native products](architecture/agent-native.md#find-an-entry-point).
 
 ## Trace a complete operation
 

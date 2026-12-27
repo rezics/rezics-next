@@ -11,13 +11,18 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HistoryOutline } from './hosted-history-view';
 import type { HostedOutlineWindow } from './hosted-outline-window';
 import {
+  matchesPublicChapter,
+  publicationPointReplacement,
   publicationPointAncestors,
   publicationPointReady,
   type HostedPublicationPointVisit,
   type PublicationPointAnchor,
 } from './hosted-publication-point';
-import { HostedPublicationPointComparison } from './hosted-publication-point-comparison';
-import type { readPublicPointPin } from './hosted-publication-point-public';
+import {
+  HostedPublicationPointComparison,
+  ReplacementSummary,
+  type PublicPinReader,
+} from './hosted-publication-point-comparison';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import { HostedSourceConsentView, usePointDeparture } from './hosted-source-consent-view';
@@ -61,6 +66,10 @@ function Window({
   }
   const published = command.kind === 'active' && command.phase === 'acknowledged';
   if (published && state.kind === 'failed' && command.readbackError) return null;
+  const replacing = command.kind === 'active' && command.operation === 'replace' && !published;
+  const matching = replacing && publicSnapshot;
+  const items = state.kind === 'ready' ? state.page.items : [];
+  const visible = matching ? items.filter((item) => matchesPublicChapter(command, item)) : items;
   const title = published
     ? m.studio_release_frozen_outline({}, options)
     : publicSnapshot
@@ -68,7 +77,7 @@ function Window({
       : m.studio_draft_point_outline({}, options);
   const contents = (
     <>
-      {!published ? <p className="studio-help">{m.studio_draft_point_window_help({}, options)}</p> : null}
+      {!published && !replacing ? <p className="studio-help">{m.studio_draft_point_window_help({}, options)}</p> : null}
       {state.kind === 'loading' ? <p role="status">{m.studio_draft_point_loading({}, options)}</p> : null}
       {state.kind === 'failed' ? (
         <div className="studio-stack" role="alert">
@@ -110,9 +119,13 @@ function Window({
             <HistoryOutline page={state.page} title={m.studio_book_history_current_release({}, options)} />
           ) : (
             <>
-              {!state.page.items.length ? <p>{m.studio_draft_point_empty({}, options)}</p> : null}
+              {!visible.length ? (
+                <p role="status">
+                  {matching ? bookReleaseCopy[locale].noMatch : m.studio_draft_point_empty({}, options)}
+                </p>
+              ) : null}
               <ol className="studio-draft-list">
-                {state.page.items.map((item) => (
+                {visible.map((item) => (
                   <li key={item.occurrenceId} className="studio-stack">
                     <p>
                       {item.availability === 'available' ? item.title : m.studio_draft_point_unavailable({}, options)}
@@ -133,7 +146,7 @@ function Window({
                         locale={locale}
                       />
                     </p>
-                    {item.availability === 'available' ? (
+                    {item.availability === 'available' && (!replacing || item.kind === 'chapter') ? (
                       <div className="studio-action-row">
                         {!publicSnapshot ? (
                           <Button
@@ -177,7 +190,7 @@ function Window({
                                   </Button>
                                 ) : null}
                               </>
-                            ) : (
+                            ) : command.kind === 'active' && matchesPublicChapter(command, item) ? (
                               <Button
                                 className="ui-control-sm"
                                 size="sm"
@@ -189,17 +202,19 @@ function Window({
                               >
                                 {m.studio_point_replace_selected({ title: item.title }, options)}
                               </Button>
-                            )}
-                            <Button
-                              className="ui-control-sm"
-                              size="sm"
-                              type="button"
-                              variant="outline"
-                              disabled={locked}
-                              onClick={() => visit.observePublic(item.occurrenceId, 'before')}
-                            >
-                              {m.studio_draft_point_use_before({ title: item.title }, options)}
-                            </Button>
+                            ) : null}
+                            {!matching ? (
+                              <Button
+                                className="ui-control-sm"
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                                disabled={locked}
+                                onClick={() => visit.observePublic(item.occurrenceId, 'before')}
+                              >
+                                {m.studio_draft_point_use_before({ title: item.title }, options)}
+                              </Button>
+                            ) : null}
                           </>
                         )}
                       </div>
@@ -250,22 +265,15 @@ export function HostedPublicationPointView({
   locale: Locale;
   onBack?: () => void;
   preparationHref?: string;
-  readPublicPin?: typeof readPublicPointPin;
+  readPublicPin?: PublicPinReader;
 }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const reader = useSyncExternalStore(visit.readerLink.subscribe, visit.readerLink.snapshot, visit.readerLink.snapshot);
   const operation = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLHeadingElement>(null);
   const selected = useRef<HTMLHeadingElement>(null);
-  const chapter = state.kind === 'active' ? state.chapter : null;
-  const matched =
-    state.kind === 'active' &&
-    state.operation === 'replace' &&
-    chapter &&
-    state.replacement?.observation === state.observation &&
-    state.replacement.item.occurrenceId === chapter.item.occurrenceId
-      ? state.replacement
-      : null;
+  const chapter = state.kind === 'active' && state.chapter?.observation === state.observation ? state.chapter : null;
+  const matched = state.kind === 'active' ? publicationPointReplacement(state) : null;
   const selection = matched ?? chapter;
   const previousSelection = useRef(selection);
   useEffect(() => {
@@ -293,7 +301,7 @@ export function HostedPublicationPointView({
   const manuscript = state.chapter?.item.kind === 'chapter' && 'documentId' in state.chapter.item.target;
   const acknowledged = phase === 'acknowledged';
   const review = phase === 'review' || phase === 'uncertain' || phase === 'submitting' || acknowledged;
-  const replacement = state.operation === 'replace' ? state.replacement?.item : null;
+  const replacement = matched?.item;
   const activeParent =
     state.destination === null
       ? (state.parent?.item.occurrenceId ?? null)
@@ -304,7 +312,21 @@ export function HostedPublicationPointView({
       ? state.parent?.item.title
       : (destination?.include ? destination.draft : destination?.public)?.item.title;
   const publication = state.publication?.snapshot();
-  const rootChapter = state.chapter?.observation === state.observation && state.chapter.item.parentId === null;
+  const summary =
+    matched?.item.kind === 'chapter' && chapter?.item.kind === 'chapter' ? (
+      <ReplacementSummary
+        acknowledged={acknowledged}
+        released={matched.item}
+        draft={chapter.item}
+        page={
+          publication?.kind === 'ready' && publication.page.revisionId === matched.revisionId
+            ? publication.page
+            : undefined
+        }
+        locale={locale}
+      />
+    ) : null;
+  const rootChapter = chapter?.item.parentId === null;
   const simpleAddition = rootChapter && state.operation === 'publish' && !state.ancestors.length;
   const copy = bookReleaseCopy[locale];
   const navigation =
@@ -394,20 +416,22 @@ export function HostedPublicationPointView({
                   </Button>
                 </div>
                 {state.operation === 'replace' ? <p>{m.arc_point_replace_help({}, options)}</p> : null}
-                {state.chapter ? (
+                {chapter ? (
                   <h3 className="scroll-mt-20 font-semibold" tabIndex={-1} ref={selected}>
-                    {m.studio_draft_point_version({}, options)}
+                    {matched ? copy.compare : m.studio_draft_point_version({}, options)}
                   </h3>
                 ) : null}
-                <Anchor locale={locale} anchor={state.chapter} empty={m.studio_point_choose_chapter({}, options)} />
-                {state.chapter?.item.kind === 'chapter' ? (
+                {summary ?? (
+                  <Anchor locale={locale} anchor={chapter} empty={m.studio_point_choose_chapter({}, options)} />
+                )}
+                {chapter?.item.kind === 'chapter' ? (
                   <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
                     <div className="studio-action-row">
                       <Button
                         className="ui-control"
                         type="button"
                         variant="outline"
-                        disabled={locked || state.chapter.observation !== state.observation}
+                        disabled={locked}
                         onClick={() => void visit.readVersion()}
                       >
                         {m.studio_draft_point_reread({}, options)}
@@ -421,57 +445,27 @@ export function HostedPublicationPointView({
                 {readPublicPin &&
                 visit.canEdit() &&
                 state.owner.publicationId &&
-                state.chapter?.item.kind === 'chapter' &&
-                state.chapter.observation === state.observation &&
-                state.chapter.revisionId === state.owner.headRevisionId ? (
+                chapter?.item.kind === 'chapter' &&
+                chapter.revisionId === state.owner.headRevisionId ? (
                   <HostedPublicationPointComparison
                     key={JSON.stringify([
                       state.owner.catalogueId,
                       state.owner.publicationId,
                       state.observation,
-                      state.chapter.revisionId,
-                      state.chapter.item.occurrenceId,
+                      chapter.revisionId,
+                      chapter.item.occurrenceId,
                     ])}
                     visit={visit}
                     catalogueId={state.owner.catalogueId}
                     releaseRevisionId={state.owner.publicationId}
-                    chapter={state.chapter.item}
+                    chapter={chapter.item}
+                    paired={!!matched}
                     read={readPublicPin}
                     locale={locale}
                   />
                 ) : null}
-                {state.operation === 'replace' ? (
-                  <>
-                    <Anchor
-                      locale={locale}
-                      anchor={state.replacement}
-                      empty={m.studio_point_choose_public({}, options)}
-                    />
-                    {state.replacement ? (
-                      <dl className="grid min-w-0 gap-2 wrap-anywhere">
-                        <dt>{m.studio_draft_point_parent({}, options)}</dt>
-                        <dd>
-                          <OutlineParent
-                            page={
-                              publication?.kind === 'ready' &&
-                              publication.page.revisionId === state.replacement.revisionId
-                                ? publication.page
-                                : undefined
-                            }
-                            parentId={state.replacement.item.parentId}
-                            locale={locale}
-                          />
-                        </dd>
-                        <dt>{m.studio_point_placement({}, options)}</dt>
-                        <dd>
-                          {m.studio_draft_point_position(
-                            { position: state.replacement.item.position.toLocaleString(locale) },
-                            options,
-                          )}
-                        </dd>
-                      </dl>
-                    ) : null}
-                  </>
+                {state.operation === 'replace' && !matched && chapter ? (
+                  <p>{m.studio_point_choose_public({}, options)}</p>
                 ) : null}
               </section>
               {state.draft ? (
@@ -484,7 +478,7 @@ export function HostedPublicationPointView({
                   collapse={rootChapter ? m.studio_draft_point_outline({}, options) : undefined}
                 />
               ) : null}
-              {state.publication ? (
+              {state.publication && (state.operation !== 'replace' || chapter) ? (
                 <Window
                   visit={visit}
                   window={state.publication}
@@ -686,9 +680,9 @@ export function HostedPublicationPointView({
                         : m.studio_point_add_public({}, options)}
                     </p>
                   ) : null}
-                  {acknowledged ? null : replacement ? (
-                    <p>{m.studio_point_replace_selected({ title: replacement.title }, options)}</p>
-                  ) : (
+                  {replacement ? (
+                    summary
+                  ) : acknowledged ? null : (
                     <>
                       {publicationPointAncestors(state)?.map(({ draft, include, before, public: existing }) => (
                         <p key={draft.item.occurrenceId}>
@@ -708,7 +702,7 @@ export function HostedPublicationPointView({
                       </p>
                     </>
                   )}
-                  <h3>{acknowledged && replacement ? replacement.title : state.chapter?.item.title}</h3>
+                  {!replacement ? <h3>{chapter?.item.title}</h3> : null}
                   {!acknowledged && state.version ? (
                     <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
                   ) : null}
@@ -798,7 +792,7 @@ export function HostedPublicationPointView({
             {['loading', 'selecting', 'submitting'].includes(phase) ? (
               <p role="status">{m.studio_draft_point_loading({}, options)}</p>
             ) : null}
-            {!locked && !publicationPointReady(state) ? (
+            {!locked && state.operation === 'publish' && !publicationPointReady(state) ? (
               <p className="studio-help">{m.studio_point_ready_help({}, options)}</p>
             ) : null}
             <div className="studio-action-row">

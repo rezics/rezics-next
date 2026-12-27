@@ -125,6 +125,51 @@ Import leaves publication and reuse consent unchanged.
 [Preview cases](hosted-import-preview.test.ts) · [Write recovery cases](hosted-import-write.test.ts) ·
 [Native import and publication journey](../../tests/native/hosted-book-journey.host.test.ts)
 
+### Preview Markdown with Bun
+
+A host that already has permission to read the text can call
+[`previewHostedImport(files, signal?)`](hosted-import-preview.ts) directly. Supply in-memory
+`File` objects in reading order. Use synthetic names ending in `.md` or `.markdown` because
+the name becomes `source` and can supply the title. No path, account or file picker is required.
+The preview neither uploads nor saves anything. [Saving selected chapters](hosted-import-write.md)
+remains a separate author action.
+
+Markdown preview runs without React or generated Web messages. After `bun install --frozen-lockfile`,
+try two chapters with the same heading from the repository root.
+
+```sh
+bun --cwd apps/web - <<'JS'
+import { hasDocumentContent } from '@rezics/document';
+import { HostedImportError, previewHostedImport } from './src/studio/hosted-import-preview.ts';
+
+const chapters = [
+  '---\ntitle: Tide tables\nlang: en\n---\n# Harbour\n\nSee [notes](notes.md).',
+  '# Harbour\n\nThe boats returned.',
+];
+const files = chapters.map((text, i) => new File([text], `chapter-${i + 1}.md`));
+try {
+  const preview = await previewHostedImport(files);
+  for (const { source, title, language, document, notices } of preview.chapters) {
+    const blocks = document.doc.content?.map(block => block.type);
+    console.log(JSON.stringify({ source, title, language, blocks, hasBody: hasDocumentContent(document), notices }));
+  }
+} catch (error) {
+  if (!(error instanceof HostedImportError)) throw error;
+  console.error(error.code);
+  process.exitCode = 1;
+}
+JS
+```
+
+The first proposal is **Tide tables** in English with one omitted link. The second is **Harbour**
+with no declared language. Use the ordered source labels to distinguish repeated titles.
+Each chapter retains its Text snapshot. New previews can assign fresh block IDs.
+As in [Studio](hosted-import-entry.tsx), an empty body stays out of the initial selection.
+
+The same `hostedImportLimits` apply. A rejected batch yields no partial chapters.
+`HostedImportError.code` distinguishes `unsupported` (including an empty list), `limit`
+and `invalid` (including malformed UTF-8). Cancellation propagates the signal's reason.
+
 ## Check ownership
 
 Use [the inventory](../../tests/studio-hosted-inventory-view.test.tsx),

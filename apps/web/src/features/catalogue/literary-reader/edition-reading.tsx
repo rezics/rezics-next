@@ -10,19 +10,28 @@ import { readingHref } from '../../../books/reader/reading-destination';
 import { useChapterEntry } from '../../../books/reader/reading-link';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
+import { EditionIdentity, type EditionIdentityScope } from './edition-identity';
 
 type Reading = { edition: string; locale: Locale; returnTo: string };
 
 export function EditionReadingOptions({
+  identity,
   titleId,
   infoId,
   open,
   toggle,
   ...reading
-}: Reading & { titleId: string; infoId: string; open: boolean; toggle(): void }) {
+}: Omit<Reading, 'edition'> & {
+  identity: EditionIdentityScope;
+  titleId: string;
+  infoId: string;
+  open: boolean;
+  toggle(): void;
+}) {
   const [attempt, retry] = useState(0);
   const panel = titleId + '-reading';
   const row = titleId + ' ' + infoId;
+  const details = panel + '-identity';
   return (
     <>
       <Button
@@ -37,8 +46,19 @@ export function EditionReadingOptions({
         {m.literary_edition_reading({}, { locale: reading.locale })}
         <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
       </Button>
-      <div id={panel} hidden={!open} className="min-w-0 sm:col-span-2">
-        {open && <EditionReading key={attempt} {...reading} row={row} retry={() => retry(attempt + 1)} />}
+      <div id={panel} hidden={!open} className="min-w-0 space-y-2 sm:col-span-2">
+        {open && (
+          <>
+            <EditionIdentity id={details} scope={identity} locale={reading.locale} />
+            <EditionReading
+              edition={identity.row.id}
+              key={attempt}
+              {...reading}
+              row={row + ' ' + details}
+              retry={() => retry(attempt + 1)}
+            />
+          </>
+        )}
       </div>
     </>
   );
@@ -78,6 +98,7 @@ function EditionReading({ edition, locale, returnTo, row, retry }: Reading & { r
         ) : (
           <a
             href={href}
+            aria-describedby={row}
             onClick={openChapter}
             className={cn(buttonVariants(), 'ui-control max-w-full whitespace-normal')}
           >
@@ -86,6 +107,7 @@ function EditionReading({ edition, locale, returnTo, row, retry }: Reading & { r
           </a>
         ))}
       <a
+        aria-describedby={row}
         href={hostedBookSubjectHref(edition, locale, undefined, returnTo)}
         className={cn(
           buttonVariants({ variant: action.chapter ? 'outline' : 'default' }),

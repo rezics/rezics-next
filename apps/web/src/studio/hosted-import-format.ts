@@ -1,6 +1,6 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
-import { safeDocumentUrl } from '@rezics/editor/reader';
+import { safeDocumentUrl } from '@rezics/editor/schema';
 import { HostedImportError, hostedImportLimits } from './hosted-import-archive';
 
 export type HostedImportNotice = Readonly<{ kind: 'media' | 'language' | 'link' | 'markup'; value: string }>;

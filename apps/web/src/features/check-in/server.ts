@@ -21,7 +21,7 @@ export type CheckInXpActivity = { day: string; xpDelta: number } & (
 export type CheckInXpHistory = { kind: 'ready'; rows: CheckInXpActivity[] } | ReadFailure;
 export type CheckInAction = { kind: 'check-in' } | { kind: 'claim'; subjectId: string };
 export type CheckInResult = { kind: 'complete' | 'ineligible' } | ReadFailure;
-type CheckInRealm = { id: string; name: string };
+type CheckInRealm = { id: string; name: string; summary?: string };
 export type CheckInRealmRead = { kind: 'ready'; realm: CheckInRealm } | ReadFailure;
 export type CheckInRealms =
   | { kind: 'ready'; realms: CheckInRealm[]; next: string | null }
@@ -30,6 +30,14 @@ export type CheckInRealms =
 
 const readDeadline = 2_000;
 const writeDeadline = 5_000;
+
+// Compare only the excerpt the picker can show, from the same projection as the name.
+function realmChoice(id: string, name: string, description: string): CheckInRealm {
+  const text = description?.trim().replace(/\s+/gu, ' ');
+  if (!text) return { id, name };
+  const units = Array.from(text);
+  return { id, name, summary: units.length > 80 ? units.slice(0, 80).join('') + '…' : text };
+}
 
 function fields(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid check-in request');
@@ -91,7 +99,7 @@ export async function readCheckInMembership(
     if (result.error || !result.data) return failure(result.status);
     const { community } = result.data;
     if (community.realmId !== realmId || community.join.membership !== 'member') return { kind: 'denied' };
-    return { kind: 'ready', realm: { id: realmId, name: community.name } };
+    return { kind: 'ready', realm: realmChoice(realmId, community.name, community.description) };
   } catch (error) {
     return requestFailure(error);
   }
@@ -287,10 +295,10 @@ export const readCheckInRealms = createServerFn({ method: 'GET' })
         if (data.cursor && (page.status === 400 || page.status === 409)) return { kind: 'restart' };
         return failure(page.status);
       }
-      const realms = new Map<string, { id: string; name: string }>();
+      const realms = new Map<string, CheckInRealm>();
       for (const item of page.data.items) {
         const id = item.realmId;
-        if (!realms.has(id)) realms.set(id, { id, name: item.name });
+        if (!realms.has(id)) realms.set(id, realmChoice(id, item.name, item.current.description));
       }
       return { kind: 'ready', realms: [...realms.values()], next: page.data.next };
     } catch {

@@ -70,14 +70,48 @@ and zero balances. The page should visit at most one extra qualifying row for co
 loading its details.
 
 The Web visit starts at `/{locale}/economy/inventory`. Rows lead with the release or definition
-and current status. When those match another copy on the same page, a short reference distinguishes
-the instances and copies the full code. Choose a copy to open the
+and current status. Same-name copies on the page carry short references even when one is
+reserved. Selecting a reference copies the full code. Choose a copy to open the
 [Market seller](economy/trading.md#read-one-owned-market-item) with its exact ID. The same short reference
 follows the choice through price entry and review for a listing or auction. A link can never
 reserve or sell a copy. Market reads current ownership and checks the expected generation and
 reservation on the command. Uncertain writes reuse the original operation and operands.
 Refresh Inventory after changing a listing or completing a trade. Quantity links open only
 an admitted Wallet statement. The holder cannot edit either kind of balance.
+
+## Find an issued copy on the current page
+
+A reader with a receipt can know the item ID without knowing its current reservation. In the
+[Inventory story](../apps/web/src/stories/commerce/economy/inventory.stories.tsx), the third
+Northwind copy is reserved. Grouping by status would hide its code and prevent a reader
+from matching that copy to the receipt.
+
+[Steam Inventory](https://partner.steamgames.com/doc/api/ISteamInventory#SteamItemDetails_t)
+separates an instance handle from the definition, quantity and flags. Its
+[lookup by ID](https://partner.steamgames.com/doc/api/ISteamInventory#GetItemsByID) can refresh
+known instances. [ERPNext serial numbers](https://docs.frappe.io/erpnext/user/manual/en/serial-no)
+identify individual units as stock status changes. In ERPNext v15.50.0 the
+[serial record](https://github.com/frappe/erpnext/blob/v15.50.0/erpnext/stock/doctype/serial_no/serial_no.json)
+links a unique serial to an item. The
+[Serial No Ledger](https://github.com/frappe/erpnext/blob/v15.50.0/erpnext/stock/report/serial_no_ledger/serial_no_ledger.js)
+restricts serial choices by item and optionally by warehouse.
+
+REZICS keeps identity independent of status. A holder can start with either a name or a code.
+An inventory read grants no access to a custody history or a separate item lookup. Compare only
+the rows already returned by the admitted read. Keep the native Market lookup separate for
+people who have that permission.
+
+[Inventory](../apps/web/src/economy/inventory.tsx) and the [Market chooser](../apps/web/src/economy/seller-choice.tsx)
+share this comparison. Use the entire page to distinguish same-name codes, including reserved
+and bound copies. For inspection, show the full IDs with their current status. Restore the
+original order and focus by exact ID. After **Change item**, only focus a copy still present in
+the newly admitted chooser page. A navigation hint supplies no row data or authority.
+
+[Web reads](../apps/web/src/economy/native.ts) up to 12 items per page. Grouping by name takes one pass.
+Each short code compares at most 12 IDs of up to 64 characters. Searching revisits at most those
+same rows. The query stays in the open comparison. A miss says nothing about later pages.
+Use the two Fog copies on the second story page to check that **Show in list** returns to the
+matching ID when only the middle differs.
 
 ## Scope
 

@@ -211,7 +211,7 @@ export const EmptyWithCollectionRetry: Story = {
   },
 };
 
-function bookmarks(path: string) {
+function bookmarks(path: string, prepare = preparePassageDirectory) {
   setLibraryMemberStoryState('first-use');
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
@@ -221,7 +221,7 @@ function bookmarks(path: string) {
       accountId={chapterReaderId}
       credentialMode="session"
       path={path}
-      prepareFixture={preparePassageDirectory}
+      prepareFixture={prepare}
     />
   );
 }
@@ -229,6 +229,46 @@ function bookmarks(path: string) {
 export const AccountBookmarks: Story = { render: () => bookmarks('/library') };
 
 export const StudyCards: Story = { render: () => bookmarks('/library/continue?section=bookmarks') };
+
+export const NoAccountBookmarks: Story = {
+  render: () =>
+    bookmarks('/library/continue?section=bookmarks', () => {
+      const dispose = preparePassageDirectory();
+      passageScenario().empty = true;
+      return dispose;
+    }),
+};
+
+export const ComparePassages: Story = {
+  ...StudyCards,
+  name: 'Compare across bookmark pages and recover a missing passage',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_continue);
+    const canvas = within(context.canvasElement);
+    const fixture = passageScenario();
+    const button = (name: string | RegExp) => canvas.findByRole('button', { name });
+    await userEvent.click(await button(/^The clock/));
+    await userEvent.click(await button(m.library_passage_parallel_add()));
+    const comparison = () => within(canvas.getByRole('region', { name: m.library_passage_parallel_title() }));
+    await expect(await comparison().findByText(/He slipped the key/)).toBeVisible();
+    await userEvent.click(await button(`${m.library_window_number({ page: 2 })} · ${m.book_reader_bookmarks()}`));
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^The key/ }))[1]!);
+    await userEvent.click(await button(m.library_passage_parallel_add()));
+    const side = () => within(comparison().getByRole('article', { name: 'B' }));
+    await expect(await side().findByText(markedParagraph)).toBeVisible();
+    await userEvent.click(side().getByRole('button', { name: m.library_passage_open() }));
+    await waitFor(() => expect(context.canvasElement.ownerDocument.activeElement).toHaveTextContent(markedParagraph));
+    fixture.removed = true;
+    await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));
+    await expect(await canvas.findByText(m.library_passage_missing())).toBeVisible();
+    expect(comparison().queryByText(markedParagraph)).toBeNull();
+    await expect(await comparison().findByText(/He slipped the key/)).toBeVisible();
+    fixture.removed = false;
+    await userEvent.click(side().getByRole('button', { name: m.library_progress_retry() }));
+    await expect(await side().findByText(markedParagraph)).toBeVisible();
+  },
+};
 
 export const OpenEarlierPassage: Story = {
   ...AccountBookmarks,

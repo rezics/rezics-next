@@ -40,7 +40,11 @@ export function benchmarkTools({ kernel, account }: AgentContext) {
       'benchmark_publish',
       'Record an aggregate with kind=report, publish reviewed tasks or submit an attributed answer or pair. Confirm the destination, rights and visibility before writing. A report never starts a model run.',
       t.Object(
-        { key: id, change: t.Union([publishReportSchema, find('publish'), find('submit'), find('pair')]) },
+        {
+          key: id,
+          publishConfirmed: t.Literal(true),
+          change: t.Union([publishReportSchema, find('publish'), find('submit'), find('pair')]),
+        },
         closed,
       ),
       async ({ key, change }) =>

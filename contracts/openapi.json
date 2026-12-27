@@ -59501,6 +59501,7 @@
                               "indentList",
                               "outdentList",
                               "toggleTask",
+                              "moveBlocksTo",
                               "moveBlockUp",
                               "moveBlockDown",
                               "duplicateBlock",
@@ -59546,7 +59547,7 @@
                             ],
                             "type": "string"
                           },
-                          "maxItems": 73,
+                          "maxItems": 74,
                           "type": "array",
                           "uniqueItems": true
                         },
@@ -59589,6 +59590,7 @@
                               "indentList",
                               "outdentList",
                               "toggleTask",
+                              "moveBlocksTo",
                               "moveBlockUp",
                               "moveBlockDown",
                               "duplicateBlock",
@@ -59634,7 +59636,7 @@
                             ],
                             "type": "string"
                           },
-                          "maxItems": 73,
+                          "maxItems": 74,
                           "type": "array",
                           "uniqueItems": true
                         },
@@ -59829,6 +59831,10 @@
                               "maxLength": 80,
                               "type": "string"
                             },
+                            "moveBlocksTo": {
+                              "maxLength": 80,
+                              "type": "string"
+                            },
                             "moveColumnLeft": {
                               "maxLength": 80,
                               "type": "string"
@@ -59989,6 +59995,7 @@
                               "indentList",
                               "outdentList",
                               "toggleTask",
+                              "moveBlocksTo",
                               "moveBlockUp",
                               "moveBlockDown",
                               "duplicateBlock",
@@ -60034,7 +60041,7 @@
                             ],
                             "type": "string"
                           },
-                          "maxItems": 73,
+                          "maxItems": 74,
                           "type": "array",
                           "uniqueItems": true
                         },
@@ -61917,6 +61924,7 @@
                             "indentList",
                             "outdentList",
                             "toggleTask",
+                            "moveBlocksTo",
                             "moveBlockUp",
                             "moveBlockDown",
                             "duplicateBlock",
@@ -61962,7 +61970,7 @@
                           ],
                           "type": "string"
                         },
-                        "maxItems": 73,
+                        "maxItems": 74,
                         "type": [
                           "array",
                           "null"
@@ -62011,6 +62019,7 @@
                             "indentList",
                             "outdentList",
                             "toggleTask",
+                            "moveBlocksTo",
                             "moveBlockUp",
                             "moveBlockDown",
                             "duplicateBlock",
@@ -62056,7 +62065,7 @@
                           ],
                           "type": "string"
                         },
-                        "maxItems": 73,
+                        "maxItems": 74,
                         "type": [
                           "array",
                           "null"
@@ -62395,6 +62404,13 @@
                               "null"
                             ]
                           },
+                          "moveBlocksTo": {
+                            "maxLength": 80,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "moveColumnLeft": {
                             "maxLength": 80,
                             "type": [
@@ -62649,6 +62665,7 @@
                             "indentList",
                             "outdentList",
                             "toggleTask",
+                            "moveBlocksTo",
                             "moveBlockUp",
                             "moveBlockDown",
                             "duplicateBlock",
@@ -62694,7 +62711,7 @@
                           ],
                           "type": "string"
                         },
-                        "maxItems": 73,
+                        "maxItems": 74,
                         "type": [
                           "array",
                           "null"
@@ -64085,6 +64102,7 @@
                               "indentList",
                               "outdentList",
                               "toggleTask",
+                              "moveBlocksTo",
                               "moveBlockUp",
                               "moveBlockDown",
                               "duplicateBlock",
@@ -64130,7 +64148,7 @@
                             ],
                             "type": "string"
                           },
-                          "maxItems": 73,
+                          "maxItems": 74,
                           "type": "array",
                           "uniqueItems": true
                         },
@@ -64173,6 +64191,7 @@
                               "indentList",
                               "outdentList",
                               "toggleTask",
+                              "moveBlocksTo",
                               "moveBlockUp",
                               "moveBlockDown",
                               "duplicateBlock",
@@ -64218,7 +64237,7 @@
                             ],
                             "type": "string"
                           },
-                          "maxItems": 73,
+                          "maxItems": 74,
                           "type": "array",
                           "uniqueItems": true
                         },
@@ -64413,6 +64432,10 @@
                               "maxLength": 80,
                               "type": "string"
                             },
+                            "moveBlocksTo": {
+                              "maxLength": 80,
+                              "type": "string"
+                            },
                             "moveColumnLeft": {
                               "maxLength": 80,
                               "type": "string"
@@ -64573,6 +64596,7 @@
                               "indentList",
                               "outdentList",
                               "toggleTask",
+                              "moveBlocksTo",
                               "moveBlockUp",
                               "moveBlockDown",
                               "duplicateBlock",
@@ -64618,7 +64642,7 @@
                             ],
                             "type": "string"
                           },
-                          "maxItems": 73,
+                          "maxItems": 74,
                           "type": "array",
                           "uniqueItems": true
                         },

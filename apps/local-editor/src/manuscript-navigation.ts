@@ -1,4 +1,9 @@
-import type { ChangeDesc, EditorSelection, StateEffect } from '@codemirror/state';
+import type { ChangeDesc, EditorSelection, StateEffect, Text } from '@codemirror/state';
+
+export function lineAnchor(doc: Text, number: number) {
+  const line = doc.line(Math.min(number, doc.lines));
+  return number > doc.lines ? doc.length : line.from + Number(number === 1 && line.text.startsWith('\uFEFF'));
+}
 
 export type PreviewPosition = { at: number; previous: boolean; scrollTop: number };
 export type Place = {

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { ResourceIdentifier } from '../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { BookOpen } from 'lucide-react';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -13,15 +13,24 @@ const PostHistory = lazy(async () => ({ default: (await import('../threads/post-
 export function BenefitReference({ benefit }: { benefit: CapturedBenefit }) {
   if (benefit.kind !== 'mapped') return null;
   const { terms } = benefit;
-  const label =
-    terms.delivery === 'eligible-post-revisions' ? m.benefit_post_id() : m.creator_edition_details_edition_id();
+  const post = terms.delivery === 'eligible-post-revisions';
   return (
-    <div>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="mt-1">
-        <ResourceIdentifier full label={label} value={terms.benefit.resource.id} />
-      </dd>
-    </div>
+    <>
+      <IdentifierDetail
+        label={post ? m.benefit_post_id() : m.creator_edition_details_edition_id()}
+        value={terms.benefit.resource.id}
+      />
+      <div>
+        <dt className="text-muted-foreground">{m.access_identity_route()}</dt>
+        <dd className="mt-1 tabular-nums">{terms.benefit.resource.route}</dd>
+      </div>
+      {!post && (
+        <>
+          <IdentifierDetail label={m.creator_edition_details_revision_id()} value={terms.benefit.version.revisionId} />
+          <IdentifierDetail label={m.content_edition_digest()} value={terms.benefit.version.sha256} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -106,12 +115,10 @@ export function BenefitDetails({
     <section className="min-w-0 space-y-3 border-t pt-5 wrap-anywhere" aria-label={heading}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
-        {review && (
-          <ResourceIdentifier
-            label={post ? m.benefit_post_id() : m.creator_edition_details_edition_id()}
-            value={terms.benefit.resource.id}
-          />
-        )}
+        <ResourceIdentifier
+          label={post ? m.benefit_post_id() : m.creator_edition_details_edition_id()}
+          value={terms.benefit.resource.id}
+        />
       </div>
       <p className="max-w-prose text-sm leading-relaxed">{post ? m.benefit_post_scope() : m.benefit_fixed_version()}</p>
       {(!review || !post) && (

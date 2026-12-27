@@ -20,7 +20,7 @@ export async function preparePurchasedReader() {
   };
 }
 
-/** Two fixed editions coincide. The update subscription for the same title is distinguishable by scope. */
+/** The two fixed editions need their captured targets. The Post is already distinct by scope. */
 export async function compareSimilarPurchases({ canvasElement }: { canvasElement: HTMLElement }) {
   const main = within(await within(canvasElement).findByRole('main'));
   const post = await main.findByText(m.benefit_post_heading());
@@ -28,7 +28,13 @@ export async function compareSimilarPurchases({ canvasElement }: { canvasElement
   await expect(within(post.closest('li')!).queryByRole('button', copy)).toBeNull();
   const references = main.getAllByRole('button', copy);
   await expect(references).toHaveLength(2);
-  await expect(references[0]!.textContent).not.toBe(references[1]!.textContent);
+  for (const [index, edition] of ['0192…000001', '0192…000044'].entries()) {
+    const button = references[index]!;
+    await expect(button).toHaveAccessibleName(
+      [m.resource_id_copy(), m.creator_edition_details_edition_id(), edition].join(' · '),
+    );
+    await expect(within(button.closest('li')!).getByRole('link').getAttribute('aria-label')).toContain(edition);
+  }
 }
 
 export async function prepareSimilarPurchases() {

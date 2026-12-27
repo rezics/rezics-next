@@ -10,9 +10,13 @@ on Earth to a [Subject](catalogue.md). For a drawn map of a fictional city, see 
 
 1. Sign in and open **Geography**, or follow a map link from a Subject. Search for a name
    or narrow the results to an administrative area.
-2. Select a pin to find it in the results, or use the list directly. Open the location
-   source to inspect the evidence for that position.
-3. For **Nearby**, choose a radius and use the map center or explicitly choose
+2. Select a pin or a result. If two places share a name, check the address and open
+   **Sources** to compare the coordinates, reported accuracy and citation when available.
+3. **Open subject map** isolates the selected location. On later results pages,
+   **Copy location link** shares that selection without sharing your page cursor.
+   Use Back after visiting a Subject or an administrative area to return to your results.
+   If the location has changed, select the current version to review its evidence.
+4. For **Nearby**, choose a radius and use the map center or explicitly choose
    **Use device location**. A copied map link leaves out your device coordinates.
 
 A venue can lie inside a city's boundary and still have its own entry. The shape on the

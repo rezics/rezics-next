@@ -139,6 +139,25 @@ export function prepareSavedLinks(locale?: string, archive = false) {
   return installSavedLinks(rows, locale);
 }
 
+export function prepareUnavailableSaves(locale: string) {
+  const rows: Link[] = readingList(locale);
+  const unavailable = (id: string, savedAt: string): Link => ({
+    id,
+    target: null,
+    savedAt,
+    audience: 'private',
+    note: null,
+  });
+  rows.splice(
+    1,
+    0,
+    unavailable('01a17a3b-70ea-712a-9ff7-81fc6a9381b5', '2026-11-24T07:49:00.000Z'),
+    unavailable('01a17a3b-70ea-712a-9ff7-82fc6a9381b5', '2026-11-24T07:49:15.000Z'),
+    unavailable('01a17a3b-70ea-712a-9ff7-83fc6a9381b5', '2026-11-24T06:14:00.000Z'),
+  );
+  return installSavedLinks(rows, locale);
+}
+
 export function prepareSavedCollection(locale: string, note: string, visible: () => boolean) {
   const source = { family: 'collection', id: collection.id, title: collection.title };
   return installSavedLinks(

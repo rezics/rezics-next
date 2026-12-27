@@ -5,10 +5,20 @@ const count = 253;
 const pageSize = 25;
 
 let fixtureActive = false;
+let inbox: Set<string> | undefined;
 export function prepareLargeAchievements() {
   fixtureActive = true;
   return () => {
     fixtureActive = false;
+  };
+}
+
+export function prepareSameDayAwards() {
+  const release = prepareLargeAchievements();
+  inbox = new Set();
+  return () => {
+    inbox = undefined;
+    release();
   };
 }
 
@@ -41,6 +51,31 @@ function member(index: number): AchievementMemberRow {
     canShowProfile: false,
     canShowInbox: false,
   };
+  if (inbox && index < 3) {
+    const earnedAt = index === 0 ? '2026-11-29T04:00:00.000Z' : '2026-11-29T17:03:00.000Z';
+    return {
+      ...display,
+      title: 'Reading across languages',
+      description: 'Join a discussion about a translated work.',
+      state: 'earned',
+      earnedAt,
+      canShowInbox: true,
+      inbox: inbox.has(key),
+      requirements: [{ source: 'approved-post', count: 1, required: 1 }],
+      evidence: [{ source: 'approved-post', reference: `fixture-post-${index}`, occurredAt: earnedAt }],
+      corrections:
+        index === 2
+          ? [
+              { status: 'revoked', occurredAt: '2026-11-30T10:00:00.000Z', reason: 'Post withdrawn for review.' },
+              {
+                status: 'restored',
+                occurredAt: '2026-11-30T10:30:00.000Z',
+                reason: 'Review confirmed the post qualified.',
+              },
+            ]
+          : [],
+    };
+  }
   if (index % 9 !== 8) return { ...display, state: 'in-progress', requirements };
   return {
     ...display,
@@ -53,6 +88,23 @@ function member(index: number): AchievementMemberRow {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/achievements/visibility',
+    story: async ({ request }) => {
+      if (!inbox || !request.headers.has('authorization')) return;
+      const {
+        key,
+        profile,
+        inbox: selected,
+      } = (await request.json()) as { key: string; profile: boolean; inbox: boolean };
+      if (!/^community-contributor-00[123]$/.test(key) || profile !== false || typeof selected !== 'boolean')
+        return { status: 403, code: 'forbidden' };
+      if (selected) inbox.add(key);
+      else inbox.delete(key);
+      return { status: 200, ok: true };
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/(platform\/)?achievements$/,

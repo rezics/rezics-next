@@ -2,6 +2,9 @@ import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { footprintStoryBookId, prepareFootprints } from '../../../kernel/fake/footprints';
+import { fieldnotes, prepareSoftwareShowcase } from '../../../kernel/fake/software-showcase';
+import accounts from '../../../kernel/recorded/accounts.json';
+import { subjectHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
@@ -28,6 +31,47 @@ const partialFixture = prepareFootprints('partial');
 const emptyFixture = prepareFootprints('empty');
 const readRecoveryFixture = prepareFootprints('read-retry');
 const correctionRecoveryFixture = prepareFootprints('correction-retry');
+
+function usageFixture() {
+  const closeSoftware = prepareSoftwareShowcase({ suitability: 'show' });
+  const closeFootprints = prepareFootprints('usage')();
+  return () => {
+    closeFootprints();
+    closeSoftware();
+  };
+}
+
+export const FromSoftware: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Subject views and actions, then Usage footprints. Choose the laptop and switch Software to Platform. Recover from the empty result by moving Fieldnotes to Activity subject.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      audienceFixture="software"
+      path={subjectHref(fieldnotes, getLocale()).href}
+      credentialMode="session"
+      prepareFixture={usageFixture}
+    />
+  ),
+};
+
+export const OvernightActivity: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={`/my/footprints?targetId=${fieldnotes.id}&fromDay=2026-11-23&beforeDay=2026-11-24`}
+      credentialMode="session"
+      prepareFixture={usageFixture}
+    />
+  ),
+};
 
 export const Timeline: Story = {
   render: () => (
@@ -235,7 +279,7 @@ export const CorrectionLeavesDateWindow: Story = {
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.footprint_timeline() })).toHaveFocus());
     await expect(canvas.queryByRole('button', { name: m.rwfootlocate_show() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.rw_personal_clear() })).toBeVisible();
-    await expect(canvas.getByText(m.footprint_empty())).toBeVisible();
+    await expect(canvas.getByText(m.footprint_no_matches())).toBeVisible();
   },
 };
 
@@ -250,7 +294,7 @@ export const ClearDateFilter: Story = {
   ),
   play: async ({ canvas }) => {
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
-    await expect(timeline.getByText(m.footprint_empty())).toBeVisible();
+    await expect(timeline.getByText(m.footprint_no_matches())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.rw_personal_clear() }));
     await expect(await canvas.findByRole('button', { name: m.footprint_next() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rw_personal_clear() })).toBeNull();

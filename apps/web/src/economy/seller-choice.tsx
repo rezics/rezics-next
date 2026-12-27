@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isNativeEconomyId, marketPages, type MarketSearch } from './address';
 import { type EconomyPreview, EconomyNotice, PageMoves } from './frame';
-import { InventoryCopy, inventoryName, inventoryPeers } from './inventory';
+import { InventoryCopies, inventoryName } from './inventory';
 import { ItemIdentity } from './item-identity';
 import type { SellerViewData } from './native';
 
@@ -44,7 +44,7 @@ export function SellerChoice({
             size="sm"
             type="button"
             disabled={disabled}
-            onClick={() => findItem()}
+            onClick={() => findItem(undefined, identifierPreview(ownedItem.item.itemId, []))}
           >
             {m.economy_change_item()}
           </Button>
@@ -72,35 +72,34 @@ export function SellerChoice({
           {copies.kind !== 'ready' ? (
             <EconomyNotice kind={copies.kind} message={m.economy_inventory_unavailable()} />
           ) : rows.length ? (
-            <ul className="max-h-80 divide-y overflow-y-auto">
-              {rows.map((item) => {
-                const peers = inventoryPeers(rows, item);
+            <InventoryCopies
+              items={rows}
+              chooser
+              locale={locale}
+              actions={(item, peers) => {
                 const manageable = search.panel !== 'auctions' && !!item.listingId;
                 const available = canList && item.marketable && !item.reserved && !item.listingId;
                 return (
-                  <li key={item.itemId} className="flex flex-wrap items-center gap-2 py-2">
-                    <InventoryCopy item={item} peers={peers} locale={locale} />
-                    {(available || manageable) && (
-                      <Button
-                        type="button"
-                        className="ui-control-sm"
-                        size="sm"
-                        variant="outline"
-                        disabled={disabled}
-                        onClick={() => findItem(item.itemId, identifierPreview(item.itemId, peers))}
-                      >
-                        {manageable ? m.economy_inventory_listing() : m.economy_choose_copy()}
-                        <span className="sr-only">
-                          {' '}
-                          {inventoryName(item)}
-                          {peers.length > 1 && ` · ${shortenIdentifier(item.itemId, peers)}`}
-                        </span>
-                      </Button>
-                    )}
-                  </li>
+                  (available || manageable) && (
+                    <Button
+                      type="button"
+                      className="ui-control-sm"
+                      size="sm"
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() => findItem(item.itemId, identifierPreview(item.itemId, peers))}
+                    >
+                      {manageable ? m.economy_inventory_listing() : m.economy_choose_copy()}
+                      <span className="sr-only">
+                        {' '}
+                        {inventoryName(item)}
+                        {peers.length > 1 && ` · ${shortenIdentifier(item.itemId, peers)}`}
+                      </span>
+                    </Button>
+                  )
                 );
-              })}
-            </ul>
+              }}
+            />
           ) : (
             <p className="py-2 text-sm text-muted-foreground">{m.economy_inventory_no_items()}</p>
           )}

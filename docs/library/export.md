@@ -11,6 +11,9 @@ The canonical v1 artifact contains all 22 owner-fact sections, including indepen
 source observations, occurrence journals with private assessment, and VNDB/AniList upload evidence. Recovery
 owners explicitly select supported facts; provider evidence stays retained and counted without execution authority.
 
+See the [Library agent guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md#inspect-one-export-page)
+for confirming access and recovering a private capture.
+
 ## Mounted methods and Web handoff
 
 All methods require a bearer account and `library_entry:list`, `library_entry:read`, `copy:list`,

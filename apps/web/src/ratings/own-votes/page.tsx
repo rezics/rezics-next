@@ -497,7 +497,12 @@ export function OwnVotesWorkspace({
           }
           replaceFromReadback(readback, active);
           if (matchesChange) {
-            setFeedback({ kind: 'saved' });
+            // Only a directly confirmed, adjacent revision has an unambiguous previous answer.
+            setFeedback(
+              !unresolved && readback.revision === activeEntry.own.revision + 1
+                ? { kind: 'saved', previous: { units: activeEntry.own.units, audience: activeEntry.own.audience } }
+                : { kind: 'saved' },
+            );
             setEditing(false);
             setDraft('');
           } else {
@@ -755,18 +760,18 @@ export function OwnVotesWorkspace({
                     canRetry={
                       unresolved && !!intent && isAdmittedVoteAction(activeEntry, activeEntry.actions, intent.method)
                     }
-                    onEdit={() => {
-                      setDraft(String(voteDisplayScale(activeEntry.question).value(activeEntry.own.units)));
-                      setDraftAudience(activeEntry.own.audience);
+                    onEdit={(answer) => {
+                      setDraft(String(voteDisplayScale(activeEntry.question).value(answer.units)));
+                      setDraftAudience(answer.audience);
                       setEditing(true);
-                      setFeedback(null);
+                      if (feedback?.kind !== 'saved') setFeedback(null);
                     }}
                     onDraft={setDraft}
                     onSave={() => startIntent('PUT', draftUnits)}
                     onCancel={() => {
                       setEditing(false);
                       setDraft('');
-                      setFeedback(null);
+                      if (feedback?.kind !== 'saved') setFeedback(null);
                     }}
                     onClear={(trigger) => startIntent('DELETE', undefined, trigger)}
                     onRetry={() => {

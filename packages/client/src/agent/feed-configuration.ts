@@ -316,6 +316,7 @@ export function feedConfigurationTools(context: AgentContext) {
         return { status: 'confirmed', version: confirmed.version, changed };
       },
       'draft',
+      'replace',
     ),
   ];
 }

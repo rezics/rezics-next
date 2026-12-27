@@ -32,10 +32,10 @@ can still require its own downloads, licence or sign-in.
    Custom folders stay where they were. Choose their new locations if you moved them too.
    The save folder tells Launcher where to back up files. The game controls where it writes them.
 3. Choose **Review locations**. Check the installation ID and all three paths. If another
-   installation owns the program, open that copy or pick a different file. If Launcher cannot
-   check archived copies, verify them before continuing. **Back to settings → Discard draft**
-   leaves the original paths in place. **Save settings** keeps the installation and its
-   history. It leaves all game files and saves on disk where they are.
+   installation uses the program, open that copy in Library, restore it from **Archived instances**
+   or pick a different file. **Back to settings → Discard draft** leaves the original paths in place.
+   **Save settings** checks again and keeps the installation and its history. All game files
+   and saves stay on disk where they are.
 4. Choose **Open save history**. If progress is missing, choose **Preview restore** for a
    backup from this installation. Match the original default or custom folder setting. Check
    the destination and any other games sharing it. **Cancel** leaves current progress intact.

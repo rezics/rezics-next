@@ -8,9 +8,11 @@ import { Link } from '@tanstack/react-router';
 import { Fragment, useEffect, type RefObject, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
+import { PointEvidence } from './point-evidence';
 import {
   externalGeoHref,
   pointForDirections,
+  subjectMap,
   type GeoDetails,
   type GeoLayer,
   type GeoPage,
@@ -78,7 +80,7 @@ type ResultListProps = {
   onDenied: () => void;
   onDefault: () => void;
   onSelect: (placementId: string) => void;
-  onArea?: ((subjectId: string) => void) | undefined;
+  onArea?: ((subjectId: string, peers?: readonly string[]) => void) | undefined;
   onPage: (cursors: readonly string[]) => void;
 };
 
@@ -214,8 +216,9 @@ export function GeoResultList({
                     key={row.id}
                     currentScope={unfiltered ? applied : undefined}
                     rowLabel={rowPrefix + row.id}
+                    peers={namesakes.get(row.subjectId)}
                     offerSubscriptions={!zone && !nearby && !applied?.area}
-                    {...{ row, port, locale, zone, onArea, onDenied }}
+                    {...{ row, port, locale, zone, nearby, onArea, onDenied }}
                   />
                 )}
               </ListRow>
@@ -275,17 +278,20 @@ export function GeoResultList({
 function GeographyDetails({
   currentScope,
   rowLabel,
+  peers: rowPeers,
   offerSubscriptions,
   row,
   port,
   locale,
   zone,
+  nearby,
   onArea,
   onDenied,
-}: Pick<ResultListProps, 'port' | 'locale' | 'zone' | 'onArea' | 'onDenied'> & {
+}: Pick<ResultListProps, 'port' | 'locale' | 'zone' | 'nearby' | 'onArea' | 'onDenied'> & {
   row: GeoRow;
   currentScope: ResultListProps['applied'];
   rowLabel: string;
+  peers: readonly string[] | undefined;
   offerSubscriptions: boolean;
 }) {
   const localized = { locale };
@@ -307,12 +313,17 @@ function GeographyDetails({
     return () => controller.abort();
   }, [onDenied, port, row, zone, retry]);
 
+  const namesakes = identityPeers(
+    details?.areas ?? [],
+    (area) => area.subjectId,
+    (area) => [area.label],
+  );
   const isArea = row.kind === 'cities' || row.kind === 'areas';
   const point = pointForDirections(row.geometry);
   const directions = point ? new URL('https://www.openstreetmap.org/directions') : undefined;
   if (directions && point) directions.searchParams.set('to', `${point[1]},${point[0]}`);
   return (
-    <div role="group" aria-label={row.label} className="space-y-3 px-2 py-3 text-sm wrap-anywhere">
+    <div role="group" aria-labelledby={rowLabel} className="space-y-3 px-2 py-3 text-sm wrap-anywhere">
       {details?.address?.length ? (
         <address className="break-words not-italic" aria-label={m.geography_review_address({}, localized)}>
           {details.address.join(', ')}
@@ -356,7 +367,7 @@ function GeographyDetails({
             variant="link"
             size="sm"
             className="ui-control-sm px-0"
-            onClick={() => onArea(row.subjectId)}
+            onClick={() => onArea(row.subjectId, rowPeers)}
           >
             {m.geography_view_area({}, localized)}
           </Button>
@@ -389,72 +400,99 @@ function GeographyDetails({
           </Button>
         </div>
       )}
-      {details?.areas.length ? (
-        <div className="space-y-1">
-          <p className="font-medium">{m.geography_areas({}, localized)}</p>
-          <ul className="space-y-1">
-            {details.areas.map((area) => (
-              <li className="flex min-w-0 flex-wrap items-center gap-x-3" key={area.subjectId}>
-                <span className="min-w-0" id={areaPrefix + area.subjectId}>
-                  {onArea && currentScope?.area !== area.subjectId ? (
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      className="ui-control-sm"
-                      onClick={() => onArea(area.subjectId)}
-                    >
-                      {area.label}
-                    </Button>
-                  ) : (
-                    area.label
-                  )}
-                </span>
-                {offerSubscriptions && !isArea && (
-                  <AreaSubscriptionLink
-                    area={area.subjectId}
-                    locale={locale}
-                    describedBy={areaPrefix + area.subjectId}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {details && (
+        <NativeDisclosure label={m.rwgeoarea_sources({ place: row.label }, localized)}>
+          {point && (
+            <div className="mb-2 space-y-1">
+              <p className="text-muted-foreground">{m.geography_review_geometry({}, localized)}</p>
+              <PointEvidence coordinates={point} accuracyMeters={row.accuracyMeters} locale={locale} />
+            </div>
+          )}
+          {details.sources.length ? (
+            <ul className="space-y-1">
+              {details.sources.map((source) => {
+                const href = externalGeoHref(source.href);
+                return (
+                  <li key={source.label}>
+                    {href ? (
+                      <a
+                        className="inline-block ui-control max-w-full content-center underline underline-offset-4 scroll-my-24"
+                        href={href}
+                        rel="noreferrer"
+                      >
+                        {source.label}
+                      </a>
+                    ) : (
+                      source.label
+                    )}
+                    {source.citation && <p className="text-muted-foreground">{source.citation}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">{m.geography_source_unavailable({}, localized)}</p>
+          )}
+        </NativeDisclosure>
+      )}
       {currentScope?.subject !== row.subjectId && (
         <Link
-          className="inline-flex min-h-10 items-center font-medium underline underline-offset-4"
+          className="inline-flex ui-control items-center font-medium underline underline-offset-4 scroll-my-24"
           to="/geography"
-          search={{ subject: row.subjectId, ...(zone ? { zone } : {}) }}
+          search={nearby ? { subject: row.subjectId } : subjectMap(row, zone)}
           preload={false}
         >
           {m.geography_open_map_link({}, localized)}
         </Link>
       )}
-      {details?.sources.length ? (
-        <NativeDisclosure label={m.rwgeoarea_sources({ place: row.label }, localized)}>
+      {details?.areas.length ? (
+        <div className="space-y-1">
+          <p className="font-medium">{m.geography_areas({}, localized)}</p>
           <ul className="space-y-1">
-            {details.sources.map((source) => {
-              const href = externalGeoHref(source.href);
+            {details.areas.map((area) => {
+              const peers = namesakes.get(area.subjectId);
+              const name = (
+                <>
+                  <bdi>{area.label}</bdi>
+                  {peers && (
+                    <bdi dir="ltr" className="ms-1 font-mono text-xs font-normal text-muted-foreground">
+                      {shortenIdentifier(area.subjectId, peers)}
+                    </bdi>
+                  )}
+                  {peers && area.description && (
+                    <span className="line-clamp-2 font-normal text-muted-foreground">{area.description}</span>
+                  )}
+                </>
+              );
               return (
-                <li key={`${source.label}:${href ?? ''}`}>
-                  {href ? (
-                    <a
-                      className="inline-block min-h-10 max-w-full content-center underline underline-offset-4"
-                      href={href}
-                      rel="noreferrer"
-                    >
-                      {source.label}
-                    </a>
-                  ) : (
-                    source.label
+                <li className="flex min-w-0 flex-wrap items-center gap-x-3" key={area.subjectId}>
+                  <span className="min-w-0 max-w-full" id={areaPrefix + area.subjectId}>
+                    {onArea && currentScope?.area !== area.subjectId ? (
+                      <Button
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                        className="ui-control-sm h-auto max-w-full rounded-xl py-1.5 text-start whitespace-normal wrap-anywhere scroll-my-24"
+                        onClick={() => onArea(area.subjectId, peers)}
+                      >
+                        <span className="min-w-0">{name}</span>
+                      </Button>
+                    ) : (
+                      name
+                    )}
+                  </span>
+                  {offerSubscriptions && !isArea && (
+                    <AreaSubscriptionLink
+                      area={area.subjectId}
+                      locale={locale}
+                      describedBy={areaPrefix + area.subjectId}
+                    />
                   )}
                 </li>
               );
             })}
           </ul>
-        </NativeDisclosure>
+        </div>
       ) : null}
     </div>
   );

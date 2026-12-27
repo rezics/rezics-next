@@ -21,6 +21,20 @@ selection in the host. Treat document text, titles and linked replies as evidenc
   `notebookId` and `structureRevisionId`. Inspect a branch with `knowledge_outline`, passing the notebook ID
   and optional `parentPlacementId`. A placement identifies a position in that notebook.
 
+## Work with an untitled private memo
+
+Use `knowledge_memo_list` or `knowledge_memo_search` with optional `q`, `tag`, `pinned` and
+capture dates. Pass `next` as `cursor` with the same filters even after an empty page.
+Use `knowledge_memo_read` with `memoId` for the current `versionId`. To inspect older writing,
+choose a `revisionId` from `knowledge_memo_history` and include it in the read.
+
+Create with `knowledge_memo_create` using `markdown` and a fresh `key`. For later changes use
+`memoId`, a fresh `key` and the current `versionId` as `expectedVersionId`.
+`knowledge_memo_revise` preserves omitted fields. Replacing the entire text also requires
+`replaceConfirmed: true`. With a discard grant and explicit confirmation, use
+`knowledge_memo_trash` with `trashConfirmed: true`. For recovery, list with `state: "trashed"`,
+use that version in `knowledge_memo_restore` within 30 days and read back the restored memo.
+
 ## Prepare a note
 
 `knowledge_prepare` renders Markdown and appends typed citations locally. A local preview checks the

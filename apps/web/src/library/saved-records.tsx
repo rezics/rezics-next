@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useFavoritesReader } from '../favorites/current';
-import { SavedItem, savedIdentity, SavedItemVisual } from '../favorites/saved-item';
+import { SavedItem, savedIdentities, SavedItemVisual } from '../favorites/saved-item';
 import { RecordNavigation, useRecordPages } from './record-pages';
 import { resourceHref } from '../shell/resource-href';
 import { type OperationAdmission, useOperationAdmission } from '../kernel/exposure';
@@ -211,6 +211,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     savedAt,
     target: target && 'resourceKind' in target ? null : target,
   }));
+  const identityFor = kind === 'favorites' ? savedIdentities(items) : undefined;
   const savedDates = entries.map(({ savedAt }) =>
     savedAt ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null,
   );
@@ -258,7 +259,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           const reference = references[index];
           const item = items[index]!;
           const category = target && 'resourceKind' in target;
-          const identity = kind === 'favorites' ? savedIdentity(item, items) : undefined;
+          const identity = identityFor?.(item);
           const title = identity?.label ?? link?.title ?? m.favorites_content_unavailable();
           const name = reference ? title + ' · ' + reference : title;
           const date = savedDates[index];

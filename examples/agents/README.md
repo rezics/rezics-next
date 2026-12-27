@@ -12,6 +12,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
+| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Resume reading or create, page, recover and cancel a private export. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
@@ -24,6 +25,8 @@ run these commands without configuring an account or origin. Each verb takes one
 
 ```sh
 echo '{}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{"tool":"conversation_import"}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{}' | bun examples/agents/cli.ts rezics_destinations
 echo '{"topic":"conversations"}' | bun examples/agents/cli.ts rezics_guide
 jq -Rs '{source:.}' examples/conversations/echo.md | bun examples/agents/cli.ts conversation_import
 bun examples/agents/cli.ts tools
@@ -31,6 +34,11 @@ bun examples/agents/cli.ts tools
 
 The last command lists the enabled input schemas. The [focused conversation CLI](../conversations/README.md)
 also accepts raw text for its short `import` command. The combined CLI uses full names and JSON throughout.
+The destinations tool returns paths for the main Website and arguments for
+[Desktop](../../apps/desktop/README.md#launch-arguments). It does not launch a process.
+For [a Local Editor session](../../docs/products/applications/local-editor.md#headless-markdown-session),
+[Studio import](../../apps/web/src/studio/works.md#preview-markdown-with-bun) or another locally
+authorized operation, choose the [host that owns the data](../../docs/architecture/agent-native.md#installed-clients-and-companion-hosts).
 
 In an MCP client, register `bun` with arguments `["examples/agents/cli.ts","mcp"]` and the checkout
 root as the working directory. Alternatively use an absolute script path. The [stdio host](stdio.ts)
@@ -41,16 +49,23 @@ Use `resources/list` and `resources/read` with a listed URI such as `rezics://sk
 For hosts that discover skills on disk, the folders under
 [skills](../../apps/web/public/agents/skills) can also be copied into the host's skill directory.
 
+The CLI prints one JSON result on stdout or an `error` object on stderr with a nonzero exit.
+MCP clients negotiating 2025-06-18 or later receive `structuredContent` alongside the same
+JSON text. Tool failures set `isError`. Invalid JSON-RPC requests and unknown tool calls use
+protocol errors. Inspect `error.next` before retrying. The
+[client](../../packages/client/README.md) keeps the full failure inside the host.
+
 ## Configure access in the host
 
 | Host setting | Effect |
 | --- | --- |
-| No `REZICS_ORIGIN` | Local guides, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
+| No `REZICS_ORIGIN` | Local guides, Web and Desktop destinations, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Optional comma-separated allowlist of `api`, `feeds`, `subjects`, `benchmarks`, `conversations`, `publishing` and `knowledge`. For a small tool list enable just the needed areas. Local guides remain discoverable. |
-| `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit the separate confirmed discard of an unpublished Conversation under a write grant. |
+| `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `conversations`, `publishing`, `knowledge` and `library`. Select `library` explicitly to enable private Continue. Local guides remain discoverable. |
+| `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` | Permit private export delivery only with an explicit `library` topic, bound account, token and write grant. Review which host and model may see those records before creating a capture. |
+| `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit confirmed trash of a private memo or discard of an unpublished Conversation under a write grant. |
 
 Pass credentials in the trusted host environment. Keep development secrets in the primary checkout's
 `.temp/.vault/`. Never put them in prompts, tool arguments, examples or shared MCP configuration.

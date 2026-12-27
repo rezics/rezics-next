@@ -49,8 +49,14 @@ the artwork itself. For a model shown in the artwork or included in a kit, follo
 component link first. Check the model's version, format and licence under its title.
 
 Choose **Versions of this model** to look for published versions. When two are
-visible, compare their reported formats, specifications and terms. Follow a version
-to see its sources. Use the return link to retrace your steps to the artwork.
+visible, compare their reported formats, specifications and terms. If several have
+the same title, use the short record references to tell them apart. The **Version**
+row shows any reported labels. The reference alone cannot tell you which release is newer.
+
+When there are more choices, pick **Version A** and **Version B**. **Next page**
+keeps the pair while you look for another version. **Differences only** hides
+matching fields. Choose **Open record** or follow a linked title to see its sources.
+Use the return link to retrace your steps to the artwork.
 
 Where the item lists files or terms, **Files and reuse** takes you to that item's
 evidence. A linked file record and a gallery preview can each have their own licence.

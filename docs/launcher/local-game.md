@@ -13,15 +13,19 @@ to the original game before moving the executable, changing save paths or using 
 1. Open the game in Library. **Overview** shows the saved executable, working folder, effective save
    folder and whether Launcher can find the launch files. **Open working folder** opens the directory
    used when starting the process. **Check again** repeats the checks after reconnecting a drive.
-2. Close the game and choose **Fix launch settings** or open **Settings**. Choose the new executable
-   with the system picker. The default working folder follows the executable. If you previously chose
-   a different working folder, select its new location or clear it to follow the executable again.
-3. Check the save location before playing. By default Launcher looks for `saves` inside the working
-   folder. Select an existing custom folder when the game saves elsewhere. A missing save folder
+2. Close the game. Choose **Locate game** in **Overview** or the failed launch log. Use **Edit settings**
+   if the old program still works. Pick the new executable. The default working folder follows it.
+   If you previously chose a different working folder, select its new location or clear it to follow
+   the executable again.
+3. Check the save location. By default Launcher looks for `saves` inside the working folder.
+   Select an existing custom folder when the game saves elsewhere. A missing default save folder
    leaves play available. Games often create it on the first save.
-4. Choose **Save settings**. Moving a game keeps the installation ID, Subject link, collection references and
-   backup history. Renaming the entry changes its display name. The next launch uses the updated
-   settings and the same session and Overlay controls.
+4. Choose **Review locations** and compare the installation ID and all three paths. If another game
+   or visual novel uses the program, open that copy in Library, restore it from **Archived instances**
+   or select a different program. **Back to settings → Discard draft** leaves the old paths in place.
+5. Choose **Save settings**, then **Open save history** to check your progress before playing.
+   Updating paths keeps the installation ID, Subject link, collection memberships and backup history.
+   Renaming changes the display name. Neither action moves files or restores a backup.
 
 A custom save folder tells Launcher which files to back up. Changing it leaves the game's own save
 preferences and all existing files in place. Choose a dedicated folder away from the executable,
@@ -124,6 +128,9 @@ process, running an automatic backup or recording a Footprint.
 - A settings read checks the launch and save locations and eligible portable save evidence. The host serializes an
   edit with launch and save operations for the same game. A change of location also recovers any
   interrupted restore against the previous settings. If recovery fails, the previous settings remain.
+- When you choose a different executable, Launcher checks active and archived installations in this
+  profile. It repeats the check when saving. If another import claimed the program during review,
+  the original settings stay in place. Changing only the working or save folder keeps the same program.
 - A failed selection or edit keeps the draft for correction. If another edit changed the stored
   revision, **Discard draft** loads the current values. A stale draft cannot overwrite them.
 - The [compiled plugin](plugin-architecture.md) owns these controls. Downloaded extensions receive

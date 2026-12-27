@@ -7,7 +7,6 @@ import {
   type ProviderSaveReview,
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useState, type FormEvent } from 'react';
@@ -180,7 +179,6 @@ export function LocalGameForm({
   const [draft, setDraft] = useState<Draft>();
   const [saved, setSaved] = useState<'settings' | 'locations'>();
   const [locations, setLocations] = useState<LocationReview>();
-  const [archiveChecked, setArchiveChecked] = useState<LocationReview>();
   const [ignored, setIgnored] = useState<string>();
   const [review, setReview] = useState<ProviderSaveReview>();
   const original = draft?.original ?? settings;
@@ -189,7 +187,6 @@ export function LocalGameForm({
   const reviewed = review && review.evidenceRevision === evidence ? review : undefined;
   const stale = original.revision !== settings.revision;
   const locked = running || action.pending || stale;
-  const checkArchive = !!locations?.archiveUnchecked && archiveChecked !== locations;
   const patch = draft?.patch ?? {};
   const name = patch.name ?? original.name;
   const work =
@@ -259,7 +256,7 @@ export function LocalGameForm({
 
   function submit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    if (!draft || locked || loading || invalid || checkArchive || !args.value) return;
+    if (!draft || locked || loading || invalid || !args.value) return;
     const change = draft.argumentsText === undefined ? patch : { ...patch, launchArguments: args.value };
     void action.run(async () => {
       try {
@@ -289,11 +286,6 @@ export function LocalGameForm({
 
   const controls = (
     <div className="grid min-w-0 gap-2">
-      {patch.executable && (
-        <p className="muted">
-          Launcher will scan this folder to check whether another installation already uses the program.
-        </p>
-      )}
       {pathsChanged && action.pending && <Pending>Checking game locations…</Pending>}
       <Failure error={failure} reveal />
       {saved === 'settings' && !loading && <p role="status">Settings saved.</p>}
@@ -319,28 +311,10 @@ export function LocalGameForm({
     return (
       <div className="grid min-w-0 max-w-3xl gap-4">
         <LocationChanges original={original} patch={patch} locations={locations} instanceId={instanceId} />
-        {locations.archiveUnchecked && (
-          <FieldGroup className="gap-2">
-            <p role="alert">
-              Folder discovery skipped this program. Launcher couldn’t check whether an archived game uses it.
-            </p>
-            <Field orientation="horizontal">
-              <Checkbox
-                id={id + '-archive'}
-                checked={!checkArchive}
-                disabled={locked || loading}
-                onCheckedChange={(checked) => setArchiveChecked(checked ? locations : undefined)}
-              />
-              <FieldLabel htmlFor={id + '-archive'}>
-                I checked Archived instances and this is the right copy.
-              </FieldLabel>
-            </Field>
-          </FieldGroup>
-        )}
         {running && <p role="status">Close the game before changing its settings.</p>}
         <Failure error={failure} />
         <div className="actions">
-          <Button disabled={locked || loading || checkArchive} onClick={() => submit()}>
+          <Button disabled={locked || loading} onClick={() => submit()}>
             Save settings
           </Button>
           <Button

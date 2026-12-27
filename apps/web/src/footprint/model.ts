@@ -52,3 +52,10 @@ export function footprintDays<Entry extends { startedAt?: string | undefined; da
 export function afterFootprintWrite(address: FootprintAddress, provider: boolean): FootprintAddress {
   return { ...address, add: undefined, ...(provider ? { providerCursor: undefined } : { cursor: undefined }) };
 }
+
+/** A provider continuation belongs to the activity subject alone. */
+export function updatedFilters(address: FootprintAddress, change: FootprintAddress): FootprintAddress {
+  const next = { ...address, ...change, cursor: undefined, add: undefined };
+  if (next.targetId !== address.targetId) next.providerCursor = undefined;
+  return next;
+}

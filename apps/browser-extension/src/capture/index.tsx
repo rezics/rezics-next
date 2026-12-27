@@ -36,6 +36,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
   const [preferred, prefer] = useState(initialAction);
   const [tabId, target] = useState<number>();
   const [current, open] = useState(initialClip);
+  const [highlight, jump] = useState<number>();
   const [fromQueue, setFromQueue] = useState(false);
   const [fromReview, setFromReview] = useState(false);
   const [returnId, setReturnId] = useState(initialClip?.id);
@@ -199,7 +200,8 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           active={view === 'saved'}
           editing={!!current}
           returnId={returnId}
-          open={(item, later) => {
+          open={(item, later, start) => {
+            jump(start);
             setFromQueue(later);
             open(item);
           }}
@@ -216,6 +218,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           key={current.id}
           initial={current}
           fromReview={fromReview}
+          highlight={highlight}
           fromQueue={fromQueue}
           libraryOnly={libraryOnly}
           openSaved={open}
@@ -224,6 +227,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
             open(undefined);
             setFromReview(false);
             setFromQueue(false);
+            jump(undefined);
             if (saved) {
               setReturnId(deleted || (fromQueue && !saved.reading) ? undefined : saved.id);
               show('saved');

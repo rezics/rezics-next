@@ -1,9 +1,11 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
+import { IdentifierDetail } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomySection, EconomyTime } from './frame';
 import type { PredictionViewData } from './native';
+import { MarketRecordTime } from './market-record-time';
+import { ObservationHistory, predictionOutcomes } from './prediction-review/observation-history';
 import { PredictionOrderPreview } from './prediction-review/order-preview';
 import {
   PredictionPositionReview,
@@ -12,12 +14,6 @@ import {
 } from './prediction-review/position';
 import type { SubmitEconomyCommand } from './spot-order-form';
 
-const outcomes = {
-  yes: m.economy_yes,
-  no: m.economy_no,
-  ambiguous: m.economy_ambiguous,
-  void: m.economy_void,
-};
 const reasons = {
   source_confirmed: m.economy_source_confirmed,
   missing_evidence: m.economy_missing_evidence,
@@ -106,13 +102,13 @@ export function PredictionView({
         {resolution ? (
           <EconomyFacts
             entries={[
-              [m.economy_prediction_outcome(), outcomes[resolution.outcome]()],
+              [m.economy_prediction_outcome(), predictionOutcomes[resolution.outcome]()],
               [m.economy_prediction_reason(), reasons[resolution.reason]()],
               [
                 m.economy_prediction_decided_at(),
                 <details className="space-y-2">
-                  <NativeDisclosureSummary className="ms-auto w-fit cursor-pointer">
-                    <EconomyTime time={resolution.resolvedAt} locale={locale} timeZone={market.closeZone} />
+                  <NativeDisclosureSummary className="ui-control ms-auto w-fit">
+                    <MarketRecordTime time={resolution.resolvedAt} locale={locale} timeZone={market.closeZone} />
                     <span className="sr-only"> · {m.economy_prediction_decision_id()}</span>
                   </NativeDisclosureSummary>
                   <dl>
@@ -132,37 +128,7 @@ export function PredictionView({
       </EconomySection>
       <PredictionPositionReview market={market} locale={locale} canReadWallet={canReadWallet} />
       <EconomySection title={m.economy_prediction_observations()}>
-        {market.observations.length ? (
-          <ul className="divide-y">
-            {market.observations.map((observation) => (
-              <li key={observation.observationId} className="py-3">
-                <EconomyFacts
-                  entries={[
-                    [m.economy_prediction_observed(), outcomes[observation.observedOutcome]()],
-                    [
-                      m.economy_prediction_observed_at(),
-                      <EconomyTime time={observation.observedAt} locale={locale} timeZone={market.closeZone} />,
-                    ],
-                    [m.economy_prediction_reference(), <bdi>{observation.sourceReference}</bdi>],
-                  ]}
-                />
-                <details className="space-y-2 text-sm">
-                  <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
-                    {m.economy_prediction_digest()}
-                  </NativeDisclosureSummary>
-                  <ResourceIdentifier
-                    value={observation.sourceSha256}
-                    label={m.economy_prediction_digest()}
-                    locale={locale}
-                    full
-                  />
-                </details>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">{m.economy_prediction_no_evidence()}</p>
-        )}
+        <ObservationHistory observations={market.observations} locale={locale} zone={market.closeZone} />
       </EconomySection>
       <PredictionLiquidity activity={linkedActivity} open={market.state === 'open'} locale={locale} />
     </div>

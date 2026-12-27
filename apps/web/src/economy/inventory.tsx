@@ -1,13 +1,16 @@
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Clock3, LockKeyhole, Package, Tag } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ArrowLeft, Clock3, LockKeyhole, Package, Search, Tag } from 'lucide-react';
+import { type ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
+import { ResourceIdentifier } from '../resource-identifier';
 import { Exposure } from '../kernel/exposure';
-import { identifierPreview } from '@rezics/ui/short-identifier';
 import { ItemIdentity } from './item-identity';
 import { m } from '../paraglide/messages.js';
 import { economyHref, type InventorySearch } from './address';
 import { formatEconomyAmount } from './amount';
-import { EconomyDirectory, EconomyLink, EconomyNotice, PageMoves } from './frame';
+import { EconomyDirectory, EconomyLink, EconomyNotice, EconomyPreviewContext, PageMoves } from './frame';
 import type { EconomyAdmission, InventoryViewData } from './native';
 
 export type HeldItem = Extract<InventoryViewData['items'], { kind: 'ready' }>['value']['items'][number];
@@ -37,32 +40,177 @@ const states = {
   bound: [LockKeyhole, m.economy_inventory_bound],
 } as const;
 
-export function inventoryPeers(items: HeldItem[], item: HeldItem) {
-  const name = inventoryName(item);
-  const status = state(item);
-  return items.filter((row) => state(row) === status && inventoryName(row) === name).map((row) => row.itemId);
-}
+/** Compare against the complete admitted page, even when only one match remains. */
+export function InventoryCopies({
+  items,
+  locale,
+  chooser = false,
+  actions,
+}: {
+  items: readonly HeldItem[];
+  locale: string;
+  chooser?: boolean;
+  actions: (item: HeldItem, peers: readonly string[]) => ReactNode;
+}) {
+  const id = useId();
+  const opener = useRef<HTMLButtonElement>(null);
+  const target = useRef<HTMLLIElement>(null);
+  const preview = useContext(EconomyPreviewContext);
+  const [returned, setReturned] = useState(chooser ? preview?.value : undefined);
+  const [query, setQuery] = useState<string | null>(null);
+  const inspecting = query !== null;
+  const needle = query?.trim().toLowerCase();
+  const peers = identityPeers(
+    items,
+    (row) => row.itemId,
+    (row) => [inventoryName(row) === row.itemId ? null : inventoryName(row)],
+  );
+  const matches = items.filter(
+    (row) =>
+      !needle ||
+      inventoryName(row).toLowerCase().includes(needle) ||
+      row.itemId.toLowerCase().includes(needle) ||
+      shortenIdentifier(row.itemId, peers.get(row.itemId)).toLowerCase().includes(needle),
+  );
 
-export function InventoryCopy({ item, peers, locale }: { item: HeldItem; peers: string[]; locale: string }) {
-  const [Icon, status] = states[state(item)];
+  useEffect(() => {
+    const row = target.current;
+    if (!row || !returned) return;
+    // The route first restores its section heading on a fresh Market read.
+    const frame = requestAnimationFrame(() => {
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'center', inline: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [returned]);
+
+  function reveal(item: HeldItem) {
+    setQuery(null);
+    setReturned(item.itemId);
+  }
+
+  function close() {
+    setQuery(null);
+    opener.current?.focus();
+  }
+
   return (
-    <div className="min-w-0 flex-1 basis-40">
-      <h3 className="flex min-h-6 items-center font-semibold">
-        {peers.length > 1 || inventoryName(item) === item.itemId ? (
-          <ItemIdentity item={{ itemName: inventoryName(item), itemId: item.itemId }} peers={peers} locale={locale} />
-        ) : (
-          <bdi>{inventoryName(item)}</bdi>
-        )}
-      </h3>
-      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-        {status()}
-      </p>
-    </div>
+    <>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 pt-1 text-sm">
+        <Button
+          type="button"
+          className="ui-control-sm"
+          variant="ghost"
+          size="sm"
+          ref={opener}
+          aria-expanded={inspecting}
+          aria-controls={id + '-list'}
+          onClick={() => {
+            if (inspecting) close();
+            else {
+              setReturned(undefined);
+              setQuery('');
+            }
+          }}
+        >
+          {inspecting ? <ArrowLeft aria-hidden className="rtl:rotate-180" /> : <Search aria-hidden />}
+          {inspecting ? m.economy_back() : m.economy_inventory_compare()}
+        </Button>
+        <span role="status" className="text-muted-foreground">
+          {inspecting &&
+            (matches.length
+              ? m.favorites_filter_count({ shown: matches.length, total: items.length })
+              : m.paths_no_matches())}
+        </span>
+      </div>
+      {inspecting && (
+        <div className="grid gap-1.5 py-2">
+          <FieldLabel htmlFor={id}>{m.rw_collections_find()}</FieldLabel>
+          <Input
+            id={id}
+            autoFocus
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="none"
+            maxLength={144}
+            aria-controls={id + '-list'}
+            placeholder={m.economy_inventory_query()}
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                close();
+              } else if (event.key === 'Enter' && matches.length === 1) {
+                event.preventDefault();
+                reveal(matches[0]!);
+              }
+            }}
+          />
+        </div>
+      )}
+      <ul
+        key={inspecting ? 'compare' : 'copies'}
+        id={id + '-list'}
+        className={chooser ? '-mx-2 max-h-80 divide-y overflow-y-auto' : '-mx-2 divide-y'}
+      >
+        {matches.map((item) => {
+          const group = peers.get(item.itemId) ?? [item.itemId];
+          const [Icon, status] = states[state(item)];
+          const itemName = inventoryName(item);
+          const current = item.itemId === returned;
+          return (
+            <li
+              key={item.itemId}
+              ref={current ? target : undefined}
+              tabIndex={current ? -1 : undefined}
+              className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3 focus:rounded-lg focus:bg-accent focus:outline-2 focus:-outline-offset-2 focus:outline-ring"
+            >
+              <div className="min-w-0 flex-1 basis-40">
+                <h3 className="flex min-h-6 flex-wrap items-center gap-x-2 font-semibold">
+                  {inspecting ? (
+                    <>
+                      {itemName !== item.itemId && <bdi>{itemName}</bdi>}
+                      <ResourceIdentifier full value={item.itemId} label={m.economy_auction_item()} locale={locale} />
+                    </>
+                  ) : (
+                    <ItemIdentity
+                      item={{ itemName, itemId: item.itemId }}
+                      peers={current && group.length === 1 ? undefined : group}
+                      locale={locale}
+                    />
+                  )}
+                </h3>
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  {status()}
+                </p>
+              </div>
+              {inspecting ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="ui-control-sm"
+                  onClick={() => reveal(item)}
+                >
+                  {m.library_subject_show_in_list()}
+                  <span className="sr-only"> {item.itemId}</span>
+                </Button>
+              ) : (
+                actions(item, group)
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
-function ItemRow({
+function ItemActions({
   item,
   peers,
   cursor,
@@ -71,7 +219,7 @@ function ItemRow({
   canSubmit,
 }: Pick<View, 'admission' | 'locale' | 'canSubmit'> & {
   item: HeldItem;
-  peers: string[];
+  peers: readonly string[];
   cursor?: string | undefined;
 }) {
   const listed = item.listingId !== null;
@@ -93,30 +241,26 @@ function ItemRow({
     admission.readOwnedItem &&
     admission.readAuctionOptions &&
     admission.listAuction;
+  if (!sale && !auction) return null;
   return (
-    <li className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 py-3">
-      <InventoryCopy item={item} peers={peers} locale={locale} />
-      {(sale || auction) && (
-        <div className="flex flex-wrap items-center gap-x-4 text-sm">
-          {sale && (
-            <EconomyLink
-              preview={preview}
-              className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
-              href={market('items')}
-            >
-              {listed ? m.economy_inventory_listing() : m.economy_list_item()}
-              <span className="sr-only"> {target}</span>
-            </EconomyLink>
-          )}
-          {auction && (
-            <EconomyLink href={market('auctions')} preview={preview}>
-              {m.economy_inventory_auction()}
-              <span className="sr-only"> {target}</span>
-            </EconomyLink>
-          )}
-        </div>
+    <div className="flex flex-wrap items-center gap-x-4 text-sm">
+      {sale && (
+        <EconomyLink
+          preview={preview}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+          href={market('items')}
+        >
+          {listed ? m.economy_inventory_listing() : m.economy_list_item()}
+          <span className="sr-only"> {target}</span>
+        </EconomyLink>
       )}
-    </li>
+      {auction && (
+        <EconomyLink href={market('auctions')} preview={preview}>
+          {m.economy_inventory_auction()}
+          <span className="sr-only"> {target}</span>
+        </EconomyLink>
+      )}
+    </div>
   );
 }
 
@@ -225,19 +369,20 @@ export function InventoryView({ data, search, locale, admission, retry, canSubmi
           'items',
           m.economy_inventory_items(),
           items && items.length ? (
-            <ul className="divide-y">
-              {items.map((item) => (
-                <ItemRow
-                  key={item.itemId}
+            <InventoryCopies
+              items={items}
+              locale={locale}
+              actions={(item, peers) => (
+                <ItemActions
                   item={item}
-                  peers={inventoryPeers(items, item)}
+                  peers={peers}
                   cursor={search.items}
                   locale={locale}
                   admission={admission}
                   canSubmit={canSubmit}
                 />
-              ))}
-            </ul>
+              )}
+            />
           ) : (
             <p className="py-4 text-muted-foreground">{m.economy_inventory_no_items()}</p>
           ),

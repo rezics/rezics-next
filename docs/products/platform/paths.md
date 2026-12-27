@@ -20,6 +20,15 @@ plugin can also have several names that lead to the same resource.
 Matching names imply no common owner. Even the two Zone names can lead to different
 Zones. Sharing an address leaves the destination's access rules in place.
 
+## Find the primary name
+
+When two names open the same plugin, check the namespace and plugin code. The address you
+opened may be an **Alias**. Copying the link keeps that spelling. To find the primary name,
+choose **Names and aliases** on the plugin or Launcher package page. Sign in if asked.
+Filter by the start of a local name, leaving out the public namespace prefix. **Clear** removes
+the prefix. **Clear filters** shows the whole namespace. When you open a result, **Back**
+returns to that spelling if it is still available.
+
 ## Set up a catalogue of names
 
 Open **Settings** and choose **Paths**, or open Paths from an

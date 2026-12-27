@@ -27,6 +27,7 @@ import {
   cityLabel,
   citySubject,
   mapFixture,
+  namesakeFixture,
   subscriptionFixture,
   venueId,
   venueLabel,
@@ -60,9 +61,18 @@ type GeographyStoryControls = {
 };
 const storyControls = new WeakMap<HTMLElement, GeographyStoryControls>();
 
-function GeographyExample({ paged = false, offlineMap = false }: { paged?: boolean; offlineMap?: boolean }) {
+function GeographyExample({
+  paged = false,
+  offlineMap = false,
+  namesakes = false,
+}: {
+  paged?: boolean;
+  offlineMap?: boolean;
+  namesakes?: boolean;
+}) {
   // The map and shell must observe the same camera replacements, panel visits and returns.
   const { history } = useRouter();
+  const fixture = namesakes ? namesakeFixture : mapFixture;
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
   const [reader, setReader] = useState<Reader>('with-grant');
   const [subscriptions] = useState(() => subscriptionFixture({ pointOnly: true }));
@@ -90,7 +100,7 @@ function GeographyExample({ paged = false, offlineMap = false }: { paged?: boole
         failContinuation.current = false;
         return { state: 'unavailable' };
       }
-      const result = await mapFixture.query(query, signal);
+      const result = await fixture.query(query, signal);
       if (result.state !== 'ready') return result;
       const { items } = result.data;
       const slice = !paged ? items : query.cursor ? items.slice(1) : items.slice(0, 1);
@@ -104,7 +114,7 @@ function GeographyExample({ paged = false, offlineMap = false }: { paged?: boole
     },
     async details(row, signal) {
       if (!gate.current.granted) return { state: 'denied' };
-      return mapFixture.details(row, signal);
+      return fixture.details(row, signal);
     },
   }));
   const url = new URL(href, 'https://geography.example');
@@ -308,6 +318,16 @@ let copiedAddress: string | undefined;
 
 export const SearchPlaces: Story = {
   parameters: { shell: true },
+};
+
+export const SameNamePlaces: Story = {
+  parameters: { shell: true },
+  args: { namesakes: true },
+};
+
+export const SameNamePlacesOnNextPage: Story = {
+  parameters: { shell: true },
+  args: { namesakes: true, paged: true },
 };
 
 export const SearchWithoutBasemap: Story = {
