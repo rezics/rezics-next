@@ -1,11 +1,18 @@
 import { privateDocumentHref } from './private-knowledge';
 import { documentTextOutsideSpoilers, type DocumentSnapshot, type DocumentNode } from '@rezics/document';
 import { locales } from '../paraglide/runtime.js';
+import { browserPublicOrigin } from '../shell/origin';
 import { knowledgeId } from './public-address';
 import { parsePastedReference, referenceAddressLimit } from './public-reference';
 import type { ReferenceInspector } from './reference-read';
 import { referenceBlock } from './reference-model';
 export { citationSource, referenceAddressLimit } from './public-reference';
+
+/** Select a trusted base without normalizing the input. The reader must still reproduce the literal address. */
+export function publicPasteOrigin(address: string) {
+  const site = window.location.origin;
+  return address.startsWith(site + '/') ? site : browserPublicOrigin();
+}
 
 /** A private notebook address is only accepted by the explicit repair and private inspection flows. */
 export function privateDocumentLink(address: string, origin: string) {
@@ -20,8 +27,8 @@ export function privateDocumentLink(address: string, origin: string) {
   return { notebookId, documentId };
 }
 
-export function replacementLink(address: string, origin: string) {
-  const local = privateDocumentLink(address, origin);
+export function replacementLink(address: string, site: string, publicOrigin = site) {
+  const local = privateDocumentLink(address, site);
   if (local)
     return {
       target: { kind: 'document' as const, documentId: local.documentId },
@@ -29,7 +36,7 @@ export function replacementLink(address: string, origin: string) {
       publicationId: undefined,
     };
   const publicLink =
-    parsePastedReference(address, origin, 'document') ?? parsePastedReference(address, origin, 'revision');
+    parsePastedReference(address, publicOrigin, 'document') ?? parsePastedReference(address, publicOrigin, 'revision');
   if (!publicLink || publicLink.target.kind === 'conversation') return null;
   return { target: publicLink.target, notebookId: null, publicationId: publicLink.publicationId };
 }

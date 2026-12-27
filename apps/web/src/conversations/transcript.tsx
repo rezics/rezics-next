@@ -36,6 +36,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { usePageFind } from '../search/header-search/page-find';
 import { PageHeading } from '../shell/page-heading';
+import { browserPublicOrigin } from '../shell/origin';
 import { forkHref, readingHref } from './addresses';
 import { CompareAnswers } from './compare';
 import { citationRange, selectedCitation } from './citation';
@@ -104,7 +105,7 @@ function TurnActions({
   const locale = getLocale();
   const [status, setStatus] = useState<'pending' | 'copied' | { citation: string }>();
   async function cite(button: HTMLButtonElement) {
-    const href = new URL(readingHref(locale, source, messageId), window.location.origin).href;
+    const href = new URL(readingHref(locale, source, messageId), browserPublicOrigin()).href;
     const body = document.getElementById('body-' + messageId);
     if (!body) return;
     setStatus('pending');

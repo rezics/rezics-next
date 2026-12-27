@@ -104,8 +104,12 @@ test('live and exact public reads admit the supplied canonical body once with an
   expect(knowledgeExactHref('en', knowledgeDocumentId, knowledgeRevisionId)).toBe(
     `/en/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeRevisionId}`,
   );
-  expect(knowledgeCitationHref('zh-Hant', live.document)).toBe(
-    knowledgeExactHref('zh-Hant', knowledgeDocumentId, knowledgeRevisionId),
+  expect(knowledgeCitationHref('zh-Hant', live.document, 'passage')).toBe(
+    knowledgeExactHref('zh-Hant', knowledgeDocumentId, knowledgeRevisionId, {
+      sha256: knowledgeSourceSha256,
+      publicationId: knowledgePublicationId,
+      blockId: 'passage',
+    }),
   );
 });
 

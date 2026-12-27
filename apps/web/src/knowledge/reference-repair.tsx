@@ -1,6 +1,6 @@
 import { knowledgeLiveHref } from './public-read';
 import { PassagePreview } from './passage-preview';
-import { inspectedPassage, referenceAddressLimit, replacementLink } from './reference-paste';
+import { inspectedPassage, publicPasteOrigin, referenceAddressLimit, replacementLink } from './reference-paste';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -300,7 +300,8 @@ export function ReferenceRepairVisit({
   }
 
   async function preview(source: Source, address = link) {
-    const parsed = manual ? null : replacementLink(address.trim(), window.location.origin);
+    const href = address.trim();
+    const parsed = manual ? null : replacementLink(href, window.location.origin, publicPasteOrigin(href));
     if (!manual && !parsed) return correct(source, null, m.knowledge_reference_replacementInvalid({}, options));
     const pinned = parsed?.target.kind === 'revision' ? parsed.target : null;
     const documentId = parsed?.target.documentId ?? input.documentId.trim();

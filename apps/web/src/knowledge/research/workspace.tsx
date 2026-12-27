@@ -14,6 +14,7 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads
 import { usePrivateNoteEntry } from '../note-entry';
 import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-page';
 import { KnowledgeCitation } from '../page';
+import { publicPasteOrigin } from '../reference-paste';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { knowledgePublicDisclosure } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
@@ -214,11 +215,11 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     }
   }
 
-  function add(link: string) {
+  function add(link: string, reject: (message: string) => void = setNotice) {
     if (busy || full) return false;
-    const request = publicSource(link, window.location.origin, locale);
+    const request = publicSource(link, publicPasteOrigin(link), locale);
     if (!request || duplicate(sources, request)) {
-      setNotice(request ? m.research_duplicate() : m.research_invalid());
+      reject(request ? m.research_duplicate() : m.research_invalid());
       return false;
     }
     void check([...sources, { request, comment: '' }], sources.length);
@@ -415,7 +416,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       {review && checked && (
         <section className="space-y-3 border-t border-border pt-5">
           <p className="text-sm text-muted-foreground">{share ? m.research_share() : m.research_too_long()}</p>
-          {share && <KnowledgeCitation href={share} selection origin={window.location.origin} />}
+          {share && <KnowledgeCitation href={share} selection />}
         </section>
       )}
       {session.state === 'signed-out' && (

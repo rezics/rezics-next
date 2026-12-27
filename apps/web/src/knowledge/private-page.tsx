@@ -63,6 +63,7 @@ import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-ex
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { browserPublicOrigin } from '../shell/origin';
 import {
   AuthoringDepartureBoundary,
   useAuthoringDeparture,
@@ -2098,7 +2099,7 @@ function PrivateKnowledgeEditor({
                 documentFrozen ||
                 !!documentReceipt ||
                 editorPending ||
-                (typeof window !== 'undefined' && containsChapter(documentDraft.body, window.location.origin + chapter))
+                (typeof window !== 'undefined' && containsChapter(documentDraft.body, browserPublicOrigin() + chapter))
               }
               onClick={() => {
                 if (editorPendingRef.current || documentIntentRef.current || documentReceipt) return;
@@ -2106,7 +2107,7 @@ function PrivateKnowledgeEditor({
                 const body = appendChapter(
                   current.body,
                   chapter,
-                  window.location.origin,
+                  browserPublicOrigin(),
                   m.book_reader_open_chapter({}, options),
                 );
                 setDocumentDraft({ ...current, body });
