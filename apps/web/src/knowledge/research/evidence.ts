@@ -12,6 +12,9 @@ import { samePassage, sharedAddressLimit, sharedPublicationSources, sharedSource
 import { visitReferenceNodes } from '../reference-model';
 import { researchTarget, type Finding } from './draft';
 
+// The same anonymous admission and digest checks serve callers with an enclosing write deadline.
+export { readKnowledgePublicDocument } from '../public-read';
+
 const localOrigin = 'https://rezics.invalid';
 export type Source = {
   request: KnowledgeReadRequest;

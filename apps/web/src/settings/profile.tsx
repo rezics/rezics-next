@@ -308,6 +308,7 @@ export function ProfileCard({
     profile?.accountId ?? '',
     profile?.links ?? [],
     useSettingsOperationAdmission('collection.get'),
+    'editor',
   );
   const guestLinks =
     personal && profile ? (

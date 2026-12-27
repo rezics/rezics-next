@@ -1,3 +1,4 @@
+import { locales } from '../../paraglide/runtime.js';
 import { knowledgeExactHref, knowledgeIdPattern, type KnowledgeReadRequest } from '../public-address';
 import { sharedAddressLimit, sharedPublicationSources, sharedSourceLimit } from '../public-reference';
 
@@ -41,6 +42,16 @@ export function seriesHref(locale: string, requests: readonly KnowledgeReadReque
   const notes = [links.length, ...links].join('|');
   if (!seriesEntries({ notes }, locale)) return null;
   return '/' + locale + '/knowledge/series?' + new URLSearchParams({ notes });
+}
+
+/** Accept only the complete, localized output of review, before any URL normalization. */
+export function reviewedSeries(path: string) {
+  const locale = locales.find((value) => path.startsWith('/' + value + '/knowledge/series?notes='));
+  if (!locale) return null;
+  const notes = new URLSearchParams(path.slice(path.indexOf('?'))).get('notes');
+  if (!notes) return null;
+  const requests = seriesEntries({ notes }, locale)?.map((entry) => entry.request);
+  return requests && seriesHref(locale, requests) === path ? { locale, requests } : null;
 }
 
 export type ReadingPosition = { index: number; block?: string };

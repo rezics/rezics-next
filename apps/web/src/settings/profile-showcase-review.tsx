@@ -4,6 +4,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { ProfileLink } from './profile-model';
+import { ProfileAddress, seriesCount } from './profile-series';
 import { availableLink, kindName, LinkCheck, type useProfileShowcase } from './profile-showcase-view';
 
 export function LinkList({
@@ -28,16 +29,16 @@ export function LinkList({
             <div className="min-w-0 flex-1 wrap-anywhere">
               {i + 1}.{' '}
               <bdi className="font-medium">{label.trim() || m.settings_profile_link_row({ number: i + 1 })}</bdi>
-              <bdi dir="ltr" className="block text-muted-foreground">
-                {url || m.settings_profile_https_link()}
-              </bdi>
+              <ProfileAddress url={url} />
               {showcase && <LinkCheck row={showcase.rows[i]} retry={showcase.retry} />}
             </div>
             {action?.(i)}
           </li>
         ))}
       </ol>
-      {showcase?.rows.some((row) => row && row !== 'invalid' && row.result?.state === 'hidden') && (
+      {showcase?.rows.some(
+        (row) => row && row !== 'invalid' && row.target.kind !== 'series' && row.result?.state === 'hidden',
+      ) && (
         <Button type="button" variant="outline" className="ui-control" onClick={showcase.retry}>
           {m.changes_retry()}
         </Button>
@@ -59,9 +60,20 @@ export function GuestLinks({
 }) {
   const visible = links.flatMap((link, index) => {
     const row = showcase.rows[index];
-    if (errors['label-' + index] || errors['url-' + index] || row === 'invalid' || !availableLink(row)) return [];
-    const title = row?.result?.state === 'public' ? row.result.title : new URL(link.url).host;
-    const Icon = !row ? ArrowUpRight : row.target.kind === 'collections' ? BookOpen : MessagesSquare;
+    if (
+      errors['label-' + index] ||
+      errors['url-' + index] ||
+      row === 'invalid' ||
+      (row?.target.kind !== 'series' && !availableLink(row))
+    )
+      return [];
+    const title =
+      row?.target.kind === 'series'
+        ? seriesCount(row.target.id)
+        : row?.result?.state === 'public'
+          ? row.result.title
+          : new URL(link.url).host;
+    const Icon = !row ? ArrowUpRight : row.target.kind === 'threads' ? MessagesSquare : BookOpen;
     return [{ link, title, Icon, target: row?.target }];
   });
   return (
