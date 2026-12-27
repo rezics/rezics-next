@@ -81,6 +81,16 @@ acknowledged command followed by failed readback offers a read retry. An
 uncertain command keeps its original intent and key. Opening an earlier revision
 copies only the text into a clean editor until the writer explicitly saves it.
 
+[Tag memos](memo-tag-batch.tsx) uses list, read and revise admission.
+Search adds filters and a fresh destination lookup. Keep at most 20
+active summaries in selection order. The open editor keeps its own memo.
+[Compute](memo-batch.ts) each replacement on that row's tags. An explicit
+save sends at most 20 sequential prepare and revise pairs. On a conflict
+or rejection, read one head without Subject previews on request and review
+again. A lost reply pauses the group with its original bound intent. Only
+an acknowledged retry counts as saved. Never store selection, proposal
+or retry in the return coordinate. [Comparison and example](../../../../docs/research/product-visits/tagbatch.md)
+
 [Import and export](memo-portability.md) shares this workspace and reader
 lifetime. The blank notebook editor and file selection can request
 `resolveLinks: false` to skip Subject lookup. Those reads return one empty slot
