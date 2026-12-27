@@ -17,6 +17,8 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { candidateContext } from '../candidate-context';
 import { CopyLink } from '../../../media/copy-link';
 import { comparisonHref, type ComparisonSearch, type ComparisonView } from './address';
+import { ComparisonExport } from './export';
+import { comparisonPresentation, comparisonViews } from './presentation';
 import { ComparisonFinder } from './finder';
 import { Reload, useComparison } from './picker';
 import { ComparisonSetup } from './setup';
@@ -110,6 +112,7 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
   const finderId = useId();
   if (changing) return <p role="status">{m.candidate_loading({}, o)}</p>;
   const ready = selection?.state === 'ready' && selection.pair.left.id === left && selection.pair.right.id === right;
+  const presentation = ready ? comparisonPresentation(selection.pair, locale, view, candidateContext) : undefined;
   const failed = selection?.state === 'failed';
   const setup = !left || !right;
   const viewChoice = (
@@ -118,12 +121,7 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
       aria-label={m.subject_compare_view({}, o)}
       className="max-w-full flex-1 sm:max-w-xs"
       wrap
-      items={[
-        { value: 'all', label: m.subject_compare_all({}, o) },
-        { value: 'shared', label: m.subject_compare_shared({}, o) },
-        { value: 'different', label: m.subject_compare_different({}, o) },
-        { value: 'single', label: m.subject_compare_single({}, o) },
-      ]}
+      items={comparisonViews(locale)}
       value={view}
       onValueChange={(next) => {
         const pair = { ...(left && { left }), ...(right && { right }) };
@@ -178,9 +176,10 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
     <div className="min-w-0 space-y-4 wrap-anywhere" ref={panel}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
           {(ready || failed || left || right) && <StartOver locale={locale} />}
           {ready && <CopyLink key={href} href={href} />}
+          {presentation && <ComparisonExport key={href + '.export'} presentation={presentation} current={current} />}
         </div>
       </div>
       {setup && !selection && (
@@ -216,17 +215,14 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
           {change('right')}
         </div>
       )}
-      {ready && left && right && (
+      {ready && presentation && left && right && (
         <ComparisonTable
-          pair={selection.pair}
-          locale={locale}
-          context={candidateContext}
           returning={selection.returning}
           preview={preview.current}
           remember={remember}
           refresh={(origin) => void compare(left, right, origin)}
           change={change}
-          view={view}
+          presentation={presentation}
           tools={
             <>
               {viewChoice}

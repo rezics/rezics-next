@@ -208,6 +208,7 @@ export const FilmAndRecording: Story = {
     await expect(different.querySelector('[href*="' + id(12) + '"]')).toBeVisible();
     await expect(table.innerHTML).not.toContain(id(15));
     await expect(table.innerHTML).not.toContain('Unrevealed performer');
+    await expect(compare.queryByRole('button', { name: m.subject_compare_export() })).toBeNull();
   },
 };
 
@@ -277,6 +278,36 @@ export const DirectEditions: Story = {
     await expect(within(table).getByText('352')).toBeVisible();
     await expect(within(table).getByText('368')).toBeVisible();
     await expect(within(table).queryByText('Mara Chen')).toBeNull();
+  },
+};
+
+/** A filtered download must not reintroduce shared values or change the evidence behind either edition. */
+export const ExportDifferences: Story = {
+  ...DirectEditions,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('table', {}, { timeout: 12000 });
+    await userEvent.click(canvas.getByRole('button', { name: m.screen_episode_reader_inspect() }));
+    const evidence = [...table.querySelectorAll<HTMLAnchorElement>('a[data-comparison-statement]')].map(
+      (link) => link.pathname + link.search,
+    );
+    await expect(evidence.length).toBeGreaterThan(0);
+    const open = canvas.getByRole('button', { name: m.subject_compare_export() });
+    await userEvent.click(open);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const field = within(dialog).getByRole('textbox', {
+      name: m.subject_compare_export_title(),
+    }) as HTMLTextAreaElement;
+    await expect(field.value).toMatch(/352[\s\S]*368/);
+    await expect(field.value).not.toContain('Mara Chen');
+    const notes = [...field.value.matchAll(/^\[\d+\] [^\n]+\n(https?:\/\/\S+)$/gm)].map(([, link]) => {
+      const url = new URL(link!);
+      return url.pathname + url.search;
+    });
+    await expect(notes).toEqual(evidence);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(open).toHaveFocus());
   },
 };
 
@@ -369,6 +400,7 @@ export const ChangeAndReturn: Story = {
     await canvas.findByRole('heading', { name: m.not_found_heading() }, { timeout: 8000 });
     await expect(canvas.queryByRole('table')).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.report_copy() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.subject_compare_export() })).toBeNull();
   },
 };
 
