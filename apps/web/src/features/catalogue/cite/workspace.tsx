@@ -38,7 +38,7 @@ export function CiteWorkspace({
   const [removed, setRemoved] = useState<Removed>();
   const [draft, setDraft] = useState<Draft>();
   const [choosing, setChoosing] = useState(false);
-  const [output, setOutput] = useState<'text' | 'csl' | false>(false);
+  const [output, setOutput] = useState<'text' | 'csl' | 'bib' | false>(false);
   const [numbered, setNumbered] = useState(false);
   const [task, setTask] = useState<Task>();
   const [notice, setNotice] = useState('');
@@ -108,7 +108,13 @@ export function CiteWorkspace({
     setNotice('');
     setFocus(target);
   }
-  async function inspect(id: string, position: number | null, location: string, isbn?: string, fromCsl = false) {
+  async function inspect(
+    id: string,
+    position: number | null,
+    location: string,
+    isbn?: string,
+    returnTo?: Draft['returnTo'],
+  ) {
     const signal = begin('reading');
     const fresh = await read(id, signal).catch(() => null);
     if (signal.aborted) return;
@@ -127,11 +133,11 @@ export function CiteWorkspace({
       isbn,
       source: matches ? source : null,
       authors,
-      fromCsl: fromCsl || !!draft?.fromCsl,
+      returnTo: returnTo ?? draft?.returnTo,
     });
     setChoosing(false);
     setTask(undefined);
-    setFocus(fromCsl ? 'authors' : 'location');
+    setFocus(returnTo ? 'authors' : 'location');
   }
   useEffect(() => {
     if (initial) void inspect(initial, null, '');
@@ -168,7 +174,7 @@ export function CiteWorkspace({
         setFocus('listStart');
       }
     } else reset('list');
-    if (draft.fromCsl) void recheck('csl', undefined, corrected);
+    if (draft.returnTo) void recheck(draft.returnTo, undefined, corrected);
   }
   function move(from: number, to: number) {
     if (to < 0 || to >= rows.length) return;
@@ -184,7 +190,7 @@ export function CiteWorkspace({
     setRows(rows.filter((_, i) => i !== index));
     reset('list');
   }
-  async function recheck(action: 'preview' | 'restore' | 'undo' | 'csl', input?: File, current = rows) {
+  async function recheck(action: 'preview' | 'restore' | 'undo' | 'csl' | 'bib', input?: File, current = rows) {
     const signal = begin(input ? 'opening' : 'checking');
     try {
       const project = input ? await openProject(input) : undefined;
@@ -199,8 +205,8 @@ export function CiteWorkspace({
       if (next.some((row) => row.review)) {
         setNotice(m.cite_review({}, o));
         setFocus('list');
-      } else if (action === 'preview' || action === 'csl') {
-        setOutput(action === 'csl' ? 'csl' : 'text');
+      } else if (action === 'preview' || action === 'csl' || action === 'bib') {
+        setOutput(action === 'preview' ? 'text' : action);
         setFocus('output');
       } else setFocus('list');
     } catch {
@@ -210,15 +216,18 @@ export function CiteWorkspace({
       if (!signal.aborted) setTask(undefined);
     }
   }
-  function download(text: string, format: 'text' | 'csl' | 'project') {
-    const filename = { text: 'bibliography.txt', csl: 'bibliography.csl.json', project: 'citations.rezics.json' }[
-      format
-    ];
+  function download(text: string, format: 'text' | 'csl' | 'bib' | 'project') {
+    const filename = {
+      text: 'bibliography.txt',
+      bib: 'bibliography.bib',
+      csl: 'bibliography.csl.json',
+      project: 'citations.rezics.json',
+    }[format];
     try {
       setNotice('');
       downloadLocalBlob(
         new Blob([text], {
-          type: format === 'text' ? 'text/plain;charset=utf-8' : 'application/json',
+          type: format === 'text' || format === 'bib' ? 'text/plain;charset=utf-8' : 'application/json',
         }),
         filename,
       );
@@ -248,7 +257,7 @@ export function CiteWorkspace({
             const id = source.id;
             const authors = rows.find((row) => row.id === id)?.authors ?? [];
             setRows((current) => current.map((row) => (row.id === id ? refreshRow(row, source) : row)));
-            setDraft({ id, source, location: '', locationSource: id, position: null, authors, fromCsl: false });
+            setDraft({ id, source, location: '', locationSource: id, position: null, authors });
           }}
           close={() => {
             setPanel(undefined);
@@ -316,7 +325,9 @@ export function CiteWorkspace({
               locale={locale}
               origin={origin}
               start={output}
-              correct={(index) => void inspect(rows[index]!.id, index, rows[index]!.location, undefined, true)}
+              correct={(index, format) =>
+                void inspect(rows[index]!.id, index, rows[index]!.location, undefined, format)
+              }
               numbered={numbered}
               toggle={() => setNumbered(!numbered)}
               download={download}
@@ -340,7 +351,7 @@ export function CiteWorkspace({
               }}
               cancel={() => {
                 reset(draft.position === null ? 'search' : 'list');
-                if (draft.fromCsl) void recheck('csl');
+                if (draft.returnTo) void recheck(draft.returnTo);
               }}
               retry={() => void inspect(draft.id, draft.position, draft.location, draft.isbn)}
             />

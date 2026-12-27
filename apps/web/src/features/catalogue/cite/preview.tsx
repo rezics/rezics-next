@@ -59,11 +59,11 @@ export function CitationPreview({
   text: string;
   locale: Locale;
   shortened: boolean;
-  group?: 'text' | 'inline' | 'csl';
+  group?: 'text' | 'inline' | 'csl' | 'bib';
   actions?: ReactNode;
 }) {
   const o = { locale };
-  const csl = group === 'csl';
+  const structured = group === 'csl' || group === 'bib';
   const list = group === 'text';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const pending = useRef(false);
@@ -97,11 +97,19 @@ export function CitationPreview({
       )}
       <Textarea
         readOnly
-        dir={csl || group === 'inline' ? 'ltr' : 'auto'}
+        dir={structured || group === 'inline' ? 'ltr' : 'auto'}
         spellCheck={false}
-        aria-label={csl ? 'CSL-JSON' : list ? m.cite_bibliography({}, o) : m.subject_citation_preview({}, o)}
+        aria-label={
+          group === 'bib'
+            ? 'BibLaTeX'
+            : structured
+              ? 'CSL-JSON'
+              : list
+                ? m.cite_bibliography({}, o)
+                : m.subject_citation_preview({}, o)
+        }
         className={
-          csl
+          structured
             ? 'max-h-[32dvh] font-mono text-xs wrap-anywhere'
             : list
               ? 'max-h-[48dvh] wrap-anywhere'
@@ -122,13 +130,23 @@ export function CitationPreview({
           aria-disabled={status === 'pending'}
           onClick={copy}
         >
-          {csl ? m.cite_csl_copy({}, o) : list ? m.cite_copy_list({}, o) : m.subject_citation_copy({}, o)}
+          {group === 'bib'
+            ? m.cite_bib_copy({}, o)
+            : structured
+              ? m.cite_csl_copy({}, o)
+              : list
+                ? m.cite_copy_list({}, o)
+                : m.subject_citation_copy({}, o)}
         </Button>
         {group && actions}
         <span role="status" className="text-sm text-muted-foreground">
           {completed === draft.version &&
             status === 'copied' &&
-            (csl ? m.following_reading_copied({}, o) : list ? m.cite_copied({}, o) : m.subject_citation_copied({}, o))}
+            (structured
+              ? m.following_reading_copied({}, o)
+              : list
+                ? m.cite_copied({}, o)
+                : m.subject_citation_copied({}, o))}
           {completed === draft.version && status === 'manual' && m.following_reading_copy_failed({}, o)}
         </span>
       </div>

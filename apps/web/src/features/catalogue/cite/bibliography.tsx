@@ -9,7 +9,9 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { FileDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { authorNames, needsAuthors, formatBibliography, formatCsl, type BibliographySources } from './format';
+import { authorNames, needsAuthors, formatBibliography, formatCsl } from './format';
+import { formatBiblatex } from './biblatex';
+import { PandocCitation } from './pandoc-citation';
 import { OrderActions } from './order-actions';
 import { CitationPreview } from './preview';
 import { maxCitations, type Row } from './project';
@@ -169,11 +171,11 @@ export function Output({
   rows: Row[];
   locale: Locale;
   origin: string;
-  start: 'text' | 'csl';
-  correct: (index: number) => void;
+  start: 'text' | 'csl' | 'bib';
+  correct: (index: number, format: 'csl' | 'bib') => void;
   numbered: boolean;
   toggle: () => void;
-  download: (text: string, format: 'text' | 'csl') => void;
+  download: (text: string, format: 'text' | 'csl' | 'bib') => void;
   close: () => void;
 }) {
   const o = { locale };
@@ -191,6 +193,7 @@ export function Output({
             <TabsTrigger value="text">{m.editor_preferences_plain({}, o)}</TabsTrigger>
             <TabsTrigger value="inline">{m.cite_inline({}, o)}</TabsTrigger>
             <TabsTrigger value="csl">CSL-JSON</TabsTrigger>
+            <TabsTrigger value="bib">BibLaTeX</TabsTrigger>
           </TabsList>
           <TabsContent value="text" keepMounted={visited.includes('text')} className="grid min-w-0 gap-3">
             <p className="text-muted-foreground">{m.cite_share({}, o)}</p>
@@ -203,15 +206,18 @@ export function Output({
           <TabsContent value="inline" keepMounted={visited.includes('inline')} className="min-w-0">
             <InlinePreview checked={checked} locale={locale} download={(text) => download(text, 'text')} />
           </TabsContent>
-          <TabsContent value="csl" keepMounted={visited.includes('csl')} className="min-w-0">
-            <CslPreview
-              correct={correct}
-              sources={checked.sources}
-              locale={locale}
-              origin={origin}
-              download={(text) => download(text, 'csl')}
-            />
-          </TabsContent>
+          {(['csl', 'bib'] as const).map((kind) => (
+            <TabsContent key={kind} value={kind} keepMounted={visited.includes(kind)} className="min-w-0">
+              <StructuredPreview
+                kind={kind}
+                correct={(index) => correct(index, kind)}
+                checked={checked}
+                locale={locale}
+                origin={origin}
+                download={(text) => download(text, kind)}
+              />
+            </TabsContent>
+          ))}
         </Tabs>
       ) : (
         <p role="alert">{m.subject_citation_unavailable({}, o)}</p>
@@ -328,21 +334,25 @@ function InlinePreview({
   );
 }
 
-function CslPreview({
+function StructuredPreview({
+  kind,
   correct,
-  sources,
+  checked,
   locale,
   origin,
   download,
 }: {
   correct: (index: number) => void;
-  sources: BibliographySources;
+  kind: 'bib' | 'csl';
+  checked: NonNullable<ReturnType<typeof formatBibliography>>;
   locale: Locale;
   origin: string;
   download: (text: string) => void;
 }) {
   const o = { locale };
-  const result = formatCsl(sources, origin);
+  const { sources } = checked;
+  const bib = kind === 'bib';
+  const result = bib ? formatBiblatex(sources, origin) : formatCsl(sources, origin);
   if (result.oversized !== undefined)
     return <p role="alert">{m.cite_csl_oversized({ position: result.oversized }, o)}</p>;
   const { text } = result;
@@ -360,9 +370,10 @@ function CslPreview({
     <div className="grid min-w-0 gap-3">
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">{m.cite_csl_summary({ sources: sources.length, citations }, o)}</h2>
-        <p>{m.cite_csl_hint({}, o)}</p>
-        <p className="text-muted-foreground">{m.cite_csl_locations({}, o)}</p>
+        <p>{bib ? m.cite_bib_hint({}, o) : m.cite_csl_hint({}, o)}</p>
+        {!bib && <p className="text-muted-foreground">{m.cite_csl_locations({}, o)}</p>}
       </div>
+      {bib && <PandocCitation checked={checked} locale={locale} />}
       {supplied.length > 0 && (
         <div className="space-y-1 text-sm">
           <h3 className="font-medium">{m.cite_author_label({}, o)}</h3>
@@ -424,16 +435,17 @@ function CslPreview({
         </NativeDisclosure>
       )}
       <CitationPreview
-        group="csl"
+        group={kind}
         locale={locale}
         shortened={false}
         text={text}
         actions={
           <Button variant="outline" type="button" className="ui-control" onClick={() => download(text)}>
-            {m.cite_csl_download({}, o)}
+            {bib ? m.cite_bib_download({}, o) : m.cite_csl_download({}, o)}
           </Button>
         }
       />
+      {bib && <p className="text-muted-foreground">{m.cite_bib_refresh({}, o)}</p>}
     </div>
   );
 }

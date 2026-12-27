@@ -162,7 +162,7 @@ export type Draft = {
   locationSource: string;
   position: number | null;
   authors: Author[];
-  fromCsl: boolean;
+  returnTo?: 'csl' | 'bib' | undefined;
 };
 
 export function Editor({
