@@ -1,4 +1,4 @@
-import { bindSqlOperands } from '../../database/pg-parameters.ts';
+import { bindSqlOperands, correlateSql } from '../../database/pg-parameters.ts';
 import {
   IDENTITY_RATING_REVIEW_MAX_CONTROL_LOCATORS,
   IDENTITY_RATING_REVIEW_MAX_KEYS,
@@ -38,6 +38,7 @@ import pending from '../identity-epoch-read-pending.sql';
 import current from '../identity-terminal-closure-current.sql';
 import homeMappings from '../identity-epoch-home-mappings.sql';
 import pageMappings from '../identity-epoch-page-mappings.sql';
+import mappingPrefix from '../identity-epoch-mapping-prefix.sql';
 import {
   identityScopeGroup,
   identityScopeSubjects,
@@ -427,15 +428,18 @@ function physicalMappingPage(
   job: IdentityJobRef | undefined,
   singleStatement: boolean,
   capture?: (evidence: IdentityMappingEvidence) => void,
+  selfPrefix?: number,
 ) {
   const keys = [...new Set(originals)];
   const exactRoutes = keys.map((id) => routeOf(id)!);
   return async (client: Pick<PoolClient, 'query'>) => {
     const page =
       singleStatement && !job
-        ? await readReleasedMappingPage(client, keys, exactRoutes, sourceHomes)
+        ? await readReleasedMappingPage(client, keys, exactRoutes, sourceHomes, false, selfPrefix)
         : await readIdentityMappingsInSnapshot(client, keys, job);
     if (singleStatement && !job) capture?.(page.evidence);
+    // The prefix reader only accepts distinct inputs in their exact result order.
+    if (selfPrefix !== undefined) return { basis: comparableIdentityEvidence(page.evidence), mappings: page.mappings };
     const mapped = new Map(keys.map((key, i) => [key, page.mappings[i]!]));
     return { basis: comparableIdentityEvidence(page.evidence), mappings: originals.map((id) => mapped.get(id)!) };
   };
@@ -448,12 +452,13 @@ function physicalMappingReader(
   sourceHomes: ReadonlySet<number>,
   deadline: number,
   singleHome = false,
+  selfPrefix?: number,
 ) {
   const physicalSnapshot = capabilities.read.withPhysicalReadSnapshot;
   if (!physicalSnapshot || !sourceHomes.size || (!singleHome && sourceHomes.size === 1)) return;
   const job = identitySourceSupportJob();
   const statement = !job && capabilities.read.withReadStatement;
-  const read = physicalMappingPage(originals, sourceHomes, job, Boolean(statement));
+  const read = physicalMappingPage(originals, sourceHomes, job, Boolean(statement), undefined, selfPrefix);
   return () => (statement || physicalSnapshot)(pool, read, deadline);
 }
 
@@ -532,22 +537,37 @@ export async function observeIdentityMappingsForRecheck(pool: Pool, originals: r
   return { basis: null, mappings: await readIdentityMappingsWith(capabilities, pool, originals) };
 }
 
+/** Seek a page and its lookahead. Redirects require the whole window, including later terminals. */
+export async function readIdentityMappingWindow(pool: Pool, originals: readonly string[], width: number) {
+  if (
+    !Number.isInteger(width) ||
+    width < 1 ||
+    width >= originals.length ||
+    new Set(originals).size !== originals.length
+  )
+    throw new RangeError('An identity prefix requires distinct originals and a retained suffix');
+  return readIdentityMappingsWith(nativeIdentityCapabilities(), pool, originals, { coLocatedHomes: true }, width);
+}
+
 async function readIdentityMappingsWith(
   capabilities: NativeIdentityCapabilities,
   pool: Pool,
   originals: readonly string[],
   options?: IdentityMappingReadOptions,
+  selfPrefix?: number,
 ): Promise<IdentityMapping[]> {
   const routes = mappingRoutes(originals);
   if (!routes.length) return [];
   const deadline = capabilities.read.requestDeadline();
   const sourceHomes = new Set(routes.map(partitionOf));
   const observe =
-    options?.coLocatedHomes && physicalMappingReader(capabilities, pool, originals, sourceHomes, deadline);
+    options?.coLocatedHomes &&
+    physicalMappingReader(capabilities, pool, originals, sourceHomes, deadline, false, selfPrefix);
   if (observe) {
     const first = await observe();
     const last = await observe();
-    if (first.basis !== last.basis) return originals.map(() => ({ state: 'unavailable', reason: 'bootstrap' }));
+    if (first.mappings.length !== last.mappings.length || first.basis !== last.basis)
+      return originals.map(() => ({ state: 'unavailable', reason: 'bootstrap' }));
     return last.mappings;
   }
   async function collect() {
@@ -785,11 +805,28 @@ function directIdentityScopePage() {
 
 const directScopeSql = directIdentityScopePage();
 
+// Replace only the ordered Source input. Reuse the exact owner, dirty, directory,
+// pending and redirect evidence projection of the complete page.
+function identityWindowQuery() {
+  const source = correlateSql(mappingPrefix, { originals: '$1', routes: '$2', width: '$4' });
+  const full = pageMappings.sql.trim().replace(/;$/, '');
+  const evidence = full.replace(
+    /semantic\.identity_epoch_mapping_sources\(\$1::uuid\[\],\s*\$2::integer\[\]\)/,
+    'requested',
+  );
+  if (evidence === full) throw new Error('Missing native identity source');
+  return `WITH requested AS MATERIALIZED (${source}), evidence AS (${evidence})
+    SELECT evidence.*,(SELECT checked FROM requested LIMIT 1) AS checked FROM evidence`;
+}
+
+const windowSql = identityWindowQuery();
+
 function directScopeQuery(original: string, route: number) {
   return { text: directScopeSql, values: [original, route, partitionOf(route)] };
 }
 
 type ReleasedIdentityMappingRow = {
+  checked?: number | null;
   sources: Record<string, unknown>[];
   owners: IdentityOwnerEvidence[];
   groups: Record<string, unknown>[];
@@ -814,18 +851,30 @@ async function readReleasedMappingPage(
   exactRoutes: number[],
   sourceHomes: ReadonlySet<number>,
   withDirectScope = false,
+  selfPrefix?: number,
 ) {
   if (withDirectScope && (keys.length !== 1 || exactRoutes.length !== 1))
     throw new TypeError('A direct identity scope requires one original');
   const {
     rows: [row],
   } = await client.query<ReleasedIdentityMappingRow>({
-    name: withDirectScope ? 'semantic_identity_subject_scope_point_v1' : 'semantic_identity_page_mappings_v3',
     ...(withDirectScope
-      ? directScopeQuery(keys[0]!, exactRoutes[0]!)
-      : { text: pageMappings.sql, values: [keys, exactRoutes, [...sourceHomes]] }),
+      ? { name: 'semantic_identity_subject_scope_point_v1', ...directScopeQuery(keys[0]!, exactRoutes[0]!) }
+      : selfPrefix !== undefined
+        ? {
+            name: 'semantic_identity_window_v1',
+            text: windowSql,
+            values: [keys, exactRoutes, [...sourceHomes], selfPrefix],
+          }
+        : {
+            name: 'semantic_identity_page_mappings_v3',
+            text: pageMappings.sql,
+            values: [keys, exactRoutes, [...sourceHomes]],
+          }),
   });
   if (!row) throw new Error('Missing native identity page observation');
+  if (selfPrefix !== undefined && row.checked === selfPrefix)
+    return releasedMappingObservation(row, keys.slice(0, selfPrefix), exactRoutes, sourceHomes);
   return releasedMappingObservation(row, keys, exactRoutes, sourceHomes);
 }
 

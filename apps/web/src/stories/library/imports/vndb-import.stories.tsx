@@ -10,6 +10,7 @@ import { PersonalVndbImportPage } from '../../../library/personal-list-import/pa
 import { VndbImportPortContext } from '../../../library/personal-list-import/port';
 import {
   VNDB_LIFECYCLE_REVIEW,
+  VNDB_LIFECYCLE_SCORE_REVIEW,
   VNDB_LIFECYCLE_TARGET,
   VNDB_LIFECYCLE_UPLOAD,
   VNDB_LIFECYCLE_XML,
@@ -30,6 +31,7 @@ import { cataloguePreviews } from './catalogue';
 import { reviewId, reviewMedia } from '../../../kernel/fixtures/collection-showcase';
 import { vndbReviewHref } from '../../../library/personal-list-import/address';
 import { PageStory, PatternStory } from '../../page';
+import { prepareRetainedVndb, retainedVndbBatches, retainedVndbId } from '../../../kernel/fake/vndb-import';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const viewerId = '00000000-0000-4000-8000-000000000011';
@@ -318,6 +320,98 @@ function prepareCatalogue() {
     [ferry.id]: ferry,
   });
 }
+const retainedAddress = vndbReviewHref({ uploadId: retainedVndbId, offset: 0 });
+function prepareRetainedReview() {
+  const tidebound = vndbLifecycleReviewedRow();
+  tidebound.ordinal = 1;
+  tidebound.title = 'Tidebound';
+  const game = reviewMedia[1]!;
+  const orchard = vndbLifecycleZeroClearRow();
+  orchard.ordinal = 0;
+  orchard.title = game.labels.en!;
+  orchard.target = { ...orchard.target!, targetId: game.id };
+  orchard.match = { status: 'matched', candidates: [game.id] };
+  orchard.decision = { ...tidebound.decision!, targetId: game.id, reviewId: reviewId(249) };
+  const releaseUpload = prepareRetainedVndb(viewerId, {
+    ...vndbLifecyclePage([orchard, tidebound]),
+    uploadId: retainedVndbId,
+  });
+  const releaseCatalogue = prepareCatalogue();
+  return () => {
+    releaseCatalogue();
+    releaseUpload();
+  };
+}
+
+function retainedReview(accountId: string) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={accountId}
+      prepareSessionOnEntry
+      prepareFixture={prepareRetainedReview}
+      path={retainedAddress}
+    />
+  );
+}
+
+export const ImportDeadline: Story = {
+  name: 'Owner can resume after the first saved change',
+  render: () => retainedReview(viewerId),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 3 }) }));
+    await userEvent.click(await view.findByRole('button', { name: m.library_vndb_apply_selection({ count: 3 }) }));
+    await expect(await view.findByRole('button', { name: m.library_vndb_resume({ count: 2 }) })).toBeEnabled();
+  },
+};
+
+export const ResumeRemaining: Story = {
+  ...ImportDeadline,
+  name: 'Resume preserves the saved state and sends the remaining state and vote once',
+  tags: ['!dev'],
+  play: async (context) => {
+    await ImportDeadline.play?.(context);
+    const view = within(context.canvasElement);
+    const results = () =>
+      [...context.canvasElement.querySelectorAll('[data-vndb-result]')].map((row) => [
+        row.getAttribute('data-vndb-row'),
+        row.getAttribute('data-vndb-result'),
+      ]);
+    await expect(results()).toEqual([
+      ['0', 'applied'],
+      ['1', 'unattempted'],
+      ['1', 'unattempted'],
+    ]);
+    await userEvent.click(view.getByRole('button', { name: m.library_vndb_resume({ count: 2 }) }));
+    await view.findByText(m.library_vndb_effect_progress({ applied: 3, total: 3 }));
+    await expect(results()).toEqual([
+      ['0', 'applied'],
+      ['1', 'applied'],
+      ['1', 'applied'],
+    ]);
+    const second = { ordinal: 1, reviewId: VNDB_LIFECYCLE_REVIEW };
+    await expect(retainedVndbBatches()).toEqual([
+      [{ ordinal: 0, reviewId: reviewId(249) }, second],
+      [second],
+      [{ ordinal: 1, scoreReviewId: VNDB_LIFECYCLE_SCORE_REVIEW }],
+    ]);
+  },
+};
+
+export const DifferentMember: Story = {
+  name: 'Another member opens the same private upload link',
+  render: () => retainedReview('00000000-0000-4000-8000-000000000012'),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await view.findByText(m.library_import_missing_upload());
+    await expect(view.getByRole('button', { name: m.library_vndb_upload() })).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.library_bangumi_discard() })).toBeNull();
+    await expect(canvasElement.querySelector('[data-vndb-row], [data-vndb-confirm], [data-vndb-result]')).toBeNull();
+    await expect(retainedVndbBatches()).toEqual([]);
+  },
+};
+
 export const CatalogueReview: Story = {
   args: { scenario: 'catalogue' },
 };

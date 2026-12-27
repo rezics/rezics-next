@@ -9,26 +9,37 @@ import { PageHeading } from '../shell/page-heading';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOwnerViewer } from './hosted-contract';
-import { TitleEditor, TitleManagement, type TitlePeople } from './manuscript-title-forms';
-import type { TitleCommand, TitleRead, TitleReply, TitleRequest, TitleTransport } from './manuscript-title-contract';
+import { TitleEditor, HandoffManagement, type HandoffPeople } from './manuscript-handoff-forms';
+import type {
+  HandoffCommand,
+  HandoffRead,
+  HandoffReply,
+  HandoffRequest,
+  HandoffScope,
+  HandoffTransport,
+  OrderPage,
+} from './manuscript-handoff-contract';
+import { OrderList } from './manuscript-order-list';
+import { orderCopy } from './manuscript-order-copy';
 import { titleCopy } from './manuscript-title-copy';
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
 
-export type TitleVisit = {
+export type HandoffVisit = {
   catalogueId: string;
+  scope: HandoffScope;
   manage: boolean;
   locale: Locale;
   accountId: string;
   csrfToken: string;
 };
-type Props = TitleVisit & { transport: TitleTransport; people: TitlePeople };
+type Props = HandoffVisit & { transport: HandoffTransport; people: HandoffPeople };
 
-export function ManuscriptTitle(props: Props) {
-  const { catalogueId, manage, locale, accountId, csrfToken } = props;
+export function ManuscriptHandoff(props: Props) {
+  const { catalogueId, scope, manage, locale, accountId, csrfToken } = props;
   const source = historicalReaderSource(useQueryClient());
   const [origin] = useState(() => ({ source, reader: source.read(), accountId, csrfToken }));
-  const visit = useReaderVisit(JSON.stringify([catalogueId, manage]), locale, getLocale);
+  const visit = useReaderVisit(JSON.stringify([catalogueId, scope, manage]), locale, getLocale);
   const current = useCallback(() => {
     const now = source.read();
     return (
@@ -50,14 +61,14 @@ export function ManuscriptTitle(props: Props) {
     () => (current() ? 'active' : 'ended'),
     () => 'preparing',
   );
-  const copy = titleCopy[locale];
+  const copy = scope === 'order' ? orderCopy[locale] : titleCopy[locale];
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5 px-4 py-8">
       <PageHeading>{manage ? copy.manage : copy.edit}</PageHeading>
       {status === 'preparing' ? (
         <p role="status">{m.studio_account_preparing({}, { locale })}</p>
       ) : status === 'active' ? (
-        <TitleSession {...props} current={current} />
+        <HandoffSession {...props} current={current} />
       ) : (
         <p role="alert">{m.studio_authorization_changed({}, { locale })}</p>
       )}
@@ -71,12 +82,13 @@ export function ManuscriptTitle(props: Props) {
 }
 
 type Panel =
-  | TitleRead
+  | (HandoffRead & { pages: OrderPage[] })
   | { state: 'reading' | 'denied' | 'stale' | 'unavailable' }
-  | { state: 'uncertain'; command: TitleCommand };
+  | { state: 'uncertain'; command: HandoffCommand };
 
-function TitleSession({
+function HandoffSession({
   catalogueId,
+  scope,
   manage,
   accountId,
   locale,
@@ -87,7 +99,7 @@ function TitleSession({
 }: Props & { current: () => boolean }) {
   const id = useId();
   const options = { locale };
-  const copy = titleCopy[locale];
+  const copy = scope === 'order' ? orderCopy[locale] : titleCopy[locale];
   const [panel, setPanel] = useState<Panel>({ state: 'reading' });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -116,11 +128,11 @@ function TitleSession({
 
   // One operation owns this visit at a time. Keep an ambiguous command only for an exact replay.
   const run = useCallback(
-    async (data: TitleRequest, previousTag?: string): Promise<TitleReply | null> => {
+    async (data: HandoffRequest, previousTag?: string, pages: OrderPage[] = []): Promise<HandoffReply | null> => {
       if (request.current || !current()) return null;
       const controller = new AbortController();
       request.current = controller;
-      const write = data.op === 'assign' || data.op === 'rename';
+      const write = data.op === 'assign' || data.op === 'rename' || data.op === 'swap';
       pending.current = write;
       setBusy(true);
       const reply = await transport.send(data, controller.signal, csrfToken);
@@ -132,6 +144,7 @@ function TitleSession({
       switch (reply.state) {
         case 'ready':
           if (
+            reply.scope !== scope ||
             reply.viewer.accountId !== accountId ||
             (viewer.current && !sameHostedViewer(viewer.current, reply.viewer))
           ) {
@@ -141,12 +154,15 @@ function TitleSession({
             return null;
           }
           viewer.current = reply.viewer;
-          if (previousTag && reply.etag !== previousTag) {
+          if (
+            (previousTag && reply.etag !== previousTag) ||
+            (reply.scope === 'order' && pages.some((page) => 'cursor' in page && page.cursor === reply.nextCursor))
+          ) {
             setSaved(false);
             setPanel({ state: 'stale' });
             return null;
           }
-          setPanel(reply);
+          setPanel({ ...reply, pages });
           break;
         case 'denied':
           retire();
@@ -163,12 +179,15 @@ function TitleSession({
       }
       return reply;
     },
-    [accountId, csrfToken, current, retire, transport],
+    [accountId, scope, csrfToken, current, retire, transport],
   );
 
   const read = useCallback(
-    (previousTag?: string) => run({ op: 'open', catalogueId, accountId, manage }, previousTag),
-    [run, accountId, catalogueId, manage],
+    (previousTag?: string, pages: OrderPage[] = []) => {
+      const page = pages.at(-1);
+      return run({ op: 'open', scope, catalogueId, accountId, manage, ...(page ? { page } : {}) }, previousTag, pages);
+    },
+    [run, accountId, catalogueId, manage, scope],
   );
   useEffect(() => {
     void read();
@@ -183,23 +202,30 @@ function TitleSession({
     return () => document.removeEventListener('visibilitychange', change);
   }, []);
   useEffect(() => {
-    if (panel.state === 'ready' && resume === 'checking' && !busy) void read(panel.etag);
+    if (panel.state === 'ready' && resume === 'checking' && !busy) void read(panel.etag, panel.pages);
   }, [panel, busy, resume, read]);
 
-  async function submit(command: TitleCommand) {
+  async function submit(command: HandoffCommand) {
     setSaved(false);
     const reply = await run(command);
     if (reply?.state !== 'saved' || !current()) return;
     setPanel({ state: 'reading' });
-    const after = await read();
+    // The old continuation belongs to the previous revision. Anchor at the occurrence moved up.
+    const after = await read(undefined, command.op === 'swap' ? [{ focus: command.secondOccurrenceId }] : []);
     if (!current() || after?.state !== 'ready') return;
     const matches =
-      command.op === 'rename'
-        ? after.title === command.title
-        : after.recipient?.kind === command.recipient?.kind &&
-          after.recipient?.id === command.recipient?.id &&
-          (command.recipient?.kind !== 'organization' ||
-            (after.recipient?.kind === 'organization' && after.recipient.role === command.recipient.role));
+      command.op === 'swap'
+        ? after.scope === 'order' &&
+          after.revisionId === reply.revisionId &&
+          after.items[0]?.occurrenceId === command.secondOccurrenceId &&
+          after.items[0].canSwapNext &&
+          after.items[1]?.occurrenceId === command.firstOccurrenceId
+        : command.op === 'rename'
+          ? after.scope === 'title' && after.title === command.title
+          : after.recipient?.kind === command.recipient?.kind &&
+            after.recipient?.id === command.recipient?.id &&
+            (command.recipient?.kind !== 'organization' ||
+              (after.recipient?.kind === 'organization' && after.recipient.role === command.recipient.role));
     if (matches) setSaved(true);
     else setPanel({ state: 'stale' });
   }
@@ -218,6 +244,34 @@ function TitleSession({
             : null;
   const retry = panel.state === 'uncertain' ? panel.command : null;
   const selection = panel.state === 'ready' ? { catalogueId, expectedViewer: panel.viewer, etag: panel.etag } : null;
+  const outline =
+    panel.state === 'ready' && panel.scope === 'order' && selection ? (
+      <OrderList
+        locale={locale}
+        view={panel}
+        saved={saved && !manage}
+        busy={busy}
+        navigate={(pages) => {
+          if (busy || !current()) return;
+          setSaved(false);
+          void read(panel.etag, pages);
+        }}
+        swap={
+          manage
+            ? null
+            : (firstOccurrenceId, secondOccurrenceId) => {
+                if (busy || !current()) return;
+                void submit({
+                  op: 'swap',
+                  ...selection,
+                  firstOccurrenceId,
+                  secondOccurrenceId,
+                  key: crypto.randomUUID(),
+                });
+              }
+        }
+      />
+    ) : null;
   return (
     <>
       {saved && manage && panel.state === 'ready' && resume === 'idle' ? (
@@ -244,7 +298,7 @@ function TitleSession({
       {panel.state === 'ready' && selection ? (
         <div key={panel.etag} className={resume === 'idle' ? 'grid min-w-0 gap-5' : 'hidden'} aria-busy={busy}>
           {manage ? (
-            <TitleManagement
+            <HandoffManagement
               locale={locale}
               catalogueId={catalogueId}
               view={panel}
@@ -252,18 +306,23 @@ function TitleSession({
               busy={busy}
               current={current}
               people={people}
+              outline={outline}
               lookup={async (query, signal) => {
                 if (!current() || signal.aborted) return null;
                 setSaved(false);
-                const result = await transport.send({ op: 'lookup', ...selection, query }, signal, csrfToken);
+                const result = await transport.send({ op: 'lookup', scope, ...selection, query }, signal, csrfToken);
                 if (!current() || signal.aborted) return null;
                 if (result.state === 'found') return result.candidate;
                 if (result.state === 'denied' || result.state === 'stale') setPanel({ state: result.state });
-                else if (result.state !== 'missing') throw new Error('Title editor lookup unavailable');
+                else if (result.state !== 'missing') throw new Error('Editor lookup unavailable');
                 return null;
               }}
-              assign={(recipient) => void submit({ op: 'assign', ...selection, key: crypto.randomUUID(), recipient })}
+              assign={(recipient) =>
+                void submit({ op: 'assign', scope, ...selection, key: crypto.randomUUID(), recipient })
+              }
             />
+          ) : panel.scope === 'order' ? (
+            outline
           ) : (
             <TitleEditor
               locale={locale}

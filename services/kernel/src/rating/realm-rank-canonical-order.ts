@@ -48,13 +48,13 @@ export function copyScoredCanonicalRequest(input: RealmRankScoredCanonicalReques
   )
     throw new ProblemError('invalid_request');
   const after = request.after;
+  // The merged boundary can come from any home. Only returned rows must belong to this partition.
   if (
     after !== null &&
     (typeof after.score !== 'string' ||
       !storedScore.test(after.score) ||
       !validName(after.name) ||
-      routeOf(after.subjectId) === null ||
-      partitionOf(routeOf(after.subjectId)!) !== request.partition)
+      routeOf(after.subjectId) === null)
   )
     throw new ProblemError('invalid_cursor');
   return request;

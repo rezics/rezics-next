@@ -306,6 +306,36 @@ function messageOptions(locale: string): MessageOptions {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
 
+/** The short loading region and the public filter names can finish on different paints. */
+function revealAfterRemoval(region: HTMLElement) {
+  const page = region.closest('[data-search-page]');
+  const controller = new AbortController();
+  const { signal } = controller;
+  const stop = () => controller.abort();
+  function reveal() {
+    if (signal.aborted || document.activeElement !== region || !region.isConnected) return stop();
+    const style = getComputedStyle(region);
+    const header = Number.parseFloat(style.getPropertyValue('--shell-header-height')) || 0;
+    const footer = Number.parseFloat(style.getPropertyValue('--bottom-nav-height')) || 0;
+    const available = window.innerHeight - header - footer;
+    const bounds = region.getBoundingClientRect();
+    // A long list only needs its beginning in view.
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize);
+    const height = bounds.height <= available ? bounds.height : lineHeight;
+    if (bounds.top < header || bounds.top + height > window.innerHeight - footer)
+      region.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }
+  reveal();
+  if (!page || signal.aborted || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(reveal);
+  observer.observe(page);
+  observer.observe(region);
+  signal.addEventListener('abort', () => observer.disconnect());
+  region.addEventListener('blur', stop, { signal });
+  for (const event of ['keydown', 'pointerdown', 'wheel', 'touchstart', 'popstate', 'pagehide'])
+    window.addEventListener(event, stop, { capture: true, passive: true, signal });
+}
+
 function readPageRefinement(
   state: SearchLoaderDeps,
   facets: RequestedFacet[],
@@ -1329,6 +1359,7 @@ export function SearchPage({
       return;
     }
     const source = document.activeElement;
+    const removing = source?.matches('[data-search-constraints] a:focus-visible');
     void router.navigate({ href, resetScroll: false, hashScrollIntoView: false }).then(() => {
       requestAnimationFrame(() => {
         if (
@@ -1339,6 +1370,7 @@ export function SearchPage({
           return;
         const region = document.querySelector<HTMLElement>('[data-search-page] [data-search-results]');
         region?.focus({ preventScroll: true });
+        if (region && removing) return revealAfterRemoval(region);
         const bounds = region?.getBoundingClientRect();
         if (bounds && (bounds.top < 0 || bounds.top > window.innerHeight)) region?.scrollIntoView?.({ block: 'start' });
       });

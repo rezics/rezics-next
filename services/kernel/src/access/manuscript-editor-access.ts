@@ -7,7 +7,7 @@ import {
   type AuthoritativeTime,
   type CommandTransaction,
 } from '../command/command.ts';
-import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readPartitions } from '../partition/partition.ts';
 import type { AccessClient, AccessContext, AccountActor, Resource } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -26,7 +26,11 @@ import roles from './manuscript-editor-roles.sql';
 import { requireResourceCommand } from './resource-denials.ts';
 import mutate from './role-grant-mutate.sql';
 
-const editorRole = 'content.manuscript.title_editor';
+const editorRoles = {
+  title: 'content.manuscript.title_editor',
+  order: 'content.manuscript.order_editor',
+} as const;
+export type ManuscriptEditorScope = keyof typeof editorRoles;
 export type ManuscriptEditorRecipient = Exclude<PublicGrantSubject, { kind: 'active_accounts' }>;
 export type ManuscriptEditor = Readonly<{
   version: string;
@@ -56,35 +60,58 @@ export async function isManuscriptEditorOwner(client: AccessClient, actor: Accou
 /** The caller has already authorized the private Book read or command.
  * A missing installation, holder or frontier must never look like an empty assignment.
  */
-async function selection(client: AccessClient, resource: Resource, time: AuthoritativeTime, writing: boolean) {
+async function selection(
+  client: AccessClient,
+  resource: Resource,
+  time: AuthoritativeTime,
+  writing: boolean,
+  scope: ManuscriptEditorScope,
+) {
+  if (scope !== 'title' && scope !== 'order') throw new GrantDeniedError();
   const target = key(resource);
   if (writing && !(await nativeSourceQuery(client, lock, target))) throw new AccessUnavailableError('overloaded');
   const rows = await nativeSourceQuery(client, roles, { ...target, at: authoritativeTimeValue(time) });
   const owner = rows.find((row) => row.grant_role === 'content.manuscript.owner');
-  const editor = rows.find((row) => row.grant_role === editorRole);
   if (
     !owner?.creator_id ||
     !owner.version ||
     owner.creator_id !== owner.subject_id ||
     owner.subject_role !== '' ||
-    routeOf(owner.creator_id) !== resource.route ||
-    rows.length !== (editor ? 2 : 1) ||
-    rows.some((row) => row.subject_kind !== 'identity' || !row.active || routeOf(row.subject_id) === null) ||
-    editor?.subject_id === owner.creator_id
+    routeOf(owner.creator_id) !== resource.route
   )
     throw new AccessUnavailableError('overloaded');
-  let recipient: ManuscriptEditorRecipient | null = null;
-  if (editor) {
-    if (!editor.interval_key || !editor.validity) throw new AccessUnavailableError('overloaded');
-    if (editor.subject_role === '') recipient = { kind: 'account', id: editor.subject_id };
-    else if (editor.subject_role === 'owner' || editor.subject_role === 'member')
-      recipient = { kind: 'organization', id: editor.subject_id, role: editor.subject_role };
+  // Validate both scopes before returning either. The same recipient can hold both.
+  const seen = new Set<string>();
+  let editor: { recipient: ManuscriptEditorRecipient; interval: string; validity: string } | undefined;
+  for (const row of rows) {
+    if (
+      seen.has(row.grant_role) ||
+      row.subject_kind !== 'identity' ||
+      !row.active ||
+      !row.interval_key ||
+      !row.validity ||
+      routeOf(row.subject_id) === null
+    )
+      throw new AccessUnavailableError('overloaded');
+    seen.add(row.grant_role);
+    if (row === owner) continue;
+    if (
+      row.subject_id === owner.creator_id ||
+      (row.grant_role !== editorRoles.title && row.grant_role !== editorRoles.order)
+    )
+      throw new AccessUnavailableError('overloaded');
+    let recipient: ManuscriptEditorRecipient;
+    if (row.subject_role === '') recipient = { kind: 'account', id: row.subject_id };
+    else if (row.subject_role === 'owner' || row.subject_role === 'member')
+      recipient = { kind: 'organization', id: row.subject_id, role: row.subject_role };
     else throw new AccessUnavailableError('overloaded');
+    if (row.grant_role === editorRoles[scope])
+      editor = { recipient, interval: row.interval_key, validity: row.validity };
   }
   return {
     ownerId: owner.creator_id,
     validity: editor?.validity ?? null,
-    value: { version: owner.version, recipient, interval: editor?.interval_key ?? null },
+    value: { version: owner.version, recipient: editor?.recipient ?? null, interval: editor?.interval ?? null },
   };
 }
 
@@ -92,8 +119,9 @@ export async function readManuscriptEditor(
   client: AccessClient,
   resource: Resource,
   time: AuthoritativeTime,
+  scope: ManuscriptEditorScope,
 ): Promise<ManuscriptEditor> {
-  return (await selection(client, resource, time, false)).value;
+  return (await selection(client, resource, time, false, scope)).value;
 }
 
 async function changeRole(
@@ -102,6 +130,7 @@ async function changeRole(
   recipient: ManuscriptEditorRecipient,
   operation: 'create' | 'revoke',
   valid: string,
+  scope: ManuscriptEditorScope,
 ) {
   const subject = grantSubject(recipient);
   if (!subject || subject.kind !== 'identity') throw new GrantDeniedError();
@@ -110,8 +139,8 @@ async function changeRole(
     subject_kind: subject.kind,
     subject_id: subject.id,
     subject_role: subject.role,
-    grant_role: editorRole,
-    previous_role: editorRole,
+    grant_role: editorRoles[scope],
+    previous_role: editorRoles[scope],
     previous_valid: valid,
     valid,
     operation,
@@ -128,6 +157,7 @@ export async function replaceManuscriptEditor(
   resource: Resource,
   expectedVersion: string,
   recipient: ManuscriptEditorRecipient | null,
+  scope: ManuscriptEditorScope,
 ): Promise<'changed' | 'unchanged' | 'stale'> {
   const at = requireResourceCommand(tx, resource);
   const command = currentCommand(tx);
@@ -136,6 +166,7 @@ export async function replaceManuscriptEditor(
     !owner ||
     command.basis?.requestedBy !== null ||
     command.authorization?.action !== 'manuscript:manage_editors' ||
+    currentCommandReceipt(tx).kind !== `content.manuscript.set_${scope}_editor` ||
     command.partition !== partitionOf(resource.route) ||
     routeOf(owner) !== resource.route
   )
@@ -143,7 +174,7 @@ export async function replaceManuscriptEditor(
   const next = recipient === null ? null : { ...recipient };
   const author = await shareAdmitted.run(tx, { route: resource.route, account_id: owner });
   if (author?.operatorAccountId !== null) throw new GrantDeniedError();
-  const { ownerId, validity, value } = await selection(tx, resource, command.time, true);
+  const { ownerId, validity, value } = await selection(tx, resource, command.time, true, scope);
   if (ownerId !== owner) throw new GrantDeniedError();
   if (expectedVersion !== value.version) return 'stale';
   if (next) {
@@ -165,8 +196,8 @@ export async function replaceManuscriptEditor(
     (previous?.kind !== 'organization' || (next?.kind === 'organization' && previous.role === next.role))
   )
     return 'unchanged';
-  if (previous && validity) await changeRole(tx, resource, previous, 'revoke', validity);
-  if (next) await changeRole(tx, resource, next, 'create', `[${at},)`);
+  if (previous && validity) await changeRole(tx, resource, previous, 'revoke', validity, scope);
+  if (next) await changeRole(tx, resource, next, 'create', `[${at},)`, scope);
   return 'changed';
 }
 
@@ -179,7 +210,8 @@ export async function verifyManuscriptEditor(
   time: AuthoritativeTime,
   actor: AccountActor,
   ownerId: string,
-  write?: { tx: CommandTransaction; context: AccessContext },
+  write: { tx: CommandTransaction; context: AccessContext } | undefined,
+  scope: ManuscriptEditorScope,
 ): Promise<string | null> {
   const route = routeOf(actor.accountId);
   if (
@@ -200,7 +232,7 @@ export async function verifyManuscriptEditor(
     )
       return null;
   }
-  const selected = await selection(client, resource, time, !!write);
+  const selected = await selection(client, resource, time, !!write, scope);
   const { recipient, interval } = selected.value;
   if (selected.ownerId !== ownerId || !recipient || !interval) return null;
   if (recipient.kind === 'account' && recipient.id !== actor.accountId) return null;
@@ -278,7 +310,7 @@ export async function purgeManuscriptEditor(tx: CommandTransaction, resource: Re
       throw new GrantDeniedError();
   }
   if (routeOf(owner) !== resource.route) throw new GrantDeniedError();
-  const result = await tx.query(purge.sql, nativeQueryValues(purge, { ...key(resource), owner_id: owner, terminal }));
-  if (result.rowCount === null || result.rowCount > 1) throw new AccessUnavailableError('overloaded');
-  return result.rowCount === 1;
+  const rows = await purge.run(tx, { ...key(resource), owner_id: owner, terminal });
+  if (new Set(rows.map((row) => row.grant_role)).size !== rows.length) throw new AccessUnavailableError('overloaded');
+  return rows.length > 0;
 }

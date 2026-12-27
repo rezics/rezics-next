@@ -8,6 +8,7 @@ export const MANUSCRIPT_ACTIONS: ActionCatalogue = new Map<string, ActionMetadat
   ['manuscript:revise', { anonymous: false, 'x-resource-types': ['content.manuscript', 'content.media'] }],
   ['manuscript:erase', { anonymous: false, 'x-resource-types': ['content.manuscript'] }],
   ['manuscript:manage_editors', { anonymous: false, 'x-resource-types': ['content.manuscript'] }],
+  ['manuscript:reorder_chapters', { anonymous: false, 'x-resource-types': ['content.manuscript'] }],
   ['manuscript:edit_title', { anonymous: false, 'x-resource-types': ['content.manuscript'] }],
 ]);
 

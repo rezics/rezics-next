@@ -27,6 +27,19 @@ With `d` slots left request `2d+1`, or `6d+1` on a fresh ID PIT's third read. Ca
 budget and `min(200, 2s+1)` for public `pageSize` s. Charge rejects, unused suffixes and both
 rating phases across requests. Native operation, SQL, point and byte ceilings still apply.
 
+For an anonymous, unscoped Book preview with explicit name order, descriptions, one language
+and at most 20 slots, the first direct PIT window on each page can resolve the first `s+1`
+identity mappings, including the lookahead. All hits must pass disclosure in order with distinct IDs.
+Both current observations must prove the same prefix of self mappings. A redirect or missing source
+widens the lookup to the original window on that snapshot, so a later terminal remains reachable.
+Sparse disclosure, duplicates, subsequent refills and prepared observations use the full mapping path.
+All raw positions still count. Unused rows stay behind the signed frontier and the native final
+still covers the execution. Only a cursor-free opening may request optional topic facts.
+
+A Search listener starts one optional identity observation with a 500 ms budget while it boots.
+Only the Semantic reader's birth vector and its snapshot can carry forward on that pool.
+Startup never waits for the result. Every request still observes the current identity twice.
+
 Segmented Discovery preparation preserves every rejected raw ordinal and removes readable output
 ordinals only for candidates the current public catalogue predicate proves false. Thus the prepared tagged-work serving
 ceiling still counts output candidates and is not raised; sparse qualifier decoys consume finite build

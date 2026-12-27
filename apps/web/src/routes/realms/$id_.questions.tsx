@@ -47,6 +47,7 @@ function searchAddress(input: Record<string, unknown>): Search {
 export const Route = createFileRoute('/realms/$id_/questions')({
   beforeLoad: requireSignedIn,
   staticData: { publicCache: false },
+  preload: false,
   gcTime: 0,
   validateSearch: searchAddress,
   loaderDeps: ({ search }) => search,
