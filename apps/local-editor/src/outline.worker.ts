@@ -1,5 +1,7 @@
-import { indexHeadings } from './outline-index.ts';
+import { indexHeadings, indexSections } from './outline-index.ts';
 
-self.onmessage = ({ data }: MessageEvent<{ source: string; fullPreview: boolean }>) => {
-  self.postMessage(indexHeadings(data.source, data.fullPreview));
+type Request = { source: string; fullPreview: boolean } | { source: string; proof: true };
+
+self.onmessage = ({ data }: MessageEvent<Request>) => {
+  self.postMessage('proof' in data ? indexSections(data.source) : indexHeadings(data.source, data.fullPreview));
 };

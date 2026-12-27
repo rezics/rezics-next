@@ -9,6 +9,7 @@
     "allow-open-manuscript",
     "allow-release-manuscript",
     "allow-save-manuscript",
-    "allow-save-manuscript-as"
+    "allow-save-manuscript-as",
+    "allow-write-proof"
   ]
 }

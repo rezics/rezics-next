@@ -162,3 +162,13 @@
 .changed-passage[data-gap='true'] {
   @apply bg-muted font-sans text-muted-foreground shadow-none;
 }
+
+@media (height < 28rem) {
+  .proof-dialog {
+    @apply gap-1 rounded-2xl p-2;
+  }
+
+  .proof-dialog h3 {
+    @apply sr-only;
+  }
+}

@@ -6,4 +6,5 @@ export const tauriFiles: LocalFilePort = {
   release: (handle) => invoke<void>('release_manuscript', { handle }),
   save: (handle, source) => invoke<SaveManuscript>('save_manuscript', { handle, source }),
   saveAs: (suggestedName, source) => invoke<LocalFile | null>('save_manuscript_as', { suggestedName, source }),
+  writeProof: (suggestedName, source) => invoke<string | null>('write_proof', { suggestedName, source }),
 };

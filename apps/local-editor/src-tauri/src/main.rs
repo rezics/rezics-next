@@ -46,14 +46,11 @@ async fn save_manuscript(
     files.save(&handle, &source)
 }
 
-#[tauri::command]
-async fn save_manuscript_as(
+async fn copy_destination(
     app: AppHandle,
     window: WebviewWindow,
-    files: State<'_, ManuscriptFiles>,
     suggested_name: String,
-    source: String,
-) -> FileResult<Option<LocalFile>> {
+) -> FileResult<Option<std::path::PathBuf>> {
     let choice = tauri::async_runtime::spawn_blocking(move || {
         let mut dialog = app
             .dialog()
@@ -70,8 +67,34 @@ async fn save_manuscript_as(
     })
     .await
     .map_err(|_| FileError::Io)?;
-    choice
-        .map(|value| files.save_as(selected_path(value)?, &source))
+    choice.map(selected_path).transpose()
+}
+
+#[tauri::command]
+async fn save_manuscript_as(
+    app: AppHandle,
+    window: WebviewWindow,
+    files: State<'_, ManuscriptFiles>,
+    suggested_name: String,
+    source: String,
+) -> FileResult<Option<LocalFile>> {
+    copy_destination(app, window, suggested_name)
+        .await?
+        .map(|path| files.save_as(path, &source))
+        .transpose()
+}
+
+#[tauri::command]
+async fn write_proof(
+    app: AppHandle,
+    window: WebviewWindow,
+    files: State<'_, ManuscriptFiles>,
+    suggested_name: String,
+    source: String,
+) -> FileResult<Option<String>> {
+    copy_destination(app, window, suggested_name)
+        .await?
+        .map(|path| files.write_proof(path, &source))
         .transpose()
 }
 
@@ -106,7 +129,8 @@ fn main() {
             open_manuscript,
             release_manuscript,
             save_manuscript,
-            save_manuscript_as
+            save_manuscript_as,
+            write_proof
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the local editor");

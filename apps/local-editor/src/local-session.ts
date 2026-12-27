@@ -1,3 +1,5 @@
+import type { ChapterProof } from './proof-selection.ts';
+
 export type LocalFile = {
   handle: string;
   name: string;
@@ -22,6 +24,7 @@ export interface LocalFilePort {
   release(handle: string): Promise<void>;
   save(handle: string, source: string): Promise<SaveManuscript>;
   saveAs(suggestedName: string, source: string): Promise<LocalFile | null>;
+  writeProof(suggestedName: string, source: string): Promise<string | null>;
 }
 
 export type FileOperation = 'new' | 'open' | 'save' | 'saveAs';
@@ -37,7 +40,7 @@ export class LocalSession {
   #savedSource = '';
   #savedLength = 0;
   #visit = 0;
-  #pending: FileOperation | null = null;
+  #pending: FileOperation | 'proof' | null = null;
   #conflict: Extract<SaveManuscript, { status: 'conflict' }> | null = null;
   #failure: LocalFailure | null = null;
   #mode: 'source' | 'preview' = 'source';
@@ -151,6 +154,19 @@ export class LocalSession {
       const file = await this.files.saveAs(this.name, source);
       if (file) this.#acceptSave(file, source);
     });
+  }
+
+  // A proof uses a new destination without accepting a save of the draft.
+  // Keep the visit, active file, baseline and any unresolved conflict intact.
+  async saveProof(proof: ChapterProof) {
+    if (this.#pending || !proof.parts.length || proof.source !== this.source) throw new Error('Invalid proof');
+    this.#pending = 'proof';
+    try {
+      const name = this.name.replace(/\.(md|markdown)$/i, '') + '-proof.md';
+      return await this.files.writeProof(name, proof.parts.join(''));
+    } finally {
+      this.#pending = null;
+    }
   }
 
   #startVisit(file: LocalFile | null, source: string) {

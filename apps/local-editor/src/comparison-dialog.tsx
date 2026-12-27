@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PassageNavigation } from './passage-navigation.tsx';
+import { WholeText } from './whole-text.tsx';
 import type { FileComparison } from './local-session.ts';
 import { comparisonLimit, type ManuscriptChange, type Passage } from './manuscript-changes.ts';
 
@@ -119,49 +120,6 @@ function PassageView({ label, source, part, other }: { label: string; source: st
         </span>
         {source.slice(part.to, Math.min(part.contextTo, part.to + 800))}
       </pre>
-    </section>
-  );
-}
-
-// Page the raw strings directly. Even an input with millions of empty lines
-// or one giant paragraph never requires an unbounded layout or a line index.
-const pageSize = 32_768;
-function boundary(text: string, page: number) {
-  const offset = Math.min(page * pageSize, text.length);
-  if (
-    offset < text.length &&
-    (/[\uDC00-\uDFFF]/.test(text[offset]!) || (text[offset] === '\n' && text[offset - 1] === '\r'))
-  ) {
-    return offset - 1;
-  }
-  return offset;
-}
-
-function WholeText({ label, source }: { label: string; source: string | null }) {
-  const [page, setPage] = useState(0);
-  const count = Math.ceil((source?.length ?? 0) / pageSize);
-  return (
-    <section aria-label={label}>
-      <h3>{label}</h3>
-      {source === null ? (
-        <p>Text unavailable</p>
-      ) : source === '' ? (
-        <p>Empty file</p>
-      ) : (
-        <pre key={page} tabIndex={0} aria-label={label}>
-          {source.slice(boundary(source, page), boundary(source, page + 1))}
-        </pre>
-      )}
-      {count > 1 && (
-        <PassageNavigation
-          previous={'Previous page of ' + label}
-          next={'Next page of ' + label}
-          onPrevious={page > 0 ? () => setPage(page - 1) : undefined}
-          onNext={page + 1 < count ? () => setPage(page + 1) : undefined}
-        >
-          Page {page + 1} of {count}
-        </PassageNavigation>
-      )}
     </section>
   );
 }
