@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "隐藏的图页 {number}",
   "atlas_reader_hide": "隐藏地图集剧透",
   "atlas_reader_inside": "查看内部地图",
+  "atlas_reader_limit": "隐藏之后和日期不明的事件",
   "atlas_reader_link": "打开当前视图",
   "atlas_reader_missing_marker": "当前视图中无法显示此标记。",
   "atlas_reader_next": "下一个事件",

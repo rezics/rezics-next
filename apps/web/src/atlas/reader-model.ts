@@ -1,5 +1,6 @@
 import type { SubjectMap } from '@rezics/document';
 import {
+  atlasTarget,
   compareAtlasEvents,
   type AtlasDefinition,
   type AtlasEvent,
@@ -21,6 +22,7 @@ export type Visit = Time &
   Omit<MapView, 'layers'> & {
     step: number;
     enteredVia?: string | undefined;
+    fromPlaceEvent?: string;
     sheet: string;
     event: string | undefined;
     // The address is a request. Only a reader action can turn on a native spoiler layer.
@@ -155,18 +157,24 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
   );
   const available = definition.sheets.filter((sheet) => onTimeline(paths.get(sheet.key)!, time));
   const visible = available.filter((sheet) => !gates.get(sheet.key));
+  const targets = new Map<AtlasEvent, string>();
   const events = definition.events
     .filter((event) => {
-      // Apply the shared date before search, related events, navigation and even numbered reveal prompts.
+      // Apply the date limit before search, related events, navigation and even numbered reveal prompts.
       if (through !== undefined && (event.at === null || event.at > through)) return false;
       if (!inWindow(event, time) || gates.get(event.sheet)) return false;
       const sheet = sheets.get(event.sheet);
       const then = { at: event.at ?? time.at, branch: time.branch };
       if (!sheet || !onTimeline(paths.get(sheet.key)!, then)) return false;
-      const binding = event.marker && sheet.bindings.find((item) => item.marker === event.marker);
-      return !binding || (inWindow(binding, then) && disclosed(binding, context));
+      if (!event.marker) return true;
+      const binding = sheet.bindings.find((item) => item.marker === event.marker);
+      if (binding && (!inWindow(binding, then) || !disclosed(binding, context))) return false;
+      targets.set(event, atlasTarget(sheet.key, event.marker, binding));
+      return true;
     })
     .sort(compareAtlasEvents);
+  const readable = events.filter((event) => disclosed(event, context));
+  // Only authored location IDs join two markers. Keep locked events out of place histories entirely.
   return {
     through,
     sheets,
@@ -174,7 +182,11 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
     gates,
     available,
     visible,
-    events: events.filter((event) => disclosed(event, context)),
+    events: readable,
+    byPlace: Map.groupBy(
+      readable.filter((event) => event.marker),
+      (event) => targets.get(event)!,
+    ),
     concealed: events.filter((event) => !disclosed(event, context)),
   };
 }
