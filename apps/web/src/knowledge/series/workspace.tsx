@@ -1,0 +1,322 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { documentTextOutsideSpoilers } from '@rezics/document';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { CopyLink } from '../../media/copy-link';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { passageLabel } from '../../passage-label';
+import { readerSessionSource } from '../../reader/lifetime';
+import { PageHeading } from '../../shell/page-heading';
+import type { KnowledgeReadRequest } from '../public-address';
+import { sharedSourceLimit } from '../public-reference';
+import { publicPasteOrigin } from '../reference-paste';
+import { checkSource, exactSource, publicSource, sourceHref } from '../research/evidence';
+import { SourceLookup } from '../research/lookup';
+import { knowledgeActionLink, knowledgeControl, knowledgeLink } from '../workspace';
+import { seriesEntries, seriesHref, type SeriesSearch } from './address';
+
+type Entry = { request: KnowledgeReadRequest; expected?: string };
+type Note = Entry & {
+  summary?: { title: string; publishedAt: string; excerpt: string };
+  failure?: 'missing' | 'interrupted';
+};
+
+async function readNote(entry: Entry): Promise<Note> {
+  const { document, failure } = await checkSource({ request: entry.request, comment: '' });
+  if (!document) return { ...entry, failure: failure ?? 'interrupted' };
+  if (entry.expected && document.publicationId !== entry.expected) return { ...entry, failure: 'missing' };
+  // Check a pasted passage before including its whole note. Retain no body, manifest or ancestry.
+  return {
+    request: exactSource(document, entry.request.locale),
+    summary: {
+      title: document.title,
+      publishedAt: document.publishedAt,
+      excerpt: passageLabel(documentTextOutsideSpoilers(document.body)[0]?.trim() ?? ''),
+    },
+  };
+}
+
+export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
+  const source = readerSessionSource(useQueryClient());
+  const generation = useSyncExternalStore(source.subscribe, source.publicReadSnapshot, source.serverSnapshot);
+  const [departed, setDeparted] = useState(false);
+  useLayoutEffect(() => {
+    const hide = () => flushSync(() => setDeparted(true));
+    const restore = () => setDeparted(false);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, []);
+  if (departed) return null;
+  return <SeriesVisit key={getLocale() + generation} search={search} />;
+}
+
+type Mode = 'read' | 'edit' | 'review';
+
+function SeriesVisit({ search }: { search: SeriesSearch }) {
+  const locale = getLocale();
+  const [initial] = useState(() => seriesEntries(search, locale));
+  const [notes, setNotes] = useState<Note[]>(initial ?? []);
+  const [busy, setBusy] = useState(!!initial?.length);
+  const [mode, setMode] = useState<Mode>(initial && search.notes ? 'read' : 'edit');
+  const [notice, setNotice] = useState(initial ? '' : m.research_broken());
+  const [removed, setRemoved] = useState<{ entry: Entry; index: number } | null>(null);
+  const sequence = useRef(0);
+  const panel = useRef<HTMLElement>(null);
+  const focus = useRef<number | 'heading' | null>(null);
+  const moved = useRef<1 | -1 | null>(null);
+  const editing = mode === 'edit';
+  const complete = notes.length >= 2 && notes.every((note) => note.summary);
+  const share =
+    mode === 'review' && complete
+      ? seriesHref(
+          locale,
+          notes.map((note) => note.request),
+        )
+      : null;
+  const peers = notes.flatMap((row) => (row.summary ? [row.request.revisionId!] : []));
+
+  useLayoutEffect(() => {
+    if (busy || focus.current === null) return;
+    const selector = focus.current === 'heading' ? 'h1' : '[data-position="' + focus.current + '"]';
+    focus.current = null;
+    const target = panel.current?.querySelector<HTMLElement>(selector);
+    const arrow =
+      moved.current && target?.querySelector<HTMLButtonElement>('[data-move="' + moved.current + '"]:enabled');
+    const control = moved.current ? arrow || target?.querySelector<HTMLButtonElement>('[data-move]:enabled') : null;
+    moved.current = null;
+    (control ?? target)?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  });
+
+  // A writer may have withdrawn a note in the editor tab while this page was in the background.
+  const onVisibility = useEffectEvent(() => {
+    if (document.visibilityState === 'visible' && notes.length) void refresh(notes, mode);
+  });
+
+  useLayoutEffect(() => {
+    document.addEventListener('visibilitychange', onVisibility);
+    const id = ++sequence.current;
+    if (initial?.length)
+      queueMicrotask(() => {
+        if (sequence.current === id) void refresh(initial, mode);
+      });
+    return () => {
+      sequence.current++;
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [initial]);
+
+  async function refresh(rows: Note[], next: Mode, position?: number | 'heading') {
+    const id = ++sequence.current;
+    const pending: Entry[] = rows.map(({ request, expected }) => (expected ? { request, expected } : { request }));
+    setBusy(true);
+    setNotice('');
+    setNotes(pending);
+    // Keep one full document in flight. The ordered list retains only short public summaries.
+    const fresh: Note[] = [];
+    for (const entry of pending) {
+      const result = await readNote(entry);
+      if (sequence.current !== id) return;
+      fresh.push(result);
+    }
+    const failed = fresh.findIndex((row) => row.failure);
+    setNotes(fresh);
+    setBusy(false);
+    setMode(next === 'review' && failed !== -1 ? 'edit' : next);
+    if (position !== undefined) focus.current = failed === -1 ? position : failed;
+  }
+
+  function add(link: string, reject: (message: string) => void = setNotice) {
+    if (busy || notes.length >= sharedSourceLimit) return false;
+    const request = publicSource(link, publicPasteOrigin(link), locale);
+    if (!request || notes.some((row) => row.request.documentId === request.documentId)) {
+      reject(request ? m.knowledge_series_duplicate() : m.research_invalid());
+      return false;
+    }
+    setRemoved(null);
+    void refresh([...notes, { request }], 'edit', notes.length);
+    return true;
+  }
+
+  function change(index: number, offset: -1 | 0 | 1) {
+    const rows = [...notes];
+    const [item] = rows.splice(index, 1);
+    if (!item || busy) return;
+    if (offset === 0) {
+      const { request, expected } = item;
+      setRemoved({ index, entry: expected ? { request, expected } : { request } });
+    } else {
+      rows.splice(index + offset, 0, item);
+      moved.current = offset;
+      setRemoved(null);
+    }
+    setNotes(rows);
+    setNotice('');
+    focus.current = rows.length ? Math.min(index + offset, rows.length - 1) : 'heading';
+  }
+
+  function undo() {
+    if (!removed || busy) return;
+    const rows = [...notes];
+    rows.splice(removed.index, 0, removed.entry);
+    setRemoved(null);
+    void refresh(rows, 'edit', removed.index);
+  }
+
+  return (
+    <section ref={panel} className="mx-auto w-full min-w-0 max-w-3xl space-y-5 [overflow-wrap:anywhere]">
+      <header className="space-y-2">
+        <PageHeading tabIndex={-1}>
+          {mode === 'review' ? m.knowledge_series_review() : m.knowledge_series_title()}
+        </PageHeading>
+        <p className="max-w-prose leading-relaxed text-muted-foreground">
+          {editing ? m.knowledge_series_intro() : m.knowledge_series_reader()}
+        </p>
+      </header>
+      {notice && <p role="alert">{notice}</p>}
+      {busy && <p role="status">{m.knowledge_publication_preview_loading()}</p>}
+      <ol className="divide-y divide-border border-y border-border empty:hidden" aria-busy={busy}>
+        {notes.map(({ request, summary, failure }, index) => (
+          <li
+            key={request.documentId}
+            tabIndex={-1}
+            data-position={index}
+            className="flex min-w-0 items-start gap-3 py-4 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span className="w-4 shrink-0 whitespace-nowrap pt-0.5 font-medium tabular-nums text-muted-foreground">
+              {index + 1}.
+            </span>
+            <div className="flex min-w-0 grow flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              {summary ? (
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-lg font-semibold leading-snug">
+                    <a className={knowledgeLink + ' gap-1'} href={sourceHref(request)} target="_blank" rel="noreferrer">
+                      <bdi>{summary.title}</bdi>
+                      <ExternalLink className="size-4 shrink-0" aria-hidden />
+                    </a>
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    <time dateTime={summary.publishedAt}>
+                      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+                        new Date(summary.publishedAt),
+                      )}
+                    </time>
+                    {' · '}
+                    <bdi dir="ltr" className="font-mono text-xs">
+                      {shortenIdentifier(request.revisionId!, peers)}
+                    </bdi>
+                  </p>
+                  {summary.excerpt && (
+                    <p className="text-sm leading-relaxed">
+                      <bdi>{summary.excerpt}</bdi>
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm leading-relaxed">
+                  {failure === 'missing'
+                    ? m.research_missing()
+                    : failure
+                      ? m.knowledge_unavailable()
+                      : m.knowledge_reference_loading()}
+                </p>
+              )}
+              {editing && (
+                <div className="flex shrink-0 flex-wrap items-center gap-1">
+                  {notes.length > 1 &&
+                    ([-1, 1] as const).map((offset) => (
+                      <Button
+                        key={offset}
+                        data-move={offset}
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-11"
+                        disabled={busy || !notes[index + offset]}
+                        onClick={() => change(index, offset)}
+                        aria-label={
+                          (offset < 0 ? m.editor_preferences_move_up() : m.editor_preferences_move_down()) +
+                          ' · ' +
+                          (index + 1)
+                        }
+                      >
+                        {offset < 0 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
+                      </Button>
+                    ))}
+                  <Button
+                    type="button"
+                    className={knowledgeControl}
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => change(index, 0)}
+                  >
+                    {m.condition_remove()}
+                    <span className="sr-only"> {index + 1}</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {editing && removed && (
+        <Button type="button" className={knowledgeControl} variant="outline" onClick={undo}>
+          {m.research_undo()}
+        </Button>
+      )}
+      {!busy && notes.some((note) => note.failure) && (
+        <Button
+          type="button"
+          className={knowledgeControl}
+          variant="outline"
+          onClick={() => void refresh(notes, mode, 'heading')}
+        >
+          {m.content_edition_retry()}
+        </Button>
+      )}
+      {editing && notes.length < sharedSourceLimit && <SourceLookup onAdd={add} busy={busy} />}
+      {editing ? (
+        <Button
+          type="button"
+          className={knowledgeControl}
+          disabled={busy || !complete}
+          onClick={() => void refresh(notes, 'review', 'heading')}
+        >
+          {m.knowledge_series_recheck()}
+        </Button>
+      ) : (
+        <div className="space-y-3">
+          {share && <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_series_share()}</p>}
+          <div className="flex flex-wrap items-start gap-3">
+            {share && <CopyLink key={share} href={share} />}
+            {share && (
+              <a className={knowledgeActionLink} href={share} target="_blank" rel="noreferrer">
+                {m.knowledge_series_open()}
+              </a>
+            )}
+            <Button
+              type="button"
+              className={knowledgeControl}
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setMode('edit');
+                focus.current = 'heading';
+              }}
+            >
+              {mode === 'read' ? m.knowledge_series_copy() : m.knowledge_series_edit()}
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
