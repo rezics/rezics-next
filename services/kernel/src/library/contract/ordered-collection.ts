@@ -14,17 +14,29 @@ export type CollectionSlice = Readonly<{
   work: WorkReceipt;
 }>;
 
+/** Only the exact request's opening observation can constrain subsequent disclosure. */
+export type OrderedCollectionReader = Readonly<{ basis: string; validUntil: number }>;
+
 /** A single request's authorized native read. The digest binds Library state, never a grant. */
 export type OrderedCollectionSource = Readonly<{
   digest: string;
   work: WorkReceipt;
-  advance(after: string | null, limit: number, allowance: WorkAllowance): Promise<CollectionSlice>;
+  advance(
+    after: string | null,
+    limit: number,
+    allowance: WorkAllowance,
+    reader: OrderedCollectionReader,
+  ): Promise<CollectionSlice>;
   /** Include the original and terminal side of every reference, even excluded ones. */
   affected(
     ids: readonly string[],
     allowance: WorkAllowance,
   ): Promise<Readonly<{ affected: boolean; work: WorkReceipt }>>;
-  prove(witnesses: readonly CollectionWitness[], allowance: WorkAllowance): Promise<WorkReceipt>;
+  prove(
+    witnesses: readonly CollectionWitness[],
+    allowance: WorkAllowance,
+    reader: OrderedCollectionReader,
+  ): Promise<WorkReceipt>;
 }>;
 
 export type CollectionPopulation =

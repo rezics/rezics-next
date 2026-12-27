@@ -1,5 +1,5 @@
 -- unbound: exact routed account and Subject keys on one physical database in a single statement snapshot.
--- The public floor suffices for this native Access profile only with complete direct-account denial evidence.
+-- Ordinary readers bind NULL for both role operands. Ordered reads supply the current native batch.
 WITH input AS NOT MATERIALIZED (
   SELECT $1::integer AS viewer_route, $2::uuid AS viewer_id,
          $3::bigint AS authn_floor, $4::uuid AS account_version,
@@ -15,7 +15,15 @@ WITH input AS NOT MATERIALIZED (
   WHERE a.kind = 'actor' AND a.state = 'active' AND i.observed_at >= i.first_at
     AND NOT a.authn_fenced AND a.operator_account_id IS NULL AND a.membership_inverse_complete
     AND a.minimum_authn_epoch = i.authn_floor AND a.transaction_id = i.account_version
-    AND NOT EXISTS (SELECT 1 FROM access.membership_inverse m WHERE (m.route, m.account_id) = (i.viewer_route, i.viewer_id))
+    AND CASE WHEN $9::uuid[] IS NULL THEN
+      NOT EXISTS (SELECT 1 FROM access.membership_inverse m WHERE (m.route, m.account_id) = (i.viewer_route, i.viewer_id))
+    ELSE
+      NOT EXISTS (SELECT 1 FROM access.membership_inverse m
+                  WHERE (m.route, m.account_id, m.kind) = (i.viewer_route, i.viewer_id, 'organization'))
+      AND ARRAY(SELECT m.group_id FROM access.membership_inverse m
+                WHERE (m.route, m.account_id, m.kind) = (i.viewer_route, i.viewer_id, 'realm')
+                ORDER BY m.group_id LIMIT cardinality($9::uuid[]) + 1) = $9::uuid[]
+    END
     AND NOT EXISTS (SELECT 1 FROM access.erasure e WHERE (e.route, e.account_id) = (i.viewer_route, i.viewer_id))
 ), requested AS MATERIALIZED (
   SELECT DISTINCT k.route, k.id
@@ -28,9 +36,15 @@ SELECT k.id::text, s.visibility, s.security_revision::text, s.erasure_key::text,
        p.epoch, c.generation::text, c.epoch::text AS auth_epoch,
        a.epoch AS viewer_epoch, a.generation::text AS viewer_generation, a.auth_epoch::text AS viewer_auth_epoch,
        a.operator_relation_version::text,
-       EXISTS (SELECT 1 FROM access.resource_denial d
+       (EXISTS (SELECT 1 FROM access.resource_denial d
          WHERE d.route = k.route AND d.resource_id = k.id AND d.action = 'subject:read'
-           AND d.subject_id = a.account_id AND d.subject_role = '' AND d.valid @> a.observed_at) AS denied
+           AND d.subject_id = a.account_id AND d.subject_role = '' AND d.valid @> a.observed_at)
+        OR CASE WHEN $10::uuid[] IS NULL THEN false ELSE EXISTS (
+          SELECT 1 FROM unnest($10::uuid[]) AS recipient(id)
+          WHERE (SELECT count(*) FROM access.resource_denial d
+                 WHERE d.route = k.route AND d.resource_id = k.id AND d.action = 'subject:read'
+                   AND d.subject_id = recipient.id AND d.subject_role = 'member' AND d.valid @> a.observed_at) > 0
+        ) END) AS denied
 FROM viewer a LEFT JOIN (requested k
 JOIN LATERAL (SELECT epoch FROM core.partition WHERE partition_no = (k.route >> 4)
               AND write_state = 'active' AND moved_to IS NULL LIMIT 1) p ON true

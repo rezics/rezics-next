@@ -380,12 +380,20 @@ bound or a fresh decision over the exact grant and denial candidates at the fina
 
 For ordered Collection preparation, [the reader cut](collection-reader-cut.ts) observes the original
 verified bearer and the [ordinary private Subject policy](private-subject-reader.ts). One repeatable
-read checks the viewer, including a complete empty membership inverse, and the account's
-[`subject:read` denial frontier](resource-denial-frontier.ts). The stable digest covers the next
-denial start or end even when the recipient version stays fixed. Only null means no scheduled change.
-Keep the credential lifetime local to the request. Require matching digests across turns and live
-opening and closing cuts before delivery. Every original and terminal still needs native disclosure
-under this same policy. A changed policy that needs positive grant evidence cannot use this cut.
+read checks the viewer and their complete inverse. An empty inverse requires no role reader. A
+Realm-only inverse requires the installed native [Community batch](../community/membership-role-batch.sql)
+on that pool. [Access](collection-reader-roles.ts) compares the sorted role proofs, retaining the
+positive interval or the next gap end. The negative lower bound advances with observation time.
+Every active member joins the account in the [`subject:read` denial frontier](resource-denial-frontier.ts).
+Bind its versions and next start or end even when the recipient version stays fixed. Only null means
+no scheduled change. Keep the credential lifetime local to the request.
+
+The same actor and request source must supply a live opening cut. At both advance and proof,
+[native disclosure](../semantic/private-subject-query.ts) matches the inverse and role evidence again in
+the statement deciding both endpoints, including excluded originals. A join followed by a leave can
+otherwise hide an omission between equal cuts. Require nondecreasing native times, matching digests
+across turns and both cuts live through delivery. Missing evidence, other group kinds and policies
+requiring positive grant evidence cannot use this path.
 
 ### Read decisions: prepare
 

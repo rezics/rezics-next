@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
+import { hasNativeRealmRoleReader } from '../community/native-realm-role-reader.ts';
 import { authoritativeTimeValue, withNativeReadTime } from '../command/command.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { verifiedKernelExpiry } from './approved-identity.ts';
 import viewerRead from './collection-reader-cut.sql';
+import { readCollectionRoles, type CollectionRoles } from './collection-reader-roles.ts';
 import type { AccessWorkDimensions } from './contract/bounds.ts';
 import { accessRoot } from './derived-access.ts';
 import { accessEvidenceDeadline } from './evidence-deadline.ts';
@@ -15,6 +17,44 @@ import { readResourceDenialFrontier } from './resource-denial-frontier.ts';
 import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
 
 const action = 'subject:read';
+
+type BatchProfile = {
+  source: object | undefined;
+  root: Access;
+  actor: AccountActor;
+  pool: Pool;
+  clock: KernelClock;
+  latest: number;
+  roles: CollectionRoles | null;
+};
+const profiles = new WeakMap<object, BatchProfile>();
+
+/** A cut is local to its original verified actor. The returned inputs constrain an independent
+ * native observation. Neither the watermark nor a copy of the cut can supply them.
+ */
+export function collectionBatchProfile(
+  cut: Readonly<{ validUntil: number }>,
+  source: object,
+  access: Access,
+  actor: AccountActor,
+  pool: Pool,
+  time: number,
+) {
+  const profile = profiles.get(cut);
+  if (
+    !profile ||
+    profile.source !== source ||
+    profile.root !== access ||
+    profile.actor !== actor ||
+    profile.pool !== pool
+  )
+    return;
+  const now = profile.clock().getTime();
+  if (!(profile.latest <= time && time <= now && now < cut.validUntil)) return;
+  if (profile.roles && !hasNativeRealmRoleReader(privateSubjectReader(access, actor, pool)?.realmRoles, pool)) return;
+  profile.latest = time;
+  return profile.roles;
+}
 
 // Five viewer points, then denial source, recipient bucket and the next start and end.
 // Include transaction control and a possible rollback after a failed commit.
@@ -33,9 +73,9 @@ const cutWork: AccessWorkDimensions = Object.freeze({
 export async function readCollectionReaderCut(
   access: Access,
   actor: AccountActor,
-  context: { pool: Pool; deadline: number; charge(work: AccessWorkDimensions): void },
+  context: { pool: Pool; deadline: number; source?: object; charge(work: AccessWorkDimensions): void },
   clock: KernelClock,
-): Promise<{ basis: string; validUntil: number } | null> {
+) {
   const { pool, deadline } = context;
   const root = accessRoot(access);
   const reader = privateSubjectReader(root, actor, pool);
@@ -58,26 +98,54 @@ export async function readCollectionReaderCut(
           floor: BigInt(reader.floor),
           account_version: reader.accountVersion,
         },
-        { clock, name: 'access_collection_reader_cut_v1' },
-        async ({ viewer }, at) => {
+        { clock, name: 'access_collection_reader_cut_v2' },
+        async ({ viewer, hasGroups }, at) => {
           const time = Date.parse(authoritativeTimeValue(at));
-          if (!viewer || !Number.isFinite(time) || time >= initialExpiry) return null;
+          if (!viewer || typeof hasGroups !== 'boolean' || !Number.isFinite(time) || time >= initialExpiry) return null;
+          let roles: CollectionRoles | null = null;
+          if (hasGroups) {
+            if (!hasNativeRealmRoleReader(reader.realmRoles, pool)) return null;
+            roles = await readCollectionRoles(client, actor.accountId, authoritativeTimeValue(at), (cost) =>
+              context.charge(cost),
+            );
+            if (!roles || time >= (roles.validUntil ?? Infinity)) return null;
+          }
+          const members = roles?.active ?? [];
+          // One additional recipient bucket and two temporal seeks per active Realm member.
+          if (members.length)
+            context.charge({
+              ...cutWork,
+              statements: 0,
+              nativePoints: 3 * members.length,
+              nativeRows: 24 * members.length,
+              emptySeeks: 3 * members.length,
+              witnessKeys: members.length,
+              bytes: 256 * members.length,
+            });
           const denial = await readResourceDenialFrontier(client, {
-            subjects: [{ kind: 'account', id: actor.accountId }],
+            subjects: [
+              { kind: 'account', id: actor.accountId },
+              ...members.map((id) => ({ kind: 'realm', id, role: 'member' }) as const),
+            ],
             action,
             at,
           });
-          return denial && { viewer, denial, time };
+          return denial && { viewer, denial, time, roles };
         },
       ),
     { deadlineError: () => new AccessUnavailableError('deadline') },
   );
   if (!observed) return null;
   requireAccessDeadline(until);
-  const { viewer, denial, time } = observed;
-  const validUntil = Math.min(initialExpiry, verifiedKernelExpiry(root, actor, context), denial.validUntil ?? Infinity);
+  const { viewer, denial, time, roles } = observed;
+  const validUntil = Math.min(
+    initialExpiry,
+    verifiedKernelExpiry(root, actor, context),
+    denial.validUntil ?? Infinity,
+    roles?.validUntil ?? Infinity,
+  );
   const now = clock().getTime();
-  if (!Number.isFinite(validUntil) || !Number.isFinite(now) || validUntil <= Math.max(time, now)) return null;
+  if (!Number.isFinite(validUntil) || !(time <= now && now < validUntil)) return null;
 
   // A scheduled denial can start or lift without a write. Bind its next transition independently
   // of the current credential's remaining life, which can change on every authorized request.
@@ -94,10 +162,20 @@ export async function readCollectionReaderCut(
         reader.accountVersion,
         reader.floor,
         viewer,
+        ...(roles ? [roles.witness] : []),
         denial.epoch,
         denial.validUntil,
       ]),
     )
     .digest('base64url');
-  return { basis, validUntil };
+  const profile = { source: context.source, root, actor, pool, clock, latest: time, roles };
+  const cut = Object.freeze({
+    basis,
+    validUntil,
+    get latest() {
+      return profile.latest;
+    },
+  });
+  if (context.source) profiles.set(cut, profile);
+  return cut;
 }

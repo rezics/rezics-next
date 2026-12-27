@@ -69,6 +69,7 @@ import readTerminalRow from './membership-read-terminal.sql';
 import readCurrent from './membership-current.sql';
 import readRoles from './membership-role.sql';
 import readRoleBatch from './membership-role-batch.sql';
+import { bindNativeRealmRoleReader } from './native-realm-role-reader.ts';
 import readRealmHead from './realm-read.sql';
 import currentBan from './ban-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
@@ -550,6 +551,8 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
       return receipt?.result === result ? receipt.work : undefined;
     },
   });
+
+  bindNativeRealmRoleReader(roleReader, pool);
 
   /** A sealed reference names a committed operation. Nothing in it is an actor: the
    * returned request is only a carrier, and publish restores the initiator itself.

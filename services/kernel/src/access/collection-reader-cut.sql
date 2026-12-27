@@ -3,6 +3,8 @@
 -- Bind placement and restore generation. Operational progress moves the partition position,
 -- and unrelated grants bump the home-wide counter. The recipient frontier covers denials.
 SELECT COALESCE(NULLIF(:at::text, '')::timestamptz, transaction_timestamp())::text AS at,
+       EXISTS (SELECT FROM access.membership_inverse m
+               WHERE m.route = :route::integer AND m.account_id = :account_id::uuid) AS "hasGroups",
        (SELECT jsonb_build_array(p.epoch, c.generation, a.operator_relation_version)::text
         FROM access.account a
         JOIN core.partition p ON p.partition_no = :partition_no::integer
@@ -12,8 +14,6 @@ SELECT COALESCE(NULLIF(:at::text, '')::timestamptz, transaction_timestamp())::te
           AND a.kind = 'actor' AND a.state = 'active' AND NOT a.authn_fenced
           AND a.minimum_authn_epoch = :floor::bigint AND a.transaction_id = :account_version::uuid
           AND a.operator_account_id IS NULL AND a.membership_inverse_complete
-          AND NOT EXISTS (SELECT FROM access.membership_inverse m
-                          WHERE m.route = a.route AND m.account_id = a.account_id)
           AND NOT EXISTS (SELECT FROM access.erasure e
                           WHERE e.route = a.route AND e.account_id = a.account_id)) AS viewer
 LIMIT 1;

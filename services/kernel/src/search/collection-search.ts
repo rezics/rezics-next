@@ -351,7 +351,11 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     });
     attempt.turn = turn;
     if (turn.kind === 'ready') work = orderedWork(2 * limit + 2, reservation, work.receipt());
-    const { close, requireLive } = await openCollectionCoverage({
+    const {
+      close,
+      requireLive,
+      reader: cut,
+    } = await openCollectionCoverage({
       ...deps,
       actor,
       deadline,
@@ -374,7 +378,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
         { ...coordinates, digest: members.digest, subjectIds: witnesses.map(({ terminal }) => terminal) },
       );
     async function finish(witnesses: readonly CollectionWitness[]) {
-      work.native(await members.prove(witnesses, work.remaining()).catch(settleFailure));
+      work.native(await members.prove(witnesses, work.remaining(), cut).catch(settleFailure));
       await checkCatalogue();
       if (global && !isDeepStrictEqual(global, await options.ratingEpoch())) restart();
       return close();
@@ -396,7 +400,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
 
     if (page.cursor) restart();
     const slice = await members
-      .advance(turn.after, ORDINARY_COLLECTION_PAGE_LIMIT, work.remaining())
+      .advance(turn.after, ORDINARY_COLLECTION_PAGE_LIMIT, work.remaining(), cut)
       .catch(settleFailure);
     work.native(slice.work);
     if (
