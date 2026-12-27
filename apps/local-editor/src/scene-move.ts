@@ -87,8 +87,7 @@ function sibling(item: Section, other: Section) {
   return item !== other && item.level === other.level && item.parent === other.parent;
 }
 
-export const destinationPageSize = 40;
-export type DestinationQuery = { query: string; start: number };
+export type DestinationQuery = { query: string; start: number; size: number };
 
 // Keep the full index and filtered sequence in the worker. Page changes only
 // describe the requested rows. A new search still covers every eligible heading.
@@ -98,7 +97,7 @@ export function destinationSearch(source: string, line: number) {
   const peers = item?.line === line ? sections.filter((other) => sibling(item, other)) : [];
   let previous = '';
   let matches = peers;
-  return ({ query, start }: DestinationQuery) => {
+  return ({ query, start, size }: DestinationQuery) => {
     const needle = query.trim().toLowerCase();
     if (needle !== previous) {
       previous = needle;
@@ -108,7 +107,7 @@ export function destinationSearch(source: string, line: number) {
           )
         : peers;
     }
-    const rows = matches.slice(start, start + destinationPageSize).map((peer) => describe(source, peer));
+    const rows = matches.slice(start, start + size).map((peer) => describe(source, peer));
     return { query, start, total: matches.length, rows };
   };
 }
@@ -148,8 +147,8 @@ export function planMove(source: string, { line, direction, destination }: MoveR
     parent: sectionContext(item),
     level: item.level,
     item: describe(source, item),
-    before: before && before !== item && describe(source, before),
-    after: after && after !== item && describe(source, after),
+    before: before && before !== item ? describe(source, before) : undefined,
+    after: after && after !== item ? describe(source, after) : undefined,
     proposal: propose(),
   };
 }

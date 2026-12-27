@@ -141,41 +141,34 @@ export function MoveDialog({
           <>
             {!stale && review && (review.up || review.down) && (
               <div className="flex flex-wrap gap-2" role="group" aria-label={destination ? 'Position' : 'Direction'}>
-                {destination
-                  ? (['before', 'after'] as const).map((side) => (
-                      <Button
-                        key={side}
-                        variant={destination.side === side ? 'secondary' : 'outline'}
-                        className="ui-control flex-1 aria-pressed:border-foreground"
-                        aria-pressed={destination.side === side}
-                        onClick={() => {
-                          if (side !== destination.side)
-                            preview({ line: request.line, destination: { line: destination.line, side } });
-                        }}
-                      >
-                        {side === 'before' ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
-                        {side === 'before' ? 'Before' : 'After'}
-                      </Button>
-                    ))
-                  : (['up', 'down'] as const).map((choice) => (
-                      <Button
-                        key={choice}
-                        variant={choice === direction && review[choice] ? 'secondary' : 'outline'}
-                        className="ui-control flex-1 aria-pressed:border-foreground"
-                        aria-pressed={choice === direction && review[choice]}
-                        disabled={!review[choice]}
-                        onClick={() => {
-                          if (choice === direction) return;
-                          preview({ line: request.line, direction: choice });
-                        }}
-                      >
-                        {choice === 'up' ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
-                        {choice === 'up' ? 'Move up' : 'Move down'}
-                      </Button>
-                    ))}
+                {(['up', 'down'] as const).map((choice) => {
+                  const side = choice === 'up' ? 'before' : 'after';
+                  const label = choice === 'up' ? 'Move up' : 'Move down';
+                  const active = destination ? side === destination.side : choice === direction && review[choice];
+                  return (
+                    <Button
+                      key={choice}
+                      variant={active ? 'secondary' : 'outline'}
+                      className="ui-control flex-1 aria-pressed:border-foreground"
+                      aria-pressed={active}
+                      disabled={!destination && !review[choice]}
+                      onClick={() => {
+                        if (active) return;
+                        preview(
+                          destination
+                            ? { line: request.line, destination: { line: destination.line, side } }
+                            : { line: request.line, direction: choice },
+                        );
+                      }}
+                    >
+                      {choice === 'up' ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
+                      {destination ? (side === 'before' ? 'Before' : 'After') : label}
+                    </Button>
+                  );
+                })}
                 <Button
                   ref={picker}
-                  className="ui-control flex-auto"
+                  className="ui-control max-[28rem]:w-full"
                   variant="outline"
                   onClick={() => {
                     returning.current = true;
@@ -183,7 +176,7 @@ export function MoveDialog({
                   }}
                 >
                   <ListTree aria-hidden />
-                  {destination ? 'Change heading…' : 'Choose heading…'}
+                  {destination ? 'Change destination…' : 'Choose destination…'}
                 </Button>
               </div>
             )}
