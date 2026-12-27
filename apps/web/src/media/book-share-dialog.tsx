@@ -191,7 +191,7 @@ export function BookShareActions({
         ) : null}
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:sr-only">
-        {copy === 'copied' ? m.book_share_copied() : copy === 'manual' ? m.rwtaglink_manual() : null}
+        {copy === 'copied' ? m.book_share_copied() : copy === 'manual' ? m.link_copy_manual() : null}
       </p>
       {image.kind === 'failed' && (
         <p role="status" className="text-muted-foreground">

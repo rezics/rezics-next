@@ -125,7 +125,7 @@ function EditLink({
       {status === 'copied' ? <p role="status">{m.book_share_copied({}, options)}</p> : null}
       {status === 'failed' ? (
         <>
-          <p role="alert">{m.rwtaglink_manual({}, options)}</p>
+          <p role="alert">{m.link_copy_manual({}, options)}</p>
           <Input aria-label={copy.link} readOnly value={address} onFocus={(event) => event.target.select()} />
         </>
       ) : null}

@@ -90,7 +90,7 @@ export function CopyRealmLink({
         <span className={compact ? 'sr-only @lg/discovery:not-sr-only' : undefined}>{m.realm_link_copy()}</span>
       </Button>
       <span id={status} role="status" className="text-muted-foreground empty:sr-only">
-        {result === 'copied' ? m.realm_link_copied() : manual ? m.rwtaglink_manual() : null}
+        {result === 'copied' ? m.realm_link_copied() : manual ? m.link_copy_manual() : null}
       </span>
       {manual ? (
         <Input
