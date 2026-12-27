@@ -9,7 +9,7 @@ import { SubjectComparison } from '../../../features/catalogue/subject-compariso
 import { comparisonRecord } from '../../../features/catalogue/subject-comparison/model';
 import type { Evidence } from '../../../features/catalogue/subject-comparison/table';
 import { ValueExplanationPage } from '../../../features/catalogue/value-explanation-page';
-import { pageText, type Related, type Subject } from '../../../features/pages/shared';
+import { fieldLabel, pageText, type Related, type Subject } from '../../../features/pages/shared';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
@@ -18,6 +18,13 @@ import { classifySubjectInput } from '../../../subject/pasted-reference';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import {
+  fieldnotes,
+  fieldnotesCurrent,
+  fieldnotesPreview,
+  paperClock,
+  prepareSoftwareShowcase,
+} from '../../../kernel/fake/software-showcase';
 import { musicSubjects } from '../../../kernel/fake/music-showcase';
 import { PageStory, PatternStory, type PageStoryContext } from '../../page';
 import { musicLookup } from '../../support/subject-lookup';
@@ -311,6 +318,35 @@ export const ExportDifferences: Story = {
   },
 };
 
+export const SoftwareReleases: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={() => prepareSoftwareShowcase({ fileChoices: true })}
+      audienceFixture="software"
+      path={comparisonHref(getLocale(), {
+        left: fieldnotesCurrent.id,
+        right: fieldnotesPreview.id,
+        needs: 'version-license-distribution-notes-files',
+      })}
+    />
+  ),
+};
+
+export const SoftwareApplications: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={() => prepareSoftwareShowcase()}
+      audienceFixture="software"
+      path={comparisonHref(getLocale(), {
+        left: fieldnotes.id,
+        right: paperClock.id,
+      })}
+    />
+  ),
+};
+
 export const DirectCredits: Story = {
   render: () => (
     <PageStory
@@ -337,6 +373,63 @@ function observeVisit(context: PageStoryContext) {
     if (comparisonVisit === context) comparisonVisit = undefined;
   };
 }
+
+/** Replacing an edition must not silently move the request to the next visible option. */
+export const RequestedEdition: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      onReady={observeVisit}
+      prepareFixture={prepareBookShowcase}
+      audienceFixture="book"
+      ratingsFixture="book-showcase-ratings"
+      path={comparisonHref(getLocale(), {
+        left: bookEditions[2]!.id,
+        right: bookEditions[3]!.id,
+        view: 'different',
+      })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const visit = () => {
+      if (!comparisonVisit) throw new Error('Comparison route did not mount.');
+      return comparisonVisit.router;
+    };
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_compare_needs() }, { timeout: 12000 }));
+    const editor = within(await body.findByRole('dialog'));
+    const choose = (field: string, value: string) => {
+      const name = fieldLabel(pageText(bundledRelease.properties[field]!.labels, getLocale()), getLocale()).text;
+      return chooseSelectOptionByName(editor.getByRole('combobox', { name }), value);
+    };
+    await choose('schema:translator', 'Mara Chen');
+    await choose('schema:numberOfPages', '368');
+    await userEvent.click(editor.getByRole('button', { name: m.subject_compare_title() }));
+    await waitFor(() => expect(canvas.getAllByText(m.subject_compare_need_match())).toHaveLength(3));
+    const previous = visit().state.location.publicHref;
+    const address = new URL(previous, location.origin);
+    const needs = address.searchParams.get('needs');
+    if (!needs) throw new Error('The comparison lost its requirements.');
+    address.searchParams.set('right', bookEditions[11]!.id);
+    visit().history.push(address.pathname + address.search);
+    await canvas.findByText(m.subject_compare_need_gone(), {}, { timeout: 8000 });
+    await expect(canvas.getByText(m.subject_compare_need_unknown())).toBeVisible();
+    await expect(canvas.getAllByText(m.subject_compare_need_match())).toHaveLength(2);
+    visit().history.back();
+    await waitFor(
+      () => {
+        expect(visit().state.location.publicHref).toBe(previous);
+        expect(canvas.getAllByText(m.subject_compare_need_match())).toHaveLength(3);
+      },
+      { timeout: 8000 },
+    );
+    visit().history.push(previous + '&needs=pages');
+    await canvas.findByRole('heading', { name: m.not_found_heading() }, { timeout: 8000 });
+    await expect(canvas.queryByRole('table')).toBeNull();
+  },
+};
 
 /** History carries the two admitted IDs and view. Neither the picker draft nor a statement is a route. */
 export const ChangeAndReturn: Story = {

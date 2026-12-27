@@ -21,6 +21,7 @@ import { ComparisonExport } from './export';
 import { comparisonPresentation, comparisonViews } from './presentation';
 import { ComparisonFinder } from './finder';
 import { Reload, useComparison } from './picker';
+import { RequirementsEditor } from './requirements-editor';
 import { ComparisonSetup } from './setup';
 import { ComparisonTable } from './table';
 
@@ -98,7 +99,7 @@ function Observed({ viewer, ...props }: Props & { viewer: string | null }) {
 
 function Reading({ locale, search, navigate, current, changing }: Props & { current: () => boolean }) {
   const o = { locale: locale as never };
-  const { left, right, view = 'all' } = search;
+  const { left, right, view = 'all', needs } = search;
   const { selection, compare, panel, input, preview, remember } = useComparison({
     locale,
     current,
@@ -112,14 +113,20 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
   const finderId = useId();
   if (changing) return <p role="status">{m.candidate_loading({}, o)}</p>;
   const ready = selection?.state === 'ready' && selection.pair.left.id === left && selection.pair.right.id === right;
-  const presentation = ready ? comparisonPresentation(selection.pair, locale, view, candidateContext) : undefined;
+  const presentation = ready
+    ? comparisonPresentation(selection.pair, locale, view, candidateContext, undefined, needs)
+    : undefined;
   const failed = selection?.state === 'failed';
   const setup = !left || !right;
   const viewChoice = (
     <ChoiceField<ComparisonView>
       id={input}
       aria-label={m.subject_compare_view({}, o)}
-      className="max-w-full flex-1 sm:max-w-xs"
+      className={
+        ready && (selection.pair.left.fields || selection.pair.right.fields)
+          ? 'max-w-full flex-[1_1_10rem] sm:max-w-xs'
+          : 'max-w-full flex-1 sm:max-w-xs'
+      }
       wrap
       items={comparisonViews(locale)}
       value={view}
@@ -229,7 +236,32 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
           presentation={presentation}
           tools={
             <>
-              {viewChoice}
+              {!needs && viewChoice}
+              <RequirementsEditor
+                input={input}
+                locale={locale}
+                needs={needs}
+                pair={selection.pair}
+                apply={(next) => {
+                  if (current()) void navigate({ ...search, needs: next }, true);
+                }}
+              />
+              {needs && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control-sm h-auto max-w-full whitespace-normal"
+                  onClick={() => {
+                    if (current())
+                      void navigate({ left, right, view }, true).then(() => document.getElementById(input)?.focus());
+                  }}
+                >
+                  {m.subject_compare_need_back(
+                    { view: comparisonViews(locale).find((item) => item.value === view)!.label },
+                    o,
+                  )}
+                </Button>
+              )}
               <Button
                 type="button"
                 className="ui-control-sm"

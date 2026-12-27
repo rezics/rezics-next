@@ -1,12 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isLocale } from '../../../paraglide/runtime.js';
-import { pageText } from '../../pages/shared';
+import { fieldLabel, pageText } from '../../pages/shared';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import { loadSubjectPage } from '../../pages/subject-page-load';
 import { subjectBody } from '../../pages/subject-read';
 import { candidateContext } from '../candidate-context';
 import { encodedBytes } from '../release-fidelity/encoding';
+import { softwareReadingKind } from '../software-releases/model';
+import { requirementFields } from './address';
 import { comparisonRecord, subjectId, type ComparisonAddress, type ComparisonRecord, type Pair } from './model';
 
 function comparisonAddress(input: ComparisonAddress): ComparisonAddress {
@@ -57,7 +59,28 @@ async function overviewReader(
       return;
     const release = subjectCatalogueTagDefinitions(body.subject, page.catalogue);
     const type = pageText(release?.types[body.subject.type]?.labels, locale);
-    const record = comparisonRecord(body.subject, body.related, type, locale);
+    const kind = body.subject.type;
+    const software = release && softwareReadingKind(release, kind);
+    const eligible = !realm && !!release && (!!software || kind === 'bf:Instance');
+    const record = comparisonRecord(
+      body.subject,
+      body.related,
+      type,
+      locale,
+      eligible ? release.properties : undefined,
+    );
+    // Field names come from the pinned schema even when neither reading discloses a value.
+    if (eligible) {
+      if (software) record.software = true;
+      const fields: NonNullable<ComparisonRecord['fields']> = {};
+      const properties = new Set(release.types[kind]?.properties);
+      for (const [code, property] of Object.entries(requirementFields)) {
+        if (!properties.has(property)) continue;
+        const label = fieldLabel(pageText(release.properties[property]?.labels, locale), locale);
+        if (label.text) fields[code] = label;
+      }
+      if (Object.keys(fields).length) record.fields = fields;
+    }
     if (record.facts.length > 512 || encodedBytes(record) > 512 * 1024) return;
     return record;
   };
@@ -77,15 +100,23 @@ export const loadComparisonEntry = createServerFn({ method: 'POST', strict: fals
       const read = await overviewReader({ locale: data.locale, context: candidateContext, reader: null }, signal);
       const entry = await read(data.id);
       if (!entry || signal.aborted) return null;
-      const seen = new Set<string>();
-      const facts: ComparisonRecord['facts'] = [];
-      for (const fact of entry.facts) {
-        if (seen.has(fact.property)) continue;
-        seen.add(fact.property);
-        facts.push(fact);
+      // Two releases can have the same title. Prefer the identifying fields before other credits.
+      const first = new Map<string, ComparisonRecord['facts'][number]>();
+      for (const fact of entry.facts) if (!first.has(fact.property)) first.set(fact.property, fact);
+      const { version, application, current, license, distribution, format, language, publisher, date } =
+        requirementFields;
+      const priority = entry.software
+        ? [version, application, current, license, distribution]
+        : entry.fields
+          ? [format, language, publisher, date]
+          : [];
+      const facts = [];
+      for (const property of new Set([...priority, ...first.keys()])) {
+        const fact = first.get(property);
+        if (fact) facts.push(fact);
         if (facts.length === 4) break;
       }
-      return { ...entry, facts };
+      return { id: entry.id, title: entry.title, type: entry.type, facts };
     } catch {
       return null;
     }

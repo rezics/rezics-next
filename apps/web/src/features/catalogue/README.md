@@ -141,6 +141,56 @@ view (`shared`, `different` or `single`). A Realm reading supplies no public sha
 it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
 evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
 
+### Choosing editions and software
+
+An edition shopper needs the right binding **and** the right translator. The differences filter
+alone hides a shared translator. For a public pair containing an edition, software application or
+software release, [Requirements](subject-comparison/requirements-editor.tsx) offers relevant fields
+from each pinned type. Compare a field or request one of its visible values. Keep both sides and all
+their occurrences in the selected fields, including unknowns. A field with no public values on
+either side can still be reviewed. Returning to the previous filter clears the requirements.
+
+The [requirements reading](subject-comparison/requirements.ts) aligns by property first. A shared
+target in a different role cannot satisfy a request. Count a requested value once per side, even if
+several statements show the same platform in different markets. Show each statement’s conditions
+and explanation separately. Other values stay visible. A count describes visible matches only.
+Check application and release licences separately. A version belongs to its release, a client link
+identifies a service and a distribution link identifies a listing. Components, manuals and release
+notes can help answer feature questions. None of those links proves system compatibility.
+
+The optional `needs` parameter requires a distinct pair. Use unique hyphen-separated
+[field codes](subject-comparison/address.ts) with an optional dot and the SHA-256 hex digest of the
+JSON pair of property ID and native comparison key. The digest makes a stable, bounded selector
+across swaps and locale changes. Choices are public. A known value can be checked against the digest.
+Keep picker drafts and cached values out of the link. A digest absent from both current readings remains unresolved until the reader changes the
+requirement or returns to a matching pair. Preserve the underlying view for the way back.
+
+Filtering and exporting do no new reads. The first missing field now needs a row even with zero
+facts. Examine the same two bounded projections for a fixed set of fields in catalogue order.
+Hash each distinct option synchronously within the reading, never in an asynchronous selection
+callback. Keep at most one selector per field and at most one row per field. The
+[stories](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx) reuse the
+book and software fixtures, including two releases with the same title.
+
+#### Evidence behind the choice
+
+- [Open Library Search API](https://openlibrary.org/dev/docs/api/search) distinguishes a preferred
+  language from a language restriction. The
+  [edition subquery](https://github.com/internetarchive/openlibrary/blob/dba9e7e017cbc072ba1a95f9f6e66e9f89d6700c/openlibrary/plugins/worksearch/schemes/works.py)
+  ([AGPL v3](https://github.com/internetarchive/openlibrary/blob/dba9e7e017cbc072ba1a95f9f6e66e9f89d6700c/LICENSE))
+  applies compatible field constraints to the same edition. Keep requested values together on each
+  exact record here. Never combine the language of one edition with another’s binding.
+- [AlternativeTo’s GIMP alternatives](https://alternativeto.net/software/gimp/) separates task
+  categories and licence choices. Its platform list for Krita mixes operating systems and stores.
+  Take the reader’s criteria seriously, keep distribution separate and leave popularity out of the
+  decision. The indexed page supplied this evidence. Live interaction was unavailable.
+- [F-Droid’s client entry](https://f-droid.org/en/packages/org.fdroid.fdroid/) groups architecture,
+  Android minimum, source and permissions by version on desktop and phone. Keep version-specific
+  evidence attached to the release. REZICS cannot derive a supported system from a filename, or
+  installation readiness from a listing.
+
+### Taking away a comparison
+
 **Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/presentation.ts)
 use the same ordered rows, localized labels and per-statement explanation destinations. The
 [plain text](subject-comparison/text.ts) identifies both entries, the active view and when the reader
@@ -163,8 +213,8 @@ bounded projections in memory. Switching views replaces the URL without reading 
 entry fails, retire the whole result including its titles, links and copy action.
 
 **Show sources** exposes a **Why this value** link for each displayed occurrence. Closing the dialog
-restores focus to that Subject, property and statement if still shown. Otherwise the view selector
-or the overview picker receives focus. Try the [direct editions and music examples](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
+restores focus to that Subject, property and statement if still shown. Otherwise the view selector,
+requirements editor button or overview picker receives focus. Try the [direct editions and music examples](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
 for a filtered arrival, two different roles and a return to a specific credit.
 
 ## Choosing a fact to correct
