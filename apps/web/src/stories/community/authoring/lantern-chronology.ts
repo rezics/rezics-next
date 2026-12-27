@@ -4,6 +4,7 @@ import { crossings } from './lantern-transfer';
 
 const mira = '0193f000-0000-7000-8000-000000000281';
 const driver = '0193f000-0000-7000-8000-000000000282';
+const bell = '0193f000-0000-7000-8000-000000000283';
 const sightings: AtlasEvent[] = [
   {
     key: 'ledger',
@@ -30,11 +31,21 @@ export const chronology: AtlasDetail = {
   ...crossings,
   definition: {
     ...crossings.definition,
-    events: [...crossings.definition.events, ...sightings].map((event) => ({
-      ...event,
-      subjectId: event.key === 'call' ? driver : mira,
-      ...(event.key === 'ticket' ? { from: -7, until: -3 } : {}),
-    })),
+    events: [
+      ...[...crossings.definition.events, ...sightings].map((event) => ({
+        ...event,
+        subjectId: event.key === 'call' ? driver : mira,
+        ...(event.key === 'ticket' ? { from: -7, until: -3 } : {}),
+      })),
+      ...['central', 'stop-15', 'former-stop', 'reunion'].map((marker) => ({
+        key: 'bell-' + marker,
+        title: 'The bell rings',
+        at: 7,
+        sheet: 'bay',
+        marker,
+        subjectId: bell,
+      })),
+    ],
   },
 };
 
@@ -45,17 +56,19 @@ export function prepareParticipants() {
     if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/subjects/previews') return previous(input, init);
     const ids = url.searchParams.get('ids')?.split(',');
     return Response.json({
-      previews: [mira, driver]
+      previews: [mira, driver, bell]
         .filter((id) => ids?.includes(id))
         .map((original) => ({
           original,
           summary: {
             id: original,
-            label: { value: original === mira ? 'Mira Vale' : 'The night driver' },
-            types: ['schema:Person'],
+            label: {
+              value: original === mira ? 'Mira Vale' : original === driver ? 'The night driver' : 'Station bell',
+            },
+            types: [original === bell ? 'schema:Thing' : 'schema:Person'],
             cover: null,
           },
-          typeLabel: 'Person',
+          typeLabel: original === bell ? 'Object' : 'Person',
           artwork: [],
         })),
     });

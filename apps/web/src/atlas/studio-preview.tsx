@@ -1,4 +1,4 @@
-import { compareAtlasEvents, type AtlasDetail, type AtlasEvent, type AtlasReference } from '@rezics/document/atlas';
+import type { AtlasDetail, AtlasEvent, AtlasReference } from '@rezics/document/atlas';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -12,7 +12,8 @@ import { previewDialog } from './gallery-parts';
 import { AtlasReader, type PreviewScene } from './reader';
 import type { TimelineBlock } from './reader-model';
 import type { StudioSelection } from './studio-events';
-import { sheetOptions } from './studio-fields';
+import { studioEvents } from './studio-chronology';
+import { eventLabel, sheetOptions } from './studio-fields';
 import { studioDestination } from './studio-model';
 
 function reasonText(reason: TimelineBlock | undefined) {
@@ -54,21 +55,19 @@ function Events({ atlas, selected, edit, tryEvent, index, visit }: Review) {
   const names = new Map(sheetOptions(atlas.definition.sheets).map((option) => [option.value, option.label]));
   const target = visit.selection && index.target(visit.sheet, visit.selection);
   const term = query.trim().normalize('NFKC').toLowerCase();
-  const rows = atlas.definition.events
-    .filter((event) => {
-      if (target && local && (!event.marker || index.target(event.sheet, event.marker) !== target)) return false;
-      return (
-        !term ||
-        [event.title, event.note, event.branch, event.at ?? m.footprint_undated(), names.get(event.sheet)]
-          .join(' ')
-          .normalize('NFKC')
-          .toLowerCase()
-          .includes(term)
-      );
-    })
-    .sort(compareAtlasEvents);
+  const rows = studioEvents(atlas.definition.events).filter(({ event }) => {
+    if (target && local && (!event.marker || index.target(event.sheet, event.marker) !== target)) return false;
+    return (
+      !term ||
+      [event.title, event.note, event.branch, event.at ?? m.footprint_undated(), names.get(event.sheet)]
+        .join(' ')
+        .normalize('NFKC')
+        .toLowerCase()
+        .includes(term)
+    );
+  });
   const current = visit.event ?? selected;
-  const focused = rows.findIndex((event) => event.key === current);
+  const focused = rows.findIndex(({ event }) => event.key === current);
   if (focused > 0) rows.unshift(...rows.splice(focused, 1));
   return (
     <div className="grid min-w-0 gap-2">
@@ -109,7 +108,7 @@ function EventRows({
   tryEvent,
   edit,
 }: Pick<Review, 'index' | 'tryEvent' | 'edit'> & {
-  rows: AtlasEvent[];
+  rows: ReturnType<typeof studioEvents>;
   names: Map<string, string>;
   current: string | undefined;
 }) {
@@ -124,7 +123,9 @@ function EventRows({
     <>
       {controls}
       <ol key={start} className="max-h-[40dvh] min-w-0 divide-y overflow-auto overscroll-contain">
-        {rows.slice(start, start + pageSize).map((event) => {
+        {rows.slice(start, start + pageSize).map((row) => {
+          const { event } = row;
+          const label = eventLabel(row);
           const reason = index.blocked(event);
           const Icon = reason ? EyeOff : Eye;
           return (
@@ -135,7 +136,7 @@ function EventRows({
             >
               <div className="min-w-0 flex-1 basis-72">
                 <p className="font-medium">
-                  <bdi>{event.title}</bdi> · {event.at ?? m.footprint_undated()}
+                  <bdi>{label}</bdi>
                 </p>
                 <p className="text-muted-foreground">
                   <bdi>{names.get(event.sheet)}</bdi>
@@ -159,12 +160,18 @@ function EventRows({
               <div className="flex min-w-0 flex-wrap gap-1">
                 <Button variant="outline" className="ui-control-sm" type="button" onClick={() => tryEvent(event)}>
                   {m.atlas_worlddesk_preview()}
-                  <span className="sr-only"> {event.title}</span>
+                  <span className="sr-only">
+                    {' '}
+                    {label} · {names.get(event.sheet)}
+                  </span>
                 </Button>
                 <Button variant="ghost" className="ui-control-sm" type="button" onClick={() => edit(event)}>
                   <Pencil aria-hidden />
                   {m.thread_content_edit()}
-                  <span className="sr-only"> {event.title}</span>
+                  <span className="sr-only">
+                    {' '}
+                    {label} · {names.get(event.sheet)}
+                  </span>
                 </Button>
               </div>
             </li>

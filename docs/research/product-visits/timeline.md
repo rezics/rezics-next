@@ -57,8 +57,14 @@ The events belong to an invented draft. The following decisions are mine.
 | Which account changes? | Choose **Edit** on the ledger, inspect the dock on its sheet and compare the note with the receipt. If persuaded, set the date to −2. Return to the transfer and check again. | An editor may retain both accounts. Notes become readable with the release. Keep confidential evidence outside the atlas. |
 | What reaches readers? | Preview the chosen scene. Save and review the new draft against the released version before deciding whether to publish. | An edit leaves older versions intact. A public link addresses a scene. It cannot distinguish coincident events. Reader exploration and private notes supply no evidence to the check. |
 
-The cost is a bounded pass over one existing definition. There is no new world
-index, background loading of linked maps or inference from someone’s visits.
+A date and a title can repeat. Four sightings of a station bell have both in
+common. Two markers even share the same label and layer. Match the event number
+within its sheet and the pin number within its drawing before editing. If a pin
+is missing, a similar name on the map gives no reason to move the event there.
+
+The comparison checks one existing definition. Opening a pin or comparing a
+pair reads the relevant drawings under the writer’s own access. It never loads
+the whole atlas of maps or infers presence from someone’s visits.
 The [editor](../../../apps/web/src/atlas/studio.md#follow-one-subject) owns the
 comparison and its return. The [reader review](worlddesk.md) answers a different
 question about which account a reader can discover.
