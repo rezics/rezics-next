@@ -25,8 +25,12 @@ need an account. The link itself cannot carry the sender's private selection.
 
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
 A [Goodreads import](../product-visits/shelftransfer.md), where enabled, adds
-shelf statuses and leaves history and copies behind. A Letterboxd diary needs
-a viewing date. Both require a signed-in account.
+private statuses and leaves history and copies behind. Choose **Save progress**, then
+[resume with a revised CSV](../product-visits/goodreadsresume.md) and the private
+JSON. Row 1 is now row 160 and the printing choices have reversed. Which
+printing did you choose before? Check again before approving it. A Letterboxd
+diary needs a viewing date. Both imports require a signed-in account.
+
 For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research table**
 and choose **Import CSV**. In Notes you can start there directly. Repeating the
 import adds rows. **Open table file** replaces the table from a JSON backup.
@@ -37,8 +41,19 @@ can identify the survey even if the label never appears in the text. Use
 that report. Which fields should start blank? In your
 [own notebook](../product-visits/pagebody.md), find the saved instruction and
 [move the checked task](../product-visits/blockwrite.md) with its steps.
+While revising the report, inspect [two uses of the same citation](../product-visits/notepath.md)
+in one source. Does the second use still support the claim? Check the pinned
+passage as a reader and return to the unfinished draft.
+
 In a [public notebook](../product-visits/sitenav.md), bookmark the passage to keep
 the reading order. Send the passage link to share the whole note without that order.
+After a correction, try switching to Notes before copying the new order. **Stay**
+keeps it open. Choosing **Leave** and then Back reopens the original link.
+
+Try the same switch in [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim).
+As a guest, add a third passage and copy just two sources. **Stay** keeps the
+omitted passage available. As a member, copy all three and try leaving with
+a private comment. What still needs saving?
 
 Now send the field observations to a colleague. Two rows have the same title
 and the thirteenth lies on another page. [Export the matching rows](../product-visits/tableout.md)
@@ -94,9 +109,17 @@ Start with the [task comparisons](../product-visits/replacement.md) to decide
 what needs to survive. A student switching browsers may want three different
 things from the same reading session. A [Study file](../product-visits/deckmove.md)
 can move questions and due dates to the same account.
-A [translation note](../product-visits/readingnotes.md) stays in the original
-browser. A reader can resume [an author’s letters](../product-visits/issuequeue.md)
-at the saved place while individual issues appear unread again.
+In Library, [move one translation ahead](../product-visits/dictionary.md) while
+the other stays at its last paragraph. Save both positions with an optional
+[translation note](../product-visits/readingnotes.md). The pair stays in that
+browser even though the original bookmarks belong to the account.
+
+In [Author updates](../product-visits/issuequeue.md), choose **Reading queue**,
+star a letter and try **Select page** in Unread. Which posts start checked?
+Choose **Mark read** on that letter and find it under
+[Starred](../product-visits/authorqueue.md) after 200 newer posts.
+In a second browser, you can resume the series at your saved place while
+the letter appears unread and unstarred.
 
 Inspect a gap in a serial on a second device. [Chapter marks](../product-visits/chapterqueue.md)
 stay with the browser. An [episode checklist](../product-visits/episodeplan.md)
@@ -112,14 +135,16 @@ Before sending a file, ask what the recipient can reopen.
   an excerpt after a chapter moves. Send the [EPUB proof](../product-visits/proofbook.md)
   to the editor for reading. If the author changes the export order, what happens
   to part headings?
-- A [profile draft](../product-visits/showdraft.md) includes both saved and proposed
-  links. Changing the profile cannot recall the downloaded file.
+- A [profile draft](../product-visits/showdraft.md) includes saved and proposed
+  links. Replace just the middle report in a [recommended notebook](../product-visits/seriesprofile.md)
+  and publish the revised link on the profile. Which report does an old bookmark
+  request? Changing the profile cannot recall the file.
 
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
 | [Local Editor](../../products/applications/local-editor.md#move-a-section) | Compare [moving a section](../product-visits/chaptermove.md) with [replacing a name](../product-visits/replacepass.md) and [checking edits on disk](../product-visits/markupmove.md). | Both scenes are called *The crossing*. Move dusk ahead of noon. Can the writer keep the selected line inside the signed letter, undo the move and review an outside edit before saving? |
-| [Connect](../../products/applications/connect.md#move-saved-clips) | [Raindrop and wallabag](../product-visits/clipmove.md) use addresses to recognize duplicates during import. [Reader and wallabag](../product-visits/readlater.md) offer different ways to resume. | Stop at the second identical sentence. Change type size and open a wider tab. Can the reader return there after visiting a highlight on the first sentence? |
-| [Mobile](../../products/applications/mobile.md) and [Reader](../../products/applications/reader.md) | [calibre's viewer](https://manual.calibre-ebook.com/en/viewer.html) distinguishes bookmarks, highlights and navigation | Open a cited passage offline, return online with a changed release and check whether the reader's previous position remains intact. |
+| [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines and stop at the second. Reorder the set. Does a fresh browser recover the order, annotation and exact place while leaving an unrelated clip behind? |
+| [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md) with [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Only an older release with the same chapter title is on the device. Dismiss the list and retry the citation online. If you choose the older copy instead, where should Back take you? |
 | [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
 | [Scripts](../../products/applications/scripts.md) | [Chrome user scripts](https://developer.chrome.com/docs/extensions/reference/api/userScripts) describes browser enablement. [Violentmonkey matching](https://violentmonkey.github.io/api/matching/) distinguishes inclusion and exclusion | Inspect an update that adds another site. Show what will change before the user decides, and keep declining separate from removal. |
 
@@ -138,6 +163,12 @@ with the same question, should the student’s private note follow it? Neither t
 printing nor the prompt identifies the earlier record.
 
 ## Revisit a comparison
+
+In [Dialogue](../product-visits/coursearchive.md), import both exports together.
+Compare two replies numbered 3. One says east, the other west. Change the search, return
+to each result and check the year in its question. Export each reviewed JSON
+separately. After reopening them together, can a student still explain the
+difference if both questions were omitted?
 
 Move a hardback ahead of the paperback in a bibliography. Try the old
 page 10 citation with [first-use numbers](../product-visits/citehistory.md)
