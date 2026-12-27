@@ -183,6 +183,11 @@ pending job. At the first unproved key, retain only the preceding verified prefi
 reader requests that exact width and checks the lookahead again. Held and manifest publications
 keep their own proofs.
 
+Use the same eligibility when writing a batch and reopening its creation events. A prepared
+statement facet can replay a counted batch only with the same interval, count, digest and next
+cursor. Only the original Subject publication can combine commands for one Subject in a packed
+receipt.
+
 An existing projection can stay in place when its route, release, revisions, terminal, owner,
 source position and sole local privacy head agree with this observation. Reclamation or another
 dependency requires ordinary projection. Bind the build ID, generation and source position to
