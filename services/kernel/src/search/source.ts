@@ -173,7 +173,10 @@ export type SubjectSnapshot = {
 };
 
 export const SUBJECT_CANDIDATE_BATCH = 256;
-export const COLLECTION_CANDIDATE_BATCH = 100;
+
+// Two full reads, each charging membership and disclosure, share 600 candidates.
+// Ordered owner turns keep the separate 100-reference preparation limit.
+export const COLLECTION_CANDIDATE_BATCH = 150;
 
 /** A predicate projection, never a source for arbitrary requested display facts. */
 export type CollectionCandidateProjection = Readonly<{

@@ -79,10 +79,11 @@ export function collectionPredicate(filter: FilterDocument | undefined, release:
       throw new ProblemError('unsupported_query', { errors: [{ pointer: '/filter', code: 'unsupported' }] });
     if (relationFacetProperty(release.release, leaf.property)) relations.add(leaf.property);
   }
+  const termsOnly = !compiled || compiled.leaves.every((leaf) => leaf.facet === 'type');
   return {
     clauses: new Map(compiled?.leaves.map((leaf) => [leaf.name, leaf])),
     relationProperties: [...relations],
-    termsOnly: !compiled || compiled.leaves.every((leaf) => leaf.facet === 'type'),
+    useTerms: (globalRating: boolean) => termsOnly && !globalRating,
   };
 }
 
@@ -131,23 +132,25 @@ async function select(
   const read = (partition: number, keys: readonly string[]) => (reader ?? unready()).read(partition, keys);
   // A terms snapshot covers labels, aliases, descriptions and language fallback across homes.
   // Keep display facts on the full reader when no projection deadline was supplied.
+  const useTerms = predicate.useTerms(input.order.kind === 'global');
   const terms =
-    ids.length && input.termsDeadline !== undefined && input.order.kind !== 'global' && predicate.termsOnly
+    ids.length && input.termsDeadline !== undefined && useTerms
       ? await reader?.readCandidateTerms?.(ids, input.termsDeadline)
       : undefined;
-  if (input.requirePacket && ids.length && !terms) unready();
-  const projection = terms
-    ? undefined
-    : await collectionOpening(
-        source,
-        ids,
-        input.termsDeadline,
-        input.release,
-        predicate,
-        input.order.kind === 'global',
-        spoilerThreshold,
-      );
+  const projection =
+    terms || (useTerms && input.requirePacket)
+      ? undefined
+      : await collectionOpening(
+          source,
+          ids,
+          input.termsDeadline,
+          input.release,
+          predicate,
+          input.order.kind === 'global',
+          spoilerThreshold,
+        );
   const snapshots = terms ?? projection?.page.snapshots;
+  if (input.requirePacket && ids.length && !snapshots) unready();
   if (snapshots && snapshots.size !== homes.size) unready();
   const openings = new Map<number, Awaited<ReturnType<SubjectSource['read']>>>();
   const hits: Hit[] = [];

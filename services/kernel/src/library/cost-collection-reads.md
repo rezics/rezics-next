@@ -17,8 +17,12 @@ the original visit deadline; uncertain transaction clients are discarded without
 
 [Visitor admission](direct-collection.ts) derives a separate window for public and unlisted curated Collections
 viewed by someone else, and selected public outputs including their curator. The ordinary owner overflow decision
-is unchanged. Larger windows require name order, complete cross-home terms, at most Type predicates after the
-Collection anchor and no extra display properties. Both captures must cover every selected and rejected terminal.
+is unchanged. [Larger windows](../../../../docs/search/sources.md#direct-reads) require a complete terms or
+predicate projection on both captures, including every selected and rejected terminal. The projection keeps
+the shared `64 + 16n` row and 4 MiB limits across the opening and its keyword close. At 150 distinct homes,
+a keyword needs five groups of at most 32 single-key homes. Each [Realm figure proof](../rating/cost-realm-order.md#exact-standard-realm-batch)
+can cover the entire selection in one 256-key batch. These are additional point reads. They supply no
+extra candidate allowance.
 
 For n placements each observation pays one source seek of n+1 and up to n [pair decisions](direct-collection-visitor.ts).
 A successful curated seek settles n before disclosure. At 100 slots, 150 placements can consume all 600 candidates.

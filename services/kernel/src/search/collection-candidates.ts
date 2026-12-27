@@ -7,24 +7,18 @@ function incomplete(): never {
   throw new SearchOperationError('index_not_ready');
 }
 
-/** The same predicate evaluator consumes these openings. Arbitrary property display,
- * inverse, qualified and compound relation plans still need ordinary Source. */
-export async function collectionOpening(
+type Predicate = { clauses: ReadonlyMap<string, FactClause>; relationProperties: readonly string[] };
+
+/** Admission and both reads must agree on the exact fields and relation proof.
+ * Inverse, qualified and compound relation plans still need ordinary Source. */
+export function collectionProjection(
   source: SubjectSource,
-  ids: readonly string[],
-  deadline: number | undefined,
   release: CurrentRelationRelease,
-  predicate: { clauses: ReadonlyMap<string, FactClause>; relationProperties: readonly string[] },
+  predicate: Predicate,
   global: boolean,
   spoilerThreshold?: number,
-) {
-  if (
-    !source.readCollectionCandidates ||
-    deadline === undefined ||
-    !ids.length ||
-    ids.length > COLLECTION_CANDIDATE_BATCH
-  )
-    return;
+): CollectionCandidateProjection | undefined {
+  if (!source.readCollectionCandidates) return;
   const properties = new Set(['schema:name', 'schema:alternateName', 'schema:inLanguage']);
   let keyword: string | undefined;
   for (const leaf of predicate.clauses.values()) {
@@ -46,12 +40,33 @@ export async function collectionOpening(
       return;
     keyword = leaf.values[0]!;
   }
-  const projection: CollectionCandidateProjection = {
+  return {
     activation: { digest: release.digest, head: release.head },
     properties: [...properties],
     global,
     ...(keyword !== undefined && { keyword }),
   };
+}
+
+export async function collectionOpening(
+  source: SubjectSource,
+  ids: readonly string[],
+  deadline: number | undefined,
+  release: CurrentRelationRelease,
+  predicate: Predicate,
+  global: boolean,
+  spoilerThreshold?: number,
+) {
+  if (
+    !source.readCollectionCandidates ||
+    deadline === undefined ||
+    !ids.length ||
+    ids.length > COLLECTION_CANDIDATE_BATCH
+  )
+    return;
+  const projection = collectionProjection(source, release, predicate, global, spoilerThreshold);
+  if (!projection) return;
+  const { keyword } = projection;
   const page = await source.readCollectionCandidates(ids, projection, deadline);
   if (!page) return;
   const evidence = page.keyword;

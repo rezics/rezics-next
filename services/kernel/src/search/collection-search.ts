@@ -17,6 +17,7 @@ import { observePublicFigureViews } from '../rating/public-figure-http.ts';
 import { createRealmRankOrderSource, type RealmRankFigureScope } from '../rating/realm-rank.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
+import { collectionProjection } from './collection-candidates.ts';
 import { CollectionCoverageProgress, openCollectionCoverage } from './collection-coverage.ts';
 import {
   captureCollection,
@@ -224,8 +225,15 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
   });
 
   const { candidates, bound, visitorLimit } = collectionWindow(limit, sort === 'relevance');
+  // Realm figures are proved separately. Global order needs each figure in
+  // the terminal's snapshot, including for a Collection with no other filter.
+  const byGlobalRating = sort === 'rating' && !request.population;
   const expandable =
-    sort === 'name' && !hitOptions.properties?.length && source.readCandidateTerms && predicate.termsOnly;
+    (sort === 'name' || sort === 'rating') &&
+    !hitOptions.properties?.length &&
+    (predicate.useTerms(byGlobalRating)
+      ? source.readCandidateTerms
+      : collectionProjection(source, release, predicate, byGlobalRating, admission.spoilerThreshold));
   const visitorWindow = expandable ? visitorLimit : Math.min(bound, visitorLimit);
   const reservation = randomUUID();
   let work = new ScopeWork(scopeAllowance(candidates, reservation));

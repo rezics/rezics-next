@@ -88,7 +88,11 @@ keyed score vectors. At 50 slots the ordinary ceiling is 75 placements for relev
 99 for other orders. The Web Collection request uses 100 slots.
 
 A visitor to a public or unlisted curated Collection can use a larger direct window for
-name order with a complete terms read, no extra display properties and at most Type filters.
+name, Global rating or standard Realm rating. Require complete terms or a
+[keyed projection](../../services/kernel/src/search/collection-candidates.ts) and no extra
+display properties. The projection can cover scalar filters such as word count and one
+unqualified Book keyword, including exclusion. Global order reads the score on the same
+snapshot as the Subject. Realm order proves the whole matching set before and after display.
 The same option applies to admitted published output, even for its author. At 100 slots
 allow up to **150 curated placements** or **149 published originals**. Each observation pays
 for the raw range and for both endpoints of every pair, including negatives. The published

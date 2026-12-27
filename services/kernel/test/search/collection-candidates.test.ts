@@ -38,8 +38,8 @@ const filter: FilterDocument = {
   ],
 };
 
-function fixture() {
-  const ids = Array.from({ length: 100 }, (_, i) => key(i));
+function fixture(size = 100) {
+  const ids = Array.from({ length: size }, (_, i) => key(i));
   const cost = { home: 0, packet: 0, anchors: 0, close: 0 };
   const evidence = { current: true, head: release.head, revision: 10, unknown: false };
   const snapshots = new Map<number, SubjectSnapshot>();
@@ -55,7 +55,7 @@ function fixture() {
       aliases: [],
       descriptions: [],
       statements: home === 4 ? [] : [{ property, value: amount, facet: { kind: 'quantity', unit: '1', amount } }],
-      ...(home === 99 && {
+      ...(home === size - 1 && {
         publicRating: {
           ...epoch,
           subjectId: id,
@@ -138,11 +138,12 @@ function fixture() {
         }),
       ),
   };
-  async function read() {
+  async function read(cursor?: string) {
     const visit = await openCollectionPage({
       now: Date.now(),
       cursors: { current: 1, keys: new Map([[1, new Uint8Array(32)]]) },
       limit: 100,
+      ...(cursor && { cursor }),
       binding: { operation: 'subjects.search.collection', principal: 'account:' + key(201), request: { filter } },
     });
     return visit(input, collectionPredicate(input.filter, release), {
@@ -196,4 +197,26 @@ test('a changed activation, rejected witness, undecided negative or revised term
   evidence.unknown = false;
   evidence.head++;
   await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
+});
+
+test('a scalar visitor filter and excluded tag keep the last rated Book first across two pages', async () => {
+  const { read, cost, input } = fixture(150);
+  input.requirePacket = true;
+  const first = await read();
+  expect(first.page).toHaveLength(100);
+  expect(first.next).toBeString();
+  await first.finalize();
+  const last = await read(first.next!);
+  expect(last.next).toBeNull();
+  await last.finalize();
+  expect([...first.page, ...last.page].map(({ subject }) => subject.id)).toEqual([
+    key(149),
+    key(0),
+    ...Array.from({ length: 144 }, (_, i) => key(i + 5)),
+  ]);
+  expect(cost).toEqual({ home: 0, packet: 4, anchors: 4, close: 4 });
+
+  input.source.readCollectionCandidates = async () => null;
+  await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
+  expect(cost.home).toBe(0);
 });
