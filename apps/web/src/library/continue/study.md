@@ -51,6 +51,44 @@ The first miss beyond the visible directory page costs no extra directory or cha
 to include. Only an explicit reveal or repair requests an excerpt.
 [Why use miss counts?](../../../../../docs/research/product-visits/relearn.md)
 
+## Transfer cards
+
+In scheduled review or an empty deck, choose **Transfer cards**. Download the deck
+before clearing site data. Keep the JSON file private. Anyone who can read the file
+can see the account and bookmark IDs, questions and progress. Study never adds
+publication text, titles, answers, credentials or the current practice round.
+Anything you type in a question travels with it.
+
+1. In the other browser, sign in to the same account. Choose **Transfer cards**
+   and select the file. A different account cannot preview the questions here.
+   The account ID guards against mistakes. It cannot authenticate an edited file.
+2. Compare the versions for each changed bookmark. New cards start selected.
+   Leave a replacement unchecked to keep the local version. Select it to take
+   the file’s question, exact due time, interval, reviews and misses together.
+   Identical cards need no decision.
+   Everything else in the destination stays. A previously removed card can return
+   as new. Deselect it to keep it out.
+3. **Check bookmark** asks for current metadata on one source. A missing or
+   withdrawn source can still have a useful question. Keep it for repair or skip
+   it. Import never restores a bookmark or grants access. **Show passage** checks
+   the original publication again before grading is possible.
+4. Review the totals and choose **Import selected cards**. Study opens the first
+   changed question with its answer hidden. **Undo last change** can restore the
+   whole previous deck during this visit. If another tab changed the deck, reload
+   and select the file again. After an interruption, reopen the same file. A
+   completed import will show matches. A cancelled preview writes nothing.
+
+[File handling](study-file.ts) accepts one UTF-8 JSON file of at most 1 MiB,
+using the version 1 Study format and the same bounded card schema as local storage.
+Duplicate bookmark identities invalidate the file. Selecting a 257th distinct
+card blocks the whole commit until the selection fits. Comparing the two sets
+uses a map and linear space. [Preview](study-transfer.tsx) compares abbreviated
+identifiers once per file against up to 255 peers per row. Each selection
+scans at most two sets of 256 cards. Download and preview
+each recheck the stored version. Each also makes one first-page directory read
+for current admission, as does commit. No file bytes are uploaded. Checking one
+source uses the existing inspection path. [Transfer comparison](../../../../../docs/research/product-visits/deckmove.md)
+
 ## Boundaries and work
 
 [Storage and scheduling](study-deck.ts) keep one IndexedDB value per reader. One card per
