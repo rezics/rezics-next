@@ -384,6 +384,25 @@ the fitting plain text and identify the blocking citation in the CSL-JSON panel.
 list or skip a source to manufacture a file. Switching format, copying and downloading need no reads.
 Grouping and serialization take work proportional to the checked rows and exported bytes.
 
+#### Stable passage keys for Pandoc
+
+The [comparison with Zotero, Better BibTeX, JabRef and Pandoc](../research/product-visits/citekeys.md)
+explains why the Web [BibLaTeX export](../../apps/web/src/features/catalogue/cite/biblatex.ts)
+uses `rz` plus the unsigned value of the complete Subject UUID in lowercase base 36.
+The same ID in two independent projects must get the same key. Keep the full
+public URL in each entry and the observed revision and reader byline provenance
+in a comment. Group by checked ID exactly as for CSL-JSON. Each Markdown citation
+adds its own escaped location. The file contains no passage locations.
+
+Map checked books to `book`, recordings to `music` and other catalogue pages to
+`online`. Preserve literal names, separated reader name parts, date precision,
+publisher, ISBN, language, editor, translator and total pages when present.
+Custom `rezicsperformer`, `rezicsillustrator` and `rezicscontributor` fields
+preserve those roles in the file. Consumers can drop them. Show incomplete
+records and return from byline edits through the same fresh review. Refuse the
+whole file on structured overflow. This adds one linear serialization over at
+most twelve distinct projections and no reads, key registry or project fields.
+
 ## Details and editions
 
 Overview gives a reader enough information to identify the Subject. Place direct links to Details and the

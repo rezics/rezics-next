@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { checkRows, openProject, projectFile, type Row } from '../src/features/catalogue/cite/project';
 import { currentEditions, openCsl } from '../src/features/catalogue/cite/intake';
+import { formatBiblatex, pandocCitation } from '../src/features/catalogue/cite/biblatex';
 import { comparePassages } from '../src/features/catalogue/cite/history';
 import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
 import { projectSource, type Source } from '../src/features/catalogue/cite/source';
@@ -164,6 +165,41 @@ test('CSL keeps one item per checked ID and separates literal roles, dates and p
   const next = await checkRows(rows, async (key) => (key === id ? fewer : recording), new AbortController().signal);
   expect(next.map((row) => row.review)).toEqual([true, false, true]);
   expect(formatBibliography(next, 'en', origin, true)).toBeUndefined();
+});
+
+test('a pasted Pandoc key survives adding an indistinguishable printing ahead of two pages', () => {
+  const { subject, related } = bookSubjectRead(id);
+  const item = projectSource({
+    subject,
+    related,
+    locale: 'en',
+    reader: defaultReader,
+    digest: bookShowcaseDefinitions.digest,
+    definitions: bookShowcaseDefinitions.release,
+    directions: [literaryDirection('schema:translator', 'forward')],
+  })!;
+  const origin = 'https://example.org';
+  const edition = { ...item, title: '橋 & 50% { }' };
+  const pages = locations.map((row) => ({ ...row, source: edition, revision: edition.revision }));
+  const added = { ...edition, id: bookId(103), path: '/en/subjects/' + bookId(103) };
+  const authors = [{ literal: 'River and Field' }, { literal: 'River and Field' }];
+  const rows = [{ ...pages[0]!, id: added.id, source: added }, ...pages].map((row) => ({ ...row, authors }));
+  const file = (list: Row[]) => formatBiblatex(formatBibliography(list, 'en', origin, false)!.sources, origin).text!;
+  // An unchanged draft written against a previous release must still resolve.
+  const key = 'rz3czn5mtagzgxo6qn5dwhjbb6';
+  expect(file(pages)).toContain('@book{' + key + ',');
+  expect(file(pages)).not.toContain('author =');
+  const bib = file(rows);
+  const entries = bib.split('@book{').slice(1);
+  expect(entries).toHaveLength(2);
+  expect(entries[0]).not.toStartWith(key + ',');
+  expect(entries[1]).toStartWith(key + ',');
+  expect(entries[1]).toContain(origin + item.path);
+  expect(entries[1]).toContain('橋 \\& 50\\% \\{ \\}');
+  expect(entries[1]).toContain('author = {{River and Field} and {River and Field}}');
+  expect(bib).not.toContain('p. 45');
+  expect(pandocCitation(id, 'p. 45')).toBe('[@' + key + ', p. 45]');
+  expect(pandocCitation(id, ']; @other')).toBe('[@' + key + ', \\]\\; \\@other]');
 });
 
 test('in-text numbers follow first use across same-title editions and keep the matching evidence', () => {
