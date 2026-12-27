@@ -175,8 +175,17 @@ original key, credentials and operands before any later selection proceeds.
 
 A signed-in reader can select up to ten exact occurrences from a current public static curated Collection,
 review the selection, and create a private Collection. The selection is ordered by the native source. Repeated targets
-with separate selected occurrence IDs remain separate. The reader supplies the new title and description, and each new
-occurrence starts with an empty note. The source Collection remains independently owned.
+with separate selected occurrence IDs remain separate. The reader supplies the new title. Each note starts
+blank. During [guide adaptation](../research/product-visits/guidecopy.md), the reader can write up to
+1,000 characters per selected item. These become ordinary notes on the new Collection and follow its
+audience if shared later. Never prefill from the source, personal records or an earlier copy.
+
+The Web preview pairs each current reading with the student's draft. On a refused revision, reload the
+source and compare the new page with the selections in this visit. Keep the draft with the exact occurrence
+and typed target. Show changes to its page position or note. An unmatched selection blocks creation until
+the reader removes it. Keep their own text available for recovery without showing the earlier source note.
+Preview again before creating. A saved copy has guide attribution only. Do not infer earlier order or
+changes from matching titles or overwrite a previous adaptation.
 
 Preview and fresh confirmation use the current anonymous and reader disclosure for the exact source revision and
 selected rows. Confirmation verifies the preview against a fresh bounded source observation before entering the

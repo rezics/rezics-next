@@ -1,3 +1,5 @@
+import { sameResource } from '@rezics/operations/resource';
+import { CopyReadingChoices, CopyReadingContext, CopyReadingNote, type ReadingDraft } from './collection-copy-reading';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,7 +11,6 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import { useCollectionOwnerCurrent } from '../collection-owner-current';
 import {
-  COLLECTION_PRIVATE_COPY_LIMIT,
   captureCollectionCopyCommand,
   captureCollectionCopySelection,
   collectionCopyId,
@@ -34,13 +35,14 @@ type Props = {
   members: readonly CollectionMember[];
   sourceReady: boolean;
   isSourceCurrent: () => boolean;
-  onRefresh?: () => void;
+  onRefresh?: () => Promise<boolean>;
+  onDraftChange?: (state: 'idle' | 'draft' | 'pending') => void;
 };
 
 export function CollectionPrivateCopy(props: Props) {
   const owner = useCollectionOwnerCurrent(props.address);
   if (!owner.subject) return null;
-  return <PrivateCopyVisit key={owner.lifetime} {...props} owner={owner} />;
+  return <PrivateCopyVisit key={owner.lifetime + props.sourceId} {...props} owner={owner} />;
 }
 
 type SourceWindow = object;
@@ -68,6 +70,7 @@ function PrivateCopyVisit({
   sourceReady,
   isSourceCurrent,
   onRefresh,
+  onDraftChange,
 }: Props & { owner: ReturnType<typeof useCollectionOwnerCurrent> }) {
   const locale = getLocale();
   const labels = collectionPrivateCopyLabels(locale);
@@ -76,13 +79,22 @@ function PrivateCopyVisit({
   const heading = useRef<HTMLHeadingElement>(null);
   const choices = useRef<HTMLFieldSetElement>(null);
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
-  const sourceWindow = useMemo(() => ({ windowKey, members, sourceReady }), [windowKey, members, sourceReady]);
+  const sourceWindow = useMemo(
+    () => ({ windowKey, revision, members, sourceReady }),
+    [windowKey, revision, members, sourceReady],
+  );
   const latest = useRef({ owner, sourceWindow, isSourceCurrent });
   latest.current = { owner, sourceWindow, isSourceCurrent };
   const active = useRef(false);
   const busy = useRef(false);
   const retainedCommand = useRef<CollectionCopyCommand | 'completed' | null>(null);
-  const [selection, setSelection] = useState<{ window: SourceWindow; ids: ReadonlySet<string> }>();
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, ReadingDraft>>(new Map());
+  const [refreshing, setRefreshing] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const refreshFocus = useRef(false);
+  const reloadButton = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const disclosure = useRef<HTMLDetailsElement>(null);
   const [review, setReview] = useState<Review>();
   const [episode, setEpisode] = useState<CommandEpisode>();
   const [previewing, setPreviewing] = useState(false);
@@ -95,6 +107,17 @@ function PrivateCopyVisit({
       active.current = false;
     };
   }, []);
+
+  const dirty = episode?.state !== 'created' && (!!title || [...drafts.values()].some((draft) => draft.note));
+  const state = !dirty ? 'idle' : episode ? 'pending' : 'draft';
+  useLayoutEffect(() => {
+    onDraftChange?.(state);
+    return () => onDraftChange?.('idle');
+  }, [state, onDraftChange]);
+
+  useLayoutEffect(() => {
+    if (!sourceReady && !refreshing && !dirty && drafts.size) setDrafts(new Map());
+  }, [sourceReady, refreshing, dirty, drafts.size]);
 
   const sourceCurrent = (captured: SourceWindow) =>
     active.current &&
@@ -111,13 +134,49 @@ function PrivateCopyVisit({
             const target = memberTarget(member);
             const title = memberLabel(member, locale);
             return target && title && collectionCopyId.test(member.id)
-              ? [{ id: member.id, target, position: index + 1, title }]
+              ? [{ id: member.id, target, position: index + 1, title, sourceNote: member.note ?? null }]
               : [];
           })
         : [],
     [members, sourceReady, locale],
   );
-  const selected = selection?.window === sourceWindow ? selection.ids : undefined;
+  const missing = [...drafts.values()].filter(
+    (draft) => !rows.some((row) => draft.id === row.id && sameResource(draft.target, row.target)),
+  );
+  function changeDraft(id: string, value?: ReadingDraft) {
+    setDrafts((previous) => {
+      const next = new Map(previous);
+      if (value) next.set(id, value);
+      else next.delete(id);
+      return next;
+    });
+  }
+  useLayoutEffect(() => {
+    if (refreshing || !sourceVisible || !disclosure.current) return;
+    if (refreshFocus.current) {
+      refreshFocus.current = false;
+      disclosure.current.open = true;
+      (reloadButton.current ?? choices.current)?.focus();
+    } else if (issue === 'changed' && document.activeElement === document.body) {
+      reloadButton.current?.focus();
+    }
+  }, [issue, refreshing, sourceVisible]);
+  async function reload() {
+    if (!onRefresh || busy.current || !canWrite()) return;
+    busy.current = true;
+    setRefreshing(true);
+    refreshFocus.current = true;
+    try {
+      const refreshed = await onRefresh();
+      if (refreshed && active.current && owner.isOwnerCurrent()) {
+        setRechecking(true);
+        setIssue(undefined);
+      }
+    } finally {
+      busy.current = false;
+      if (active.current) setRefreshing(false);
+    }
+  }
   const currentReview =
     sourceVisible && review?.window === sourceWindow && review.csrfToken === owner.csrfToken ? review : undefined;
   useLayoutEffect(() => {
@@ -143,12 +202,13 @@ function PrivateCopyVisit({
       !csrfToken ||
       busy.current ||
       retainedCommand.current ||
-      !selected ||
+      !drafts.size ||
+      missing.length ||
       !canWrite() ||
       !sourceCurrent(sourceWindow)
     )
       return;
-    const exact = captureCollectionCopySelection(sourceId, revision, rows, selected);
+    const exact = captureCollectionCopySelection(sourceId, revision, rows, new Set(drafts.keys()));
     if (!exact) {
       setIssue('changed');
       return;
@@ -176,7 +236,6 @@ function PrivateCopyVisit({
       if (result.state !== 'ready') setIssue(result.state);
       else if (!collectionCopyPreviewMatches(exact, result.preview)) setIssue('changed');
       else {
-        setTitle('');
         setSubmitted(false);
         setReview({
           window: sourceWindow,
@@ -208,9 +267,10 @@ function PrivateCopyVisit({
     setEpisode({ state: 'sending', command });
     let result: CollectionCopyResult;
     try {
+      const { memberIds, notes, ...data } = command.data;
       result = await createCollectionPrivateCopy({
-        ...command,
-        data: { ...command.data, memberIds: [...command.data.memberIds] },
+        headers: command.headers,
+        data: { ...data, memberIds: [...memberIds], ...(notes ? { notes: [...notes] } : {}) },
       });
     } catch {
       result = { state: 'unavailable' };
@@ -221,7 +281,7 @@ function PrivateCopyVisit({
     if (result.state === 'created') {
       retainedCommand.current = 'completed';
       setReview(undefined);
-      setSelection(undefined);
+      setDrafts(new Map());
       setEpisode({ ...result, ...copyDestination(command) });
     } else if (retry || result.state === 'unavailable') {
       setEpisode({ state: 'uncertain', command });
@@ -238,7 +298,15 @@ function PrivateCopyVisit({
     const viewer = owner.subject;
     if (!viewer || !currentReview || !sourceCurrent(currentReview.window) || episode || !canWrite()) return;
     setSubmitted(true);
-    if (!title.trim() || collectionTextIssue('title', title)) return;
+    if (
+      !title.trim() ||
+      collectionTextIssue('title', title) ||
+      [...drafts.values()].some((draft) => collectionTextIssue('note', draft.note))
+    ) {
+      const form = event.currentTarget;
+      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
     const command = captureCollectionCopyCommand(
       currentReview.selection,
       currentReview.preview.previewSha256,
@@ -246,17 +314,24 @@ function PrivateCopyVisit({
       viewer,
       currentReview.csrfToken,
       currentReview.credential,
+      crypto.randomUUID(),
+      drafts,
     );
     void dispatch(command, false);
   }
 
   const allowed = owner.operationCurrent('collection.create', true);
-  if (!owner.isCurrent() || (!episode && (!allowed || !sourceVisible || rows.length === 0))) return null;
-  const count = selected?.size ?? 0;
+  if (!owner.isCurrent() || (!episode && (!allowed || !sourceVisible || (!rows.length && !drafts.size)))) return null;
   const destination = episode && (episode.state === 'created' ? episode : copyDestination(episode.command));
   const titleField = { field: 'title' as const, id: titleId, value: title, submitted };
   return (
-    <NativeDisclosure label={labels.action} className="mb-4" data-collection-private-copy>
+    <NativeDisclosure
+      ref={disclosure}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+      label={labels.action}
+      className="mb-4"
+      data-collection-private-copy
+    >
       <div className="space-y-4">
         {destination ? (
           <h4 ref={heading} tabIndex={-1} className="grid min-w-0 gap-1">
@@ -270,7 +345,7 @@ function PrivateCopyVisit({
           <p role="status">
             <a
               href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(episode.id)}`}
-              className="text-primary underline"
+              className="ui-touch-target inline-flex items-center text-primary underline"
             >
               {labels.created}
             </a>
@@ -299,10 +374,9 @@ function PrivateCopyVisit({
                     type="button"
                     variant="link"
                     className="ui-control px-0"
-                    onClick={() => {
-                      setIssue(undefined);
-                      onRefresh();
-                    }}
+                    ref={reloadButton}
+                    disabled={refreshing}
+                    onClick={() => void reload()}
                   >
                     {m.library_collection_reload()}
                   </Button>
@@ -311,24 +385,51 @@ function PrivateCopyVisit({
             ) : issue ? (
               <p role="alert">{m.error_message()}</p>
             ) : null}
-            {currentReview ? (
-              <form onSubmit={confirm} aria-labelledby={headingId} className="min-w-0 space-y-4">
+            {issue === 'changed' && onRefresh ? (
+              <div className="space-y-3">
+                {title && <h4 className="font-semibold whitespace-pre-wrap">{title}</h4>}
+                {[...drafts.values()].map(
+                  (draft) =>
+                    draft.note && (
+                      <div key={draft.id}>
+                        <p className="text-muted-foreground">
+                          {labels.note} · {labels.sourceItem(draft.position)}
+                        </p>
+                        <p className="whitespace-pre-wrap">{draft.note}</p>
+                      </div>
+                    ),
+                )}
+              </div>
+            ) : currentReview ? (
+              <form method="post" onSubmit={confirm} aria-labelledby={headingId} className="min-w-0 space-y-4">
                 <h4 id={headingId} ref={heading} tabIndex={-1} className="font-medium">
                   {labels.preview}
                 </h4>
                 <p>{labels.previewHelp}</p>
-                <ol className="list-decimal space-y-2 ps-5 sm:space-y-1">
+                <ol className="list-decimal divide-y ps-5">
                   {currentReview.preview.members.map(({ id }) => {
                     // Preview matching binds every occurrence to this exact source window.
                     const row = rows.find((row) => row.id === id)!;
+                    const draft = drafts.get(id)!;
                     return (
-                      <li key={id} className="wrap-anywhere">
-                        <bdi lang={row.title.lang ?? undefined} className="font-medium">
-                          {row.title.text || m.subject_value_unlabelled()}
-                        </bdi>{' '}
-                        <span className="block text-muted-foreground sm:ms-2 sm:inline-block">
-                          {labels.sourceItem(row.position)}
-                        </span>
+                      <li key={id} className="py-3 wrap-anywhere">
+                        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:gap-6">
+                          <div className="min-w-0 space-y-1">
+                            <bdi lang={row.title.lang ?? undefined} className="font-medium">
+                              {row.title.text || m.subject_value_unlabelled()}
+                            </bdi>{' '}
+                            <span className="block text-muted-foreground sm:ms-2 sm:inline-block">
+                              {labels.sourceItem(row.position)}
+                            </span>
+                            <CopyReadingContext row={row} draft={draft} />
+                          </div>
+                          <CopyReadingNote
+                            draft={draft}
+                            position={row.position}
+                            submitted={submitted}
+                            change={(note) => changeDraft(id, { ...draft, note })}
+                          />
+                        </div>
                       </li>
                     );
                   })}
@@ -363,46 +464,19 @@ function PrivateCopyVisit({
               </form>
             ) : (
               <>
-                <fieldset ref={choices} className="min-w-0" disabled={previewing}>
-                  <legend>{labels.selectionHelp}</legend>
-                  <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-                    {rows.map((row) => (
-                      <label key={row.id} className="flex min-w-0 items-start gap-2 py-1">
-                        <input
-                          type="checkbox"
-                          checked={selected?.has(row.id) ?? false}
-                          disabled={count >= COLLECTION_PRIVATE_COPY_LIMIT && !selected?.has(row.id)}
-                          onChange={(event) => {
-                            if (!canWrite() || !sourceCurrent(sourceWindow)) return;
-                            const ids = new Set(selected);
-                            if (event.currentTarget.checked && ids.size < COLLECTION_PRIVATE_COPY_LIMIT)
-                              ids.add(row.id);
-                            else ids.delete(row.id);
-                            setSelection({ window: sourceWindow, ids });
-                            setIssue(undefined);
-                          }}
-                        />
-                        <span lang={row.title.lang ?? undefined} className="min-w-0 [overflow-wrap:anywhere]">
-                          {m.library_member_occurrence({
-                            title: row.title.text || m.subject_value_unlabelled(),
-                            position: row.position,
-                          })}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                <p role="status">
-                  {previewing ? m.library_filtered_add_working() : m.library_collection_selection_count({ count })}
-                </p>
-                <Button
-                  className="ui-control"
-                  type="button"
-                  disabled={count === 0 || previewing}
-                  onClick={(event) => void preview(event.currentTarget)}
-                >
-                  {labels.preview}
-                </Button>
+                {rechecking && <p role="status">{labels.recheck}</p>}
+                <CopyReadingChoices
+                  choices={choices}
+                  drafts={drafts}
+                  rows={rows}
+                  missing={missing}
+                  change={changeDraft}
+                  canChange={() => canWrite() && sourceCurrent(sourceWindow)}
+                  expanded={expanded}
+                  previewing={previewing}
+                  preview={(trigger) => void preview(trigger)}
+                  refreshing={refreshing}
+                />
               </>
             )}
           </>

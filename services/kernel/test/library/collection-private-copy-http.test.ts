@@ -97,8 +97,23 @@ test('a public Collection subset becomes an independent private copy with curren
       title: 'Bob’s private selection',
       description: 'Selected from the reading list',
       visibility: 'private',
-      copy: { sourceCollectionId: source.id, ...selection, previewSha256: preview.previewSha256 },
+      copy: {
+        sourceCollectionId: source.id,
+        ...selection,
+        previewSha256: preview.previewSha256,
+        notes: [
+          { memberId: duplicate.id, note: 'Bob’s second reading' },
+          { memberId: first.id, note: 'Bob’s first reading' },
+        ],
+      },
     };
+    for (const memberId of [excluded.id, duplicate.id]) {
+      const notes = [body.copy.notes[0]!, { memberId, note: 'Ambiguous or unselected' }];
+      await result(
+        await fixture.send(bob.bearer, 'POST', collectionsPath, { ...body, copy: { ...body.copy, notes } }),
+        400,
+      );
+    }
     const key = entryKey();
     const created = await result<CollectionDetail>(
       await fixture.send(bob.bearer, 'POST', collectionsPath, body, key),
@@ -116,8 +131,8 @@ test('a public Collection subset becomes an independent private copy with curren
     expect(destination.id).not.toBe(source.id);
     const copied = await members(bob.bearer, destinationPath);
     expect(copied.map(({ subjectId, note }) => ({ subjectId, note }))).toEqual([
-      { subjectId: duplicateSubject, note: null },
-      { subjectId: duplicateSubject, note: null },
+      { subjectId: duplicateSubject, note: 'Bob’s first reading' },
+      { subjectId: duplicateSubject, note: 'Bob’s second reading' },
       { subjectId: otherSubject, note: null },
     ]);
     expect(new Set(copied.map(({ id }) => id)).size).toBe(3);
