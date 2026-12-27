@@ -37,6 +37,7 @@ export const editorSourceLabels = {
   sourceDescription: 'Edit one block with bold, italic, inline code or a code fence. Other blocks stay unchanged.',
   sourceInput: 'Block Markdown source',
   sourceScripts: 'Enable ^superscript^ and ~subscript~ before editing',
+  sourceScriptsRequired: 'This block needs superscript and subscript syntax to keep its formatting.',
   sourceUnavailable:
     'Select one top-level paragraph, heading or code block that can be edited as Markdown without losing formatting.',
   sourceInvalid: 'Keep the same block type and use supported formatting. No changes were applied.',

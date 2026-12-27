@@ -76,6 +76,17 @@ export const MissingTranslation: Story = {
   },
 };
 
+export const EditMissingTranslation: Story = {
+  ...MissingTranslation,
+  play: async (context) => {
+    await MissingTranslation.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: /Review Coastal edition/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Edit active preset · Coastal edition/ }));
+    await expect(canvas.getByLabelText('Preset name')).toHaveValue('Coastal edition');
+  },
+};
+
 export const RetrySetup: Story = {
   beforeEach: withDesktop('returning', () => {
     const api = presetFixture();

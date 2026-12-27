@@ -125,12 +125,14 @@ test('the initial browse has three reads at most, with no invented scheme or lab
 
 test('samples seek a different window and literal searches consume the ranked window before advancing', () => {
   const books = Array.from({ length: 20 }, (_, index) => ({
-    id: String(index),
-    title: index < 12 ? 'Same title' : 'Other ' + index,
+    id: String(index).padStart(2, '0'),
+    title: index < 12 ? 'A shared title' : 'Other ' + index,
     summary: null,
   }));
   const sample = bookPreview(books, 'next', undefined, 0);
   expect(new Set(sample.books.map(({ title }) => title)).size).toBe(6);
+  expect(sample.books[0]?.id).toBe('00');
+  expect(bookPreview(books, 'next', undefined, 1).books[0]?.id).toBe('01');
   expect(sample.more).toEqual({ cursor: 'next', offset: 0 });
   expect(bookPreview(books, null, undefined, 0).more).toEqual({ offset: 6 });
   const seen = new Set<string>();

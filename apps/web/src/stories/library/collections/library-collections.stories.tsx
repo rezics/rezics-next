@@ -66,15 +66,18 @@ function pinButtonName(target: string) {
   return m.library_pin_actions() + ' · ' + target;
 }
 
+async function pinMenu(trigger: HTMLElement) {
+  const sheet = phoneLibrary() || window.matchMedia('(pointer: coarse)').matches;
+  const menu = await within(trigger.ownerDocument.body).findByRole(sheet ? 'dialog' : 'menu', {
+    name: sheet ? m.library_pin_actions() : trigger.getAttribute('aria-label')!,
+  });
+  return { menu, sheet };
+}
+
 async function choosePinAction(row: HTMLElement, label: string, target?: string) {
-  await userEvent.click(
-    within(row).getByRole('button', { name: target ? pinButtonName(target) : m.library_pin_actions() }),
-  );
-  const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
-  const menu = await within(document.body).findByRole(
-    sheet ? 'dialog' : 'menu',
-    sheet ? { name: target ?? m.library_pin_actions() } : undefined,
-  );
+  const trigger = within(row).getByRole('button', { name: target ? pinButtonName(target) : m.library_pin_actions() });
+  await userEvent.click(trigger);
+  const { menu, sheet } = await pinMenu(trigger);
   await userEvent.click(await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name: label }));
 }
 
@@ -236,19 +239,24 @@ export const LaterTitleMatch: Story = {
   },
 };
 
+async function findReadingGroups(context: { canvasElement: HTMLElement }) {
+  await collectionsReady(context);
+  const canvas = within(context.canvasElement);
+  await userEvent.type(
+    await canvas.findByRole('searchbox', { name: m.library_collections_search() }),
+    'Books I{Enter}',
+  );
+  await canvas.findByText(m.library_collections_matches({ title: 'Books I', count: 3 }));
+  return canvas;
+}
+
 // Two same-name Collections preview the same Subject. Return must not depend on either title.
 export const ReturnToMatchingPreview: Story = {
   tags: ['!dev', 'interaction'],
   render: readingArchive,
   play: async (context) => {
-    await collectionsReady(context);
-    const canvas = within(context.canvasElement);
-    await userEvent.type(
-      await canvas.findByRole('searchbox', { name: m.library_collections_search() }),
-      'Books I{Enter}',
-    );
+    const canvas = await findReadingGroups(context);
     const club = 'Books I come back to · Harbour book club discussions.';
-    await canvas.findByRole('button', { name: pinButtonName(club) });
     await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
     await userEvent.click(
       await within(context.canvasElement.ownerDocument.body).findByRole('option', {
@@ -570,20 +578,37 @@ export const CollectionsNoPins: Story = {
 
 export const PinAndUnpin: Story = {
   tags: ['!dev', 'interaction'],
-  render: () => render('one', pagePaths['library-collections'], { pinCount: 0, builtins: 'none', collectionCount: 1 }),
+  render: readingArchive,
   play: async (context) => {
-    await collectionsReady(context);
-    const main = within(context.canvasElement).getByRole('main');
-    const card = collectionCard(main, 'To read this winter');
-    await choosePinAction(card, m.library_pin_pin(), 'To read this winter');
+    const canvas = await findReadingGroups(context);
+    const main = canvas.getByRole('main');
+    const title = 'Books I come back to';
+    const note = 'Bedtime stories for my nephews.';
+    const detail = m.library_visibility_private() + ' · ' + note;
+    const target = title + ' · ' + detail;
+    const link = within(
+      main.querySelector<HTMLElement>('[data-collections-list-region]')!,
+    ).getByRole<HTMLAnchorElement>('link', { name: title + ' · ' + note });
+    const destination = link.pathname;
+    await choosePinAction(link.closest<HTMLElement>('[data-collection-row]')!, m.library_pin_pin(), target);
+    await waitFor(() => expect(main.querySelector('[data-library-pin-manager] summary')).toBeVisible());
     await openPinManager(context.canvasElement);
-    await expect(main.querySelector('[data-library-pin-manager] summary')).toBeVisible();
-    const manager = main.querySelector<HTMLElement>('[data-library-pin-manager]');
-    if (!manager) throw new globalThis.Error('Missing pin manager');
-    const pin = within(manager).getByText('To read this winter').closest('li');
-    if (!pin) throw new globalThis.Error('The pinned Collection has no list row.');
-    await choosePinAction(pin, m.library_pin_unpin(), 'To read this winter');
-    await expect(main.querySelector('[data-library-pin-manager] details')).toBeNull();
+    const manager = main.querySelector<HTMLElement>('[data-library-pin-manager]')!;
+    const pinned = within(manager).getByRole<HTMLAnchorElement>('link', { name: target });
+    await expect(pinned.pathname).toBe(destination);
+    await expect(within(manager).getByText(detail)).toBeVisible();
+    const trigger = within(manager).getByRole('button', { name: pinButtonName(target) });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const { menu, sheet } = await pinMenu(trigger);
+    if (sheet) {
+      await expect(within(menu).getByText(title)).toBeVisible();
+      await expect(within(menu).getByText(detail)).toBeVisible();
+    }
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await choosePinAction(manager, m.library_pin_unpin(), target);
+    await waitFor(() => expect(main.querySelector('[data-library-pin-manager] details')).toBeNull());
   },
 };
 

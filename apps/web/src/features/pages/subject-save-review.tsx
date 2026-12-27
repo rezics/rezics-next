@@ -44,25 +44,35 @@ function EditionLibraryOwner({ viewer, review }: { viewer: string; review: strin
   );
 }
 
-export function MissingSaveReview() {
+export function MissingSaveReview({ originalId }: { originalId?: string }) {
   const session = useSession();
   const canList = useOperation('library_entry.list');
+  const library = session.state === 'signed-in' && canList && (
+    <a
+      className="ui-touch-target inline-flex items-center justify-center text-sm text-destination underline underline-offset-4"
+      href={`/${getLocale()}/library`}
+    >
+      {m.library_history_open_library()}
+    </a>
+  );
+  if (originalId) {
+    return (
+      <section aria-labelledby="save-title" className="mx-auto grid w-full max-w-lg gap-5 py-6 sm:py-12">
+        <PageHeading id="save-title">{m.library_review_changed()}</PageHeading>
+        <p>{m.library_review_changed_hint()}</p>
+        <a className={buttonVariants({ className: 'ui-control' })} href={`/${getLocale()}/subjects/${originalId}`}>
+          {m.library_review_view_current()}
+        </a>
+        {library}
+      </section>
+    );
+  }
   return (
     <RouteState
       kind="missing"
       heading={m.save_to_rezics_unavailable()}
       message={m.library_review_missing()}
-      recovery={
-        session.state === 'signed-in' &&
-        canList && (
-          <a
-            className="ui-touch-target inline-flex items-center text-destination underline underline-offset-4"
-            href={`/${getLocale()}/library`}
-          >
-            {m.library_history_open_library()}
-          </a>
-        )
-      }
+      recovery={library}
     />
   );
 }

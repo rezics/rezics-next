@@ -22,10 +22,13 @@ import { displayLibraryTitle } from './title';
 import { dynamicCollectionTitle } from './dynamic-collection';
 import type { LibrarySubject } from './reads';
 import type { MineCollection, MineCollectionPreview } from './mine-collections';
+import type { LibraryPinsRead } from './pins-read';
+import { visibilityLabel } from './collection-visibility-field';
 import { collectionMemberRatio } from './collection-presentation';
 
 export type CollectionBrowseLayout = 'rows' | 'previews';
 export type CollectionPreviewData = MineCollectionPreview;
+export type PinLabel = { title: string; detail?: string };
 
 type DirectoryCollection = MineCollection & {
   comparison?: CollectionComparison | undefined;
@@ -50,15 +53,47 @@ export function browseCollectionTitle(
   );
 }
 
-export function distinguishCollections(rows: CollectionBrowseRecord[]): CollectionBrowseRecord[] {
-  const comparisons = compareCollectionTitles(
-    rows.map((row) => ({ id: row.id, title: browseCollectionTitle(row), description: row.description })),
+export function distinguishCollections(
+  rows: CollectionBrowseRecord[],
+  navigation: readonly MineCollection[],
+  pins: LibraryPinsRead,
+) {
+  // A pin can also appear in the current directory and its navigation window. Count that choice once.
+  const choices = new Map(
+    [...navigation, ...rows].map((row) => [
+      row.id,
+      { id: row.id, title: browseCollectionTitle(row), description: row.description, visibility: row.visibility },
+    ]),
   );
-  return rows.map((row) => ({ ...row, comparison: comparisons.get(row.id) }));
-}
-
-export function collectionActionTarget(collection: DirectoryCollection) {
-  return collection.comparison?.label ?? browseCollectionTitle(collection);
+  if (pins.state === 'loaded') {
+    for (const { collectionId, target } of pins.pins) {
+      if (!target) continue;
+      const title = browseCollectionTitle({ ...target, title: target.title ?? null });
+      const row = choices.get(collectionId);
+      if (!row) {
+        choices.set(collectionId, {
+          id: collectionId,
+          title,
+          description: target.description ?? undefined,
+          visibility: undefined,
+        });
+      } else if (row.title === title && !row.description && target.description) {
+        row.description = target.description;
+      }
+    }
+  }
+  const comparisons = compareCollectionTitles([...choices.values()]);
+  const pinLabels = new Map<string, PinLabel>();
+  for (const { id, title, visibility } of choices.values()) {
+    const note = comparisons.get(id)?.note;
+    const detail = note && visibility ? visibilityLabel(visibility) + ' · ' + note : note;
+    pinLabels.set(id, detail ? { title, detail } : { title });
+  }
+  return {
+    collections: rows.map((row) => ({ ...row, comparison: comparisons.get(row.id) })),
+    comparisons,
+    pinLabels,
+  };
 }
 
 function collectionHref(id: string): string {
@@ -122,13 +157,7 @@ function CollectionFacts({
           {m.library_visibility_private()}
         </span>
       ) : collection.visibility ? (
-        <span data-collection-visibility={collection.visibility}>
-          {collection.visibility === 'public'
-            ? m.library_visibility_public()
-            : collection.visibility === 'unlisted'
-              ? m.library_visibility_unlisted()
-              : m.library_visibility_private()}
-        </span>
+        <span data-collection-visibility={collection.visibility}>{visibilityLabel(collection.visibility)}</span>
       ) : null}
       {collection.memberCount !== undefined ? (
         <span data-collection-member-count={collection.memberCount}>
@@ -202,7 +231,7 @@ export function CollectionDirectoryRow({
       {...(signIn
         ? { primaryLinkLabel: `${m.account_sign_in()} · ${title}` }
         : collection.comparison
-          ? { primaryLinkLabel: collectionActionTarget(collection) }
+          ? { primaryLinkLabel: collection.comparison.label }
           : {})}
       className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
       headingLevel={headingLevel}

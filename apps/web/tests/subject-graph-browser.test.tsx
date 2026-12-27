@@ -22,6 +22,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const anchor = '00000000-0000-4000-8000-00000000a001';
 const neighbour = '00000000-0000-4000-8000-00000000a002';
 const cycle = '00000000-0000-4000-8000-00000000a003';
+const continued = '00000000-0000-4000-8000-00000000a005';
 const hidden = '00000000-0000-4000-8000-00000000a004';
 
 function subject(id: string, label: string, type = 'schema:Book'): SubjectRead {
@@ -106,7 +107,12 @@ function graphClient(mode: 'cycle' | 'truncated' | 'hidden' | 'unavailable' | 'e
       { from: neighbour, property: 'wdt:P737', to: anchor, statement: '00000000-0000-4000-8000-00000000e004' },
     ],
     truncated:
-      mode === 'truncated' ? [{ node: neighbour, property: 'wdt:P737', direction: 'out', cursor: 'native-next' }] : [],
+      mode === 'truncated'
+        ? [
+            { node: neighbour, property: 'wdt:P737', direction: 'out', cursor: 'native-next' },
+            { node: neighbour, property: 'wdt:P737', direction: 'in', cursor: 'in-next' },
+          ]
+        : [],
   };
   if (mode === 'empty') {
     page.nodes = [node(anchor, 'Anchor')];
@@ -149,12 +155,12 @@ function graphClient(mode: 'cycle' | 'truncated' | 'hidden' | 'unavailable' | 'e
                   statement: {
                     id: '00000000-0000-4000-8000-00000000e005',
                     property: { id: 'wdt:P737', data_type: 'wikibase-item' },
-                    value: { type: 'value', content: cycle },
+                    value: { type: 'value', content: continued },
                     rank: 'normal',
                     qualifiers: [],
                     references: [],
                   },
-                  summary: { id: cycle, type: 'schema:Book', label: { value: 'Cycle', language: 'en' } },
+                  summary: { id: continued, type: 'schema:Book', label: { value: 'Continued', language: 'en' } },
                   related: {},
                 },
               ],
@@ -184,6 +190,7 @@ test.each([0, 1, 2, 3, 4, 5, 6])(
       resume = resolve;
     });
     const client = createKernelClient('https://graph.test', {
+      headers: { 'accept-language': 'en' },
       fetch: (async (input, init) => {
         const request = input instanceof Request ? input : new Request(String(input), init);
         const index = calls.push(request) - 1;
@@ -215,7 +222,7 @@ test.each([0, 1, 2, 3, 4, 5, 6])(
           node: neighbour,
           property: 'wdt:P737',
           direction: stage % 2 ? 'in' : 'out',
-          cursor: 'native-next',
+          cursor: stage % 2 ? 'in-next' : 'native-next',
         },
         session: 'prepared-session',
         signal: controller.signal,
@@ -227,6 +234,13 @@ test.each([0, 1, 2, 3, 4, 5, 6])(
     resume();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     expect(calls).toHaveLength(stage + 1);
+    if (stage >= 5) {
+      const continuation = new URL(calls[5]!.url);
+      expect(continuation.searchParams.get('language')).toBeNull();
+      expect(continuation.searchParams.get('cursor')).toBe(stage % 2 ? 'in-next' : 'native-next');
+      expect(calls[5]!.headers.get('accept-language')).toBe('en');
+      expect(calls[4]!.headers.get('accept-language')).toBe('en');
+    }
     expect(calls.every((call) => call.signal.aborted && call.headers.get('authorization') === 'Bearer reader')).toBe(
       true,
     );
@@ -268,12 +282,36 @@ test('graph explorer keeps cycles and both directions, continues a truncated bra
   });
   expect(staleEdge).toEqual({ ok: false, reason: 'stale' });
   const truncated = graphClient('truncated');
+  const [outgoing, incoming] = truncated.limited.truncated;
+  const query = { property: 'wdt:P737', depth: 2, selection: { kind: 'node', id: continued } } as const;
+  expect(await readSubjectGraphPage(truncated.client, 'Bearer reader', release(), anchor, 'en', query)).toEqual({
+    ok: false,
+    reason: 'stale',
+  });
+  expect(truncated.calls).not.toContain(`GET /v1/subjects/${continued}`);
   const first = await readSubjectGraphPage(truncated.client, 'Bearer reader', release(), anchor, 'en', {
-    property: 'wdt:P737',
-    expansion: { node: neighbour, property: 'wdt:P737', direction: 'out', cursor: 'native-next' },
+    ...query,
+    expansion: outgoing!,
   });
   if (!first.ok) throw new Error('expected continuation');
-  expect(first.graph.nodes.some((node) => node.id === cycle)).toBe(true);
+  expect(first.detail?.subject.subject.id).toBe(continued);
+  expect(first.graph.truncated).toEqual([incoming]);
+  const other = { ...outgoing!, property: 'wdt:P101', cursor: 'other-next' };
+  const later = { ...outgoing!, cursor: 'next-next' };
+  const merged = mergeGraphPage(
+    { ...truncated.limited, truncated: [...truncated.limited.truncated, other] },
+    { nodes: [], edges: [], truncated: [later] },
+    outgoing!,
+  );
+  expect(merged.truncated).toEqual([incoming, other, later]);
+  truncated.limited.truncated = [incoming!];
+  expect(
+    await readSubjectGraphPage(truncated.client, 'Bearer reader', release(), anchor, 'en', {
+      ...query,
+      expansion: outgoing!,
+    }),
+  ).toEqual({ ok: false, reason: 'stale' });
+  expect(truncated.calls.filter((path) => path.endsWith('/relations'))).toHaveLength(1);
   const hiddenRead = await readSubjectGraphPage(
     graphClient('hidden').client,
     'Bearer reader',
@@ -285,8 +323,6 @@ test('graph explorer keeps cycles and both directions, continues a truncated bra
     },
   );
   expect(hiddenRead).toEqual({ ok: false, reason: 'unavailable' });
-  const merged = mergeGraphPage(first.graph, { nodes: [], edges: [], truncated: [] }, neighbour);
-  expect(merged.truncated.some((entry) => entry.node === neighbour)).toBe(false);
   expect(catalogueEntries.graph({ id: anchor, label: 'Anchor', locale: 'en' }).href).toContain('/graph');
 });
 

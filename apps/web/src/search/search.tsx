@@ -100,7 +100,7 @@ import {
   searchFilterWithScope,
   type SearchResourceScope,
 } from './advanced-scope';
-import { applySearchFacetState, requestParams } from './search-application';
+import { applySearchFacetState, requestParams, searchFacetRetry, type SearchFacetRetry } from './search-application';
 import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
@@ -141,7 +141,7 @@ import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
 import { presetText, releasedPresetName } from './condition-preset-model';
 import { appliedFilterExpression } from './search-context/predicate';
-import type { DiscoveryFilterDocument } from '@rezics/filter';
+import { FILTER_LIMITS, type DiscoveryFilterDocument } from '@rezics/filter';
 import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
@@ -451,13 +451,29 @@ export function SearchPage({
     );
     return () => controller.abort();
   }, [sourceData, presentedData, standalone, locale]);
-  data = useMemo(
+  const initialPage = useMemo(
     () =>
       presentedData && initialOptions && initialOptions.owner === sourceData
         ? applySearchFacetState(presentedData, initialOptions.state, locale)
         : presentedData,
     [presentedData, sourceData, initialOptions, locale],
   );
+  // Never carry an option label to another page, reader or language, including a return to the same URL.
+  const visit = useMemo(
+    () => ({}),
+    [initialPage, locale, query, cursor, session, readerOwner, fixedResourceScope?.kind, fixedResourceScope?.id],
+  );
+  const currentVisit = useRef(visit);
+  currentVisit.current = visit;
+  const [retry, setRetry] = useState<{ owner: typeof visit; value: SearchFacetRetry }>();
+  const recovered = retry?.owner === visit ? retry.value : undefined;
+  const recoveredLabels = recovered && 'labels' in recovered ? recovered.labels : undefined;
+  data = useMemo(() => {
+    if (!initialPage || !recovered) return initialPage;
+    return 'initial' in recovered
+      ? applySearchFacetState(initialPage, recovered.initial, locale)
+      : { ...initialPage, selectedFacetLabels: { ...initialPage.selectedFacetLabels, ...recovered.labels } };
+  }, [initialPage, recovered, locale]);
   if (data)
     data = searchPageForRecovery(
       data,
@@ -651,10 +667,36 @@ export function SearchPage({
         (!range || isBookCountRange(range))
       );
     }) ?? [];
-  const assets =
+  const assetData =
     publicCatalogue && statementRefinementAvailable && !initialOptionsPending && data?.recovery?.status === 'ready'
-      ? assetCriteria(committedState, data.conditionMetadata, data.refinement)
+      ? data
       : undefined;
+  const assetPage =
+    assetTypes && !filtersOnly && !embedded && assetData?.queryState && discovery?.status === 'ready'
+      ? discovery.page
+      : undefined;
+  const assets = useMemo(
+    () =>
+      assetData &&
+      assetCriteria(
+        committedState,
+        assetData.conditionMetadata,
+        assetData.refinement,
+        assetPage && { page: assetPage, locale, yearProperties: assetData.yearProperties },
+      ),
+    [assetData, committedState, assetPage, locale],
+  );
+  const pageValues = assets?.pageValues;
+  const offerPageValues =
+    pageValues &&
+    assetTypes &&
+    !draft.type &&
+    !draft.kinds?.length &&
+    !editingResource &&
+    draftFacets.type?.length === assetTypes.length &&
+    draftFacets.type.every((type) => assetTypes.includes(type)) &&
+    draftFacets['rezics:assetKind']?.length === 1 &&
+    draftFacets['rezics:assetKind'][0] === assets?.kind;
   const showBookTags =
     !!fields?.tags &&
     !editingResource &&
@@ -869,9 +911,13 @@ export function SearchPage({
         ? selectedLanguage?.needsRepair
           ? m.search_resource_language_repair({ value }, options)
           : (selectedLanguage?.canonical ?? value)
-        : initialOptionsPending
+        : initialOptionsPending || data?.recovery?.status === 'loading'
           ? m.candidate_loading({}, options)
-          : m.search_constraint_identity_value_unavailable({}, options);
+          : data?.recovery?.status === 'index-not-ready' ||
+              data?.recovery?.status === 'source-not-ready' ||
+              (data?.refinement?.initial?.status === 'preparing' && !recoveredLabels?.[property])
+            ? m.search_constraint_identity_value_preparing({}, options)
+            : m.search_constraint_identity_value_unavailable({}, options);
     add(
       key,
       `${
@@ -982,11 +1028,14 @@ export function SearchPage({
       Object.fromEntries(entries.filter(([key]) => Object.hasOwn(sheetUnits, key))),
     );
   }
-  for (const [property, range] of Object.entries(committedState.ranges ?? {})) {
+  const ranges = Object.entries(committedState.ranges ?? {});
+  const pairedCounts =
+    standalone && !!bookType && ranges.filter(([key, range]) => isBookCount(key) && isBookCountRange(range)).length > 1;
+  for (const [property, range] of ranges) {
     if (assets?.packed && Object.hasOwn(sheetUnits, property)) continue;
     const remaining = {
       ...committedState,
-      ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
+      ranges: Object.fromEntries(ranges.filter(([key]) => key !== property)),
     };
     if (assets?.triangleRange && property === triangles && (range.gte !== undefined || range.lte !== undefined)) {
       const lower = range.gte === undefined ? undefined : BigInt(range.gte).toLocaleString(locale);
@@ -996,7 +1045,7 @@ export function SearchPage({
       continue;
     }
     if (bookType && isBookCount(property) && isBookCountRange(range)) {
-      add(`range:${property}`, countRangeLabel(property, range, options), remaining, { property, range });
+      add(`range:${property}`, countRangeLabel(property, range, options, pairedCounts), remaining, { property, range });
       continue;
     }
     add(
@@ -1718,11 +1767,13 @@ export function SearchPage({
   // Keep applied properties inside Refinement's bounded first page, even on
   // shared links that initially load the catalogue-wide property directory.
   const refinementPriority = (property: string) =>
-    standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
-      ? 0
-      : property === RESOURCE_LANGUAGE_PROPERTY
-        ? 1
-        : 2;
+    pageValues?.has(property)
+      ? -1
+      : standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
+        ? 0
+        : property === RESOURCE_LANGUAGE_PROPERTY
+          ? 1
+          : 2;
   const filterRefinementProperties = applicableRefinementProperties(
     data?.refinement?.properties ?? [],
     filterApplicability,
@@ -1764,25 +1815,23 @@ export function SearchPage({
   const refinement = !initialOptionsPending && filterRefinementProperties.length ? data?.refinement : undefined;
   const refinementFields = (surface: 'desktop' | 'mobile', featured = false) => {
     if (!data || !refinement) return null;
-    const properties = featured
-      ? refinement.properties
-          .filter((field) => field.property === assetFormat || field.property === assetLicence)
-          .map((field) => ({
-            ...field,
-            labels: {
-              [locale]:
-                field.property === assetFormat
-                  ? m.asset_search_format({}, options)
-                  : m.asset_search_licence({}, options),
-            },
-            ...(field.property === assetLicence &&
-              (draftFacets[assetLicence]?.length ||
-                (refinement.initial?.status === 'ready' &&
-                  refinement.initial.page.facets.some(
-                    (entry) => entry.property === assetLicence && entry.values.length,
-                  ))) && { help: m.asset_search_terms({}, options) }),
-          }))
+    const fields = featured
+      ? refinement.properties.filter((field) => field.property === assetFormat || field.property === assetLicence)
       : filterRefinementProperties;
+    const properties = fields.map((field) => {
+      if (!featured && !pageValues?.has(field.property)) return field;
+      const licence = field.property === assetLicence;
+      const hasValues =
+        draftFacets[field.property]?.length ||
+        (offerPageValues && pageValues?.has(field.property)) ||
+        (refinement.initial?.status === 'ready' &&
+          refinement.initial.page.facets.some((entry) => entry.property === field.property && entry.values.length));
+      return {
+        ...field,
+        labels: { [locale]: licence ? m.asset_search_licence({}, options) : m.asset_search_format({}, options) },
+        ...(licence && hasValues && { help: m.asset_search_terms({}, options) }),
+      };
+    });
     const facetValues = assets?.choices
       ? Object.fromEntries(
           Object.entries(draftFacets).filter(([key]) => featured === (key === assetFormat || key === assetLicence)),
@@ -1802,6 +1851,13 @@ export function SearchPage({
             ...refinement,
             properties,
           }}
+          selectedLabels={Object.fromEntries(
+            Object.entries(recoveredLabels ?? {}).flatMap(([property, labels]) => {
+              const first = facetValues[property]?.[0];
+              const name = first && labels[first]?.text;
+              return name ? [[property, name]] : [];
+            }),
+          )}
           showSummary={false}
           deferNavigation
           onConditionsChange={(next) =>
@@ -1818,8 +1874,12 @@ export function SearchPage({
               : {}
           }
           preserveSelectedWhenUnavailable={[RESOURCE_LANGUAGE_PROPERTY]}
-          selectedValueFallbacks={featured ? [assetFormat, assetLicence] : [RESOURCE_LANGUAGE_PROPERTY]}
-          selectionLimits={{ [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT }}
+          resultChoices={offerPageValues ? pageValues : undefined}
+          selectionLimits={{
+            [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT,
+            [assetFormat]: FILTER_LIMITS.in,
+            [assetLicence]: FILTER_LIMITS.in,
+          }}
           conditions={{
             ...(draft.type ? { type: draft.type } : {}),
             facetValues,
@@ -1859,20 +1919,24 @@ export function SearchPage({
               response,
               data.refinement?.deferred ? 'checked-book' : requiresCurrentReader ? 'personal' : 'public-anonymous',
             );
-            if (!signal.aborted && sourceData && currentData.current === sourceData && currentView.current()) {
+            if (!signal.aborted && sourceData && currentVisit.current === visit && currentView.current()) {
               if (state) setInvalidation({ owner: sourceData, state });
-              else if (
-                response.status === 'ready' &&
-                data.refinement?.initial?.status !== 'ready' &&
-                data.refinement?.deferred?.length === facets.length &&
-                data.refinement.deferred.every(
-                  ({ property, size }, index) =>
-                    property === facets[index]?.property &&
-                    size === facets[index]?.size &&
-                    facets[index]?.cursor === undefined,
-                )
+              if (
+                state ||
+                response.status === 'restart' ||
+                response.status === 'refused' ||
+                response.status === 'withheld'
               )
-                setInitialOptions({ owner: sourceData, state: response });
+                setRetry(undefined);
+              else if (response.status === 'ready') {
+                const update = searchFacetRetry(data, facets, response, locale);
+                if (update)
+                  setRetry((previous) => {
+                    if (previous?.owner !== visit || 'initial' in update) return { owner: visit, value: update };
+                    if ('initial' in previous.value) return previous;
+                    return { owner: visit, value: { labels: { ...previous.value.labels, ...update.labels } } };
+                  });
+              }
             }
             return response;
           }}
@@ -2043,7 +2107,7 @@ export function SearchPage({
           {m.candidate_loading({}, options)}
         </p>
       )}
-      {refinementFields(surface)}
+      {!pageValues && refinementFields(surface)}
       <input type="hidden" name="filter" value={editedState.filter ?? ''} />
       {currentScope?.kind === 'realm' ? (
         <RealmAuthorSearchEntry locale={locale} realmId={currentScope.id} />
@@ -2181,6 +2245,7 @@ export function SearchPage({
             />
           )}
           {assets.choices && refinementFields(surface, true)}
+          {pageValues && refinementFields(surface)}
         </>
       )}
       {compactBooks && (
