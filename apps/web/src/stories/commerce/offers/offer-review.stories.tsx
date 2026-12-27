@@ -2,6 +2,7 @@ import { preparePurchasedReader } from '../entitlements/purchased-reader';
 import { prepareCredit, visitCredit } from '../../account/profile/credit-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, exposureStory, pagePaths, pageReady, offerCjkReady, offerPageReady } from '../../page';
 import type { AcquisitionProblem, OfferIntent } from '../../../checkout/offer-recovery';
@@ -63,6 +64,62 @@ export const SignedIn: Story = {
   },
   render: buyer,
 };
+
+// Keep the active offer and the other terms intact. Each missing fact alone must block Buy.
+function incompleteOffer(field: 'moneyUnit' | 'taxBehavior' | 'contentEdition'): Story {
+  const path = `/v1/offers/${subjectOfferFixture.id}`;
+  let requests: string[];
+  return {
+    beforeEach() {
+      requests = [];
+      const previous = window.fetch;
+      const fixture = (async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        const detail = url.origin === storyKernelOrigin && url.pathname === path;
+        if (!detail && !(url.origin === location.origin && url.pathname === '/checkout')) return previous(input, init);
+        const request = new Request(input, init);
+        requests.push(`${request.method} ${url.pathname}`);
+        if (!detail || request.method !== 'GET') return new Response(null, { status: 405 });
+        const response = await previous(input, init);
+        if (!response.ok) return response;
+        const { offer } = (await response.json()) as { offer: typeof subjectOfferFixture };
+        return Response.json({ offer: { ...offer, [field]: null } });
+      }) as typeof window.fetch;
+      window.fetch = fixture;
+      return () => {
+        if (window.fetch === fixture) window.fetch = previous;
+      };
+    },
+    render: buyer,
+    async play({ canvasElement }) {
+      const main = await within(canvasElement).findByRole('main');
+      const view = within(main);
+      await expect(await view.findByText(m.rw_buyer_missing_terms())).toBeVisible();
+      await expect(view.getByRole('button', { name: m.offer_buy() })).toBeDisabled();
+      await expect(view.queryByRole('button', { name: m.offer_retry() })).toBeNull();
+      const terms = view.queryByRole('heading', { name: m.benefit_heading() });
+      if (field === 'contentEdition') await expect(terms).toBeNull();
+      else await expect(terms).toBeVisible();
+      if (field === 'taxBehavior') await expect(view.getByText(m.commerce_tax_unknown())).toBeVisible();
+      if (field === 'moneyUnit') {
+        const { unitAmountMinor, currency } = subjectOfferFixture;
+        await expect(
+          view.getByText(
+            m.money_raw_minor_unknown_unit({
+              amount: String(unitAmountMinor),
+              currency: currency.toUpperCase(),
+            }),
+          ),
+        ).toBeVisible();
+      }
+      await expect(requests).toEqual([`GET ${path}`]);
+    },
+  };
+}
+export const UnknownPriceUnit: Story = incompleteOffer('moneyUnit');
+export const UnknownTaxBasis: Story = incompleteOffer('taxBehavior');
+export const UnknownBenefit: Story = incompleteOffer('contentEdition');
+
 export const SignedOut: Story = {
   name: 'Signed out',
   async play(context) {
@@ -229,7 +286,10 @@ export const MappedFixedEdition: Story = {
 function recoveryStory(problem: AcquisitionProblem): Story {
   return {
     beforeEach() {
-      if (problem.code === 'benefit_already_owned') return preparePurchasedReader();
+      if (problem.code === 'benefit_already_owned') {
+        if (problem.entitlementId) return preparePurchasedReader();
+        return;
+      }
       setMappedOrderStory(true);
       setReceiptMoneyStory(true);
       return () => {
@@ -240,12 +300,13 @@ function recoveryStory(problem: AcquisitionProblem): Story {
     render: buyer,
     async play({ canvasElement, step }) {
       const originalFetch = window.fetch;
-      let starts = 0;
+      const starts: Pick<OfferIntent, 'offerId' | 'expectedOfferRevision'>[] = [];
       window.fetch = (async (input, init) => {
         const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         const method = init?.method ?? (typeof input === 'string' || input instanceof URL ? 'GET' : input.method);
         if (new URL(target, window.location.href).pathname === '/checkout' && method === 'POST') {
-          starts++;
+          const { offerId, expectedOfferRevision } = (await new Request(input, init).json()) as OfferIntent;
+          starts.push({ offerId, expectedOfferRevision });
           return Response.json(problem, { status: 409, headers: { 'content-type': 'application/problem+json' } });
         }
         return originalFetch(input, init);
@@ -257,7 +318,7 @@ function recoveryStory(problem: AcquisitionProblem): Story {
             await pageReady({ canvasElement });
             const view = within(within(canvasElement).getByRole('main'));
             const buy = await readyToBuy(view);
-            await expect(starts).toBe(0);
+            await expect(starts).toHaveLength(0);
             await userEvent.click(buy);
             const owned = problem.code === 'benefit_already_owned';
             await view.findByText(owned ? m.offer_already_owned() : m.offer_acquisition_pending());
@@ -272,7 +333,13 @@ function recoveryStory(problem: AcquisitionProblem): Story {
             await expect(view.queryByRole('button', { name: m.offer_retry() })).toBeNull();
             await expect(view.queryByRole('button', { name: m.offer_review_terms() })).toBeNull();
             await expect(view.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
-            await expect(starts).toBe(1);
+            if (!problem.orderId && !problem.entitlementId)
+              await expect(
+                canvasElement.querySelector('main a[href*="/orders/"], main a[href*="/entitlements/"]'),
+              ).toBeNull();
+            await expect(starts).toEqual([
+              { offerId: subjectOfferFixture.id, expectedOfferRevision: subjectOfferFixture.revision },
+            ]);
           },
         );
       } finally {
@@ -283,6 +350,11 @@ function recoveryStory(problem: AcquisitionProblem): Story {
 }
 
 export const AlreadyOwned: Story = { ...recoveryStory(acquisitionProblems.owned), name: 'Already purchased' };
+const { orderId: _order, entitlementId: _access, ...ownedWithoutLinks } = acquisitionProblems.owned;
+export const OwnedWithoutLinks: Story = {
+  ...recoveryStory(ownedWithoutLinks),
+  name: 'Already purchased without access to private records',
+};
 export const AcquisitionPending: Story = {
   ...recoveryStory(acquisitionProblems.pending),
   name: 'Existing payment in progress',
