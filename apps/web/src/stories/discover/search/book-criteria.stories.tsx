@@ -185,6 +185,39 @@ function EmptyVisit() {
   );
 }
 
+export const ReviewBeforeChangingExclusion: Story = {
+  render: () => <EmptyVisit />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
+    const original = router.state.location.publicHref;
+    await userEvent.click(filters);
+    await userEvent.click(await page.findByRole('button', { name: m.search_book_add_tag() }));
+    await userEvent.type(await page.findByRole('textbox', { name: m.search_book_find_tag() }), 'Deserts');
+    const apply = filterApplicationCopy(getLocale()).apply;
+    await expect(page.getByRole('button', { name: apply })).toBeEnabled();
+    await userEvent.click(await page.findByRole('button', { name: 'Deserts' }));
+    const scheme = await page.findByRole('combobox', { name: m.condition_concept_scheme() });
+    await waitFor(() => expect(scheme).toBeEnabled());
+    await expect(page.getByRole('button', { name: m.search_book_exclude() })).toBeDisabled();
+    await userEvent.click(scheme);
+    await userEvent.click(await page.findByRole('option', { name: 'Settings' }));
+    const tag = 'Deserts';
+    const group = page.getByRole('group', { name: m.search_book_tag_question({ tag }) });
+    await expect(within(group).getByRole('button', { name: m.search_book_exclude(), pressed: true })).toBeEnabled();
+    await userEvent.click(page.getByRole('button', { name: m.search_book_finish_tag({ tag }) }));
+    await expect(group).toHaveFocus();
+    await expect(router.state.location.publicHref).toBe(original);
+    await userEvent.click(within(group).getByRole('button', { name: m.search_book_require() }));
+    await userEvent.click(page.getByRole('button', { name: apply }));
+    await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
+    const result = new URL(router.state.location.publicHref, location.origin).searchParams;
+    const [first, second] = JSON.parse(selected.get('condition')!).and;
+    await expect(JSON.parse(result.get('condition')!)).toEqual({ and: [first, second.not] });
+  },
+};
+
 export const RemoveOne: Story = {
   render: () => <EmptyVisit />,
   play: async ({ canvasElement, userEvent }) => {

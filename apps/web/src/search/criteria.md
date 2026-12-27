@@ -82,6 +82,15 @@ admits alternatives. A minus in a text expression excludes text. Only the native
 [negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
 Keep other clauses and saved references intact when removing one tag, including on an empty page.
 
+Typing in **Find a tag** only searches for suggestions. A [picked tag](book-tag-draft.tsx) stays
+with the current filter draft across surfaces. Until the reader chooses **Require**, **Exclude**
+or **Cancel tag**, submission returns to that choice and preview stays unavailable. A single
+scheme can be selected automatically. Multiple schemes require a choice. The check mark shows
+the direction already in the draft for that exact Concept, scheme and match mode. Changing it
+replaces just that clause. Cancel tag drops only the pending choice. Revert edits restores
+the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
+shares the picker and keeps its fixed source Concept separate.
+
 Released fields describe the request. Adding a range or Concept requires advanced search
 access. If the service reports closed and only these additions separate the request from a
 plain Book search, offer an explicit link that removes them, preserving text, exact Type and

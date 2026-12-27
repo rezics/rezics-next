@@ -158,6 +158,7 @@ import {
   TriangleLimit,
   triangles,
 } from './asset-criteria';
+import { PendingBookTag, useBookTagDraft } from './book-tag-draft';
 import { BookCriteria, MoreFilters, countRangeLabel, tagLabels, useBookTagLabels } from './book-criteria';
 import {
   bookConditions,
@@ -614,6 +615,8 @@ export function SearchPage({
   const conditionDraftState = useRef<ConditionEditorDraftState | undefined>(undefined);
   const [editingResource, setEditingResource] = useState(false);
   const conditionDraftOwner = JSON.stringify([stateKey, session, data?.conditionMetadata?.digest]);
+  const bookDraftOwner = `${conditionDraftOwner}-${revertVersion}`;
+  const tagDraft = useBookTagDraft(bookDraftOwner);
   const retainedConditionOwner = useRef(conditionDraftOwner);
   if (retainedConditionOwner.current !== conditionDraftOwner) {
     retainedConditionOwner.current = conditionDraftOwner;
@@ -651,6 +654,11 @@ export function SearchPage({
     publicCatalogue && statementRefinementAvailable && !initialOptionsPending && data?.recovery?.status === 'ready'
       ? assetCriteria(committedState, data.conditionMetadata, data.refinement)
       : undefined;
+  const showBookTags =
+    !!fields?.tags &&
+    !editingResource &&
+    conditionTreeCanSubmit(draft.condition) &&
+    !conditionEditorHasRawEdits(conditionDraftState.current);
   const compactBooks = !!(fields?.tags || counts.length);
   const compact = compactBooks || !!assets;
   const [advancedOwner, setAdvancedOwner] = useState<string>();
@@ -721,6 +729,7 @@ export function SearchPage({
     if (issues.length > 0 && advancedDetails.current) advancedDetails.current.open = true;
   }, [issues.length, data?.problem, filterSurface]);
   const editing =
+    !!tagDraft.pending ||
     discoverySearchHref(locale, editedState) !==
       discoverySearchHref(locale, { ...committedState, ...(projectCondition ? baseline : {}), cursor: undefined }) ||
     invalidGrid ||
@@ -1140,6 +1149,11 @@ export function SearchPage({
   const outlet = useRegisterHeaderSearchFilters(hasFilterPanel && !localEditor, filterRegion);
   const mountedPanel = standalone ? outlet : null;
   const editor = localEditor ?? mountedPanel?.editor;
+  const submitLabel = tagDraft.pending
+    ? m.search_book_finish_tag({ tag: tagDraft.pending.name }, options)
+    : editor
+      ? m.search_submit({}, options)
+      : filterCopy.apply;
   const applied = projectCondition && !editing ? { ...committedState, cursor: undefined } : editedState;
   const pendingRequest = editor ? { ...applied, query: editor.query } : applied;
   const previewKey = editor
@@ -1149,9 +1163,10 @@ export function SearchPage({
   // Do not revive an earlier preview after undoing an edit or dismissing the editor.
   useLayoutEffect(() => {
     setPreview(undefined);
-  }, [previewKey, rangeDraftState, draft, editingResource]);
+  }, [previewKey, rangeDraftState, draft, editingResource, tagDraft.pending]);
   const canPreview =
     !!editor &&
+    !tagDraft.pending &&
     !editingResource &&
     data?.recovery?.status !== 'loading' &&
     hasResultSearchIntent(pendingRequest) &&
@@ -1306,6 +1321,11 @@ export function SearchPage({
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     if (!isCurrent()) {
       event.preventDefault();
+      return;
+    }
+    if (tagDraft.pending) {
+      event.preventDefault();
+      if (!composition.isComposing()) tagDraft.review();
       return;
     }
     if (editingResource || composition.isComposing() || (editor && !editor.validate())) {
@@ -2148,14 +2168,10 @@ export function SearchPage({
       )}
       {compactBooks && (
         <BookCriteria
-          key={`${conditionDraftOwner}-${revertVersion}`}
+          key={bookDraftOwner}
           counts={counts}
-          tags={
-            !!fields?.tags &&
-            !editingResource &&
-            conditionTreeCanSubmit(draft.condition) &&
-            !conditionEditorHasRawEdits(conditionDraftState.current)
-          }
+          tags={showBookTags}
+          tagDraft={tagDraft}
           ranges={committedState.ranges}
           drafts={rangeDraftState}
           condition={draft.condition}
@@ -2178,6 +2194,7 @@ export function SearchPage({
           }
         />
       )}
+      {!showBookTags && tagDraft.pending && <PendingBookTag draft={tagDraft} locale={options.locale} />}
       <MoreFilters
         compact={compact}
         options={options}
@@ -2210,7 +2227,7 @@ export function SearchPage({
       )}
       <div
         role="group"
-        aria-label={editor ? m.search_submit({}, options) : filterCopy.apply}
+        aria-label={submitLabel}
         className={cn(
           'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
           !standalone && !editor && !compact && 'lg:static',
@@ -2218,11 +2235,17 @@ export function SearchPage({
       >
         <Button
           type="submit"
-          disabled={editingResource}
-          className="ui-touch-target"
-          aria-describedby={`${applyDescriptionId}-${surface}`}
+          disabled={editingResource && !tagDraft.pending}
+          formNoValidate={!!tagDraft.pending}
+          variant={tagDraft.pending ? 'link' : 'default'}
+          className={cn(
+            'ui-touch-target',
+            tagDraft.pending &&
+              'h-auto max-w-full px-1 whitespace-normal wrap-anywhere text-destination underline underline-offset-4',
+          )}
+          aria-describedby={tagDraft.pending ? undefined : `${applyDescriptionId}-${surface}`}
         >
-          {editor ? m.search_submit({}, options) : filterCopy.apply}
+          {submitLabel}
         </Button>
         {editor && (
           <Button
