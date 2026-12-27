@@ -10,6 +10,8 @@ import {
   type OrderedCollectionClaim,
   type OrderedCollectionRead,
   type OrderedCollectionTurn,
+  type VisitorCollectionSource,
+  type WorkDimensions,
   type WorkReceipt,
 } from '../library/contract/index.ts';
 import type { UnbuiltCollectionSource } from './library-scope-port.ts';
@@ -34,12 +36,14 @@ import {
   sealedCollectionScores,
   seekCollectionPage,
   verifyCollectionPage,
+  visitorCollectionIdentity,
 } from './collection-ordered-page.ts';
 import {
   closePreparedCollectionRelevance,
   readCollectionRelevance,
   readPreparedCollectionRelevance,
 } from './collection-relevance.ts';
+import { openVisitorOrder } from './collection-visit-store.ts';
 import { createCurrentTextMatcher } from './disclosure/current-text.ts';
 import type { CurrentRelationRelease } from './disclosure/check.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';
@@ -177,17 +181,40 @@ async function project(
   return response;
 }
 
-function progress(): never {
+function progress(mode: 'collection' | 'visitor'): never {
   throw new ProblemError('index_not_ready', {
-    headers: { 'cache-control': 'private, no-store', 'retry-after': '1', 'search-preparation': 'collection' },
+    headers: {
+      'cache-control': 'private, no-store',
+      'retry-after': mode === 'visitor' ? '0' : '1',
+      'search-preparation': mode,
+    },
   });
 }
 
-/** Only Library can admit ordered work. A failed private read never falls through to public discovery. */
+type Advanced = { kind: 'advanced'; episode: string; digest: string };
+
+/** Amortize a visitor round trip over at most four independently paid steps.
+ * Each step reopens all cuts. Never hide a later denial behind earlier progress. */
 export async function readCollectionSearch(options: Options): Promise<PublicSearchPage> {
+  let previous: Advanced | undefined;
+  let reserve = 100;
+  for (let i = 0; i < 4; i++) {
+    const start = Date.now();
+    const result = await collectionStep(options, previous);
+    if (!('kind' in result)) return result;
+    previous = result;
+    const now = Date.now();
+    reserve = Math.max(reserve, 2 * (now - start));
+    if (now + reserve >= options.reader.deadline) break;
+  }
+  return progress('visitor');
+}
+
+/** Only Library can admit ordered work. A failed private read never falls through to public discovery. */
+async function collectionStep(options: Options, previous?: Advanced): Promise<PublicSearchPage | Advanced> {
   const { pool, library, cursors, request, reader, principal, admission, now, release, source } = options;
   const { text, limit, sort, hitOptions } = admission;
-  const { deadline, scope } = reader;
+  const { deadline, scope, collectionVisit: visit } = reader;
   if (!scope?.actor || !library?.source.readComplete) unavailable();
   if (reader.savedCollection || reader.geoConsumer || reader.bookPage || reader.geoClusters || scope.work)
     unsupported('/filter');
@@ -223,6 +250,8 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       },
     },
   });
+  const visitorPage = page.cursor?.after[0] === 'visitor';
+  if (visitorPage && !visit) restart();
 
   const { candidates, bound, visitorLimit } = collectionWindow(limit, sort === 'relevance');
   // Realm figures are proved separately. Global order needs each figure in
@@ -244,7 +273,11 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
   const deps = { pool, access, ...(options.clock && { clock: options.clock }) };
   const sourcePort = library.source;
   const ordered = library.members?.ordered;
-  const attempt: { turn?: OrderedCollectionTurn; preparing?: boolean } = {};
+  const attempt: {
+    turn?: OrderedCollectionTurn;
+    preparing?: boolean;
+    visitor?: { source: VisitorCollectionSource; digest: string };
+  } = {};
   const search = meter(options.client, () => work, deadline);
 
   function settleFailure(error: unknown): never {
@@ -263,8 +296,12 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       allowance: work.remaining(),
     };
     const population: CollectionPopulation | UnbuiltCollectionSource = sourcePort.readPopulation
-      ? await sourcePort.readPopulation(requestSource).catch(settleFailure)
+      ? await sourcePort
+          .readPopulation(visit ? { ...requestSource, visitorOrder: true } : requestSource)
+          .catch(settleFailure)
       : { kind: 'direct', population: await sourcePort.readComplete(requestSource).catch(settleFailure) };
+    if ((previous || visitorPage) && population.kind !== 'visitor') restart();
+    if (population.kind === 'visitor' && !visit) unavailable();
     if (population.kind === 'unbuilt') {
       attempt.preparing = true;
       work = orderedWork(candidates, reservation, population.work);
@@ -312,8 +349,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       if (physical && !isDeepStrictEqual(physical, await options.index(search))) restart();
       await options.observeRelease();
     }
-    const global =
-      !rank && sort === 'rating' && population.kind === 'ordered' ? await options.ratingEpoch() : undefined;
+    const global = !rank && sort === 'rating' && population.kind !== 'direct' ? await options.ratingEpoch() : undefined;
     let order: CollectionOrderInput['order'];
     if (rank) {
       order = { kind: 'realm', read: rank.read };
@@ -344,7 +380,6 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       return { kind: 'direct', response };
     }
 
-    if (!route || !ordered || actor.kind !== 'account' || readerBinding.kind !== 'account') unavailable();
     if (rank && !rank.durableBasis) unavailable();
     const members = population.source;
     const observation = canonicalize([
@@ -354,27 +389,41 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       physical ?? null,
       rank?.durableBasis ?? global ?? null,
     ])!;
-    const identity = orderedCollectionIdentity(
-      page,
-      readerBinding,
-      collectionId,
-      admission,
-      observation,
-      coordinates.generation,
-    );
-    const turn = await ordered({
-      ...deps,
-      actor,
+    const identity =
+      population.kind === 'visitor'
+        ? visitorCollectionIdentity(
+            page,
+            visit?.nonce ?? unavailable(),
+            collectionId,
+            observation,
+            coordinates.generation,
+          )
+        : readerBinding.kind === 'account'
+          ? orderedCollectionIdentity(page, readerBinding, collectionId, admission, observation, coordinates.generation)
+          : unavailable();
+    if (previous && previous.digest !== identity.digest) restart();
+    const claim = {
       collectionId,
       deadline,
       source: members,
       reservationId: reservation,
-      workClient: await route.workClient(),
-      charge: (cost) => work.consume(cost),
+      charge: (cost: WorkDimensions) => work.consume(cost),
       basis: identity.basis,
-      observation,
+      observation: identity.observation,
       ...(identity.episode !== undefined && { episode: identity.episode, after: identity.after }),
-    });
+    };
+    let turn: OrderedCollectionTurn;
+    if (population.kind === 'visitor') {
+      attempt.visitor = { source: population.source, digest: identity.digest };
+      turn = await openVisitorOrder({ ...claim, pool, prefix: options.prefix });
+      if (previous && previous.episode !== turn.episode) restart();
+      // Even validation-only progress on Next belongs to the original seal.
+      if (visitorPage && (turn.kind !== 'ready' || turn.episode !== identity.episode || turn.count !== identity.count))
+        restart();
+    } else {
+      if (!route || !ordered || actor.kind !== 'account') unavailable();
+      turn = await ordered({ ...deps, ...claim, actor, workClient: await route.workClient() });
+    }
     attempt.turn = turn;
     if (turn.kind === 'ready') work = orderedWork(2 * limit + 2, reservation, work.receipt());
     const prepared = orderedSelectionInputs(predicate, release, !!text);
@@ -399,7 +448,10 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
           ...common,
           prepared,
           order,
-          ...(turn.kind === 'building' && { termsDeadline: deadline }),
+          ...((turn.kind === 'building' || attempt.visitor) && { termsDeadline: deadline }),
+          ...(turn.kind === 'ready' &&
+            attempt.visitor &&
+            hitOptions.properties && { displayProperties: hitOptions.properties }),
         },
         predicate,
         { ...coordinates, digest: members.digest, subjectIds: witnesses.map(({ terminal }) => terminal) },
@@ -435,14 +487,15 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       (slice.next !== null && (!slice.next || slice.next === turn.after))
     )
       unavailable();
-    let successor = turn.reader;
+    const retained = turn.reader;
+    let successor = retained;
     if (sort === 'relevance' && text && physical) {
       // One keyed score observation for both captures. The closing read must
       // still prove the same live text, selection and security revisions.
       let observed: Awaited<ReturnType<typeof readPreparedCollectionRelevance>> | undefined;
       order = {
         kind: 'relevance',
-        retained: turn.reader !== null,
+        retained: retained !== null,
         async read(ids) {
           if (!observed) {
             work.consume({ ...zeroScopeWork(), candidateKeys: ids.length });
@@ -453,15 +506,15 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
               text,
               ids,
               deadline,
-              reader: turn.reader,
+              reader: retained,
             });
             successor = observed.reader;
-            if ((turn.reader || ids.length) && !successor) restart();
+            if ((retained || ids.length) && !successor) restart();
           }
           return observed.hits;
         },
       };
-    } else if (turn.reader !== null) restart();
+    } else if (retained !== null) restart();
     const result = await capture(slice.witnesses);
     const rows = orderedCollectionRows(sort, slice.witnesses, result.rows);
     await result.finalize();
@@ -476,15 +529,33 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     };
   }
 
-  async function advanceCoverage(error: unknown): Promise<never> {
-    if (!(error instanceof CollectionCoverageProgress) || !attempt.turn || !route) throw error;
+  async function authorize(requireLive: () => void) {
+    if (attempt.visitor) {
+      if (!visit) unavailable();
+      requireLive();
+      work.native(await attempt.visitor.source.close(work.remaining()).catch(settleFailure));
+      await visit.authorize(requireLive);
+      requireLive();
+    } else {
+      if (!route) unavailable();
+      await route.authorize(requireLive);
+    }
+  }
+
+  function committed(turn: OrderedCollectionTurn): Advanced {
+    if (!attempt.visitor) return progress('collection');
+    return { kind: 'advanced', episode: turn.episode, digest: attempt.visitor.digest };
+  }
+
+  async function advanceCoverage(error: unknown): Promise<Advanced> {
+    if (!(error instanceof CollectionCoverageProgress) || !attempt.turn) throw error;
     const { turn } = attempt;
     if (!turn.watermark || !error.watermark || turn.watermark === error.watermark) unavailable();
-    await route.authorize(error.requireLive);
+    await authorize(error.requireLive);
     delete attempt.turn;
     await turn.validateThrough(error.watermark);
     error.requireLive();
-    return progress();
+    return committed(turn);
   }
 
   try {
@@ -499,15 +570,16 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
         )
       : stage();
     const result = await pending.catch(advanceCoverage);
+    if (result.kind === 'advanced') return result;
     if (result.kind === 'direct') return result.response;
-    if (!route) unavailable();
-    await route.authorize(result.requireLive);
+    await authorize(result.requireLive);
     if (result.kind === 'unbuilt') {
+      if (!route) unavailable();
       work.native(await result.wake(await route.workClient(), work.remaining()).catch(settleFailure));
       // Queue admission or reuse proves no advancement of the ordered result.
       unavailable();
     }
-    // Each owner command consumes its handle even on a failed compare-and-set.
+    // Each final command consumes its handle even on a failed compare-and-set.
     // An obsolete command cannot then retire a newer episode.
     delete attempt.turn;
     if (result.kind === 'ready') {
@@ -518,7 +590,7 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     await result.turn.commit(result.batch);
     if (result.releaseReader) await closePreparedCollectionRelevance(search, result.releaseReader, deadline);
     result.requireLive();
-    return progress();
+    return committed(result.turn);
   } catch (error) {
     if (error instanceof ScopeWorkExceededError) {
       if (attempt.preparing) unavailable();
