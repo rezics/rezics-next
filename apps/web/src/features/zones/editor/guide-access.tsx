@@ -44,6 +44,7 @@ export function GuideAccess({
       >
         {checking ? m.zone_guide_stop() : m.zone_guide_check_all()}
       </Button>
+      <p className="text-sm text-muted-foreground">{m.zone_links_guest()}</p>
       {(checking || checks.size > 0) && (
         <ol aria-label={m.zone_guide_check()} className="divide-y border-y">
           {pages.map(({ id, route }, index) => {

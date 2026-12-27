@@ -12,7 +12,7 @@ import type {
   ZonePageResponse,
   ZonePublishInput,
 } from '../../../zones/appearance';
-import { isSimpleSite } from './simple-page';
+import { canCheckGuide } from './guide-links';
 import { pageLinksForSave } from './page-paths';
 import { zoneRouteHref } from '../../../zones/destinations';
 import { hasValidOwnerCsrfToken, type OwnerReadObservation } from './owner-lifetime';
@@ -500,8 +500,7 @@ export class ZoneEditorSession {
   }
   async checkGuide() {
     const saved = this.previewBasis();
-    if (!saved || saved.zone.visibility === 'private' || !isSimpleSite(saved) || saved.configuration.pages.length < 2)
-      return;
+    if (!saved || !canCheckGuide(saved)) return;
     // Walk primary paths one at a time. Never request a path absent from the saved reader navigation.
     const routes = new Set(saved.zone.navigation.map(({ route }) => route));
     let guestChecks = new Map<string, GuestCheck>();

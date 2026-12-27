@@ -26,7 +26,7 @@ import { cn } from '@rezics/ui/utils';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel, FieldDescription } from '@rezics/ui/shadcn/field';
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
@@ -40,8 +40,10 @@ import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSes
 
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
+import { GuideReferences } from './guide-review';
+import { canCheckGuide, reviewGuide, retargetLink } from './guide-links';
 import { GuideAccess } from './guide-access';
-import { guideTarget, isSimpleSite, simplePageFields } from './simple-page';
+import { guideTarget, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
@@ -325,6 +327,11 @@ export function ZoneConfigurationEditor({
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
   const pages = draft?.configuration.pages ?? [];
+  const review = useMemo(
+    () => (saved && draft ? reviewGuide(saved, draft.configuration.pages, locale) : undefined),
+    [saved, draft, locale],
+  );
+  const incoming = review?.links.filter((link) => link.target === page && link.source !== page) ?? [];
   const targetPage = guideTarget(pages);
   const fields = page && simplePageFields(page.document);
   const localized =
@@ -586,12 +593,7 @@ export function ZoneConfigurationEditor({
     return dirty ? undefined : m.zone_editor_guest_check();
   }
   const audienceHint = linkAudience();
-  const multiGuide =
-    simple &&
-    saved &&
-    saved.zone.visibility !== 'private' &&
-    saved.configuration.pages.length > 1 &&
-    isSimpleSite(saved);
+  const multiGuide = saved && canCheckGuide(saved);
   const returnToEditor = (
     <Button
       variant="link"
@@ -1018,7 +1020,23 @@ export function ZoneConfigurationEditor({
                           <Dialog.AlertDialogTitle className="min-w-0 wrap-anywhere">
                             {m.zone_editor_remove_title({ path: route })}
                           </Dialog.AlertDialogTitle>
-                          <Dialog.AlertDialogDescription>{m.zone_editor_remove_note()}</Dialog.AlertDialogDescription>
+                          <Dialog.AlertDialogDescription>
+                            {m.zone_editor_remove_note()}
+                            {!!incoming.length && (
+                              <span className="mt-2 block font-medium text-foreground wrap-anywhere">
+                                {m.zone_links_remove({ count: incoming.length })}{' '}
+                                {incoming
+                                  .slice(0, 3)
+                                  .map((link) =>
+                                    [link.source.route ? '/' + link.source.route : m.zone_home(), link.label.text].join(
+                                      ' · ',
+                                    ),
+                                  )
+                                  .join(', ')}
+                                {incoming.length > 3 && '…'}
+                              </span>
+                            )}
+                          </Dialog.AlertDialogDescription>
                         </Dialog.AlertDialogHeader>
                         <Dialog.AlertDialogFooter className="sm:flex-wrap">
                           <Dialog.AlertDialogCancel className={actionButtonClass}>
@@ -1071,6 +1089,38 @@ export function ZoneConfigurationEditor({
                   ambiguous={ambiguous}
                   descriptions={descriptions}
                   onChange={changePaths}
+                />
+              )}
+              {page && review && review.links.length > 0 && (
+                <GuideReferences
+                  key={state.generation + ':references:' + page.id}
+                  review={review}
+                  selected={page}
+                  disabled={disabled}
+                  editable={loaded.permissions.configure}
+                  checks={
+                    !dirty && !state.conflict && state.preview?.kind !== 'changed' && savedVisibility !== 'private'
+                      ? state.guestChecks
+                      : undefined
+                  }
+                  onPreview={(target) => {
+                    if (!currentDraft() || !savedReaderHref(saved, target.route, locale)) return;
+                    session.clearPreview();
+                    correct({ pageIndex: pages.indexOf(target), id: 'zone-selected-page' });
+                  }}
+                  onRepair={(link, route, suffix) => {
+                    if (!canEdit()) return;
+                    const updated = retargetLink(saved.zone.id, link, route, suffix);
+                    if (!updated) return;
+                    session.edit({
+                      ...draft,
+                      configuration: {
+                        ...draft.configuration,
+                        pages: pages.map((item) => (item === link.source ? updated : item)),
+                      },
+                    });
+                    setComposing(false);
+                  }}
                 />
               )}
               {!composing && page && (
@@ -1479,6 +1529,23 @@ export function ZoneConfigurationEditor({
                         dirty &&
                         saved.zone.visibility !== 'private' && <p>{m.zone_editor_no_publish()}</p>}
                     </div>
+                    {!!review?.issues.length && (
+                      <Button
+                        variant="link"
+                        className="ui-control h-auto px-0 text-start whitespace-normal"
+                        disabled={disabled}
+                        onClick={() => {
+                          const details = editor.current?.querySelector<HTMLDetailsElement>('#zone-references');
+                          if (details) {
+                            details.open = true;
+                            details.querySelector('summary')?.focus();
+                            details.scrollIntoView({ block: 'start' });
+                          }
+                        }}
+                      >
+                        {m.zone_links_issues({ count: review.issues.length })}
+                      </Button>
+                    )}
                     <Button
                       className={actionButtonClass}
                       aria-describedby="zone-save-target zone-live-note"
