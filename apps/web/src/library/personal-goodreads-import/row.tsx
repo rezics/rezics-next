@@ -219,22 +219,24 @@ export function GoodreadsReviewRow({
         <p className="text-xs font-medium tabular-nums text-muted-foreground">
           {m.rwimportjump_position({ position: row.ordinal + 1 })}
         </p>
-        <h3 tabIndex={-1} id={`${id}-title`} className="font-semibold">
+        <h3 tabIndex={-1} id={`${id}-title`} className="scroll-mt-24 font-semibold">
           {row.title || m.library_goodreads_untitled()}
         </h3>
         <SourceEvidence item={row} />
         {saved && action && !decision && (
           <div className="mt-3 space-y-1 border-l-2 border-primary pl-3 text-sm">
             <p className="text-muted-foreground">{m.library_goodreads_previous({ position: saved.ordinal + 1 })}</p>
-            <p className="font-medium">{savedIntent(saved)}</p>
+            <p className="font-medium">{savedIntent(saved, previous)}</p>
             {action.kind !== 'skip' && (
               <>
-                {previous && <bdi>{editionTitle(previous)}</bdi>}
-                <ResourceIdentifier
-                  value={action.targetId}
-                  label={m.content_edition_id()}
-                  peers={row.candidates.map((item) => item.id)}
-                />
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  {previous && editionTitle(previous) !== row.title && <bdi>{editionTitle(previous)}</bdi>}
+                  <ResourceIdentifier
+                    value={action.targetId}
+                    label={m.content_edition_id()}
+                    peers={row.candidates.map((item) => item.id)}
+                  />
+                </div>
                 {reusable ? (
                   <Button
                     type="button"

@@ -9921,6 +9921,7 @@
   "library_following_kind_zone": "Zone",
   "library_following_page_empty": "这一页没有显示正在关注的项目。",
   "library_following_subjects": "条目",
+  "library_goodreads_next_saved": "下一个已保存的选择 · 第 {position} 行",
   "library_goodreads_resume": "从已保存的进度继续",
   "library_goodreads_progress_file": "进度文件（JSON）",
   "library_goodreads_resume_help": "选择用此账号保存的文件和当前 CSV。你需要重新审核每个选择。",

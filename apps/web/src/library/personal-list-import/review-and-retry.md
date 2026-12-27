@@ -64,7 +64,9 @@ for identical labels. Switching editions clears the status and review. The nativ
 when cover previews fail. Skip, retain and acknowledged results follow the current file by source row, including
 the exact retained or added edition and its status. While confirmation is
 uncertain, the visit offers only the frozen apply request for retry. The shared browser-observation lifecycle retires
-the file and unacknowledged choices on departure, credential change or locale change.
+the in-memory file and unacknowledged choices on departure, credential change or locale change.
+The optional [Goodreads progress file](../../../../../docs/library/import-goodreads.md#save-and-resume)
+can suggest a draft or exclusion during a new review. It cannot resume a pending command.
 
 Decision: bind the generated `KernelClient.libraryImports.vndb` methods from the mounted native route. Eden's
 `libraryImports` surface is a function, so Web reads `vndb` by property access rather than an object/`in` check. A row
