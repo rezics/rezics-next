@@ -131,6 +131,7 @@ function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
     select(checked ? [...selected, key] : selected.filter((item) => item !== key));
   }
   const href = managedHref(path, {
+    ...(query.query ? { query: query.query } : {}),
     ...(selected.length ? { filters: selected.join(',') } : {}),
     ...(selected.length > 1 && any ? { match: 'any' } : {}),
     ...(hasChildren && descendants ? { descendants: 'yes' } : {}),

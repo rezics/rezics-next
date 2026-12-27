@@ -17,7 +17,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../../session/
 import { discussionOpening, fields, id, revision, subjects, target } from './discussion-policy-schema';
 import { discussionStarters, type DiscussionStarters } from './discussion-starters';
 import { directoryPosition } from './linked-subject-address';
-import { validChoiceIds } from './managed-address';
+import { validChoiceIds, validManagedQuery } from './managed-address';
 
 const cursor = v.pipe(v.string(), v.regex(directoryPosition));
 const choices = v.pipe(
@@ -29,6 +29,7 @@ const selection = v.strictObject({
   ...target.entries,
   locale: v.pipe(v.string(), v.minLength(2), v.maxLength(64)),
   threadId: v.exactOptional(id),
+  query: v.exactOptional(v.pipe(v.string(), v.check(validManagedQuery))),
   filters: v.exactOptional(v.pipe(v.string(), v.maxLength(1183), v.check(validChoiceIds))),
   emptyFieldId: v.exactOptional(id),
   subjectId: v.exactOptional(id),
@@ -39,6 +40,10 @@ const selection = v.strictObject({
   answerStatus: v.exactOptional(v.picklist(['accepted', 'no-accepted-answer'])),
   cursor: v.exactOptional(cursor),
 });
+const requestSelection = v.pipe(
+  selection,
+  v.check(({ threadId, query }) => !threadId || !query),
+);
 const entry = { id, boardId: id, title: v.nullable(v.pipe(v.string(), v.maxLength(1024))), choices };
 const response = v.strictObject({
   realmId: id,
@@ -111,7 +116,7 @@ async function forViewer(request: Request, subject: string, locale?: string) {
 }
 
 export const readManagedClassifications = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => v.parse(selection, input))
+  .validator((input: unknown) => v.parse(requestSelection, input))
   .handler(async ({ data }): Promise<Read> => {
     setResponseHeader('cache-control', 'private, no-store');
     const { realmId, subject, locale, ...query } = data;
@@ -131,6 +136,7 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
           if (
             result.status === 400 &&
             (query.cursor ||
+              query.query ||
               query.answerStatus ||
               query.subjectId ||
               query.emptyFieldId ||

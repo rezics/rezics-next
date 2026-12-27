@@ -131,7 +131,13 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
 
   function resultCurrent() {
     const active = client.getQueryState(queryKey);
-    return current() && active?.data === result && active?.fetchStatus === 'idle' && !active.isInvalidated;
+    return (
+      current() &&
+      active?.data === result &&
+      active?.fetchStatus === 'idle' &&
+      active.dataUpdatedAt === loaded.dataUpdatedAt &&
+      !active.isInvalidated
+    );
   }
 
   const closed = admission === 'denied' || admission === 'unavailable' || !!options.expired;
@@ -154,6 +160,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     resultCurrent,
     router,
     session,
+    sessionOwner: ownerState,
     settled,
     state,
     viewer,

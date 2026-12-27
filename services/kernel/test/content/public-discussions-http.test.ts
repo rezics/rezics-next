@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
@@ -71,7 +71,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       title: 'Translation question',
       licence: 'MIT',
       visibility: 'published',
-      body: fromPlainText('A question'),
+      body: fromMarkdown('A question about Model-甲   42%_fix and >!nightfall!<.'),
       subjectIds: [w.conceptId],
       classification: { policyRevision: 1, choices: [general.id, child.id] },
     });
@@ -118,6 +118,21 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     expect((await w.checked('GET', privateDirectory, undefined, 200)).discussions).toEqual([
       { ...listing, boardId: original.boardId },
     ]);
+    const phrase = '&query=' + encodeURIComponent(' model-甲  42%_fix ');
+    expect((await guest(filtered + phrase)).discussions).toEqual(page.discussions);
+    expect((await guest(filtered + '&query=TRANSLATION')).discussions).toEqual(page.discussions);
+    for (const term of ['nightfall', '42%fix', '42%_fi_', 'question a question', 'model fix', 'Questions']) {
+      expect((await guest(filtered + '&query=' + encodeURIComponent(term))).discussions).toEqual([]);
+    }
+    const board = '/v1/publication-places/' + realmId + '/threads?kind=discussion&query=';
+    expect((await w.checked('GET', board + 'nightfall', undefined, 200)).threads).toEqual([]);
+    expect((await w.checked('GET', board + 'about', undefined, 200)).threads).toMatchObject([{ id: thread.id }]);
+    await guest(filtered + phrase + '&query=other', 400);
+    for (const term of ['  ', 'a\u0000b', '😀'.repeat(129)]) {
+      await guest(filtered + '&query=' + encodeURIComponent(term), 400);
+    }
+    await w.checked('GET', privateDirectory + '?fieldsOnly=yes&query=about', undefined, 400);
+    await w.checked('GET', privateDirectory + '?threadId=' + thread.id + phrase, undefined, 400);
     expect(JSON.stringify(page)).not.toMatch(
       /managerOnly|restrictedWith|boardId|canManage|canClassify|approvable|policyRevision/,
     );
@@ -137,6 +152,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     await guest(directory + '?threadId=' + thread.id, 400);
     await guest(labels + '&fieldsOnly=yes', 400);
     expect((await w.checked('GET', filtered, undefined, 200, viewer)).discussions).toEqual(page.discussions);
+    expect((await w.checked('GET', filtered + phrase, undefined, 200, viewer)).discussions).toEqual(page.discussions);
     await w.checked('GET', privateDirectory, undefined, 403, viewer);
     await w.checked(
       'PUT',
@@ -155,6 +171,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       'board:read',
     ]);
     await w.checked('GET', filtered, undefined, 404, viewer);
+    await w.checked('GET', filtered + phrase, undefined, 404, viewer);
     await w.checked('GET', labels, undefined, 404, viewer);
     expect((await guest(filtered)).discussions).toEqual(page.discussions);
 

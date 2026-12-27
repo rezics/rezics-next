@@ -65,13 +65,15 @@ export function useDiscoveryNavigation(
     if (!link || !key || !router || !rememberHistoryReturnFocus(router, 'realm-discovery', event, owner, { link, key }))
       return;
     event.preventDefault();
-    const href = link.getAttribute('href')!;
-    const target = link.dataset.discoveryFocus;
+    navigate(link.getAttribute('href')!, link.dataset.discoveryFocus, link.ownerDocument);
+  }
+
+  function navigate(href: string, target: string | undefined, document: Document) {
+    if (!router || !current()) return;
     pending.current?.dispose();
     if (transfer) subjectArrivals.get(router)?.dispose();
     if (target) {
       // Only the initiating activation may move focus when an asynchronous list replaces its controls.
-      const document = link.ownerDocument;
       const intent: PendingFocus = { owner, href, target, dispose };
       const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
         if (toLocation.publicHref !== href) return dispose();
@@ -103,5 +105,5 @@ export function useDiscoveryNavigation(
     void router.navigate({ href, resetScroll: !target });
   }
 
-  return { root, guard, visit };
+  return { root, guard, visit, submit: (href: string, document: Document) => navigate(href, 'results', document) };
 }

@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { applyBoardCandidate } from '../../src/content/board-projection.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { capture } from '../support/growth.ts';
@@ -22,13 +21,14 @@ test('managed filters combine the Thread question flag with public acceptance of
     const list = (id: string, query = '', status = 200, bearer = w.owner.bearer) =>
       w.checked('GET', base(id) + '/discussionClassifications?' + query, undefined, status, { bearer });
     const configure = async (id: string) => {
+      const labels = ['Bugs', 'General', ...Array.from({ length: 30 }, (_, n) => 'Section ' + n)];
       const section = {
         id: crypto.randomUUID(),
         name: 'Section',
         source: 'assignment',
         required: true,
         maximum: 1,
-        options: ['Bugs', 'General'].map((label) => ({ id: crypto.randomUUID(), label, managerOnly: false })),
+        options: labels.map((label) => ({ id: crypto.randomUUID(), label, managerOnly: false })),
       };
       await w.checked('PUT', base(id) + '/discussionFields', { policyRevision: 0, fields: [section] }, 200);
       return list(id);
@@ -48,6 +48,7 @@ test('managed filters combine the Thread question flag with public acceptance of
     const bugs = directory.fields[0].options[0].id as string;
     const general = directory.fields[0].options[1].id as string;
     const subjectId = await w.subject('rezics:AIModel');
+    const phrase = '甲'.repeat(256);
     const publish = async (choice: string, question: boolean) =>
       (
         await w.checked('POST', '/v1/threads', {
@@ -55,7 +56,7 @@ test('managed filters combine the Thread question flag with public acceptance of
           title: question ? 'How do I recover this model?' : 'Recovery instructions',
           visibility: 'published',
           licence: 'MIT',
-          body: fromPlainText('Recovery on this model.'),
+          body: fromPlainText('Recovery on this model. ' + phrase),
           subjectId,
           ...(question ? { question: true } : {}),
           classification: { policyRevision: 1, choices: [choice] },
@@ -147,16 +148,18 @@ test('managed filters combine the Thread question flag with public acceptance of
 
     // A rejected raw window must preserve the next question and bind both independent filters.
     const boardId = (await list(realmId, 'threadId=' + question.id)).thread.boardId;
-    for (let index = 0; index < 12; index++) {
-      await applyBoardCandidate(w.db.pool, {
-        boardId,
-        id: newId(routeOf(question.id)!),
-        createdAt: '2199-01-01T00:00:00.000Z',
-        epoch: 1,
-        position: 1n,
-        question: true,
-      });
-    }
+    const stale = Array.from({ length: 12 }, () => newId(routeOf(question.id)!));
+    await w.db.admin.query(
+      `WITH obsolete AS (
+         INSERT INTO content.publication_policy_classification
+           (route, board_id, thread_id, created_at, classification_revision)
+         SELECT $1, $2, id, '2199-01-01T00:00:00Z', 1 FROM unnest($3::uuid[]) AS input(id)
+         RETURNING route, board_id, thread_id, created_at
+       )
+       INSERT INTO content.publication_policy_choice(route, board_id, thread_id, choice_id, created_at)
+       SELECT route, board_id, thread_id, $4, created_at FROM obsolete`,
+      [routeOf(boardId), boardId, stale, bugs],
+    );
     const query = 'questionsOnly=yes&' + open;
     const sparse = await list(realmId, query);
     expect(sparse.discussions).toEqual([]);
@@ -165,6 +168,16 @@ test('managed filters combine the Thread question flag with public acceptance of
     expect(await ids(query + after)).toEqual([question.id]);
     expect((await list(realmId, open + after, 400)).code).toBe('invalid_cursor');
     expect((await list(realmId, 'questionsOnly=yes&' + accepted + after, 400)).code).toBe('invalid_cursor');
+    // A raw UTF-8 phrase in this binding would overflow the cursor's 2 KiB query limit.
+    const filters = directory.fields[0].options.map(({ id }: { id: string }) => id).join(',');
+    const all = query + '&filters=' + filters + '&match=any&subjectId=' + subjectId;
+    const searched = await list(realmId, all + '&query=' + encodeURIComponent(phrase));
+    expect(searched.discussions).toEqual([]);
+    expect(searched.nextCursor).toBeString();
+    const next = '&cursor=' + encodeURIComponent(searched.nextCursor);
+    expect(await ids(all + '&query=' + encodeURIComponent(phrase) + next)).toEqual([question.id]);
+    expect((await list(realmId, all + next, 400)).code).toBe('invalid_cursor');
+    expect((await list(realmId, all + '&query=model' + next, 400)).code).toBe('invalid_cursor');
   } finally {
     await w.close();
   }

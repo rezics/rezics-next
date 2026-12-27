@@ -4,12 +4,16 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
 import { ArrowLeft, X } from 'lucide-react';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
+import { browserSessionOwner } from '../../reader/lifetime';
 import { websiteSignInHref } from '../../session/return-target';
+import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { Byline } from '../../threads/byline';
 import { ConversationKind } from '../../threads/conversation-presentation';
+import { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
+import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
 import { ClassificationWatchEntry } from '../../threads/discussion-watch-entry';
 import { threadLocation } from '../../threads/thread-href';
 import type { CommunityVisitApplication } from '../contract/visit';
@@ -31,6 +35,7 @@ import { classificationHref } from './linked-subject-address';
 import { directoryPaging } from './linked-subject-directory';
 import { useSubjectTrail } from './linked-subject-trail';
 import { managedAddress, managedHref, sharedManagedHref, choiceIds, type ManagedFilters } from './managed-address';
+import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
 
@@ -61,12 +66,13 @@ function Conditions({
   const subject = page.subjects.find((item) => item.id === subjectId);
   const empty = page.fields.find((field) => field.id === emptyFieldId);
   const list: { key: string; title: string; text?: string; href: string }[] = [];
-  function remove(operand: 'answerStatus' | 'questionsOnly') {
+  function remove(operand: 'answerStatus' | 'questionsOnly' | 'query') {
     const next = { ...query };
     delete next.cursor;
     delete next[operand];
     return managedHref(path, next);
   }
+  if (query.query) list.push({ key: 'query', title: m.rcm_search_term({ text: query.query }), href: remove('query') });
   if (query.questionsOnly)
     list.push({ key: 'questions', title: m.board_discussion_questions_only(), href: remove('questionsOnly') });
   if (query.answerStatus)
@@ -201,6 +207,9 @@ function Results({
   current,
   query,
   previous,
+  submit,
+  replySearch,
+  replies,
   locale,
   reload,
   coverSrc,
@@ -212,6 +221,9 @@ function Results({
   current: () => boolean;
   query: ManagedFilters;
   previous: string | undefined;
+  submit: (href: string, document: Document) => void;
+  replySearch: { key: string; viewerId: string | null; isCurrent(): boolean } | undefined;
+  replies: ReturnType<typeof useDiscussionReplyRecovery>;
   locale: string;
   reload: () => void;
 }) {
@@ -223,6 +235,7 @@ function Results({
   const selected = choiceIds(query.filters);
   const only =
     selected.length === 1 &&
+    !query.query &&
     !query.descendants &&
     !query.match &&
     !query.emptyFieldId &&
@@ -260,7 +273,12 @@ function Results({
           {m.realm_linked_subjects()}
         </a>
       </div>
-      {page.fields.length ? <Conditions path={path} page={page} query={query} labels={labels} /> : null}
+      {page.fields.length ? (
+        <>
+          <ManagedSearch path={path} filters={query} submit={submit} />
+          <Conditions path={path} page={page} query={query} labels={labels} />
+        </>
+      ) : null}
       {page.coverage === 'incomplete' ? (
         <p role="status" className="max-w-prose text-sm text-muted-foreground">
           {m.rcm_incomplete()}{' '}
@@ -306,6 +324,18 @@ function Results({
           />
         </div>
       ) : null}
+      {replySearch && page.discussions.length > 0 ? (
+        <DiscussionReplySearch
+          key={replySearch.key}
+          threads={page.discussions}
+          label={m.thread_search_replies()}
+          viewerId={replySearch.viewerId}
+          locale={locale}
+          placeReturn={origin}
+          isCurrent={replySearch.isCurrent}
+          initialText={replies.initialText}
+        />
+      ) : null}
       {!page.fields.length ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.rcm_no_fields()}
@@ -345,6 +375,8 @@ function Results({
             );
           })}
         </FeedRows>
+      ) : query.query ? (
+        replies.empty(page.nextCursor ? m.board_discussion_search_sparse() : m.rcm_search_window_empty())
       ) : page.nextCursor || page.coverage === 'current' ? (
         <p role="status" className="max-w-prose py-4 text-sm text-muted-foreground">
           {page.nextCursor
@@ -417,9 +449,11 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     resultCurrent,
     router,
     session,
+    sessionOwner,
     settled,
     state,
     reader,
+    viewer,
     publicRead,
   } = useClassificationVisit(realmId, {
     operation: 'realm.discussion_classifications',
@@ -430,6 +464,25 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
       readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
   });
   const listing = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result : null;
+  const updating = useContext(ReadingUpdateContext);
+  const replySearch =
+    listing && !updating && sessionOwner.client === client && (!viewer || session.csrfToken) && resultCurrent()
+      ? {
+          key: JSON.stringify([owner, state.__TSR_key, sessionOwner.revision, loaded.dataUpdatedAt]),
+          viewerId: viewer?.subject ?? null,
+          isCurrent: () => browserSessionOwner.getSnapshot() === sessionOwner && resultCurrent(),
+        }
+      : undefined;
+  const { query: term, cursor, ...remaining } = query ?? {};
+  const replies = useDiscussionReplyRecovery({
+    transferOwner: owner,
+    filters: term ? { query: term } : {},
+    href: () => managedHref(path, remaining),
+    returnHref: managedHref(path, query),
+    reader,
+    origin: replySearch,
+    loading: updating || !settled,
+  });
   const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
   const trail = useSubjectTrail({
     client,
@@ -473,6 +526,9 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
             locale={locale}
             coverSrc={coverSrc}
             previous={trail.previousResults}
+            submit={navigation.submit}
+            replySearch={replySearch}
+            replies={replies}
             labels={labels}
             current={resultCurrent}
             reload={reload}

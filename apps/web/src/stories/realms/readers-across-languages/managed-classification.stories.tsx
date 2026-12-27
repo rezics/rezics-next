@@ -107,6 +107,11 @@ export const Section: Story = { render: render({ filters: comparingEditions }) }
 export const Combined: Story = {
   render: render({ filters: comparingEditions + ',' + featured, subjectId: linkedModel.id }),
 };
+export const FindInOpenings: Story = {
+  parameters: publicDirectory,
+  render: render({ ...combined, query: 'side by side' }, 'current', null),
+};
+export const FindInReplies: Story = { render: render({ filters: comparingEditions, query: 'fox' }) };
 export const NoAcceptedAnswer: Story = {
   render: render({ filters: featured, questionsOnly: 'yes', answerStatus: 'no-accepted-answer' }),
 };
@@ -118,6 +123,48 @@ export const Assignment: Story = { render: render('thread') };
 export const Author: Story = { render: render('thread', 'current', first.authorId) };
 export const Conflict: Story = { render: render('thread', 'conflict') };
 export const LostSave: Story = { render: render('thread', 'lost') };
+
+export const SearchWithinSection: Story = {
+  tags: ['interaction', '!dev'],
+  render: render({ filters: comparingEditions, subjectId: linkedModel.id, cursor: 'past_hidden_rows' }, 'sparse'),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const field = await view.findByRole('searchbox', { name: m.rcm_search() });
+    await userEvent.type(field, 'side  by side');
+    await expect(view.getByRole('link', { name: first.title! })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByText(m.board_discussion_search_sparse())).toBeVisible();
+    await userEvent.click(view.getByRole('link', { name: m.threads_next_page() }));
+    const result = await view.findByRole('link', { name: comparison.title! });
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
+    const destination = new URL(result.getAttribute('href')!, 'https://rezics.invalid');
+    const origin = new URL(destination.searchParams.get('placeReturn')!, destination);
+    await expect(origin.searchParams.get('query')).toBe('side by side');
+    await expect(origin.searchParams.get('filters')).toBe(comparingEditions);
+    await expect(origin.searchParams.get('subject')).toBe(linkedModel.id);
+    await expect(origin.searchParams.get('cursor')).toBe('past_hidden_rows');
+  },
+};
+
+export const ChooseRepliesInSection: Story = {
+  ...FindInReplies,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
+    const picker = within(await view.findByRole('search', { name: m.discussion_reply_search_title() }));
+    await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue('fox');
+    const choices = picker.getAllByRole('checkbox');
+    await expect(choices).toHaveLength(2);
+    for (const choice of choices) await expect(choice).not.toBeChecked();
+    await userEvent.click(picker.getByRole('checkbox', { name: /Which translation stayed with you/ }));
+    await userEvent.click(picker.getByRole('button', { name: m.search_submit() }));
+    const matches = await view.findByRole('list', { name: /Which translation stayed with you/ });
+    await expect(within(matches).getByText(/fox’s lines short/)).toBeVisible();
+  },
+};
 
 export const CombineAndReturn: Story = {
   tags: ['interaction', '!dev'],

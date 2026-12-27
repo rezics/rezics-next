@@ -156,6 +156,8 @@ test('Realm filing is atomic at publication, remains independent of references a
       thread.id,
     ]);
     expect(await list('filters=' + specific + '&emptyFieldId=' + form.fields[1].id)).toEqual([]);
+    const originalText = 'filters=' + assigned + '&query=which+one';
+    expect(await list(originalText)).toEqual([thread.id]);
     // Advance the opening after the decision's disclosure proof but before its own write snapshot.
     w.db.pool.options.max = 2;
     const observer = observeSql(w.db.pool);
@@ -184,6 +186,8 @@ test('Realm filing is atomic at publication, remains independent of references a
     expect((await withdrawing).response.status).toBe(409);
     const after = await read();
     expect(after).toMatchObject({ choices: [specific, assigned], revision: 2, approvable: [] });
+    expect(await list(originalText)).toEqual([]);
+    expect(await list('filters=' + assigned + '&query=removed+the')).toEqual([thread.id]);
     expect(await list('filters=' + assigned)).toEqual([thread.id]);
     expect(await list('filters=' + assigned + '&subjectId=' + model)).toEqual([]);
     expect(await list('filters=' + approved)).toEqual([]);
