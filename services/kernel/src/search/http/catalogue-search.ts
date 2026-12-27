@@ -22,6 +22,7 @@ export async function executeCatalogueSearch(input: {
   actor: Actor;
   authorize: (resource: Resource) => Promise<AccessCheck>;
   catalogue: Catalogue;
+  topicSample?: () => boolean;
   context: Omit<PublicSearchReadContext, 'complete'>;
 }): Promise<SearchHttpResponse> {
   const { search, body, actor, active, catalogue, context } = input;
@@ -44,6 +45,7 @@ export async function executeCatalogueSearch(input: {
             deadline: context.deadline,
             bookIdentity: body.descriptions === true && hasPublicBookSearchShape(body),
             ...(authority ? { authority } : {}),
+            ...(input.topicSample && { topicSample: input.topicSample }),
             ...(context.bookPage ? { bookPage: context.bookPage } : {}),
           }),
           body.languages ?? [],

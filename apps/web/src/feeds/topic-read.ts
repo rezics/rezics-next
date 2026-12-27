@@ -13,6 +13,8 @@ import { appliesBookFilters, validZoneCursor } from '../zones/visit';
 import type { ReceivedZonePage } from '../zones/receive';
 import { readZonePage } from '../zones/zone-read';
 import {
+  bookFacetProperties,
+  bookFacetSize,
   bookSearch,
   catalogueSearch,
   topicSelection,
@@ -162,6 +164,12 @@ function credit(names: string[], locale: string) {
   return names.length ? { author: new Intl.ListFormat(locale, { style: 'short' }).format(names) } : {};
 }
 
+function bookFacet(property: BookFacet['property'], concept: string, labels: Record<string, string>, locale: string) {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(concept)) return;
+  const label = interestLabel(pickText(labels, locale).text);
+  if (label) return { property, concept, label };
+}
+
 /** One native page for each visible selection. Never fetch extra books to fill a sparse preview. */
 async function readFilteredBooks(
   { locale, client, authorization, signal }: Reader,
@@ -260,11 +268,20 @@ export async function readCataloguePreview(
     if (type !== 'schema:Book' || (summary && (summary.id !== id || summary.type !== type)))
       return { state: 'unavailable' };
     if (!summary) continue;
+    // Only this unprojected public ID opening supplies optional direct Concept witnesses.
+    const sampleTopics =
+      query.kind === 'all' && !cursor && facts
+        ? bookFacetProperties.flatMap((property) => {
+            const item = facts[property]?.[0];
+            return item?.kind === 'item' ? (bookFacet(property, item.id, item.labels, language) ?? []) : [];
+          })
+        : [];
     books.push({
       id,
       title: summary.label?.value ?? '',
       ...(summary.label?.language ? { language: summary.label.language } : {}),
       ...authorCredit(facts, locale),
+      ...(sampleTopics.length && { sampleTopics }),
       summary,
     });
   }
@@ -272,11 +289,14 @@ export async function readCataloguePreview(
 }
 
 /** The native facet page identifies Concepts but does not supply scheme membership. */
-export async function readBookFacets({ client, locale, signal }: Reader): Promise<BookFacets> {
-  const request = facetRequest({ filter: { type: { in: ['schema:Book'] } }, languages: [locale] }, [
-    { property: 'schema:keywords', size: 8 },
-    { property: 'schema:genre', size: 8 },
-  ]);
+export async function readBookFacets(
+  { client, locale, signal }: Reader,
+  only?: BookFacet['property'],
+): Promise<BookFacets> {
+  const request = facetRequest(
+    { filter: { type: { in: ['schema:Book'] } }, languages: [locale] },
+    (only ? [only] : bookFacetProperties).map((property) => ({ property, size: bookFacetSize })),
+  );
   const result = await readFacetPage(request, (body) =>
     client.subjects.$facets.post(body, {
       fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
@@ -288,13 +308,12 @@ export async function readBookFacets({ client, locale, signal }: Reader): Promis
     return { state: result.status === 'preparing' ? 'preparing' : 'unavailable', retryAt: result.retryAt };
   }
   const terms: BookFacet[] = [];
-  for (let index = 0; index < 8; index++) {
+  for (let index = 0; index < bookFacetSize; index++) {
     for (const { property, values } of result.page.facets) {
       const item = values[index];
       if (!item || (property !== 'schema:keywords' && property !== 'schema:genre')) continue;
-      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(item.value)) continue;
-      const label = interestLabel(pickText(item.labels, locale).text);
-      if (label) terms.push({ property, concept: item.value, label });
+      const term = bookFacet(property, item.value, item.labels, locale);
+      if (term) terms.push(term);
     }
   }
   return { state: 'ready', facets: terms };
