@@ -1,5 +1,6 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareChangedDiscussionForm } from '../../../kernel/fake/discussion-form';
+import { prepareChangedDiscussionForm, prepareMissingSection } from '../../../kernel/fake/discussion-form';
+import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { comparingEditions } from '../../../kernel/fake/managed-classification';
 import { managedHref } from '../../../community/realm-community/managed-address';
 import type { Meta } from '@storybook/react-vite';
@@ -319,5 +320,57 @@ export const ChangedDiscussionForm = {
     await expect(send).toBeEnabled();
     await userEvent.click(writer.getByRole('checkbox', { name: /Book club/ }));
     await expect(send).toBeDisabled();
+  },
+};
+
+function missingSection(scenario: 'writer' | 'manager' | 'empty') {
+  const prepareFixture = () => prepareMissingSection(scenario !== 'empty');
+  return () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={scenario === 'writer' ? undefined : realmSettingsOwnerId}
+      path={`/discussions/new/${interfaceRealmId}`}
+      prepareFixture={prepareFixture}
+    />
+  );
+}
+
+async function openSection(context: { canvasElement: HTMLElement }) {
+  await newThreadReady(context);
+  const writer = within(context.canvasElement);
+  const summary = (await writer.findByText(m.rfm_title(), { selector: 'summary span' })).closest('summary')!;
+  await userEvent.click(summary);
+  await waitFor(() => expect(writer.getByRole('button', { name: m.rfc_refresh() })).toBeVisible());
+  return writer;
+}
+
+export const MissingSection = {
+  render: missingSection('writer'),
+  play: async (context: { canvasElement: HTMLElement }) => {
+    const writer = await openSection(context);
+    await expect(await writer.findByText(m.rfc_repair_field())).toBeVisible();
+    await expect(writer.queryByText('Comparing editions')).toBeNull();
+    await expect(writer.getByRole('checkbox', { name: /Editorial updates/ })).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+export const ManagerSection = {
+  render: missingSection('manager'),
+  play: async (context: { canvasElement: HTMLElement }) => {
+    const writer = await openSection(context);
+    const choice = writer.getByRole('checkbox', { name: /Editorial updates/ });
+    await expect(writer.queryByText(m.rfc_repair_field())).toBeNull();
+    await expect(writer.queryByText(m.rfc_repair_manager({ manage: m.rw_realm_manage() }))).toBeNull();
+    await userEvent.click(choice);
+    await expect(choice).toBeChecked();
+  },
+};
+
+export const EmptySection = {
+  render: missingSection('empty'),
+  play: async (context: { canvasElement: HTMLElement }) => {
+    const writer = await openSection(context);
+    await expect(await writer.findByText(m.rfc_repair_manager({ manage: m.rw_realm_manage() }))).toBeVisible();
   },
 };

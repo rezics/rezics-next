@@ -63,6 +63,16 @@ export function DiscussionChoicePicker({
         const selected = field.options.filter((option) => choices.includes(option.id));
         const options = field.options.filter((option) => rules.paths.has(option.id));
         const missing = field.required && !selected.length;
+        // A different selection can release a combination or limit. Only a missing
+        // path or an inherited management requirement rules out a choice entirely.
+        const needsRepair =
+          missing &&
+          !options.some((option) => page.canManage || !rules.paths.get(option.id)!.some((value) => value.managerOnly));
+        const hint = !options.length
+          ? m.rfc_no_choices()
+          : missing
+            ? m.rfc_required({ maximum: field.maximum })
+            : m.rfc_count({ count: selected.length, maximum: field.maximum });
         const details = `${prefix}-${field.id}`;
         return (
           <fieldset key={field.id} className="min-w-0 space-y-1" aria-describedby={details}>
@@ -70,11 +80,11 @@ export function DiscussionChoicePicker({
               <bdi>{field.name}</bdi>
             </legend>
             <p id={details} className={missing ? 'text-sm font-medium' : 'text-sm text-muted-foreground'}>
-              {!options.length
-                ? m.rfc_no_choices()
-                : missing
-                  ? m.rfc_required({ maximum: field.maximum })
-                  : m.rfc_count({ count: selected.length, maximum: field.maximum })}
+              {needsRepair
+                ? page.canManage
+                  ? m.rfc_repair_manager({ manage: m.rw_realm_manage() })
+                  : m.rfc_repair_field()
+                : hint}
             </p>
             <div className="grid min-w-0 gap-x-4 sm:grid-cols-2">
               {options.map((option) => {

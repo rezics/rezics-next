@@ -14,7 +14,9 @@ Returning to public restores the policy and any decisions that still apply.
    remove at least two in the same update.
 2. For **Direct selection**, add local labels such as “Reading notes” or look up exact public Subjects.
    Search by name or paste a Subject link or ID. A required field needs at least one option
-   without direct or inherited restrictions.
+   without direct or inherited restrictions. A required field may consist entirely of exact Subjects.
+   If every unrestricted choice depends on a Subject, the editor warns that losing access could prevent
+   writers from publishing. A local label with no parent or restrictions keeps a choice available.
 3. For **Manager approval**, add only exact Subjects. A manager can approve a reference on a
    published discussion whose opening post links that Subject. Editing the opening ends approval.
    Setting up the field leaves existing discussions unchanged.
@@ -40,6 +42,11 @@ edit the named option to remove a condition or raise the limit before reviewing 
 If removing an option leaves a broken parent or condition, edit each affected choice before saving.
 An unavailable Subject keeps a removable slot. Reload to check access or explicitly remove it.
 Review distinguishes editions with the same name and shows the choices being removed.
+
+If a writer has no available choice in a required field, restore access to the Subject, provide
+an unrestricted option or make the field optional. A child of an unavailable Subject also disappears.
+A manager can still use a visible manager-only option. After the repair, writers can refresh the
+choices in the composer without retyping their discussion.
 
 ## Request ownership
 

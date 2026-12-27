@@ -103,19 +103,24 @@ export function unavailable(option: Option) {
   return option.label === undefined && option.subjectId === undefined;
 }
 
+// Every root is itself selectable. A descendant cannot remove an inherited
+// restriction or its parent's dependency on a public Subject.
+function unrestrictedRoot(option: Option) {
+  return !option.parentId && !option.managerOnly && !option.restrictedWith;
+}
+
+export function reliesOnSubjects(field: Field) {
+  const roots = field.options.filter(unrestrictedRoot);
+  return field.required && roots.length > 0 && roots.every((option) => !!option.subjectId);
+}
+
 export function fieldIssue(field: Field, fields: Field[]): OptionIssue | 'unavailable' | 'required' {
   if (field.options.some(unavailable)) return 'unavailable';
   for (const option of field.options) {
     const issue = optionIssue(field, option, fields);
     if (issue) return issue;
   }
-  if (
-    field.required &&
-    !field.options.some((option) =>
-      [option, ...(parents(field, option) ?? [])].every((value) => !value.managerOnly && !value.restrictedWith),
-    )
-  )
-    return 'required';
+  if (field.required && !field.options.some(unrestrictedRoot)) return 'required';
   return null;
 }
 
