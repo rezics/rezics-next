@@ -3280,7 +3280,11 @@ export function createNativePublicFilterSourceBinding(
         cost,
         {
           inputLimit,
-          batch: heldBirth !== undefined || request.homeLimit !== undefined || mixed,
+          batch:
+            heldBirth !== undefined ||
+            request.homeLimit !== undefined ||
+            mixed ||
+            admitsPreparedSubjectEvents(joined.cut, inputLimit),
           subjectRange:
             boundSubjectPublication(joined.cut, { execution: request.execution, queried: joined.queried }) &&
             (heldBirth !== undefined || request.homeLimit !== undefined || replay !== null),
@@ -5501,9 +5505,25 @@ export function createNativePublicFilterSourceBinding(
     );
   }
 
-  // Use the same admission for producing a batched home walk and reopening
-  // its counted event receipts. Only the bound Subject publication can
-  // additionally coalesce a range of commands for the same original.
+  // Ordinary prepared Subject cuts can count events inside one open window.
+  // This grants neither a wider home walk nor a packed Subject range.
+  function admitsPreparedSubjectEvents(cut: Awaited<ReturnType<typeof loadBootstrap>>, inputLimit: number) {
+    const { row, definition } = cut;
+    const { capture } = definition;
+    return (
+      inputLimit <= 64 &&
+      row.state === 'adopted' &&
+      row.snapshot_kind === 'prepared' &&
+      row.publication_job === null &&
+      row.coverage_publication === null &&
+      row.held_birth === null &&
+      !('catalogueCoverage' in capture) &&
+      !('representation' in capture) &&
+      !('purpose' in capture) &&
+      !('facetPopulation' in capture)
+    );
+  }
+
   function admitsRepairHomeBatch(cut: Awaited<ReturnType<typeof loadBootstrap>>, subjectPublication: boolean) {
     return subjectPublication || 'representation' in cut.definition.capture || preparedStatementFacet(cut);
   }
@@ -5939,7 +5959,11 @@ export function createNativePublicFilterSourceBinding(
             expected = scanned.next;
             expectedWindowBatch = scanned.batch;
           } else {
-            if (record.bridgeEvents !== undefined && !admitsRepairHomeBatch(cut, subjectPublication))
+            if (
+              record.bridgeEvents !== undefined &&
+              !admitsRepairHomeBatch(cut, subjectPublication) &&
+              !admitsPreparedSubjectEvents(cut, row.input_limit)
+            )
               throw new BindingError('binding_mismatch');
             const bridge = await advanceCreationBridge(
               input.bootstrap,
