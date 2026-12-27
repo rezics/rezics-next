@@ -513,6 +513,7 @@ export function createRealmSubjectLifecycle(input: {
       if (!native.subjects.includes(id)) removed.add(id);
     }
     const originals = uniqueIds([...native.subjects, ...removed]);
+    const active = new Set(native.active ? native.subjects : []);
     for (const part of chunks(originals, 100)) {
       const batch = await observeRealmSubjectIdentities(
         pool,
@@ -520,7 +521,7 @@ export function createRealmSubjectLifecycle(input: {
         input.readIdentityMappings,
         native.active && native.kind === 'discussion',
         deadline,
-        { realm, thread },
+        { realm, thread, active },
       );
       for (const [index, original] of part.entries()) {
         const { terminal, identityEpoch, discussionType } = batch.identities[index]!;
@@ -536,8 +537,8 @@ export function createRealmSubjectLifecycle(input: {
           revision: native.revision,
           board: native.board,
           kind: native.kind,
-          active: native.active && native.subjects.includes(original),
-          discussionType: native.subjects.includes(original) ? discussionType : null,
+          active: active.has(original),
+          discussionType,
         };
         await candidates.write(candidate, source, 'live', deadline, batch.prior.get(original));
       }
@@ -657,8 +658,7 @@ export function createRealmSubjectLifecycle(input: {
       await advance(cursor, true);
       return { state: 'done', after: null };
     }
-    const batch = await observeRealmSubjectIdentities(pool, [work.original], input.readIdentityMappings, true, deadline);
-    const { terminal, identityEpoch, discussionType } = batch.identities[0]!;
+    let batch: Awaited<ReturnType<typeof observeRealmSubjectIdentities>> | undefined;
     for (const row of rows) {
       if (!row.active) continue;
       const native = await readThreadState(pool, row.thread, deadline);
@@ -675,6 +675,8 @@ export function createRealmSubjectLifecycle(input: {
         !native.subjects.includes(row.original)
       )
         continue;
+      batch ??= await observeRealmSubjectIdentities(pool, [work.original], input.readIdentityMappings, true, deadline);
+      const { terminal, identityEpoch, discussionType } = batch.identities[0]!;
       await candidates.repairIdentity(
         row,
         {
@@ -685,7 +687,7 @@ export function createRealmSubjectLifecycle(input: {
         deadline,
       );
     }
-    await batch.verify();
+    await batch?.verify();
     const last = rows.at(-1)!;
     const after = { route: last.route, realm: last.realm, thread: last.thread };
     await advance(after, false);

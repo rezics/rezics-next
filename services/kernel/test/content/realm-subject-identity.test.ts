@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { createRealmSubjectCandidates } from '../../src/content/realm-subject-candidates.ts';
+import { createRealmSubjectCandidates, projectRealmSubjectIdentity } from '../../src/content/realm-subject-candidates.ts';
 import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
-import { createRealmSubjectLifecycle } from '../../src/content/realm-subject-lifecycle.ts';
+import {
+  createRealmSubjectLifecycle,
+  projectRealmSubjectIdentityMappings,
+} from '../../src/content/realm-subject-lifecycle.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 
@@ -34,12 +37,22 @@ test.serial(
       let reads = 0;
       const census = createRealmSubjectCensus(pool, async (_, ids) =>
         ids.map((id) =>
-          ++reads === 1 ? { terminal: null, identityEpoch: null } : { terminal: id, identityEpoch: '9007199254740993' },
+          projectRealmSubjectIdentity(
+            ++reads === 1
+              ? { state: 'absent' }
+              : { state: 'mapped', original: id, terminal: id, epoch: 9007199254740993n },
+          ),
         ),
       );
       const cut = await census.capture(route, deadline());
       await census.step(route, deadline());
       const initial = await census.observe(route, deadline());
+      const fenced = createRealmSubjectCensus(pool, async () =>
+        projectRealmSubjectIdentityMappings([{ state: 'unavailable', reason: 'bootstrap' }]),
+      );
+      await expect(fenced.step(route, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(await census.observe(route, deadline())).toEqual(initial);
+      expect(await links()).toEqual([]);
       // An identity event can pass this key before its first insertion.
       await expect(census.step(route, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
       expect(await census.observe(route, deadline())).toEqual(initial);
@@ -70,6 +83,15 @@ test.serial(
       const redirect = { terminal: sibling, identityEpoch: '2' };
       const repair = createRealmSubjectLifecycle({ pool, readIdentityMappings: async () => [redirect] });
       const baseline = await ticket('1');
+      const pending = createRealmSubjectLifecycle({
+        pool,
+        readIdentityMappings: async () =>
+          projectRealmSubjectIdentityMappings([
+            { state: 'pending', original, job: { jobId: baseline.eventId, epoch: 2n } },
+          ]),
+      });
+      await expect(pending.identityPage(baseline, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(await snapshot()).toMatchObject(first);
       expect((await repair.identityPage(baseline, deadline())).state).toBe('more');
       expect(await snapshot()).toMatchObject({
         ...first,
@@ -116,6 +138,8 @@ test.serial(
         store.repairIdentity(beforeRemoval, { terminal: null, identityEpoch: null, discussionType: null }, deadline()),
       ).rejects.toMatchObject({ code: 'dependency_unavailable' });
       expect((await snapshot()).active).toBe(false);
+      // A withdrawn association no longer depends on the retired Subject's availability.
+      expect((await pending.identityPage(await ticket('3'), deadline())).state).toBe('more');
       expect(await coverage()).toEqual(removed);
     } finally {
       await world.close();
