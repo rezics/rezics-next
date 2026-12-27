@@ -9,3 +9,5 @@ export function ProfileCard(props: Omit<ComponentProps<typeof SettingsProfileCar
 export { ProfileFeedback };
 export { PublicViewsCard } from '../public-views';
 export { ProfileNavigation } from '../profile-navigation';
+export { kindName, useProfileShowcase } from '../profile-showcase-view';
+export { targetPath } from '../profile-showcase';

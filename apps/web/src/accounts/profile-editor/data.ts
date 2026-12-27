@@ -3,6 +3,7 @@ import { serverSettingsTimer } from '../../settings/adapters/ambient';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import {
+  admitProfileLinks,
   createEditableProfileSource,
   EditableProfileReadError,
   nativeProfileFailure,
@@ -123,6 +124,8 @@ export async function writeTarget(
     return { ok: false as const, status: 403, message: '' };
   if (current.profile.kind !== 'organization' && input.patch.speakersListed !== undefined)
     return { ok: false as const, status: 400, message: '' };
+  if (!(await admitProfileLinks(input.patch.links, current.profile.links, signal)))
+    return { ok: false as const, status: 422, message: '' };
   // PATCH evaluates current actor/principal/assignment/floor, grants, operator and consent natively at command T.
   const headers = {
     authorization,

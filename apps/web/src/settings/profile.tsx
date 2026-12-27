@@ -24,6 +24,9 @@ import {
 } from './profile-write';
 import { useProfileEditor } from './profile-write-query';
 import { ProfileAvatar, useProfileAvatarUpload } from './profile-avatar';
+import { useSettingsOperation } from './adapters/shell';
+import { newProfileLinks } from './profile-showcase';
+import { availableLink, useProfileShowcase } from './profile-showcase-view';
 import { ProfileLinks } from './profile-links';
 import { useAccounts } from './managed-account-capabilities';
 import { ProfilePreview } from './profile-preview';
@@ -285,7 +288,14 @@ export function ProfileCard({
   const changed = Object.keys(profilePatch).length > 0;
   const admitted = (field: 'displayName' | 'biography' | 'avatar' | 'links') =>
     profileFieldAdmitted(field, state.editing);
-  const canSubmitPatch = changed && profilePatchAdmitted(profilePatch, state.editing);
+  const showcase = useProfileShowcase(
+    profile?.accountId ?? '',
+    profile?.links ?? [],
+    useSettingsOperation('collection.get'),
+  );
+  const added = newProfileLinks(profilePatch.links ?? [], state.known?.links ?? []);
+  const blocked = profile?.links.some((link, index) => added.includes(link) && !availableLink(showcase.rows[index]));
+  const canSubmitPatch = changed && !blocked && profilePatchAdmitted(profilePatch, state.editing);
   const justSaved = state.phase === 'saved' && state.scope === 'profile';
   const localPreview = profileHasLocalPreview(changed, !!avatar.state.url, state.attempt, state.acknowledged);
   const errorMessage = (field: string) =>
@@ -330,7 +340,7 @@ export function ProfileCard({
             aria-busy={busy || uploading}
             onSubmit={(event) => {
               event.preventDefault();
-              if (closed || !editor.canWrite()) return;
+              if (closed || blocked || !editor.canWrite()) return;
               const invalidFields = Object.keys(profileFieldErrors(profile));
               if (invalidFields.length) {
                 submittedDraft.current = profile;
@@ -477,6 +487,7 @@ export function ProfileCard({
             >
               {fieldError('links')}
               <ProfileLinks
+                showcase={showcase}
                 links={profile.links}
                 disabled={closed || !admitted('links')}
                 onChange={(links) => editor.edit({ links })}
@@ -498,7 +509,10 @@ export function ProfileCard({
                 links={profile.links.slice(0, 5).map((link, index) => ({
                   label: link.label,
                   url: link.url,
-                  valid: !validationErrors[`label-${index}`] && !validationErrors[`url-${index}`],
+                  valid:
+                    availableLink(showcase.rows[index]) &&
+                    !validationErrors[`label-${index}`] &&
+                    !validationErrors[`url-${index}`],
                 }))}
               />
             ) : null}
