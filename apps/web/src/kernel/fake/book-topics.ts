@@ -106,8 +106,10 @@ export const routes: FakeRoute[] = [
           .filter(({ label, description }) =>
             [label.value, description?.value].some((value) => value?.toLowerCase().includes(query)),
           )
-          .sort((a, b) =>
-            input.sort === 'id' ? a.id.localeCompare(b.id) : a.label.value.localeCompare(b.label.value, locale),
+          .sort(
+            (a, b) =>
+              a.label.value.localeCompare(b.label.value, locale) ||
+              (input.sort === 'name' ? a.id.localeCompare(b.id) : 0),
           );
         return {
           status: 200,
@@ -132,7 +134,11 @@ export const routes: FakeRoute[] = [
       const locale = languageList(input.languages)[0] ?? 'en';
       const results = owner.works
         .filter((entry) => matches(entry, filter))
-        .sort((a, b) => pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale));
+        .sort(
+          (a, b) =>
+            pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale) ||
+            (input.sort === 'name' ? a.id.localeCompare(b.id) : 0),
+        );
       if (!input.representation && owner.pending.delete('all'))
         return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '2' } };
       if (!input.representation)
@@ -143,7 +149,7 @@ export const routes: FakeRoute[] = [
             // Two sample works share a tag. One has a genre with exactly the same name.
             if (
               !owner.hold.sample ||
-              input.sort !== 'id' ||
+              input.sort !== 'name' ||
               input.cursor ||
               (entry !== owner.works[0] && !entry.items?.['schema:genre'])
             )

@@ -235,10 +235,10 @@ export async function readCataloguePreview(
   const state = catalogueSearch(query, language);
   if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, state);
   const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
-  // An exact Type has no statement or spoiler predicate. Keep the same public shape as Catalogue.
-  // The broad preview samples ID order. Search keeps its ordinary title order.
+  // Select title order explicitly for every All books window, including continuations.
+  // Literal searches keep the native relevance order.
   const outcome = await readSearchOutcome(
-    query.kind === 'all' ? { ...request, sort: 'id' } : request,
+    query.kind === 'all' ? { ...request, sort: 'name' } : request,
     (body) =>
       client.subjects.$search.post(body, {
         fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
@@ -268,7 +268,7 @@ export async function readCataloguePreview(
     if (type !== 'schema:Book' || (summary && (summary.id !== id || summary.type !== type)))
       return { state: 'unavailable' };
     if (!summary) continue;
-    // Only this unprojected public ID opening supplies optional direct Concept witnesses.
+    // Only the first public sample page can supply optional direct Concept labels.
     const sampleTopics =
       query.kind === 'all' && !cursor && facts
         ? bookFacetProperties.flatMap((property) => {
