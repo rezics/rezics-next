@@ -2,6 +2,7 @@ import type { KernelClient, SubjectLinksResponse } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { gameTarget, gameUuid } from '../game-profile';
+import { gameSources } from './external';
 import { spoilerLevel } from '../../pages/shared';
 
 export const gameMemberships = {
@@ -11,11 +12,20 @@ export const gameMemberships = {
 } as const;
 export type Membership = keyof typeof gameMemberships;
 export type GameDefinitions = Pick<Release, 'properties' | 'types'>;
-export type ContentAddress = { id: string; context: string; group: Membership | 'included'; cursor?: string };
+export type ContentAddress = {
+  id: string;
+  context: string;
+  group: Membership | 'included' | 'packages';
+  cursor?: string;
+};
+export const packageRequirement = 'rezics:requires';
+const versionConstraint = 'rezics:versionConstraint';
+const packageHolders = ['rezics:Package', 'rezics:PackageRelease'];
 export const includedProperty = 'rezics:includedWork';
 export type GameContentItem = {
   statement: string;
   spoiler: number;
+  requirement?: { versions: string[]; sources: string[]; digest: string };
   summary: SubjectLinksResponse['links'][number]['summary'] | null;
 };
 export type GameContentWindow =
@@ -27,6 +37,19 @@ export type GameContentWindow =
       count?: SubjectLinksResponse['count'];
       caughtUp: boolean;
     };
+
+export function packageRequirementsAdmitted(release: GameDefinitions, type: string) {
+  const field = release.properties[packageRequirement];
+  return (
+    field?.datatype === 'wikibase-item' &&
+    !!field.relation?.inverse &&
+    field.relation.inverse !== 'none' &&
+    gameTarget(release, packageRequirement, type) &&
+    field.qualifiers?.includes(versionConstraint) &&
+    release.properties[versionConstraint]?.datatype === 'string' &&
+    packageHolders.some((holder) => release.types[holder]?.properties.includes(packageRequirement))
+  );
+}
 
 export function gameMembershipAdmitted(release: GameDefinitions, group: Membership, work: string) {
   const { type, property } = gameMemberships[group];
@@ -45,7 +68,7 @@ export function validContentAddress(input: ContentAddress) {
     !!input &&
     gameUuid.test(input.id) &&
     gameUuid.test(input.context) &&
-    (input.group === 'included' || Object.hasOwn(gameMemberships, input.group)) &&
+    (input.group === 'included' || input.group === 'packages' || Object.hasOwn(gameMemberships, input.group)) &&
     (input.cursor === undefined ||
       (typeof input.cursor === 'string' && input.cursor.length > 0 && input.cursor.length <= 4096))
   );
@@ -61,7 +84,12 @@ export async function readGameContent(
   if (!validContentAddress(address)) return { ok: false, reason: 'invalid' };
   try {
     const { id, context, group, cursor } = address;
-    const expected = group === 'included' ? undefined : gameMemberships[group];
+    const expected =
+      group === 'included'
+        ? undefined
+        : group === 'packages'
+          ? { property: packageRequirement, types: packageHolders }
+          : { property: gameMemberships[group].property, types: [gameMemberships[group].type] };
     const property = expected?.property ?? includedProperty;
     const query = { context, property, language: locale, limit, ...(cursor ? { cursor } : {}) };
     const endpoint = client.subjects({ id });
@@ -79,6 +107,7 @@ export async function readGameContent(
     const page = response.data;
     if (
       'links' in page !== !!expected ||
+      typeof page.freshness?.caught_up !== 'boolean' ||
       encodedBytes(page) > limit * 131072 + 65536 ||
       (page.next !== null &&
         (typeof page.next !== 'string' || !page.next || page.next === cursor || page.next.length > 4096))
@@ -88,6 +117,7 @@ export async function readGameContent(
       'links' in page
         ? page.links.map((row) => ({
             holder: row.subject,
+            holderType: row.type,
             statement: row.statement,
             property: row.property,
             summary: row.summary,
@@ -116,7 +146,7 @@ export async function readGameContent(
         record.property !== property ||
         (summary &&
           (!gameUuid.test(summary.id) ||
-            (expected ? summary.id !== holder || summary.type !== expected.type : summary.id !== target))) ||
+            (expected ? summary.id !== holder || !expected.types.includes(summary.type) : summary.id !== target))) ||
         (fact &&
           (fact.id !== statement ||
             fact.property.id !== property ||
@@ -127,6 +157,49 @@ export async function readGameContent(
       )
         return { ok: false, reason: 'unavailable' };
       seen.add(key);
+      if (group === 'packages') {
+        // Only the exact disclosed dependency can name a package. Never send its synopsis or art.
+        if (!fact || !summary?.label?.value.trim() || (fact.rank !== 'normal' && fact.rank !== 'preferred')) continue;
+        if (
+          !('holderType' in record) ||
+          record.holderType !== summary.type ||
+          typeof summary.label.language !== 'string' ||
+          !fact.rezics.release ||
+          !Array.isArray(fact.references)
+        )
+          return { ok: false, reason: 'unavailable' };
+        const versions: string[] = [];
+        for (const part of fact.qualifiers) {
+          if (
+            part.property.id !== versionConstraint ||
+            part.property.data_type !== 'string' ||
+            part.value.type !== 'value' ||
+            typeof part.value.content !== 'string' ||
+            !part.value.content.trim()
+          )
+            break;
+          versions.push(part.value.content);
+        }
+        if (versions.length !== fact.qualifiers.length) continue;
+        rows.push({
+          statement,
+          spoiler: 0,
+          summary: {
+            id: holder,
+            label: summary.label,
+            type: summary.type,
+            types: summary.types,
+            creativeWork: summary.creativeWork,
+            cover: null,
+          },
+          requirement: {
+            versions,
+            sources: gameSources(fact).map((source) => source.href),
+            digest: fact.rezics.release,
+          },
+        });
+        continue;
+      }
       rows.push({
         statement,
         spoiler: fact ? spoilerLevel(fact) : 0,
@@ -137,7 +210,7 @@ export async function readGameContent(
       ok: true,
       rows,
       next: page.next,
-      ...(page.count ? { count: page.count } : {}),
+      ...(group !== 'packages' && page.count ? { count: page.count } : {}),
       caughtUp: page.freshness.caught_up,
     };
   } catch {

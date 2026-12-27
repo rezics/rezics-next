@@ -38,7 +38,7 @@ function unspoiled(statement: GameStatement) {
   );
 }
 
-function sources(statement: GameStatement) {
+export function gameSources(statement: GameStatement) {
   const addresses = new Map<string, URL>();
   for (const reference of statement.references) {
     if (!Array.isArray(reference?.parts)) continue;
@@ -76,12 +76,13 @@ export function gameExternalReading(subject: Subject, fields: readonly string[])
       return [{ statement: row, value: row.value.content }];
     });
   };
-  const version = subject.type === gameReleaseType ? facts(versionProperty, 'string')[0]?.value.trim() : undefined;
+  const published = subject.type === gameReleaseType ? facts(versionProperty, 'string')[0] : undefined;
+  const version = published?.value.trim();
   const links = gameDestinationProperties.flatMap((property) =>
     facts(property, 'url').flatMap(({ statement, value }) => {
       const url = catalogueDestinationUrl(value);
       if (!url) return [];
-      const citations = sources(statement).filter((source) => source.href !== url.href);
+      const citations = gameSources(statement).filter((source) => source.href !== url.href);
       return [{ property, id: statement.id, url, sources: citations }];
     }),
   );
@@ -97,6 +98,7 @@ export function gameExternalReading(subject: Subject, fields: readonly string[])
   });
   return {
     version,
+    versionSources: published && version ? gameSources(published.statement) : [],
     links: choices.map(({ link, host, path, ordinal }) => ({
       ...link,
       path: counts.get(host)! > 1 ? link.url.pathname : undefined,

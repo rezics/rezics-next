@@ -19,6 +19,17 @@ the available releases against your installed runtime. Inspect any missing depen
 before downloading. A [creative asset](../creation/assets.md) can have its own creator,
 format, terms and version history even when it ships with the game.
 
+## Is a translation included?
+
+On a game or visual novel, open **Releases** and choose your platform and language.
+The list shows languages recorded for each release. To look for a separate translation,
+use **Show all languages** and keep your platform selected. Open your exact release and
+expand **Patches, language packs and other packages**.
+
+A language pack numbered 3.1 might require game version 1.0. Check the required game
+version and follow the pack’s title for its other prerequisites. A newer release may
+already list your language. Confirm compatibility with the cited sources.
+
 ## Which copy do I have?
 
 - Record a store purchase in [Library](../personal/library.md), even on a device where

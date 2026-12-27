@@ -84,6 +84,30 @@ work membership can supply a play, download or store action. Validate HTTPS agai
 parsed host and href together, and open the exact URL in a separate tab without an opener, referrer or appended
 Realm. Source and reader replacement retire the controls with the mounted reading.
 
+## Packages for one release
+
+[Release choice](../../../../../../docs/catalogue/games.md#choose-a-release-for-a-language-or-patch)
+uses the overview’s existing release lifetime and pinned definitions. The first ambiguous case is two
+same-title Windows releases with different listed languages. A package for the older release must
+never contribute a language or a download to either row. In the routed Ferryman example, June lists
+English. Open its separate Traditional Chinese pack 3.1 and check its 1.0 prerequisite. August lists
+Traditional Chinese directly and has a font patch instead. Harbour Lights shows a controller patch and
+a separate mod with no stated version constraint.
+
+Opening the disclosure adds one native inverse `rezics:requires` read for the exact release and Context.
+Only an admitted Package or PackageRelease holder with matching statement, target and labelled summary
+can appear. Omit deprecated or gated statements and qualifiers other than literal
+`rezics:versionConstraint` strings. Show the cited HTTPS hosts separately for the published game version
+and each dependency. A package’s own page supplies its kind and other requirements. The reader does
+not evaluate version expressions, inspect story content or fetch individual package records in the list.
+
+The closed reader retains its original cost. Each deliberate page costs O(rows + disclosed bytes) under
+the existing Game content limits of 20 rows, 128 KiB per row and 20 × 128 KiB + 64 KiB per response.
+Keep one current page and at most 64 addresses with 4,096-character cursors. Empty pages can advance.
+Failure retires the rows and permits retry. Repeated addresses and the traversal limit offer a fresh
+start. Return carries only the usual Subject address, holder, statement and optional cursor. Restore
+focus after rereading the matching visible occurrence. Closing discards the current window.
+
 ## Subject preparation handoffs
 
 Decision: Subject supplies undefined to Game for both absent preferences and the shared `defaultReader` sentinel;

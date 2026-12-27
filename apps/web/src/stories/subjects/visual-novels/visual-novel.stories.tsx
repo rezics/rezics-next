@@ -10,14 +10,18 @@ import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { PageStory } from '../../page';
 
-function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' }) {
+function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' }) {
   const locale = getLocale();
-  const prepare = useMemo(() => () => prepareGameShowcase('rich', 'show'), []);
-  const id = entry === 'exact' ? letterReleases[2]!.id : visualNovel.id;
+  const prepare = useMemo(
+    () => () => prepareGameShowcase(entry === 'linux' ? 'package-failure' : 'rich', 'show'),
+    [entry],
+  );
+  const id =
+    entry === 'work' ? visualNovel.id : letterReleases[{ pack: 0, cartridge: 1, exact: 2, linux: 3 }[entry]]!.id;
   const start = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
   return (
     <PageStory
-      key={locale}
+      key={locale + entry}
       visitor="Signed In"
       accountId={accounts.accounts[0]!.id}
       credentialMode="session"
@@ -88,6 +92,36 @@ export const WindowsReleases: Story = {
 export const Exact: Story = {
   name: 'Translated Windows release',
   args: { entry: 'exact' },
+};
+
+export const LanguagePack: Story = {
+  name: 'English Windows release with a separate language pack',
+  args: { entry: 'pack' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check the required game version on the language pack. The later Windows release already lists Traditional Chinese and has a separate font patch.',
+      },
+    },
+  },
+};
+
+export const PackagePages: Story = {
+  name: 'Linux release with a failed second package page',
+  args: { entry: 'linux' },
+  parameters: {
+    docs: {
+      description: {
+        story: 'Open the separate packages and advance past 20 typeface mods. Retry the failed page to reach Vollkorn.',
+      },
+    },
+  },
+};
+
+export const Cartridge: Story = {
+  name: 'Cartridge with no listed packages',
+  args: { entry: 'cartridge' },
 };
 
 export const Characters: Story = {
