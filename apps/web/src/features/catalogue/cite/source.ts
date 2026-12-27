@@ -15,6 +15,7 @@ type Reading = NonNullable<ReturnType<typeof subjectBody>>;
 type Item = ReturnType<typeof editionCitation>;
 export type Source = CitationText & {
   isbn?: string;
+  csl?: ReturnType<typeof citationMetadata>;
   subjectType: string;
   sourcesHref: string;
   missing: string[];
@@ -65,22 +66,39 @@ function propertyLabel({ definitions, locale }: EditionCitationInput, property: 
   return line(fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text);
 }
 
-export function citationDetails(read: EditionCitationInput, item: Item) {
-  const recording = read.subject.type === 'schema:MusicRecording' ? citationFields(read) : undefined;
+function recordingCitation(read: EditionCitationInput) {
+  if (read.subject.type !== 'schema:MusicRecording') return;
+  const fields = citationFields(read);
+  const artists = fields.creditNames('schema:byArtist', read.locale);
+  return {
+    type: 'song' as const,
+    performer: artists.length ? artists.map((literal) => ({ literal })) : undefined,
+    issued: fields.published(read.locale),
+  };
+}
+
+function citationMetadata(item: Item, recording: ReturnType<typeof recordingCitation>) {
+  if (item) {
+    // Cite already carries its checked identity and title in the same bounded projection.
+    const { id: _id, title: _title, ...metadata } = item;
+    return metadata;
+  }
+  // For other Subjects we can identify the catalogue page, without classifying the underlying work.
+  return recording ?? { type: 'webpage' as const, 'container-title': 'REZICS' };
+}
+
+export function citationDetails(read: EditionCitationInput, item: Item, recording = recordingCitation(read)) {
   if (!item && !recording) return '';
   const credits = (['author', 'translator', 'illustrator', 'editor', 'contributor', 'byArtist'] as const).flatMap(
     (role) => {
       const property = `schema:${role}`;
-      const names =
-        role === 'byArtist'
-          ? recording?.creditNames(property, read.locale)
-          : item?.[role]?.map(({ literal }) => literal);
+      const names = (role === 'byArtist' ? recording?.performer : item?.[role])?.map(({ literal }) => literal);
       if (!names?.length) return [];
       const label = propertyLabel(read, property);
       return label ? [`${label} — ${names.join(', ')}`] : [];
     },
   );
-  const date = item?.issued ?? recording?.published(read.locale);
+  const date = item?.issued ?? recording?.issued;
   const issued = date?.['date-parts'][0]?.map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-');
   const tags = new Set(item?.custom.rezics.languageEvidence?.map(({ tag }) => tag));
   const publication = [
@@ -101,6 +119,7 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
   const { subject, definitions, related, locale } = input;
   const edition = literaryGrain(subject.type, definitions) === 'edition';
   const fields = citationFields(input);
+  const recording = recordingCitation(input);
   const missing: string[] = [];
   const evidence: Source['evidence'] = [];
   const inspect = (name: string, present: boolean, expected = true) => {
@@ -130,14 +149,14 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
     inspect('datePublished', !!item.issued);
     inspect('inLanguage', !!(item.language || item.custom.rezics.languageEvidence?.length));
     if (edition) inspect('isbn', !!item.ISBN);
-  } else if (subject.type === 'schema:MusicRecording') {
-    inspect('byArtist', !!fields.creditNames('schema:byArtist', locale).length);
-    inspect('datePublished', !!fields.published(locale));
+  } else if (recording) {
+    inspect('byArtist', !!recording.performer);
+    inspect('datePublished', !!recording.issued);
   }
   const source = {
     ...identity,
     subjectType: subject.type,
-    details: citationDetails(input, item),
+    details: citationDetails(input, item, recording),
     ...(item?.ISBN ? { isbn: item.ISBN } : {}),
     sourcesHref: subjectViewHref(
       { id: subject.id, label: pageText(subject.labels, locale, originalLanguage(subject)).text },
@@ -147,6 +166,9 @@ export function projectSource(input: EditionCitationInput): Source | undefined {
     missing,
     evidence,
   };
+  const projected = { ...source, csl: citationMetadata(item, recording) };
+  if (fits(JSON.stringify(projected), 32768)) return projected;
+  // Never trim credits to fit. Keep the existing text option when only the structured fields overflow.
   return fits(JSON.stringify(source), 32768) ? source : undefined;
 }
 

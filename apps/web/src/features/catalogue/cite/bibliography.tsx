@@ -1,10 +1,12 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowDown, ArrowUp, FileDown, Trash2 } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { formatCitation } from './format';
+import { formatBibliography, formatCsl, type BibliographySources } from './format';
 import { CitationPreview } from './preview';
 import { maxCitations, type Row } from './project';
 
@@ -174,34 +176,51 @@ export function Output({
   origin: string;
   numbered: boolean;
   toggle: () => void;
-  download: (text: string) => void;
+  download: (text: string, format: 'text' | 'csl') => void;
   close: () => void;
 }) {
   const o = { locale };
-  const entries = rows.map((row) =>
-    row.source && !row.review ? formatCitation(row.source, row.location, locale, origin) : undefined,
-  );
-  const text = entries.map((entry, i) => `${numbered ? i + 1 + '. ' : ''}${entry?.text ?? ''}`).join('\n\n');
+  const checked = formatBibliography(rows, locale, origin, numbered);
   return (
     <section className="grid min-w-0 gap-3">
-      <h2 className="text-xl font-semibold">{m.editor_preferences_plain({}, o)}</h2>
-      <p className="text-sm text-muted-foreground">{m.cite_share({}, o)}</p>
-      <label className="ui-touch-target inline-flex w-fit items-center gap-2 text-sm">
-        <Checkbox aria-label={m.cite_numbered({}, o)} checked={numbered} onCheckedChange={toggle} />
-        {m.cite_numbered({}, o)}
-      </label>
-      {entries.every(Boolean) ? (
-        <CitationPreview
-          group
-          locale={locale}
-          shortened={entries.some((entry) => entry?.shortened)}
-          text={text}
-          actions={
-            <Button variant="outline" type="button" className="ui-control" onClick={() => download(text)}>
-              {m.cite_text({}, o)}
-            </Button>
-          }
-        />
+      {checked ? (
+        <Tabs defaultValue="text" className="min-w-0 gap-3">
+          <TabsList aria-label={m.asset_search_format({}, o)}>
+            <TabsTrigger value="text">{m.editor_preferences_plain({}, o)}</TabsTrigger>
+            <TabsTrigger value="csl">CSL-JSON</TabsTrigger>
+          </TabsList>
+          <TabsContent value="text" className="grid min-w-0 gap-3">
+            <p className="text-muted-foreground">{m.cite_share({}, o)}</p>
+            <label className="ui-touch-target inline-flex w-fit items-center gap-2">
+              <Checkbox aria-label={m.cite_numbered({}, o)} checked={numbered} onCheckedChange={toggle} />
+              {m.cite_numbered({}, o)}
+            </label>
+            <CitationPreview
+              group="text"
+              locale={locale}
+              shortened={checked.shortened}
+              text={checked.text}
+              actions={
+                <Button
+                  variant="outline"
+                  type="button"
+                  className="ui-control"
+                  onClick={() => download(checked.text, 'text')}
+                >
+                  {m.cite_text({}, o)}
+                </Button>
+              }
+            />
+          </TabsContent>
+          <TabsContent value="csl" className="min-w-0">
+            <CslPreview
+              sources={checked.sources}
+              locale={locale}
+              origin={origin}
+              download={(text) => download(text, 'csl')}
+            />
+          </TabsContent>
+        </Tabs>
       ) : (
         <p role="alert">{m.subject_citation_unavailable({}, o)}</p>
       )}
@@ -209,5 +228,63 @@ export function Output({
         {m.access_review_edit({}, o)}
       </Button>
     </section>
+  );
+}
+
+function CslPreview({
+  sources,
+  locale,
+  origin,
+  download,
+}: {
+  sources: BibliographySources;
+  locale: Locale;
+  origin: string;
+  download: (text: string) => void;
+}) {
+  const o = { locale };
+  const result = formatCsl(sources, origin);
+  if (result.oversized !== undefined)
+    return <p role="alert">{m.cite_csl_oversized({ position: result.oversized }, o)}</p>;
+  const { text } = result;
+  const review = sources.filter(({ source }) => source.csl?.type === 'webpage' || source.missing.length);
+  const citations = sources.reduce((sum, entry) => sum + entry.positions.length, 0);
+  return (
+    <div className="grid min-w-0 gap-3">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">{m.cite_csl_summary({ sources: sources.length, citations }, o)}</h2>
+        <p>{m.cite_csl_hint({}, o)}</p>
+        <p className="text-muted-foreground">{m.cite_csl_locations({}, o)}</p>
+      </div>
+      {review.length > 0 && (
+        <NativeDisclosure label={m.cite_csl_review({ count: review.length }, o)}>
+          <ul className="divide-y">
+            {review.map(({ source, positions }) => (
+              <li className="py-2" key={source.id}>
+                <bdi className="font-medium">
+                  {positions.map((n) => '#' + n).join(', ')} · {source.title}
+                </bdi>
+                <p className="text-muted-foreground">
+                  {source.csl?.type === 'webpage'
+                    ? m.cite_csl_webpage({}, o)
+                    : m.cite_csl_omitted({ fields: new Intl.ListFormat(locale).format(source.missing) }, o)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </NativeDisclosure>
+      )}
+      <CitationPreview
+        group="csl"
+        locale={locale}
+        shortened={false}
+        text={text}
+        actions={
+          <Button variant="outline" type="button" className="ui-control" onClick={() => download(text)}>
+            {m.cite_csl_download({}, o)}
+          </Button>
+        }
+      />
+    </div>
   );
 }

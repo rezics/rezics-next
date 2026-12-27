@@ -53,16 +53,17 @@ export function CitationPreview({
   text,
   locale,
   shortened,
-  group = false,
+  group,
   actions,
 }: {
   text: string;
   locale: Locale;
   shortened: boolean;
-  group?: boolean;
+  group?: 'text' | 'csl';
   actions?: ReactNode;
 }) {
   const o = { locale };
+  const csl = group === 'csl';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const pending = useRef(false);
   // Editing away and back must not make an older clipboard completion current.
@@ -95,10 +96,16 @@ export function CitationPreview({
       )}
       <Textarea
         readOnly
-        dir="auto"
+        dir={csl ? 'ltr' : 'auto'}
         spellCheck={false}
-        aria-label={group ? m.cite_bibliography({}, o) : m.subject_citation_preview({}, o)}
-        className={group ? 'max-h-[48dvh] wrap-anywhere' : 'max-h-[16lh] wrap-anywhere'}
+        aria-label={csl ? 'CSL-JSON' : group ? m.cite_bibliography({}, o) : m.subject_citation_preview({}, o)}
+        className={
+          csl
+            ? 'max-h-[32dvh] font-mono text-xs wrap-anywhere'
+            : group
+              ? 'max-h-[48dvh] wrap-anywhere'
+              : 'max-h-[16lh] wrap-anywhere'
+        }
         value={text}
         onFocus={(event) => event.currentTarget.select()}
         onClick={(event) => event.currentTarget.select()}
@@ -112,13 +119,13 @@ export function CitationPreview({
           aria-disabled={status === 'pending'}
           onClick={copy}
         >
-          {group ? m.cite_copy_list({}, o) : m.subject_citation_copy({}, o)}
+          {csl ? m.cite_csl_copy({}, o) : group ? m.cite_copy_list({}, o) : m.subject_citation_copy({}, o)}
         </Button>
         {group && actions}
         <span role="status" className="text-sm text-muted-foreground">
           {completed === draft.version &&
             status === 'copied' &&
-            (group ? m.cite_copied({}, o) : m.subject_citation_copied({}, o))}
+            (csl ? m.following_reading_copied({}, o) : group ? m.cite_copied({}, o) : m.subject_citation_copied({}, o))}
           {completed === draft.version && status === 'manual' && m.following_reading_copy_failed({}, o)}
         </span>
       </div>
