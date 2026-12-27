@@ -1,6 +1,6 @@
 # Knowledge interface
 
-Use this guide for the Web notebook, editor and public reader.
+Use this guide for private memos, notebooks and the public document reader.
 [Knowledge workspaces](../../../../docs/knowledge-workspaces.md) owns what can be
 created, shared and published. The current reader still needs access to the exact
 document. Membership alone cannot supply a head, and saving a draft cannot replace
@@ -8,9 +8,39 @@ a published revision.
 
 | When the person wants to… | Web guide | Start in code |
 | --- | --- | --- |
+| Write or reopen a private memo | [Capture a memo](writing.md#capture-a-memo) | [Account entry](memo-route.tsx) and [workspace](memo-workspace.tsx) |
 | Find a notebook, expand a branch or continue a draft | [Navigation and writing](writing.md) | [Notebook outline](navigation-page.tsx) and [private editor](private-page.tsx) |
 | Read, cite or reuse an exact public passage | [Publication and references](public-reading.md) | [Publication panel](publication-panel.tsx) and [copy visit](transfer-visit.ts) |
 | Compare revisions, repair a reference or restore a subtree | [History and recovery](history-recovery.md) | [Revision reads](history.ts) and [lifecycle controller](lifecycle-controller.ts) |
+
+## Find and resume a memo
+
+[Notes](../../../../docs/products/personal/knowledge.md) opens at `/knowledge`.
+[Admission](memo-route.tsx) mounts the workspace under the reader observation,
+session revision, language and operation permissions. A short [return](memo-return.ts)
+within this session can recall each list's cursor trail, active filters and the
+last memo ID. Keep these coordinates in memory for at most 15 minutes after
+departure. Reopen with a fresh read. Drafts, bodies, responses and commands
+never travel in a link or return record.
+
+The [list](memo-list.tsx) serves the main timeline, saved revisions and embedded
+pickers. Only the main active timeline registers [private search](memo-finder.tsx)
+in the header. Unfiltered reads use the ordinary list. Filtered reads use
+`knowledge_memo.search` with criteria in the request body. Follow the returned
+cursor unchanged even on an empty page. Restart when changing filters. The
+[Archive story](../stories/content/knowledge/knowledge-memos.stories.tsx)
+finds “postscript” after one empty group and past the excerpt.
+
+Save [tags and pins](memo-organization.tsx) with the current version precondition.
+Omit unchanged fields, especially the body on an organization-only write. An
+acknowledged command followed by failed readback offers a read retry. An
+uncertain command keeps its original intent and key. Opening an earlier revision
+copies only the text into a clean editor until the writer explicitly saves it.
+
+[Import and export](memo-portability.md) shares this workspace and reader
+lifetime. The blank notebook editor and file selection can request
+`resolveLinks: false` to skip Subject lookup. Those reads return one empty slot
+per omitted link. The notebook editor owns the reviewed insertion and destination.
 
 ## First-public mounted journey
 

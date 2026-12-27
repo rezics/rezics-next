@@ -1,3 +1,4 @@
+import { memoChange, memoQuery, readMemo, writeMemo, type MemoResult, type MemoOutcome } from './memo';
 import { admitReferenceManifest, parseReferenceTarget } from './reference-model';
 import { inspectKnowledgeReference, type ReferenceInspection } from './reference-read';
 import {
@@ -483,6 +484,8 @@ function createDocumentInput(value: unknown): Omit<KnowledgeDocumentCommand, 'au
 } {
   if (!record(value) || !isKnowledgeId(value.subjectId) || !isKnowledgeId(value.notebookId))
     throw new Error('Invalid Knowledge document command');
+  if (value.requireUnshared !== undefined && value.requireUnshared !== true)
+    throw new Error('Invalid notebook audience');
   const subjectIds = value.subjectIds;
   if (
     subjectIds !== undefined &&
@@ -502,6 +505,7 @@ function createDocumentInput(value: unknown): Omit<KnowledgeDocumentCommand, 'au
     idempotencyKey: commandKey(value.idempotencyKey),
     subjectId: value.subjectId,
     ...(subjectIds === undefined ? {} : { subjectIds }),
+    ...(value.requireUnshared === true ? { requireUnshared: true } : {}),
     notebookId: value.notebookId,
     structureRevisionId: boundedId(value.structureRevisionId, 'structure revision'),
     parentPlacementId: parentPlacement(value.parentPlacementId),
@@ -1415,5 +1419,37 @@ export const readKnowledgeCollaborativeComparison = createServerFn({ method: 'PO
       });
     } catch {
       return { state: 'unavailable', status: 503 };
+    }
+  });
+
+export const readKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value)) throw new Error('Invalid memo read');
+    return { expected: expectedSession(value.expected), request: memoQuery(value.request) };
+  })
+  .handler(async ({ data }): Promise<MemoResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await readMemo(kernelClient(undefined, identity.authorization), identity.viewer, data.request);
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const writeKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.binding)) throw new Error('Invalid memo command');
+    return { binding: commandBinding(value.binding), change: memoChange(value.change) };
+  })
+  .handler(async ({ data }): Promise<MemoOutcome> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await writeMemo(kernelClient(undefined, identity.authorization), data);
+    } catch {
+      return { state: 'uncertain' };
     }
   });

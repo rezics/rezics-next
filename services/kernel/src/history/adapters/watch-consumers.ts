@@ -76,7 +76,7 @@ export function registerWatchHistoryConsumers({ history }: { history: HistoryReg
 export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void {
   registerOwnerOnlyChange(
     history,
-    'content.favorite.change',
+    ['content.favorite.change'],
     'com.rezics.content.favorite.changed.v1',
     'content-favorite-owner-association-unavailable',
   );
@@ -85,34 +85,51 @@ export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void
 export function registerPrivateFileHistoryConsumers(history: HistoryRegistry): void {
   registerOwnerOnlyChange(
     history,
-    'access.private_file.change',
+    ['access.private_file.change'],
     'com.rezics.access.private-file.changed.v1',
     'private-file-owner-association-unavailable',
   );
 }
 
+/** Memo expiry consumes only the native head and revisions. It never needs a command result or event. */
+export function registerKnowledgeMemoHistoryConsumers(history: HistoryRegistry): void {
+  registerOwnerOnlyChange(
+    history,
+    [
+      'content.knowledge.memo.create',
+      'content.knowledge.memo.revise',
+      'content.knowledge.memo.trash',
+      'content.knowledge.memo.restore',
+    ],
+    'com.rezics.content.knowledge.memo.changed.v1',
+    'knowledge-memo-owner-association-unavailable',
+  );
+}
+
 function registerOwnerOnlyChange(
   history: HistoryRegistry,
-  command: 'content.favorite.change' | 'access.private_file.change',
+  commands: readonly (keyof typeof COMMAND_HISTORY_KINDS)[],
   event: string,
   gap: string,
 ): void {
   const notReady = { ready: false, gap } as const;
-  history.registerOwner({
-    name: command,
-    artifactType: 'command-receipt/v1',
-    version: 1,
-    async readiness(_tx, artifact, barrier) {
-      const { locator } = artifact;
-      return locator.artifactType === 'command-receipt/v1' &&
-        locator.commandKindId === COMMAND_HISTORY_KINDS[command] &&
-        locator.principalKind === 'account' &&
-        locator.principalId === barrier.accountId &&
-        exactOwnerAssociation(artifact, barrier)
-        ? { ready: true }
-        : notReady;
-    },
-  });
+  for (const command of commands) {
+    history.registerOwner({
+      name: command,
+      artifactType: 'command-receipt/v1',
+      version: 1,
+      async readiness(_tx, artifact, barrier) {
+        const { locator } = artifact;
+        return locator.artifactType === 'command-receipt/v1' &&
+          locator.commandKindId === COMMAND_HISTORY_KINDS[command] &&
+          locator.principalKind === 'account' &&
+          locator.principalId === barrier.accountId &&
+          exactOwnerAssociation(artifact, barrier)
+          ? { ready: true }
+          : notReady;
+      },
+    });
+  }
   history.registerOwner({
     name: event,
     artifactType: 'outbox-event/v1',

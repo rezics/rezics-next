@@ -1,11 +1,74 @@
 ---
-title: "Knowledge workspaces"
-description: "Develop private notes around shared subjects and publish a single analysis."
+title: "Notes"
+description: "Write a private memo, find it again and develop a passage in a notebook."
 ---
 
-Start on a character's page. Create a notebook and keep separate documents for scene
-notes, inspiration and an analysis of the character's choices. The first release targets
-this private writing and selective publishing journey. Live team editing is a later goal.
+Open **Notes** at `/knowledge`. Write a thought and choose **Save** or press
+**Ctrl + Enter** (**⌘ + Enter** on Mac). A memo needs no title. Only you can
+read it, even after you link it to a book or character. Save before refreshing
+the page or changing accounts. Unsaved writing stays in the open editor.
+
+## Find a thought again
+
+Choose **Pin** for work in progress, or open **Tags** and press Enter after
+each label. Save your changes. You can use up to 12 tags on a memo. Changing
+tags or pins leaves the text history and capture time intact.
+
+- Open **Pinned** for just those memos. Choose **Newest first** to switch to
+  the oldest captures. Use **Filters** for an exact tag or a range of local
+  capture dates, including both dates. **Clear filters** returns to recent memos.
+- Use **Search my memos** for words anywhere in the latest saved text.
+  Uppercase and lowercase match. Search works in groups. A group can have
+  no matches even when more memos remain. Continue until **End of search**.
+- Choose a memo by its opening words and local capture time. On a phone use
+  **Back to list** to return to your place. After a short visit to a notebook
+  in this tab, **Reopen last memo** reads the current saved version. A reload
+  or a change of session clears this shortcut.
+
+Open a saved memo and choose **Link a subject**. Search by name or paste a
+catalogue link. Check the selected Subject before confirming. If a linked
+Subject becomes unavailable, you can still edit the memo or remove the link.
+Changing a link leaves your Library alone.
+
+## Recover your writing
+
+Open **Saved revisions** to read earlier text. With a clean editor, choose
+**Edit this version’s text** to bring it into the editor. Review and save to
+create a new revision. Today's tags, pin and Subject links stay in place.
+
+If another device saved first, compare its version with your draft. Choose
+**Keep my draft** to continue editing or **Use saved version** to discard your
+changes. If the original disappears while you edit, **Keep as a new draft**
+lets you review the text, tags and pin before saving a separate memo.
+When a save has no response, retry the same action on this page.
+When saving succeeded but the memo could not reopen, retry the read. Later
+typing still needs its own save.
+
+Confirm **Move to trash** to remove a memo from the active list. Use
+**Restore** right away or open **Trash** within 30 days. The restored memo
+returns to its original capture date.
+
+## Move selected writing
+
+Save any current edits before opening **Import & export**. Review local
+text, Markdown, Memos or Notes JSON files before creating new private copies.
+For a download, select up to ten memos and check the preview. JSON includes
+dates, IDs, tags and pin state. Importing it creates new memos with fresh
+dates and no tags or pins. Subject links and previous revisions stay out
+of the file. Protect the downloaded text, including any URLs you typed.
+
+## Write in a notebook
+
+Choose **Write in a notebook** on a saved memo. Choose a Subject and an
+unshared notebook. In the blank note, choose **Use a saved memo**, find the
+memo and select the passage. Check the text and choose **Insert into draft**.
+You can edit it before saving. Only the selected plain text travels. Anyone
+you give notebook access to later can read the new note. The original memo
+and its history remain yours alone.
+
+Choose **Your notebooks** to browse by Subject. You can also start on a
+character’s page. When you come from a chapter, choose the Subject and
+destination, then decide whether to insert the chapter link.
 
 ## Follow the evidence
 
@@ -24,7 +87,7 @@ copy or restore material, check the destination and the reviewed title before co
 
 ## Share one conclusion
 
-Open the analysis, review the chosen revision and its Subject links, then publish that
+Open a notebook document, review the chosen revision and its Subject links, then publish that
 selection. Check the result as a reader. Your outline, siblings and later edits stay private
 until you deliberately publish them. Adding a note to a Subject leaves its shared
 [Wiki](../knowledge/wiki.md) entry in the hands of its editors.

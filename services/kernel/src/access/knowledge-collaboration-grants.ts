@@ -1,10 +1,12 @@
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { realmReadEligibility } from '../community/access-capabilities.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { Access, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { readAccount } from './account-data.ts';
 import { accessCheck } from './check.ts';
 import { grantSubject } from './grant-subject.ts';
+import notebookUnshared from './knowledge-notebook-unshared.sql';
 import { requireResourceCommand, ResourceAccessWriteDeniedError } from './resource-denials.ts';
 
 export type KnowledgeCollaboratorRole = 'reader' | 'editor';
@@ -51,6 +53,12 @@ export async function prepareKnowledgeCollaboratorRecipient(
   );
   return async (client: AccessClient, time: Parameters<typeof read>[1]) =>
     (await manage(client, time)) && read(client, time);
+}
+
+/** The owner has locked the notebook against role changes for this insertion. */
+export async function isKnowledgeNotebookUnshared(tx: CommandTransaction, resource: Resource): Promise<boolean> {
+  const row = await nativeSourceQuery(tx, notebookUnshared, { resource_id: resource.id, route: resource.route });
+  return row.unshared;
 }
 
 /** List only the current direct and Realm-member notebook roles. */

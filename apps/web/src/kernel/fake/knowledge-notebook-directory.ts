@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { FakeRoute } from '../fake-modules';
 import type { KnowledgeNotebookRow, KnowledgePlacementRow } from '../../knowledge/navigation-read';
 import { storyAccountId } from './identities';
@@ -23,28 +24,68 @@ export const notebookDirectoryExample = {
 const directoryPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks`;
 const { notebook, placement } = notebookDirectoryExample;
 const privateHeaders = { 'cache-control': 'private, no-store' };
-let active: { failOutline: boolean } | undefined;
+let active: { failOutline: boolean; shared: boolean } | undefined;
 
-export function prepareNotebookDirectory() {
-  const fixture = { failOutline: true };
+export function prepareNotebookDirectory({ shared = false } = {}) {
+  const fixture = { failOutline: !shared, shared };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
   };
 }
 
-function readRefusal(request: Request) {
+function readRefusal(request: Request, page = true) {
   if (
     storyAccountId() !== knowledgeCreateAccount ||
     request.headers.get('authorization') !== 'Bearer recorded-story-token'
   )
     return { status: 403, code: 'forbidden', headers: privateHeaders };
   const query = new URL(request.url).searchParams;
-  if (query.size !== 1 || query.get('limit') !== '20')
+  if (page && (query.size !== 1 || query.get('limit') !== '20'))
     return { status: 400, code: 'invalid_request', headers: privateHeaders };
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/subjects/${knowledgeCreateSubject.id}`,
+    story: () => {
+      if (active?.shared) return { status: 200, subject: { ...knowledgeCreateSubject, context: PAGE_GLOBAL_CONTEXT } };
+    },
+  },
+  {
+    method: 'GET',
+    path: `${directoryPath}/${notebook.notebookId}`,
+    story: ({ request }) => {
+      if (!active?.shared) return;
+      return (
+        readRefusal(request, false) ?? {
+          status: 200,
+          headers: privateHeaders,
+          ...notebook,
+          metadataRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000031',
+        }
+      );
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/knowledge/notebooks/${notebook.notebookId}/documents`,
+    story: async ({ request }) => {
+      if (!active?.shared) return;
+      const refusal = readRefusal(request, false);
+      if (refusal) return refusal;
+      const input = (await request.json()) as { requireUnshared?: true };
+      if (!input.requireUnshared) return { status: 400, code: 'invalid_request' };
+      return {
+        status: 412,
+        code: 'precondition_failed',
+        reason: 'notebook_shared',
+        effect_status: 'not_applied',
+        headers: privateHeaders,
+      };
+    },
+  },
   {
     method: 'GET',
     path: directoryPath,

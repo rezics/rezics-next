@@ -64,13 +64,17 @@ function DiscoveryNotice({
   );
 }
 
+type DocumentAction = (document: KnowledgeDiscoveryDocument) => ReactNode;
+
 function DiscoveryRow({
+  documentAction,
   locale,
   document,
   returnTo,
 }: {
   locale: string;
   document: KnowledgeDiscoveryDocument;
+  documentAction?: DocumentAction | undefined;
   returnTo: string;
 }) {
   const options = localeOptions(locale);
@@ -94,11 +98,13 @@ function DiscoveryRow({
           </span>
         )}
       </div>
+      {documentAction?.(document)}
     </li>
   );
 }
 
 export type KnowledgeDiscoveryPanelProps = {
+  documentAction?: DocumentAction | undefined;
   locale: string;
   returnTo: string;
   snapshot: KnowledgeDiscoverySnapshot;
@@ -111,6 +117,7 @@ export type KnowledgeDiscoveryPanelProps = {
 
 /** Illustrative and live discovery share this region; native proof stays with Search. */
 export function KnowledgeDiscoveryPanel({
+  documentAction,
   locale,
   returnTo,
   snapshot,
@@ -388,6 +395,7 @@ export function KnowledgeDiscoveryPanel({
         <ul className="min-w-0 space-y-1">
           {documents.map((document) => (
             <DiscoveryRow
+              documentAction={documentAction}
               key={`${document.documentId}:${document.revisionId}:${document.publicationId}`}
               locale={locale}
               document={document}
@@ -428,6 +436,7 @@ export type KnowledgeDiscoverySlotProps = {
 type KnowledgeDiscoveryReader = ConstructorParameters<typeof KnowledgeDiscoveryReading>[0];
 
 export function KnowledgeDiscoveryCaller({
+  documentAction,
   binding,
   returnTo,
   read,
@@ -435,6 +444,7 @@ export function KnowledgeDiscoveryCaller({
   noteAction,
 }: {
   noteAction?: ReactNode;
+  documentAction?: DocumentAction | undefined;
   binding: KnowledgeDiscoveryBinding;
   returnTo: string;
   read: KnowledgeDiscoveryReader;
@@ -478,6 +488,7 @@ export function KnowledgeDiscoveryCaller({
   const actions = reading?.actions(snapshot);
   return (
     <KnowledgeDiscoveryPanel
+      documentAction={documentAction}
       locale={binding.locale}
       returnTo={returnTo}
       snapshot={snapshot}

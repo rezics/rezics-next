@@ -133,7 +133,7 @@ export function KnowledgeOrganizationPage({
         aria-label={m.knowledge_navigation_breadcrumbs({}, options)}
         className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border pb-4"
       >
-        <Link to="/knowledge" preload={false} className={link}>
+        <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={link}>
           {m.knowledge_navigation_heading({}, options)}
         </Link>
         {!history && (

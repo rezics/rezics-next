@@ -1,0 +1,431 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, ChevronRight, Pin, RefreshCw, Trash2 } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../paraglide/messages.js';
+import { DocumentBody } from '../document-body';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail, type PageMove } from '../search/visited-pages';
+import { subjectHref } from '../subject/subject-href';
+import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { MemoFinder } from './memo-finder';
+import { firstMemos, type MemoPosition } from './memo-return';
+import type { MemoDetail, MemoList, MemoPage, MemoRevision, MemoSummary } from './memo';
+import type { MemoOperations } from './memo-workspace';
+
+export function memoDate(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+export function MemoLinks({
+  detail,
+  locale,
+  remove,
+}: {
+  detail: MemoDetail;
+  locale: string;
+  remove?: ((index: number) => void) | undefined;
+}) {
+  if (!detail.links.length) return null;
+  return (
+    <ul className="divide-y divide-border text-sm">
+      {detail.links.map((item, i) => (
+        <li key={i} className="flex min-h-11 items-center justify-between gap-3">
+          {item ? (
+            <a
+              href={subjectHref({ id: item.id, label: item.title }, locale).href}
+              target="_blank"
+              rel="noreferrer"
+              className={knowledgeActionLink}
+            >
+              <bdi>{item.title}</bdi>
+            </a>
+          ) : (
+            <span className="text-muted-foreground">
+              {m.knowledge_history_reference_unavailable()} · {i + 1}
+            </span>
+          )}
+          {remove && (
+            <Button variant="ghost" className={knowledgeControl} onClick={() => remove(i)}>
+              {m.editor_unlink()}
+              <span className="sr-only"> {item?.title ?? i + 1}</span>
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type ListProps = {
+  locale: string;
+  operations: Pick<MemoOperations, 'current' | 'can' | 'read'>;
+  list: Exclude<MemoList, { kind: 'search' }>;
+  select: (row: MemoSummary | MemoRevision) => void;
+  toggle?: () => void;
+  disabled?: boolean;
+  revision?: number;
+  selected?: ReadonlySet<string>;
+  openId?: string | undefined;
+  initial?: MemoPosition;
+  remember?: (position: MemoPosition) => void;
+};
+
+export function MemoRows({
+  locale,
+  operations,
+  list,
+  select,
+  toggle,
+  disabled,
+  revision = 0,
+  selected,
+  openId,
+  initial,
+  remember,
+}: ListProps) {
+  const [address, setAddress] = useState<MemoPosition>(() => initial ?? firstMemos());
+  const searchable = list.kind === 'active' && operations.can('search');
+  const filtering = searchable && Object.keys(address.filters).length > 0;
+  const canRead = operations.can('read');
+  const canRestore = list.kind === 'trashed' && operations.can('restore');
+  const change = (next: MemoPosition) => {
+    if (!operations.current()) return;
+    setAddress(next);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  };
+  const [loaded, setLoaded] = useState<{
+    address: typeof address;
+    revision: number;
+    result: MemoPage | 'retry' | 'stale';
+  }>();
+  const result = loaded?.address === address && loaded.revision === revision ? loaded.result : undefined;
+  const page = typeof result === 'object' ? result : undefined;
+  useLayoutEffect(() => {
+    if (page && operations.current()) remember?.(address);
+  }, [address, page, operations, remember]);
+  const failure = typeof result === 'string' ? result : undefined;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const kind = list.kind;
+  const historyId = list.kind === 'history' ? list.memoId : undefined;
+  const title =
+    kind === 'history'
+      ? m.knowledge_history_heading()
+      : kind === 'trashed'
+        ? m.knowledge_memo_trash()
+        : filtering
+          ? m.notes_workspace_results()
+          : m.knowledge_memo_recent();
+
+  useEffect(() => {
+    let active = true;
+    const list: MemoList = historyId
+      ? { kind: 'history', memoId: historyId }
+      : filtering
+        ? { kind: 'search', filters: address.filters }
+        : { kind: kind === 'trashed' ? 'trashed' : 'active' };
+    void operations.read({ ...list, ...(address.cursor ? { cursor: address.cursor } : {}) }).then((result) => {
+      if (!active || !operations.current()) return;
+      setLoaded({
+        address,
+        revision,
+        result:
+          result.state === 'page'
+            ? result.page
+            : result.state === 'stale' || result.state === 'missing'
+              ? 'stale'
+              : 'retry',
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [address, operations, historyId, kind, revision, filtering]);
+
+  function move(cursor: string | undefined, direction: PageMove) {
+    change({ filters: address.filters, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
+  }
+  const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
+  const formatted = (value: string) => dates.format(new Date(value));
+  const peers = identityPeers(
+    page?.items ?? [],
+    (item) => ('memoId' in item ? item.memoId : item.revisionId),
+    (item) => [item.excerpt, formatted('createdAt' in item ? (item.restoreUntil ?? item.createdAt) : item.savedAt)],
+  );
+  return (
+    <section className="min-w-0" aria-label={title}>
+      <div className="flex flex-wrap items-center gap-x-1 pb-1">
+        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-24 text-base font-semibold">
+          {title}
+        </h2>
+        {toggle && (
+          <Button variant="ghost" className={knowledgeControl} onClick={toggle}>
+            {kind === 'active' ? <Trash2 aria-hidden /> : <ArrowLeft aria-hidden />}
+            {kind === 'active' ? m.knowledge_memo_trash() : m.knowledge_memo_recent()}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ui-touch-target"
+          aria-label={m.notes_workspace_refresh()}
+          title={m.notes_workspace_refresh()}
+          onClick={() => move(undefined, 'first')}
+        >
+          <RefreshCw aria-hidden />
+        </Button>
+      </div>
+      {searchable && (
+        <MemoFinder
+          filters={address.filters}
+          embedded={!toggle}
+          current={operations.current}
+          apply={(filters) => change(firstMemos(filters))}
+        />
+      )}
+      {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
+      {failure ? (
+        <div className="flex flex-wrap items-center gap-2 py-3 text-sm">
+          <p role="alert">
+            {failure === 'retry'
+              ? m.knowledge_private_unavailable()
+              : kind === 'history'
+                ? m.knowledge_history_stale()
+                : m.knowledge_memo_stale()}
+          </p>
+          {failure === 'retry' ? (
+            <Button variant="outline" className={knowledgeControl} onClick={() => setAddress({ ...address })}>
+              {m.knowledge_navigation_retry()}
+            </Button>
+          ) : (
+            <Button variant="outline" className={knowledgeControl} onClick={() => move(undefined, 'first')}>
+              {m.knowledge_notebook_trash_restart()}
+            </Button>
+          )}
+        </div>
+      ) : !page ? (
+        <p role="status" className="py-4 text-sm text-muted-foreground">
+          {m.knowledge_navigation_preparing()}
+        </p>
+      ) : (
+        <>
+          {page.examined !== undefined && (
+            <p role="status" className="py-2 text-sm text-muted-foreground">
+              <span className="block">{m.notes_workspace_examined({ count: page.examined })}</span>
+              {page.next ? page.items.length > 0 && m.notes_workspace_continue() : m.notes_workspace_end()}
+            </p>
+          )}
+          {!page.items.length && (
+            <p className="py-4 text-sm text-muted-foreground" role="status">
+              {kind === 'history'
+                ? m.knowledge_history_empty()
+                : kind === 'trashed'
+                  ? m.knowledge_memo_trash_empty()
+                  : filtering
+                    ? page.next
+                      ? m.notes_workspace_sparse()
+                      : m.notes_workspace_no_matches()
+                    : address.cursor
+                      ? m.knowledge_memo_page_empty()
+                      : m.knowledge_memo_empty()}
+            </p>
+          )}
+          <ul className="divide-y divide-border/80 border-y border-border">
+            {page.items.map((item) => {
+              const saved = 'memoId' in item ? item : undefined;
+              const key = saved?.memoId ?? item.revisionId;
+              const date = saved?.createdAt ?? item.savedAt;
+              const matches = peers.get(key);
+              const content = (
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="min-w-0">
+                    <bdi className="line-clamp-2 leading-snug">
+                      {saved?.pinned && (
+                        <Pin
+                          className="me-1.5 inline size-3.5 fill-current align-baseline text-primary"
+                          aria-label={m.notes_workspace_pinned()}
+                        />
+                      )}
+                      {item.excerpt}
+                    </bdi>
+                    {matches && (
+                      <span className="font-mono text-xs text-muted-foreground">{shortenIdentifier(key, matches)}</span>
+                    )}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                    {saved?.restoreUntil ? (
+                      <>
+                        {m.knowledge_lifecycle_window()}{' '}
+                        <time dateTime={saved.restoreUntil}>{formatted(saved.restoreUntil)}</time>
+                      </>
+                    ) : (
+                      <>
+                        <time dateTime={date}>{formatted(date)}</time>
+                        {saved?.tags.slice(0, 2).map((tag) => (
+                          <bdi
+                            key={tag}
+                            className="max-w-32 truncate rounded-md bg-muted px-1.5 py-0.5 text-foreground"
+                          >
+                            {tag}
+                          </bdi>
+                        ))}
+                        {saved && saved.tags.length > 2 && <span>+{saved.tags.length - 2}</span>}
+                      </>
+                    )}
+                  </span>
+                </span>
+              );
+              return (
+                <li key={key}>
+                  {kind === 'trashed' ? (
+                    <div className="flex items-center gap-2 py-3">
+                      {content}
+                      {canRestore && (
+                        <Button
+                          className={knowledgeControl}
+                          variant="outline"
+                          disabled={disabled}
+                          onClick={() => select(item)}
+                        >
+                          {m.knowledge_memo_restore()}
+                        </Button>
+                      )}
+                    </div>
+                  ) : canRead ? (
+                    <button
+                      type="button"
+                      onClick={() => select(item)}
+                      disabled={disabled}
+                      aria-current={openId === key ? 'true' : undefined}
+                      aria-pressed={selected ? selected.has(key) : undefined}
+                      className="group flex min-h-12 w-full scroll-mt-24 cursor-pointer items-center gap-2 rounded-lg px-2 py-3 text-start hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default aria-current:bg-muted aria-pressed:bg-muted"
+                    >
+                      {content}
+                      {selected ? (
+                        selected.has(key) ? (
+                          <Check className="size-5 shrink-0" aria-hidden />
+                        ) : (
+                          <span className="size-4 shrink-0 rounded border border-muted-foreground" aria-hidden />
+                        )
+                      ) : (
+                        <ChevronRight
+                          aria-hidden
+                          className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                        />
+                      )}
+                    </button>
+                  ) : (
+                    <div className="py-3">{content}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <VisitedPageNavigation
+            current={address.cursor}
+            offered={page.next}
+            section={title}
+            trail={address.trail}
+            onSelect={move}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+export function MemoHistory({
+  memoId,
+  currentRevisionId,
+  operations,
+  locale,
+  recover,
+}: {
+  recover?: ((detail: MemoDetail) => void) | undefined;
+  memoId: string;
+  currentRevisionId: string;
+  operations: MemoOperations;
+  locale: string;
+}) {
+  const [selection, setSelection] = useState<string>();
+  const [result, setResult] = useState<MemoDetail | null>();
+  const [retry, setRetry] = useState(0);
+  const back = useRef<HTMLButtonElement>(null);
+  const previousRow = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const target = selection ? back.current : previousRow.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [selection]);
+  useEffect(() => {
+    if (!selection) return;
+    let active = true;
+    void operations.read({ kind: 'read', memoId, revisionId: selection }).then((response) => {
+      if (active && operations.current()) setResult(response.state === 'detail' ? response.detail : null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [memoId, selection, retry, operations]);
+  return (
+    <>
+      <div hidden={!!selection}>
+        <MemoRows
+          list={{ kind: 'history', memoId }}
+          operations={operations}
+          locale={locale}
+          select={(row) => {
+            previousRow.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+            setResult(undefined);
+            setSelection(row.revisionId);
+          }}
+        />
+      </div>
+      {selection && (
+        <section className="space-y-3 border-t border-border py-3">
+          <Button
+            ref={back}
+            variant="ghost"
+            className={knowledgeControl + ' scroll-mt-24'}
+            onClick={() => setSelection(undefined)}
+          >
+            <ArrowLeft aria-hidden />
+            {m.knowledge_history_back()}
+          </Button>
+          {result === undefined ? (
+            <p role="status">{m.knowledge_navigation_preparing()}</p>
+          ) : !result ? (
+            <div>
+              <p role="alert">{m.knowledge_history_unavailable()}</p>
+              <Button
+                variant="outline"
+                className={knowledgeControl}
+                onClick={() => {
+                  setResult(undefined);
+                  setRetry((n) => n + 1);
+                }}
+              >
+                {m.knowledge_retry()}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <h3 className="font-semibold">{memoDate(result.savedAt, locale)}</h3>
+              <DocumentBody document={result.body} locale={locale} />
+              <MemoLinks detail={result} locale={locale} />
+              {recover && currentRevisionId !== result.revisionId && (
+                <div className="space-y-1">
+                  <Button type="button" variant="outline" className={knowledgeControl} onClick={() => recover(result)}>
+                    {m.notes_workspace_recover_text()}
+                  </Button>
+                  <p className="text-sm text-muted-foreground">{m.notes_workspace_revision_help()}</p>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

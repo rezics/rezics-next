@@ -19,7 +19,7 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
-import { accessCheck, lockKnowledgeRevisionAccounts } from './access-port.ts';
+import { accessCheck, isKnowledgeNotebookUnshared, lockKnowledgeRevisionAccounts } from './access-port.ts';
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { RevisionPreconditionError, ContentForbiddenError } from './commands.ts';
@@ -29,6 +29,7 @@ import {
   KNOWLEDGE_ORDER_GAP,
   KNOWLEDGE_REBALANCE_SIDE_LIMIT,
   KnowledgeInvalidInputError,
+  KnowledgeNotebookSharedError,
   KnowledgeNotFoundError,
   knowledgeSubjectTargets,
   type KnowledgeCommandContext,
@@ -601,7 +602,10 @@ export async function writeKnowledgeDocument(
   deps: KnowledgeDependencies,
   actor: Actor,
   notebookId: string,
-  placement: Readonly<{ expectedStructureRevisionId: string; parentPlacementId: string | null }>,
+  placement: Pick<
+    KnowledgeCreateDocumentInput,
+    'expectedStructureRevisionId' | 'parentPlacementId' | 'requireUnshared'
+  >,
   context: KnowledgeCommandContext,
   source: Readonly<{
     kind: string;
@@ -610,7 +614,7 @@ export async function writeKnowledgeDocument(
   }>,
 ) {
   context = { ...context };
-  const { expectedStructureRevisionId, parentPlacementId } = placement;
+  const { expectedStructureRevisionId, parentPlacementId, requireUnshared } = placement;
   const { kind, prepare, receiptInput } = source;
   const route = routed(notebookId);
   const owner = await knowledgeNotebookOwner(deps.pool, notebookId, context.deadline);
@@ -654,6 +658,9 @@ export async function writeKnowledgeDocument(
     );
     const notebook = current.rows[0];
     if (!notebook || notebook.owner_account_id !== ownerId) throw new KnowledgeNotFoundError();
+    // A receipt confirms the original insertion. Only a new write needs the locked audience check.
+    if (requireUnshared && !(await isKnowledgeNotebookUnshared(tx, { route, id: notebookId })))
+      throw new KnowledgeNotebookSharedError();
     if (notebook.structure_revision_id !== expectedStructureRevisionId) throw new RevisionPreconditionError();
     const parentId = parentPlacementId;
     let parentPath: readonly Readonly<{ placement_id: string; parent_id: string | null }>[] = [];

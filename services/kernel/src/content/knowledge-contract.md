@@ -1,8 +1,94 @@
-# Publish, copy and restore Knowledge documents
+# Save private memos and manage notebook documents
 
 Check [publication preview](knowledge-publication-preview.ts) against the selected revisions. A [private
 copy](knowledge-transfer.ts) and a [restored document](knowledge-restore.ts) have different identity and
 ownership rules.
+
+## Private memo operations
+
+[Memo routes](memos/routes.ts) live at `/v1/accounts/{accountId}/knowledge/memos`. Only the current
+personal account can use them. Read admission requires `account:read` and writes require `account:update`.
+Check the active account, authentication epoch and erasure fences. A notebook role, delegated actor or
+organization cannot open a memo. Responses use private, no-store caching and the account partition session.
+
+| Operation | Input and result |
+| --- | --- |
+| POST collection | Save one nonblank text-profile snapshot, up to 2 MiB of canonical bytes. The owner route receives a memo, version and first revision. |
+| GET collection | Page through active memos by capture time or request `state=trashed` for restorable memos by deletion time. |
+| POST collection:search | Read an active page by capture range, pin, tag and literal text. Keep private filters in the JSON body. |
+| GET entry | Read the active head or an exact `revisionId` with its digest, current memo version and currently readable link slots. |
+| GET entry/history | Page through immutable save summaries by save time. |
+| PUT entry | Send `expectedVersionId` and one or more of body, link, pinned and tags. Preserve omitted fields. |
+| POST entry:trash or entry:restore | Send `expectedVersionId`. Change the version while keeping the same revision. |
+
+[Commands](memos/commands.ts) lock the owner and, for an existing memo, its current head before replay.
+Every write needs an idempotency key. Retry the same key and payload after an uncertain response. A keyed
+request digest protects short thoughts. The receipt carries only memo, revision and version IDs. Each new
+write emits one owner-associated change with an empty payload. Read the memo again to obtain current data.
+A fresh edit locks and compares the current version. On 412, keep the draft and reload before choosing a new
+basis. A trash and restore cycle invalidates a pending edit even when the text has stayed the same.
+
+Each revision stores up to 16 distinct original Subject IDs in order. Add with `{add: subjectId}` or remove
+by zero-based position with `{remove: index}`. [Disclosure](memos/authority.ts) checks both the original
+and the currently released terminal. A missing, hidden or changed mapping yields a null slot on read.
+Removing that slot or editing the text requires no access to the target. Link changes append a revision with
+the previous canonical bytes when the body is omitted. No reverse Subject lookup is created.
+
+[List and history pages](memos/reads.ts) use descending timestamp and routed ID pairs. They select 20 summaries by default,
+up to 50 plus one lookahead, using the owner or revision index. Each summary includes at most 160 Unicode
+code points of excerpt. Pages omit bodies, links, counts and Subject lookups. Bind the cursor to the account,
+client, authentication epoch, scopes, operation, state or memo, page size and partition epoch. Resume after
+the last returned tuple with full database precision. Each page reflects current state. Refresh from the
+start to see new captures. Expiration or partition changes require a restart.
+
+A detail read selects one body and at most 32 distinct Subject endpoints. After preparing their permissions,
+recheck the active version and both endpoints in one owner snapshot. A revision operation reads at most
+one prior body and writes one complete revision. Storage grows with all saved bytes, including link edits.
+[Lifecycle](erasure-contract.md) drains the revisions in bounded steps. The
+[native cases](../../test/content/knowledge-memo.test.ts) exercise retries, time ties, withdrawn targets
+and restore conflicts.
+
+### Organize and find a private memo
+
+Create and revise accept `pinned` and `tags`. The default is unpinned with no tags. A supplied array replaces
+the tags, including an empty array to clear them. Accept up to 12 distinct labels of 1–48 Unicode code points.
+[Normalize](memos/organization.ts) with NFKC and collapse whitespace. Keep the author's case for display and
+lowercase the key for comparison. A pin or label change advances the same version used by text, link and
+lifecycle changes. It leaves the writing revision, save time and capture time intact. Active and trash summaries
+and all detail reads carry the current organization. The history list describes writing revisions only.
+
+`knowledge_memo.search` is a read-only POST under ordinary account read authority. Each request uses one
+search rate unit and the existing job deadline. It carries no command key. The [agent](../../../../packages/client/src/agent/knowledge-memos.ts)
+uses the same private operation. Select any combination of the following fields.
+
+| Field | Meaning |
+| --- | --- |
+| `from`, `until` | Inclusive start and exclusive end of capture time. Send UTC instants with milliseconds. Convert each local calendar boundary independently. |
+| `order` | `newest` by default or `oldest`, ordering both capture time and memo ID in the requested direction. |
+| `pinned` | True selects pinned work. False selects unpinned work. Omit for both. |
+| `tag` | One exact normalized label. |
+| `q` | A literal substring of 1–128 code points in the current plain text. Both sides use Unicode lowercase and collapsed whitespace. Punctuation is literal. |
+| `limit`, `cursor` | Same page limits as the ordinary list. Resume with the same filters, order, account, client and page size. |
+
+The [reader](memos/search.ts) takes one repeatable-read snapshot after preparing account authority. The first
+statement seeks the account's active capture, pin or tag index within the requested date range. A pin combined
+with a tag is checked inside the bounded tag window. A text query or this intersection examines up to 128 keys
+and one lookahead. A direct range takes the requested limit and one lookahead. Size probes use the keyed active
+head. Admit a contiguous prefix with at most 4 MiB of normalized text for comparison. The [second statement](memos/search-page.sql)
+checks active ownership and pin state, compares text literally in PostgreSQL and joins only current summaries.
+It returns at most the requested page plus one match. No canonical body, Subject or revision history is fetched.
+
+`examined` counts the keys consumed by this page. A further match resumes just before that match.
+Otherwise resume after the last admitted key when more keys remain. An empty page with `next` still has
+coverage left. Keep the query on the client and request another window explicitly. Only a null continuation
+proves exhaustion for this walk over unchanged data. The cursor authenticates the exact query and range
+without carrying either the query text or the tag. Refresh after changes to pick up earlier matches.
+Sparse text can require a linear number of candidate checks across repeated requests. A deadline failure
+never establishes absence.
+
+A body save replaces one folded text value on the head. Each tag change replaces up to 12 keyed active
+memberships in the command transaction. Trash removes those keys and restore rebuilds them from retained
+display labels. [Erasure](erasure-contract.md#memo-purge) owns physical cleanup. Nothing is sent to Search.
 
 ## Native Knowledge publication
 
