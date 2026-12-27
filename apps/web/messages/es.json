@@ -10393,6 +10393,8 @@
   "library_subject_return_reader": "Volver a esta ficha",
   "library_subject_save": "Guardar",
   "library_subject_saved": "Estado de la biblioteca guardado.",
+  "library_subject_chapter_progress": "Progreso en este capítulo",
+  "library_subject_chapter_copies": "Tus ejemplares de este capítulo",
   "library_subject_start_progress": "Empezar el progreso",
   "library_subject_sign_in": "Inicia sesión para guardar",
   "library_subject_state_saved": "Guardado como «{state}» en la biblioteca",

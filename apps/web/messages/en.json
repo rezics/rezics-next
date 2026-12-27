@@ -10393,6 +10393,8 @@
   "library_subject_return_reader": "Back to this subject",
   "library_subject_save": "Save",
   "library_subject_saved": "Library state saved.",
+  "library_subject_chapter_progress": "Progress for this chapter",
+  "library_subject_chapter_copies": "Your copies of this chapter",
   "library_subject_start_progress": "Start progress",
   "library_subject_sign_in": "Sign in to save",
   "library_subject_state_saved": "Saved as {state} in Library",

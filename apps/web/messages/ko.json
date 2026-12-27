@@ -10393,6 +10393,8 @@
   "library_subject_return_reader": "이 주제로 돌아가기",
   "library_subject_save": "저장",
   "library_subject_saved": "라이브러리 상태를 저장했습니다.",
+  "library_subject_chapter_progress": "이 장의 진행 상황",
+  "library_subject_chapter_copies": "이 장의 소장본",
   "library_subject_start_progress": "진행 시작",
   "library_subject_sign_in": "로그인하고 저장",
   "library_subject_state_saved": "라이브러리에 ‘{state}’ 상태로 저장했습니다",

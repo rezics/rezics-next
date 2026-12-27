@@ -10393,6 +10393,8 @@
   "library_subject_return_reader": "返回此条目",
   "library_subject_save": "保存",
   "library_subject_saved": "书架状态已保存。",
+  "library_subject_chapter_progress": "本章进度",
+  "library_subject_chapter_copies": "本章副本",
   "library_subject_start_progress": "开始记录进度",
   "library_subject_sign_in": "登录后收藏",
   "library_subject_state_saved": "书架状态已设为「{state}」",

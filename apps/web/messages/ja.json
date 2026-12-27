@@ -10393,6 +10393,8 @@
   "library_subject_return_reader": "この項目に戻る",
   "library_subject_save": "保存",
   "library_subject_saved": "ライブラリの状態を保存しました。",
+  "library_subject_chapter_progress": "この章の進捗",
+  "library_subject_chapter_copies": "この章の所蔵本",
   "library_subject_start_progress": "進捗を開始",
   "library_subject_sign_in": "ログインして保存",
   "library_subject_state_saved": "ライブラリで「{state}」に設定しました",

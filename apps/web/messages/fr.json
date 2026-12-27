@@ -10393,6 +10393,8 @@
   "library_subject_return_reader": "Retour à cette fiche",
   "library_subject_save": "Enregistrer",
   "library_subject_saved": "État de la bibliothèque enregistré.",
+  "library_subject_chapter_progress": "Progression dans ce chapitre",
+  "library_subject_chapter_copies": "Vos exemplaires de ce chapitre",
   "library_subject_start_progress": "Commencer le suivi",
   "library_subject_sign_in": "Se connecter pour enregistrer",
   "library_subject_state_saved": "Statut « {state} » enregistré dans la bibliothèque",
