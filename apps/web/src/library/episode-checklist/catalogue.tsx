@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 
@@ -9,6 +10,10 @@ export type CataloguePosition = {
 };
 export const firstPage: CataloguePosition = { number: 1, cursor: undefined, previous: [] };
 export type PageMovement = 'next' | 'previous' | 'first';
+// A fresh read of page one can fail while the old continuation is still expired.
+export type PageFailure =
+  | { expired: true; retry: null }
+  | { expired: boolean; retry: { direction: PageMovement; number: number } };
 
 export function destination(position: CataloguePosition, movement: PageMovement, next: string | null) {
   if (movement === 'first') return firstPage;
@@ -41,17 +46,25 @@ export function EpisodePages({
   next: string | null;
   busy: boolean;
   dirty: boolean;
-  failed: PageMovement | null;
+  failed: PageFailure | null;
   move: (direction: PageMovement) => void;
 }) {
   const disabled = busy || dirty;
+  const messageId = useId();
+  const numbers = new Intl.NumberFormat(getLocale());
+  const retry = failed?.retry;
+  const available = (direction: PageMovement) => !failed?.expired && retry?.direction !== direction;
   return (
     <div className="space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span data-episode-page tabIndex={-1} className="me-auto scroll-mt-24 font-medium">
-          {m.search_window_current({ number: new Intl.NumberFormat(getLocale()).format(position.number) })}
+        <span
+          data-episode-page
+          tabIndex={-1}
+          className="me-auto scroll-mt-24 font-medium focus-visible:outline-offset-2"
+        >
+          {m.search_window_current({ number: numbers.format(position.number) })}
         </span>
-        {position.number > 2 || failed === 'first' ? (
+        {position.number > 2 && available('first') ? (
           <Button
             type="button"
             className="ui-control"
@@ -62,7 +75,7 @@ export function EpisodePages({
             {m.library_window_first()}
           </Button>
         ) : null}
-        {position.previous.length && failed !== 'previous' && failed !== 'first' ? (
+        {position.previous.length && available('previous') ? (
           <Button
             type="button"
             className="ui-control"
@@ -73,7 +86,7 @@ export function EpisodePages({
             {m.library_window_previous()}
           </Button>
         ) : null}
-        {next && !failed ? (
+        {next && available('next') ? (
           <Button
             type="button"
             className="ui-control"
@@ -87,19 +100,27 @@ export function EpisodePages({
       </div>
       {dirty ? <p role="status">{m.library_progress_episode_page_draft()}</p> : null}
       {failed ? (
-        <div role="alert" tabIndex={-1} data-episode-error className="flex scroll-mt-24 flex-wrap items-center gap-2">
-          {failed === 'first' ? m.library_progress_episode_page_expired() : m.library_progress_episode_page_failed()}
-          {failed !== 'first' ? (
-            <Button
-              type="button"
-              className="ui-control"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => move(failed)}
-            >
-              {m.library_progress_retry()}
-            </Button>
-          ) : null}
+        <div
+          role="alert"
+          tabIndex={-1}
+          data-episode-error
+          className="flex w-fit scroll-mt-24 flex-wrap items-center gap-2 rounded-sm focus-visible:outline-offset-4"
+        >
+          <span id={messageId}>
+            {retry
+              ? m.library_progress_episode_page_failed({ number: numbers.format(retry.number) })
+              : m.library_progress_episode_page_expired()}
+          </span>
+          <Button
+            type="button"
+            className="ui-control"
+            variant="outline"
+            aria-describedby={messageId}
+            disabled={disabled}
+            onClick={() => move(retry?.direction ?? 'first')}
+          >
+            {retry ? m.library_progress_retry() : m.library_window_first()}
+          </Button>
         </div>
       ) : null}
     </div>
