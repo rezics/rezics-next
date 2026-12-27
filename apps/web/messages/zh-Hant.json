@@ -6903,6 +6903,7 @@
   "notes_tag_loading": "正在尋找標籤…",
   "notes_tag_empty": "本頁沒有符合的標籤。",
   "notes_tag_failed": "無法載入標籤。",
+  "notes_tag_duplicate": "這則筆記已有此標籤。",
   "notes_tag_choose": "選擇現有標籤，或按 Enter 鍵新增輸入的標籤。",
   "notes_workspace_tag": "標籤",
   "notes_workspace_tag_error": "最多可加 12 個不同的標籤，每個不超過 48 個字元。",

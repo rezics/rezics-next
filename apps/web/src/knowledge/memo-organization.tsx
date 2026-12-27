@@ -127,6 +127,8 @@ export function MemoOrganizationEditor({
   const error = useId();
   const field = useRef<HTMLInputElement>(null);
   const tag = pendingTag(value);
+  const duplicate =
+    tag === null && value.tags.some((item) => item.toLowerCase() === memoTag(value.input).toLowerCase());
   const add = (label = tag) => {
     if (!label || disabled || !pendingTag({ ...value, input: label })) return;
     update({ ...value, tags: [...value.tags, label], input: '' });
@@ -154,6 +156,7 @@ export function MemoOrganizationEditor({
           className={knowledgeControl}
           onClick={() => {
             if (!expanded) requestAnimationFrame(() => field.current?.focus());
+            else if (reader && value.input) update({ ...value, input: '' });
             setExpanded(!expanded);
           }}
         >
@@ -216,24 +219,43 @@ export function MemoOrganizationEditor({
               }
             }}
           />
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="ui-touch-target"
-            disabled={disabled || !tag}
-            aria-label={m.notes_workspace_add()}
-            onClick={() => add()}
-          >
-            <Plus aria-hidden />
-          </Button>
+          {reader && tag === null && value.input ? (
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className="ui-touch-target"
+              disabled={disabled}
+              aria-label={m.books_discovery_clear_input()}
+              onClick={() => {
+                update({ ...value, input: '' });
+                field.current?.focus();
+              }}
+            >
+              <X aria-hidden />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className="ui-touch-target"
+              disabled={disabled || !tag}
+              aria-label={m.notes_workspace_add()}
+              onClick={() => add()}
+            >
+              <Plus aria-hidden />
+            </Button>
+          )}
         </div>
         <p id={error} role={tag === null ? 'alert' : undefined} className="py-1 text-sm text-muted-foreground">
-          {tag === null || value.tags.length === 12
-            ? m.notes_workspace_tag_error()
-            : reader && tag
-              ? m.notes_tag_choose()
-              : m.notes_workspace_organize()}
+          {duplicate
+            ? m.notes_tag_duplicate()
+            : tag === null || value.tags.length === 12
+              ? m.notes_workspace_tag_error()
+              : reader && tag
+                ? m.notes_tag_choose()
+                : m.notes_workspace_organize()}
         </p>
         {reader && expanded && !disabled && !composing && value.tags.length < 12 && (
           <MemoTagChoices reader={reader} input={value.input} selected={value.tags} choose={add} />

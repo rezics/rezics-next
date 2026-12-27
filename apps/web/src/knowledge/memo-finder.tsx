@@ -18,6 +18,7 @@ export function MemoFinder({
   journal,
   current,
   tagReader,
+  revision,
 }: {
   filters: MemoFilters;
   apply: (filters: MemoFilters) => void;
@@ -25,6 +26,7 @@ export function MemoFinder({
   journal?: 'day' | 'week' | undefined;
   current: () => boolean;
   tagReader?: TagReader | undefined;
+  revision: number;
 }) {
   const [tagInput, setTagInput] = useState(filters.tag ?? '');
   const [composing, setComposing] = useState(false);
@@ -214,6 +216,7 @@ export function MemoFinder({
           </label>
           {tagReader && !composing && (
             <MemoTagChoices
+              key={revision}
               reader={tagReader}
               input={tagInput}
               choose={(label) => {
@@ -278,20 +281,22 @@ export function MemoFinder({
               {text}
             </bdi>
           ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className={knowledgeControl}
-            onClick={() => {
-              close();
-              const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
-              if (query) query.value = '';
-              apply({});
-            }}
-          >
-            <X aria-hidden />
-            {m.refinement_clear()}
-          </Button>
+          {(!tagReader || summary.length > 0 || filters.pinned || oldest) && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={knowledgeControl}
+              onClick={() => {
+                close();
+                const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
+                if (query) query.value = '';
+                apply({});
+              }}
+            >
+              <X aria-hidden />
+              {m.refinement_clear()}
+            </Button>
+          )}
         </div>
       )}
     </div>

@@ -6903,6 +6903,7 @@
   "notes_tag_loading": "Schlagwörter werden gesucht…",
   "notes_tag_empty": "Keine passenden Schlagwörter auf dieser Seite.",
   "notes_tag_failed": "Schlagwörter konnten nicht geladen werden.",
+  "notes_tag_duplicate": "Dieses Memo hat dieses Schlagwort bereits.",
   "notes_tag_choose": "Schlagwort auswählen oder die Eingabe mit der Eingabetaste hinzufügen.",
   "notes_workspace_tag": "Schlagwort",
   "notes_workspace_tag_error": "Bis zu 12 verschiedene Schlagwörter mit jeweils höchstens 48 Zeichen.",

@@ -6903,6 +6903,7 @@
   "notes_tag_loading": "正在查找标签…",
   "notes_tag_empty": "本页没有匹配的标签。",
   "notes_tag_failed": "无法加载标签。",
+  "notes_tag_duplicate": "这条笔记已有此标签。",
   "notes_tag_choose": "选择已有标签，或按回车键添加输入的标签。",
   "notes_workspace_tag": "标签",
   "notes_workspace_tag_error": "最多添加 12 个不同的标签，每个不超过 48 个字符。",

@@ -6903,6 +6903,7 @@
   "notes_tag_loading": "Buscando etiquetas…",
   "notes_tag_empty": "No hay etiquetas coincidentes en esta página.",
   "notes_tag_failed": "No se pudieron cargar las etiquetas.",
+  "notes_tag_duplicate": "Esta nota ya tiene esa etiqueta.",
   "notes_tag_choose": "Elige una etiqueta o pulsa Intro para añadir lo que escribiste.",
   "notes_workspace_tag": "Etiqueta",
   "notes_workspace_tag_error": "Usa hasta 12 etiquetas distintas de 48 caracteres como máximo.",

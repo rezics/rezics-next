@@ -6903,6 +6903,7 @@
   "notes_tag_loading": "Finding tags…",
   "notes_tag_empty": "No matching tags on this page.",
   "notes_tag_failed": "Couldn’t load tags.",
+  "notes_tag_duplicate": "This memo already has that tag.",
   "notes_tag_choose": "Choose a tag or press Enter to add what you typed.",
   "notes_workspace_tag": "Tag",
   "notes_workspace_tag_error": "Use up to 12 different tags, each 48 characters or fewer.",

@@ -269,6 +269,7 @@ export function MemoRows({
           journal={week ? 'week' : journal ? 'day' : undefined}
           filters={address.filters}
           embedded={!toggle}
+          revision={revision + reload}
           tagReader={timeline && !journal ? operations : undefined}
           current={operations.current}
           apply={(filters) => {
