@@ -1,0 +1,212 @@
+import { fromMarkdown, fromPlainText } from '@rezics/document';
+import {
+  projectConversation,
+  type Conversation,
+  type ConversationDraft,
+  type ConversationSelection,
+  type PublishedConversation,
+} from '@rezics/document/conversation';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
+import { forkHref, readingHref, studioHref } from '../../conversations/addresses';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PageStory } from '../page';
+
+const owner = '14bbe36a-7914-4d65-b15b-fac7bd2f2ba9';
+const source = { id: '89091a1c-56de-4757-8437-53c37fc14422', revisionId: '071a2047-071e-420b-969f-9d32377ad8a1' };
+const exchange: Conversation = {
+  version: 'rezics-conversation-v1',
+  title: 'What did the lighthouse keeper see?',
+  participants: [
+    { id: 'author', kind: 'human', displayName: 'Sam' },
+    { id: 'analyst', kind: 'agent', displayName: 'Research assistant' },
+  ],
+  messages: [
+    {
+      id: 'q',
+      participantId: 'author',
+      body: fromMarkdown('Why does the log mention two flashes? >!Check the private notes.!<'),
+    },
+    {
+      id: 'a',
+      parentId: 'q',
+      participantId: 'analyst',
+      generation: { sourceModelName: 'Chart reader', provenance: 'declared' },
+      body: fromPlainText('The beacon flashed twice every thirty seconds.'),
+    },
+    {
+      id: 'b',
+      parentId: 'q',
+      participantId: 'analyst',
+      generation: { sourceModelName: 'Log index', provenance: 'imported' },
+      body: fromPlainText('Both flashes were recorded well before sunset.'),
+    },
+    {
+      id: 'follow',
+      parentId: 'b',
+      replyTo: 'a',
+      participantId: 'author',
+      body: fromPlainText('Compare the times with the ferry timetable.'),
+    },
+  ],
+};
+const id = (i: number) => '0b984a67-722d-7b64-b337-' + String(1000 - i).padStart(12, '0');
+const titles = [
+  exchange.title,
+  'Restoring the harbour map',
+  'Restoring the harbour map',
+  'An interview with the night crew',
+  'Rules for converting bearings between the old chart and the new edition of the North Channel sailing directions',
+  'Who built the first electric light?',
+  'Two readings of the captain’s diary',
+];
+type Scenario = 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain';
+
+function setup(scenario: Scenario) {
+  const drafts: ConversationDraft[] = Array.from(
+    { length: scenario === 'empty' ? 0 : scenario === 'long' ? 33 : titles.length },
+    (_, i) => ({
+      id: id(i),
+      revisionId: crypto.randomUUID(),
+      publicId: i === 0 ? source.id : null,
+      publicationId: i === 0 ? source.revisionId : null,
+      conversation: { ...exchange, title: titles[i] ?? (i === 32 ? 'Last crossing to Iceland' : 'Logbook ' + (i + 1)) },
+    }),
+  );
+  let nextDraft = drafts.length;
+  const publications = new Map<string, PublishedConversation | null>();
+  publications.set(source.id, { ...source, conversation: exchange, anonymous: false, edited: false, excerpt: false });
+  let failedKey: string | null = null;
+  const prior = globalThis.fetch;
+  const path = '/v1/accounts/' + owner + '/conversations';
+  async function serve(...[input, init]: Parameters<typeof fetch>) {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const publicId = /^\/v1\/conversations\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (
+      url.origin !== storyKernelOrigin ||
+      (url.pathname !== path && !url.pathname.startsWith(path + '/') && !(publicId && publications.has(publicId)))
+    )
+      return prior(input, init);
+    const request = new Request(input, init);
+    const missing = () => Response.json({ code: 'not_found' }, { status: 404 });
+    if (publicId) {
+      const published = publications.get(publicId);
+      const pinned = url.searchParams.get('revisionId');
+      if (!published || (pinned && pinned !== published.revisionId)) return missing();
+      return Response.json(published);
+    }
+    const [, key, command] = url.pathname.slice(path.length).split('/');
+    const draft = drafts.find((row) => row.id === key);
+    if (request.method === 'GET') {
+      if (key) return draft ? Response.json(draft) : missing();
+      const offset = url.searchParams.get('cursor') === 'next' ? 32 : 0;
+      return Response.json({
+        items: drafts.slice(offset, offset + 32).map(({ id, revisionId, conversation }) => ({
+          id,
+          revisionId,
+          title: conversation.title,
+          messageCount: conversation.messages.length,
+        })),
+        nextCursor: drafts.length > offset + 32 ? 'next' : null,
+      });
+    }
+    const data = (await request.json()) as {
+      conversation: Conversation;
+      selection: ConversationSelection;
+      permissionConfirmed: boolean;
+    };
+    if (!key && request.method === 'POST') {
+      const created = {
+        id: id(nextDraft++),
+        revisionId: crypto.randomUUID(),
+        publicId: null,
+        publicationId: null,
+        conversation: data.conversation,
+      };
+      drafts.unshift(created);
+      return Response.json(created);
+    }
+    if (!draft) return missing();
+    if (request.method === 'PUT') {
+      if (scenario === 'stale') return Response.json({ code: 'stale' }, { status: 412 });
+      if (scenario === 'uncertain') {
+        const intent = request.headers.get('idempotency-key');
+        if (!failedKey || failedKey !== intent) {
+          failedKey = intent;
+          return Response.json({}, { status: 503 });
+        }
+      }
+      draft.conversation = data.conversation;
+      draft.revisionId = crypto.randomUUID();
+      return Response.json(draft);
+    }
+    const { conversation, ...receipt } = draft;
+    if (command === 'preview')
+      return Response.json({
+        conversation: projectConversation(conversation, data.selection),
+        previewSha256: '0'.repeat(64),
+      });
+    if (command === 'publish' && data.permissionConfirmed) {
+      const snapshot = projectConversation(conversation, data.selection);
+      const anonymous = data.selection.anonymous;
+      if (draft.publicId && publications.get(draft.publicId)?.anonymous !== anonymous) {
+        publications.set(draft.publicId, null);
+        draft.publicId = null;
+      }
+      draft.publicId ??= crypto.randomUUID();
+      draft.publicationId = crypto.randomUUID();
+      publications.set(draft.publicId, {
+        id: draft.publicId,
+        revisionId: draft.publicationId,
+        conversation: snapshot,
+        anonymous,
+        edited: !!snapshot.edited,
+        excerpt: !!snapshot.excerpt,
+      });
+    } else if (command === 'withdraw') {
+      if (draft.publicId) publications.set(draft.publicId, null);
+      draft.publicId = null;
+      draft.publicationId = null;
+      draft.revisionId = crypto.randomUUID();
+    } else if (command === 'discard' && !draft.publicId) {
+      drafts.splice(drafts.indexOf(draft), 1);
+      return Response.json(receipt);
+    } else return missing();
+    return Response.json({
+      id: draft.id,
+      revisionId: draft.revisionId,
+      publicId: draft.publicId,
+      publicationId: draft.publicationId,
+    });
+  }
+  globalThis.fetch = Object.assign(serve, { preconnect: prior.preconnect });
+  return () => {
+    if (globalThis.fetch === serve) globalThis.fetch = prior;
+  };
+}
+
+const meta = { title: 'Content/Conversations/Dialogue', parameters: { layout: 'fullscreen' } } satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+function visit(path: (locale: string) => string, scenario: Scenario = 'ordinary', guest = false): Story {
+  const prepareFixture = () => setup(scenario);
+  return {
+    render: () => (
+      <PageStory
+        path={path(getLocale())}
+        visitor={guest ? 'Signed Out' : 'Signed In'}
+        {...(!guest && { accountId: owner, credentialMode: 'session' as const })}
+        prepareFixture={prepareFixture}
+      />
+    ),
+  };
+}
+const saved = (locale: string) => studioHref(locale, id(0));
+export const Library = visit(studioHref);
+export const SavedDraft = visit(saved);
+export const Empty = visit(studioHref, 'empty');
+export const MoreDrafts = visit(studioHref, 'long');
+export const Conflict = visit(saved, 'stale');
+export const InterruptedSave = visit(saved, 'uncertain');
+export const Recipient = visit((locale) => readingHref(locale, source), 'ordinary', true);
+export const ContinueBranch = visit((locale) => forkHref(locale, source, 'follow'));

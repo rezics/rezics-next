@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { readPublication, uuid } from '../../conversations/actions';
+import { AuthorEntry } from '../../conversations/discovery';
 import { readingHref } from '../../conversations/addresses';
 import { preparePrivatePage } from '../../kernel/client';
 import { ResourceMoreActions } from '../../report/content-actions';
@@ -34,6 +35,7 @@ function Reader() {
       <Read
         key={JSON.stringify([session.state, session.subject, id, search])}
         load={(signal) => readPublication({ data: { id, ...search }, signal })}
+        recovery={<AuthorEntry />}
         refresh
       >
         {(source) => (
@@ -49,6 +51,7 @@ function Reader() {
                   .filter(Boolean)
                   .join(' · ')}
               </span>
+              <AuthorEntry />
               <div className="ms-auto flex items-center gap-2">
                 <ExportConversation conversation={source.conversation} />
                 <ResourceMoreActions

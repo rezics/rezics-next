@@ -44,6 +44,31 @@ A model family groups related models through `rezics:modelInFamily`. An exact sn
 its model through `rezics:releaseOfAIModel`. Discovery uses the explicit Subject IDs on the publication.
 A conversation that compares two models can discuss both and still attribute each answer separately.
 
+## Work in Dialogue
+
+Open `/studio/conversations` with the site's locale prefix. This is your private draft list.
+Sign in to return to the requested draft, import or branch. **Start from scratch** opens the title
+and first message. **Review import** opens the local file and paste workflow. A recipient can also
+choose **New conversation** for a blank draft or **Continue privately** on a published turn.
+The branch copy includes only the visible parent chain. **Original conversation** leads back
+to the exact published turn.
+
+Find a saved draft by title in the header. The title query and recently visited page positions stay
+in the current account's open workspace. Leaving the workspace clears them. Reopening a draft or
+returning to **Private drafts** reads fresh data. Equal titles and counts have separate identifiers.
+
+Use **Details** to rename a conversation or edit its participants and topics. **Read branch** keeps
+the draft's message numbers so you can trace a parent through earlier turns. Compare alternate
+answers in the full draft. **Continue this branch** starts a new message with that turn as its parent.
+When you choose what to publish from a branch, only that turn and its parent chain start selected.
+**Apply to draft** keeps the edit in the open workspace. Use **Save privately** before closing it.
+An uncertain save offers the same request again. If the saved draft changed elsewhere, download
+your edits or save them as a new private draft before reloading.
+
+The editor keeps the published reader link separate from private changes. **Read publication** and
+**Copy link** use the public ID and published revision. **Review withdrawal** explains which links
+will stop working. After confirmation the editor reads the remaining private draft again.
+
 ## Review before publishing
 
 1. In `/studio/conversations`, import or write a conversation. Use **Review before saving** to prepare
@@ -118,5 +143,8 @@ after a page with no visible entries.
 
 A native record is limited to 2 MiB, 2,000 messages, 128 participants and 64 distinct Subjects.
 The indexed private list examines at most 33 entries and the Subject list at most 13 candidates per
-page. The publication stores role edges for the selected excerpt. The command receipt and change
+page. Title search in Dialogue checks up to four consecutive private pages per request from the
+reader, stopping at the first page with matches. It keeps one result page and up to eight previous
+cursor positions. Continue searching after a group with no matches when another cursor is offered.
+The publication stores role edges for the selected excerpt. The command receipt and change
 event carry no transcript. See [Content acceptance](areas/content.md#native-conversation-publication).

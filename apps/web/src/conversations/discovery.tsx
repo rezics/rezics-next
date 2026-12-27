@@ -1,61 +1,301 @@
-import { useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Link, useRouter } from '@tanstack/react-router';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { ArrowRight, FileUp, LockKeyhole, MessageSquareText, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ResourceIdentifier } from '../resource-identifier';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageMove } from '../search/visited-pages';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
-import { readConversations, type Role } from './actions';
+import { readConversations, type Outcome, type Page, type Role } from './actions';
 import { readingHref, studioHref } from './addresses';
 import { help, Read, row, SubjectLink, textLink, useSubjectLabels } from './common';
 
+export function newPosition(query = '') {
+  return { query, cursor: undefined as string | undefined, trail: startTrail(undefined) };
+}
+type Position = ReturnType<typeof newPosition>;
 type List = { accountId: string } | { subjectId: string; role?: Role };
-export function ConversationList(props: List) {
+
+function normalized(title: string, locale: string) {
+  return title.normalize('NFKC').trim().toLocaleLowerCase(locale);
+}
+
+// Each explicit search or continuation checks at most four native windows. Keep
+// only the first matching window. The private query never leaves this visit.
+async function readWindow(scope: List, position: Position, signal: AbortSignal): Promise<Outcome<Page>> {
   const locale = getLocale();
-  const [history, setHistory] = useState<string[]>([]);
-  const cursor = history.at(-1);
+  const query = normalized(position.query, locale);
+  let cursor = position.cursor;
+  const seen = new Set(position.trail.prior);
+  for (let i = 1; ; i++) {
+    seen.add(cursor);
+    const result = await readConversations({ data: { ...scope, ...(cursor ? { cursor } : {}) }, signal });
+    if (!result.ok || !query || signal.aborted) return result;
+    const { items, nextCursor } = result.value;
+    const matches = items.filter(({ title }) => normalized(title, locale).includes(query));
+    if (nextCursor && seen.has(nextCursor)) return { ok: false, reason: 'unavailable' };
+    if (matches.length || !nextCursor || i === 4) return { ok: true, value: { items: matches, nextCursor } };
+    cursor = nextCursor;
+  }
+}
+
+export function Drafts({
+  accountId,
+  position,
+  remember,
+}: {
+  accountId: string;
+  position: Position;
+  remember: (position: Position) => void;
+}) {
+  const label = m.conversation_workspace_find();
+  const preset = useMemo(
+    () => ({
+      list: {
+        query: position.query,
+        label,
+        scopeLabel: m.nav_drafts(),
+        maxLength: 512,
+        onSubmit: (query: string) => remember(newPosition(query.trim())),
+      },
+    }),
+    [position.query, label, remember],
+  );
+  const inHeader = useRegisterHeaderSearchPreset(preset);
   return (
-    <Read
-      key={cursor ?? ''}
-      load={(signal) => readConversations({ data: { ...props, ...(cursor ? { cursor } : {}) }, signal })}
-      refresh
-    >
-      {({ items, nextCursor }) => (
-        <section className="grid min-w-0 gap-3">
-          {items.length === 0 && <p className={help}>{m.conversation_empty()}</p>}
-          <ul className="divide-y">
-            {items.map((item) => (
-              <li key={item.id}>
-                <a
-                  className="flex min-h-14 items-center justify-between gap-4 py-3 hover:underline"
-                  href={'accountId' in props ? studioHref(locale, item.id) : readingHref(locale, item)}
-                >
-                  <span className="min-w-0 font-medium">{item.title}</span>
-                  <span className="shrink-0 text-sm text-muted-foreground">
-                    {m.conversation_count({ count: String(item.messageCount) })}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
+    <>
+      <header className="grid gap-4">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <PageHeading>{m.conversation_workspace_drafts()}</PageHeading>
           <div className={row}>
-            {history.length > 0 && (
-              <Button type="button" variant="outline" onClick={() => setHistory(history.slice(0, -1))}>
+            <Link preload={false} to="/studio/conversations" search={{ create: 'blank' }} className={buttonVariants()}>
+              <Plus aria-hidden />
+              {m.conversation_manual()}
+            </Link>
+            <Link
+              preload={false}
+              to="/studio/conversations"
+              search={{ create: '1' }}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <FileUp aria-hidden />
+              {m.conversation_import()}
+            </Link>
+          </div>
+        </div>
+        <p className={help + ' flex items-start gap-2'}>
+          <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {m.studio_workspace_private_help()}
+        </p>
+      </header>
+      {!inHeader && (
+        <Input
+          type="search"
+          aria-label={label}
+          placeholder={label}
+          maxLength={512}
+          key={'input-' + position.query}
+          defaultValue={position.query}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+              preset.list.onSubmit(event.currentTarget.value);
+          }}
+        />
+      )}
+      {position.query && (
+        <div className={row}>
+          <bdi className="min-w-0 font-medium">{position.query}</bdi>
+          <Button type="button" size="sm" variant="ghost" onClick={() => remember(newPosition())}>
+            <X aria-hidden />
+            {m.header_search_clear()}
+          </Button>
+        </div>
+      )}
+      <ConversationList key={position.query} scope={{ accountId }} position={position} remember={remember} />
+    </>
+  );
+}
+
+function ConversationList({
+  scope,
+  position,
+  remember,
+}: {
+  scope: List;
+  position: Position;
+  remember: (position: Position) => void;
+}) {
+  const [requested, request] = useState<Position>();
+  const target = requested ?? position;
+  const results = useRef<HTMLElement>(null);
+  function move(cursor: string | undefined, direction: PageMove) {
+    request({ ...position, cursor, trail: advanceTrail(position.trail, position.cursor, cursor, direction) });
+    results.current?.focus({ preventScroll: true });
+    results.current?.scrollIntoView({ block: 'start' });
+  }
+  const personal = 'accountId' in scope;
+  return (
+    <section
+      ref={results}
+      tabIndex={-1}
+      aria-label={personal ? m.conversation_workspace_drafts() : m.conversation_title()}
+      className="grid min-w-0 scroll-mt-24 gap-3 focus:outline-none"
+    >
+      <Read
+        key={JSON.stringify([target.cursor, target.query])}
+        load={(signal) => readWindow(scope, target, signal)}
+        restart={target.cursor ? () => move(undefined, 'first') : undefined}
+        {...(personal && { pending: m.studio_workspace_loading() })}
+        refresh
+        recovery={
+          <>
+            {requested && (
+              <Button variant="ghost" onClick={() => request(undefined)}>
                 {m.contribute_back()}
               </Button>
             )}
-            {nextCursor && nextCursor !== cursor && (
-              <Button type="button" variant="outline" onClick={() => setHistory([...history, nextCursor])}>
-                {m.knowledge_discovery_more()}
+            {target.cursor && (
+              <Button variant="ghost" onClick={() => move(undefined, 'first')}>
+                {m.library_collections_first_page()}
               </Button>
             )}
-          </div>
-        </section>
+          </>
+        }
+      >
+        {(page) => (
+          <Rows
+            page={page}
+            accountId={'accountId' in scope ? scope.accountId : undefined}
+            position={target}
+            move={move}
+            commit={() => {
+              if (requested) {
+                remember(requested);
+                request(undefined);
+              }
+            }}
+          />
+        )}
+      </Read>
+    </section>
+  );
+}
+function Rows({
+  page: { items, nextCursor },
+  accountId,
+  position,
+  move,
+  commit,
+}: {
+  page: Page;
+  accountId: string | undefined;
+  position: Position;
+  move: (cursor: string | undefined, direction: PageMove) => void;
+  commit: () => void;
+}) {
+  const locale = getLocale();
+  const { query, trail, cursor } = position;
+  const personal = !!accountId;
+  const router = useRouter();
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (accountId && list.current) restoreHistoryReturnFocus(router, 'own-drafts', list.current, accountId);
+  }, [router, accountId, items]);
+  const peers = identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.title, item.messageCount],
+  );
+  useEffect(() => commit(), [commit]);
+  const pager = (footer = false) => (
+    <VisitedPageNavigation
+      trail={trail}
+      current={cursor}
+      offered={query && !items.length ? null : nextCursor}
+      section={personal ? m.nav_drafts() : m.conversation_title()}
+      onSelect={move}
+      footer={footer}
+    />
+  );
+  return (
+    <>
+      {pager()}
+      {!items.length && (
+        <div className="grid justify-items-start gap-2 border-t py-6">
+          <p role="status" className="font-medium">
+            {query
+              ? m.conversation_workspace_no_match()
+              : cursor || nextCursor
+                ? m.entitlements_page_empty()
+                : m.conversation_empty()}
+          </p>
+          {personal && !query && !cursor && !nextCursor && <p className={help}>{m.conversation_workspace_blank()}</p>}
+          {query && nextCursor && (
+            <Button variant="outline" type="button" onClick={() => move(nextCursor, 'next')}>
+              {m.conversation_workspace_more()}
+              <ArrowRight aria-hidden />
+            </Button>
+          )}
+        </div>
       )}
-    </Read>
+      <ul className="divide-y" ref={list}>
+        {items.map((item) => {
+          const label = (
+            <>
+              <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="grid min-w-0 flex-1 gap-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                <bdi className="min-w-0 font-medium group-hover:underline">{item.title}</bdi>
+                <span className={help + ' shrink-0'}>{m.conversation_count({ count: String(item.messageCount) })}</span>
+              </span>
+            </>
+          );
+          const style = 'group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3';
+          return (
+            <li className="flex min-w-0 items-center gap-2" key={item.id}>
+              {personal ? (
+                <Link
+                  className={style}
+                  to="/studio/conversations"
+                  search={{ draftId: item.id }}
+                  preload={false}
+                  data-history-return-key={item.id}
+                  onClick={(event) => rememberHistoryReturnFocus(router, 'own-drafts', event, accountId)}
+                >
+                  {label}
+                </Link>
+              ) : (
+                <a className={style} href={readingHref(locale, item)}>
+                  {label}
+                </a>
+              )}
+              {peers.has(item.id) && <ResourceIdentifier value={item.id} peers={peers.get(item.id)} />}
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > 8 && pager(true)}
+    </>
+  );
+}
+
+export function AuthorEntry() {
+  return (
+    <a href={studioHref(getLocale()) + '?create=blank'} className={textLink}>
+      <Plus aria-hidden="true" className="size-4" />
+      {m.conversation_create()}
+    </a>
   );
 }
 
 export function SubjectConversations({ subjectId, role }: { subjectId: string; role?: Role }) {
-  const labels = useSubjectLabels([subjectId]);
+  const labels = useSubjectLabels([subjectId], true);
+  const [position, remember] = useState(() => newPosition());
   const base = '/' + getLocale() + '/conversations?subjectId=' + encodeURIComponent(subjectId);
   const filters = [
     [undefined, m.conversation_all()],
@@ -68,7 +308,10 @@ export function SubjectConversations({ subjectId, role }: { subjectId: string; r
     <>
       <header>
         <SubjectLink labels={labels} id={subjectId} fallback={m.knowledge_private_subject()} />
-        <PageHeading>{m.conversation_title()}</PageHeading>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageHeading>{m.conversation_title()}</PageHeading>
+          <AuthorEntry />
+        </div>
       </header>
       <nav className={row} aria-label={m.conversation_title()}>
         {filters.map(([name, label]) => (
@@ -82,7 +325,7 @@ export function SubjectConversations({ subjectId, role }: { subjectId: string; r
           </a>
         ))}
       </nav>
-      <ConversationList subjectId={subjectId} {...(role ? { role } : {})} />
+      <ConversationList scope={{ subjectId, ...(role ? { role } : {}) }} position={position} remember={remember} />
     </>
   );
 }
