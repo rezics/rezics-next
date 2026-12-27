@@ -18,6 +18,15 @@ function PassageList({ choices, selected, jump }: { choices: Passages; selected:
   const [filter, setFilter] = useState('');
   const [headings, setHeadings] = useState(false);
   const [page, setPage] = useState(() => Math.floor(Math.max(0, selected) / size) + 1);
+  const repeated = useMemo(() => {
+    const seen = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const { label } of choices) {
+      if (seen.has(label)) duplicates.add(label);
+      seen.add(label);
+    }
+    return duplicates;
+  }, [choices]);
   const matches = useMemo(() => {
     const query = filter.trim().toLocaleLowerCase();
     return choices.flatMap((item, index) =>
@@ -71,6 +80,9 @@ function PassageList({ choices, selected, jump }: { choices: Passages; selected:
       <ol className="divide-y divide-border">
         {matches.slice((page - 1) * size, page * size).map((index) => {
           const item = choices[index]!;
+          // A repeated heading introduces the next passage. A repeated observation follows its context.
+          const neighbor = item.heading || !index ? index + 1 : index - 1;
+          const context = repeated.has(item.label) && choices[neighbor];
           return (
             <li key={item.id}>
               <button
@@ -80,9 +92,14 @@ function PassageList({ choices, selected, jump }: { choices: Passages; selected:
                 onClick={() => jump(item.id)}
               >
                 <span className="min-w-6 text-end text-muted-foreground tabular-nums">{index + 1}.</span>
-                <bdi className={'min-w-0 [overflow-wrap:anywhere]' + (item.heading ? ' font-semibold' : '')}>
-                  {item.label}
-                </bdi>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <bdi className={item.heading ? 'font-semibold' : ''}>{item.label}</bdi>
+                  {context && (
+                    <span className="block text-xs leading-relaxed text-muted-foreground">
+                      {neighbor + 1}. <bdi>{context.label}</bdi>
+                    </span>
+                  )}
+                </span>
               </button>
             </li>
           );

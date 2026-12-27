@@ -52,6 +52,22 @@ and returns focus to the entry just read. Browser Back follows the guest's
 visit. A fragment such as `#note-2` selects only an existing position within
 the validated set. A missing or out-of-range position opens the contents.
 
+Use **Find a passage** to jump within the displayed note. Search all visible
+passages or narrow the list to headings. Repeated labels show their positions
+and nearby text when available. Selecting a row closes the list and focuses
+the passage in context. Bookmark the page to keep that place in the notebook.
+The address includes the whole order. **Passage** and its number open a preview
+and **Copy passage link** for this note alone. The recipient can read the whole
+published note. See [the two gauge readings](../research/product-visits/sitenav.md).
+
+A passage [fragment](../../apps/web/src/knowledge/series/address.ts) binds a
+position, publication, revision and length-checked block ID. A malformed fragment
+or a different publication at that position opens Contents. If the selected
+block is missing from the visible text, the reader can choose another passage
+in the admitted note. No text match or nearby block replaces it. The notebook
+query still contains only whole citations. A standalone citation carries no
+return order, and opening it cannot discover a notebook.
+
 Use **Copy exact citation** to send just this note. The address on Main omits
 the order, position and other selections. **Exact citation** opens the
 standalone reader for passage links and source inspection. If copying fails,
@@ -114,6 +130,15 @@ changing position or returning to the reading tab costs one anonymous read of
 the selected citation. Only that body is retained. The reader uses the public
 reference manifest and public media selection. Subject browsing keeps its own
 page and continuation.
+
+Previously a guest had to open a separate reader to locate a passage. Opening
+the [passage list](../../apps/web/src/knowledge/series/passages.tsx), resolving
+a bookmark or preparing a passage link scans the selected rendered body and
+its admitted block IDs. Each costs linear work and space within that one body.
+Only visible, citable headings, paragraphs and code blocks participate. Search
+checks the complete list per edit, up to 128 input characters. Eight rows render
+per page. Jumping within the same note adds no document reads. The fragment is
+bounded at 1,120 characters. No search term or excerpt enters it.
 
 Replacing the second note previously required removing it, adding another
 and moving it back into place. The [pair check](../../apps/web/src/knowledge/series/publications.ts)
