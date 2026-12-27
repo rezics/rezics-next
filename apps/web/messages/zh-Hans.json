@@ -9405,7 +9405,7 @@
   "library_film_queue_check": "核对观影记录",
   "library_film_queue_compare": "仅为保存的参考信息。可核对当前影片、版本、完成状态和日期，无需保存。",
   "library_film_queue_conflict": "同一链接的记录有冲突",
-  "library_film_queue_counts": "待处理 {remaining} · 草稿 {draft} · 待核对 {inspect} · 已核对 {done}",
+  "library_film_queue_leave": "离开前保存进度",
   "library_film_queue_done": "已核对",
   "library_film_queue_drafts": "草稿",
   "library_film_queue_inspect": "待核对",

@@ -9405,7 +9405,7 @@
   "library_film_queue_check": "Comprobar visionado",
   "library_film_queue_compare": "Solo es una referencia guardada. Comprueba la película, la versión, el estado y la fecha actuales sin guardar.",
   "library_film_queue_conflict": "Filas contradictorias para este enlace",
-  "library_film_queue_counts": "{remaining} pendientes · {draft} borradores · {inspect} por verificar · {done} verificados",
+  "library_film_queue_leave": "Guarda el progreso antes de salir",
   "library_film_queue_done": "Verificadas",
   "library_film_queue_drafts": "Borradores",
   "library_film_queue_inspect": "Por verificar",

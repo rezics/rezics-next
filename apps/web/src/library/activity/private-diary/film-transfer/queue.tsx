@@ -145,10 +145,15 @@ export function Queue({
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span role="status" className="tabular-nums">
-          {m.library_film_queue_counts(counts)}
-        </span>
+        <div role="status" className="flex flex-wrap gap-x-4 tabular-nums">
+          {(['remaining', 'draft', 'inspect', 'done'] as const).map((group) => (
+            <span key={group}>
+              <span className="text-muted-foreground">{labels[group]}</span> {counts[group]}
+            </span>
+          ))}
+        </div>
         <CataloguePageNavigation
+          className="mx-0 w-auto"
           page={page}
           pages={pages}
           onPageChange={(next) => move({ ...view, page: next })}

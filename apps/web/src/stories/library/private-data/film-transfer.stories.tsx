@@ -48,7 +48,7 @@ export const LostReply: Story = {
     docs: {
       description: {
         story:
-          'Transfer a dated viewing of Brazil (1985). The first journal write lands but loses its reply. Retry the original change, then return to a different row.',
+          'Keep a draft for Brazil (1985) and a second screening. Save the first. Its journal write lands but loses the reply. Download progress and retry the original change. Clear, reorder the CSV and resume with the downloaded file. Check the saved session and confirm the second screening.',
       },
     },
   },

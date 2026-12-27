@@ -9405,7 +9405,7 @@
   "library_film_queue_check": "Sichtung prüfen",
   "library_film_queue_compare": "Gespeicherter Verweis. Film, Fassung, Abschluss und Datum ohne Speichern prüfen.",
   "library_film_queue_conflict": "Widersprüchliche Zeilen für diesen Link",
-  "library_film_queue_counts": "{remaining} offen · {draft} Entwürfe · {inspect} zu prüfen · {done} geprüft",
+  "library_film_queue_leave": "Fortschritt vor dem Verlassen speichern",
   "library_film_queue_done": "Geprüft",
   "library_film_queue_drafts": "Entwürfe",
   "library_film_queue_inspect": "Zu prüfen",

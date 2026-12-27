@@ -9405,7 +9405,7 @@
   "library_film_queue_check": "Check viewing",
   "library_film_queue_compare": "Saved reference only. Check the current film, version, completion and date without saving.",
   "library_film_queue_conflict": "Conflicting rows for this link",
-  "library_film_queue_counts": "{remaining} left · {draft} drafts · {inspect} to check · {done} checked",
+  "library_film_queue_leave": "Save progress before leaving",
   "library_film_queue_done": "Checked",
   "library_film_queue_drafts": "Drafts",
   "library_film_queue_inspect": "To check",

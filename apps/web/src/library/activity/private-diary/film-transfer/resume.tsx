@@ -37,7 +37,7 @@ export function ProgressDownload({
   }
   return (
     <details ref={active} className="min-w-0">
-      <LibraryDisclosureSummary>{m.library_goodreads_save_progress()}</LibraryDisclosureSummary>
+      <LibraryDisclosureSummary>{m.library_film_queue_leave()}</LibraryDisclosureSummary>
       <p className="mb-2 text-muted-foreground">{m.library_film_queue_private()}</p>
       <Button className="ui-control" variant="outline" disabled={busy} onClick={download}>
         {m.library_goodreads_download()}

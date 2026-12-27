@@ -9405,7 +9405,7 @@
   "library_film_queue_check": "관람 기록 확인",
   "library_film_queue_compare": "저장된 참조 정보입니다. 저장하지 않고 현재 영화, 버전, 완료 여부와 날짜를 확인하세요.",
   "library_film_queue_conflict": "같은 링크의 행이 서로 다름",
-  "library_film_queue_counts": "남음 {remaining} · 초안 {draft} · 확인 필요 {inspect} · 확인됨 {done}",
+  "library_film_queue_leave": "나가기 전에 진행 상황 저장",
   "library_film_queue_done": "확인됨",
   "library_film_queue_drafts": "초안",
   "library_film_queue_inspect": "확인 필요",
