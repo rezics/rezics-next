@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { browserPublicOrigin } from '../../shell/origin';
 import { CopyDelivery } from '../memo-visitor-delivery';
 import type { VisitorMemoExport } from '../memo-visitor-export';
@@ -13,21 +14,38 @@ import { exclusions, prepareEvidenceReport, versionLabel, type EvidenceSelection
 
 export function EvidenceReport(selection: EvidenceSelection) {
   const [open, setOpen] = useState(false);
+  const writing = selection.claim || selection.conclusion || selection.rows.some((row) => row.observation);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <section className="space-y-2 border-t border-border pt-5">
       <h2 className="font-semibold">{m.research_report_title()}</h2>
       <p className="text-sm text-muted-foreground">
+        {writing && <>{m.research_report_choose()} </>}
         {m.research_report_hint({ transfer: m.notes_transfer_title(), files: m.notes_transfer_import() })}
       </p>
-      <Button ref={trigger} variant="outline" className={knowledgeControl} onClick={() => setOpen(true)}>
+      <Button
+        ref={trigger}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        variant="outline"
+        className={knowledgeControl}
+        onClick={() => setOpen(true)}
+      >
         {m.research_report_preview({ count: selection.rows.length })}
       </Button>
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
         title={m.research_report_title()}
-        description={m.research_report_privacy()}
+        description={
+          writing
+            ? m.research_report_privacy()
+            : m.research_report_checked({
+                date: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
+                  new Date(selection.checkedAt),
+                ),
+              })
+        }
         finalFocus={() => trigger.current ?? false}
         closeLabel={m.editor_workbench_close()}
       >
@@ -40,7 +58,7 @@ export function EvidenceReport(selection: EvidenceSelection) {
 function ReportReview({ selection, close }: { selection: EvidenceSelection; close: () => void }) {
   const [included, setIncluded] = useState<string[]>([]);
   const peers = selection.rows.map((row) => row.revisionId);
-  function choice(id: string, label: string, text: string) {
+  function choice(id: string, label: string, text: string, number?: number) {
     if (!text) return null;
     return (
       <label className="ui-control flex min-w-0 cursor-pointer items-start gap-3 py-2 text-sm">
@@ -52,7 +70,10 @@ function ReportReview({ selection, close }: { selection: EvidenceSelection; clos
           }
         />
         <span className="min-w-0">
-          <span className="block font-medium">{label}</span>
+          <span className="block font-medium">
+            {number && <span className="sr-only">[{number}] </span>}
+            {label}
+          </span>
           <bdi className="whitespace-pre-wrap text-muted-foreground">{text}</bdi>
         </span>
       </label>
@@ -79,7 +100,7 @@ function ReportReview({ selection, close }: { selection: EvidenceSelection; clos
             </bdi>{' '}
             · {versionLabel(row.version)}
           </p>
-          {choice(row.path, m.research_report_observation(), row.observation)}
+          {choice(row.path, m.research_report_observation(), row.observation, row.number)}
         </section>
       ))}
       {selection.excluded.length > 0 && (
