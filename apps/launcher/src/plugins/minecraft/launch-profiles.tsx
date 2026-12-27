@@ -2,6 +2,7 @@ import { minecraftLoaderNames, minecraftLoaderVersion, type MinecraftSelection }
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure, useAction, useRemote } from '../../renderer/actions';
+import { useConnection } from '../../renderer/launcher-mode';
 import type { DesktopApi } from '../../shared/desktop';
 
 export type LaunchProfileApi = Pick<
@@ -25,6 +26,7 @@ export function MinecraftLaunchProfiles({
   openInstallation?: () => void;
 }) {
   const read = useRemote(useCallback(() => api.readMinecraftLaunchProfiles(instanceId), [api, instanceId]));
+  const online = useConnection();
   const action = useAction();
   const [restored, setRestored] = useState(false);
   const result = useRef<HTMLParagraphElement>(null);
@@ -74,11 +76,22 @@ export function MinecraftLaunchProfiles({
           </p>
         </>
       ) : (
-        <p>
-          {status.state === 'unavailable' && status.reason === 'storage'
-            ? 'Check the launch profile folder for file links or access problems, then retry.'
-            : 'No matching local copy of the game or loader profile. Connect to the internet and use Verify and repair.'}
-        </p>
+        <div role="status" className="grid gap-1">
+          <strong>
+            {status.state === 'unavailable' && status.reason === 'storage'
+              ? 'Check the launch profile folder for file links or access problems.'
+              : 'No matching local copy of the game or loader profile.'}
+          </strong>
+          {openInstallation ? (
+            <p>
+              {online
+                ? 'Open Installation in Overview to verify and repair files online.'
+                : 'You can open Installation in Overview now. Reconnect to verify and repair files.'}
+            </p>
+          ) : (
+            online && <p>Online repair verifies the installation and downloads missing or damaged files.</p>
+          )}
+        </div>
       )}
       <Failure error={action.error} />
       <div className="actions">
@@ -105,11 +118,11 @@ export function MinecraftLaunchProfiles({
         )}
         {!target && openInstallation && (
           <Button size="sm" variant="outline" onClick={openInstallation}>
-            Review full repair
+            Open Installation for repair
           </Button>
         )}
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void action.run(async () => reload())}>
-          Check again
+          {read.pending ? 'Checking local profiles…' : 'Recheck local profiles'}
         </Button>
       </div>
     </div>

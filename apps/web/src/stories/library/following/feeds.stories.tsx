@@ -1,10 +1,13 @@
 import { chooseSelectOptionByName } from '../../support/select-option';
+import type { WorkReleaseCard } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useLayoutEffect, useState } from 'react';
 import { FeedBrowsingMode, type FeedBrowsing } from '../../../features/feed/browsing';
+import { comparisonProperties, editionProperty } from '../../../features/catalogue/work-release-cards';
+import { bookStatement } from '../../../kernel/fixtures/book-showcase';
 import type { Fixtures } from '../../../kernel/fake';
 import definitions from '../../../kernel/fixtures.json';
 import recording from '../../../kernel/recorded/subject.json';
@@ -40,7 +43,8 @@ const later = {
   day: '2026-06-20',
 };
 
-// Four followed works per timeline read, each with a dated edition. Later sources can be newer.
+// Four followed works per timeline read. Page two includes a simultaneous release in two formats.
+const finch = { label: 'The Finch and the Bell', day: '2026-07-06' };
 const shelf = [
   book,
   earlier,
@@ -48,7 +52,7 @@ const shelf = [
     'Three Summers on the Coast',
     'The Archive of Borrowed Names',
     'Walking Home in the Rain',
-    'The Finch and the Bell',
+    finch.label,
     'Twenty Letters from Kew',
     'Snow at the Ferry',
     'The Garden at Low Tide',
@@ -74,18 +78,66 @@ const shelf = [
   ].map((label, i) => ({
     ...book,
     id: '0193ca00-0000-7000-8000-' + String(200 + i).padStart(12, '0'),
-    day: '2026-0' + (1 + ((i * 5) % 6)) + '-' + String(1 + i).padStart(2, '0'),
+    day: label === finch.label ? finch.day : '2026-0' + (1 + ((i * 5) % 6)) + '-' + String(1 + i).padStart(2, '0'),
     label,
   })),
 ];
+const finchWork = shelf.find((work) => work.label === finch.label)!;
 const editions = shelf.map((work, i) => ({
   ...work,
   id: '0193ca00-0000-7000-8000-' + String(400 + i).padStart(12, '0'),
   type: 'bf:Instance',
-  day: '2026-07-' + String(i + 1).padStart(2, '0'),
-  label: work.label + (i % 2 ? ' · Illustrated edition' : ' · Paperback'),
+  day: work === finchWork ? work.day : '2026-07-' + String(i + 1).padStart(2, '0'),
+  label: work === finchWork ? work.label : work.label + (i % 2 ? ' · Illustrated edition' : ' · Paperback'),
 }));
-const works = [later, ...shelf, ...editions];
+const web = editions[shelf.indexOf(finchWork)]!;
+const pocket = { ...web, id: '0193ca00-0000-7000-8000-000000000505' };
+const works = [later, ...shelf, ...editions, pocket];
+
+function finchRelease(edition: typeof web, label: string, formatId: string) {
+  const summary = (id: string, type: string, value: string): WorkReleaseCard['summary'] => ({
+    id,
+    type,
+    types: [type],
+    creativeWork: type === 'bf:Instance',
+    label: { language: 'en', value },
+    cover: null,
+  });
+  const fact = (property: string, content: unknown) => ({ ...bookStatement(property, content), references: [] });
+  const format = { id: formatId, type: 'skos:Concept', label };
+  const related = { [formatId]: summary(format.id, format.type, label) };
+  const membership = fact(editionProperty, finchWork.id);
+  const statements = {
+    [editionProperty]: [membership],
+    'wdt:P437': [fact('wdt:P437', format.id)],
+    'schema:datePublished': [
+      fact('schema:datePublished', {
+        time: '+' + edition.day + 'T00:00:00Z',
+        precision: 11,
+        calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+      }),
+    ],
+  };
+  const fields = Object.fromEntries(
+    Object.keys(comparisonProperties).map((property) => [property, { state: 'missing' }]),
+  ) as WorkReleaseCard['fields'];
+  fields['wdt:P437'] = { state: 'available', statements: statements['wdt:P437'], related };
+  fields['schema:datePublished'] = { state: 'available', statements: statements['schema:datePublished'], related: {} };
+  const card: WorkReleaseCard = {
+    subject: edition.id,
+    type: edition.type,
+    summary: summary(edition.id, edition.type, edition.label),
+    membership,
+    related,
+    fields,
+  };
+  return { card, format, statements };
+}
+const finchReleases = [
+  finchRelease(web, 'Web', '0193ca00-0000-7000-8000-000000000601'),
+  finchRelease(pocket, 'Pocket paperback', '0193ca00-0000-7000-8000-000000000602'),
+];
+const finchCards = finchReleases.map(({ card }) => card);
 
 const feedId = '0193ca00-0000-7000-8000-000000000105';
 const authorClaim = {
@@ -97,20 +149,22 @@ const authorClaim = {
 };
 
 // The same identities must open from the timeline and the source directory.
-const subjects: Fixtures['subjects'] = [author, ...works].map(({ id, type, label }) => ({
-  id,
-  type,
-  labels: { en: label },
-  revision: 1,
-  release: recording.subject.release,
-  context: recording.subject.context,
-  resolution: {},
-  relationCounts: {},
-  descriptions: {},
-  aliases: {},
-  statements: {},
-  sourceRecords: [],
-}));
+const subjects: Fixtures['subjects'] = [author, ...works, ...finchReleases.map(({ format }) => format)].map(
+  ({ id, type, label }) => ({
+    id,
+    type,
+    labels: { en: label },
+    revision: 1,
+    release: recording.subject.release,
+    context: recording.subject.context,
+    resolution: {},
+    relationCounts: {},
+    descriptions: {},
+    aliases: {},
+    statements: finchReleases.find(({ card }) => card.subject === id)?.statements ?? {},
+    sourceRecords: [],
+  }),
+);
 
 function prepareFeeds(saved = false, busy = false) {
   const requests = prepareStoryServerRequests();
@@ -204,6 +258,20 @@ function prepareFeeds(saved = false, busy = false) {
       const work = works.find((item) => route.startsWith('/v1/subjects/' + item.id));
       if (work) {
         if (route.endsWith('/links')) {
+          if (busy && work === finchWork)
+            return Response.json({
+              links: finchCards.map(({ subject, membership, summary }) => ({
+                subject,
+                property: editionProperty,
+                statement: membership.id,
+                assertion: membership,
+                date: work.day,
+                summary,
+              })),
+              workReleaseCards: { state: 'available', cards: finchCards },
+              freshness: { caught_up: true },
+              next: null,
+            });
           const edition = busy && editions[shelf.indexOf(work)];
           const assertion = {
             ...authorClaim,
