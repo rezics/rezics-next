@@ -5,10 +5,18 @@ product. Writing tools come first, followed by tools for checking sources and th
 organizing and exploring. On a phone the same choices appear in a single column.
 Use Tab to move through them and Enter to open one. Back returns to the choice you made.
 
-Bookmark a product after opening it. To get a link before leaving the directory, open
-**Help & direct links**, select a product and choose **Copy link**. If the browser blocks
-copying, copy the selected address manually. Escape returns to the copy button. Change the
-language in the site menu before copying to get a link in that language.
+## Choose an address
+
+The product name opens its start on the main REZICS site. For a link to that start, open
+**Help & direct links**, select a product and choose **Copy link**.
+
+Some products also have their own websites. Choose an address under the product to open
+that site, or use **Copy link** beside it. When several addresses are listed, each opens
+the product on the displayed website. You may need to sign in again there. Bookmark the
+one you want to return to. The main REZICS link remains available for every product.
+
+Change the site language before copying to get a link in that language. If the browser
+blocks copying, copy the selected address manually. Escape returns to the copy button.
 
 A start link carries no work, account details or selected record. Sign in with the account
 that owns the work to return to it. Individual products handle sign-in, permissions,
@@ -29,6 +37,24 @@ in [copy.ts](copy.ts). The [directory](directory.tsx) renders ordinary links wit
 preloading destinations or querying private work. The shell supplies session state.
 The [product plan](../../../../docs/product-entries.md) describes which jobs belong together.
 
+### Website availability
+
+The [route loader](sites.ts) reads the [validated deployment](../../docs/public-pages.md#product-addresses)
+once per visit. The [server projection](sites.server.ts) accepts only a request to Main.
+It groups active sites by the named product that owns their exact start, preserving
+declaration order. This covers Dialogue through the `conversations` entry. The result
+contains just product keys and HTTPS origins. Redirects, Zone bindings, other entrances
+and unused registrations stay out of the result. The projection makes no outbound calls.
+
+The server renders the same result that the browser hydrates. The document and server
+function use private, no-store responses. Back waits for a fresh declaration. A missing,
+invalid or failed read leaves the ordinary links intact. The optional read has a
+three-second deadline. Each website link and its copy control use the same localized start
+on that origin, with no forwarded search or fragment. Website links omit the referrer.
+Canonical and language links continue to use Main.
+
+### Guide availability
+
 The optional [examples](guides.tsx) come from the [public directory](../../../../docs/zones.md#public-directory)
 after hydration. Each refresh requests one anonymous directory window or checks the
 configured Zone home. Show up to three entries in directory order. Never follow cursors
@@ -38,4 +64,6 @@ is unavailable. Keep product links and the two Zone actions usable without the s
 On Back, restore a guide link only after its current disclosure. If it has disappeared,
 return to **Discover Zones**. Preserve focus if the visitor has already moved on.
 The [routed stories](../stories/discover/directories/products.stories.tsx) cover guest
-and member visits, unavailable guides and withdrawal during a delayed return.
+and member visits, multiple websites, unavailable guides and withdrawals on return.
+The [projection fixture](../../tests/product-directory-sites.test.ts) checks the exact
+public result and refusal on a sibling site or invalid deployment.

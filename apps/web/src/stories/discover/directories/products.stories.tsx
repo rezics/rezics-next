@@ -2,12 +2,14 @@ import { env } from 'cloudflare:workers';
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { setStoryRequestContext } from '../../../../.storybook/react-start';
 import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
 import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { editions } from '../../../kernel/fake/zone-static-editions';
-import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { productName, productsPath } from '../../../shell/product-navigation';
-import { PageStory } from '../../page';
+import { PageStory, type PageStoryContext } from '../../page';
 
 function directories() {
   const releaseCollections = prepareCollectionDirectory();
@@ -16,6 +18,49 @@ function directories() {
     releaseZones();
     releaseCollections();
   };
+}
+
+const mainOrigin = 'https://rezics.example';
+const entries = [
+  { origin: 'https://notes.example', product: 'notes', mode: 'site' },
+  { origin: 'https://journal.example', product: 'notes', mode: 'site' },
+  { origin: 'https://dialogue.example', product: 'conversations', mode: 'site' },
+  { origin: 'https://archive-for-long-running-research-projects.example', product: 'research', mode: 'site' },
+  { origin: 'https://lists.example', product: 'lists', mode: 'site' },
+  { origin: 'https://unused.example', product: 'studio', mode: 'redirect' },
+  { origin: 'https://unlisted.example', zoneId: editions.book.id, mode: 'site' },
+];
+
+function websites() {
+  const release = directories();
+  const previous = ['SITE_ORIGINS', 'PRODUCT_ENTRIES'].map(
+    (key) => [key, Object.getOwnPropertyDescriptor(env, key)] as const,
+  );
+  const origins = entries.filter(({ mode }) => mode === 'site').map(({ origin }) => origin);
+  Object.defineProperties(env, {
+    SITE_ORIGINS: { configurable: true, value: [mainOrigin, ...origins].join(',') },
+    PRODUCT_ENTRIES: { configurable: true, value: JSON.stringify(entries) },
+  });
+  return () => {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(env, key, descriptor);
+      else Reflect.deleteProperty(env, key);
+    }
+    release();
+  };
+}
+
+// The preview runs on loopback. Give its recorded requests the approved Main origin.
+function mainRequests({ router }: PageStoryContext) {
+  const atMain = (url: string) => setStoryRequestContext({ visitor: 'Signed Out', url: new URL(url, mainOrigin).href });
+  const release = router.subscribe('onBeforeLoad', ({ toLocation }) => atMain(toLocation.publicHref));
+  atMain(router.state.location.publicHref);
+  void router.invalidate();
+  return release;
+}
+
+function websiteDirectory() {
+  return <PageStory visitor="Signed Out" path={productsPath} prepareFixture={websites} onReady={mainRequests} />;
 }
 
 function unavailableDirectory() {
@@ -45,6 +90,40 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Guest: Story = {};
+
+export const Websites: Story = {
+  render: websiteDirectory,
+};
+
+export const WithdrawnWebsite: Story = {
+  tags: ['!dev', 'interaction'],
+  render: websiteDirectory,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const notes = localizeHref('/knowledge', { locale });
+    const lists = productName('lists', locale);
+    const directory = within(await canvas.findByRole('main'));
+    const origin = 'https://notes.example';
+    await expect(await directory.findByRole('link', { name: 'notes.example' })).toHaveAttribute('href', origin + notes);
+    const mainLink = directory.getByRole('link', { name: (name) => name.startsWith(lists) });
+    await expect(mainLink).toHaveAttribute('href', localizeHref('/collections', { locale }));
+    mainLink.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: m.collection_discovery_heading() }, { timeout: 10_000 });
+    Object.defineProperty(env, 'PRODUCT_ENTRIES', {
+      configurable: true,
+      value: JSON.stringify(entries.filter((entry) => entry.origin !== origin)),
+    });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const current = within(await canvas.findByRole('main'));
+    const retained = await current.findByRole('link', { name: 'journal.example' });
+    await expect(retained).toHaveAttribute('href', 'https://journal.example' + notes);
+    await expect(current.queryByRole('link', { name: 'notes.example' })).toBeNull();
+    await waitFor(() => expect(current.getByRole('link', { name: (name) => name.startsWith(lists) })).toHaveFocus());
+  },
+};
+
 export const Member: Story = {
   render: () => <PageStory visitor="Signed In" path={productsPath} prepareFixture={directories} />,
 };

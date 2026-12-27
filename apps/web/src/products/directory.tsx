@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowRight, ChevronDown, CircleHelp, LockKeyhole } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, CircleHelp, LockKeyhole } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { GalleryCopyLink } from '../features/catalogue/subject-gallery/copy-link';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -16,6 +16,7 @@ import { productIcons } from '../shell/product-icons';
 import { productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
 import { TopicGuides } from './guides';
+import type { ProductSites } from './sites';
 
 // Group related tasks in reading order, with one link and one example per product.
 const accents = {
@@ -90,20 +91,57 @@ function DirectoryHeader({ locale, title }: { locale: Locale; title: string }) {
   );
 }
 
-function ProductLink({ product, locale, guest }: { product: ProductId; locale: Locale; guest: boolean }) {
+function Website({ origin, product, locale }: { origin: string; product: ProductId; locale: Locale }) {
+  const website = new URL(origin);
+  website.pathname = localizeHref(productPaths[product], { locale });
+  const { href, hostname } = website;
+  return (
+    <div
+      role="group"
+      aria-label={productName(product, locale) + ' · ' + hostname}
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1.5 pb-1 @min-[50rem]:px-4"
+    >
+      <a
+        href={href}
+        rel="noreferrer"
+        className="ui-touch-target inline-flex min-w-0 flex-[1_1_8rem] items-center gap-1 text-sm font-medium underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-foreground"
+      >
+        <bdi dir="ltr" className="min-w-0 wrap-anywhere">
+          {hostname}
+        </bdi>
+        <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+      </a>
+      <div className="min-w-0 max-w-full [@media(scripting:none)]:hidden">
+        <GalleryCopyLink key={href} href={href} />
+      </div>
+    </div>
+  );
+}
+
+function ProductLink({
+  product,
+  locale,
+  guest,
+  origins,
+}: {
+  product: ProductId;
+  locale: Locale;
+  guest: boolean;
+  origins: string[] | undefined;
+}) {
   const router = useRouter();
   const path = productPaths[product];
   const Icon = productIcons[product];
   const signIn = guest && (isSignedInPath(path) || product === 'notes');
   const copy = directoryCopy[locale];
   return (
-    <li className="min-w-0 border-t py-1">
+    <li className="flex min-w-0 flex-col border-t py-1">
       <ShellPathLink
         path={path}
         href={localizeHref(path, { locale })}
         data-history-return-key={product}
         onClick={(event) => rememberHistoryReturnFocus(router, 'products', event)}
-        className="group grid h-full min-w-0 grid-cols-[auto_1fr_auto] content-start items-center gap-x-3 gap-y-1 rounded-lg px-1.5 py-2.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground @min-[50rem]:p-4"
+        className="group grid min-w-0 only:grow grid-cols-[auto_1fr_auto] content-start items-center gap-x-3 gap-y-1 rounded-lg px-1.5 py-2.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground @min-[50rem]:p-4"
       >
         <span
           className={cn(
@@ -129,11 +167,14 @@ function ProductLink({ product, locale, guest }: { product: ProductId; locale: L
           {copy.tasks[product]}
         </span>
       </ShellPathLink>
+      {origins?.map((origin) => (
+        <Website key={origin} product={product} locale={locale} origin={origin} />
+      ))}
     </li>
   );
 }
 
-export function ProductDirectory() {
+export function ProductDirectory({ sites }: { sites: ProductSites }) {
   const router = useRouter();
   const locale = getLocale();
   const session = useSession();
@@ -154,10 +195,19 @@ export function ProductDirectory() {
       ref={root}
     >
       <DirectoryHeader locale={locale} title={title} />
+      {Object.keys(sites).length > 0 && (
+        <p className="max-w-3xl text-sm/6 text-muted-foreground">{directoryCopy[locale].sites}</p>
+      )}
       <nav aria-label={title}>
         <ul className="grid min-w-0 gap-x-5 @min-[36rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
           {products.map((product) => (
-            <ProductLink key={product} product={product} locale={locale} guest={session.state === 'signed-out'} />
+            <ProductLink
+              key={product}
+              product={product}
+              origins={sites[product]}
+              locale={locale}
+              guest={session.state === 'signed-out'}
+            />
           ))}
         </ul>
       </nav>

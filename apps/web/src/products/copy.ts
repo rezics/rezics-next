@@ -6,6 +6,7 @@ type DirectoryCopy = {
   access: string;
   returning: string;
   directLink: string;
+  sites: string;
   signIn: string;
   guides: string;
   example: string;
@@ -20,7 +21,9 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
       'Use your REZICS account for private work. If a tool is unavailable, check which account you’re using. Some tools need extra permissions.',
     returning:
       'Bookmark a product or copy its start link in the current language. The link opens the product without sharing your work.',
-    directLink: 'Product link',
+    directLink: 'Product link on REZICS',
+    sites:
+      'Choose a product to stay on REZICS, or open its website using the address below it. You may need to sign in again.',
     signIn: 'Sign-in required',
     guides: 'Topic guides',
     example:
@@ -42,7 +45,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     help: '說明與直接連結',
     access: '登入 REZICS 帳號即可處理私人內容。如果某項工具無法使用，請確認目前登入的帳號。有些工具需要額外權限。',
     returning: '將產品加入書籤，或複製目前語言的首頁連結。連結只會開啟產品，不會分享你的內容。',
-    directLink: '產品連結',
+    directLink: 'REZICS 產品連結',
+    sites: '選擇產品即可在 REZICS 開啟，也可點選下方的網址前往專屬網站。你可能需要重新登入。',
     signIn: '需登入',
     guides: '主題指南',
     example: '讀書會可以發布各章筆記，遊戲社團也能介紹自訂規則。每個 Zone 都有自己的頁面和選單。',
@@ -63,7 +67,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     help: '帮助与直达链接',
     access: '登录 REZICS 账号即可处理私人内容。如果某项工具无法使用，请确认当前登录的账号。有些工具需要额外权限。',
     returning: '将产品加入书签，或复制当前语言的首页链接。链接只会打开产品，不会分享你的内容。',
-    directLink: '产品链接',
+    directLink: 'REZICS 产品链接',
+    sites: '选择产品即可在 REZICS 打开，也可点击下方的网址前往专属网站。你可能需要重新登录。',
     signIn: '需登录',
     guides: '主题指南',
     example: '读书会可以发布章节笔记，游戏社团也能介绍自定规则。每个 Zone 都有自己的页面和菜单。',
@@ -86,7 +91,9 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
       '非公開の作業には REZICS アカウントを使います。ツールが使えないときは、ログイン中のアカウントをご確認ください。追加の権限が必要な場合もあります。',
     returning:
       'ブックマークに追加するか、現在の言語で開くリンクをコピーできます。リンクを共有しても作業内容は公開されません。',
-    directLink: 'プロダクトへのリンク',
+    directLink: 'REZICS 内のリンク',
+    sites:
+      'プロダクト名を選ぶと REZICS 内で開きます。下のアドレスから専用サイトを開く場合は、再度ログインが必要なことがあります。',
     signIn: 'ログインが必要',
     guides: 'テーマ別ガイド',
     example:
@@ -110,7 +117,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
       '비공개 작업에는 REZICS 계정이 필요합니다. 도구를 사용할 수 없다면 로그인한 계정을 확인하세요. 별도 권한이 필요한 도구도 있습니다.',
     returning:
       '제품을 북마크하거나 현재 언어로 열리는 시작 링크를 복사하세요. 링크를 공유해도 작업 내용은 공개되지 않습니다.',
-    directLink: '제품 링크',
+    directLink: 'REZICS 제품 링크',
+    sites: '제품을 선택하면 REZICS에서 열립니다. 아래 주소로 전용 사이트를 열면 다시 로그인해야 할 수 있습니다.',
     signIn: '로그인 필요',
     guides: '주제별 가이드',
     example:
@@ -134,7 +142,9 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
       'Für private Inhalte brauchst du dein REZICS-Konto. Prüfe bei Problemen, mit welchem Konto du angemeldet bist. Einige Werkzeuge erfordern zusätzliche Rechte.',
     returning:
       'Setze ein Lesezeichen oder kopiere den Startlink in der aktuellen Sprache. Der Link öffnet das Produkt, ohne deine Inhalte zu teilen.',
-    directLink: 'Produktlink',
+    directLink: 'Produktlink auf REZICS',
+    sites:
+      'Wähle ein Produkt, um auf REZICS zu bleiben. Über die Adresse darunter öffnest du die eigene Website des Produkts. Dort musst du dich eventuell erneut anmelden.',
     signIn: 'Anmeldung nötig',
     guides: 'Themenführer',
     example:
@@ -158,7 +168,9 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
       'Utilisez votre compte REZICS pour vos travaux privés. Si un outil est indisponible, vérifiez le compte utilisé. Certains outils exigent des droits supplémentaires.',
     returning:
       'Ajoutez un produit à vos favoris ou copiez son lien dans la langue actuelle. Le lien ouvre le produit sans partager votre travail.',
-    directLink: 'Lien du produit',
+    directLink: 'Lien du produit sur REZICS',
+    sites:
+      'Choisissez un produit pour rester sur REZICS ou ouvrez son site via l’adresse indiquée sous son nom. Vous devrez peut-être vous reconnecter.',
     signIn: 'Connexion requise',
     guides: 'Guides thématiques',
     example:
@@ -182,7 +194,9 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
       'Usa tu cuenta de REZICS para trabajar en privado. Si una herramienta no está disponible, comprueba qué cuenta usas. Algunas requieren permisos adicionales.',
     returning:
       'Guarda el producto en favoritos o copia el enlace de inicio en el idioma actual. El enlace abre el producto sin compartir tu trabajo.',
-    directLink: 'Enlace del producto',
+    directLink: 'Enlace del producto en REZICS',
+    sites:
+      'Elige un producto para seguir en REZICS o abre su sitio web con la dirección que aparece debajo. Puede que tengas que iniciar sesión de nuevo.',
     signIn: 'Requiere iniciar sesión',
     guides: 'Guías temáticas',
     example:
