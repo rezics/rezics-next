@@ -13,7 +13,15 @@ import { readGuideCalendar } from './guide-start-query';
 type Visit = { readingFrom: string; cursor: string | null };
 type Result = Awaited<ReturnType<typeof readGuideCalendar>> | { kind: 'failed' };
 
-export function ReadingCalendar({ collectionId, pageHref, savedOnly = false }: { collectionId: string; pageHref: string; savedOnly?: boolean }) {
+export function ReadingCalendar({
+  collectionId,
+  pageHref,
+  savedOnly = false,
+}: {
+  collectionId: string;
+  pageHref: string;
+  savedOnly?: boolean;
+}) {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
     if (savedOnly) setAvailable(!!savedPlan(collectionId));
@@ -40,7 +48,7 @@ export function ReadingCalendar({ collectionId, pageHref, savedOnly = false }: {
       <ResponsiveDialog
         id={id}
         open={open}
-        onOpenChange={next => {
+        onOpenChange={(next) => {
           setOpen(next);
           if (!next && savedOnly) setAvailable(!!savedPlan(collectionId));
         }}
@@ -57,6 +65,7 @@ export function ReadingCalendar({ collectionId, pageHref, savedOnly = false }: {
 
 function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: string }) {
   const [previous, setPrevious] = useState(() => savedPlan(collectionId));
+  const [compare, setCompare] = useState(false);
   const [choices, setChoices] = useState<Deadline[]>([]);
   const [review, setReview] = useState(false);
   const [storageError, setStorageError] = useState(false);
@@ -95,10 +104,19 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
     setReview(false);
     load({ ...visit });
   }
-  if (review) return (
-    <ReadingReview collectionId={collectionId} pageHref={pageHref} choices={choices} onChange={setChoices} back={back}
-      previous={previous} onSaved={setPrevious} />
-  );
+  if (review)
+    return (
+      <ReadingReview
+        collectionId={collectionId}
+        pageHref={pageHref}
+        choices={choices}
+        onChange={setChoices}
+        back={back}
+        compare={compare}
+        previous={previous}
+        onSaved={setPrevious}
+      />
+    );
   return (
     <div className="min-w-0 space-y-3 text-sm" data-reading-calendar>
       <form
@@ -131,20 +149,35 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
             {m.collection_plan_review({ count: choices.length })}
           </Button>
         ) : previous ? (
-          <Button className="ui-control" type="button" onClick={() => {
-            setChoices(previous.entries);
-            setReview(true);
-          }}>
+          <Button
+            className="ui-control"
+            type="button"
+            onClick={() => {
+              setCompare(true);
+              setChoices(previous.entries);
+              setReview(true);
+            }}
+          >
             {m.collection_plan_compare({ count: previous.entries.length })}
           </Button>
         ) : result?.kind === 'ready' && result.rows.length > 0 ? (
           <p className="text-muted-foreground">{m.collection_plan_select()}</p>
         ) : null}
         {!choices.length && previous && (
-          <Button className="ui-control" type="button" variant="ghost" onClick={() => {
-            if (storePlan(collectionId, null)) setPrevious(undefined);
-            else setStorageError(true);
-          }}>{m.collection_plan_forget()}</Button>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              if (storePlan(collectionId, null)) {
+                setPrevious(undefined);
+                setCompare(false);
+                setStorageError(false);
+              } else setStorageError(true);
+            }}
+          >
+            {m.collection_plan_forget()}
+          </Button>
         )}
         {storageError && <p role="alert">{m.library_export_save_failed()}</p>}
         {choices.length >= planLimit && <p>{m.collection_plan_limit()}</p>}

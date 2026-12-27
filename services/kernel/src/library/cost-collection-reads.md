@@ -367,6 +367,15 @@ refilling. The sealed cursor binds collection, starting day, limit and parent
 revision, including note edits. Keep the last raw date even for an impossible
 calendar day so a malformed header cannot trap the next page.
 
+For a [selected reading plan](../../../../docs/library/collections.md#a-calendar-for-selected-readings),
+the thirteenth date can lie on a second page and the second selected item can move
+before the first. Review and download each seek one page of up to 100 candidates from
+the earliest selected day. A missing choice gets an anonymous occurrence read, at
+most 12 point reads in groups of three. Never walk all intervening pages. These are
+independent observations. Only compare additions on days fully covered by the saved
+window, excluding a possible split day. Report incomplete coverage and keep the
+ordinary date pager for the rest. No member count or new maintained index is needed.
+
 ## Subject page
 
 - Touches: Subject resolution, maintained count, partition and immutable pair seek with `s + 1`; Collection and curator public-view reads for each considered pair, including repeated curators. Missing/nonpublic positive pairs are unavailable. Withheld curators do not alter count or multiplicity; continuation advances from the last considered pair without refill. FULL hydration precedes terminal Subject, considered Collection/disclosure and partition observations under the original deadline.

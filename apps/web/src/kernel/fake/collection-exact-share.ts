@@ -48,7 +48,7 @@ type PointRead = {
 };
 
 type Disposition = 'public' | 'withdrawn' | 'private';
-type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted' | 'revised' | 'last-minute';
+export type CalendarCase = 'programme' | 'changed' | 'withdrawn' | 'interrupted' | 'revised' | 'last-minute' | 'twins';
 type ShareState = {
   calendar: CalendarCase | undefined;
   calendarReads: number;
@@ -154,9 +154,22 @@ function programme(readings: readonly [string, string], changed: boolean) {
 
 function admittedMembers({ disposition, reordered, readings, calendar, changed }: ShareState) {
   if (disposition === 'private') return null;
+  if (calendar === 'twins' && readings) {
+    const sessions = programme(readings, false);
+    sessions.push({
+      ...original,
+      id: exactCollectionShare.absentId,
+      note: '[readalong 2027-01-12] Chapter 2\nWhat changed on the second reading?',
+    });
+    return sessions;
+  }
   if (calendar === 'revised' && readings) {
-    const sessions = programme(readings, true).filter(row => row.id !== original.id);
-    sessions.push({ ...original, id: exactCollectionShare.absentId, note: '[readalong 2027-01-14] Interlude\nWhose voice is this?' });
+    const sessions = programme(readings, true).filter((row) => row.id !== original.id);
+    sessions.push({
+      ...original,
+      id: exactCollectionShare.absentId,
+      note: '[readalong 2027-01-14] Interlude\nWhose voice is this?',
+    });
     return sessions;
   }
   if (calendar && readings)
@@ -238,7 +251,10 @@ export const routes: FakeRoute[] = [
       const start = query.get('readingFrom');
       if (start) {
         active.calendarReads++;
-        if (active.calendar === 'interrupted' && active.calendarReads === 1)
+        if (
+          (active.calendar === 'interrupted' && active.calendarReads === 1) ||
+          (active.calendar === 'twins' && active.calendarReads === 2)
+        )
           return { status: 503, code: 'dependency_unavailable', headers };
         if (active.calendar === 'changed' && cursor && !active.changed) {
           active.changed = true;

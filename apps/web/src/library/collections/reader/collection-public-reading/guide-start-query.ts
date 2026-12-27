@@ -92,7 +92,10 @@ function sharedMemberOf(member: RawMember): CollectionMember {
 
 type SharedPoint = { collection: SharedCollectionSummary; member: RawMember };
 
-function checkedPoint({ collection, member }: SharedPoint, data: v.InferOutput<typeof address>): SharedCollectionMember {
+function checkedPoint(
+  { collection, member }: SharedPoint,
+  data: v.InferOutput<typeof address>,
+): SharedCollectionMember {
   if (member?.id !== data.memberId) throw notFound();
   return {
     collection: sharedCollectionOf(collection, data.collectionId),
