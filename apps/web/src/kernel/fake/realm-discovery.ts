@@ -3,7 +3,7 @@ import type { PublicationThreadsResponse, RealmDiscussionSubjectsPage } from '@r
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { classicBooks } from '../fixtures/classic-books';
-import { peopleReadingId } from './people-reading';
+import { peopleReadingId, readingModel } from './people-reading';
 import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
 
 // Illustrative native windows for the Readers Across Languages route stories.
@@ -27,9 +27,7 @@ const concepts = [
 export const translationConcept = concepts[4]!;
 const book = classicBooks[0]!;
 export const linkedModel = {
-  id: peopleReadingId(42),
-  type: 'rezics:AIModel',
-  name: 'NLLB-200',
+  ...readingModel,
   discussions: translationConcept.discussions,
 };
 const byType = new Map([

@@ -15,7 +15,8 @@ import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { Byline } from '../../threads/byline';
 import { ConversationKind } from '../../threads/conversation-presentation';
 import { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
-import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
+import { SelectionSearch } from '../../threads/selection-search';
+import { searchManagedDiscussions } from './managed-reply-search';
 import { ClassificationWatchEntry } from '../../threads/discussion-watch-entry';
 import { threadLocation } from '../../threads/thread-href';
 import type { CommunityVisitApplication } from '../contract/visit';
@@ -253,7 +254,7 @@ function Results({
   query: ManagedFilters;
   previous: string | undefined;
   submit: (href: string, document: Document) => void;
-  replySearch: { key: string; viewerId: string | null; isCurrent(): boolean } | undefined;
+  replySearch: { key: string; publicRead: boolean; viewerId: string | null; isCurrent(): boolean } | undefined;
   replies: ReturnType<typeof useDiscussionReplyRecovery>;
   locale: string;
   reload: () => void;
@@ -362,11 +363,15 @@ function Results({
           />
         </DiscussionToolbar>
       ) : null}
-      {replySearch && page.discussions.length > 0 ? (
-        <DiscussionReplySearch
+      {replySearch ? (
+        <SelectionSearch
           key={replySearch.key}
-          threads={page.discussions}
-          label={m.thread_search_replies()}
+          read={(request) =>
+            searchManagedDiscussions({
+              ...request,
+              data: { ...request.data, realmId, publicRead: replySearch.publicRead, selection: first },
+            })
+          }
           viewerId={replySearch.viewerId}
           locale={locale}
           placeReturn={origin}
@@ -535,10 +540,17 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
   const directory = address && ready ? fieldDirectory(ready.page, address.fieldId) : undefined;
   const stale = admitted && (!request || result?.kind === 'stale' || (!!address && !!ready && !directory));
   const updating = useContext(ReadingUpdateContext);
+  const searchAccess = useOperationAdmission('realm.discussion_search', undefined, true);
   const replySearch =
-    listing && !updating && sessionOwner.client === client && (!viewer || session.csrfToken) && resultCurrent()
+    listing &&
+    (publicRead || searchAccess === 'available') &&
+    !updating &&
+    sessionOwner.client === client &&
+    (!viewer || session.csrfToken) &&
+    resultCurrent()
       ? {
           key: JSON.stringify([owner, state.__TSR_key, sessionOwner.revision, loaded.dataUpdatedAt]),
+          publicRead,
           viewerId: viewer?.subject ?? null,
           isCurrent: () => browserSessionOwner.getSnapshot() === sessionOwner && resultCurrent(),
         }
