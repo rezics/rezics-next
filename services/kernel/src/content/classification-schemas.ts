@@ -29,8 +29,13 @@ const entry = {
   title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
   choices: DiscussionChoices,
 };
-const directoryEntry = t.Object(entry, closed);
-const privateEntry = { ...entry, boardId: id };
+const listing = {
+  ...entry,
+  authorId: id,
+  publishedByDelegate: t.Optional(t.Literal(true)),
+  publishedAt: t.String({ format: 'date-time' }),
+  question: t.Boolean(),
+};
 const coverage = t.Union([t.Literal('current'), t.Literal('incomplete')]);
 const name = t.String({ minLength: 1, maxLength: 512 });
 const fieldName = t.String({ minLength: 1, maxLength: 80 });
@@ -64,7 +69,7 @@ export const PublicDiscussionClassificationsResponse = t.Object(
     supportsAnswerStatus: t.Boolean(),
     fields: t.Array(directoryField, { maxItems: 8 }),
     subjects,
-    discussions: t.Array(directoryEntry, { maxItems: 12 }),
+    discussions: t.Array(t.Object(listing, closed), { maxItems: 12 }),
     nextCursor: t.Union([cursor, t.Null()]),
   },
   closed,
@@ -95,7 +100,8 @@ export const DiscussionClassificationsResponse = t.Object(
       t.Null(),
       t.Object(
         {
-          ...privateEntry,
+          ...entry,
+          boardId: id,
           revision: ClassificationRevision,
           openingRevisionId: id,
           canClassify: t.Boolean(),
@@ -104,7 +110,7 @@ export const DiscussionClassificationsResponse = t.Object(
         closed,
       ),
     ]),
-    discussions: t.Array(t.Object(privateEntry, closed), { maxItems: 12 }),
+    discussions: t.Array(t.Object({ ...listing, boardId: id }, closed), { maxItems: 12 }),
     nextCursor: t.Union([cursor, t.Null()]),
   },
   closed,

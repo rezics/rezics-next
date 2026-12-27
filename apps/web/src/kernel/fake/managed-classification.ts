@@ -81,7 +81,8 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
   };
 }
 
-type Scenario = 'current' | 'lost' | 'conflict' | 'sparse' | 'none' | 'incomplete';
+type Scenario = 'current' | 'lost' | 'conflict' | 'sparse' | 'none' | 'incomplete' | 'missing-starter';
+const missingStarter = key(88);
 type Visit = { scenario: Scenario; changed: Map<string, string[]>; receipt?: string };
 let active: Visit | undefined;
 export function prepareManagedDiscussions(scenario: Scenario) {
@@ -123,7 +124,8 @@ function discussionPage(params: URLSearchParams) {
         };
       continue;
     }
-    if (params.has('questionsOnly') && index !== 4 && index !== 0) continue;
+    const question = item.question === true;
+    if (params.has('questionsOnly') && !question) continue;
     if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== (index === 0 || index === 2))
       continue;
     if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
@@ -134,7 +136,14 @@ function discussionPage(params: URLSearchParams) {
         params.get('descendants') === 'yes' &&
         choices.some((id) => [comparingEditions, other].includes(id)));
     if (filters.length && !(params.get('match') === 'any' ? filters.some(matches) : filters.every(matches))) continue;
-    page.discussions.push(row);
+    const missing = active?.scenario === 'missing-starter';
+    page.discussions.push({
+      ...row,
+      authorId: missing ? missingStarter : item.firstPost.authorId,
+      publishedAt: item.publishedAt,
+      ...('publishedByDelegate' in item && item.publishedByDelegate ? { publishedByDelegate: true } : {}),
+      question,
+    });
   }
   if (threadId && !page.thread) return { status: 404 };
   if (params.get('sort') === 'oldest') page.discussions.reverse();
@@ -153,6 +162,14 @@ function discussionPage(params: URLSearchParams) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if (new URL(request.url).searchParams.get('ids') === missingStarter)
+        return { status: 200, accounts: [], next: null };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/discussionClassifications`,
@@ -185,7 +202,7 @@ export const routes: FakeRoute[] = [
           canFilterEmpty: true,
           options: options.map(({ managerOnly, restrictedWith, ...display }) => display),
         })),
-        discussions: discussions.map(({ id, title, choices }) => ({ id, title, choices })),
+        discussions: discussions.map(({ boardId, ...row }) => row),
       };
     },
   },

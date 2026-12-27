@@ -68,7 +68,9 @@ test('managed filters combine the Thread question flag with public acceptance of
     const both = 'filters=' + bugs + ',' + general + '&match=any&subjectId=' + subjectId;
     const open = 'answerStatus=no-accepted-answer';
     const accepted = 'answerStatus=accepted';
-    expect(await ids(both + '&questionsOnly=yes&' + open)).toEqual([question.id]);
+    expect((await list(realmId, both + '&questionsOnly=yes&' + open)).discussions).toEqual([
+      expect.objectContaining({ id: question.id, question: true }),
+    ]);
     await list(realmId, 'fieldsOnly=yes&' + open, 400);
     await list(realmId, 'threadId=' + ordinary.id + '&questionsOnly=yes', 400);
     await list(realmId, 'answerStatus=unaccepted', 400);
@@ -103,7 +105,9 @@ test('managed filters combine the Thread question flag with public acceptance of
       200,
       { headers: { 'if-match': JSON.stringify(post.revisionId) } },
     );
-    expect(await ids(both + '&' + accepted)).toEqual([ordinary.id]);
+    expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([
+      expect.objectContaining({ id: ordinary.id, question: false }),
+    ]);
     expect(await ids(both + '&questionsOnly=yes&' + accepted)).toEqual([]);
     expect(await ids('filters=' + bugs + '&' + accepted)).toEqual([]);
     expect(await ids(both + '&' + open)).toEqual([question.id]);

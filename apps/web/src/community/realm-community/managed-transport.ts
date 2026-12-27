@@ -3,6 +3,7 @@ import {
   type DiscussionAssignmentInput,
   type DiscussionClassificationsPage,
   type DiscussionClassificationsQuery,
+  type KernelClient,
 } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -13,7 +14,8 @@ import { problemCode } from '../../kernel/problem-code';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { fields, id, revision, subjects, target } from './discussion-policy-schema';
+import { discussionOpening, fields, id, revision, subjects, target } from './discussion-policy-schema';
+import { discussionStarters, type DiscussionStarters } from './discussion-starters';
 import { directoryPosition } from './linked-subject-address';
 import { validChoiceIds } from './managed-address';
 
@@ -55,7 +57,7 @@ const response = v.strictObject({
       approvable: v.pipe(v.array(id), v.maxLength(64)),
     }),
   ),
-  discussions: v.pipe(v.array(v.strictObject(entry)), v.maxLength(12)),
+  discussions: v.pipe(v.array(v.strictObject({ ...entry, ...discussionOpening })), v.maxLength(12)),
   nextCursor: v.nullable(cursor),
 });
 const decision = v.strictObject({
@@ -71,15 +73,15 @@ const decision = v.strictObject({
 
 export type DiscussionDecision = v.InferOutput<typeof decision>;
 type Changed = { kind: 'saved'; revision: number } | { kind: 'conflict' | 'invalid' | 'unknown' | 'denied' };
-type Read =
-  | { kind: 'ready'; page: DiscussionClassificationsPage }
-  | { kind: 'stale' | 'unavailable' }
-  | { kind: 'denied'; refreshExposure?: true };
+type ReadFailure = { kind: 'stale' | 'unavailable' } | { kind: 'denied'; refreshExposure?: true };
+type Ready = { kind: 'ready'; page: DiscussionClassificationsPage };
+type Read = (Ready & DiscussionStarters) | ReadFailure;
 
 function matches(page: DiscussionClassificationsPage, realmId: string, query: DiscussionClassificationsQuery) {
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
   if (query.answerStatus && !page.supportsAnswerStatus) return false;
+  if (query.questionsOnly && page.discussions.some((row) => !row.question)) return false;
   if (page.nextCursor === query.cursor) return false;
   const visible = new Set(page.subjects.map((item) => item.id));
   if (visible.size !== page.subjects.length || (query.subjectId && !visible.has(query.subjectId))) return false;
@@ -115,8 +117,8 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
     const { realmId, subject, locale, ...query } = data;
     const request = getRequest();
     try {
-      return await readWithin(
-        async (signal): Promise<Read> => {
+      const result = await readWithin(
+        async (signal): Promise<(Ready & { client: KernelClient }) | ReadFailure> => {
           const client = await forViewer(request, subject, locale);
           if (!client) return { kind: 'denied', refreshExposure: true };
           signal.throwIfAborted();
@@ -138,11 +140,14 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
             return { kind: 'stale' };
           if (result.status !== 200 || result.error || !result.data || !matches(result.data, realmId, query))
             return { kind: 'unavailable' };
-          return { kind: 'ready', page: result.data };
+          return { kind: 'ready', page: result.data, client };
         },
         request.signal,
         2500,
       );
+      if (result.kind !== 'ready') return result;
+      const starters = await discussionStarters(result.client, result.page.discussions, request.signal);
+      return { kind: 'ready', page: result.page, ...starters };
     } catch (error) {
       return isPlatformClosedError(error) ? { kind: 'denied', refreshExposure: true } : { kind: 'unavailable' };
     }

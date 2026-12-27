@@ -6,7 +6,7 @@ import type {
   PublicDiscussionLabelsPage,
 } from '@rezics/client';
 import * as v from 'valibot';
-import { id, subjects } from './discussion-policy-schema';
+import { discussionOpening, id, subjects } from './discussion-policy-schema';
 import { directoryPosition, isSubjectType, matchesSubjectSelection } from './linked-subject-address';
 import { validChoiceIds } from './managed-address';
 
@@ -84,6 +84,7 @@ const directory = v.strictObject({
   discussions: v.pipe(
     v.array(
       v.strictObject({
+        ...discussionOpening,
         id,
         title: v.nullable(v.pipe(v.string(), v.maxLength(1024))),
         choices: v.pipe(
@@ -108,7 +109,8 @@ export function matchesPublicDirectory(
     !v.is(directory, value) ||
     value.realmId !== realmId ||
     value.nextCursor === query.cursor ||
-    (query.answerStatus && !value.supportsAnswerStatus)
+    (query.answerStatus && !value.supportsAnswerStatus) ||
+    (query.questionsOnly && value.discussions.some((row) => !row.question))
   )
     return false;
   const targets = new Set(query.subjectId ? [query.subjectId] : []);

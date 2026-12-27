@@ -138,7 +138,7 @@ export async function currentOpening(
     opening.revisionId !== first.revisionId
   )
     return null;
-  return { opening, assignment, anchor: current.anchor };
+  return { opening, assignment, publishedAt: assignment.published_at, anchor: current.anchor };
 }
 
 /** The Subject index is an optional ordered source. An incomplete population cannot exclude a Thread. */
@@ -371,7 +371,15 @@ async function readClassificationWindow(
         revision: assignment.classification_revision,
         openingRevisionId: opening.revisionId,
       };
-    } else discussions.push(item);
+    } else {
+      discussions.push({
+        ...item,
+        authorId: opening.authorId,
+        ...(opening.publishedByDelegate ? { publishedByDelegate: true } : {}),
+        publishedAt: observed.publishedAt,
+        question: assignment.question,
+      });
+    }
   }
   if (query.threadId && !thread && !discussions.length) throw new ContentNotFoundError();
   await labels.verify();
@@ -503,7 +511,15 @@ export async function readPublicDiscussionClassifications(
         : [];
     }),
     subjects: subjects.filter((subject) => retained.has(subject.id)),
-    discussions: discussions.map(({ id, title, choices }) => ({ id, title, choices })),
+    discussions: discussions.map(({ id, title, choices, authorId, publishedByDelegate, publishedAt, question }) => ({
+      id,
+      title,
+      choices,
+      authorId,
+      ...(publishedByDelegate ? { publishedByDelegate } : {}),
+      publishedAt,
+      question,
+    })),
     nextCursor,
   };
 }

@@ -41,7 +41,9 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: (name: string, value: string) => headers.set(name, value),
 }));
 afterAll(() => mock.restore());
-const { readPublicDiscussionLabels } = await import('../src/community/realm-community/public-discussion-transport');
+const { readPublicDiscussionLabels, readPublicDiscussionClassifications } =
+  await import('../src/community/realm-community/public-discussion-transport');
+const { readManagedClassifications } = await import('../src/community/realm-community/managed-transport');
 const { readDiscussionSubjects } = await import('../src/community/realm-community/linked-subject-transport');
 const { publicDiscussionExposureKey, publicDiscussionOpen } = await import('../src/kernel/exposure');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
@@ -71,6 +73,75 @@ test('one public read retains the actual visitor through denial, account replace
     expect((await readDiscussionSubjects({ data: { realmId, subject: accountId, locale: 'en' } })).kind).toBe('denied');
     expect(calls).toHaveLength(2);
   } finally {
+    send.mockRestore();
+  }
+});
+
+test('classified listings batch only their starters and survive a refused identity read without changing visitors', async () => {
+  const authorId = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  const row = {
+    id: threadId,
+    title: null,
+    choices: [],
+    authorId,
+    publishedAt: '2026-09-08T11:04:00.567123Z',
+    question: true,
+  };
+  const discussions = [
+    row,
+    { ...row, id: crypto.randomUUID() },
+    { ...row, id: crypto.randomUUID(), authorId: other, publishedByDelegate: true },
+  ];
+  const page = {
+    realmId,
+    coverage: 'current',
+    subjects: [],
+    fields: [],
+    supportsAnswerStatus: false,
+    nextCursor: null,
+    discussions,
+  };
+  const boardId = crypto.randomUUID();
+  const calls: Request[] = [];
+  const send = spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
+    const call = new Request(input, init);
+    calls.push(call);
+    const path = new URL(call.url).pathname;
+    if (path === '/v1/accounts') return Response.json({ code: 'forbidden' }, { status: 403 });
+    if (path.endsWith('/publicDiscussionClassifications')) return Response.json(page);
+    return Response.json({
+      ...page,
+      thread: null,
+      canManage: false,
+      policyRevision: 1,
+      discussions: discussions.map((item) => ({ ...item, boardId })),
+    });
+  }) as typeof fetch);
+  try {
+    active = true;
+    for (const mode of ['guest', 'member', 'private']) {
+      calls.length = 0;
+      request = new Request(
+        'https://site.test',
+        mode === 'guest' ? {} : { headers: { cookie: '__Host-rezics_session=' + 'a'.repeat(43) } },
+      );
+      const data = { realmId, locale: 'en', subject: accountId };
+      const result =
+        mode === 'private'
+          ? await readManagedClassifications({ data })
+          : await readPublicDiscussionClassifications({
+              data: { ...data, subject: mode === 'guest' ? null : accountId },
+            });
+      expect(result).toMatchObject({ kind: 'ready', authors: null });
+      expect(result.kind === 'ready' && result.page.discussions.length).toBe(3);
+      expect(calls).toHaveLength(2);
+      expect(new URL(calls[1]!.url).searchParams.get('ids')).toBe([authorId, other].join(','));
+      for (const call of calls)
+        expect(call.headers.get('authorization')).toBe(mode === 'guest' ? null : 'Bearer fixture');
+    }
+  } finally {
+    request = new Request('https://site.test');
     send.mockRestore();
   }
 });
@@ -117,12 +188,15 @@ test('read-only decoders reject management evidence, broken paths, orphaned Subj
     realmId,
     fields: [field],
     subjects: [],
-    discussions: [{ id: threadId, title: null, choices: [option.id] }],
+    discussions: [
+      { id: threadId, title: null, choices: [option.id], authorId: accountId, publishedAt: '2026-09-08T11:04:00.567123Z', question: false },
+    ],
     nextCursor: null,
     coverage: 'current',
     supportsAnswerStatus: false,
   };
   expect(matchesPublicDirectory(page, realmId, { filters: option.id })).toBe(true);
+  expect(matchesPublicDirectory(page, realmId, { questionsOnly: 'yes' })).toBe(false);
   expect(matchesPublicDirectory(page, realmId, { answerStatus: 'accepted' })).toBe(false);
   expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(
     true,

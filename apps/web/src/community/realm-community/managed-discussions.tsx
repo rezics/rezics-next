@@ -8,6 +8,8 @@ import { useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { websiteSignInHref } from '../../session/return-target';
+import { Byline } from '../../threads/byline';
+import { ConversationKind } from '../../threads/conversation-presentation';
 import { ClassificationWatchEntry } from '../../threads/discussion-watch-entry';
 import { threadLocation } from '../../threads/thread-href';
 import type { CommunityVisitApplication } from '../contract/visit';
@@ -23,6 +25,7 @@ import {
 import { useClassificationVisit } from './classification-visit';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
+import type { DiscussionStarters } from './discussion-starters';
 import { RealmDiscussionSubjects } from './discussion-subjects';
 import { classificationHref } from './linked-subject-address';
 import { directoryPaging } from './linked-subject-directory';
@@ -192,7 +195,7 @@ function Directory({
 }
 
 function Results({
-  page,
+  listing,
   labels,
   path,
   current,
@@ -203,7 +206,7 @@ function Results({
   coverSrc,
 }: {
   coverSrc: CommunityVisitApplication['coverSrc'];
-  page: ManagedPage;
+  listing: DiscussionStarters & { page: ManagedPage };
   labels: Map<string, ClassificationLabel>;
   path: string;
   current: () => boolean;
@@ -213,6 +216,7 @@ function Results({
   reload: () => void;
 }) {
   const heading = useId();
+  const { page, authors, now } = listing;
   const { cursor, sort, ...selection } = query;
   const { realmId } = page;
   const first = { ...selection, ...(sort ? { sort } : {}) };
@@ -318,15 +322,24 @@ function Results({
                 title={row.title ?? m.threads_untitled()}
                 href={threadLocation(locale, row, undefined, undefined, undefined, origin)}
                 metadata={
-                  values.length ? (
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                      {values.map((value) => (
-                        <bdi key={value.id} className="min-w-0 wrap-anywhere">
-                          {value.field.name} · {value.value}
-                        </bdi>
-                      ))}
-                    </span>
-                  ) : null
+                  <>
+                    <Byline
+                      author={authors?.[row.authorId]}
+                      peers={authors}
+                      createdAt={row.publishedAt}
+                      publishedByDelegate={row.publishedByDelegate}
+                      locale={locale}
+                      now={now}
+                      size="sm"
+                      className="gap-1.5 text-[13px]"
+                    />
+                    {row.question ? <ConversationKind kind="discussion" question /> : null}
+                    {values.map((value) => (
+                      <bdi key={value.id} className="wrap-anywhere">
+                        {value.field.name} · {value.value}
+                      </bdi>
+                    ))}
+                  </>
                 }
               />
             );
@@ -416,7 +429,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     read: ({ subject, locale, signal }) =>
       readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
   });
-  const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
+  const listing = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result : null;
   const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
   const trail = useSubjectTrail({
     client,
@@ -427,7 +440,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
     path,
     address: {},
     page: null,
-    managed: page && query ? { query, nextCursor: page.nextCursor } : undefined,
+    managed: listing && query ? { query, nextCursor: listing.page.nextCursor } : undefined,
     retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
     current: resultCurrent,
     visit: navigation.visit,
@@ -435,7 +448,8 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
   const reload = () => {
     if (resultCurrent()) void loaded.refetch();
   };
-  if (page && query) {
+  if (listing && query) {
+    const { page } = listing;
     const labels = classificationLabels(page);
     return (
       <div
@@ -454,7 +468,7 @@ function ManagedDiscussions({ realm, query, coverSrc }: Props & { query: Managed
         >
           <Results
             path={path}
-            page={page}
+            listing={listing}
             query={query}
             locale={locale}
             coverSrc={coverSrc}

@@ -97,6 +97,7 @@ export const RefineModel: Story = {
     await expect(move.get('filters')).not.toContain(comparingEditions);
   },
 };
+export const MissingStarter: Story = { parameters: publicDirectory, render: render(combined, 'missing-starter', null) };
 export const GuestClosed: Story = { parameters: { admitted: [] }, render: render(combined, 'current', null) };
 export const PublicForMember: Story = {
   parameters: publicDirectory,
