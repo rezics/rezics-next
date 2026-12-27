@@ -1099,12 +1099,15 @@ function isExactPublishedCherryPick(workspace: string, original: string, coverin
   );
 }
 
-function hasExactRegisteredStagedIndex(workspace: string, indexTree: string): boolean {
-  const args = ['diff', '--no-ext-diff'];
+type FrozenInputs = Pick<CandidateSnapshot, 'workspace' | 'inputFiles'>;
+
+// Freeze restores the full index after omitting excluded inputs, including tracked coverage guides.
+// A captured path, a staged change or a file subsequently written there still needs its own proof.
+function omittedAtCapture(snapshot: FrozenInputs, path: string): boolean {
   return (
-    gitResult(workspace, [...args, '--cached', '--quiet', indexTree, '--']).exitCode === 0 &&
-    gitResult(workspace, [...args, '--quiet', '--']).exitCode === 0 &&
-    git(workspace, ['ls-files', '--others', '--exclude-standard', '-z']) === ''
+    excludedTransferPath(path) &&
+    !snapshot.inputFiles.includes(path) &&
+    lstatSync(resolve(snapshot.workspace, path), { throwIfNoEntry: false }) === undefined
   );
 }
 
@@ -1136,7 +1139,7 @@ function sourceReplayPaths(workspace: string, args: string[]): string[] {
   return decoded ? decoded.slice(0, -1).split('\0') : [];
 }
 
-function frozenWorkingSourcePaths(workspace: string, indexTree: string, allowUntracked = false): string[] {
+function matchesFrozenIndex(workspace: string, indexTree: string, allowUntracked = false): boolean {
   const index = gitResult(
     workspace,
     [
@@ -1151,12 +1154,32 @@ function frozenWorkingSourcePaths(workspace: string, indexTree: string, allowUnt
     ],
     sourceReplayGitEnv,
   );
-  if (
-    index.exitCode !== 0 ||
-    (!allowUntracked &&
-      sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']).length > 0) ||
-    sourceReplayPaths(workspace, ['ls-files', '-v', '-z']).some((entry) => !entry.startsWith('H '))
-  )
+  return (
+    index.exitCode === 0 &&
+    (allowUntracked ||
+      sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']).length === 0) &&
+    sourceReplayPaths(workspace, ['ls-files', '-v', '-z']).every((entry) => entry.startsWith('H '))
+  );
+}
+
+function hasExactFrozenSource(snapshot: FrozenInputs, indexTree: string): boolean {
+  const { workspace } = snapshot;
+  if (!matchesFrozenIndex(workspace, indexTree)) return false;
+  const changed = sourceReplayPaths(workspace, [
+    'diff',
+    '--no-ext-diff',
+    '--no-renames',
+    ...sourceReplayDiffOptions,
+    '--name-only',
+    '-z',
+    '--',
+  ]);
+  return changed.every((path) => omittedAtCapture(snapshot, path));
+}
+
+function frozenWorkingSourcePaths(snapshot: FrozenInputs, indexTree: string, allowUntracked = false): string[] {
+  const { workspace } = snapshot;
+  if (!matchesFrozenIndex(workspace, indexTree, allowUntracked))
     throw new CheckRunUnavailable('check-run: frozen index differs from its record or has hidden or untracked source');
 
   // Working-mode capture restores the caller's index after copying the caller's actual working bytes.
@@ -1175,7 +1198,7 @@ function frozenWorkingSourcePaths(workspace: string, indexTree: string, allowUnt
     '--name-only',
     '-z',
     '--',
-  ]);
+  ]).filter((path) => !omittedAtCapture(snapshot, path));
 }
 
 const sourceReplayTree = ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree'];
@@ -1256,7 +1279,7 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
   const { sourceRevision, indexTree, sourceSha256 } = record.binding;
   const dev = ['--no-replace-objects', 'rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
   const published = git(workspace, dev);
-  const workingCandidates = frozenWorkingSourcePaths(workspace, indexTree);
+  const workingCandidates = frozenWorkingSourcePaths(record.snapshot!, indexTree);
   if (
     git(workspace, ['--no-replace-objects', 'rev-parse', '--verify', `${replay}^{commit}`]) !== replay ||
     gitResult(workspace, ['--no-replace-objects', 'merge-base', '--is-ancestor', replay, published]).exitCode !== 0 ||
@@ -1278,7 +1301,7 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
     throw new CheckRunUnavailable('check-run: staged source paths differ from the published dev tree');
   if (!hasPublishedWorkingPaths(workspace, published, working))
     throw new CheckRunUnavailable('check-run: working source paths differ from the published dev tree');
-  const currentWorking = frozenWorkingSourcePaths(workspace, indexTree);
+  const currentWorking = frozenWorkingSourcePaths(record.snapshot!, indexTree);
   if (
     currentWorking.length !== workingCandidates.length ||
     currentWorking.some((path, index) => path !== workingCandidates[index]) ||
@@ -1372,7 +1395,7 @@ async function assertReviewedWorkingSnapshot(
 
   const captured = new Set(snapshot.inputFiles);
   const workingPaths = () => {
-    const tracked = frozenWorkingSourcePaths(workspace, indexTree, true);
+    const tracked = frozenWorkingSourcePaths(snapshot, indexTree, true);
     const untracked = sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']);
     if (untracked.some((path) => !captured.has(path)))
       throw new CheckRunUnavailable('check-run: untracked working source is absent from the registered snapshot');
@@ -1408,12 +1431,7 @@ async function assertReviewedEquivalentSnapshot(
   const ancestor = (base: string, tip: string) =>
     gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
   const base = singleParent(workspace, sourceRevision, sourceReplayGitEnv);
-  const clean = () =>
-    git(
-      workspace,
-      ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal'],
-      sourceReplayGitEnv,
-    ) === '';
+  const clean = () => hasExactFrozenSource(record.snapshot!, indexTree);
   if (
     !base ||
     git(workspace, ['rev-parse', `${coverage.commit}^{commit}`], sourceReplayGitEnv) !== coverage.commit ||
@@ -1483,10 +1501,9 @@ async function assertPublishedSnapshot(
   const ancestor = (base: string, tip: string) =>
     gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
   const exactIndex =
-    coverage?.kind === 'reviewed-staged'
-      ? hasExactRegisteredStagedIndex(workspace, indexTree)
-      : git(workspace, ['rev-parse', `${revision}^{tree}`], sourceReplayGitEnv) === indexTree &&
-        git(workspace, ['status', '--porcelain=v1', '--untracked-files=normal'], sourceReplayGitEnv) === '';
+    (coverage?.kind === 'reviewed-staged' ||
+      git(workspace, ['rev-parse', `${revision}^{tree}`], sourceReplayGitEnv) === indexTree) &&
+    hasExactFrozenSource(snapshot, indexTree);
   const exactHistory = coverage?.kind !== 'exact-cherry-pick' && ancestor(revision, covering);
   const exactReplay =
     !exactHistory &&
@@ -1518,7 +1535,7 @@ async function assertRetainedOwnerSnapshot(
     !branchMatches() ||
     gitResult(workspace, ['merge-base', '--is-ancestor', sourceRevision, commit], sourceReplayGitEnv).exitCode !== 0 ||
     git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree ||
-    git(workspace, ['status', '--porcelain=v1', '--untracked-files=normal'], sourceReplayGitEnv) !== '' ||
+    !hasExactFrozenSource(record.snapshot!, indexTree) ||
     (await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256 ||
     !branchMatches()
   )
@@ -1718,7 +1735,7 @@ async function assertUnproducedReturnSnapshot(
     throw new CheckRunUnavailable('check-run: published generated coverage is missing its separately reviewed outputs');
 
   const assertFrozenIndex = () => {
-    const working = frozenWorkingSourcePaths(workspace, indexTree).filter((path) => !declarations.includes(path));
+    const working = frozenWorkingSourcePaths(snapshot, indexTree).filter((path) => !declarations.includes(path));
     if (working.length > 0 && !statCandidatesMatchIndex(workspace, working))
       throw new CheckRunUnavailable('check-run: frozen workspace has changes outside its declared absent outputs');
   };
@@ -1760,7 +1777,7 @@ async function assertHistoricalSnapshotSource(
       throw new CheckRunUnavailable(
         'check-run: original artifact-free caller state differs from the retained snapshot',
       );
-    const working = frozenWorkingSourcePaths(snapshot.workspace, record.binding.indexTree);
+    const working = frozenWorkingSourcePaths(snapshot, record.binding.indexTree);
     if (working.length > 0 && !statCandidatesMatchIndex(snapshot.workspace, working))
       throw new CheckRunUnavailable('check-run: reviewed legacy snapshot has changes outside its recorded index');
   }
@@ -1878,7 +1895,7 @@ export async function retireReviewedSnapshot(record: CheckRunInvocationRecord, c
   )
     throw new CheckRunUnavailable('check-run: source and coverage must be published with an unchanged index');
   const paths = () => [
-    ...frozenWorkingSourcePaths(workspace, indexTree, true),
+    ...frozenWorkingSourcePaths(record.snapshot!, indexTree, true),
     ...sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']),
   ];
   const working = paths();
