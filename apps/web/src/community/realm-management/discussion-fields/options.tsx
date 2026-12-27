@@ -19,8 +19,8 @@ import { m } from '../../../paraglide/messages.js';
 import { searchContentSubjects } from '../../../threads/content-subject-search';
 import type { CommunityVisitApplication } from '../../contract/visit';
 import {
-  dependenciesValid,
   nameForSave,
+  optionIssue,
   parentOptions,
   parents,
   unavailable,
@@ -42,6 +42,18 @@ export function optionNames(subjects: Subject[]) {
 }
 
 type Names = ReturnType<typeof optionNames>;
+
+export function optionProblem(issue: ReturnType<typeof optionIssue>, names: Names) {
+  if (!issue) return null;
+  if (issue === 'dependency') return m.rfm_dependency();
+  return m.rfm_rule_limit({
+    name: names(issue.option) || m.rfm_combination(),
+    field: issue.field.name,
+    required: issue.required,
+    maximum: issue.field.maximum,
+  });
+}
+
 type Reference = { id: string; name: string };
 
 export function ruleOptions(field: Field, fields: Field[], names: Names) {
@@ -247,7 +259,7 @@ export function OptionEditor({
       !conditions.includes(item.id) &&
       fields.some((owner) => owner.options.some((option) => option.id === item.id && !unavailable(option))),
   );
-  const valid = dependenciesValid(field, value, fields);
+  const issue = optionProblem(optionIssue(field, value, fields), names);
 
   function restrict(ids: string[]) {
     const next = { ...value };
@@ -260,7 +272,7 @@ export function OptionEditor({
       className="grid min-w-0 max-w-xl gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (choice && !duplicate && valid) apply(local ? { ...value, label: choice } : value);
+        if (choice && !duplicate && !issue) apply(local ? { ...value, label: choice } : value);
       }}
     >
       {!existing && !approval && (
@@ -352,6 +364,11 @@ export function OptionEditor({
             <Combination option={item} other={others} />
           </div>
         ))}
+      {issue && (
+        <p role="alert" className="text-sm text-destructive wrap-anywhere">
+          {issue}
+        </p>
+      )}
       {(conditions.length > 0 || available.length > 0) && (
         <NativeDisclosure
           label={m.rfm_combination()}
@@ -370,13 +387,8 @@ export function OptionEditor({
           </div>
         </NativeDisclosure>
       )}
-      {!valid && (
-        <p role="alert" className="text-sm text-destructive">
-          {m.rfm_dependency()}
-        </p>
-      )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="ui-control" disabled={!choice || duplicate || !valid}>
+        <Button type="submit" className="ui-control" disabled={!choice || duplicate || !!issue}>
           {m.rfm_done()}
         </Button>
         <Button type="button" variant="outline" className="ui-control" onClick={cancel}>

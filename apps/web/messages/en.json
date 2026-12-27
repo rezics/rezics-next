@@ -13959,6 +13959,7 @@
   "rfm_required": "Required",
   "rfm_review": "Review changes",
   "rfm_rule_help": "Add up to four conditions. Only managers can enter or leave the combination of this option and all conditions. Child options count.",
+  "rfm_rule_limit": "The rule for “{name}” needs {required} choices in “{field}” (limit {maximum}). Remove a condition or raise the limit.",
   "rfm_saved": "Discussion fields saved.",
   "rfm_source": "How choices are made",
   "rfm_target": "Exact Subject",

@@ -13959,6 +13959,7 @@
   "rfm_required": "Erforderlich",
   "rfm_review": "Änderungen prüfen",
   "rfm_rule_help": "Bis zu vier Bedingungen. Nur die Verwaltung darf die Kombination dieser Option mit allen Bedingungen herstellen oder auflösen. Unteroptionen zählen mit.",
+  "rfm_rule_limit": "Die Regel für „{name}“ erfordert {required} Einträge in „{field}“ (Höchstzahl {maximum}). Entferne eine Bedingung oder erhöhe die Höchstzahl.",
   "rfm_saved": "Diskussionsfelder gespeichert.",
   "rfm_source": "Art der Auswahl",
   "rfm_target": "Bestimmter Eintrag",

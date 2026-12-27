@@ -13959,6 +13959,7 @@
   "rfm_required": "必填",
   "rfm_review": "检查更改",
   "rfm_rule_help": "最多添加四个条件。仅管理员可建立或解除该选项与所有条件组成的组合。下级选项也算在内。",
+  "rfm_rule_limit": "“{name}”的规则要求在“{field}”中选择 {required} 项，超出了 {maximum} 项的上限。请移除一个条件或提高上限。",
   "rfm_saved": "讨论字段已保存。",
   "rfm_source": "选择方式",
   "rfm_target": "指定条目",

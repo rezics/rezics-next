@@ -256,6 +256,7 @@ function Draft({
           ) : (
             <FieldList
               fields={fields}
+              subjects={subjects}
               edit={(field) => edit(field ? { field, original: field } : { field: newField() })}
             />
           )}

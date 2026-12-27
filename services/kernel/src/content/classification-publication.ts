@@ -1,7 +1,16 @@
 import { Value } from 'typebox/value';
-import type { CommandAttempt } from '../command/command.ts';
+import {
+  authoritativeTimeValue,
+  type AuthoritativeTime,
+  type CommandAttempt,
+  type CommandTransaction,
+} from '../command/command.ts';
+import { readRealmIdentityAt } from '../community/realm-read.ts';
+import { partitionReadClient } from '../database/read-snapshot.ts';
+import { partitionOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { AccessClient, Actor, Resource } from '../request/access.ts';
+import type { Actor, Resource } from '../request/access.ts';
+import { ContentNotFoundError } from './command-errors.ts';
 import {
   checkClassificationChange,
   InitialClassification,
@@ -15,6 +24,7 @@ import {
 } from './classification-evidence.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import { mediaParentSnapshot } from './media-parent.ts';
+import readPolicy from './read-publication-policy.sql';
 
 /** An optional selection is written in the same command as its opening. No second filing or cleanup step. */
 export async function prepareOpeningClassification(
@@ -27,37 +37,63 @@ export async function prepareOpeningClassification(
 ) {
   if (!Value.Check(InitialClassification, selection)) throw new ProblemError('invalid_request');
   const verifyRealm = await prepareClassificationRealm(deps, realm, { actor, deadline }, attempt);
-  const observed = await mediaParentSnapshot(deps.pool, realm.route, deadline, (client) =>
-    classificationPolicy(client, realm),
-  );
-  if (observed.revision !== selection.policyRevision) throw new ProblemError('conflict');
+  const observed = selection.choices.length
+    ? await mediaParentSnapshot(deps.pool, realm.route, deadline, (client) => classificationPolicy(client, realm))
+    : undefined;
   const verifyTargets = await prepareClassificationTargets(
     deps,
     actor,
-    selectedSubjects(observed.fields, selection.choices),
+    observed?.revision === selection.policyRevision ? selectedSubjects(observed.fields, selection.choices) : [],
     deadline,
     attempt,
   );
-  return async (client: AccessClient) => {
+  // Parent authorization runs on a separate connection. Recheck the public
+  // Realm and every selected value inside the Thread transaction before replay.
+  return async (tx: CommandTransaction, boardId: string) => {
+    const client = await partitionReadClient(tx, partitionOf(realm.route));
     const { canManage } = await verifyRealm(client);
+    if (!observed) {
+      // The revision can advance before a receipt retry. Its publication place cannot change.
+      const current = await readPolicy.run(client, { route: realm.route, realm_id: realm.id, purpose: 'discussion' });
+      if (current?.board_id !== boardId) throw new ContentNotFoundError();
+      return true;
+    }
+    const current = await classificationPolicy(client, realm);
+    if (current.boardId !== boardId) throw new ContentNotFoundError();
+    if (
+      observed.boardId !== current.boardId ||
+      observed.revision !== current.revision ||
+      current.revision !== selection.policyRevision
+    )
+      throw new ProblemError('conflict');
     await verifyTargets(client);
-    return canManage;
+    checkClassificationChange(current.fields, [], selection.choices, canManage, [], true);
+    return true;
   };
 }
 
-export async function requireOpeningClassification(
-  client: AccessClient,
+/** A new requirement cannot invalidate a receipt for an opening with no choices.
+ * Check empty forms and omitted selections only on fresh publication. */
+export async function requireUnclassifiedOpening(
+  tx: CommandTransaction,
   realm: Resource,
-  row: { board_id: string; classification_revision: number },
-  selection?: ClassificationSelection,
-  check?: Awaited<ReturnType<typeof prepareOpeningClassification>>,
+  boardId: string,
+  time: AuthoritativeTime,
+  publicRevision?: number,
 ) {
-  if (!row.classification_revision && !selection) return;
+  const client = await partitionReadClient(tx, partitionOf(realm.route));
   const policy = await classificationPolicy(client, realm);
-  if (policy.boardId !== row.board_id || policy.revision !== row.classification_revision)
-    throw new ProblemError('conflict');
-  if (selection && (!check || selection.policyRevision !== policy.revision)) throw new ProblemError('conflict');
-  checkClassificationChange(policy.fields, [], selection?.choices ?? [], check ? await check(client) : false, [], true);
+  if (policy.boardId !== boardId) throw new ContentNotFoundError();
+  if (publicRevision !== undefined) {
+    // Explicit empty forms already proved public visibility on this snapshot.
+    if (publicRevision !== policy.revision) throw new ProblemError('conflict');
+  } else {
+    const head = await readRealmIdentityAt(client, realm.id, authoritativeTimeValue(time));
+    if (!head) throw new ContentNotFoundError();
+    // Protected Realms suspend public requirements without losing their decisions.
+    if (head.visibility === 'protected') return;
+  }
+  checkClassificationChange(policy.fields, [], [], false, [], true);
 }
 
 export function classificationEvent(

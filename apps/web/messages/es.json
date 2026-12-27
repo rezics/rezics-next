@@ -13959,6 +13959,7 @@
   "rfm_required": "Obligatorio",
   "rfm_review": "Revisar cambios",
   "rfm_rule_help": "Añade hasta cuatro condiciones. Solo la administración puede activar o deshacer la combinación de esta opción con todas las condiciones. Cuentan las subopciones.",
+  "rfm_rule_limit": "La regla de «{name}» requiere {required} opciones en «{field}» (límite de {maximum}). Quita una condición o aumenta el límite.",
   "rfm_saved": "Se guardaron los campos de conversación.",
   "rfm_source": "Método de selección",
   "rfm_target": "Ficha concreta",

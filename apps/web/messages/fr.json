@@ -13959,6 +13959,7 @@
   "rfm_required": "Obligatoire",
   "rfm_review": "Vérifier les modifications",
   "rfm_rule_help": "Ajoutez jusqu’à quatre conditions. Seuls les gestionnaires peuvent réunir ou dissocier cette option et toutes les conditions. Les sous-options comptent.",
+  "rfm_rule_limit": "La règle de « {name} » exige {required} choix dans « {field} » (limite de {maximum}). Retirez une condition ou augmentez la limite.",
   "rfm_saved": "Champs de discussion enregistrés.",
   "rfm_source": "Mode de sélection",
   "rfm_target": "Fiche précise",

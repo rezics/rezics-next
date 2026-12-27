@@ -225,12 +225,11 @@ export async function classifyDiscussion(
         !row ||
         row.board_id !== policy.boardId ||
         row.publication_place_id !== realmId ||
-        row.first_post_id !== opening.id ||
-        row.head_revision_id !== opening.revisionId
+        row.first_post_id !== opening.id
       )
         throw new ContentNotFoundError();
-      if (row.classification_revision !== revision) conflict();
       if (!body.asManager && row.author_account_id !== actor.accountId) throw new GrantDeniedError();
+      if (row.classification_revision !== revision || row.head_revision_id !== opening.revisionId) conflict();
       await verify(tx);
       return mode;
     },
