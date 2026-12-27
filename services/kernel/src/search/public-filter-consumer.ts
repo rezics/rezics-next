@@ -865,7 +865,7 @@ import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
 import { discoveryNameSort, discoveryNameSortFields, readProjectedDiscoveryHits } from './discovery-query.ts';
 import { DISCOVERY_NAME_ROW_SOURCE_FIELDS, DISCOVERY_ROW_SOURCE_FIELDS } from './discovery-documents.ts';
-import { retainPublicClose } from './public-preparation-store.ts';
+import { retainFacetRepair, retainPublicClose } from './public-preparation-store.ts';
 
 const emptyConsumerCost = (): CustodyCost => ({
   inputKeys: 0,
@@ -4368,7 +4368,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     context: PublicFilterConsumerContext,
     page?: Page,
     publication?: Readonly<{ job: string; consumer: PublicFilterConsumer }>,
-    preparationMeter?: Meter,
+    preparationMeter?: { meter: Meter; scheduleFacet?: true },
     selectBookFirstWindow = false,
     waitForRank?: BookRankWait,
     stockRankMembers?: readonly StockBookRankMember[],
@@ -4377,7 +4377,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
     let grantedOpen = false;
-    const m = page?.m ?? preparationMeter ?? meter(context);
+    const m = page?.m ?? preparationMeter?.meter ?? meter(context);
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
     // All grammar, private-owner and optional DSL validation precedes the first native call.
     let canonical: PublicCanonicalCaptureInput;
@@ -4654,6 +4654,24 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (old?.consumer_work && !attached) {
         let encoded = old.consumer_work;
         const retained = decodeWork(encoded);
+        // Another reader can win the reservation while this sibling is resolving.
+        // Wake that original instead of enrolling its next homes on the request.
+        if (
+          preparationMeter?.scheduleFacet &&
+          'facetPopulation' in canonical &&
+          retained.bootstrap.snapshot === 'prepared' &&
+          !retained.bootstrap.coveragePublication &&
+          isDeepStrictEqual(retained.bootstrap.consumer, registered.consumer) &&
+          isDeepStrictEqual(retained, initialCaptureWork(registration, retained.bootstrap))
+        )
+          return {
+            status: 'preparing',
+            repair: {
+              consumer: registered.consumer,
+              job: `${registration.partition}:bootstrap:${encodeURIComponent(retained.bootstrap.id)}`,
+            },
+            cost: m.cost,
+          };
         if (
           !publication &&
           !config.discoveryTarget &&
@@ -4804,6 +4822,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             )
           : undefined;
       const grouped = await group;
+      const reserveFacet =
+        preparationMeter?.scheduleFacet && 'facetPopulation' in canonical
+          ? (client: PoolClient, bootstrap: PublicSourceBootstrap) => {
+              if (registration.partition !== 0 || !isDeepStrictEqual(bootstrap.consumer, registered.consumer))
+                throw new ConsumerFailure('registration_missing');
+              const work = initialCaptureWork(registration, retainedBootstrap(bootstrap));
+              return retainFacetRepair(
+                client,
+                targetParts(target).prefix,
+                registration.id,
+                bootstrap.id,
+                registered.consumer,
+                boundedWork(work),
+              );
+            }
+          : undefined;
       const native =
         grouped ??
         attached ??
@@ -4812,6 +4846,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           {
             ...preparation,
             definition: resolved.definition,
+            ...(reserveFacet && { reserveFacet }),
             ...(bookRegistrationReplay && { bookRegistrationReplay }),
             ...(rankedOpening && { rankedBookWorkParts: rankedOpening }),
             ...(!publication &&
@@ -6783,7 +6818,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // Population-only preparations have their own bounded input allowance.
     // They cannot be resumed through the ordered hit-page capability.
     if ('facetPopulation' in plan)
-      return capturePlan(plan, snapshot, context, undefined, undefined, meter(context, true));
+      return capturePlan(plan, snapshot, context, undefined, undefined, {
+        meter: meter(context, true),
+        ...(request.scheduleFacet && { scheduleFacet: true }),
+      });
     const result = await capturePlan(plan, snapshot, context, page);
     // The public report must not alias the private meter that will fund query,
     // own rows, all refills and finalization. Recognition is one-shot and native.
@@ -6940,7 +6978,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           if ('representation' in input.capture) await mixedGeneration(m);
           capture = await advanceCapture(work, encoded, m, context, undefined, input);
         } else {
-          capture = await capturePlan(input.capture, 'prepared', context, undefined, input, m);
+          capture = await capturePlan(input.capture, 'prepared', context, undefined, input, { meter: m });
         }
         if (capture.status !== 'captured')
           return {

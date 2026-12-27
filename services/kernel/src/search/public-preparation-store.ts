@@ -6,6 +6,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { deadlineFor } from '../request/deadline.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { jsonObjectParameter } from '../database/json.ts';
+import reserveFacet from './public-preparation-facet.sql';
 import { DBOS_SCHEMA, enqueueWorkIntent, WORK_APPLICATION, type WorkClient } from '../work/client.ts';
 import { TERMINAL_WORKFLOW_STATUSES } from '../work/contract/index.ts';
 import { SearchUnavailableError } from './opensearch.ts';
@@ -74,6 +77,39 @@ const lifetimeOptions = {
 // ':' cannot occur in a configured Search prefix. Released scanners and workflow
 // handlers both scope claims to that configured prefix.
 const closePrefix = (prefix: string) => `close:${prefix}`;
+const repairKey = (job: PublicFilterConsumerJob) => JSON.stringify([job.consumer.physicalTarget, job.job]);
+
+/** Retain the exact bootstrap before the caller can lose its first enrollment reply.
+ * The normal producer wakes it immediately. A lost response leaves a due revision for the sweeper. */
+export async function retainFacetRepair(
+  client: PoolClient,
+  prefix: string,
+  registration: string,
+  bootstrap: string,
+  consumer: PublicFilterConsumerJob['consumer'],
+  work: string,
+) {
+  const job = { consumer, job: `0:bootstrap:${encodeURIComponent(bootstrap)}` };
+  const locator: PreparationLocator = { kind: 'repair', key: repairKey(job), job };
+  const now = Date.now();
+  const result = await client.query(
+    reserveFacet.sql,
+    nativeQueryValues(reserveFacet, {
+      registration,
+      bootstrap,
+      consumer: encode(consumer),
+      work,
+      target: consumer.physicalTarget,
+      incarnation: consumer.incarnation,
+      prefix,
+      id: randomUUID(),
+      locator: jsonObjectParameter(locator),
+      due_at: String(now),
+      expires_at: String(now + 24 * 60 * 60 * 1000),
+    }),
+  );
+  return result.rowCount === 1;
+}
 
 /** Enroll the exact private raw window on the same client that adopted it. */
 export async function retainBookRankWindowExpiry(
@@ -466,7 +502,7 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
           (locator.job.consumer.physicalTarget.startsWith(`${prefix}subjects-g`) &&
             locator.job.job.startsWith('0:bootstrap:')))
       )
-        locator = { ...locator, key: JSON.stringify([locator.job.consumer.physicalTarget, locator.job.job]) };
+        locator = { ...locator, key: repairKey(locator.job) };
       if (locator.kind === 'repair') {
         // Repeated pending pages can observe the same committed delivery. The write path owns
         // new, delayed, claimed and recovering revisions, including any missing SDK input.
