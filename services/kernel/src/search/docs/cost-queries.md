@@ -26,6 +26,13 @@ reading holders. A cold release still needs its pointer and body. Both streams r
 one eligible header per key before expanding [terms and selections](../../semantic/search-candidate-content.sql).
 An absent last target declines the entire attempt even if every visible Book has a label.
 
+An [imported scalar](../../../test/semantic/bulk-scalar-retraction.test.ts) can remain in the raw
+Global selection after retraction, even after replay. Keep charging that prefix. Each selected
+scalar can require one retraction existence probe by route, Subject and candidate even when
+there is no consent record. The same rule applies to [full Source](../../semantic/search-source-statements.sql).
+With only one date per holder and no target scalars, the two captures add up to 202 keyed
+probes within the existing statements. The filter runs before the packet fingerprint.
+
 Before dispatch reserve both release observations, every owner, header and scalar prefix,
 and one row per term key and requested scalar property per Subject, including misses.
 Charge further rows within each stream and all returned bytes. On the example with two

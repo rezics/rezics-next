@@ -56,10 +56,14 @@ SELECT s.subject_id::text AS id, s.type,
                     AND state IN ('deleted','purging','purged')
                     AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
                   UNION ALL
+                  SELECT 1 FROM semantic.retraction r
+                  WHERE r.route = requested.route AND r.subject_id = requested.id AND r.candidate_id = live.id
+                    AND r.route >= requested.partition_no * 16 AND r.route < (requested.partition_no + 1) * 16
+                  UNION ALL
                   SELECT 1 FROM semantic.statement_disclosure d
-                  WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t
-                    WHERE t.route = d.route AND t.route >= requested.partition_no * 16 AND t.route < (requested.partition_no + 1) * 16 AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id))
-                    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                  WHERE d.route = requested.route AND d.subject_id = requested.id AND d.candidate_id = live.id
+                    AND NOT d.disclosed
+                    AND d.route >= requested.partition_no * 16 AND d.route < (requested.partition_no + 1) * 16
                 )
               ORDER BY (body->>'rank' = 'preferred') DESC NULLS LAST, ordinal, id
               LIMIT 1
@@ -200,9 +204,13 @@ LEFT JOIN LATERAL (
         AND state IN ('deleted','purging','purged')
         AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
       UNION ALL
+      SELECT 1 FROM semantic.retraction r
+      WHERE r.route = requested.route AND r.subject_id = requested.id AND r.candidate_id = live.id
+        AND r.route >= requested.partition_no * 16 AND r.route < (requested.partition_no + 1) * 16
+      UNION ALL
       SELECT 1 FROM semantic.statement_disclosure d
-      WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t
-        WHERE t.route = d.route AND t.route >= requested.partition_no * 16 AND t.route < (requested.partition_no + 1) * 16 AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id))
-        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      WHERE d.route = requested.route AND d.subject_id = requested.id AND d.candidate_id = live.id
+        AND NOT d.disclosed
+        AND d.route >= requested.partition_no * 16 AND d.route < (requested.partition_no + 1) * 16
     )
   ) AS choices ON true;
