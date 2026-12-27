@@ -10,18 +10,39 @@ import { RealmDiscussionWatch } from '../community/realm-community/publication-c
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, readerSessionSource, useReaderVisit } from '../reader/lifetime/index';
+import { isWatchSelection, type BoardWatchSelection } from './board-watch/contract';
 import { publicationReturnForPlace } from './publication-return';
 
-type DiscussionWatchProps = { placeId: string; placeTitle: string; returnTo: string };
+type DiscussionWatchProps = { placeId: string; placeTitle: string; returnTo: string; choice?: BoardWatchSelection };
+
+/** Only the directory can supply one exact, directly selected assignment. The return URL is navigation only. */
+export function ClassificationWatchEntry({
+  realmId,
+  choiceId,
+  displayName,
+  policyRevision,
+  returnTo,
+}: BoardWatchSelection & { realmId: string; displayName: string; returnTo: string }) {
+  const choice = { choiceId, policyRevision };
+  if (realmId === PAGE_GLOBAL_CONTEXT || !displayName.trim() || !isWatchSelection(choice)) return null;
+  return <DiscussionWatchEntry placeId={realmId} placeTitle={displayName} choice={choice} returnTo={returnTo} />;
+}
 
 /** The listing admits its place. Only the watch response admits an action. */
-export function DiscussionWatchEntry({ placeId, placeTitle, returnTo }: DiscussionWatchProps) {
+export function DiscussionWatchEntry({ placeId, placeTitle, returnTo, choice }: DiscussionWatchProps) {
   const client = useQueryClient();
   const readers = browserObservation(client);
   const reader = useSyncExternalStore(readers.subscribe, readers.getSnapshot, readers.getServerSnapshot);
   const entry = useLocation({ select: (location) => location.state.__TSR_key });
   const locale = getLocale();
-  const key = JSON.stringify([placeId, returnTo, entry, reader.state === 'signed-in' ? reader.observation.id : null]);
+  const key = JSON.stringify([
+    placeId,
+    returnTo,
+    entry,
+    choice?.choiceId,
+    choice?.policyRevision,
+    reader.state === 'signed-in' ? reader.observation.id : null,
+  ]);
   const visit = useReaderVisit(key, locale, getLocale);
   const session = readerSessionSource(client).read();
   if (!visit.isCurrent() || !publicationReturnForPlace(returnTo, placeId, locale) || !session) return null;
@@ -35,13 +56,20 @@ export function DiscussionWatchEntry({ placeId, placeTitle, returnTo }: Discussi
   return (
     <WatchPopover
       key={key}
-      title={m.realm_follow_discussion_notifications()}
-      description={placeId === PAGE_GLOBAL_CONTEXT ? m.thread_place_watch_global() : m.thread_place_watch_realm()}
+      title={choice ? m.board_watch_choice_title({ name: placeTitle }) : m.realm_follow_discussion_notifications()}
+      description={
+        choice
+          ? m.board_watch_choice_description()
+          : placeId === PAGE_GLOBAL_CONTEXT
+            ? m.thread_place_watch_global()
+            : m.thread_place_watch_realm()
+      }
       current={() => readers.getSnapshot() === reader && visit.isCurrent()}
     >
       <RealmDiscussionWatch
         placeId={placeId}
         placeTitle={placeTitle}
+        {...(choice ? { choice } : {})}
         returnTo={returnTo}
         session={session}
         authority={{ key, isCurrent: () => readers.getSnapshot() === reader && visit.isCurrent() }}

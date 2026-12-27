@@ -1,11 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
-import { deadlineClient, within } from './access-port.ts';
+import { accessCheck, deadlineClient, within } from './access-port.ts';
 import { withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { accessCheck } from './access-port.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import type { BoardWatchState } from './board-watch.ts';
+import type { ContentCommandDependencies } from './commands.ts';
+import type { WatchChoice } from './schemas.ts';
+import { watchChoice } from './board-watch-choice.ts';
+import readWatch from './board-watch-read.sql';
 import { ContentNotFoundError, readBoard } from './reads.ts';
 import { requireWatchOwner, type WatchDependencies } from './watch-authority.ts';
 
@@ -13,13 +15,18 @@ type WatchAdvice = 'available' | 'denied' | 'not-applicable';
 export type BoardWatchPage = Readonly<{
   boardId: string;
   accountId: string;
-  viewer: Readonly<{ state: 'current'; watching: boolean; revision: number }>;
-  actions: Readonly<{ watch: WatchAdvice; unwatch: WatchAdvice }>;
+  viewer: Readonly<{ state: 'current'; watching: boolean; revision: number; choice?: WatchChoice | null }>;
+  actions: Readonly<{ watch: WatchAdvice; unwatch: WatchAdvice; replace: WatchAdvice }>;
   source: Readonly<{ epoch: number; position: string }>;
 }>;
 
 /** Private companion only: no personal fields are added to the public Board transfer. */
-export async function readBoardWatchPage(deps: WatchDependencies, actor: Actor, boardId: string, deadline: number) {
+export async function readBoardWatchPage(
+  deps: WatchDependencies & ContentCommandDependencies,
+  actor: Actor,
+  boardId: string,
+  deadline: number,
+) {
   if (routeOf(boardId) === null) throw new ContentNotFoundError();
   // Owner admission precedes disclosure and never turns failed authentication into revision zero.
   const owner = await requireWatchOwner(deps, actor, deadline);
@@ -32,17 +39,27 @@ export async function readBoardWatchPage(deps: WatchDependencies, actor: Actor, 
     return within(deadline, () =>
       withConnection(deps.pool, async (connection) => {
         const client = deadlineClient(connection, deadline);
-        const result = await client.query<BoardWatchState>(
-          'SELECT watching, revision FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
-          [owner.route, owner.id, boardId],
-        );
+        const result = await readWatch.run(client, { route: owner.route, owner: owner.id, board: boardId });
         const allowed = await update(client);
-        return { state: result.rows[0] ?? { watching: false, revision: 0 }, allowed };
+        return { state: result ?? { watching: false, revision: 0, choice_id: null }, allowed };
       }),
     );
   }
 
   const initial = await observe();
+  const { watching, revision, choice_id } = initial.state;
+  const selected = choice_id
+    ? await watchChoice(
+        deps,
+        { actor },
+        {
+          boardId,
+          choiceId: choice_id,
+          realmId: initialBoard.value.realmId,
+        },
+        deadline,
+      )
+    : null;
   const current = await observe();
   const finalBoard = await readBoard(deps, boardId, { actor, deadline });
   if (!finalBoard.value) throw new ContentNotFoundError();
@@ -52,10 +69,14 @@ export async function readBoardWatchPage(deps: WatchDependencies, actor: Actor, 
   const value: BoardWatchPage = {
     boardId,
     accountId: owner.id,
-    viewer: { state: 'current', ...current.state },
+    viewer: { state: 'current', watching, revision, ...(choice_id ? { choice: selected?.choice ?? null } : {}) },
     actions: {
       watch: current.state.watching ? 'not-applicable' : advice,
       unwatch: current.state.watching ? advice : 'not-applicable',
+      replace:
+        current.state.watching && finalBoard.value.realmId && finalBoard.value.purpose === 'discussion'
+          ? advice
+          : 'not-applicable',
     },
     source: { epoch: finalBoard.anchor.epoch, position: String(finalBoard.anchor.position) },
   };

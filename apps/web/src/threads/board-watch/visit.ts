@@ -5,6 +5,7 @@ import type {
   BoardWatchPage,
   BoardWatchReadRequest,
   BoardWatchReadResult,
+  BoardWatchSelection,
 } from './contract';
 
 export type BoardWatchVisitBinding = Readonly<{
@@ -12,6 +13,7 @@ export type BoardWatchVisitBinding = Readonly<{
   accountId: string;
   csrfToken: string;
   authorityKey: string;
+  choice?: BoardWatchSelection;
   isCurrent: () => boolean;
   native: BoardWatchNative;
 }>;
@@ -21,6 +23,7 @@ export type BoardWatchView = Readonly<{
   page?: BoardWatchPage;
   command: 'none' | 'sending' | 'acknowledged' | 'unknown' | 'conflict' | 'denied';
   retryWatching?: boolean;
+  retryReplace?: boolean;
   acknowledgement?: Readonly<{ watching: boolean; revision: number }>;
 }>;
 
@@ -32,6 +35,8 @@ function sameVisit(left: BoardWatchVisitBinding, right: BoardWatchVisitBinding):
     left.accountId === right.accountId &&
     left.csrfToken === right.csrfToken &&
     left.authorityKey === right.authorityKey &&
+    left.choice?.choiceId === right.choice?.choiceId &&
+    left.choice?.policyRevision === right.choice?.policyRevision &&
     left.native === right.native
   );
 }
@@ -74,7 +79,9 @@ export class BoardWatchVisit {
 
   private publish(view: BoardWatchView) {
     this.view = Object.freeze(
-      view.command === 'unknown' && this.command ? { ...view, retryWatching: this.command.watching } : view,
+      view.command === 'unknown' && this.command
+        ? { ...view, retryWatching: this.command.watching, retryReplace: !!this.command.replace }
+        : view,
     );
     for (const listener of this.listeners) listener();
   }
@@ -128,8 +135,19 @@ export class BoardWatchVisit {
     return advice === 'available';
   };
 
-  begin = () => {
-    if (!this.canBegin() || !this.current()) return;
+  canReplace = (): boolean => {
+    const page = this.view.page;
+    if (!this.canBegin() || !page?.viewer.watching || page.actions.replace !== 'available') return false;
+    return this.original.choice
+      ? this.original.choice.choiceId !== page.viewer.choice?.choiceId
+      : page.viewer.choice !== undefined;
+  };
+
+  begin = () => this.change(false);
+  replace = () => this.change(true);
+
+  private change(replace: boolean) {
+    if (!(replace ? this.canReplace() : this.canBegin()) || !this.current()) return;
     const page = this.view.page!;
     const owner = this.owner!;
     const command: BoardWatchCommand = Object.freeze({
@@ -137,13 +155,17 @@ export class BoardWatchVisit {
       accountId: owner.accountId,
       csrfToken: owner.csrfToken,
       ...(owner.isCurrent ? { isCurrent: owner.isCurrent } : {}),
-      watching: !page.viewer.watching,
+      watching: replace || !page.viewer.watching,
+      ...(replace ? { replace: true as const } : {}),
+      ...((replace || !page.viewer.watching) && this.original.choice
+        ? { choice: Object.freeze({ ...this.original.choice }) }
+        : {}),
       expectedRevision: page.viewer.revision,
       idempotencyKey: crypto.randomUUID(),
     });
     this.command = command;
     void this.submit(command);
-  };
+  }
 
   retry = () => {
     if (this.view.command !== 'unknown' || !this.command || !this.current() || this.active) return;

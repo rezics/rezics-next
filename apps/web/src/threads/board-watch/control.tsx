@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { WatchAction, WatchGuidance, WatchRequest } from '../thread-watch-guidance';
 import type { BoardOpeningReactionOrigin } from '../board-opening';
-import type { BoardWatchNative } from './contract';
+import type { BoardWatchNative, BoardWatchSelection } from './contract';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';
 
 export type BoardWatchSession = Readonly<{
@@ -15,6 +15,7 @@ export type BoardWatchSession = Readonly<{
 export type BoardWatchControlProps = Readonly<{
   boardId: string;
   placeTitle?: string | undefined;
+  choice?: BoardWatchSelection;
   returnTo: string;
   session: BoardWatchSession;
   authority: Pick<BoardOpeningReactionOrigin, 'key' | 'isCurrent'>;
@@ -32,7 +33,11 @@ function phaseMessage(view: BoardWatchView): string {
   if (view.phase === 'denied') return m.board_watch_access_lost();
   if (view.phase === 'unavailable') return m.board_watch_unavailable();
   if (view.phase === 'retired') return '';
-  return view.page?.viewer.watching ? m.board_watch_current_watching() : m.board_watch_current_not_watching();
+  const viewer = view.page?.viewer;
+  if (!viewer?.watching) return m.board_watch_current_not_watching();
+  if (viewer.choice === null) return m.board_watch_choice_unavailable();
+  if (viewer.choice) return m.board_watch_choice_current({ field: viewer.choice.fieldName, name: viewer.choice.name });
+  return m.board_watch_current_watching();
 }
 
 function SignedInBoardWatchControl({
@@ -40,12 +45,14 @@ function SignedInBoardWatchControl({
   accountId,
   csrfToken,
   authority,
+  choice,
   native,
 }: {
   boardId: string;
   accountId: string;
   csrfToken: string;
   authority: BoardWatchControlProps['authority'];
+  choice?: BoardWatchSelection;
   native: BoardWatchNative;
 }) {
   const value: BoardWatchVisitBinding = {
@@ -53,6 +60,7 @@ function SignedInBoardWatchControl({
     accountId,
     csrfToken,
     authorityKey: authority.key,
+    ...(choice ? { choice } : {}),
     isCurrent: authority.isCurrent,
     native,
   };
@@ -71,7 +79,10 @@ function SignedInBoardWatchControl({
       : view.page.actions.watch
     : 'not-applicable';
   const canAct = visit.canBegin();
+  const canReplace = visit.canReplace();
+  const replaceLabel = choice ? m.board_watch_replace_choice() : m.board_watch_replace_place();
   const readOnly = view.phase === 'current' && view.command !== 'sending' && advice !== 'available';
+  const reloadSelection = !!choice && (view.phase === 'conflict' || view.phase === 'denied');
   const canInspect =
     ['read-failed', 'unknown', 'conflict', 'unavailable', 'denied'].includes(view.phase) ||
     view.command === 'unknown' ||
@@ -116,9 +127,23 @@ function SignedInBoardWatchControl({
         </p>
       ) : null}
       {readOnly ? <p role="status">{m.board_watch_read_only()}</p> : null}
-      {canAct ? <WatchAction scope="publication" watching={!!view.page?.viewer.watching} begin={visit.begin} /> : null}
+      {canReplace ? (
+        <Button type="button" size="sm" className={actionClass} onClick={visit.replace}>
+          {replaceLabel}
+        </Button>
+      ) : null}
+      {canAct ? (
+        <WatchAction
+          scope="publication"
+          secondary={canReplace}
+          watching={!!view.page?.viewer.watching}
+          begin={visit.begin}
+        />
+      ) : null}
       {!busy && typeof view.retryWatching === 'boolean' ? (
-        <WatchRequest action={view.retryWatching ? m.board_watch_start() : m.board_watch_stop()} />
+        <WatchRequest
+          action={view.retryReplace ? replaceLabel : view.retryWatching ? m.board_watch_start() : m.board_watch_stop()}
+        />
       ) : null}
       {view.command === 'unknown' ? (
         <Button type="button" size="sm" className={actionClass} disabled={busy} onClick={visit.retry}>
@@ -132,9 +157,9 @@ function SignedInBoardWatchControl({
           size="sm"
           className={actionClass}
           disabled={busy}
-          onClick={() => void visit.read()}
+          onClick={() => (reloadSelection ? window.location.reload() : void visit.read())}
         >
-          {m.board_watch_check_again()}
+          {reloadSelection ? m.shell_client_reload() : m.board_watch_check_again()}
         </Button>
       ) : null}
       {!busy && view.phase !== 'unknown' && view.command === 'unknown' ? (
@@ -195,6 +220,7 @@ export function BoardWatchControl(props: BoardWatchControlProps) {
       csrfToken={props.session.csrfToken}
       authority={props.authority}
       native={props.native}
+      {...(props.choice ? { choice: props.choice } : {})}
     />
   );
 }

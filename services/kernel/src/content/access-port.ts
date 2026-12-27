@@ -13,6 +13,7 @@ export interface ContentAccessPort {
   readonly prepareReadDecisions: typeof NativeAccess.prepareReadDecisions;
   readonly accessCommandAttempt: typeof NativeAccess.accessCommandAttempt;
   readonly accountStandingCheck: typeof NativeAccess.accountStandingCheck;
+  readonly classificationWatchAdmission: typeof NativeAccess.classificationWatchAdmission;
   readonly acknowledgeErasure: typeof NativeAccess.acknowledgeErasure;
   readonly admitGroup: typeof NativeAccess.admitGroup;
   readonly captureDurableInitiator: typeof NativeAccess.captureDurableInitiator;
@@ -93,6 +94,7 @@ export const actorOf = forward('actorOf');
 export const prepareReadDecisions = forward('prepareReadDecisions');
 export const accessCommandAttempt = forward('accessCommandAttempt');
 export const accountStandingCheck = forward('accountStandingCheck');
+export const classificationWatchAdmission = forward('classificationWatchAdmission');
 export const acknowledgeErasure = forward('acknowledgeErasure');
 export const admitGroup = forward('admitGroup');
 export const captureDurableInitiator = forward('captureDurableInitiator');

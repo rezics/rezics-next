@@ -51,6 +51,7 @@ type ViewerReactionSlot = { readonly viewerReaction?: ViewerReactionKind | null 
 type ReactionCountMap = { readonly [kind in ViewerReactionKind]?: number };
 type ReactionCountsSlot = { readonly reactions?: ReactionCountMap };
 
+import { DiscussionChoices } from './discussion-classification.ts';
 import { strictContentSchema } from './schema-validation.ts';
 export { strictContentSchema } from './schema-validation.ts';
 
@@ -59,6 +60,16 @@ export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fenc
 export const ContentIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
+export const WatchChoiceIdSchema = DiscussionChoices.items;
+export const WatchChoiceSchema = t.Object(
+  {
+    choiceId: WatchChoiceIdSchema,
+    fieldName: t.String({ minLength: 1, maxLength: 80 }),
+    name: t.String({ minLength: 1, maxLength: 512 }),
+  },
+  closed,
+);
+export type WatchChoice = Static<typeof WatchChoiceSchema>;
 export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('publication')]);
 export const WatchManagementAdviceSchema = t.Union([t.Literal('available'), t.Literal('denied')]);
 export const WatchManagementViewerSchema = t.Object(
@@ -98,6 +109,7 @@ export const WatchManagementItemSchema = t.Union([
       ...watchManagementIdentity,
       kind: t.Literal('publication'),
       state: t.Literal('available'),
+      choice: t.Optional(WatchChoiceSchema),
       resourceId: ContentIdSchema,
       title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
       place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),

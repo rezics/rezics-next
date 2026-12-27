@@ -1,69 +1,87 @@
-import { authoritativeTimeValue, noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
-import { deadlineClient, within } from './access-port.ts';
+import {
+  authoritativeTimeValue,
+  noEffect,
+  principalCommandIdentity,
+  runCommand,
+  type CommandAttempt,
+  type CommandAuthorization,
+} from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
+import { prepareWatchChoice } from './board-watch-choice.ts';
+import lockWatch from './board-watch-lock.sql';
+import writeWatch from './board-watch-write.sql';
+import type { ContentCommandDependencies } from './commands.ts';
 import type { RequestContext } from './model.ts';
 import { ContentNotFoundError, readBoard } from './reads.ts';
 import {
   declareWatchHistory,
-  requireWatchOwner,
   watchAuthorization,
   watchOwner,
   watchReceipt,
   type WatchDependencies,
 } from './watch-authority.ts';
 
-export type BoardWatchState = Readonly<{ watching: boolean; revision: number }>;
-
-async function readableBoard(deps: WatchDependencies, actor: Actor, boardId: string, deadline: number) {
-  if (routeOf(boardId) === null) throw new ContentNotFoundError();
-  const result = await readBoard(deps, boardId, { actor, deadline });
-  if (!result.value) throw new ContentNotFoundError();
-  return result;
-}
-
-export async function readBoardWatchState(deps: WatchDependencies, actor: Actor, boardId: string, deadline: number) {
-  const owner = await requireWatchOwner(deps, actor, deadline);
-  const board = await readableBoard(deps, actor, boardId, deadline);
-  const state = await within(deadline, () =>
-    withConnection(deps.pool, async (connection) => {
-      const result = await deadlineClient(connection, deadline).query<BoardWatchState>(
-        'SELECT watching, revision FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
-        [owner.route, owner.id, boardId],
-      );
-      return result.rows[0] ?? { watching: false, revision: 0 };
-    }),
-  );
-  return { ...state, anchor: board.anchor };
-}
-
-/** Retain a revision tombstone. Rewatch rotates the send identity and publication cutoff. */
+/** Each scope change starts a new episode. A missing choice must never silently widen an existing watch. */
 export async function setBoardWatch(
-  deps: WatchDependencies,
+  deps: WatchDependencies & ContentCommandDependencies,
   actor: Actor,
-  input: { boardId: string; watching: boolean; expectedRevision: number },
+  input: {
+    boardId: string;
+    watching: boolean;
+    expectedRevision: number;
+    replace?: true;
+    choice?: { choiceId: string; policyRevision: number };
+  },
   context: RequestContext,
-  assertPolicyCurrent?: () => Promise<void>,
+  assertPolicyCurrent: () => Promise<void>,
 ) {
   const owner = watchOwner(actor);
   if (routeOf(input.boardId) === null) throw new ContentNotFoundError();
   if (
     typeof input.watching !== 'boolean' ||
+    (!input.watching && (input.choice || input.replace)) ||
     !Number.isSafeInteger(input.expectedRevision) ||
     input.expectedRevision < 0 ||
     input.expectedRevision > 2147483646
   )
     throw new ProblemError('invalid_request');
+  const choiceId = input.choice?.choiceId ?? null;
   const base = watchAuthorization(deps, actor, context.deadline);
-  const authorization = {
+  const prepare = async (attempt: CommandAttempt) => {
+    let verify: Awaited<ReturnType<typeof prepareWatchChoice>> | undefined;
+    // Recheck the selected policy, its current choices and access even for an exact receipt retry.
+    await assertPolicyCurrent();
+    if (input.watching) {
+      const { value: board } = await readBoard(deps, input.boardId, { actor, deadline: context.deadline });
+      if (!board) throw new ContentNotFoundError();
+      if (input.choice) {
+        if (!board.realmId || board.purpose !== 'discussion') throw new ProblemError('invalid_request');
+        verify = await prepareWatchChoice(
+          deps,
+          actor,
+          {
+            boardId: board.id,
+            realmId: board.realmId,
+            choiceId: input.choice.choiceId,
+          },
+          input.choice.policyRevision,
+          context.deadline,
+          attempt,
+        );
+      }
+    }
+    return { proof: await base.prepare!(attempt), verify };
+  };
+  const authorization: CommandAuthorization = {
     ...base,
-    async prepare(attempt: Parameters<NonNullable<typeof base.prepare>>[0]) {
-      // Even an exact retry must prove current authority before its receipt lookup.
-      await assertPolicyCurrent?.();
-      if (input.watching) await readableBoard(deps, actor, input.boardId, context.deadline);
-      return base.prepare!(attempt);
+    prepare,
+    async authorize(tx, attempt, evidence) {
+      const { proof, verify } = evidence as Awaited<ReturnType<typeof prepare>>;
+      const mode = await base.authorize(tx, attempt, proof);
+      await verify?.(tx);
+      return mode;
     },
   };
   return runCommand(
@@ -78,43 +96,39 @@ export async function setBoardWatch(
         input.boardId,
         input.watching,
         input.expectedRevision,
+        !!input.replace,
+        choiceId,
+        input.choice?.policyRevision,
       ]),
     },
     async (tx, command) => {
-      const result = await tx.query<BoardWatchState>(
-        'SELECT watching,revision FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3 FOR UPDATE',
-        [owner.route, owner.id, input.boardId],
-      );
-      if (assertPolicyCurrent && !input.watching && result.rows.length === 0) throw new ContentNotFoundError();
-      const current = result.rows[0] ?? { watching: false, revision: 0 };
-      if (current.revision !== input.expectedRevision) throw new ProblemError('conflict');
-      await declareWatchHistory(tx, 'content.board.watch', owner, current.watching !== input.watching);
-      if (current.watching === input.watching) return noEffect(current);
-      const revision = current.revision + 1;
-      await tx.query(
-        `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz)
-       ON CONFLICT(route,watcher_account_id,board_id) DO UPDATE
-       SET watching=EXCLUDED.watching,revision=EXCLUDED.revision,
-           watch_id=CASE WHEN EXCLUDED.watching THEN EXCLUDED.watch_id ELSE publication_watch.watch_id END,
-           created_at=CASE WHEN EXCLUDED.watching THEN EXCLUDED.created_at ELSE publication_watch.created_at END`,
-        [
-          owner.route,
-          owner.id,
-          input.boardId,
-          newId(owner.route),
-          input.watching,
-          revision,
-          authoritativeTimeValue(command.time),
-        ],
-      );
+      const key = { route: owner.route, owner: owner.id, board: input.boardId };
+      const row = await lockWatch.run(tx, key);
+      if (!input.watching && !row) throw new ContentNotFoundError();
+      const current = row ?? { watching: false, revision: 0, choice_id: null };
+      const replacing = current.watching && input.watching && current.choice_id !== choiceId;
+      if (current.revision !== input.expectedRevision || replacing !== !!input.replace)
+        throw new ProblemError('conflict');
+      const changed = replacing || current.watching !== input.watching;
+      await declareWatchHistory(tx, 'content.board.watch', owner, changed);
+      if (!changed) return noEffect({ watching: input.watching, revision: current.revision });
+      const written = await writeWatch.run(tx, {
+        ...key,
+        watch_id: newId(owner.route),
+        watching: input.watching,
+        expected: input.expectedRevision,
+        created_at: authoritativeTimeValue(command.time),
+        choice: choiceId,
+      });
+      if (!written) throw new ProblemError('conflict');
+      const value = { watching: input.watching, revision: written.revision };
       return {
-        value: { watching: input.watching, revision },
+        value,
         events: [
           {
             type: 'com.rezics.content.board.watch.changed.v1',
             subject: owner.id,
-            data: { accountId: owner.id, boardId: input.boardId, watching: input.watching, revision },
+            data: { accountId: owner.id, boardId: input.boardId, ...value, ...(choiceId ? { choiceId } : {}) },
           },
         ],
       };

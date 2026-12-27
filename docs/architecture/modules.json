@@ -1899,6 +1899,7 @@
       ],
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
+        "apps/web/src/threads/board-watch/contract.ts",
         "apps/web/src/community/subject-community-realm-settings.tsx",
         "apps/web/src/threads/post-reading-body.tsx",
         "apps/web/src/threads/document-media.ts",

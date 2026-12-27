@@ -17,6 +17,8 @@ import {
 } from '../../threads/board-pins/contract';
 import {
   decodeBoardWatchPage,
+  isWatchSelection,
+  type BoardWatchSelection,
   type BoardWatchCommandResult,
   type BoardWatchReadResult,
 } from '../../threads/board-watch/contract';
@@ -31,7 +33,14 @@ type Target = { placeId: string; viewerId: string; kind?: 'discussion' | 'review
 type Request = Target &
   (
     | { operation: 'read-watch' | 'read-slow-mode' }
-    | { operation: 'set-watch'; watching: boolean; expectedRevision: number; key: string }
+    | {
+        operation: 'set-watch';
+        watching: boolean;
+        expectedRevision: number;
+        key: string;
+        choice?: BoardWatchSelection;
+        replace?: true;
+      }
     | { operation: 'set-slow-mode'; intervalSeconds: number; key: string }
     | { operation: 'pin-advice'; selection: BoardPinAdviceInput }
     | { operation: 'set-pin'; threadId: string; pinned: boolean; key: string }
@@ -70,12 +79,21 @@ function validateRequest(value: unknown): Request {
     if (
       operation === 'set-watch' &&
       typeof value.watching === 'boolean' &&
+      (value.replace === undefined || (value.watching && value.replace === true)) &&
+      (value.choice === undefined || (value.watching && value.kind !== 'review' && isWatchSelection(value.choice))) &&
       typeof value.expectedRevision === 'number' &&
       Number.isInteger(value.expectedRevision) &&
       value.expectedRevision >= 0 &&
       value.expectedRevision < 2147483647
     )
-      return { ...command, operation, watching: value.watching, expectedRevision: value.expectedRevision };
+      return {
+        ...command,
+        operation,
+        watching: value.watching,
+        expectedRevision: value.expectedRevision,
+        ...(value.choice ? { choice: value.choice } : {}),
+        ...(value.replace ? { replace: value.replace } : {}),
+      };
     if (operation === 'set-slow-mode' && isSlowModeInterval(value.intervalSeconds))
       return { ...command, operation, intervalSeconds: value.intervalSeconds };
     if (operation === 'set-pin' && validBoardPinId(value.threadId) && typeof value.pinned === 'boolean')
@@ -135,7 +153,12 @@ async function receiveControl(data: Request, authorization: string): Promise<Res
     }
     case 'set-watch': {
       const result = await place.watch.put(
-        { watching: data.watching, expectedRevision: data.expectedRevision },
+        {
+          watching: data.watching,
+          expectedRevision: data.expectedRevision,
+          ...(data.choice ? { choice: data.choice } : {}),
+          ...(data.replace ? { replace: data.replace } : {}),
+        },
         commandOptions!,
       );
       const body = result.data;

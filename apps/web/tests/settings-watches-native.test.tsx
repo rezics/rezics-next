@@ -67,6 +67,20 @@ const envelope = {
   actions: { remove: 'available' as const },
 };
 
+test('an option watch opens only its Realm selection and never widens an unavailable choice', () => {
+  const choice = { choiceId: 'e99fba3c-1177-4ee8-9835-767eef6fe627', fieldName: 'Shelf', name: 'Translations' };
+  const row = publicationRow(subscription, threadId, place);
+  const read = (item: unknown) => decodeWatchPage({ ...envelope, items: [item], next: null }, 'publication');
+  const target = read({ ...row, choice }).watches[0]?.target;
+  expect(target?.title).toContain(choice.name);
+  expect(target?.title).toContain(choice.fieldName);
+  expect(target?.href).toBe(
+    `/${getLocale()}/realms/${place.placeId}?view=classification&source=managed&filters=${choice.choiceId}`,
+  );
+  expect(() => read({ ...row, choice: null })).toThrow();
+  expect(() => read({ ...row, choice, place: { placeId: PAGE_GLOBAL_CONTEXT, title: null } })).toThrow();
+});
+
 test('watch pages strictly decode the installed kinds and conceal unavailable target identity', () => {
   const page = decodeWatchPage({ ...envelope, items: [threadRow, unavailableRow], next: null }, 'thread');
   expect(page.viewer).toEqual(envelope.viewer);

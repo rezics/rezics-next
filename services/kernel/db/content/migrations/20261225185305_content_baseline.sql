@@ -4313,6 +4313,8 @@ CREATE TABLE content.publication_watch (
     board_id uuid CONSTRAINT board_watch_board_id_not_null NOT NULL,
     watch_id uuid CONSTRAINT board_watch_watch_id_not_null NOT NULL,
     watching boolean CONSTRAINT board_watch_watching_not_null NOT NULL,
+    choice_id uuid,
+    CONSTRAINT board_watch_choice_active CHECK (watching OR choice_id IS NULL),
     revision integer CONSTRAINT board_watch_revision_not_null NOT NULL,
     created_at timestamp with time zone CONSTRAINT board_watch_created_at_not_null NOT NULL,
     CONSTRAINT board_watch_check CHECK ((route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11)))),
@@ -5237,9 +5239,11 @@ CREATE UNIQUE INDEX board_thread_pin_position_idx ON content.publication_policy_
 
 CREATE INDEX board_thread_rank_refresh_idx ON content.publication_policy_thread (route, rank_refreshed_at, board_id, thread_id) WHERE (active_rank <> (0)::double precision);
 
-CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision) WHERE watching;
+CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision, choice_id) WHERE watching;
 
-CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching;
+CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND choice_id IS NULL;
+
+CREATE INDEX board_watch_choice_fanout_idx ON content.publication_watch (board_id, choice_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND choice_id IS NOT NULL;
 
 CREATE INDEX board_watch_notice_retention_due ON content.publication_watch_notice_work (published_at, route);
 
