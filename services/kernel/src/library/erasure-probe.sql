@@ -110,6 +110,7 @@ CROSS JOIN LATERAL (VALUES
   (builtin_state_reference_source, 'builtin_state_reference_source'::text),
   (collection_title_index, 'collection_title_index'::text),
   (collection_title_index, 'collection_title_key'::text),
+  (collection_title_index, 'collection_title_interest'::text),
   (collection, 'collection'::text),
   (collection_listing_history, 'collection_listing_history'::text),
   (bangumi_upload, 'bangumi_upload'::text),

@@ -70,7 +70,8 @@ export type CollectionTitleIndex = Readonly<{
 /** Structural keys for one exact installation. Visibility is always proved at read time. */
 export type CollectionTitleProjector = Readonly<{
   format: string;
-  keys(terminals: readonly string[]): Promise<readonly Uint8Array[]>;
+  // Only a completed native proof can withdraw a build. Transport failures reject.
+  keys(terminals: readonly string[]): Promise<readonly Uint8Array[] | 'withdrawn'>;
   confirm(): Promise<void>;
 }>;
 

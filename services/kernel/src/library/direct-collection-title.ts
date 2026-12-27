@@ -40,9 +40,8 @@ export async function openTitleOrder(
   };
   const read = (ledger: CollectionSourceLedger) =>
     ledger.bounded(
-      { nativePoints: 1, nativeRows: 1, emptySeeks: 1, statements: 1, bytes: statementBytes(head) + 1024 },
+      { nativePoints: 3, nativeRows: 8, emptySeeks: 3, statements: 1, bytes: statementBytes(head) + 1024 },
       () => withCollectionReadConnection(pool, deadline, (client) => nativeSourceQuery(client, head, ref)),
-      (row) => ({ emptySeeks: Number(!row) }),
     );
   const initial = await read(opening);
   if (!initial) return null;
@@ -65,13 +64,13 @@ export async function openTitleOrder(
       const anchor = titlePosition(start, order, route);
       const following = limit - Number(!!anchor?.inclusive);
       const count = following + Number(!!anchor);
-      // The seed pays header, title, reference and live member. Each step
+      // The seed pays header, publication, dirty check, title, reference and live member. Each step
       // pays at most one same-group seek, next title, first support and member.
-      const points = 4 + 4 * following;
+      const points = 6 + 4 * following;
       const steps = await ledger.bounded(
         {
           nativePoints: points,
-          nativeRows: 24 + 16 * following,
+          nativeRows: 32 + 16 * following,
           emptySeeks: points,
           witnessKeys: count,
           candidateKeys: count,

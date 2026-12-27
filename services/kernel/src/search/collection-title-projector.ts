@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import subjects from '../../db/search/indices/subjects.json';
 import type { CollectionTitleProjector } from '../library/contract/index.ts';
-import { readCollectionTitlePoints, requireCollectionTitleRead } from '../semantic/collection-title-points.ts';
+import {
+  CollectionTitlePointMissing,
+  readCollectionTitlePoints,
+  requireCollectionTitleRead,
+} from '../semantic/collection-title-points.ts';
 import { boundedActiveRelease } from '../semantic/definition-release-read.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { MAX_NAME_SORT_CHARACTERS } from './document.ts';
@@ -74,7 +78,11 @@ export async function openTitleProjector(input: {
   return {
     format,
     async keys(terminals) {
-      const labels = await readCollectionTitlePoints(pool, terminals, deadline);
+      const labels = await readCollectionTitlePoints(pool, terminals, deadline).catch((error: unknown) => {
+        if (error instanceof CollectionTitlePointMissing) return null;
+        throw error;
+      });
+      if (!labels) return 'withdrawn' as const;
       const actions = labels.map((name_sort) => ({ op: 'index' as const, document: { name_sort } }));
       const prepared = await prepareBoundedSortKeys(search, index, actions);
       requireCollectionTitleRead(pool, deadline);
