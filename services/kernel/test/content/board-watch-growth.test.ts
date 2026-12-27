@@ -310,12 +310,17 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
               const recipients = Array.from({ length: unrelatedCount }, () => newId(0x7654));
               const recipientWatches = Array.from({ length: unrelatedCount }, () => newId(0x7654));
               await db.admin.query(
-                `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at,choice_id)
+                `WITH stored AS (
+                 INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at,choice_ids)
                  SELECT $1,recipient,$2,watch,true,1,
                         CASE WHEN history.ordinal%2=0 THEN '1999-01-01T00:00:00Z'::timestamptz ELSE ${afterSelectedCreatedAt} END
                           + history.ordinal*interval '1 microsecond',
-                        CASE WHEN history.ordinal%2=0 THEN $5::uuid END
-                 FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY history(recipient,watch,ordinal)`,
+                        CASE WHEN history.ordinal%2=0 THEN ARRAY[$5::uuid] ELSE '{}'::uuid[] END
+                 FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY history(recipient,watch,ordinal)
+                 RETURNING *
+                 )
+                 INSERT INTO content.publication_watch_choice(route,watcher_account_id,board_id,watch_id,enrolled_at,choice_id)
+                 SELECT route,watcher_account_id,board_id,watch_id,created_at,unnest(choice_ids) FROM stored`,
                 [0x7654, f.boardId, recipients, recipientWatches, crypto.randomUUID()],
               );
             }
@@ -412,6 +417,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
       expect(report.samples.map((sample) => sample.scale)).toEqual([256, 1024, 4096]);
       assertGrowthAccessPaths(report.name, report.samples, [
         'content.publication_watch',
+        'content.publication_watch_choice',
         'content.thread_watch',
         'content.revision',
         'access.resource_grant',

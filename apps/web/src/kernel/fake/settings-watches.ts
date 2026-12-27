@@ -1,5 +1,7 @@
 import type { FakeRoute } from '../fake-modules';
-import { interfaceDiscussionWatch, interfaceRealmId, interfaceRealmTitle } from './realm-home-interface';
+import { interfaceRealmId, interfaceRealmTitle } from './realm-home-interface';
+import { comparingEditions, featured } from './managed-classification';
+import { storyWatchScope } from './discussion-watch';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import threadRecording from '../recorded/thread.json';
 
@@ -40,7 +42,7 @@ export const watchedChoice = {
   resourceId: '00000000-0000-7000-8000-000000008205',
   place: { placeId: interfaceRealmId, title: interfaceRealmTitle },
   title: 'Discussions',
-  choice: interfaceDiscussionWatch,
+  scope: storyWatchScope([comparingEditions, featured])!,
   command: { ...watchedPublication.command, watchId: choiceWatchId },
 } as const;
 const subscriptions = [watchedThread, watchedPublication, watchedChoice];

@@ -61,16 +61,32 @@ export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fenc
 export const ContentIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
-export const WatchChoiceIdSchema = DiscussionChoices.items;
-export const WatchChoiceSchema = t.Object(
+const WatchChoiceSchema = t.Object(
   {
-    choiceId: WatchChoiceIdSchema,
+    choiceId: DiscussionChoices.items,
     fieldName: t.String({ minLength: 1, maxLength: 80 }),
     name: t.String({ minLength: 1, maxLength: 512 }),
   },
   closed,
 );
-export type WatchChoice = Static<typeof WatchChoiceSchema>;
+const watchPolicyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
+export const WatchSelectionSchema = t.Object(
+  {
+    choiceIds: t.Array(DiscussionChoices.items, { minItems: 1, maxItems: 32, uniqueItems: true }),
+    policyRevision: watchPolicyRevision,
+  },
+  closed,
+);
+export const WatchScopeSchema = t.Object(
+  {
+    choices: t.Array(WatchChoiceSchema, { minItems: 1, maxItems: 32 }),
+    policyRevision: watchPolicyRevision,
+    incomplete: t.Boolean(),
+  },
+  closed,
+);
+export type WatchScope = Static<typeof WatchScopeSchema>;
+export type WatchSelection = Static<typeof WatchSelectionSchema>;
 export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('publication')]);
 export const WatchManagementAdviceSchema = t.Union([t.Literal('available'), t.Literal('denied')]);
 export const WatchManagementViewerSchema = t.Object(
@@ -110,7 +126,7 @@ export const WatchManagementItemSchema = t.Union([
       ...watchManagementIdentity,
       kind: t.Literal('publication'),
       state: t.Literal('available'),
-      choice: t.Optional(WatchChoiceSchema),
+      scope: t.Optional(WatchScopeSchema),
       resourceId: ContentIdSchema,
       title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
       place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),

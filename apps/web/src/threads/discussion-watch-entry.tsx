@@ -10,10 +10,10 @@ import { RealmDiscussionWatch } from '../community/realm-community/publication-c
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, readerSessionSource, useReaderVisit } from '../reader/lifetime/index';
-import { isWatchSelection, type BoardWatchSelection } from './board-watch/contract';
+import { isWatchTarget, type BoardWatchTarget } from './board-watch/contract';
 import { publicationReturnForPlace } from './publication-return';
 
-type DiscussionWatchProps = { placeId: string; placeTitle: string; returnTo: string; choice?: BoardWatchSelection };
+type DiscussionWatchProps = { placeId: string; placeTitle: string; returnTo: string; choice?: BoardWatchTarget };
 
 /** Only the directory can supply one exact, directly selected assignment. The return URL is navigation only. */
 export function ClassificationWatchEntry({
@@ -22,9 +22,9 @@ export function ClassificationWatchEntry({
   displayName,
   policyRevision,
   returnTo,
-}: BoardWatchSelection & { realmId: string; displayName: string; returnTo: string }) {
+}: BoardWatchTarget & { realmId: string; displayName: string; returnTo: string }) {
   const choice = { choiceId, policyRevision };
-  if (realmId === PAGE_GLOBAL_CONTEXT || !displayName.trim() || !isWatchSelection(choice)) return null;
+  if (realmId === PAGE_GLOBAL_CONTEXT || !displayName.trim() || !isWatchTarget(choice)) return null;
   return <DiscussionWatchEntry placeId={realmId} placeTitle={displayName} choice={choice} returnTo={returnTo} />;
 }
 

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { XIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { WatchAction, WatchGuidance, WatchRequest } from '../thread-watch-guidance';
 import type { BoardOpeningReactionOrigin } from '../board-opening';
-import type { BoardWatchNative, BoardWatchSelection } from './contract';
+import { watchOptionNames, type BoardWatchNative, type BoardWatchTarget } from './contract';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';
 
 export type BoardWatchSession = Readonly<{
@@ -15,7 +16,7 @@ export type BoardWatchSession = Readonly<{
 export type BoardWatchControlProps = Readonly<{
   boardId: string;
   placeTitle?: string | undefined;
-  choice?: BoardWatchSelection;
+  choice?: BoardWatchTarget;
   returnTo: string;
   session: BoardWatchSession;
   authority: Pick<BoardOpeningReactionOrigin, 'key' | 'isCurrent'>;
@@ -35,8 +36,13 @@ function phaseMessage(view: BoardWatchView): string {
   if (view.phase === 'retired') return '';
   const viewer = view.page?.viewer;
   if (!viewer?.watching) return m.board_watch_current_not_watching();
-  if (viewer.choice === null) return m.board_watch_choice_unavailable();
-  if (viewer.choice) return m.board_watch_choice_current({ field: viewer.choice.fieldName, name: viewer.choice.name });
+  if (viewer.scope === null) return m.board_watch_choice_unavailable();
+  if (viewer.scope) {
+    const [first] = viewer.scope.choices;
+    return viewer.scope.choices.length === 1
+      ? m.board_watch_choice_current({ field: first!.fieldName, name: first!.name })
+      : m.board_watch_scope_current({ count: viewer.scope.choices.length });
+  }
   return m.board_watch_current_watching();
 }
 
@@ -52,7 +58,7 @@ function SignedInBoardWatchControl({
   accountId: string;
   csrfToken: string;
   authority: BoardWatchControlProps['authority'];
-  choice?: BoardWatchSelection;
+  choice?: BoardWatchTarget;
   native: BoardWatchNative;
 }) {
   const value: BoardWatchVisitBinding = {
@@ -71,6 +77,7 @@ function SignedInBoardWatchControl({
   if (!visit.matches(value)) setVisit(new BoardWatchVisit(value, () => latest.current));
   const view = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const host = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
   const hadFocus = useRef(false);
   const busy = view.phase === 'checking' || view.command === 'sending';
   const advice = view.page
@@ -78,15 +85,25 @@ function SignedInBoardWatchControl({
       ? view.page.actions.unwatch
       : view.page.actions.watch
     : 'not-applicable';
+  const scope = view.page?.viewer.scope;
+  const canAdd = visit.canAdd();
+  const canRemove = visit.canRemove();
+  const atLimit = !!(
+    choice &&
+    scope?.choices.length === 32 &&
+    !scope.choices.some((item) => item.choiceId === choice.choiceId)
+  );
+  const staleTarget = !!(choice && scope && scope.policyRevision !== choice.policyRevision);
   const canAct = visit.canBegin();
   const canReplace = visit.canReplace();
   const replaceLabel = choice ? m.board_watch_replace_choice() : m.board_watch_replace_place();
   const readOnly = view.phase === 'current' && view.command !== 'sending' && advice !== 'available';
-  const reloadSelection = !!choice && (view.phase === 'conflict' || view.phase === 'denied');
+  const reloadSelection = !!choice && (staleTarget || view.phase === 'conflict' || view.phase === 'denied');
   const canInspect =
     ['read-failed', 'unknown', 'conflict', 'unavailable', 'denied'].includes(view.phase) ||
     view.command === 'unknown' ||
-    readOnly;
+    readOnly ||
+    staleTarget;
 
   useLayoutEffect(() => {
     latest.current = { value };
@@ -97,9 +114,16 @@ function SignedInBoardWatchControl({
   useEffect(() => {
     const element = host.current;
     if (!element || !hadFocus.current || busy) return;
-    if (document.activeElement === document.body || element.contains(document.activeElement))
-      element.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-  }, [busy, view.phase, view.command, visit]);
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === element.closest('[role="dialog"]') ||
+      element.contains(document.activeElement)
+    ) {
+      // A new list can put a removal button in the position of the action just taken.
+      if (scope !== undefined || view.command === 'acknowledged') status.current?.focus();
+      else element.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    }
+  }, [busy, view.phase, view.command, scope, visit]);
 
   if (view.phase === 'retired') return null;
   return (
@@ -112,12 +136,62 @@ function SignedInBoardWatchControl({
         hadFocus.current = true;
       }}
       onBlurCapture={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) hadFocus.current = false;
+        if (
+          event.relatedTarget &&
+          event.relatedTarget !== event.currentTarget.closest('[role="dialog"]') &&
+          !event.currentTarget.contains(event.relatedTarget as Node)
+        )
+          hadFocus.current = false;
       }}
     >
-      <p role="status" aria-live="polite" aria-atomic="true">
+      <p
+        ref={status}
+        tabIndex={-1}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
         {phaseMessage(view)}
       </p>
+      {scope && scope.choices.length > 1 ? (
+        <ul className="max-h-[min(16rem,34svh)] w-full divide-y divide-border overflow-y-auto overscroll-contain">
+          {watchOptionNames(scope).map(({ choiceId, field, name }) => (
+            <li key={choiceId} className="flex items-center gap-2 py-1">
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                <span className="text-muted-foreground">
+                  <bdi>{field}</bdi> ·{' '}
+                </span>
+                <bdi>{name}</bdi>
+              </span>
+              {canRemove ? (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="ui-touch-target shrink-0"
+                  title={m.board_watch_remove_choice({ field, name })}
+                  aria-label={m.board_watch_remove_choice({ field, name })}
+                  onClick={() => visit.remove(choiceId)}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {scope?.incomplete ? (
+        <p role="status" className="text-muted-foreground">
+          {m.board_watch_scope_partial()}
+        </p>
+      ) : null}
+      {atLimit ? (
+        <p role="status" className="text-muted-foreground">
+          {m.board_watch_scope_limit()}
+        </p>
+      ) : null}
+      {staleTarget ? <p role="status">{m.board_watch_conflict()}</p> : null}
       {view.command === 'acknowledged' &&
       (!view.page ||
         view.page.viewer.revision !== view.acknowledgement?.revision ||
@@ -127,8 +201,19 @@ function SignedInBoardWatchControl({
         </p>
       ) : null}
       {readOnly ? <p role="status">{m.board_watch_read_only()}</p> : null}
-      {canReplace ? (
-        <Button type="button" size="sm" className={actionClass} onClick={visit.replace}>
+      {canAdd ? (
+        <Button type="button" size="sm" className={actionClass} onClick={visit.add}>
+          {m.board_watch_add_choice()}
+        </Button>
+      ) : null}
+      {canReplace && !staleTarget ? (
+        <Button
+          type="button"
+          size="sm"
+          variant={canAdd ? 'outline' : 'default'}
+          className={actionClass}
+          onClick={visit.replace}
+        >
           {replaceLabel}
         </Button>
       ) : null}
@@ -142,7 +227,17 @@ function SignedInBoardWatchControl({
       ) : null}
       {!busy && typeof view.retryWatching === 'boolean' ? (
         <WatchRequest
-          action={view.retryReplace ? replaceLabel : view.retryWatching ? m.board_watch_start() : m.board_watch_stop()}
+          action={
+            view.retryEdit === 'add'
+              ? m.board_watch_add_choice()
+              : view.retryEdit === 'remove'
+                ? m.board_watch_remove_one()
+                : view.retryReplace
+                  ? replaceLabel
+                  : view.retryWatching
+                    ? m.board_watch_start()
+                    : m.board_watch_stop()
+          }
         />
       ) : null}
       {view.command === 'unknown' ? (

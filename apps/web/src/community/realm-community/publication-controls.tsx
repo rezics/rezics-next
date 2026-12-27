@@ -30,7 +30,7 @@ const watch: BoardWatchNative = {
         viewerId: input.accountId,
         watching: input.watching,
         expectedRevision: input.expectedRevision,
-        ...(input.choice ? { choice: input.choice } : {}),
+        ...(input.selection ? { selection: input.selection } : {}),
         ...(input.replace ? { replace: input.replace } : {}),
         key: input.idempotencyKey,
       },

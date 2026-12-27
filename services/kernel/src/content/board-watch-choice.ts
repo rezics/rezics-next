@@ -11,23 +11,42 @@ import {
   classificationLabels,
   classificationPolicy,
   classificationRealm,
-  prepareClassificationRealm,
+  prepareClassificationRead,
   prepareClassificationTargets,
 } from './classification-evidence.ts';
 import type { ContentCommandDependencies } from './commands.ts';
-import { selectedSubjects, type ClassificationField } from './discussion-classification.ts';
+import { ancestors, type ClassificationField } from './discussion-classification.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
-import type { WatchChoice } from './schemas.ts';
+import type { WatchScope } from './schemas.ts';
 
-type Target = { boardId: string; realmId: string | null; choiceId: string };
+type Target = { boardId: string; realmId: string | null; choiceIds: readonly string[] };
 type Viewer = { actor: Actor } | { recipientId: string };
 
-function assignmentField(fields: ClassificationField[], choiceId: string) {
-  return fields.find((item) => item.source === 'assignment' && item.options.some((option) => option.id === choiceId));
+function assignments(fields: ClassificationField[], choiceIds: readonly string[]) {
+  const wanted = new Set(choiceIds);
+  const options = fields.flatMap((field) =>
+    field.source === 'assignment'
+      ? field.options
+          .filter((option) => wanted.has(option.id))
+          .map((option) => ({
+            field,
+            option,
+            path: ancestors(field, option).flatMap((ancestor) => (ancestor.subjectId ? [ancestor.subjectId] : [])),
+          }))
+      : [],
+  );
+  return { options, subjects: [...new Set(options.flatMap((item) => item.path))] };
+}
+
+export function storedWatchChoices(values: readonly (string | null)[]): string[] {
+  const ids = values.filter((value): value is string => value !== null);
+  if (ids.length !== values.length || ids.length > 32 || new Set(ids).size !== ids.length)
+    throw new ProblemError('dependency_unavailable');
+  return ids;
 }
 
 /** Reauthorize both enrollment and replay against the selected Realm in the command snapshot. */
-export async function prepareWatchChoice(
+export async function prepareWatchSelection(
   deps: ContentCommandDependencies,
   actor: Actor,
   target: Target,
@@ -38,18 +57,12 @@ export async function prepareWatchChoice(
   if (!target.realmId) throw new ContentNotFoundError();
   await classificationGate(deps, actor, deadline, 'realm:read');
   const realm = classificationRealm(target.realmId);
-  const verifyRealm = await prepareClassificationRealm(deps, realm, { actor, deadline }, attempt);
+  const verifyRealm = await prepareClassificationRead(deps, realm, { actor, deadline }, attempt);
   const { value } = await snapshot(deps, realm.id, { deadline }, (client) => classificationPolicy(client, realm));
-  if (value.boardId !== target.boardId || !assignmentField(value.fields, target.choiceId))
-    throw new ContentNotFoundError();
+  const { options, subjects } = assignments(value.fields, target.choiceIds);
+  if (value.boardId !== target.boardId || options.length !== target.choiceIds.length) throw new ContentNotFoundError();
   if (value.revision !== policyRevision) throw new ProblemError('conflict');
-  const verifySubjects = await prepareClassificationTargets(
-    deps,
-    actor,
-    selectedSubjects(value.fields, [target.choiceId]),
-    deadline,
-    attempt,
-  );
+  const verifySubjects = await prepareClassificationTargets(deps, actor, subjects, deadline, attempt);
   return async (tx: CommandTransaction) => {
     const home = await partitionReadClient(tx, partitionOf(realm.route));
     await verifyRealm(home);
@@ -59,13 +72,13 @@ export async function prepareWatchChoice(
   };
 }
 
-/** Resolve a direct assignment against its live Realm policy. Workers have no bearer or client scopes. */
-export async function watchChoice(
+/** Verify all selected paths together. A hidden branch cannot disqualify an independent match. */
+export async function watchScope(
   deps: ContentCommandDependencies,
   viewer: Viewer,
   target: Target,
   deadline: number,
-): Promise<{ choice: WatchChoice; revision: number } | null> {
+): Promise<WatchScope | null> {
   if (!target.realmId) return null;
   const realm = classificationRealm(target.realmId);
   const actor = 'actor' in viewer ? viewer.actor : ({ kind: 'anonymous' } as const);
@@ -80,7 +93,7 @@ export async function watchChoice(
     };
     if (!(await admitted())) return null;
     const observe = async () => {
-      const verify = await prepareClassificationRealm(deps, realm, context);
+      const verify = await prepareClassificationRead(deps, realm, context);
       return snapshot(deps, realm.id, context, async (client) => {
         await verify(client);
         return classificationPolicy(client, realm);
@@ -89,15 +102,12 @@ export async function watchChoice(
     const initial = await observe();
     const { fields, boardId, revision } = initial.value;
     if (boardId !== target.boardId) return null;
-    const field = assignmentField(fields, target.choiceId);
-    const option = field?.options.find((value) => value.id === target.choiceId);
-    if (!field || !option) return null;
-    // Every Subject in the path must still qualify, even if the selected option uses a local label.
-    const ids = selectedSubjects(fields, [option.id]);
-    const labels = await classificationLabels(deps, context, ids);
-    if (labels.eligible.size !== ids.length) return null;
+    const { options, subjects } = assignments(fields, target.choiceIds);
+    if (!options.length) return null;
+    const labels = await classificationLabels(deps, context, subjects);
+    const eligible = new Set(labels.eligible);
     if ('recipientId' in viewer) {
-      for (const id of ids) {
+      for (const id of labels.eligible) {
         const route = routeOf(id);
         if (route === null) return null;
         const resource = { id, route };
@@ -107,11 +117,16 @@ export async function watchChoice(
           target: { ...resource, eligibility: subjectReadEligibility(resource) },
           context: { pool: deps.pool, deadline },
         });
-        if (!decisions[id]) return null;
+        if (!decisions[id]) eligible.delete(id);
       }
     }
-    const name = option.subjectId ? labels.subjects.find((item) => item.id === option.subjectId)?.name : option.label;
-    if (!name) return null;
+    const names = new Map(labels.subjects.map((subject) => [subject.id, subject.name]));
+    const choices = options.flatMap(({ field, option, path }) => {
+      if (!path.every((id) => eligible.has(id))) return [];
+      const name = option.subjectId ? names.get(option.subjectId) : option.label;
+      return name ? [{ choiceId: option.id, name, fieldName: field.name }] : [];
+    });
+    if (!choices.length) return null;
     await labels.verify();
     const current = await observe();
     if (
@@ -121,7 +136,7 @@ export async function watchChoice(
     )
       throw new ProblemError('dependency_unavailable');
     if (!(await admitted())) return null;
-    return { choice: { choiceId: option.id, name, fieldName: field.name }, revision };
+    return { choices, policyRevision: revision, incomplete: choices.length !== target.choiceIds.length };
   } catch (error) {
     if (error instanceof ContentNotFoundError || error instanceof PlatformClosedError) return null;
     throw error;

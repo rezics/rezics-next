@@ -144,7 +144,7 @@ test('public browsing requires an opening, keeps actual denials and reveals only
       {
         watching: true,
         expectedRevision: 0,
-        choice: { choiceId: general.id, policyRevision: 1 },
+        selection: { choiceIds: [general.id], policyRevision: 1 },
       },
       403,
       viewer,

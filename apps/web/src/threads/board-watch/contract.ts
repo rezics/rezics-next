@@ -1,9 +1,16 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { managedHref } from '../../community/realm-community/managed-address';
 import { realmHomePath } from '../../community/realm-destination';
 
 export type BoardWatchAdvice = 'available' | 'denied' | 'not-applicable';
 
-export type BoardWatchSelection = Readonly<{ choiceId: string; policyRevision: number }>;
+export type BoardWatchTarget = Readonly<{ choiceId: string; policyRevision: number }>;
+export type BoardWatchSelection = Readonly<{ choiceIds: readonly string[]; policyRevision: number }>;
+export type BoardWatchScope = Readonly<{
+  choices: readonly BoardWatchChoice[];
+  policyRevision: number;
+  incomplete: boolean;
+}>;
 export type BoardWatchChoice = Readonly<{ choiceId: string; fieldName: string; name: string }>;
 
 function isWatchChoiceId(value: unknown): value is string {
@@ -13,19 +20,33 @@ function isWatchChoiceId(value: unknown): value is string {
   );
 }
 
-export function isWatchSelection(value: unknown): value is BoardWatchSelection {
+function validPolicyRevision(value: unknown) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2147483647;
+}
+
+export function isWatchTarget(value: unknown): value is BoardWatchTarget {
   return (
     record(value) &&
     exactKeys(value, ['choiceId', 'policyRevision']) &&
     isWatchChoiceId(value.choiceId) &&
-    typeof value.policyRevision === 'number' &&
-    Number.isInteger(value.policyRevision) &&
-    value.policyRevision >= 0 &&
-    value.policyRevision <= 2147483647
+    validPolicyRevision(value.policyRevision)
   );
 }
 
-export function isWatchChoice(value: unknown): value is BoardWatchChoice {
+export function isWatchSelection(value: unknown): value is BoardWatchSelection {
+  return (
+    record(value) &&
+    exactKeys(value, ['choiceIds', 'policyRevision']) &&
+    validPolicyRevision(value.policyRevision) &&
+    Array.isArray(value.choiceIds) &&
+    value.choiceIds.length > 0 &&
+    value.choiceIds.length <= 32 &&
+    value.choiceIds.every(isWatchChoiceId) &&
+    new Set(value.choiceIds).size === value.choiceIds.length
+  );
+}
+
+function isWatchChoice(value: unknown): value is BoardWatchChoice {
   return (
     record(value) &&
     exactKeys(value, ['choiceId', 'fieldName', 'name']) &&
@@ -39,14 +60,47 @@ export function isWatchChoice(value: unknown): value is BoardWatchChoice {
   );
 }
 
-export function watchChoiceHref(realmId: string, choice: BoardWatchChoice) {
-  return managedHref(realmHomePath(realmId), { filters: choice.choiceId });
+export function isWatchScope(value: unknown): value is BoardWatchScope {
+  return (
+    record(value) &&
+    exactKeys(value, ['choices', 'policyRevision', 'incomplete']) &&
+    validPolicyRevision(value.policyRevision) &&
+    typeof value.incomplete === 'boolean' &&
+    Array.isArray(value.choices) &&
+    value.choices.length > 0 &&
+    value.choices.length <= (value.incomplete ? 31 : 32) &&
+    value.choices.every(isWatchChoice) &&
+    new Set(value.choices.map((item) => item.choiceId)).size === value.choices.length
+  );
+}
+
+export function watchOptionNames(scope: BoardWatchScope) {
+  return scope.choices.map((item) => {
+    const peers = scope.choices.filter((other) => item.fieldName === other.fieldName && item.name === other.name);
+    const name =
+      peers.length > 1
+        ? item.name +
+          ' · ' +
+          shortenIdentifier(
+            item.choiceId,
+            peers.map((peer) => peer.choiceId),
+          )
+        : item.name;
+    return { choiceId: item.choiceId, field: item.fieldName, name };
+  });
+}
+
+export function watchScopeHref(realmId: string, scope: BoardWatchScope) {
+  return managedHref(realmHomePath(realmId), {
+    filters: scope.choices.map((item) => item.choiceId).join(','),
+    ...(scope.choices.length > 1 ? { match: 'any' } : {}),
+  });
 }
 
 export type BoardWatchPage = Readonly<{
   boardId: string;
   accountId: string;
-  viewer: Readonly<{ state: 'current'; watching: boolean; revision: number; choice?: BoardWatchChoice | null }>;
+  viewer: Readonly<{ state: 'current'; watching: boolean; revision: number; scope?: BoardWatchScope | null }>;
   actions: Readonly<{ watch: BoardWatchAdvice; unwatch: BoardWatchAdvice; replace: BoardWatchAdvice }>;
   source: Readonly<{ epoch: number; position: string }>;
 }>;
@@ -63,7 +117,7 @@ export type BoardWatchCommand = BoardWatchReadRequest &
     watching: boolean;
     expectedRevision: number;
     idempotencyKey: string;
-    choice?: BoardWatchSelection;
+    selection?: BoardWatchSelection;
     replace?: true;
   }>;
 
@@ -89,15 +143,15 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** A null choice marks an unavailable scope. Only an absent choice means the entire place. */
+/** A null scope is unavailable. Only its absence can mean the whole place. */
 export function decodeBoardWatchPage(value: unknown, boardId: string, accountId: string): BoardWatchPage | null {
   if (!record(value) || !exactKeys(value, ['boardId', 'accountId', 'viewer', 'actions', 'source'])) return null;
   if (value.boardId !== boardId || value.accountId !== accountId) return null;
   if (!record(value.viewer)) return null;
-  const { choice } = value.viewer;
-  if (!exactKeys(value.viewer, ['state', 'watching', 'revision', ...(choice === undefined ? [] : ['choice'])]))
+  const { scope } = value.viewer;
+  if (!exactKeys(value.viewer, ['state', 'watching', 'revision', ...(scope === undefined ? [] : ['scope'])]))
     return null;
-  if (choice !== undefined && (!value.viewer.watching || (choice !== null && !isWatchChoice(choice)))) return null;
+  if (scope !== undefined && (!value.viewer.watching || (scope !== null && !isWatchScope(scope)))) return null;
   if (
     value.viewer.state !== 'current' ||
     typeof value.viewer.watching !== 'boolean' ||
@@ -131,7 +185,16 @@ export function decodeBoardWatchPage(value: unknown, boardId: string, accountId:
       state: 'current' as const,
       watching: value.viewer.watching,
       revision: value.viewer.revision as number,
-      ...(choice !== undefined ? { choice: choice && Object.freeze({ ...choice }) } : {}),
+      ...(scope !== undefined
+        ? {
+            scope:
+              scope &&
+              Object.freeze({
+                ...scope,
+                choices: Object.freeze(scope.choices.map((choice) => Object.freeze({ ...choice }))),
+              }),
+          }
+        : {}),
     }),
     actions: Object.freeze({
       watch: value.actions.watch,

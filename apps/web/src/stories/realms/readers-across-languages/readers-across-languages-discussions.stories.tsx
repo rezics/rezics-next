@@ -3,11 +3,12 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
   interfaceRealmId,
-  interfaceDiscussionWatch,
   newestRealmDiscussions,
   participationAccountId,
   prepareRealmParticipationFixture,
 } from '../../../kernel/fake/realm-home-interface';
+import { comparingEditions, featured, prepareManagedDiscussions } from '../../../kernel/fake/managed-classification';
+import { managedHref } from '../../../community/realm-community/managed-address';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { threadLocation } from '../../../threads/thread-href';
@@ -52,17 +53,19 @@ export const Newest: Story = {
   },
 };
 
-function member(watchChoice?: typeof interfaceDiscussionWatch) {
+function member(watchChoiceIds?: readonly string[], option?: string) {
   return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={path}
+      path={option ? managedHref(home, { filters: option }) : path}
       accountId={participationAccountId}
       prepareFixture={() => {
         const release = prepareStoryServerRequests();
-        const leave = prepareRealmParticipationFixture(true, 'allowed', true, 'immediate', watchChoice);
+        const stop = option ? prepareManagedDiscussions('current') : undefined;
+        const leave = prepareRealmParticipationFixture(true, 'allowed', true, 'immediate', watchChoiceIds);
         return () => {
+          stop?.();
           leave();
           release();
         };
@@ -86,7 +89,8 @@ export const Member: Story = {
 };
 
 export const WatchingOneTopic: Story = {
-  render: () => member(interfaceDiscussionWatch),
+  parameters: { admitted: ['realm_discussion_classification'] },
+  render: () => member([comparingEditions]),
   play: async (context) => {
     await pageReady(context);
     const opener = await within(context.canvasElement).findByRole('button', {
@@ -97,12 +101,62 @@ export const WatchingOneTopic: Story = {
     await expect(
       await body.findByText(
         m.board_watch_choice_current({
-          field: interfaceDiscussionWatch.fieldName,
-          name: interfaceDiscussionWatch.name,
+          field: 'Section',
+          name: 'Comparing editions',
         }),
       ),
     ).toBeVisible();
     await expect(body.getByRole('button', { name: m.board_watch_replace_place() })).toBeEnabled();
+  },
+};
+
+export const AddAnOption: Story = {
+  parameters: { admitted: ['realm_discussion_classification'] },
+  render: () => member([comparingEditions], featured),
+  play: async (context) => {
+    await pageReady(context);
+    const opener = await within(context.canvasElement).findByRole('button', {
+      name: m.board_watch_choice_title({ name: 'Status › Featured' }),
+    });
+    await userEvent.click(opener);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await expect(await body.findByRole('button', { name: m.board_watch_add_choice() })).toBeEnabled();
+    await expect(body.getByRole('button', { name: m.board_watch_replace_choice() })).toBeEnabled();
+  },
+};
+
+export const WatchingTwoOptions: Story = {
+  parameters: { admitted: ['realm_discussion_classification'] },
+  render: () => member([comparingEditions, featured]),
+  play: async (context) => {
+    await pageReady(context);
+    await userEvent.click(
+      await within(context.canvasElement).findByRole('button', {
+        name: m.realm_follow_discussion_notifications(),
+      }),
+    );
+    const body = within(context.canvasElement.ownerDocument.body);
+    await expect(
+      await body.findByRole('button', {
+        name: m.board_watch_remove_choice({ field: 'Section', name: 'Comparing editions' }),
+      }),
+    ).toBeEnabled();
+  },
+};
+
+export const PartiallyAvailableWatch: Story = {
+  parameters: { admitted: ['realm_discussion_classification'] },
+  render: () => member([featured, '09f198aa-840a-408f-84ac-8808d22122fd']),
+  play: async (context) => {
+    await pageReady(context);
+    await userEvent.click(
+      await within(context.canvasElement).findByRole('button', {
+        name: m.realm_follow_discussion_notifications(),
+      }),
+    );
+    const body = within(context.canvasElement.ownerDocument.body);
+    await expect(await body.findByText(m.board_watch_scope_partial())).toBeVisible();
+    await expect(body.getByRole('button', { name: m.board_watch_stop() })).toBeEnabled();
   },
 };
 

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { documentText, fromPlainText } from '@rezics/document';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
+import recipients from '../../src/content/board-watch-recipients.sql';
 import { processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
@@ -232,7 +233,7 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
   }
 }, 120_000);
 
-test('one direct choice governs delivery across scope replacement, moves and retirement', async () => {
+test('independent direct watch choices preserve continuous enrollment and deliver one opening', async () => {
   const w = await realmBoardWorld();
   try {
     const reader = await w.person();
@@ -281,10 +282,18 @@ test('one direct choice governs delivery across scope replacement, moves and ret
     const [books, fiction] = fields[0].options.map((item: { id: string }) => item.id);
     const open = fields[1].options[0].id;
     const start = { watching: true, expectedRevision: 0 };
-    const choice = { choiceId: books, policyRevision };
-    await w.checked('PUT', watch, { ...start, choice }, 403, viewer);
+    const selected = (...choiceIds: string[]) => ({ choiceIds, policyRevision });
+    const selection = selected(books);
+    await w.checked('PUT', watch, { ...start, selection }, 403, viewer);
     await grant(reader.accountId);
-    await w.checked('PUT', watch, { ...start, choice: { ...choice, choiceId: fields[2].options[0].id } }, 404, viewer);
+    await w.checked('PUT', watch, { ...start, selection: selected(books, fields[2].options[0].id) }, 404, viewer);
+    for (const invalid of [
+      selected(),
+      selected(books, books),
+      selected(...Array.from({ length: 33 }, () => crypto.randomUUID())),
+    ])
+      await w.checked('PUT', watch, { ...start, selection: invalid }, 400, viewer);
+    await w.checked('PUT', watch, { ...start, selection: { ...selection, policyRevision: 0 } }, 409, viewer);
     await w.checked('PUT', watch, start, 200, viewer);
 
     async function publish(choices: string[]) {
@@ -326,17 +335,19 @@ test('one direct choice governs delivery across scope replacement, moves and ret
 
     const pending = await publish([books]);
     const before = await w.checked('GET', list + '?kind=publication', undefined, 200, viewer);
-    const request = { watching: true, expectedRevision: 1, choice, replace: true };
+    const request = { watching: true, expectedRevision: 1, selection, replace: true };
     const retry = { ...viewer, key: crypto.randomUUID() };
     expect(await w.checked('PUT', watch, request, 200, retry)).toEqual({ watching: true, revision: 2 });
     await w.checked('PUT', watch, request, 200, retry);
-    await w.checked('PUT', watch, { ...request, choice: { ...choice, choiceId: fiction } }, 422, retry);
+    await w.checked('PUT', watch, { ...request, selection: selected(fiction) }, 422, retry);
     await w.checked('PUT', watch, { ...start, expectedRevision: 2 }, 409, viewer);
     expect(await pending.deliver()).toBe(0);
     const inventory = async () => (await w.checked('GET', list + '?kind=publication', undefined, 200, viewer)).items[0];
     const active = await inventory();
     expect(active.id).not.toBe(before.items[0].id);
-    expect(active.choice).toEqual({ choiceId: books, fieldName: 'Topic', name: 'Books' });
+    const bookChoice = { choiceId: books, fieldName: 'Topic', name: 'Books' };
+    const openChoice = { choiceId: open, fieldName: 'Status', name: 'Open' };
+    expect(active.scope).toEqual({ choices: [bookChoice], policyRevision, incomplete: false });
     expect(await (await publish([fiction])).deliver()).toBe(0);
     const opened = await publish([]);
     await opened.change([books]);
@@ -350,6 +361,51 @@ test('one direct choice governs delivery across scope replacement, moves and ret
     expect(await retained.deliver()).toBe(1);
     expect(await retained.deliver()).toBe(1);
 
+    const keepBooks = await publish([books]);
+    const beforeOpen = await publish([open]);
+    const extend = { ...request, expectedRevision: 2, selection: selected(open, books) };
+    const again = { ...viewer, key: crypto.randomUUID() };
+    await w.checked('PUT', watch, { ...extend, replace: undefined }, 409, viewer);
+    expect((await w.checked('PUT', watch, extend, 200, again)).revision).toBe(3);
+    expect((await w.checked('PUT', watch, { ...extend, selection: selected(books, open) }, 200, again)).revision).toBe(
+      3,
+    );
+    const both = await inventory();
+    expect(both.id).toBe(active.id);
+    expect(both.scope).toEqual({ choices: [bookChoice, openChoice], policyRevision, incomplete: false });
+    // The two subscriptions have different start times. A page boundary between them
+    // must advance over the later match instead of writing a second recipient decision.
+    const frontier = {
+      board_id: active.resourceId,
+      choices: [books, open],
+      published_at: '2100-01-01T00:00:00Z',
+      cursor_time: null,
+      cursor_id: null,
+      limit: 1,
+    };
+    const [first] = await recipients.run(w.db.admin, frontier);
+    expect(first?.choice_ids).toEqual([books, open].sort());
+    expect(first?.duplicate).toBe(false);
+    const [late] = await recipients.run(w.db.admin, {
+      ...frontier,
+      cursor_time: first!.created_at,
+      cursor_id: first!.watch_id,
+    });
+    expect(late).toMatchObject({ watch_id: first!.watch_id, duplicate: true });
+    await w.checked('DELETE', list + '/' + active.id + '?kind=publication', { expectedRevision: 2 }, 409, viewer);
+    expect(await keepBooks.deliver()).toBe(1);
+    expect(await beforeOpen.deliver()).toBe(0);
+    const overlap = await publish([books, open]);
+    expect(await overlap.deliver()).toBe(1);
+    expect(await overlap.deliver()).toBe(1);
+    const dropped = await publish([books]);
+    const retainedStatus = await publish([books, open]);
+    await w.checked('PUT', watch, { ...extend, expectedRevision: 3, selection: selected(open) }, 200, viewer);
+    await w.checked('PUT', watch, { ...extend, expectedRevision: 4 }, 200, viewer);
+    expect(await dropped.deliver()).toBe(0);
+    expect(await dropped.deliver()).toBe(0);
+    expect(await retainedStatus.deliver()).toBe(1);
+
     const revoked = await publish([books]);
     const removed = await w.db.admin.query(
       `DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_kind='identity'
@@ -362,21 +418,35 @@ test('one direct choice governs delivery across scope replacement, moves and ret
     await w.checked('PUT', watch, request, 403, retry);
     await grant(reader.accountId);
     expect(await revoked.deliver()).toBe(0);
-    expect((await inventory()).choice).toEqual(active.choice);
+    expect((await inventory()).scope).toEqual(both.scope);
 
+    const remaining = await publish([books, open]);
     const retired = await publish([books]);
-    await w.checked('PUT', realm + '/discussionFields', { policyRevision, fields: [] }, 200);
+    await w.checked('PUT', realm + '/discussionFields', { policyRevision, fields: [fields[1]] }, 200);
+    expect((await inventory()).scope).toEqual({
+      choices: [openChoice],
+      policyRevision: policyRevision + 1,
+      incomplete: true,
+    });
+    expect(await remaining.deliver()).toBe(1);
+    expect(await retired.deliver()).toBe(0);
+    await w.checked('PUT', realm + '/discussionFields', { policyRevision: policyRevision + 1, fields: [] }, 200);
     expect(await retired.deliver()).toBe(0);
     expect((await w.checked('GET', watch, undefined, 200, viewer)).viewer).toEqual({
       state: 'current',
       watching: true,
-      revision: 2,
-      choice: null,
+      revision: 5,
+      scope: null,
     });
     const unavailable = await inventory();
     expect(unavailable).toMatchObject({ id: active.id, state: 'unavailable' });
-    expect(unavailable).not.toHaveProperty('choice');
-    await w.checked('DELETE', list + '/' + active.id + '?kind=publication', { expectedRevision: 2 }, 200, viewer);
+    expect(unavailable).not.toHaveProperty('scope');
+    await w.checked('DELETE', list + '/' + active.id + '?kind=publication', { expectedRevision: 5 }, 200, viewer);
+    const cleared = await w.db.admin.query(
+      'SELECT 1 FROM content.publication_watch_choice WHERE route=$1 AND watcher_account_id=$2',
+      [routeOf(reader.accountId), reader.accountId],
+    );
+    expect(cleared.rowCount).toBe(0);
   } finally {
     await w.close();
   }

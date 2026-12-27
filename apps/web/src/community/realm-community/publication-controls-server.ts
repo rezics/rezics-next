@@ -38,7 +38,7 @@ type Request = Target &
         watching: boolean;
         expectedRevision: number;
         key: string;
-        choice?: BoardWatchSelection;
+        selection?: BoardWatchSelection;
         replace?: true;
       }
     | { operation: 'set-slow-mode'; intervalSeconds: number; key: string }
@@ -78,9 +78,23 @@ function validateRequest(value: unknown): Request {
     const command = { ...target, key: value.key };
     if (
       operation === 'set-watch' &&
+      Object.keys(value).every((key) =>
+        [
+          'operation',
+          'placeId',
+          'viewerId',
+          'kind',
+          'watching',
+          'expectedRevision',
+          'key',
+          'replace',
+          'selection',
+        ].includes(key),
+      ) &&
       typeof value.watching === 'boolean' &&
       (value.replace === undefined || (value.watching && value.replace === true)) &&
-      (value.choice === undefined || (value.watching && value.kind !== 'review' && isWatchSelection(value.choice))) &&
+      (value.selection === undefined ||
+        (value.watching && value.kind !== 'review' && isWatchSelection(value.selection))) &&
       typeof value.expectedRevision === 'number' &&
       Number.isInteger(value.expectedRevision) &&
       value.expectedRevision >= 0 &&
@@ -91,7 +105,7 @@ function validateRequest(value: unknown): Request {
         operation,
         watching: value.watching,
         expectedRevision: value.expectedRevision,
-        ...(value.choice ? { choice: value.choice } : {}),
+        ...(value.selection ? { selection: value.selection } : {}),
         ...(value.replace ? { replace: value.replace } : {}),
       };
     if (operation === 'set-slow-mode' && isSlowModeInterval(value.intervalSeconds))
@@ -156,7 +170,7 @@ async function receiveControl(data: Request, authorization: string): Promise<Res
         {
           watching: data.watching,
           expectedRevision: data.expectedRevision,
-          ...(data.choice ? { choice: data.choice } : {}),
+          ...(data.selection ? { selection: { ...data.selection, choiceIds: [...data.selection.choiceIds] } } : {}),
           ...(data.replace ? { replace: data.replace } : {}),
         },
         commandOptions!,
@@ -230,7 +244,7 @@ export const realmPublicationControl = createServerFn({ method: 'POST' })
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     try {
-      await prepareSession(request, env as Partial<SessionEnv>);
+      if (await prepareSession(request, env as Partial<SessionEnv>)) return failure(data.operation, 401);
       const authorization = viewerCredential(request);
       if (!authorization || sessionSubject(request) !== data.viewerId) return failure(data.operation, 401);
       return await receiveControl(data, authorization);

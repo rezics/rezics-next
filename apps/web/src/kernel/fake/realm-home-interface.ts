@@ -574,23 +574,17 @@ let participationFixture:
       join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
-      watchChoice?: typeof interfaceDiscussionWatch;
+      watchChoiceIds?: readonly string[];
       recovery?: { reader: string; outcome: HomeRecovery };
     }
   | undefined;
-
-export const interfaceDiscussionWatch = {
-  choiceId: '09f198aa-840a-408f-84ac-8808d22122fd',
-  fieldName: 'Topic',
-  name: 'Comparing translations',
-};
 
 export function prepareRealmParticipationFixture(
   member: boolean,
   access: ParticipationAccess = 'allowed',
   following = member,
   join: JoinResponse = 'immediate',
-  watchChoice?: typeof interfaceDiscussionWatch,
+  watchChoiceIds?: readonly string[],
 ) {
   participationFixture = {
     member,
@@ -598,9 +592,9 @@ export function prepareRealmParticipationFixture(
     following,
     followReadsUntilJoined: 0,
     join,
-    watching: !!watchChoice,
-    watchRevision: watchChoice ? 1 : 0,
-    ...(watchChoice ? { watchChoice } : {}),
+    watching: !!watchChoiceIds,
+    watchRevision: watchChoiceIds ? 1 : 0,
+    ...(watchChoiceIds ? { watchChoiceIds } : {}),
   };
   return () => {
     participationFixture = undefined;
@@ -840,7 +834,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/publication-places/${interfaceRealmId}/watch`,
-    story: ({ request }) => {
+    story: async ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
       const { watching, watchRevision } = fixture;
@@ -852,7 +846,9 @@ export const routes: FakeRoute[] = [
           state: 'current',
           watching,
           revision: watchRevision,
-          ...(fixture.watchChoice ? { choice: fixture.watchChoice } : {}),
+          ...(fixture.watchChoiceIds
+            ? { scope: (await import('./discussion-watch')).storyWatchScope(fixture.watchChoiceIds) }
+            : {}),
         },
         actions: {
           watch: watching ? 'not-applicable' : 'available',
@@ -869,21 +865,23 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
-      const { watching, expectedRevision, choice, replace } = (await request.json()) as {
+      const { watching, expectedRevision, selection, replace } = (await request.json()) as {
         watching: boolean;
         expectedRevision: number;
-        choice?: { choiceId: string; policyRevision: number };
+        selection?: { choiceIds: string[]; policyRevision: number };
         replace?: true;
       };
-      if (
-        fixture.watchRevision !== expectedRevision ||
-        !!replace !== (fixture.watching && watching && choice?.choiceId !== fixture.watchChoice?.choiceId)
-      )
-        return { status: 409 };
-      if (choice && (choice.choiceId !== interfaceDiscussionWatch.choiceId || choice.policyRevision !== 1))
-        return { status: 404 };
-      if (choice) fixture.watchChoice = interfaceDiscussionWatch;
-      else delete fixture.watchChoice;
+      const replacing =
+        fixture.watching &&
+        watching &&
+        selection?.choiceIds.toSorted().join(',') !== fixture.watchChoiceIds?.toSorted().join(',');
+      if (fixture.watchRevision !== expectedRevision || !!replace !== replacing) return { status: 409 };
+      if (selection) {
+        const scope = (await import('./discussion-watch')).storyWatchScope(selection.choiceIds);
+        if (!scope || scope.incomplete) return { status: 404 };
+        if (scope.policyRevision !== selection.policyRevision) return { status: 409 };
+        fixture.watchChoiceIds = selection.choiceIds;
+      } else delete fixture.watchChoiceIds;
       fixture.watching = watching;
       return { status: 200, watching, revision: ++fixture.watchRevision };
     },
