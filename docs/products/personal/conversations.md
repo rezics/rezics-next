@@ -36,10 +36,20 @@ are separate actions. A new import leaves saved drafts untouched.
 
 ## Compare branches
 
-Open an export in [Connect](../applications/connect.md) or Studio. Pick one exchange and
-review warnings about missing turns or attachments. Follow a reply back to its parent to
-see which history it continues. Associate a model with a particular answer when the source
-supports it. Leave uncertain attributions unlinked.
+In a long exchange, use **Shared prompts** to find questions with several answers.
+Choose **Compare answers** under a prompt, or start on a reply with **Compare replies to**
+and the prompt number. If there are more than two answers, change either side. Use the
+message numbers to distinguish answers from the same model. **Go to message** opens the
+prompt or reply in context.
+
+In a draft, **Review only** starts with the prompt and the numbered answers you choose.
+For example, **Review only #4 + #7** leaves out messages 1–3 and every other answer.
+During import or publication review, **Select only** replaces the current selection and
+keeps your text replacements. Check the preview before saving or sharing.
+
+On a published comparison, select words in one paragraph and choose **Copy citation**
+under that answer. **Continue privately** copies the answer and the earlier messages on
+its branch into a new draft. Other answers stay in the original.
 
 ## Cite and share
 
