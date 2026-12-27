@@ -41,3 +41,5 @@ export const Appended: Story = { name: 'Chapter five follows a saved ending', re
 export const Waiting: Story = { name: 'Follow at the current end', render: () => visit('waiting') };
 export const Withdrawn: Story = { name: 'Next chapter no longer available', render: () => visit('withdrawn') };
 export const Interrupted: Story = { name: 'Retry an interrupted chapter check', render: () => visit('interrupted') };
+
+export const Backlog: Story = { name: 'Read out of order across serials', render: () => visit('backlog') };
