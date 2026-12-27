@@ -125,7 +125,7 @@ which can differ from the document title and the previous placement title. The r
 ## Prepare a reading copy
 
 After **Resume draft**, finish and save your changes. Return to **Chapter drafts** or the Book.
-Open **Export .txt**, add a byline if needed and select **Choose chapters**. This reads the
+Open **Export & print**, add a byline if needed and select **Choose chapters**. This reads the
 saved opening and placed versions, including older pins. Unplaced drafts stay out of the file.
 
 Suppose two chapters are called *The night watch*. Use **Shortest first** to find a likely
@@ -134,6 +134,10 @@ occurrence. Search and sorting leave the output in outline order. **Preview file
 actual text and the source notes at the end. If you left out chapter 13, check that 14 follows 12.
 **Change selection** returns to your choices. **Download .txt** requests a private file
 on this device. Closing clears the selection. Neither the outline nor a release changes.
+
+For a [paper proof](manuscript-contract.md#print-a-paper-proof), choose **Paper proof** from
+the same selection. Read each section, then check all the page breaks in **Print proof**.
+[Comparing page sides](../../../../docs/research/product-visits/pageproof.md)
 
 [Export options and limits](manuscript-contract.md#export-a-private-manuscript) ·
 [Export from a trusted host](manuscript-export.md) ·
