@@ -722,7 +722,6 @@
         "kernel-history-contract",
         "kernel-identity-core",
         "kernel-library",
-        "kernel-library-contract",
         "kernel-memoized",
         "kernel-platform",
         "kernel-search",

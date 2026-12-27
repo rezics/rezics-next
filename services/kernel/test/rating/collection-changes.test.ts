@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readCollectionRatingChanges } from '../../src/rating/collection-changes.ts';
+import { readCollectionChanges } from '../../src/semantic/collection-changes.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
@@ -13,15 +13,23 @@ test('ordered rating coverage retains both sides of a move and a completed pendi
     const original = newId(route);
     const replacement = newId(route);
     const other = newId(0x2154);
-    const read = (after: string, rating: 'global' | { realm: string } = { realm }) =>
-      readCollectionRatingChanges({
+    const read = async (after: string, rating: 'global' | { realm: string } = { realm }) => {
+      let statements = 0;
+      const result = await readCollectionChanges({
+        statements: true,
         pool: db.pool,
         deadline: Date.now() + 5000,
         rating,
         after,
         limit: 101,
-        charge: () => {},
+        charge: (work) => {
+          statements += work.statements;
+        },
       });
+      expect(statements).toBe(1);
+      expect(result.lineage).toHaveLength(64);
+      return result.scores!;
+    };
     // These fixture commands are serial, with no concurrent stamp holders.
     const cut = async () =>
       (await db.admin.query<{ stamp: string }>('SELECT semantic.collection_change_stamp()::text AS stamp')).rows[0]!

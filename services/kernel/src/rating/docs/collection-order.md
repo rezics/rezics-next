@@ -23,11 +23,16 @@ a population loss marker in the same transaction. Truncation also leaves a reset
 
 ## Bound per cut
 
-[One statement](../collection-changes.sql) reads the standard question, lifecycle, selected prior and
-pending jobs by key, plus at most three indexed reset probes. The eighth seek reads 1–101 places
-including the caller's lookahead in the selected population's stamp index. No home enumeration.
-Charge seven control rows plus the requested bound, SQL length plus 512 bytes and 320 bytes per
-place, before checkout. Exact proofs, Library probes, authority and the shared barrier are separate.
+[Semantic](../../semantic/collection-changes.ts) attaches the [Rating suffix](../collection-changes.sql)
+to its own validated placement and change observation. Each combined statement reads the standard
+question, lifecycle, selected prior and pending jobs by exact keys plus at most three indexed reset
+probes. The eighth seek reads 1–101 places including the caller's lookahead in the selected population's
+stamp index. No home enumeration. Preserve the native Rating decoder and order by numeric stamp.
+
+In addition to the Semantic cost, charge eight points and possible misses, seven control rows, the
+requested bound twice for the range and window, 512 bytes and 320 bytes per place before checkout.
+Charge the complete SQL text once. Exact proofs, Library probes, authority and the opening barrier
+are separate.
 
 Seek strictly after the validated watermark without an upper bound. A later update can replace a
 change that was already inside the reader's interval. Only advance through a jointly verified prefix

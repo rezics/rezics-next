@@ -19,7 +19,7 @@ WITH control AS MATERIALIZED (
     CASE WHEN octet_length(p.question_identity) <= 128 THEN p.question_identity END AS identity
   FROM rating.question AS q
   LEFT JOIN rating.population_prior_epoch AS p
-    ON p.route = :route::integer AND p.question_id = q.id AND p.population_id = :population_id::uuid
+    ON p.route = :route::integer AND p.question_id = :question_id::uuid AND p.population_id = :population_id::uuid
   WHERE q.id = :question_id::uuid AND q.realm_id IS NULL
 ), changes AS MATERIALIZED (
   SELECT stamp, subject_id FROM rating.collection_change

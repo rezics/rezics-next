@@ -5,7 +5,6 @@ import { requireAccessDeadline } from '../access/unavailable.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { OrderedCollectionSource, WorkReceipt } from '../library/contract/index.ts';
-import { readCollectionRatingChanges } from '../rating/collection-changes.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { openCollectionBarrier, readCollectionChanges } from '../semantic/collection-changes.ts';
 import { COLLECTION_CHANGE_LOOKAHEAD, changeStamp, collectionChangePrefix } from './collection-change-prefix.ts';
@@ -99,9 +98,10 @@ export async function openCollectionCoverage(options: Options) {
 
   async function check(from: bigint, opening: boolean) {
     const range = { ...context, after: String(from), limit: COLLECTION_CHANGE_LOOKAHEAD };
-    const semantic = await readCollectionChanges({ ...range, statements });
+    const semantic = await readCollectionChanges({ ...range, statements, ...(rating && { rating }) });
     if (semantic.lineage !== barrier.lineage) restart();
-    const scores = rating ? await readCollectionRatingChanges({ ...range, rating }) : undefined;
+    const { scores } = semantic;
+    if (!!scores !== !!rating) unavailable();
     const { ids, through } = collectionChangePrefix(semantic, scores, from, start, foreign);
     await intersects(source, work, ids);
     if (through === null) return;

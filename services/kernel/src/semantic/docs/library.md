@@ -49,6 +49,9 @@ faster than validation can delay exhaustion. Neither condition licenses an unpro
 One visit reserves one statement, twelve control points and sixteen control rows, plus up to 101 indexed rows
 including the sentinel on a seek. Reserve one possible missing control plus two empty range probes on a seek,
 the statement bytes, 512 transport bytes and 80 bytes per key. These controls charge no result candidates.
+For rating order, append the [selected population suffix](../../rating/docs/collection-order.md#bound-per-cut)
+in the same statement and charge its points and rows. Send the Semantic control and changes once
+alongside the first Rating row, including on an empty score range. Missing evidence withholds both.
 
 ## Library whole-source title inputs
 
