@@ -46,6 +46,20 @@ const meta = {
   id: 'realms-readers-across-languages-managed',
   parameters: { layout: 'fullscreen', admitted: ['realm_thread_tags'] },
   render: render({}),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await waitFor(
+      () => {
+        const ready =
+          context.canvasElement.querySelector(
+            '[data-discovery-heading="results"], [data-slot="thread-classification"]',
+          ) ?? view.queryByRole('link', { name: m.rcm_sign_in() });
+        expect(ready).toBeVisible();
+      },
+      { timeout: 8000 },
+    );
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
