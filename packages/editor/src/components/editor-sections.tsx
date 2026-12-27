@@ -5,9 +5,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { Editor } from '@tiptap/core';
 import { TextSelection, type EditorState } from '@tiptap/pm/state';
-import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDownUp } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { revealAfterMove, runBlockAction } from './editor-block-actions.tsx';
+import { MovePages, movePageSize as pageSize } from './editor-move-pages.tsx';
 import { focusCommandSearch } from './editor-command-aria.ts';
 import { draftSections, splitsSelection, type DraftSection } from './editor-section-range.ts';
 
@@ -34,7 +35,6 @@ type Props = {
   isCurrent: () => boolean;
   onFinish: () => void;
 };
-const pageSize = 20;
 
 function span(section: DraftSection) {
   return '#' + (section.first + 1) + (section.first === section.last ? '' : '–' + (section.last + 1));
@@ -42,7 +42,8 @@ function span(section: DraftSection) {
 
 function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & { draft: EditorState }) {
   const sections = useMemo(() => draftSections(draft.doc), [draft]);
-  const [source, setSource] = useState<DraftSection>();
+  const [choice, setChoice] = useState<{ source: DraftSection; query: string; page: number }>();
+  const source = choice?.source;
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [error, setError] = useState('');
@@ -64,12 +65,16 @@ function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & {
     [sections, source, needle],
   );
   const start = page * pageSize;
+  function go(value: number) {
+    setPage(value);
+    if (input.current?.ownerDocument.activeElement?.matches(':focus-visible'))
+      input.current.focus({ preventScroll: true });
+  }
   function changeStep(next?: DraftSection) {
-    setSource(next);
+    setChoice(next ? { source: next, query, page } : undefined);
     setError('');
-    setQuery('');
-    setPage(0);
-    input.current?.focus({ preventScroll: true });
+    setQuery(choice?.query ?? '');
+    go(choice?.page ?? 0);
   }
   function finish() {
     onFinish();
@@ -103,7 +108,13 @@ function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & {
       description={
         source ? (
           <span className="line-clamp-2 wrap-anywhere">
-            <bdi>{span(source)}</bdi> · <bdi>{source.title}</bdi> · <bdi>{source.excerpt}</bdi>
+            <bdi>{span(source)}</bdi> · <bdi>{source.title}</bdi>
+            {source.excerpt ? (
+              <>
+                {' '}
+                · <bdi>{source.excerpt}</bdi>
+              </>
+            ) : null}
           </span>
         ) : (
           labels.description
@@ -162,7 +173,7 @@ function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & {
                     className="ui-touch-target h-auto min-w-0 flex-1 justify-start rounded-lg px-2 py-2 text-start whitespace-normal"
                     onClick={() => choose(section)}
                   >
-                    <span className="grid min-w-0 gap-0.5">
+                    <span className="grid w-full min-w-0 gap-0.5">
                       <span className="truncate text-xs text-muted-foreground">
                         <bdi>{span(section)}</bdi> · H{section.level}
                         {section.parent ? (
@@ -207,42 +218,16 @@ function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & {
             {labels.empty}
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-1">
-          {source ? (
-            <Button type="button" variant="outline" className="ui-control" onClick={() => changeStep()}>
-              {labels.cancel}
-            </Button>
-          ) : null}
-          {matches.length > pageSize ? (
-            <div className="ms-auto flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ui-touch-target"
-                aria-label={labels.previous}
-                disabled={!page}
-                onClick={() => setPage(page - 1)}
-              >
-                <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+        {source || matches.length > pageSize ? (
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            {source ? (
+              <Button type="button" variant="outline" className="ui-control" onClick={() => changeStep()}>
+                {labels.cancel}
               </Button>
-              <span className="text-xs tabular-nums" role="status">
-                {start + 1}–{Math.min(start + pageSize, matches.length)} / {matches.length}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ui-touch-target"
-                aria-label={labels.next}
-                disabled={start + pageSize >= matches.length}
-                onClick={() => setPage(page + 1)}
-              >
-                <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-              </Button>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+            <MovePages page={page} total={matches.length} previous={labels.previous} next={labels.next} go={go} />
+          </div>
+        ) : null}
       </div>
     </ResponsiveDialog>
   );

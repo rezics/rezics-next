@@ -13,7 +13,7 @@ import { wordSegmenter } from './editor-text-segmentation.ts';
 
 const headingLimit = 256;
 
-type Heading = { id: string; stable: boolean; text: string; level: number; position: number };
+type Heading = { id: string; stable: boolean; text: string; level: number; position: number; block: number | null };
 type HeadingBranch = Heading & { children: HeadingBranch[] };
 type HeadingIssue = { heading: Heading; number: number } & (
   | { kind: 'empty' }
@@ -31,15 +31,17 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
   const issues: HeadingIssue[] = [];
   let totalHeadings = 0;
   let hasSections = false;
+  let firstOmitted = Infinity;
   let totalIssues = 0;
   let previousLevel: number | null = null;
   let words = 0;
   let characters = 0;
   const segmenter = wordSegmenter(locale);
-  doc.descendants((node, position, parent) => {
+  doc.descendants((node, position, parent, index) => {
     if (node.type.name === 'heading') {
       totalHeadings += 1;
       if (parent === doc) hasSections = true;
+      if (totalHeadings === headingLimit + 1) firstOmitted = position;
       const level = Number(node.attrs.level);
       const precedingLevel = previousLevel;
       const skipped = precedingLevel === null ? level > 2 : level > precedingLevel + 1;
@@ -56,6 +58,7 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
           text,
           level,
           position,
+          block: parent === doc ? index + 1 : null,
         };
         if (headings.length < headingLimit) headings.push(heading);
         if (empty && issues.length < headingLimit) issues.push({ kind: 'empty', heading, number: totalHeadings });
@@ -77,6 +80,7 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
   return {
     headings,
     hasSections,
+    firstOmitted,
     totalHeadings,
     issues,
     totalIssues,
@@ -122,7 +126,8 @@ function LocalOutline({
   const target = wordTarget?.words;
   const progressLabel =
     wordTarget && target ? editorLabel(wordTarget.progressLabel, { count: outline.words, target }) : null;
-  const currentId = outline.headings.findLast((heading) => heading.position < caret)?.id;
+  const currentId =
+    caret > outline.firstOmitted ? undefined : outline.headings.findLast((heading) => heading.position < caret)?.id;
   function jump(heading: Heading) {
     if (!isCurrent() || editor.view.composing) return;
     const live = editor.state.doc;
@@ -146,6 +151,7 @@ function LocalOutline({
       <ul className={nested ? 'ms-3 border-s ps-1' : undefined}>
         {branches.map((heading) => {
           const name = heading.text.trim() ? heading.text : `H${heading.level}`;
+          const number = actions && heading.block !== null ? '#' + heading.block : null;
           const open = !collapsed.has(heading.id);
           return (
             <li key={heading.id}>
@@ -154,10 +160,11 @@ function LocalOutline({
                   type="button"
                   variant={currentId === heading.id ? 'secondary' : 'ghost'}
                   aria-current={currentId === heading.id ? 'location' : undefined}
-                  className="h-auto min-h-7 min-w-0 flex-1 justify-start whitespace-normal wrap-break-word text-start"
+                  className="ui-touch-target h-auto min-h-7 min-w-0 flex-1 justify-start whitespace-normal wrap-break-word text-start"
                   onClick={() => jump(heading)}
                 >
-                  {name}
+                  {number ? <bdi className="shrink-0 text-xs tabular-nums text-muted-foreground">{number}</bdi> : null}
+                  <bdi className="min-w-0">{name}</bdi>
                 </Button>
                 {heading.children.length ? (
                   <Button
@@ -165,7 +172,8 @@ function LocalOutline({
                     size="icon"
                     variant="ghost"
                     aria-expanded={open}
-                    aria-label={name}
+                    className="ui-touch-target"
+                    aria-label={number ? number + ' ' + name : name}
                     onClick={() =>
                       setCollapsed((previous) => {
                         const next = new Set(previous);
@@ -291,7 +299,14 @@ export function EditorOutline({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{labels.outline}</h2>
         {onClose ? (
-          <Button type="button" size="icon" variant="ghost" aria-label={labels.close} onClick={close}>
+          <Button
+            type="button"
+            size="icon"
+            className="ui-touch-target"
+            variant="ghost"
+            aria-label={labels.close}
+            onClick={close}
+          >
             <X aria-hidden="true" />
           </Button>
         ) : null}

@@ -5,14 +5,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@rezics/ui/shadcn/command';
 import type { Node } from '@tiptap/pm/model';
 import type { Selection } from '@tiptap/pm/state';
-import { ArrowDownToLine, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDownToLine } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { behaviorControlLabels, type BehaviorControlLabels } from './editor-behavior-labels.ts';
+import { MovePages, movePageSize as pageSize } from './editor-move-pages.tsx';
 import { focusCommandSearch, observeCommandActiveDescendants } from './editor-command-aria.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.ts';
 
 export type MoveTarget = { doc: Node; selection: Selection; first: number; last: number };
-const pageSize = 20;
 
 function watchOptions(root: HTMLDivElement | null) {
   return root ? observeCommandActiveDescendants(root) : undefined;
@@ -192,35 +192,13 @@ export function MoveBlocksDialog({
             {t('moveToEnd')}
           </Button>
         ) : null}
-        {matches.length > pageSize ? (
-          <div className="ms-auto flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target"
-              aria-label={t('movePreviousPage')}
-              disabled={!page}
-              onClick={() => go(page - 1)}
-            >
-              <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
-            </Button>
-            <span className="text-xs tabular-nums" role="status">
-              {start + 1}–{Math.min(start + pageSize, matches.length)} / {matches.length}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ui-touch-target"
-              aria-label={t('moveNextPage')}
-              disabled={start + pageSize >= matches.length}
-              onClick={() => go(page + 1)}
-            >
-              <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-            </Button>
-          </div>
-        ) : null}
+        <MovePages
+          page={page}
+          total={matches.length}
+          previous={t('movePreviousPage')}
+          next={t('moveNextPage')}
+          go={go}
+        />
       </div>
     </ResponsiveDialog>
   );
