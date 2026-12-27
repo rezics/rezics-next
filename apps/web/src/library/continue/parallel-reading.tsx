@@ -94,9 +94,15 @@ export function ParallelReading(props: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="me-auto text-base font-semibold tracking-tight">{title}</h3>
         {pair.length === 2 && (
-          <Button variant="outline" size="sm" disabled={opening} onClick={() => change([pair[1], pair[0]])}>
+          <Button
+            variant="outline"
+            size="sm"
+            title={m.subject_compare_swap()}
+            disabled={opening}
+            onClick={() => change([pair[1], pair[0]])}
+          >
             <ArrowLeftRightIcon aria-hidden />
-            {m.subject_compare_swap()}
+            <span className="max-sm:sr-only">{m.subject_compare_swap()}</span>
           </Button>
         )}
         <Button variant="ghost" size="sm" disabled={opening} onClick={() => change(undefined)}>
@@ -187,15 +193,17 @@ function ReadingSide({
             )}
           </p>
         </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={opening}
-          aria-label={m.library_copy_compare_remove() + ' · ' + label}
-          onClick={() => change(without(pair, index))}
-        >
-          <XIcon aria-hidden />
-        </Button>
+        {pair.length === 2 && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={opening}
+            aria-label={m.library_copy_compare_remove() + ' · ' + label}
+            onClick={() => change(without(pair, index))}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        )}
       </header>
       {!source ? (
         <p role="status">{m.library_passage_loading()}</p>

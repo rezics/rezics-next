@@ -1,6 +1,6 @@
 # Can two saved paragraphs replace a highlight notebook?
 
-[Compare saved passages in Library](../../../apps/web/src/library/continue/parallel-reading.md)
+[Current contract](../../../apps/web/src/library/continue/parallel-reading.md)
 
 **Use Library to check wording in two accessible books. Keep a highlight notebook for
 collecting and exporting annotations.** A reader sees two bookmarks named *The key* in
@@ -18,9 +18,22 @@ KOReader device was used.
 | Operation | Readwise Reader | KOReader |
 | --- | --- | --- |
 | Capture | [Highlights, Tags, and Notes](https://docs.readwise.io/reader/docs/faqs/highlights-tags-notes) describes moving paragraph focus with the keyboard, highlighting with H and adding a tag or note. Automatic highlighting on selection can be turned off. | [Highlight modes](https://koreader.rocks/user_guide/#L2-howtohighlight) starts a selection with a long press and extends it to the last word. In a reflowable book the selection can cross a page boundary. A folded page corner is a separate bookmark. |
-| Review | In the same guide, **Manage Tags → Highlights** opens a tag notebook. Web shows parent documents in the contents and details for the focused item. Mobile groups highlights under their documents in **Browse → Highlight Tags**. | [Editing highlights](https://koreader.rocks/user_guide/#L2-editinghighlight) describes filtering Bookmarks and editing a highlight’s displayed text independently of the book. A note can appear alongside it. |
+| Review | In [the tagged highlights guide](https://docs.readwise.io/reader/docs/faqs/highlights-tags-notes#how-do-i-find-my-tagged-highlights), **Manage Tags → Highlights** opens a tag notebook. Web shows parent documents in the contents and details for the focused item. Mobile groups highlights under their documents in **Browse → Highlight Tags**. | [Editing highlights](https://koreader.rocks/user_guide/#L2-editinghighlight) describes filtering Bookmarks and editing a highlight’s displayed text independently of the book. A note can appear alongside it. |
 | Check the source | The mobile annotation bar has a document action to jump to the original location. The guide also describes extension highlights that remain in Notebook when Reader cannot confidently place them on the parsed article. | In [KOReader v2025.10](https://github.com/koreader/koreader/blob/v2025.10/COPYING) (AGPL v3), [selecting a bookmark](https://github.com/koreader/koreader/blob/v2025.10/frontend/apps/reader/modules/readerbookmark.lua#L740-L762) passes the saved page and starting position to [the page or XPointer jump](https://github.com/koreader/koreader/blob/v2025.10/frontend/apps/reader/modules/readerbookmark.lua#L489-L499). Holding the item opens details. |
 | Take it away | [Notebook export](https://docs.readwise.io/reader/docs/faqs/exporting) copies one document’s highlights and notes as text or downloads Markdown. Mobile offers sharing. Readwise Highlights also feeds connected note apps. | [Export Highlights](https://koreader.rocks/user_guide/#L2-exportinghighlights) offers files and services. The [v2025.10 exporter](https://github.com/koreader/koreader/blob/v2025.10/plugins/exporter.koplugin/main.lua#L164-L202) distinguishes the open document, history and selected files. An edited quotation can travel in place of the original wording. |
+
+The illustrated examples reveal a difference in scope. Readwise’s mobile example groups
+four *brainfood* highlights under their sources. Its desktop *fun-fact* notebook offers
+a download for the displayed tag across documents. KOReader’s Bookmarks filter shows
+six highlights, seven notes and no page bookmarks, with a separate filter for style.
+Those are counts in the published examples. They do not measure use.
+
+KOReader’s [save operation](https://github.com/koreader/koreader/blob/v2025.10/frontend/apps/reader/modules/readerhighlight.lua#L2202-L2238)
+stores two endpoints, text, note, style and chapter together. This explains how the
+displayed wording and the source position can remain distinct. Readwise also has a
+separate [Mastery editor](https://docs.readwise.io/highlights/guides/mastery) for a
+question with a supplied answer or a fill-in-the-blank prompt. Our comparison needs
+neither an editable answer nor a copied quotation.
 
 ## Where a reader can switch
 
