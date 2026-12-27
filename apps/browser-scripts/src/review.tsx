@@ -1,7 +1,7 @@
 import { type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { diffLines } from 'diff';
 import { ArrowLeft, ArrowUpRight, Download, Pencil, RefreshCw, ShieldCheck } from 'lucide-react';
-import { grants } from '@rezics/browser-sdk';
+import { grants, type Request } from '@rezics/browser-sdk';
 import type { ReleaseRef } from '@rezics/distribution/solver';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -24,6 +24,10 @@ import { bundledNamespace, latest, sameRelease, type Release } from './release';
 import type { ManagerState, Edit, Installation } from './catalogue';
 import { Distribution } from './distribution';
 import { useManagerServices } from './services';
+
+function hostNames(sites: string[]) {
+  return sites.map((site) => site.slice(8, -2)).join(', ');
+}
 
 export function href(page: string, release: Release) {
   return '#' + page + '/' + encodeURIComponent(release.packageId) + '/' + release.version;
@@ -56,6 +60,8 @@ type ReviewProps = {
   title: string;
   heading: Ref<HTMLHeadingElement>;
   state: ManagerState;
+  inbox: Request[];
+  outside: boolean;
   release: Release;
   busy: boolean;
   result?: StartResult;
@@ -115,7 +121,7 @@ function Remove({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogTitle>
-          {label} · {release.name} {release.version}
+          {label} · {release.name} {release.version} ({release.namespace})
         </AlertDialogTitle>
         <AlertDialogDescription>
           {installed
@@ -144,6 +150,8 @@ export function Review({
   title,
   heading,
   state,
+  inbox,
+  outside,
   release,
   submit,
   busy,
@@ -162,6 +170,10 @@ export function Review({
   const installed = entry && versions.find((row) => sameRelease(entry, row));
   const selected = installed === release ? entry : undefined;
   const previous = installed !== release ? installed : undefined;
+  const update = selected && newest !== release ? newest : undefined;
+  const alternatives = versions.filter((row) => row !== release && row !== installed && row !== update);
+  const pending = entry ? inbox.filter((item) => item.installation === entry.channel).length : 0;
+  const removedSites = previous?.sites.filter((site) => !release.sites.includes(site)) ?? [];
   const [sites, setSites] = useState(selected?.sites ?? []);
   const changed =
     !selected || selected.sites.length !== sites.length || selected.sites.some((site) => !sites.includes(site));
@@ -179,9 +191,14 @@ export function Review({
     outcome.current?.closest('header')?.scrollIntoView({ block: 'nearest' });
   }, [result]);
   const apply = (chosen: string[], enabled: boolean) => submit({ type: 'apply', release, sites: chosen, enabled });
-  const missing =
-    previous &&
-    [...previous.sites, ...previous.grants].filter((item) => ![...release.sites, ...release.grants].includes(item));
+  const lostSites = entry?.sites.filter((site) => !sites.includes(site)) ?? [];
+  const removedGrants = previous?.grants.filter((grant) => !release.grants.includes(grant)) ?? [];
+  const versionLinks = alternatives.map((row) => (
+    <a key={row.version} className="link" href={href(page, row)}>
+      {row.version}
+      {row === newest && ' · Latest'}
+    </a>
+  ));
   return (
     <article className="review">
       <header>
@@ -244,6 +261,7 @@ export function Review({
             )}
           </div>
         )}
+        {outside && <p role="status">This script is outside the current {title} filters.</p>}
         {other && (
           <div className="other-failure" role="status">
             <a href={href('installed', other)} onClick={clearSearch}>
@@ -257,28 +275,41 @@ export function Review({
             )}
           </div>
         )}
-        {(!selected || versions.length > 1) && (
-          <div className="tools">
-            {!selected && (
+        {previous && entry ? (
+          <div className="comparison">
+            <div className="tools">
               <b>
-                {previous ? 'Reviewing' : 'Version'} {release.version}
+                {versions.indexOf(release) < versions.indexOf(previous) ? 'Update' : 'Downgrade'} to {release.version}
               </b>
-            )}
-            {versions
-              .filter((row) => row !== release)
-              .map((row) =>
-                selected && row === newest ? (
-                  <a key={row.version} className="link" href={href(page, row)}>
-                    Review update to {row.version} <ArrowUpRight size={15} />
-                  </a>
-                ) : (
-                  <a key={row.version} className="link" href={href(page, row)}>
-                    {row.version}
-                    {row === installed && status && ' · Installed · ' + status.label}
-                  </a>
-                ),
-              )}
+              <a className="link" href={href(page, previous)}>
+                {previous.version} · Installed ·{' '}
+                {entry.enabled && available && !status?.failed ? 'Enabled' : status?.label}
+              </a>
+            </div>
+            <p>
+              Replacing {previous.version} clears saved script values and {pending || 'any'} pending{' '}
+              {pending === 1 ? 'request' : 'requests'}. Choose sites again.{' '}
+              {!entry.enabled && 'The script stays disabled.'}
+            </p>
           </div>
+        ) : update ? (
+          <a className="link" href={href(page, update)}>
+            Review update to {update.version} <ArrowUpRight size={15} />
+          </a>
+        ) : (
+          !selected && (
+            <b>
+              Version {release.version}
+              {release === newest && ' · Latest'}
+            </b>
+          )
+        )}
+        {alternatives.length > 1 ? (
+          <NativeDisclosure label={`Other versions (${alternatives.length})`}>
+            <div className="tools">{versionLinks}</div>
+          </NativeDisclosure>
+        ) : (
+          alternatives.length === 1 && <div className="tools">Other version {versionLinks}</div>
         )}
       </header>
 
@@ -332,12 +363,18 @@ export function Review({
                 />
                 <FieldLabel htmlFor={site}>
                   {site.slice(8, -2)}
-                  {previous && !previous.sites.includes(site) && <strong>New</strong>}
+                  {previous &&
+                    (entry?.sites.includes(site) ? (
+                      <strong>Saved</strong>
+                    ) : (
+                      !previous.sites.includes(site) && <strong>New</strong>
+                    ))}
                 </FieldLabel>
               </Field>
             ))}
           </div>
         </FieldSet>
+        {removedSites.length > 0 && <p>No longer requested · {hostNames(removedSites)}</p>}
         <div>
           <h3>Script permissions</h3>
           {release.grants.length === 0 ? (
@@ -355,13 +392,22 @@ export function Review({
               ))}
             </dl>
           )}
-          {missing && missing.length > 0 && <p>Removed from this version — {missing.join(', ')}</p>}
-          {previous && (
-            <p className="notice">
-              Replacing {previous.version} clears saved script values and pending requests. Select sites again.
+          {removedGrants.length > 0 && (
+            <p>
+              Permissions removed in {release.version} · {removedGrants.join(', ')}
             </p>
           )}
         </div>
+        {previous && (
+          <div className="comparison" aria-live="polite">
+            <b>
+              {release.name} · {release.namespace} · {previous.version} → {release.version}
+            </b>
+            <p>{sites.length ? `Selected sites · ${hostNames(sites)}` : 'No sites selected yet.'}</p>
+            {lostSites.length > 0 && <p>Will lose access · {hostNames(lostSites)}</p>}
+            <p>Saved values and pending requests will be cleared.</p>
+          </div>
+        )}
         <FormActions>
           {(changed || !selected) && (
             <Button
