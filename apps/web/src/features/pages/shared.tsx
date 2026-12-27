@@ -1,10 +1,10 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
-import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import type { Related, Subject, Summary } from '../../subject/read-contract';
-import { SPOILER_PROPERTY } from './values';
+import type { pageText } from './reading-values';
+export { bestRank, fieldLabel, isRecord, pageText, spoilerLevel, type Snak, type Stmt } from './reading-values';
 
 export type { Related, Subject, Summary };
 
@@ -17,18 +17,6 @@ export type LinkProps = {
   children: ReactNode;
 };
 export type PageLink = ComponentType<LinkProps>;
-
-export type Snak = {
-  property: { id: string; data_type: string };
-  value: { type: string; content?: unknown };
-};
-// The kernel client infers statements as one large union; only these fields are read.
-export type Stmt = Snak & {
-  id: string;
-  rank: string;
-  qualifiers: Snak[];
-  references: { parts: Snak[] }[];
-};
 
 export type Sources = {
   credit: NonNullable<Summary['cover']>['credit'] | null;
@@ -49,27 +37,6 @@ export type OverviewSources = Sources & {
 export const linkClass = 'underline-offset-4';
 export const linkColor = 'text-primary';
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Localized props and read text share the composition fallback chain; `original` is the subject's first language. */
-export function pageText(value: unknown, locale: string, original?: string) {
-  const safe = typeof value === 'string' || isRecord(value) ? value : '';
-  const picked = pickText(safe as string | Record<string, string>, locale, original);
-  return {
-    text: typeof picked.text === 'string' ? picked.text : '',
-    lang: picked.lang && picked.lang !== locale ? picked.lang : undefined,
-  };
-}
-
-/** A property label used as a field or section name, capitalized in the label's language. */
-export function fieldLabel<T extends { text: string; lang?: string | undefined }>(label: T, locale: string): T {
-  if (!label.text) return label;
-  const [first, ...rest] = Array.from(label.text);
-  return { ...label, text: `${first!.toLocaleUpperCase(label.lang ?? locale)}${rest.join('')}` };
-}
-
 /** Forward the anchor events and ref supplied by composed controls such as a resource preview. */
 export function PlainLink(props: LinkProps) {
   return <a {...props} />;
@@ -88,24 +55,6 @@ export function ExternalValue({ value }: { value: string }) {
   ) : (
     <span>{value}</span>
   );
-}
-
-/** The spoiler level a statement is qualified with: 0 when it has none, 2 for a level that cannot be read. */
-export function spoilerLevel(statement: Stmt): number {
-  let level = 0;
-  for (const qualifier of statement.qualifiers) {
-    if (qualifier.property.id !== SPOILER_PROPERTY) continue;
-    const content = qualifier.value.type === 'value' ? qualifier.value.content : undefined;
-    const amount = isRecord(content) ? Number(content.amount) : Number.NaN;
-    level = Math.max(level, Number.isInteger(amount) ? Math.min(2, Math.max(0, amount)) : 2);
-  }
-  return level;
-}
-
-/** The statements that count: the preferred ones when there are any, else the normal ones. */
-export function bestRank(statements: Stmt[]): Stmt[] {
-  const preferred = statements.filter((statement) => statement.rank === 'preferred');
-  return preferred.length ? preferred : statements.filter((statement) => statement.rank === 'normal');
 }
 
 /** Keep the native fact/inspection owners mounted inside a secondary, keyboard-accessible disclosure. */

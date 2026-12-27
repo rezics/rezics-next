@@ -128,7 +128,7 @@ site link or exact ID. Both [page reads](subject-comparison/query.ts) must still
 Subjects in the same Global or Realm Context. Replacing the selection, closing the panel or retiring
 the page or viewer clears the comparison. Account, Board and embedded pages have no comparison entry.
 
-The [comparison](subject-comparison/model.ts) uses the disclosed, top-ranked statements and linked
+The [comparison](subject-comparison/projection.ts) uses the disclosed, top-ranked statements and linked
 Subjects in those two readings. A shared target keeps each role, position and statement. Equal names
 on distinct IDs receive separate identifiers. Text retains its language, dates retain precision and
 calendar, and quantities retain units and bounds. A one-sided row describes only these readings.
@@ -165,7 +165,7 @@ across swaps and locale changes. Choices are public. A known value can be checke
 Keep picker drafts and cached values out of the link. A digest absent from both current readings remains unresolved until the reader changes the
 requirement or returns to a matching pair. Preserve the underlying view for the way back.
 
-Filtering and exporting do no new reads. The first missing field now needs a row even with zero
+Filtering and previewing an open pair do no new reads. The first missing field now needs a row even with zero
 facts. Examine the same two bounded projections for a fixed set of fields in catalogue order.
 Hash each distinct option synchronously within the reading, never in an asynchronous selection
 callback. Keep at most one selector per field and at most one row per field. The
@@ -191,7 +191,7 @@ book and software fixtures, including two releases with the same title.
 
 ### Taking away a comparison
 
-**Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/presentation.ts)
+**Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/reading.ts)
 use the same ordered rows, localized labels and per-statement explanation destinations. The
 [plain text](subject-comparison/text.ts) identifies both entries, the active view and when the reader
 prepared it. Each occurrence keeps its side, language and displayed notes, including distinct roles for
@@ -216,6 +216,38 @@ entry fails, retire the whole result including its titles, links and copy action
 restores focus to that Subject, property and statement if still shown. Otherwise the view selector,
 requirements editor button or overview picker receives focus. Try the [direct editions and music examples](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
 for a filtered arrival, two different roles and a return to a specific credit.
+
+### Export a comparison
+
+A trusted Bun host in this workspace can call [`exportComparison`](subject-comparison/sdk.ts)
+without opening Web or generating its translations. Pin the Kernel and public Web origins, a
+[Web locale](../../../project.inlang/settings.json) and the approved ordered pair. Accept
+only the [public comparison fields](subject-comparison/address.ts) from the selection.
+
+```ts
+import { exportComparison } from './subject-comparison/sdk.ts';
+
+const selection = { left, right, needs: 'format-language-translator' };
+const host = { kernelOrigin, webOrigin, locale: 'en', signal };
+const preview = await exportComparison(selection, host);
+if (preview.status === 'ready' && (await reviewWithReader(preview.text))) {
+  const current = await exportComparison(selection, { ...host, review: preview.review });
+  if (current.status === 'ready') showReviewedText(current.text);
+}
+```
+
+Each call makes two concurrent [anonymous Global reads](public-overview.ts) via `pages.read` under one 15-second
+deadline. The shared [projection](subject-comparison/projection.ts) keeps the same limits of
+512 facts and 512 KiB per side. A missing field stays unknown. An unavailable entry, redirect,
+account, Realm or oversized reading withholds the whole pair. The host receives the displayed
+text, ordered IDs and revisions, and a review receipt. The operation stores nothing and grants
+no permission to write or share a file.
+
+Keep the receipt with the approved selection. Passing it back repeats the reads and checks
+the origin, revisions, releases and exact text at the original preparation time. A linked name
+can change even when both entry revisions stay fixed. On `changed`, start a new preview and
+review it. On `invalid`, correct the selection or host inputs. On `unavailable` or `cancelled`,
+retry the pair when appropriate. Never substitute a cached side. Only `ready` returns text.
 
 ## Choosing a fact to correct
 
