@@ -15,6 +15,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { productIcons } from '../shell/product-icons';
 import { productIds, productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
+import { TaskLinks, taskAddresses, taskGroups } from './tasks';
 import { TopicGuides } from './guides';
 import type { ProductSites } from './sites';
 
@@ -32,14 +33,17 @@ const accents = {
 } satisfies Record<ProductId, string>;
 
 function DirectLink({ locale }: { locale: Locale }) {
-  const [product, select] = useState<ProductId>('notes');
-  const href = localizeHref(productPaths[product], { locale });
+  const [address, select] = useState<string>(productPaths.notes);
+  const href = localizeHref(address, { locale });
   return (
     <div className="grid min-w-0 gap-2">
       <ChoiceField
         label={directoryCopy[locale].directLink}
-        items={productIds.map((value) => ({ value, label: productName(value, locale) }))}
-        value={product}
+        items={[
+          ...productIds.map((id) => ({ value: productPaths[id], label: productName(id, locale) })),
+          ...taskAddresses(locale),
+        ]}
+        value={address}
         onValueChange={select}
         wrap
       />
@@ -195,6 +199,34 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       ref={root}
     >
       <DirectoryHeader locale={locale} title={title} />
+      <div className="flex flex-wrap items-center gap-x-5 text-sm font-medium">
+        {[...taskGroups, 'guides' as const].map((group) => (
+          <a
+            key={group}
+            href={`#${group}`}
+            onClick={(event) => {
+              if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              const heading = root.current?.querySelector<HTMLElement>(`#${group}`);
+              if (!heading) return;
+              // A native fragment history entry would detach the router's return target.
+              event.preventDefault();
+              heading.focus({ preventScroll: true });
+              heading.scrollIntoView({ block: 'start' });
+            }}
+            className="ui-touch-target inline-flex items-center gap-1 underline-offset-4 hover:underline"
+          >
+            {directoryCopy[locale][group]} <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+          </a>
+        ))}
+      </div>
       {Object.keys(sites).length > 0 && (
         <p className="max-w-3xl text-sm/6 text-muted-foreground">{directoryCopy[locale].sites}</p>
       )}
@@ -211,6 +243,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
           ))}
         </ul>
       </nav>
+      <TaskLinks locale={locale} guest={session.state === 'signed-out'} />
       <TopicGuides locale={locale} />
     </div>
   );
