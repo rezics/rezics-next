@@ -239,6 +239,15 @@ export const NoAccountBookmarks: Story = {
     }),
 };
 
+export const TranslationWithdrawn: Story = {
+  render: () =>
+    bookmarks('/library/continue?section=bookmarks', () => {
+      const dispose = preparePassageDirectory();
+      passageScenario().translationWithdrawn = true;
+      return dispose;
+    }),
+};
+
 export const ComparePassages: Story = {
   ...StudyCards,
   name: 'Compare across bookmark pages and recover a missing passage',

@@ -17,6 +17,7 @@ import {
   type PassageRead,
   type PassageResult,
 } from './passage-directory-read';
+import { useComparisonNotes } from './comparison-notes-view';
 import { ComparePassage, ParallelReading } from './parallel-reading';
 import { useStudyCards, type StudyAction } from './study-cards';
 import { passageId as keyOf } from './study-deck';
@@ -156,7 +157,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }, [pair]);
 
   function change(pair: Comparison | undefined) {
-    if (opening) return;
+    if (opening || editing) return;
     if (result) pending.current?.abort();
     setChoice(undefined);
     setPair(pair);
@@ -167,7 +168,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     target: PassageKey,
     open?: true | { source: 'comparison' | 'study'; failed: (failure: PassageResult) => void },
   ) {
-    if (opening) return;
+    if (opening || editing) return;
     const { source, failed } = typeof open === 'object' ? open : { source: 'directory' as const, failed: undefined };
     const key = keyOf(target);
     if (!open && choice?.key === key && choice.result?.state === 'inspected') {
@@ -220,6 +221,16 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   const page = result?.state === 'listed' ? result.page : undefined;
+  const { finder, note, editing } = useComparisonNotes({
+    reader: session.subject,
+    enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
+    admitted: !!page,
+    opening,
+    pair,
+    change,
+    check: (signal) => request({ kind: 'list' }, signal),
+    denied,
+  });
   const { studyPanel, studyAction, practice } = useStudyCards({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
@@ -227,7 +238,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     locale,
     resume: visit?.origin.practice,
     returning: visit?.origin.source === 'study' ? visit.origin.target : undefined,
-    opening,
+    opening: opening || editing,
     dismissBookmark: () => setChoice(undefined),
     request,
     open: (target, failed) => void select(target, { source: 'study', failed }),
@@ -275,6 +286,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
         <button
           type="button"
           ref={heading}
+          disabled={editing}
           aria-expanded={expanded}
           onClick={() => {
             if (expanded) setPair(undefined);
@@ -290,13 +302,15 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
       {expanded && (
         <div className="min-w-0 space-y-3 pt-1" aria-busy={!result}>
           {studyPanel}
+          {finder}
           {pair && (
             <ParallelReading
               pair={pair}
+              note={note}
               locale={locale}
               returning={returning.current?.origin}
               request={request}
-              opening={opening || !result}
+              opening={opening || editing || !result}
               open={(target, failed) => void select(target, { source: 'comparison', failed })}
               change={change}
               denied={denied}
@@ -316,7 +330,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     )}
                   </p>
                 )}
-                <Button variant="ghost" size="sm" className="ms-auto" onClick={refresh}>
+                <Button variant="ghost" size="sm" className="ms-auto" disabled={editing} onClick={refresh}>
                   {m.library_passage_refresh({}, options)}
                 </Button>
               </div>
@@ -333,7 +347,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     showAll={showAll}
                     choice={choice}
                     select={select}
-                    opening={opening}
+                    opening={opening || editing}
                     returning={returning.current?.origin.target}
                     focusRef={row}
                     retry={retry}
@@ -351,7 +365,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                 current={windowPage.cursor}
                 trail={windowPage.trail}
                 offered={page.nextCursor}
-                busy={opening}
+                busy={opening || editing}
                 onSelect={(cursor, move) => {
                   heading.current?.focus();
                   setWindowPage({ cursor, trail: advanceTrail(windowPage.trail, windowPage.cursor, cursor, move) });

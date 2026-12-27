@@ -55,6 +55,7 @@ export function ComparePassage({
 }
 
 type Props = Selection & {
+  note: React.ReactNode;
   pair: Comparison;
   locale: Locale;
   returning: PassageOrigin | undefined;
@@ -118,6 +119,7 @@ export function ParallelReading(props: Props) {
           <p className="pt-3 text-muted-foreground md:ps-5 md:pt-0">{m.library_passage_parallel_next()}</p>
         )}
       </div>
+      {props.note}
     </section>
   );
 }

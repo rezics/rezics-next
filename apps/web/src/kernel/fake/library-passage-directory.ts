@@ -21,8 +21,16 @@ const lines = [
   'One by one the passengers rose. The boy in the red coat held the door open and waited for her.',
 ];
 const cursor = 'passage-page-two';
-const books = ['Low Water', 'The Ferry', 'Midnight', 'The Jetty', 'A Key to the Station', 'A Key to the Station'];
-const names = ['The clock', 'Departure', 'The night train', 'Lamp in the window', 'The key', 'The key'];
+const books = [
+  'Low Water',
+  'The Ferry',
+  'Midnight',
+  'The Jetty',
+  'A Key to the Station',
+  'A Key to the Station',
+  'La clé de la gare',
+];
+const names = ['The clock', 'Departure', 'The night train', 'Lamp in the window', 'The key', 'The key', 'La clé'];
 const excerpts = [
   'He slipped the key into his sleeve before answering.',
   'When the boat was out of sight, she returned to the clock. Its hands had not moved in all that time.',
@@ -37,8 +45,19 @@ const groups = books.map((book, i) => {
   const occurrenceId = id(base + 2);
   const revisionId = id(base + 3);
   const entry = { catalogueId, publicationRevisionId, rows: [{ id: id(base + 4), name: names[i]! }] };
-  const title = i === 4 ? 'The locksmith' : i === 5 ? 'The last boat' : book;
-  const text = i === 5 ? lines : [book, title, excerpts[i]!];
+  const language = i === 6 ? 'fr' : 'en';
+  const title = i === 6 ? 'Le dernier bateau' : i === 4 ? 'The locksmith' : i === 5 ? 'The last boat' : book;
+  const text =
+    i === 6
+      ? [
+          'Après le départ du dernier bateau, Mara compta les fenêtres.',
+          'La marée montait déjà sur les marches de la gare.',
+          'Sous la dernière marche, elle trouva la clé de laiton, encore chaude.',
+          'Une petite étiquette en papier pendait à l’anneau.',
+        ]
+      : i === 5
+        ? lines
+        : [book, title, excerpts[i]!];
   const snapshot: DocumentSnapshot = {
     version: documentVersion,
     profile: 'text',
@@ -61,14 +80,14 @@ const groups = books.map((book, i) => {
       kind: 'chapter',
       availability: 'available',
       title,
-      selectedLanguage: 'en',
+      selectedLanguage: language,
       target,
     };
     const address = {
       catalogueId,
       publicationRevisionId,
       occurrenceId,
-      bodyLanguage: 'en',
+      bodyLanguage: language,
       targetDocumentId: target.documentId,
       targetRevisionId: revisionId,
       targetSha256: target.sha256,
@@ -81,6 +100,7 @@ const groups = books.map((book, i) => {
 type Scenario = {
   savedRelease: string;
   withdrawn?: boolean;
+  translationWithdrawn?: boolean;
   removed?: boolean;
   empty?: boolean;
   failure?: boolean;
@@ -117,7 +137,12 @@ function catalogue({ entry, book, resolve, occurrenceId, base }: (typeof groups)
       const query = new URL(request.url).searchParams;
       const revisionId = query.get('revisionId') ?? id(base + 6);
       const earlier = revisionId === publicationRevisionId;
-      if (active.withdrawn || (!earlier && revisionId !== id(base + 6))) return { status: 404, code: 'not_found' };
+      if (
+        (active.translationWithdrawn && entry === groups[6]!.entry) ||
+        active.withdrawn ||
+        (!earlier && revisionId !== id(base + 6))
+      )
+        return { status: 404, code: 'not_found' };
       const identity = { kind: 'publication', catalogueId, revisionId, sourceRevisionId: id(base + (earlier ? 7 : 8)) };
       if (!match?.[1]) return { status: 200, ...identity, title: book };
       const { document, occurrence } = await resolve();
@@ -132,11 +157,18 @@ function catalogue({ entry, book, resolve, occurrenceId, base }: (typeof groups)
           status: 200,
           ...identity,
           occurrenceId,
-          items: [{ language: 'en', title: occurrence.title, target: occurrence.target, isDefault: true }],
+          items: [
+            {
+              language: occurrence.selectedLanguage,
+              title: occurrence.title,
+              target: occurrence.target,
+              isDefault: true,
+            },
+          ],
           nextCursor: null,
         };
       active.bodies.push(revisionId);
-      return { status: 200, ...identity, occurrence, document, selectedLanguage: 'en' };
+      return { status: 200, ...identity, occurrence, document, selectedLanguage: occurrence.selectedLanguage };
     },
   };
 }
@@ -152,7 +184,7 @@ export const routes: FakeRoute[] = [
       const continuation = new URL(request.url).searchParams.get('cursor');
       if (continuation && continuation !== cursor) return { status: 400, code: 'invalid_cursor' };
       if (active.failure) return { status: 503, code: 'unavailable' };
-      const available = active.removed ? groups.slice(0, -1) : groups;
+      const available = active.removed ? groups.filter((group) => group !== groups[5]) : groups;
       return {
         status: 200,
         items: available.slice(continuation ? 4 : 0, continuation ? 8 : 4).map((group) => group.entry),
