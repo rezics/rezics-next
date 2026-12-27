@@ -6,6 +6,7 @@ import { WatchAction, WatchGuidance, WatchRequest } from '../thread-watch-guidan
 import type { BoardOpeningReactionOrigin } from '../board-opening';
 import { watchOptionNames, type BoardWatchNative, type BoardWatchTarget } from './contract';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';
+import { useWatchChoiceAdmission } from './choice-admission';
 
 export type BoardWatchSession = Readonly<{
   state: string;
@@ -75,6 +76,7 @@ function SignedInBoardWatchControl({
   // Select the empty replacement view before commit without publishing to the previous store.
   // A discarded render neither updates its authority nor disconnects the committed visit.
   if (!visit.matches(value)) setVisit(new BoardWatchVisit(value, () => latest.current));
+  useWatchChoiceAdmission(accountId, visit.observeChoices);
   const view = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const host = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
@@ -98,10 +100,12 @@ function SignedInBoardWatchControl({
   const canReplace = visit.canReplace();
   const replaceLabel = choice ? m.board_watch_replace_choice() : m.board_watch_replace_place();
   const readOnly = view.phase === 'current' && view.command !== 'sending' && advice !== 'available';
-  const reloadSelection = !!choice && (staleTarget || view.phase === 'conflict' || view.phase === 'denied');
+  const reloadSelection =
+    !!choice && view.command !== 'unknown' && (staleTarget || view.phase === 'conflict' || view.phase === 'denied');
   const canInspect =
     ['read-failed', 'unknown', 'conflict', 'unavailable', 'denied'].includes(view.phase) ||
     view.command === 'unknown' ||
+    scope === null ||
     readOnly ||
     staleTarget;
 
@@ -241,7 +245,13 @@ function SignedInBoardWatchControl({
         />
       ) : null}
       {view.command === 'unknown' ? (
-        <Button type="button" size="sm" className={actionClass} disabled={busy} onClick={visit.retry}>
+        <Button
+          type="button"
+          size="sm"
+          className={actionClass}
+          disabled={busy || !visit.canRetry()}
+          onClick={visit.retry}
+        >
           {m.board_watch_retry_exact()}
         </Button>
       ) : null}

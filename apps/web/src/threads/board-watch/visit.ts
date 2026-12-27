@@ -56,6 +56,9 @@ export class BoardWatchVisit {
   private active: object | undefined;
   private command: BoardWatchCommand | undefined;
   private edit: 'add' | 'remove' | undefined;
+  private choicesAllowed: boolean | undefined;
+  private choiceVersion = 0;
+  private waitingForChoices = false;
 
   constructor(binding: BoardWatchVisitBinding, latest: () => LiveBinding) {
     this.original = binding;
@@ -133,11 +136,33 @@ export class BoardWatchVisit {
     };
   };
 
+  // A classification grant governs only the optional scope, never the watch episode or its receipt.
+  observeChoices = (admitted: boolean) => {
+    if (this.retired || admitted === this.choicesAllowed) return;
+    this.choicesAllowed = admitted;
+    const page = this.view.page;
+    if (!admitted) {
+      this.choiceVersion++;
+      this.waitingForChoices = false;
+      if (page?.viewer.scope) {
+        this.publish({ ...this.view, page: { ...page, viewer: { ...page.viewer, scope: null } } });
+        return;
+      }
+    } else if (this.waitingForChoices && !this.active && page && this.view.command !== 'unknown') {
+      void this.read();
+      return;
+    }
+    if (this.original.choice || this.command?.selection || page?.viewer.scope === null) this.publish({ ...this.view });
+  };
+
+  canRetry = () => this.view.phase !== 'denied' && (!this.command?.selection || this.choicesAllowed === true);
+
   canBegin = (): boolean => {
     const page = this.view.page;
     if (!this.connected || this.retired || this.view.phase !== 'current' || !page || this.active) return false;
     if (this.view.command === 'sending' || this.view.command === 'unknown' || this.view.command === 'denied')
       return false;
+    if (this.original.choice && !page.viewer.watching && !this.choicesAllowed) return false;
     const advice = page.viewer.watching ? page.actions.unwatch : page.actions.watch;
     return advice === 'available';
   };
@@ -148,7 +173,7 @@ export class BoardWatchVisit {
   }
 
   canReplace = (): boolean => {
-    if (!this.canChangeScope()) return false;
+    if (!this.canChangeScope() || (this.original.choice && !this.choicesAllowed)) return false;
     const scope = this.view.page!.viewer.scope;
     if (scope && this.original.choice && this.original.choice.policyRevision !== scope.policyRevision) return false;
     return this.original.choice
@@ -207,7 +232,7 @@ export class BoardWatchVisit {
       boardId: owner.boardId,
       accountId: owner.accountId,
       csrfToken: owner.csrfToken,
-      ...(owner.isCurrent ? { isCurrent: owner.isCurrent } : {}),
+      isCurrent: () => owner.isCurrent() && (!selected || this.choicesAllowed === true),
       watching: replace || !page.viewer.watching,
       ...(replace ? { replace: true as const } : {}),
       ...(selected
@@ -227,7 +252,7 @@ export class BoardWatchVisit {
   }
 
   retry = () => {
-    if (this.view.command !== 'unknown' || !this.command || !this.current() || this.active) return;
+    if (this.view.command !== 'unknown' || !this.command || !this.canRetry() || !this.current() || this.active) return;
     void this.submit(this.command);
   };
 
@@ -236,6 +261,8 @@ export class BoardWatchVisit {
     const ticket = {};
     this.active = ticket;
     const command = this.view.command;
+    const choiceVersion = this.choicesAllowed === false ? undefined : this.choiceVersion;
+    this.waitingForChoices = false;
     this.publish({
       phase: 'checking',
       command,
@@ -245,7 +272,16 @@ export class BoardWatchVisit {
     const request: BoardWatchReadRequest = Object.freeze({ ...owner });
     try {
       const result = await this.original.native.read(request);
-      if (this.current() && this.active === ticket) this.acceptRead(result, command);
+      if (!this.current() || this.active !== ticket) return;
+      if (
+        result.kind === 'current' &&
+        result.page.viewer.scope &&
+        (!this.choicesAllowed || this.choiceVersion !== choiceVersion)
+      ) {
+        this.waitingForChoices = this.choicesAllowed === undefined;
+        const { page } = result;
+        this.acceptRead({ kind: 'current', page: { ...page, viewer: { ...page.viewer, scope: null } } }, command);
+      } else this.acceptRead(result, command);
     } catch {
       if (this.current() && this.active === ticket)
         this.publish({
@@ -270,8 +306,8 @@ export class BoardWatchVisit {
         ...(this.view.acknowledgement ? { acknowledgement: this.view.acknowledgement } : {}),
       });
     } else if (result.kind === 'access-lost') {
-      this.command = undefined;
-      this.publish({ phase: 'denied', command: 'denied' });
+      if (command !== 'unknown') this.command = undefined;
+      this.publish({ phase: 'denied', command: command === 'unknown' ? command : 'denied' });
     } else if (result.kind === 'conflict') {
       this.publish({
         phase: 'conflict',
@@ -295,6 +331,7 @@ export class BoardWatchVisit {
 
   private async submit(command: BoardWatchCommand) {
     if (!this.current() || this.active) return;
+    const replay = this.view.command === 'unknown';
     const ticket = {};
     this.active = ticket;
     this.publish({
@@ -307,7 +344,7 @@ export class BoardWatchVisit {
     try {
       const result = await this.original.native.set(command);
       if (!this.current() || this.active !== ticket) return;
-      inspectAfter = this.acceptCommand(result);
+      inspectAfter = this.acceptCommand(result, replay);
     } catch {
       if (this.current() && this.active === ticket) this.publish({ phase: 'unknown', command: 'unknown' });
     } finally {
@@ -316,8 +353,9 @@ export class BoardWatchVisit {
     }
   }
 
-  private acceptCommand(result: BoardWatchCommandResult): boolean {
+  private acceptCommand(result: BoardWatchCommandResult, replay: boolean): boolean {
     if (result.kind === 'acknowledged') {
+      this.command = undefined;
       const acknowledgement = Object.freeze({ watching: result.watching, revision: result.revision });
       this.publish({ phase: 'checking', command: 'acknowledged', acknowledgement });
       return true;
@@ -327,11 +365,11 @@ export class BoardWatchVisit {
     } else if (result.kind === 'unknown') {
       this.publish({ phase: 'unknown', command: 'unknown' });
     } else if (result.kind === 'refused') {
-      this.command = undefined;
-      const reason = result.kind === 'refused' ? result.reason : undefined;
+      // A refused retry says nothing about a request whose outcome was already unknown.
+      if (!replay) this.command = undefined;
       this.publish({
-        phase: reason === 'access-lost' ? 'denied' : reason === 'unavailable' ? 'unavailable' : 'denied',
-        command: 'denied',
+        phase: result.reason === 'unavailable' ? 'unavailable' : 'denied',
+        command: replay ? 'unknown' : 'denied',
       });
     }
     return false;

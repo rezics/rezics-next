@@ -70,6 +70,11 @@ rereads only the selected address; switching kind or deliberately restarting fro
 them. A failed Previous or Next retains its exact kind and cursor for deliberate retry, with no prior page
 body or write authority retained.
 
+If access to [private discussion choices](../threads/board-watch.md#choose-the-scope) changes,
+withhold the affected targets immediately. Remove their labels from search, selection review and
+pending status. Keep removal and exact retry available under the account’s current advice. A
+confirmation can retain a whole-place title. A scoped removal uses the generic confirmation.
+
 Use the watch ID, supplied kind, expected revision, JSON-string idempotency
 key and original caller authorization on the same DELETE. Keep the inventory
 credential as the client default. Pass the removal credential on the explicit

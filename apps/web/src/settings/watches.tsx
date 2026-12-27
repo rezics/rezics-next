@@ -18,6 +18,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { useWatchSelection } from './watch-selection';
+import { useWatchChoiceAdmission } from '../threads/board-watch/choice-admission';
 import {
   ContentSection,
   ContentSectionBody,
@@ -105,18 +106,28 @@ export function WatchesSection({
     return null;
   }
   if (!entry.controller) return null;
-  return <OwnedWatches controller={entry.controller} initialReturn={initialReturn} onVisitTarget={onVisitTarget} />;
+  return (
+    <OwnedWatches
+      accountId={owner.subject ?? ''}
+      controller={entry.controller}
+      initialReturn={initialReturn}
+      onVisitTarget={onVisitTarget}
+    />
+  );
 }
 
 function OwnedWatches({
+  accountId,
   controller,
   initialReturn,
   onVisitTarget,
 }: {
+  accountId: string;
   controller: WatchController;
   initialReturn: WatchReturnReceipt | null;
   onVisitTarget?: WatchesSectionProps['onVisitTarget'];
 }) {
+  useWatchChoiceAdmission(accountId, controller.observeChoices);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
   const rows = useRef<HTMLUListElement>(null);
@@ -459,7 +470,9 @@ function OwnedWatches({
                       );
                       const place = row?.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
                       boardConfirmation.current =
-                        row?.target && place !== undefined ? { title: row.target.title, place } : null;
+                        row?.target && !row.target.scope && place !== undefined
+                          ? { title: row.target.title, place }
+                          : null;
                     }
                     void controller.retryOriginal();
                   }}
@@ -821,6 +834,7 @@ function OwnedWatches({
                               command.kind === 'publication' &&
                               command.expectedRevision === row.revision &&
                               target &&
+                              !target.scope &&
                               place !== undefined
                                 ? { title: target.title, place }
                                 : null;

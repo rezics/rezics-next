@@ -28,6 +28,13 @@ unavailable, show only visible names and offer explicit replacement or stopping.
 visible options together using **Match any selected option**. A fully unavailable watch still
 supports private removal.
 
+The [watch control and Settings](board-watch/choice-admission.ts) observe the signed-in reader’s
+`realm.discussion_classifications` admission. Losing it clears option names, field names and links,
+including any scope arriving from an earlier read. A public directory opening cannot restore these
+details. Restored access needs a fresh watch read. A reader can still stop the watch or switch to
+the whole place with current watch advice. If the first watch read returns choices while the initial
+access decision is pending, the control or Settings can reread the current page once on admission.
+
 ## Preserve a decision
 
 The browser binds `GET /v1/publication-places/{placeId}/watch?kind=discussion` to the place,
@@ -38,5 +45,7 @@ watch revision and any pending change.
 Each PUT carries that revision, requested state, current credentials and a fixed idempotency key.
 A scoped watch sends the full `selection` with sorted `choiceIds` and the observed `policyRevision`.
 Changing an active scope requires `replace: true`. A lost response can retry those exact operands or
-inspect current state. An acknowledged change triggers a fresh read. A conflict requires a new
+inspect current state. A pending option change keeps its original key and operands during admission
+loss. **Check current status** remains available, and exact retry waits for the private marker.
+An acknowledged change triggers a fresh read. A conflict requires a new
 observation. A changed place, directory target or reader retires late responses and actions.
