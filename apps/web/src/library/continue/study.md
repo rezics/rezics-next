@@ -5,6 +5,11 @@ Check the saved paragraph and write a question it answers. The same entry opens 
 `/library/continue?section=bookmarks` after sign-in. The [bookmark directory](../activity/README.md#account-bookmarks)
 and the [Reader](../../books/reader/progress.md#passage-bookmarks) still own finding and saving a passage.
 
+Opening Study hides any [comparison](parallel-reading.md) and its notes so a question
+can be answered from memory. Finish or cancel a question or file review before switching.
+Choose **Compare passages** to pause Study and check the selected pair again. Reopen
+**Study cards** to resume the question with its answer hidden.
+
 ## Review and repair
 
 - Open **Study cards** for the earliest due question across publications. Recall the answer,

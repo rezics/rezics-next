@@ -70,11 +70,18 @@ export function useStudyCards({
     : (cards.find((card) => idOf(card) === selected) ?? cards[0]);
   const due = cards.filter((card) => card.due <= now).length;
   const busy = saving || opening;
+  const editing = enabled && (!!draft || mode === 'transfer' || saving);
 
   function hideSource() {
     pending.current?.abort();
     setLoading(false);
     setSource(undefined);
+  }
+
+  function pauseStudy() {
+    hideSource();
+    setMode('review');
+    setExpanded(false);
   }
 
   function review(target?: PassageKey) {
@@ -252,16 +259,9 @@ export function useStudyCards({
           type="button"
           ref={toggle}
           aria-expanded={expanded}
-          className="group flex min-h-10 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={() => {
-            if (expanded) {
-              hideSource();
-              setMode('review');
-              setDraft(undefined);
-              setExpanded(false);
-            } else review();
-          }}
-          disabled={busy}
+          className="group flex min-h-10 max-w-full flex-wrap items-center gap-x-2 rounded-sm text-start font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+          onClick={() => (expanded ? pauseStudy() : review(current?.target))}
+          disabled={busy || editing}
         >
           <LayersIcon aria-hidden className="size-4" />
           {label}
@@ -298,8 +298,7 @@ export function useStudyCards({
               event.preventDefault();
               if (draft || mode !== 'review') cancel();
               else {
-                hideSource();
-                setExpanded(false);
+                pauseStudy();
                 toggle.current?.focus();
               }
             }}
@@ -512,6 +511,9 @@ export function useStudyCards({
   return {
     studyAction,
     studyPanel,
+    studying: expanded,
+    editing,
+    pauseStudy,
     practice: practice && deck ? { round: practice, version: deck.version } : undefined,
   };
 }

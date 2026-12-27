@@ -19,6 +19,11 @@ the account list. Device quotations stay in Reader.
    [Study cards](study.md) have their own return to a concealed answer. Comparing passages
    never writes a question, grade or reading position.
 
+During Study, the directory keeps the ordered bookmark keys and removes the excerpts
+and note finder from the page. Returning from Reader to a card keeps the pair paused,
+including while the deck loads. Resuming the comparison reads both sources again.
+Finish or cancel a note edit before switching to a card.
+
 ## Keep an observation
 
 With two passages selected, choose **Add a private note**. Write in your own words.
