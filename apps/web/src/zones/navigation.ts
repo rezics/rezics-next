@@ -1,5 +1,5 @@
 import type { SecondaryDestination } from '../shell/secondary-navigation';
-import { zoneRouteHeading } from './zone-title';
+import { zonePathLabel } from './zone-title';
 
 type ZoneNavigationRoute = { route: string; href: string };
 
@@ -20,11 +20,7 @@ export function zoneNavigationDestinations(routes: readonly ZoneNavigationRoute[
   const link = ({ route, href }: ZoneNavigationRoute, parent: string) => ({
     href,
     current: route === current,
-    label: route
-      .slice(parent ? parent.length + 1 : 0)
-      .split('/')
-      .map((part) => zoneRouteHeading(part, locale))
-      .join(' / '),
+    label: zonePathLabel(route.slice(parent ? parent.length + 1 : 0), locale),
   });
   const branch = (parent: string): SecondaryDestination[] =>
     (children.get(parent) ?? []).map((entry) => {

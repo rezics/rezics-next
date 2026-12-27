@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { SecondaryNavigation, secondarySearchLinks, zoneMenuPrefix } from '../src/shell/secondary-navigation';
 import { zoneRouteHref } from '../src/zones/destinations';
 import { zoneNavigationDestinations } from '../src/zones/navigation';
+import { ZonePageNavigation } from '../src/zones/zone-page-navigation';
 
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const locale = 'zh-Hant';
@@ -78,6 +79,30 @@ test('renders one exact localized link per disclosed route and marks only the cu
   expect(markup).toContain('href="' + base + '/guide/history/releases" aria-current="page"');
   expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
   expect(html(undefined)).not.toContain('aria-current=');
+});
+
+test('page turns distinguish equal path tails and skip a withheld Home and parents', () => {
+  const zone = {
+    id,
+    revision: '3',
+    appearance: {},
+    labels: { en: 'Club' },
+    navigation: [{ route: 'garden/visit' }, { route: 'map' }, { route: 'workshop/visit' }],
+  };
+  const footer = (route: string, visibility: 'public' | 'unlisted' | 'private' = 'public') =>
+    renderToStaticMarkup(
+      <ZonePageNavigation zone={{ ...zone, visibility }} locale={locale} route={route} compact={false} />,
+    );
+  const html = footer('map');
+  expect(html).toContain(`href="${base}/garden/visit" rel="prev"`);
+  expect(html).toContain('Garden / Visit');
+  expect(html).toContain(`href="${base}/workshop/visit" rel="next"`);
+  expect(html).toContain('Workshop / Visit');
+  expect(html.match(/<a /g)).toHaveLength(2);
+  expect(footer('old-name')).toBe('');
+  expect(html).toContain('<button');
+  expect(footer('map', 'private')).not.toContain('<button');
+  expect(footer('map', 'unlisted')).not.toContain('<button');
 });
 
 test('nested routes disclose with a keyboard in the shared navigation without JavaScript', async () => {

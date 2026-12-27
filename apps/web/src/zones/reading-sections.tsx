@@ -26,8 +26,28 @@ import {
   takeListOrigin,
   type ListOrigin,
 } from './reading-origin';
+import { PageReadState } from '../features/pages/page-read-state';
+import { useZoneWithdrawal } from './use-zone-withdrawal';
 import type { ReceivedZonePage } from './receive';
 import { listTabHref, zoneListHref, zoneListMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
+
+/** Retire the masthead, lists and open portals together before a persisted page can reappear. */
+export function ZoneReadingPage({
+  page,
+  visit,
+  children,
+}: {
+  page: ReceivedZonePage;
+  visit: ZoneVisit;
+  children: ReactNode;
+}) {
+  const withdrawn = useZoneWithdrawal(page);
+  return withdrawn ? (
+    <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />
+  ) : (
+    children
+  );
+}
 
 type ListReader = {
   visit: ZoneVisit;

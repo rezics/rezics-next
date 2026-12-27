@@ -1,12 +1,12 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Link2 } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ShareLinkField } from '../../../media/share-link-field';
-import { m } from '../../../paraglide/messages.js';
-import { browserPublicOrigin } from '../../../shell/origin';
+import { ShareLinkField } from './share-link-field';
+import { m } from '../paraglide/messages.js';
+import { browserPublicOrigin } from '../shell/origin';
 
-/** Mounted for one selected statement. A late clipboard response cannot label another item. */
-export function GalleryCopyLink({ href }: { href: string }) {
+/** Key by the current public destination so a late copy result never labels a different item. */
+export function CopyLink({ href }: { href: string }) {
   const [result, setResult] = useState<'idle' | 'pending' | 'copied' | { url: string }>('idle');
   const trigger = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);

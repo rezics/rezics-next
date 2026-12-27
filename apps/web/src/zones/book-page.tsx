@@ -12,7 +12,6 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, type ReactNode } from 'react';
 import { ZoneBookInterests } from './book-interests';
-import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../media/cover-src';
@@ -102,9 +101,6 @@ export function bookPageContext(
 }
 
 export function BookPage({ context, children }: { context: BookContext; children: ReactNode }) {
-  const { visit, page } = context;
-  const withdrawn = useZoneWithdrawal(page);
-  if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
   return (
     <Books.Provider value={context}>
       {context.showNavigation && <BooksZoneBar />}

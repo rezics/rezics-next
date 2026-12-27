@@ -15,7 +15,7 @@ import { useSession } from '../../../session/query';
 import { PageHeading } from '../../../shell/page-heading';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { candidateContext } from '../candidate-context';
-import { GalleryCopyLink } from '../subject-gallery/copy-link';
+import { CopyLink } from '../../../media/copy-link';
 import { comparisonHref, type ComparisonSearch, type ComparisonView } from './address';
 import { comparisonChoices, Reload, useComparison } from './picker';
 import { ComparisonTable } from './table';
@@ -104,7 +104,7 @@ function Reading({ locale, search, navigate, current }: Props & { current: () =>
     <div className="min-w-0 space-y-4 wrap-anywhere" ref={panel}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
-        {ready && <GalleryCopyLink key={href} href={href} />}
+        {ready && <CopyLink key={href} href={href} />}
       </div>
       <p role="status" className={ready ? 'sr-only' : undefined}>
         {ready ? m.subject_compare_ready({}, o) : failed ? m.subject_compare_failed({}, o) : m.candidate_loading({}, o)}

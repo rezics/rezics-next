@@ -32,7 +32,16 @@ export function ZoneRouteNotFound() {
   return (
     <RouteState
       kind="missing"
-      recovery={reset}
+      recovery={
+        reset ?? (
+          <a
+            href={`/${getLocale()}/zones?view=all`}
+            className="ui-touch-target inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.zone_directory_heading()}
+          </a>
+        )
+      }
       {...(state === 'signed-out' && !reset
         ? { message: m.zone_reader_missing(), signInHref: websiteSignInHref(href) }
         : {})}
