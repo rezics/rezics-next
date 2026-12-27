@@ -8,7 +8,7 @@ places the navigation beside the canvas or in the phone menu.
 
 ## Capture a memo
 
-The account menu opens Knowledge. A personal account with memo access can write immediately,
+The account menu opens Notes. A personal account with memo access can write immediately,
 even without Search or any notebooks. Only bare `/knowledge/new` shares this composer.
 [Validate the whole address](create-intent.ts) before selecting the notebook chooser,
 an anchored note or an existing placement. An incomplete handoff must never start a memo.
@@ -132,7 +132,8 @@ the published material. They do not establish live app behavior or timing.
 
 ## From notebook discovery to writing
 
-Your notebooks opens `/knowledge?view=notebooks`. Its New private note action opens
+Use **Your notebooks** for the directory at `/knowledge?view=notebooks` and links back to it.
+The Notes product link opens `/knowledge`. The directory’s New private note action opens
 `/knowledge/new?destination=notebook` to choose a Subject. The directory offers creation
 under its existing grants and shows the supplied titles and creation dates in native order. Selecting a Subject uses
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous

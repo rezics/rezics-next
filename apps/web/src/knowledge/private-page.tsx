@@ -657,7 +657,7 @@ function PrivatePageFrame({
               className={`${knowledgeActionLink} gap-2 text-sm`}
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
-              {m.knowledge_navigation_heading({}, options)}
+              {m.rw_knowledge_notebooks({}, options)}
             </Link>
           )}
           {role && (

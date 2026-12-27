@@ -96,14 +96,14 @@ function NavigationFrame({
             className={`${knowledgeNavigationLink} min-h-10 text-sm`}
           >
             <ArrowLeft aria-hidden className="mr-2 size-4 shrink-0" />
-            {m.knowledge_navigation_heading({}, options)}
+            {m.rw_knowledge_notebooks({}, options)}
           </Link>
         )}
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <PageHeading className="flex-auto">
             {outline
               ? (notebookTitle ?? m.knowledge_navigation_outline({}, options))
-              : m.knowledge_navigation_heading({}, options)}
+              : m.rw_knowledge_notebooks({}, options)}
           </PageHeading>
           {notebookId && <NotebookInformation key={notebookId} notebookId={notebookId} locale={locale} />}
           {primaryAction}
@@ -314,6 +314,7 @@ function KnowledgeNavigationOwner({
     <KnowledgeNavigationRows
       reading={reading}
       locale={locale}
+      embedded={!!embedded}
       filterable={!embedded && address.kind === 'owned' && address.subjectId === undefined}
     />
   );
@@ -323,10 +324,12 @@ function KnowledgeNavigationOwner({
 function KnowledgeNavigationRows({
   reading,
   locale,
+  embedded,
   filterable,
 }: {
   reading: KnowledgeNavigationReading;
   locale: string;
+  embedded: boolean;
   filterable: boolean;
 }) {
   const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
@@ -336,6 +339,7 @@ function KnowledgeNavigationRows({
   const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const actions = reading.actions(snapshot);
   const page = snapshot.page?.kind === 'owned' ? snapshot.page : undefined;
+  const RowHeading = embedded ? 'h3' : 'h2';
   const pending = snapshot.state === 'preparing' || snapshot.state === 'retired';
   useLoadingFeedback(snapshot.state === 'preparing', page ? 'activity' : 'cover');
   const denied = snapshot.state === 'denied' || snapshot.state === 'signed-out' || snapshot.state === 'retired';
@@ -348,22 +352,19 @@ function KnowledgeNavigationRows({
       aria-busy={pending}
     >
       {filterable && !denied && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">{m.rw_knowledge_notebooks({}, options)}</h2>
-          <div className="min-w-0 basis-full sm:basis-80">
-            <EntityPicker
-              search={searchContentSubjects}
-              src={coverSrc}
-              placeholder={m.rw_knowledge_filter({}, options)}
-              label={m.rw_knowledge_filter({}, options)}
-              value={subjects}
-              onValueChange={(next) => {
-                if (reading.getSnapshot() !== snapshot) return;
-                setSubjects(next);
-                actions.filter(next[0]?.id);
-              }}
-            />
-          </div>
+        <div className="min-w-0 sm:max-w-80">
+          <EntityPicker
+            search={searchContentSubjects}
+            src={coverSrc}
+            placeholder={m.rw_knowledge_filter({}, options)}
+            label={m.rw_knowledge_filter({}, options)}
+            value={subjects}
+            onValueChange={(next) => {
+              if (reading.getSnapshot() !== snapshot) return;
+              setSubjects(next);
+              actions.filter(next[0]?.id);
+            }}
+          />
         </div>
       )}
       {page && (
@@ -391,9 +392,9 @@ function KnowledgeNavigationRows({
                 >
                   <BookOpen aria-hidden className="size-5 shrink-0 text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                    <h3 className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
+                    <RowHeading className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
                       <bdi>{row.title}</bdi>
-                    </h3>
+                    </RowHeading>
                     <span
                       id={`${rowPrefix}-date-${row.notebookId}`}
                       className="text-sm tabular-nums text-muted-foreground"

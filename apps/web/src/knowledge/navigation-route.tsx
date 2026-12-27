@@ -347,7 +347,7 @@ export function KnowledgeNavigationRoute({
   );
   if (!attached) return navigation;
   return (
-    <section className="min-w-0 space-y-3" aria-label={m.knowledge_navigation_heading({}, { locale })}>
+    <section className="min-w-0 space-y-3" aria-label={m.rw_knowledge_notebooks({}, { locale })}>
       <h2 className="text-base font-semibold">{m.rw_knowledge_notebooks({}, { locale })}</h2>
       {navigation}
     </section>

@@ -753,7 +753,7 @@ export const SharedReadingAndReturn: Story = {
     const notebook = selected.closest<HTMLElement>('[data-private-knowledge-navigation]');
     if (!notebook) throw new Error('Expected the selected document in the notebook outline');
     await expect(
-      within(notebook).getByRole('link', { name: m.knowledge_navigation_heading({}, options) }),
+      within(notebook).getByRole('link', { name: m.rw_knowledge_notebooks({}, options) }),
     ).not.toHaveAttribute('aria-current');
   },
 };

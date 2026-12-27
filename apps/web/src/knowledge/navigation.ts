@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
-import { NotebookPen } from 'lucide-react';
-import { m } from '../paraglide/messages.js';
+import { productIcons } from '../shell/product-icons';
+import { productName, productPaths } from '../shell/product-navigation';
 import type { NavigationContribution } from '../shell/navigation';
 import { isKnowledgeId } from './private-knowledge';
 
@@ -9,9 +9,9 @@ export const knowledgeNavigation = {
   kind: 'navigation',
   group: 'personal',
   order: 7,
-  href: '/knowledge',
-  label: ({ locale }) => m.knowledge_navigation_heading({}, { locale }),
-  icon: NotebookPen,
+  href: productPaths.notes,
+  label: ({ locale }) => productName('notes', locale),
+  icon: productIcons.notes,
   match: 'prefix',
   signedIn: true,
   operation: { anyOf: ['knowledge_notebook.owned_list', 'knowledge_memo.list', 'knowledge_memo.create'] },

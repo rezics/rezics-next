@@ -134,7 +134,7 @@ export function KnowledgeOrganizationPage({
         className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border pb-4"
       >
         <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={link}>
-          {m.knowledge_navigation_heading({}, options)}
+          {m.rw_knowledge_notebooks({}, options)}
         </Link>
         {!history && (
           <Button

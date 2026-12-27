@@ -64,7 +64,7 @@ function ChooseSubject({ chapter }: { chapter: string | undefined }) {
           className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
         >
           <ArrowLeft aria-hidden className="size-4 shrink-0" />
-          {m.knowledge_navigation_heading()}
+          {m.rw_knowledge_notebooks()}
         </Link>
         {chapter && (
           <a href={chapter} className={knowledgeLink} rel="noreferrer" target="_blank">

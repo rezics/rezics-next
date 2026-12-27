@@ -92,7 +92,7 @@ export function KnowledgeWorkspaceNavigation({
           className={`${knowledgeLink} min-h-10 gap-2 px-2 text-sm`}
         >
           <ArrowLeft aria-hidden className="size-4 shrink-0" />
-          {m.knowledge_navigation_heading({}, options)}
+          {m.rw_knowledge_notebooks({}, options)}
         </Link>
         <p id={titleId} className="min-w-0 px-2 text-sm [overflow-wrap:anywhere]">
           <span className="block text-xs text-muted-foreground">{titleLabel}</span>
