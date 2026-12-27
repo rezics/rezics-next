@@ -376,7 +376,7 @@ function Results({
       ) : null}
       {!page.fields.length ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.rcm_no_fields()}
+          {'canManage' in page ? m.rcm_no_fields() : m.rcfd_empty()}
         </p>
       ) : page.discussions.length ? (
         <FeedRows aria-label={m.board_threads_heading()}>
