@@ -6,33 +6,37 @@ import { m } from '../../../paraglide/messages.js';
 import { baseLocale } from '../../../paraglide/runtime.js';
 import { browserPublicOrigin } from '../../../shell/origin';
 import { languageName } from '../../../subject/language';
-import { editionCitation, type EditionCitationInput } from './edition-citation';
-import { literaryGrain } from './model';
+import type { editionCitation } from './edition-citation';
 import { literaryAddress } from './navigation';
+
+/** Edition exports always use the same locale, independent of the reader's interface. */
+export function citationPath(id: string, locale: string = baseLocale) {
+  return `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}`;
+}
 
 export function EditionCitationExport({
   routeLabel,
   context,
   realm,
-  ...reading
-}: EditionCitationInput & {
+  citation,
+  locale,
+  isEdition,
+}: {
+  citation: NonNullable<ReturnType<typeof editionCitation>>;
+  locale: string;
+  isEdition: boolean;
   routeLabel: string;
   context: SelectedContext | null | undefined;
   realm: string | undefined;
 }) {
   const [status, setStatus] = useState<'copied' | 'copy-failed' | 'download-failed' | null>(null);
-  const { subject, locale } = reading;
-  if (context && context.id !== subject.context) return null;
-  const citation = editionCitation(reading);
-  if (!citation) return null;
-  const isEdition = literaryGrain(subject.type, reading.definitions) === 'edition';
   const languages = [...new Set(citation.custom.rezics.languageEvidence?.map(({ tag }) => tag))].sort();
   const showLanguages = languages.length > 0 && (languages.length > 1 || languages[0] !== citation.language);
 
   const serializeCitation = () => {
-    const href = literaryAddress({ id: subject.id, label: routeLabel, locale, view: 'overview', context, realm });
+    const href = literaryAddress({ id: citation.id, label: routeLabel, locale, view: 'overview', context, realm });
     const url = new URL(href, browserPublicOrigin());
-    if (isEdition) url.pathname = `/${baseLocale}/subjects/${encodeURIComponent(subject.id)}`;
+    if (isEdition) url.pathname = citationPath(citation.id);
     url.hash = '';
     return JSON.stringify([{ ...citation, URL: url.href }], null, 2);
   };
@@ -51,7 +55,7 @@ export function EditionCitationExport({
     setStatus(null);
     try {
       const file = new Blob([serializeCitation(), '\n'], { type: 'application/json' });
-      downloadLocalBlob(file, `rezics-${subject.id}.csl.json`);
+      downloadLocalBlob(file, `rezics-${citation.id}.csl.json`);
     } catch {
       setStatus('download-failed');
     }
