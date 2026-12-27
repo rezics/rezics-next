@@ -54,7 +54,7 @@ export const triageJourney: Story = {
     await expect(inboxTriageStory.pageReads).toBe(3);
     await expect(main.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
     const mark = main.getByRole('button', { name: m.inbox_triage_mark_older() });
-    await expect(mark).toHaveAccessibleDescription(m.inbox_triage_mark_help());
+    await expect(mark).toHaveAccessibleDescription(m.inbox_triage_mark_older_help());
     expectControlTarget(mark, canvasElement, 44);
     // Two same-turn activations must still dispatch only one marker command.
     mark.click();

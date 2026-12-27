@@ -10,8 +10,9 @@ import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { createHostedCatalogueApi, hostedId, hostedEstimatesSchema, type HostedEstimates } from './native-api';
-import { HOSTED_BOOK_PAGE_LIMIT } from './native-mapper';
+import { bookPublicationFromNative, HOSTED_BOOK_PAGE_LIMIT, mapHostedBookOccurrence } from './native-mapper';
 import { hostedBookViewerSchema } from './native-read';
+import { hostedBookAddressHref } from './address';
 
 const input = v.strictObject({
   catalogueId: hostedId,
@@ -26,7 +27,7 @@ export type OpeningObservation = {
   observedAt: number;
 };
 export type OpeningContentsResult =
-  | { release: string; observation?: OpeningObservation }
+  | { release: string; observation?: OpeningObservation; firstChapter?: { href: string; title: string } }
   | { unavailable: true }
   | null;
 
@@ -58,13 +59,13 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         limit: String(HOSTED_BOOK_PAGE_LIMIT),
       });
       if (root.state !== 'ready') return root.state === 'unavailable' ? { unavailable: true } : null;
-      const { catalogueId, kind, revisionId, sourceRevisionId, items, nextCursor } = root.value;
+      const { catalogueId, revisionId, sourceRevisionId, items, nextCursor } = root.value;
+      const publication = bookPublicationFromNative(root.value);
       if (
         catalogueId !== data.catalogueId ||
-        kind !== 'publication' ||
+        !publication ||
         !sourceRevisionId ||
-        // An admitted continuation can lead past a whole page of unavailable chapters. Offer the
-        // root contents only. The reader obtains its own viewer-bound cursors and chapter admission.
+        // An admitted continuation can lead past a whole page of unavailable chapters.
         (!nextCursor && !items.some((row) => row.availability === 'available')) ||
         items.some(
           (row, index) => row.parentId !== null || (index > 0 && row.position <= items[index - 1]!.position),
@@ -93,8 +94,18 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
       )
         return null;
       const estimates = v.safeParse(hostedEstimatesSchema, current.data.estimates);
+      // Never skip an unavailable first placement, descend into a part or bypass a story route.
+      const first = items[0];
+      const start =
+        data.viewer.kind === 'anonymous' && current.data.gamebookEntryId === undefined && first?.position === 0
+          ? mapHostedBookOccurrence(first, publication, null)
+          : null;
       return {
         release: revisionId,
+        ...(start?.kind === 'chapter' &&
+          'documentId' in start.chapter.selection.body && {
+            firstChapter: { title: start.title, href: hostedBookAddressHref(start.chapter, data.locale) },
+          }),
         ...(estimates.success && {
           observation: { sourceRevisionId, estimates: estimates.output, observedAt: Date.now() },
         }),

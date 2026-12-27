@@ -4,19 +4,30 @@ description: "Find replies, mentions and moderation decisions in Inbox and choos
 ---
 
 Open **Inbox** while signed in. Choose **Unread** to see what needs attention, or **All**
-to return to an older notice. Narrow the list by kind to find a mention or
+to return to an older notice. Narrow either list to a **Reply**, a **Mention** or a
 [moderation decision](moderation.md).
 
 ## Read a notice
 
-Open the details to check the time and source. A reply can take you to the exact Post.
-Return with **Back to Inbox** to keep your filter and page. If a conversation becomes
-restricted, the notice may no longer show its title or a link. A report receipt can still
-be available separately.
+Choose **Unread** and **Reply** to work through replies to your posts. Expand a
+discussion to see who replied and when. Use the current publication place to tell
+discussions apart. If two replies still look alike, compare their times and short references.
 
-Opening a notice or its destination leaves it unread. Mark it as read when you are finished.
-On the latest unfiltered page, **Mark all as read** covers the newest displayed notice and
-everything older. Later arrivals stay unread. With a kind filter, mark notices individually.
+Open the row to read that exact reply in the discussion. **Preview here** shows a
+parent post on another page when available. Choose **Back to inbox** on the reply
+to return to your filtered page. For the full event time and delivery settings, use
+**Options** → **Notification details** on the row. Choose **Open reply** there to read the post
+and **Back to notification** to resume the notice.
+
+Opening a notice, reading its destination and choosing **Next unread** leave it unread.
+Choose **Mark as read** when finished. In Unread the row disappears and you can continue
+with a neighbouring notice. Kind filters offer individual actions only. On the latest
+unfiltered page **Mark all as read** includes the newest displayed notice and everything
+older. On an older page the action includes that page, collapsed discussions and all older
+pages. Newer notices stay unread.
+
+If a reply becomes unavailable, the Inbox can no longer show its source. Return to
+the list for the current results. A report receipt may still be available separately.
 
 ## Choose what arrives
 

@@ -19,7 +19,8 @@ measured prose, wide blocks, sections, references and authored anchors. The firs
 at 360 px. A live saved-list visit returns to Library. **Back to work** retains the admitted
 public return, including its window and row. Otherwise the arrow leads back to the publication chooser when
 available. A saved link with only a Subject ID leads to that work's overview, where the Subject route checks
-access. A visit without any of those origins returns to Books.
+access. For a guest coming from the [public opening](contents.md#book-opening) in this tab, the arrow
+returns to **Book opening** on the same release when no other origin applies. Other visits return to Books.
 
 When the chapter heading scrolls away, **Chapter context** uses its existing space in the bar to identify the active
 chapter and, when space permits, the publication. Opening it discloses the full titles, served language when

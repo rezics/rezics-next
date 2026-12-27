@@ -65,6 +65,7 @@ import { createAccountUploadIndexEffect } from './account-erasure-uploads.ts';
 import { registerAccountErasureWork } from './account-erasure.ts';
 import { createUrlImportEffect } from './relays.ts';
 import { createSubjectThreadEffect } from './subject-thread-index.ts';
+import { createManuscriptDiscoveryEffect } from './manuscript-discovery-index.ts';
 import { createHostedCatalogueSubjectEffect } from './hosted-catalogue-subject-index.ts';
 import { createManuscriptErasureEffect } from './manuscript-protection-erasure.ts';
 import { processSubjectReactionMergePage, runSubjectReactionMerge } from './subject-reaction-merge.ts';
@@ -743,6 +744,7 @@ async function registerWork(
     createReactionCountEffect(context.pool),
     createSubjectThreadEffect(context.pool),
     createHostedCatalogueSubjectEffect(context.pool),
+    createManuscriptDiscoveryEffect(context.pool),
     createManuscriptErasureEffect(context.pool),
     createAuthorItemEffect(context.pool),
     createReportLocatorEffect(context.pool),

@@ -46,6 +46,7 @@ import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { SoftwareHistoryReturn } from '../catalogue/software-releases/navigation';
+import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { projectSoftwareFacts } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
 import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
@@ -1066,19 +1067,7 @@ export function SubjectPage({
       <>
         <SoftwareReleaseFacts
           fields={softwareFacts}
-          fileScope={
-            ratingTarget && read && page.context && page.catalogue?.digest === read.subject.release
-              ? {
-                  id: read.subject.id,
-                  revision: read.subject.revision,
-                  release: read.subject.release,
-                  context: page.context,
-                  reader: publicationReader,
-                  requestedReader: page.requestedReader ?? null,
-                  board: page.requestedBoard,
-                }
-              : undefined
-          }
+          fileScope={releaseFileScope(page, read, publicationReader)}
           locale={locale}
           realm={realm}
           returnTo={readingOrigin}

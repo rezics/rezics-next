@@ -50,6 +50,10 @@ before redirecting. Otherwise it reads the home by ID. Each branch makes a bound
 and leaves shelf continuation to the existing separate endpoints. An anonymous request carries no session bearer.
 `tests/realm-pages-cost.test.ts` checks request and display bounds at 1, 10 and 100 fixture rows.
 
+If a named address cannot be confirmed, keep the shared missing state and current-reader retry.
+Suggest asking the sender for the current address. A reader may open the [public directory](#public-realm-discovery)
+without carrying any address, name or filters from the failed visit. Only an explicit selection opens another Realm.
+
 The named and UUID Realm routes share Home, Categories, Tags, Catalogue, Publications, About and permission-gated
 Settings. Home reads the Realm's discussion feed and links directly to its conversations. Categories shows the
 Realm's Subjects, currently Characters. An empty public discussion feed with an available discussion source links

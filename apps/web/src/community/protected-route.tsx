@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { isNotFound, notFound, useLocation, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { useSession } from '../session/query';
 import { browserObservation } from '../reader/lifetime/index';
 import { personalRead } from '../session/reading-policy';
@@ -45,7 +45,7 @@ export async function readCommunityRoute<T>(
   }
 }
 
-export function CommunityRouteNotFound({ data }: { data?: unknown }) {
+export function CommunityRouteNotFound({ data, children }: { data?: unknown; children?: ReactElement }) {
   const { state } = useSession();
   const client = useQueryClient();
   const router = useRouter();
@@ -65,5 +65,5 @@ export function CommunityRouteNotFound({ data }: { data?: unknown }) {
     attempted.current = readKey;
     void router.invalidate();
   }, [href, readKey, readerId, router, source]);
-  return readKey && attempted.current !== readKey ? <PendingPage /> : <NotFoundPage />;
+  return readKey && attempted.current !== readKey ? <PendingPage /> : (children ?? <NotFoundPage />);
 }

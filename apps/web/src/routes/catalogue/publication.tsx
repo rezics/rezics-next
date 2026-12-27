@@ -30,13 +30,15 @@ function PublicationRoute() {
   const { state, csrfToken } = useSession();
   const locale = getLocale();
   const navigate = (href: string) => window.location.assign(href);
+  const searchBooks = (text: string, signal: AbortSignal) =>
+    relationTargetSearch(text, signal, locale, 'publicationBook');
   if (isbn && !work)
     return (
       <PublicationIsbnWorkPicker
         isbn={isbn}
         locale={locale}
         guest={state === 'signed-out'}
-        search={(text, signal) => relationTargetSearch(text, signal, locale, 'publicationBook')}
+        search={searchBooks}
         onNavigate={navigate}
       />
     );
@@ -48,6 +50,7 @@ function PublicationRoute() {
       locale={locale}
       session={state}
       onNavigate={navigate}
+      searchBooks={searchBooks}
       search={(text, signal) => relationTargetSearch(text, signal, locale)}
       transport={{
         load: () => loadPublicationEditor({ data: work }),
