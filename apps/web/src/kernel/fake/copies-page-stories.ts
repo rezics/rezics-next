@@ -22,9 +22,13 @@ let mode: CopiesStoryMode = 'many';
 let exactCopyRead: { accountId: string; id: string; status: number } | undefined;
 
 /** Set the copies fixture before mounting a page story. */
-export function setCopiesStoryMode(next: CopiesStoryMode): void {
+export function setCopiesStoryMode(
+  next: CopiesStoryMode,
+  inventory: readonly ReturnType<typeof holding>[] = platformCopies,
+): void {
   resetCopyKindsStory();
   mode = next;
+  holdings = inventory;
   created.clear();
   exactCopyRead = undefined;
 }
@@ -77,14 +81,15 @@ export const holdingPlatforms = [
 ] as const;
 const game = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000822', type: 'schema:VideoGame', label: 'Signals at Dusk' };
 const book = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000823', type: 'schema:Book', label: 'A Field Guide to Tides' };
-function holding(
+export function holding(
   serial: number,
   subject: typeof game,
   kind: 'physical' | 'digital',
-  platform: (typeof holdingPlatforms)[number],
+  platform: { id: string; name: string },
   externalItemId: string,
   platformAccount: string,
   status = 'owned',
+  disposedOn: string | null = null,
 ) {
   return {
     id: '0192f3a0-6c1e-7b2a-9d4e-' + String(serial).padStart(12, '0'),
@@ -97,10 +102,10 @@ function holding(
     platformLabel: platform.name,
     externalItemId,
     platformAccount,
-    location: kind === 'physical' ? 'Window shelf' : null,
+    location: kind === 'physical' && !disposedOn ? 'Window shelf' : null,
     source: null,
     acquiredOn: null,
-    disposedOn: null,
+    disposedOn,
     note: null,
   };
 }
@@ -111,11 +116,13 @@ export const platformCopies = [
   holding(827, book, 'digital', holdingPlatforms[1], 'LQ-9365', 'Family library', 'ordered'),
 ] as const;
 
+let holdings: readonly ReturnType<typeof holding>[] = platformCopies;
+
 function platformInventory(request: Request) {
   const query = new URL(request.url).searchParams;
   const owner = storyAccountId() === storyViewerId;
   const copies = owner
-    ? platformCopies.filter(
+    ? holdings.filter(
         (copy) =>
           (['platformId', 'subjectId', 'kind', 'status', 'location'] as const).every(
             (key) => !query.has(key) || query.get(key) === copy[key],
@@ -138,7 +145,10 @@ function platformInventory(request: Request) {
     status: 200,
     copies,
     next: null,
-    filterOptions: { kinds: facet(['physical', 'digital']), statuses: facet(['ordered', 'owned']) },
+    filterOptions: {
+      kinds: facet(['physical', 'digital']),
+      statuses: facet([...new Set(holdings.map((copy) => copy.status))].sort()),
+    },
   };
 }
 
@@ -212,7 +222,7 @@ export const routes: FakeRoute[] = [
         return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
       }
       if (mode === 'platforms') {
-        const copy = storyAccountId() === storyViewerId ? platformCopies.find((copy) => copy.id === id) : undefined;
+        const copy = storyAccountId() === storyViewerId ? holdings.find((copy) => copy.id === id) : undefined;
         return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
       }
       if (mode === 'loan-window' && id === readingGroupCopy.id) return { status: 200, copy: readingGroupCopy };

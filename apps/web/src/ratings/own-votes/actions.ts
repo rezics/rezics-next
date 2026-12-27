@@ -77,7 +77,7 @@ async function readPage(address: Address): Promise<OwnVotesRead> {
   try {
     refused = await prepareSession(request, sessionEnv);
   } catch {
-    return emptyRead('preparing', null, address.cursor, locale);
+    return emptyRead('unavailable', null, address.cursor, locale);
   }
   const subject = sessionSubject(request) ?? null;
   const authorization = viewerCredential(request);

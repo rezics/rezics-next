@@ -35,7 +35,20 @@ row carries native figure eligibility, including proven absence. Search validate
 figure before suppressing a scored row from the unscored complement; zero remains scored.
 Canonical Subject and figure evidence retain their native snapshots. Indexed absence and a
 fetched scored prefix prove neither membership nor exhaustion. Only complete empty native
-seeks retire homes; a short page alone does not.
+seeks retire homes. A short page alone cannot establish exhaustion.
+
+After scored exhaustion, a filled page that consumed its entire uninterrupted canonical
+window may spend each remaining collector round on one raw head. A probe advances the
+existing unscored cursor only over a current scored repeat that also passes live Subject
+disclosure and the predicate. It stops before any other head without refilling. Unused
+lookahead, a disclosure gap or insufficient raw, seek or row allowance prevents further
+advance. A complete empty seek across all homes can close a filled last page, including
+when the final canonical window also returned rows.
+
+At limit one, the last of eleven scored works can consume two canonical repeats and probe
+two more. Seven repeats and the first unscored work then fit in the next three rounds.
+Fourteen scored works in that same order can still block Next. No progress survives a
+failed request and previously issued cursors keep their original positions.
 
 [realm-rating-native-read.ts](realm-rating-native-read.ts) evaluates the full admitted predicate
 on current facts through `checkHits`, with the original filter expression and `currentText`.
