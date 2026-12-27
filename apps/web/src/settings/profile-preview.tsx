@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { UserRound } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
@@ -84,6 +84,7 @@ export function ProfilePreview({
   localAvatarUrl,
   mediaSource,
   links,
+  guestLinks,
   hasUnsavedChanges,
 }: Pick<ProfileValues, 'accountId' | 'kind' | 'displayName'> & {
   biography: string | null;
@@ -91,6 +92,7 @@ export function ProfilePreview({
   localAvatarUrl: string | null;
   mediaSource: (media: string, format: 'avif' | 'webp', width: number) => string;
   links: ProfilePreviewLink[];
+  guestLinks?: ReactNode;
   hasUnsavedChanges: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -151,40 +153,41 @@ export function ProfilePreview({
               {biography ? (
                 <p className="max-w-prose text-base leading-7 text-pretty whitespace-pre-line">{biography}</p>
               ) : null}
-              {links.length ? (
-                <nav aria-label={m.settings_profile_preview_links()} className="min-w-0">
-                  <ul className="min-w-0 divide-y divide-border">
-                    {links.slice(0, 5).map((link, index) => {
-                      const label = link.label.trim() || m.settings_profile_link_row({ number: index + 1 });
-                      const valid = safePreviewLink(link);
-                      return (
-                        <li key={`${index}:${link.url}`} className="min-w-0 py-2">
-                          {valid ? (
-                            <a
-                              href={link.url}
-                              target="_blank"
-                              rel="nofollow noopener noreferrer ugc"
-                              className="inline-flex max-w-full items-center text-primary underline underline-offset-4 wrap-anywhere"
-                            >
-                              {label}
-                            </a>
-                          ) : (
-                            <span className="inline-flex max-w-full items-center wrap-anywhere">{label}</span>
-                          )}
-                          {link.url && link.url !== label ? (
-                            <p className="max-w-full break-all text-xs text-muted-foreground">{link.url}</p>
-                          ) : null}
-                          {!valid ? (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {m.settings_profile_preview_invalid_link()}
-                            </p>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </nav>
-              ) : null}
+              {guestLinks ??
+                (links.length ? (
+                  <nav aria-label={m.settings_profile_preview_links()} className="min-w-0">
+                    <ul className="min-w-0 divide-y divide-border">
+                      {links.slice(0, 5).map((link, index) => {
+                        const label = link.label.trim() || m.settings_profile_link_row({ number: index + 1 });
+                        const valid = safePreviewLink(link);
+                        return (
+                          <li key={`${index}:${link.url}`} className="min-w-0 py-2">
+                            {valid ? (
+                              <a
+                                href={link.url}
+                                target="_blank"
+                                rel="nofollow noopener noreferrer ugc"
+                                className="inline-flex max-w-full items-center text-primary underline underline-offset-4 wrap-anywhere"
+                              >
+                                {label}
+                              </a>
+                            ) : (
+                              <span className="inline-flex max-w-full items-center wrap-anywhere">{label}</span>
+                            )}
+                            {link.url && link.url !== label ? (
+                              <p className="max-w-full break-all text-xs text-muted-foreground">{link.url}</p>
+                            ) : null}
+                            {!valid ? (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {m.settings_profile_preview_invalid_link()}
+                              </p>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </nav>
+                ) : null)}
             </div>
           </div>
         </div>

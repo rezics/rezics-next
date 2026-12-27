@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from '@tanstack/react-router';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -33,6 +34,8 @@ import { ProfileAvatar, useProfileAvatarUpload } from './profile-avatar';
 import { useSettingsOperationAdmission } from './adapters/shell';
 import { newProfileLinks } from './profile-showcase';
 import { availableLink, useProfileShowcase } from './profile-showcase-view';
+import { ShowcaseDrafts } from './profile-showcase-drafts';
+import { GuestLinks, LinkList } from './profile-showcase-review';
 import { ProfileLinks } from './profile-links';
 import { useAccounts } from './managed-account-capabilities';
 import { ProfilePreview } from './profile-preview';
@@ -291,6 +294,17 @@ export function ProfileCard({
   const uploading = avatar.blocked;
   const profilePatch: ProfilePatch =
     profile && state.known ? profileChanges(state.known, profileForScope(state.known, profile, 'profile')) : {};
+  const personal =
+    !delegated &&
+    profile?.kind === 'actor' &&
+    state.editing?.viewer.accountId === profile.accountId &&
+    state.editing.target.accountId === profile.accountId;
+  const [review, setReview] = useState<ProfileEditorState>();
+  const submit = useRef<HTMLButtonElement>(null);
+  const guestLinks =
+    personal && profile ? (
+      <GuestLinks links={profile.links} showcase={showcase} errors={validationErrors} />
+    ) : undefined;
   const changed = Object.keys(profilePatch).length > 0;
   const admitted = (field: 'displayName' | 'biography' | 'avatar' | 'links') =>
     profileFieldAdmitted(field, state.editing);
@@ -354,7 +368,13 @@ export function ProfileCard({
                 setValidationAttempt((attempt) => attempt + 1);
                 return;
               }
-              if (!closed && !uploading) void editor.submit('profile');
+              if (uploading || busy || state.attempt || commandWaiting || !canSubmitPatch) return;
+              if (personal && profilePatch.links) {
+                setReview(state);
+                showcase.retry();
+                return;
+              }
+              void editor.submit('profile');
             }}
           >
             {Object.keys(errors).length ? (
@@ -493,6 +513,11 @@ export function ProfileCard({
             >
               {fieldError('links')}
               <ProfileLinks
+                drafts={
+                  personal && state.known && !closed && !busy && !state.attempt && admitted('links') ? (
+                    <ShowcaseDrafts key={profile.accountId} saved={state.known} draft={profile} editor={editor} />
+                  ) : undefined
+                }
                 showcase={showcase}
                 links={profile.links}
                 disabled={closed || !admitted('links')}
@@ -512,6 +537,7 @@ export function ProfileCard({
                 localAvatarUrl={avatar.state.url}
                 mediaSource={content.coverSrc}
                 hasUnsavedChanges={localPreview}
+                guestLinks={guestLinks}
                 links={profile.links.slice(0, 5).map((link, index) => ({
                   label: link.label,
                   url: link.url,
@@ -541,6 +567,7 @@ export function ProfileCard({
               </div>
               <div className="flex min-w-0 flex-wrap gap-2">
                 <Button
+                  ref={submit}
                   type="submit"
                   className="ui-control"
                   disabled={closed || busy || uploading || !!state.attempt || commandWaiting || !canSubmitPatch}
@@ -562,6 +589,63 @@ export function ProfileCard({
                 ) : null}
               </div>
             </FormActions>
+            {personal && profilePatch.links && state.known && (
+              <ResponsiveDialog
+                open={review === state && !closed}
+                onOpenChange={(open) => {
+                  if (!open) setReview(undefined);
+                }}
+                finalFocus={() => submit.current ?? false}
+                title={m.profile_showdraft_review()}
+                description={m.profile_showdraft_disclosure()}
+                closeLabel={m.action_cancel()}
+                className="sm:max-w-2xl"
+              >
+                {review === state && (
+                  <div className="grid min-w-0 gap-4 text-sm">
+                    {guestLinks}
+                    <LinkList title={m.profile_showdraft_saved()} links={state.known.links} />
+                    <LinkList title={m.profile_showdraft_live()} links={profile.links} />
+                    {(profilePatch.displayName !== undefined ||
+                      profilePatch.biography !== undefined ||
+                      profilePatch.avatar !== undefined) && (
+                      <p>
+                        {m.profile_showdraft_other()}{' '}
+                        {[
+                          profilePatch.displayName !== undefined && m.settings_profile_display_name(),
+                          profilePatch.biography !== undefined && m.settings_profile_biography(),
+                          profilePatch.avatar !== undefined && m.settings_profile_avatar(),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="ui-control"
+                        onClick={() => setReview(undefined)}
+                      >
+                        {m.settings_profile_stay()}
+                      </Button>
+                      <Button
+                        type="button"
+                        className="ui-control"
+                        disabled={closed || busy || uploading || !!state.attempt || commandWaiting || !canSubmitPatch}
+                        onClick={() => {
+                          if (editor.snapshot() !== review || !editor.canWrite()) return;
+                          setReview(undefined);
+                          void editor.submit('profile');
+                        }}
+                      >
+                        {m.profile_showdraft_publish()}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </ResponsiveDialog>
+            )}
           </form>
         ) : null}
       </ContentSectionBody>

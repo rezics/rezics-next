@@ -105,7 +105,9 @@ export function rebaseProfile(base: ProfileValues, draft: ProfileValues, current
   };
 }
 
-export function profileFieldErrors(profile: ProfileValues): Record<string, 'text' | 'label' | 'url' | 'links'> {
+export function profileFieldErrors(
+  profile: Pick<ProfileValues, 'displayName' | 'biography' | 'links'>,
+): Record<string, 'text' | 'label' | 'url' | 'links'> {
   const errors: ReturnType<typeof profileFieldErrors> = {};
   if ((profile.displayName?.length ?? 0) > 4096) errors.displayName = 'text';
   if ((profile.biography?.length ?? 0) > 4096) errors.biography = 'text';
