@@ -200,7 +200,7 @@ export function NotebookTitleSearch({
                 {!position.cursor && !page.next && !page.rows.length
                   ? m.knowledge_find_none({}, options)
                   : m.library_subject_page_rows({ count: page.rows.length }, options)}
-                {page.next && <> {m.knowledge_find_more({}, options)}</>}
+                {page.next && <> · {m.knowledge_find_more({}, options)}</>}
               </p>
               {longPage && pager(false)}
             </div>
