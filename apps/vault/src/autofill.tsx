@@ -1,8 +1,9 @@
 import { Reference } from './references';
 /// <reference types="chrome" />
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { access } from './messages';
 import { NewItem, destinations } from './new-item';
 import { Account, SiteLoginPicker } from './site-login-picker';
@@ -240,6 +241,7 @@ function Choose({
   edit: (draft: Draft) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const siteDetailsId = useId();
   const [selected, select] = useState(updated?.open ? updated.id : undefined);
   const [open, setOpen] = useState<Purpose | 'trash' | 'conflicts' | undefined>(
     retry ? 'signup' : updated?.open ? 'login' : undefined,
@@ -289,7 +291,7 @@ function Choose({
 
   return (
     <div ref={panel} className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
-      <div className="min-w-0 flex-auto [overflow-wrap:anywhere]">
+      <div id={siteDetailsId} className={cn('min-w-0 wrap-anywhere', signup ? 'basis-full' : 'flex-auto')}>
         <p className="font-medium">
           {denied ? 'Logins blocked for' : 'Logins for'} <bdi>{site}</bdi>
         </p>
@@ -298,7 +300,15 @@ function Choose({
             {((created || retry) && !signup) || (updated && !changed)
               ? 'The saved login or its access changed. Review it in Vault.'
               : saved}
-            {signup && <bdi className="block font-medium">{signup.username}</bdi>}
+            {signup && (
+              <>
+                <bdi className="block font-semibold">{signup.username}</bdi>
+                <span className="mt-2 block max-w-prose">
+                  Saving didn’t send this login to the website. Check the site and username before filling the sign-up
+                  form. You submit it yourself.
+                </span>
+              </>
+            )}
             {changed && matches.length > 1 && <Account login={changed} />}
           </p>
         )}
@@ -332,7 +342,8 @@ function Choose({
       </div>
       {signup && (
         <Button
-          variant="outline"
+          className="ui-control w-full sm:w-auto"
+          aria-describedby={siteDetailsId}
           disabled={busy}
           onClick={() => {
             if (!active()) return;
@@ -359,6 +370,8 @@ function Choose({
       )}
       {!!matches.length && (
         <Button
+          className={signup ? 'ui-control' : undefined}
+          variant={signup ? 'outline' : 'default'}
           disabled={busy}
           onClick={() => {
             if (active()) {
@@ -368,7 +381,7 @@ function Choose({
             }
           }}
         >
-          {matches.length === 1 ? 'Review login' : 'Choose a login (' + matches.length + ')'}
+          {matches.length > 1 ? 'Choose a login (' + matches.length + ')' : signup ? 'Review sign-in' : 'Review login'}
         </Button>
       )}
       {!!conflicts.length && openConflict && (
@@ -397,6 +410,7 @@ function Choose({
         <NewItem
           views={views}
           site={site}
+          anotherLogin={!!signup}
           state={state}
           current={current}
           edit={edit}
@@ -794,7 +808,7 @@ export function SiteLogins({
               'Login updated'
             ) : (
               <>
-                Login saved in <bdi>{destination.name}</bdi> ·{' '}
+                Login saved locally in <bdi>{destination.name}</bdi> ·{' '}
                 {access.readers(itemAudience(destination, state.profileId!, draft.item).readers)}
                 {draft.showVaultId && (
                   <>

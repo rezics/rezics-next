@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
+import type { PoolClient } from 'pg';
+import type { RealmRankOrderObservation, RealmRankOrderSource } from '../../src/rating/realm-rank.ts';
+import {
+  copyScoredCanonicalRequest,
+  readScoredCanonicalPartition,
+  type RealmRankScoredCanonicalRequest,
+} from '../../src/rating/realm-rank-canonical-order.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
+import { createRealmRatingScoredReader } from '../../src/search/realm-rating-native-read.ts';
 import {
   readRealmRatingOrder,
   type RealmRatingContext,
@@ -170,6 +178,66 @@ test('canonical name ties oppose legacy descending UUID order across first, next
   expect(final.subjects).toEqual([]);
   expect(final.next).toBeNull();
   await final.finalize();
+});
+
+test('a global scored boundary reaches tied and empty homes but returned subjects must be local', async () => {
+  const first = id(1);
+  const second = '018f0000-0000-7000-8000-00b000000002';
+  const after = { score: '0.0000', name: 'The Tempest', subjectId: first };
+  const home = { epoch: 1, position: 7n };
+  const homes = [10, 11, 12].map((partition) => ({ partition, epoch: 1, position: '7', generation: '2' }));
+  const observation: Pick<
+    RealmRankOrderObservation,
+    'questionIdentity' | 'priorEpoch' | 'priorGeneration' | 'canonicalPopulation' | 'scoredHomes'
+  > = {
+    questionIdentity: context.questionIdentity,
+    priorEpoch: context.priorEpoch,
+    priorGeneration: context.priorGeneration,
+    canonicalPopulation: { generation: context.canonicalGeneration, homes },
+    scoredHomes: homes.slice(0, 2).map((entry) => ({ ...entry, canonicalGeneration: '2', canonicalRevision: '1' })),
+  };
+  const observed = observation as RealmRankOrderObservation;
+  const seeks = new Map<number, RealmRankScoredCanonicalRequest['after']>();
+  function seek(input: RealmRankScoredCanonicalRequest, subjectId?: string) {
+    const request = copyScoredCanonicalRequest(input);
+    const publication = observed.scoredHomes.find((entry) => entry.partition === request.partition);
+    const state = publication ?? { generation: '0', canonicalGeneration: '2' };
+    const row = {
+      ...after,
+      subjectId,
+      mean: '0.0000',
+      count: '5',
+      priorEpoch: context.priorEpoch,
+      revision: '1',
+      securityRevision: '1',
+      asOf: new Date(context.asOf),
+      current: true,
+    };
+    // Supply only the two database results. Rating validates both the request and the returned row.
+    const results = [[state], subjectId ? [row] : []];
+    const client = { query: async () => ({ rows: results.shift() }) } as unknown as PoolClient;
+    seeks.set(request.partition, request.after);
+    return readScoredCanonicalPartition(client, request, observed, home);
+  }
+  const native = {
+    readScoredCanonicalPartition: (_actor, input) => seek(input, input.partition === 11 ? second : undefined),
+  } as RealmRankOrderSource;
+  const read = createRealmRatingScoredReader({
+    native,
+    observed,
+    query: { populationId, authority: { actor: { kind: 'anonymous' } } } as RealmRatingQuery,
+    context,
+    after,
+    size: 1,
+    prefix: 'realm-',
+    reserve: () => {},
+  });
+  expect((await read(1)).map((hit) => hit.sort)).toEqual([[0, after.name, second]]);
+  expect(seeks.size).toBe(3);
+  for (const { partition } of homes) expect(seeks.get(partition)).toEqual(after);
+
+  const request = { realmId: populationId, questionId: context.questionId, partition: 10, after, limit: 1 };
+  await expect(seek(request, second)).rejects.toMatchObject({ code: 'index_not_ready' });
 });
 
 test('an unscored seek cannot disclose a scored tuple from a different partition of the order', async () => {

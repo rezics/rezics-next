@@ -104,8 +104,17 @@ const en = {
   conflict: 'Your session or apps changed. Reload the list before continuing.',
   invalid: 'Check the registration details and try again.',
   unavailable: 'Your apps could not be loaded.',
-  review: 'Check your current apps before making another change.',
-  unknown: 'An earlier change may have taken effect. Reloading the list cannot confirm or cancel it.',
+  review: 'Check the current list with the same account before making another change.',
+  unknown:
+    'An earlier change may have taken effect. Reloading the list or dismissing this notice cannot confirm or undo it.',
+  checkChange: 'Unconfirmed change',
+  missingTarget: 'No matching entry is visible. Check the account and publisher before trying again.',
+  checkRegistration: 'Compare the app name, platform and redirect URI. No new client ID was confirmed.',
+  compare: {
+    submit: 'Check the review status, submitted links and directory preference.',
+    unlist: 'Check whether this client is still listed. Other clients can keep the app in the directory.',
+    retire: 'Check whether this client is marked Retired before trying again.',
+  },
 };
 
 export type DeveloperMessages = typeof en;
@@ -220,9 +229,18 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: 'Deine Sitzung oder deine Apps haben sich geändert. Lade die Liste neu, bevor du fortfährst.',
     invalid: 'Prüfe die Registrierungsdaten und versuche es erneut.',
     unavailable: 'Deine Apps konnten nicht geladen werden.',
-    review: 'Prüfe deine aktuellen Apps, bevor du weitere Änderungen vornimmst.',
+    review: 'Prüfe die aktuelle Liste mit demselben Konto, bevor du weitere Änderungen vornimmst.',
     unknown:
-      'Eine frühere Änderung wurde möglicherweise übernommen. Das Neuladen der Liste kann sie weder bestätigen noch abbrechen.',
+      'Eine frühere Änderung ist möglicherweise wirksam. Weder das Neuladen der Liste noch das Ausblenden des Hinweises bestätigt die Änderung oder macht sie rückgängig.',
+    checkChange: 'Unbestätigte Änderung',
+    missingTarget: 'Kein passender Eintrag sichtbar. Prüfe vor einem weiteren Versuch Konto und Herausgeber.',
+    checkRegistration:
+      'Vergleiche App-Namen, Plattform und Weiterleitungs-URI. Es wurde keine neue Client-ID bestätigt.',
+    compare: {
+      submit: 'Prüfe den Prüfstatus, die eingereichten Links und die Einstellung für den Verzeichniseintrag.',
+      unlist: 'Prüfe, ob dieser Client noch eingetragen ist. Andere Clients können die App im Verzeichnis halten.',
+      retire: 'Prüfe vor einem weiteren Versuch, ob dieser Client als „Stillgelegt“ markiert ist.',
+    },
   },
   es: {
     tryLogin: 'Probar el inicio de sesión local',
@@ -334,8 +352,20 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: 'Tu sesión o tus aplicaciones han cambiado. Vuelve a cargar la lista antes de continuar.',
     invalid: 'Revisa los datos de registro e inténtalo de nuevo.',
     unavailable: 'No se han podido cargar tus aplicaciones.',
-    review: 'Revisa tus aplicaciones actuales antes de hacer otro cambio.',
-    unknown: 'Es posible que se haya aplicado un cambio anterior. Recargar la lista no lo confirma ni lo cancela.',
+    review: 'Revisa la lista actual con la misma cuenta antes de hacer otro cambio.',
+    unknown:
+      'Un cambio anterior puede haberse aplicado. Ni recargar la lista ni cerrar este aviso confirma o deshace el cambio.',
+    checkChange: 'Cambio sin confirmar',
+    missingTarget:
+      'No se ve ninguna entrada coincidente. Comprueba la cuenta y el editor antes de volver a intentarlo.',
+    checkRegistration:
+      'Compara el nombre de la aplicación, la plataforma y el URI de redirección. No se confirmó ningún ID de cliente nuevo.',
+    compare: {
+      submit: 'Comprueba el estado de revisión, los enlaces enviados y la opción de inclusión en el directorio.',
+      unlist:
+        'Comprueba si este cliente sigue en el directorio. La aplicación puede seguir apareciendo por otros clientes.',
+      retire: 'Antes de volver a intentarlo, comprueba si este cliente figura como «Retirado».',
+    },
   },
   fr: {
     tryLogin: 'Tester la connexion en local',
@@ -448,9 +478,19 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: 'Votre session ou vos applications ont changé. Rechargez la liste avant de continuer.',
     invalid: 'Vérifiez les informations d’enregistrement et réessayez.',
     unavailable: 'Impossible de charger vos applications.',
-    review: 'Vérifiez vos applications actuelles avant toute autre modification.',
+    review: 'Vérifiez la liste actuelle avec le même compte avant toute autre modification.',
     unknown:
-      'Une modification précédente a peut-être pris effet. Recharger la liste ne peut ni la confirmer ni l’annuler.',
+      'Une modification précédente a peut-être pris effet. Ni le rechargement de la liste ni la fermeture de cet avis ne la confirment ou ne l’annulent.',
+    checkChange: 'Modification non confirmée',
+    missingTarget: 'Aucune entrée correspondante n’est visible. Vérifiez le compte et l’éditeur avant de réessayer.',
+    checkRegistration:
+      'Comparez le nom de l’application, la plateforme et l’URI de redirection. Aucun nouvel identifiant client n’a été confirmé.',
+    compare: {
+      submit: 'Vérifiez l’état de l’examen, les liens soumis et le choix d’inscription au répertoire.',
+      unlist:
+        'Vérifiez si ce client est toujours inscrit. D’autres clients peuvent maintenir l’application dans le répertoire.',
+      retire: 'Avant de réessayer, vérifiez si ce client porte la mention « Retiré ».',
+    },
   },
   ja: {
     tryLogin: 'ローカルでログインを試す',
@@ -557,8 +597,18 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: 'セッションまたはアプリが変更されました。続行する前に一覧を再読み込みしてください。',
     invalid: '登録内容を確認し、もう一度お試しください。',
     unavailable: 'アプリを読み込めませんでした。',
-    review: '次の変更を行う前に現在のアプリを確認してください。',
-    unknown: '以前の変更が反映された可能性があります。一覧を再読み込みしても、その結果の確定や取り消しはできません。',
+    review: '次の変更を行う前に、同じアカウントで現在の一覧を確認してください。',
+    unknown:
+      '前の変更は反映された可能性があります。一覧を再読み込みしたり、この通知を閉じたりしても、結果の確定や変更の取り消しはできません。',
+    checkChange: '結果未確認の変更',
+    missingTarget: '該当する項目が表示されていません。再試行する前にアカウントと公開元を確認してください。',
+    checkRegistration:
+      'アプリ名、プラットフォーム、リダイレクト URI を照合してください。新しいクライアント ID は確認できていません。',
+    compare: {
+      submit: '審査状況、申請したリンク、ディレクトリへの掲載設定を確認してください。',
+      unlist: 'このクライアントが掲載中か確認してください。他のクライアントが掲載中ならアプリは引き続き表示されます。',
+      retire: '再試行する前に、このクライアントに「廃止済み」と表示されているか確認してください。',
+    },
   },
   ko: {
     tryLogin: '로컬에서 로그인 테스트',
@@ -664,8 +714,18 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: '세션이나 앱이 변경되었습니다. 계속하기 전에 목록을 다시 불러오세요.',
     invalid: '등록 정보를 확인한 후 다시 시도하세요.',
     unavailable: '앱을 불러올 수 없습니다.',
-    review: '다음 변경 전에 현재 앱을 확인하세요.',
-    unknown: '이전 변경이 적용되었을 수 있습니다. 목록을 새로 고쳐도 해당 변경을 확정하거나 취소할 수 없습니다.',
+    review: '다음 변경 전에 같은 계정으로 현재 목록을 확인하세요.',
+    unknown:
+      '이전 변경이 적용되었을 수 있습니다. 목록을 새로 고치거나 이 알림을 닫아도 결과가 확인되거나 변경이 취소되지는 않습니다.',
+    checkChange: '결과가 확인되지 않은 변경',
+    missingTarget: '일치하는 항목이 보이지 않습니다. 다시 시도하기 전에 계정과 게시자를 확인하세요.',
+    checkRegistration: '앱 이름, 플랫폼, 리디렉션 URI를 대조하세요. 새 클라이언트 ID는 확인되지 않았습니다.',
+    compare: {
+      submit: '검토 상태, 제출한 링크, 디렉터리 등록 설정을 확인하세요.',
+      unlist:
+        '이 클라이언트가 아직 등록되어 있는지 확인하세요. 다른 클라이언트 때문에 앱이 디렉터리에 계속 표시될 수 있습니다.',
+      retire: '다시 시도하기 전에 이 클라이언트가 ‘사용 중지됨’으로 표시되는지 확인하세요.',
+    },
   },
   'zh-Hans': {
     tryLogin: '在本地试用登录',
@@ -761,8 +821,16 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: '会话或应用已发生变化。请重新加载列表后再继续。',
     invalid: '请检查注册信息后重试。',
     unavailable: '无法加载你的应用。',
-    review: '再次修改前，请先查看当前的应用列表。',
-    unknown: '之前的修改可能已生效。重新加载列表无法确认或取消该操作。',
+    review: '再次修改前，请用同一账户核对当前列表。',
+    unknown: '之前的修改可能已生效。重新加载列表或关闭提示都无法确认或撤销该操作。',
+    checkChange: '结果尚未确认',
+    missingTarget: '当前列表中没有匹配项。再次操作前，请核对账户和发布者。',
+    checkRegistration: '请比对应用名称、平台和重定向 URI。新客户端的 ID 尚未确认。',
+    compare: {
+      submit: '请核对审核状态、提交的链接和目录收录选项。',
+      unlist: '请核对这个客户端是否仍被收录。其他客户端也可能让应用继续显示在目录中。',
+      retire: '再次操作前，请核对这个客户端是否显示为“已停用”。',
+    },
   },
   'zh-Hant': {
     tryLogin: '在本機試用登入',
@@ -858,8 +926,16 @@ const messages: Record<Locale, DeveloperMessages> = {
     conflict: '工作階段或應用程式已變更。請重新載入清單後再繼續。',
     invalid: '請檢查註冊資訊後再試一次。',
     unavailable: '無法載入你的應用程式。',
-    review: '再次變更前，請先檢查目前的應用程式清單。',
-    unknown: '先前的變更可能已生效。重新載入清單無法確認或取消該操作。',
+    review: '再次變更前，請用同一帳戶核對目前的清單。',
+    unknown: '先前的變更可能已生效。重新載入清單或關閉提示都無法確認或復原該操作。',
+    checkChange: '結果尚未確認',
+    missingTarget: '目前清單沒有相符項目。再次操作前，請核對帳戶和發佈者。',
+    checkRegistration: '請比對應用程式名稱、平台和重新導向 URI。新用戶端的 ID 尚未確認。',
+    compare: {
+      submit: '請核對審核狀態、送交的連結和目錄刊登設定。',
+      unlist: '請核對這個用戶端是否仍列入目錄。其他用戶端也可能讓應用程式繼續顯示在目錄中。',
+      retire: '再次操作前，請核對這個用戶端是否顯示為「已停用」。',
+    },
   },
 };
 
