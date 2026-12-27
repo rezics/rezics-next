@@ -8,6 +8,7 @@ type Revision = {
   tags: string[];
   revision_id: string;
   created_at: Date;
+  original_captured_at: Date | null;
   saved_at: Date;
   canonical_bytes: Buffer;
   body_sha256: Buffer;
@@ -30,6 +31,7 @@ export type MemoSummaryRow = {
   revision_id: string;
   version_id: string;
   created_at: Date;
+  original_captured_at: Date | null;
   saved_at: Date;
   deleted_at: Date | null;
   pinned: boolean;

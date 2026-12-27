@@ -1,4 +1,4 @@
-SELECT m.version_id, m.created_at, m.pinned, m.tags, r.revision_id, r.created_at AS saved_at,
+SELECT m.version_id, m.created_at, m.original_captured_at, m.pinned, m.tags, r.revision_id, r.created_at AS saved_at,
        r.canonical_bytes, r.body_sha256, r.excerpt, r.subject_ids
 FROM content.knowledge_memo m
 JOIN content.knowledge_memo_revision r
