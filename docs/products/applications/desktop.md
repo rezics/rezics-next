@@ -7,6 +7,17 @@ Desktop is a development app for Linux, macOS and Windows. It opens the
 [REZICS website](web.md) with its own sign-in session. Its windows share that session
 and your local pins. Each window has its own Back and Forward history.
 
+## Open a workspace
+
+In the window where you want to work, choose **Workspace → Knowledge** to start a note,
+**Studio** to resume writing or **Conversations** to work on a conversation draft.
+On Windows, press **Alt+W**, then **K**, **S** or **C**. Press **Escape** to cancel.
+
+Desktop keeps the page’s language when available. Otherwise the website chooses the
+language. If you need to sign in, the website returns you to the selected workspace.
+Use **View → Back** to return to your previous page. Other windows stay where they are.
+Workspace addresses cannot be opened through **Open REZICS Link** or saved as pins.
+
 ## Open a book from a message
 
 1. Choose **File → Open REZICS Link** or press Ctrl+L or Command+L. Paste a Subject
