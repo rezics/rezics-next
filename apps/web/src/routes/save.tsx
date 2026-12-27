@@ -7,7 +7,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { CodeXml, ExternalLinkIcon, LinkIcon, SearchIcon } from 'lucide-react';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { publicSubjectId, saveLink } from '../library/save-link';
 import { SaveLinkIdentity } from '../library/save-link-identity';
@@ -203,6 +203,7 @@ function LinkLanguage({ language, setLanguage }: LanguageChoice) {
       <FieldLabel htmlFor="save-language">{m.save_to_rezics_language()}</FieldLabel>
       <ChoiceField<Locale>
         id="save-language"
+        className="w-fit"
         value={language}
         onValueChange={setLanguage}
         items={locales.map((value) => ({ value, lang: value, label: languageName(value, value) ?? value }))}
@@ -267,7 +268,8 @@ function SaveEmbed({ link, language }: { link: NonNullable<ReturnType<typeof sav
   const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
   const [kind, setKind] = useState<'html' | 'href'>('html');
   const preview = useRef<HTMLDetailsElement>(null);
-  const manual = useRef<HTMLTextAreaElement>(null);
+  const url = useRef<HTMLTextAreaElement>(null);
+  const html = useRef<HTMLTextAreaElement>(null);
   async function copy(value: 'html' | 'href') {
     if (status === 'copying') return;
     setStatus('copying');
@@ -280,56 +282,88 @@ function SaveEmbed({ link, language }: { link: NonNullable<ReturnType<typeof sav
     }
   }
   useLayoutEffect(() => {
-    if (status !== 'failed' || !preview.current) return;
-    preview.current.open = true;
-    manual.current?.focus();
-    manual.current?.select();
-    manual.current?.scrollIntoView({ block: 'center' });
-  }, [status]);
+    if (status !== 'failed') return;
+    if (kind === 'html' && preview.current) preview.current.open = true;
+    const field = kind === 'html' ? html.current : url.current;
+    field?.focus();
+    field?.select();
+    field?.scrollIntoView({ block: 'center' });
+  }, [status, kind]);
 
   return (
     <div className="grid min-w-0 gap-3">
+      <div className="grid gap-1">
+        <a
+          href={link.path}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ui-control inline-flex w-fit flex-wrap items-center gap-x-2 rounded-sm text-sm text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span lang={language} className="text-base font-semibold underline underline-offset-4">
+            {link.label}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            {m.save_to_rezics_preview()} <ExternalLinkIcon aria-hidden className="size-4 shrink-0" />
+          </span>
+        </a>
+        <p className="text-sm text-muted-foreground">{m.save_to_rezics_result()}</p>
+      </div>
+      <SaveOutput ref={url} label="URL" value={link.href} failed={kind === 'href' && status === 'failed'} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="ui-control" aria-disabled={status === 'copying'} onClick={() => void copy('html')}>
-          <CodeXml aria-hidden /> {m.save_to_rezics_copy()}
+        <Button className="ui-control" aria-disabled={status === 'copying'} onClick={() => void copy('href')}>
+          <LinkIcon aria-hidden /> {m.book_share_copy()}
         </Button>
         <Button
           className="ui-control"
           variant="outline"
           aria-disabled={status === 'copying'}
-          onClick={() => void copy('href')}
+          onClick={() => void copy('html')}
         >
-          <LinkIcon aria-hidden /> {m.book_share_copy()}
+          <CodeXml aria-hidden /> {m.save_to_rezics_copy()}
         </Button>
-        <a
-          href={link.path}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ui-control inline-flex items-center gap-1 text-sm font-medium text-primary"
-        >
-          {m.save_to_rezics_preview()} <ExternalLinkIcon aria-hidden className="size-4" />
-        </a>
+        <p role="status" className="text-sm text-muted-foreground empty:hidden">
+          {status === 'copied' && (kind === 'html' ? m.wide_document_code_copied() : m.book_share_copied())}
+        </p>
       </div>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {status === 'copied' && (kind === 'html' ? m.wide_document_code_copied() : m.book_share_copied())}
-        {status === 'failed' && m.save_to_rezics_copy_failed()}
-      </p>
       <details ref={preview} className="min-w-0">
         <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium">
-          {kind === 'html' ? 'HTML' : 'URL'} · <span lang={language}>{link.label}</span>
+          HTML
         </NativeDisclosureSummary>
-        <Textarea
-          ref={manual}
-          aria-label={kind === 'html' ? 'HTML' : 'URL'}
-          spellCheck={false}
-          dir="ltr"
-          className="font-mono text-sm wrap-anywhere"
-          readOnly
-          value={link[kind]}
-          onFocus={(event) => event.currentTarget.select()}
-          onClick={(event) => event.currentTarget.select()}
-        />
+        <SaveOutput ref={html} label="HTML" value={link.html} failed={kind === 'html' && status === 'failed'} />
       </details>
     </div>
+  );
+}
+
+function SaveOutput({
+  ref,
+  label,
+  value,
+  failed,
+}: {
+  ref: Ref<HTMLTextAreaElement>;
+  label: 'HTML' | 'URL';
+  value: string;
+  failed: boolean;
+}) {
+  return (
+    <>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {m.save_to_rezics_copy_failed()}
+        </p>
+      )}
+      <Textarea
+        ref={ref}
+        aria-label={label}
+        spellCheck={false}
+        dir="ltr"
+        className="font-mono text-sm wrap-anywhere"
+        readOnly
+        value={value}
+        onFocus={(event) => event.currentTarget.select()}
+        onClick={(event) => event.currentTarget.select()}
+      />
+    </>
   );
 }

@@ -2333,6 +2333,7 @@
         "apps/web/src/editor/command-labels.ts",
         "apps/web/src/editor/preference-version.ts",
         "apps/web/src/books/catalogue/isbn-intake.ts",
+        "apps/web/src/atlas/atlas-block.ts",
         "apps/web/src/books/catalogue/server.ts",
         "apps/web/src/conversations/actions.ts",
         "apps/web/src/conversations/discovery.tsx",
@@ -2348,6 +2349,7 @@
         "apps/web/src/knowledge/table/workspace.tsx",
         "apps/web/src/paths/site-link.ts",
         "apps/web/src/product-entry-config.ts",
+        "apps/web/src/studio/hosted-import-preview.ts",
         "apps/web/src/product-entry-navigation.ts",
         "apps/web/src/products/directory.tsx",
         "apps/web/src/products/sites.ts",
@@ -2474,8 +2476,17 @@
       "id": "operations-resource",
       "kind": "contract",
       "owner": "platform",
-      "paths": ["packages/operations/src/resource.ts", "packages/operations/src/paths.ts"],
-      "publicEntries": ["@rezics/operations/resource", "@rezics/operations/paths"],
+      "paths": [
+        "packages/operations/src/resource.ts",
+        "packages/operations/src/paths.ts",
+        "packages/operations/src/entries.ts"
+      ],
+      "publicEntries": [
+        "@rezics/operations/resource",
+        "@rezics/operations/paths",
+        "@rezics/operations/entries",
+        "packages/operations/src/entries.ts"
+      ],
       "allowedDependencies": [],
       "capabilities": []
     },
@@ -2484,7 +2495,11 @@
       "kind": "core",
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
-      "excludes": ["packages/operations/src/resource.ts", "packages/operations/src/paths.ts"],
+      "excludes": [
+        "packages/operations/src/resource.ts",
+        "packages/operations/src/paths.ts",
+        "packages/operations/src/entries.ts"
+      ],
       "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]

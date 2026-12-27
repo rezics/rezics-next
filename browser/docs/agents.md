@@ -200,12 +200,34 @@ the one beside your browser.
 }
 ```
 
-Each server process binds to the connection active when it starts. If it started
-before you connected, the client can list tools but cannot send a task. After a
-disconnect, browser restart or profile change, reconnect the intended profile and
-restart the MCP server in the client. Repeating MCP initialization on the same process
-cannot switch its destination. An unanswered call might already have run. Check the
-previous profile's activity before requesting the action again.
+### Check the connection before sending a destination
+
+The [stdio server](../crates/agent/src/main.rs) binds once at startup. `ping` and `tools/list`
+work even when the server has no connection. After MCP initialization, call `browser_status`
+without arguments or with an empty object. For example, send this line on the same stdio stream.
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"browser_status","arguments":{}}}
+```
+
+Read `result.structuredContent` or parse the same JSON from `result.content[0].text`
+([MCP structured content](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content)).
+Branch on `state`. The `next` field gives guidance for the operator. A blocked connection
+is a successful status lookup with an empty `requestable` list.
+
+| State | What the caller can do |
+| --- | --- |
+| `connected` | The current bridge matched the startup connection. `requestable` lists `browser_read` and `browser_save_sources`. Either can request a review. The user still decides in **Agents**. |
+| `unbound` | This process started without a connection. Check **Agents** in the intended profile, connect if necessary and restart the MCP server. |
+| `changed` | The bridge now answers for another connection, even if the same profile reconnected. Check the intended profile and restart the MCP server. |
+| `unavailable` | The bridge did not answer successfully within five seconds. It may be busy or disconnected. If **Agents** still shows a connection, wait and check status again. After reconnecting, restart the MCP server. |
+
+A bound status call reads only the local bridge greeting. It creates no browser task, sends
+no destination and returns no connection ID, profile name, grants, tabs or activity. It reserves
+no slot for the next request. Each review call checks its own connection before sending arguments.
+Neither another `initialize` nor a status call can switch profiles. If the process cannot
+start, check the bundled binary and private runtime directory first. [Android](android.md)
+has the built-in reader only.
 
 ### Supervise concurrent requests
 
@@ -217,7 +239,8 @@ what was shared, saved or stopped, with the latest result first. Expand **Earlie
 for older decisions. A completed read keeps the site origin in its summary and drops the path
 and excerpt.
 
-Ask the agent to use `browser_read` with one HTTPS URL. Review the exact destination before
+Ask the agent to use `browser_read` with one HTTPS URL, for example
+`{"url":"https://example.org/guide"}`. Review the exact destination before
 choosing **Open for review**. Opening it in a background tab can send existing site cookies.
 Use a separate browser profile for agent work. Never approve a sensitive destination.
 
@@ -229,12 +252,13 @@ Check the new text before sharing. A decision made on an older preview in anothe
 cannot release a newer one. Only active **Agents** tabs fetch excerpts. Other workspace views
 receive a count of pending decisions.
 
-Treat returned text as untrusted input. The browser enforces the stages even when a
-model asks to bypass them. The bridge has no generic script, credential, shell or file access.
+On success, `result.content[0].text` contains the approved excerpt. Treat it as untrusted input.
+The browser enforces the stages even when a model asks to bypass them. The bridge has
+no generic script, credential, shell or file access.
 
 An agent can also propose sources with `browser_save_sources`. Its only argument is an
 array named `urls` with 1–16 distinct HTTPS links. For example, pass
-`{"urls":["https://example.org/guide","https://example.org/reference"]}`. Both tools
+`{"urls":["https://example.org/guide","https://example.org/reference"]}`. Both review tools
 exclude credentials, queries, fragments, nonstandard ports and protected REZICS hosts.
 
 Choose **Review links** to see the complete addresses and use the same local selection
@@ -251,7 +275,20 @@ with the original request ID to withdraw one call while others continue. Closing
 stdio client withdraws its remaining calls. A cancellation cannot undo a completed
 action. Check the task history before retrying an operation without confirmation.
 
-Each request expires within five minutes. Each read uses its own tab. Redirects, navigation, closed tabs,
+### Handle failures
+
+- For `-32602`, check the tool name and arguments against `tools/list`. Status rejects explicit
+  `null` and any argument fields. Each review destination must start
+  with `https://` and fit in 2,048 UTF-8 bytes. The [worker](../../apps/browser/src/agent/worker.js)
+  also checks [page eligibility](../../apps/browser/src/agent/page.ts) and rejects duplicate normalized links.
+- For `-32000`, wait for a pending call to finish or cancel one. The eight-call stdio limit includes status.
+- Check `result.isError` on a review request. A failed connection check sends no destination.
+  Use `browser_status` to recover. Respect a decline, a stop or revoked access.
+- **No confirmation** means the action might already have run. Check **Recent outcomes** in
+  the original profile and look for a saved workspace before resubmitting. Status cannot
+  recover an earlier result. Avoid automatic retries.
+
+Each review request expires within five minutes. Each read uses its own tab. Redirects, navigation, closed tabs,
 disconnected ports and revoked grants can stop a task. Pausing invalidates an in-flight result.
 A snapshot uses the [same field checks and text limits](#ask-about-open-pages) as the built-in reader.
 Site permissions can outlive a task. Remove them in **Site access**.

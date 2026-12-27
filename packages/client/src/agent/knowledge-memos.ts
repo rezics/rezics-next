@@ -114,6 +114,7 @@ export function memoTools(context: AgentContext) {
         );
       },
       'draft',
+      'replace',
     ),
     tool(
       'knowledge_memo_trash',

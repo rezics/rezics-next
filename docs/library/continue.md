@@ -12,6 +12,9 @@ This is the owner contract for the private Library Continue row. It adopts the b
 This specification and its native red cases precede runtime implementation. They do not establish a working route,
 complete Library, measured cost, a new Collection kind or a new owner-query leaf.
 
+See the [Library agent guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md#find-where-to-resume)
+for reading one private page and handling preparation.
+
 ## Membership and independence
 
 Continue is the canonical unique union of the viewer's own subjects supported by either:

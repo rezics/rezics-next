@@ -227,6 +227,7 @@ function StatementsRead({
         const target = document.getElementById(focus);
         const link = target?.querySelector<HTMLAnchorElement>('a[data-content-item-link="statement"]');
         (link ?? target)?.focus();
+        if (focus === 'statement-lines') target?.scrollIntoView({ block: 'start' });
       }
     } else if (display.observed?.kind === 'failed') windows.failed(address, sourceToken, origin.isCurrent());
   }, [address, display, origin, sourceToken, windows]);
@@ -267,8 +268,15 @@ function StatementsRead({
       <StatementPayment statement={receipt} locale={address.locale} saved />
     ) : undefined;
   const navigation = windows.controls(address, display.page);
-  const onMovement = (event: MouseEvent<HTMLAnchorElement>) =>
-    windows.markKeyboardActivation(event.currentTarget.href, address.locale, event.detail === 0);
+  const onMovement = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    // Line paging replaces content below the statement and payment record at both widths.
+    windows.markPageActivation(
+      event.currentTarget.href,
+      address.locale,
+      address.kind === 'detail' || event.detail === 0,
+    );
+  };
   const onRetry = () => {
     if (origin.isCurrent()) void query.refetch();
   };

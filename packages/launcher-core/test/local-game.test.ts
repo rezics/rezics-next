@@ -77,6 +77,23 @@ test('rename keeps the Subject, backup and unrelated stored fields and rejects a
   await expect(update('Renamed')).rejects.toThrow('settings changed');
 });
 
+test('a move and a concurrent local import can only claim the new program once', async () => {
+  const { launcher, game, root, instance, settings, store } = await fixture();
+  const executable = join(game, 'Moved.exe');
+  await writeFile(executable, 'fixture', { mode: 0o700 });
+  const before = await settings();
+  const results = await Promise.allSettled([
+    launcher.updateLocalGameSettings(instance.id, { executable }, before.revision),
+    launcher.importLocalGame({ name: 'Concurrent import', executable, workingDirectory: root }),
+  ]);
+  const winner = results.find((result) => result.status === 'fulfilled');
+  const conflict = results.find((result) => result.status === 'rejected');
+  expect(conflict?.reason.message).toContain('Another installation');
+  const owners = (await store.localGameLocations()).filter((record) => record.executable === executable);
+  expect(owners.map((record) => record.id)).toEqual([winner?.value.id]);
+  if (winner?.value.id !== instance.id) expect(await settings()).toEqual(before);
+});
+
 test('locating a moved executable follows the default folders without rebuilding the game or its backup', async () => {
   const {
     launcher,

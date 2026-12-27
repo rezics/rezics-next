@@ -10,50 +10,92 @@ export const command = (key: string) => ({ headers: { 'idempotency-key': JSON.st
 
 export class AgentError extends Error {
   declare readonly cause?: KernelFailure;
+
+  constructor(
+    message: string,
+    private readonly recovery: {
+      code: string;
+      next: string;
+      status?: number;
+      effect_status?: KernelProblem['effect_status'];
+      retryable?: boolean;
+      request_id?: string;
+      retryAfterSeconds?: number;
+    } = { code: 'operation_failed', next: 'review_request' },
+    options?: { cause: KernelFailure },
+  ) {
+    super(message, options);
+  }
+
+  /** The trusted SDK retains cause. Never serialize the native body or its extensions to a tool client. */
+  toJSON() {
+    return { ...this.recovery, message: this.message };
+  }
 }
 
 const uncertain = 'Retry an uncertain write only with its original key and payload.';
 
-function advice(problem: KernelProblem): string {
+function advice(problem: KernelProblem) {
   if (problem.effect_status === 'applied')
-    return 'The command was applied. Read the current state without resubmitting.';
-  if (problem.effect_status === 'unknown') return uncertain;
-  if (problem.code === 'platform_closed') return 'This operation is not open on this platform.';
+    return { next: 'read_state', message: 'The command was applied. Read the current state without resubmitting.' };
+  if (problem.effect_status === 'unknown') return { next: 'reconcile', message: uncertain };
+  if (problem.code === 'platform_closed')
+    return { next: 'stop', message: 'This operation is not open on this platform.' };
   if (problem.code === 'stale_cursor' || problem.code === 'invalid_cursor')
-    return 'Restart the same selection without a cursor.';
-  if (problem.retryable) return 'Retry with the same input and key.';
+    return { next: 'restart_selection', message: 'Request the first page or recover the initial cursor from status.' };
+  if (problem.retryable) return { next: 'retry_same_request', message: 'Retry with the same input and key.' };
   switch (problem.status) {
     case 401:
     case 403:
-      return 'Check the host grant and account permissions.';
+      return { next: 'check_access', message: 'Check the host grant and account permissions.' };
     case 404:
-      return 'Check the selected identity, visibility and revision.';
+      return { next: 'check_target', message: 'Check the selected identity, visibility and revision.' };
     case 409:
     case 412:
     case 422:
-      return 'Read the current state and review the original request.';
+      return { next: 'review_state', message: 'Read the current state and review the original request.' };
     default:
-      return 'Review the request before trying again.';
+      return { next: 'review_request', message: 'Review the request before trying again.' };
   }
 }
 
-/** CLI and MCP expose only the message. Keep native details and extensions out of it. */
 function agentFailure(failure: KernelFailure) {
   const status = failure.status === null ? '' : ' (HTTP ' + failure.status + ')';
   const now = Date.now();
   const deadline = parseRetryAfterDeadline(failure.retryAfter, now);
-  const wait = deadline && deadline > now ? ' Wait ' + Math.ceil((deadline - now) / 1000) + ' seconds.' : '';
+  const seconds = deadline && deadline > now ? Math.ceil((deadline - now) / 1000) : 0;
+  const wait = seconds ? ' Wait ' + seconds + ' seconds.' : '';
+  const response = {
+    ...(failure.status !== null && { status: failure.status }),
+    ...(seconds && { retryAfterSeconds: seconds }),
+  };
   if (failure.kind !== 'problem') {
     const reason = failure.kind === 'transport' ? 'No Kernel response' : 'Invalid Kernel response';
-    return new AgentError(reason + status + '.' + wait + ' ' + uncertain, { cause: failure });
+    return new AgentError(
+      reason + status + '.' + wait + ' ' + uncertain,
+      { ...response, code: failure.kind, next: 'reconcile' },
+      { cause: failure },
+    );
   }
   const p = failure.problem;
+  const { next, message } = advice(p);
   const trace = /^[a-zA-Z0-9_-]{1,64}$/.test(p.request_id) ? ' request_id=' + p.request_id : '';
   const metadata = p.code + status + ' effect_status=' + p.effect_status + ' retryable=' + p.retryable + trace;
   // A refusal speaks only for this attempt. It cannot resolve a previous lost reply.
   const earlier =
     p.effect_status === 'not_applied' ? ' Keep the original key and payload for any earlier lost reply.' : '';
-  return new AgentError(metadata + '.' + wait + ' ' + advice(p) + earlier, { cause: failure });
+  return new AgentError(
+    metadata + '.' + wait + ' ' + message + earlier,
+    {
+      ...response,
+      code: p.code,
+      next,
+      effect_status: p.effect_status,
+      retryable: p.retryable,
+      ...(trace && { request_id: p.request_id }),
+    },
+    { cause: failure },
+  );
 }
 
 export function result<T>(response: { status: number; data: T | null }): T {
@@ -74,6 +116,7 @@ export interface AgentOptions {
 export interface AgentContext {
   kernel(): KernelClient;
   account(): string;
+  describe(name: string): AgentTool['spec'] & { access: Access };
 }
 
 export function tool<T extends TSchema>(
@@ -82,21 +125,15 @@ export function tool<T extends TSchema>(
   inputSchema: T,
   invoke: (input: Static<T>) => unknown,
   access: Access = 'read',
+  effect?: 'read' | 'replace',
 ) {
   const spec = {
     name,
     description,
     inputSchema,
     annotations: {
-      readOnlyHint: access === 'local' || access === 'read' || access === 'private',
-      ...(access === 'discard' ||
-      access === 'publish' ||
-      name === 'conversation_update' ||
-      name === 'knowledge_revise' ||
-      name === 'knowledge_memo_revise' ||
-      name === 'feed_configuration_save'
-        ? { destructiveHint: true }
-        : {}),
+      readOnlyHint: effect === 'read' || access === 'local' || access === 'read' || access === 'private',
+      ...(access === 'discard' || access === 'publish' || effect === 'replace' ? { destructiveHint: true } : {}),
       openWorldHint: access !== 'local',
     },
   };
@@ -113,7 +150,10 @@ export function tool<T extends TSchema>(
             : first
               ? first.keyword + ' at ' + first.schemaPath.slice(0, 180)
               : 'Check inputSchema';
-        throw new AgentError('Invalid arguments for ' + name + '. ' + hint + '.');
+        throw new AgentError('Invalid arguments for ' + name + '. ' + hint + '.', {
+          code: 'invalid_arguments',
+          next: 'inspect_schema',
+        });
       }
       return invoke(input as Static<T>);
     },
@@ -171,6 +211,12 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
   if (access !== 'read' && access !== 'draft' && access !== 'publish')
     throw new AgentError('Choose read, draft or publish access.');
   const client = origin ? connect(origin, options) : undefined;
+  const allowed = new Map<string, AgentTool>();
+  function lookup(name: string) {
+    const entry = allowed.get(name);
+    if (!entry) throw new AgentError('Unknown or disabled tool.', { code: 'tool_unavailable', next: 'list_tools' });
+    return entry;
+  }
   const context: AgentContext = {
     kernel() {
       if (!client) throw new AgentError('Configure the Kernel origin first.');
@@ -179,6 +225,10 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     account() {
       if (!accountId || !token) throw new AgentError('Configure the account and token in the host first.');
       return accountId;
+    },
+    describe(name) {
+      const { spec, access } = lookup(name);
+      return { ...spec, access };
     },
   };
   function enabled(level: Access) {
@@ -190,7 +240,6 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     if (level === 'discard') return allowDiscard === true && access !== 'read';
     return access === 'publish' || (access === 'draft' && level === 'draft');
   }
-  const allowed = new Map<string, AgentTool>();
   for (const entry of build(context)) {
     if (!enabled(entry.access)) continue;
     if (allowed.has(entry.spec.name)) throw new AgentError('Duplicate tool name.');
@@ -200,8 +249,7 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     tools: [...allowed.values()].map((entry) => entry.spec),
     permissions: [...allowed.values()].map(({ spec, access }) => ({ name: spec.name, access })),
     async call(name: string, input: unknown) {
-      const entry = allowed.get(name);
-      if (!entry) throw new AgentError('Unknown or disabled tool.');
+      const entry = lookup(name);
       try {
         return await entry.call(input);
       } catch (error) {

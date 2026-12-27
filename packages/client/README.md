@@ -29,7 +29,9 @@ For a write, `effect_status: applied` requires reading current state without res
 missing valid reply, keep the original payload and idempotency key. A later `not_applied` refusal describes only
 that attempt. For a retryable refusal use the same input and key after the delay. A `platform_closed` response
 indicates platform availability. A `forbidden` response concerns authorization. The Agent exposes the typed
-failure in `AgentError.cause` while CLI and MCP messages omit private details and extensions.
+failure in `AgentError.cause`. Use `AgentError.toJSON()` across a trust boundary. It returns
+`code`, `message`, `next` and available status, delay, request ID, retry and effect fields.
+The CLI and MCP expose this projection under `error`. Private details and extensions stay in the host.
 
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
@@ -57,6 +59,18 @@ across pages with identical caps.
 fresh idempotency key. It confirms the resulting layout with a fresh owner read. The
 [Feeds skill](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#edit-private-feeds-and-the-sidebar)
 describes row updates, full-list replacements, removals and retry behavior.
+
+Call `agent.call('rezics_capabilities', { tool: 'knowledge_prepare' })` to inspect one
+enabled tool's schema, access and effect hints. The `api` topic includes offline navigation
+through `rezics_destinations` and viewer-specific discovery through `rezics_operations` and
+`rezics_operation`. Use the [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md)
+for continuations and recovery.
+
+Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md).
+For [private exports](../../docs/library/export.md), additionally set `allowLibraryExport: true`
+and select `draft` or `publish` access only in a host approved to receive those records.
+The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md) covers page recovery and cancellation.
+
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
 Generate `src/kernel/` and the public documents together with

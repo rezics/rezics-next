@@ -5,7 +5,8 @@ import { ActionBar } from '@rezics/ui/toolbar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCapture } from './services';
 import { researchSet, sameCapture, type ResearchSet, type SavedClip } from './saved';
-import { ClipOptions, defaults, ExportPreview, type Inclusion, type Source } from './export';
+import { defaultInclusion, type ClipExportSource, type Inclusion } from './clip-export';
+import { ClipOptions, ExportPreview } from './export';
 
 export function SetList({
   replace,
@@ -263,10 +264,10 @@ export function SetReview({
     focus.current = undefined;
   }, [ids, clips]);
 
-  const sources: Source[] = [];
+  const sources: ClipExportSource[] = [];
   for (const id of ids) {
     const clip = clips?.get(id);
-    if (clip) sources.push({ clip, include: options.get(id) ?? defaults(clip) });
+    if (clip) sources.push({ clip, include: options.get(id) ?? defaultInclusion(clip) });
   }
   const complete = sources.length === ids.length;
 
@@ -480,7 +481,7 @@ export function SetReview({
                       <div role="group" aria-label={'Clip ' + (index + 1) + ' · ' + clip.title}>
                         <ClipOptions
                           clip={clip}
-                          include={options.get(id) ?? defaults(clip)}
+                          include={options.get(id) ?? defaultInclusion(clip)}
                           change={(value) => update(new Map(options).set(id, value))}
                         />
                       </div>

@@ -5,7 +5,8 @@ import { revisionDocumentImageIds } from '../threads/exact-revision-media';
 import { prepareWriting } from '../threads/local-writing-draft';
 import { admitWriting, exportWriting } from '../threads/portable-writing';
 import { atlasInput, readAtlasInput, readInput } from '../threads/subject-boards/model';
-import { atlasBlock, makeReference, matchesRelease, openView, releaseQuery, toggleLayer } from './embed-model';
+import { atlasBlock } from './atlas-block';
+import { makeReference, matchesRelease, openView, releaseQuery, toggleLayer } from './embed-model';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const upload = '22222222-2222-4222-8222-222222222222';

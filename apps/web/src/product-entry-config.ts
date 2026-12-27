@@ -1,19 +1,10 @@
 import { websiteOriginFields } from '../../../packages/auth-contract/src/website-origins.ts';
 import { PAGE_GLOBAL_CONTEXT } from '../../../packages/composition/src/page-context.ts';
+import { entryPaths, productPaths } from '../../../packages/operations/src/entries.ts';
 import { isZoneSubjectId } from './zones/destinations';
 
 // Keep this module usable by release preparation before Web dependencies or generated locales exist.
-export const productPaths = {
-  notes: '/knowledge',
-  studio: '/studio',
-  dialogue: '/studio/conversations',
-  research: '/knowledge/research',
-  compare: '/catalogue/compare',
-  cite: '/cite',
-  lists: '/collections',
-  rank: '/rank',
-  worlds: '/atlases',
-} as const;
+export { entryPaths, productPaths };
 
 export type ProductId = keyof typeof productPaths;
 export const productIds = Object.keys(productPaths) as readonly ProductId[];
@@ -21,16 +12,6 @@ export const productIds = Object.keys(productPaths) as readonly ProductId[];
 export function isProductId(key: unknown): key is ProductId {
   return typeof key === 'string' && Object.hasOwn(productPaths, key);
 }
-
-export const entryPaths = {
-  ...productPaths,
-  library: '/library',
-  discussions: '/discussions',
-  search: '/search',
-  catalogue: '/discover',
-  realms: '/realms/directory',
-  zones: '/zones',
-} as const;
 
 export type ProductEntry = {
   origin: string;

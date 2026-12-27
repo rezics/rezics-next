@@ -5,28 +5,20 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Toggle } from '@rezics/ui/shadcn/toggle';
 import { PassageNavigation } from './passage-navigation.tsx';
-import { PassageSearch, queryLimit } from './passage-search.ts';
+import { PassageSearch, queryLimit, pageSize } from './passage-search.ts';
 import { useManuscriptList } from './manuscript-list.ts';
 
-const pageSize = 20;
-
 function Passage({ search, from }: { search: PassageSearch; from: number }) {
-  const { doc, query } = search;
-  const line = doc.lineAt(from);
-  const to = from + query.length;
-  const before = doc.sliceString(Math.max(line.from, from - 48), from);
-  const after = doc.sliceString(to, Math.min(to + 64, line.to));
+  const { line, column, before, text, after } = search.passage(from);
   return (
     <>
       <span className="text-xs text-muted-foreground tabular-nums">
-        Line {line.number} · Col {from - line.from + 1}
+        Line {line} · Col {column}
       </span>
       <bdi>
-        {from - before.length > line.from && '…'}
-        {before.replace(/^[\uDC00-\uDFFF]/, '')}
-        <mark className="bg-destination/20 font-bold text-foreground">{doc.sliceString(from, to)}</mark>
-        {after.replace(/[\uD800-\uDBFF]$/, '')}
-        {to + after.length < line.to && '…'}
+        {before}
+        <mark className="bg-destination/20 font-bold text-foreground">{text}</mark>
+        {after}
       </bdi>
     </>
   );

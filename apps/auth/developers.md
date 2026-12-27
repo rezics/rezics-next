@@ -7,6 +7,22 @@ The [developer guide](src/developer-guide.tsx) at
 `server.ts` example, with the callback and Bun commands beside it. The build packages the example as
 public text. No session data, application identifier or deployment secret is embedded in that file.
 
+## Offer a save link
+
+Choose **Create a Save to REZICS link** at the top of the guide. You can also
+[open the generator directly](https://rezics.com/en/save) without signing in or registering an app.
+For a book with multiple editions, check the format, publication date and ISBN on the
+[public destination](../web/save-to-rezics.md) before copying. Changing the link language keeps
+the selected edition. Readers decide whether to save it. Your site receives no confirmation.
+
+For example, a French shop selling an English hardback can choose that hardback and set
+**Link language** to French. Preview the destination in a new tab. The label should read
+**Enregistrer dans REZICS** and the ISBN should still match the English hardback. Return to the
+generator and choose **Copy link** for an existing button or **Copy HTML** for a new link.
+
+See the [publisher comparison](../../docs/research/product-visits/save-links.md) for the choice of a plain
+link, the limits of title matching and why clicks cannot confirm saves.
+
 ## Choose a publisher
 
 Personal apps belong to the signed-in account. On the organization’s membership page, owners can open
@@ -38,9 +54,6 @@ at most 512 characters, without credentials, a query or a fragment. A bare origi
 Use the exact registered URI at sign-in. The issuer is the current origin followed by `/connect`. Discovery is at
 `/connect/.well-known/openid-configuration`. Follow the [working sign-in example](../../examples/connect/README.md)
 to set up a local callback and validate the returned identity.
-
-For a catalogue or book page, use [Save to REZICS](../web/save-to-rezics.md). It opens a private review for the
-reader. The publisher needs no app registration or sign-in client.
 
 ## Read one book’s status offline
 

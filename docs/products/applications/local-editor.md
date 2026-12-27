@@ -108,6 +108,84 @@ Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
 saves revisions there independently of your file.
 
+## Headless Markdown session
+
+A trusted Bun host can edit one temporary manuscript without starting Tauri.
+Run `bun apps/local-editor/scripts/headless-journey.ts` from the repository root
+for a [working example](../../../apps/local-editor/scripts/headless-journey.ts).
+It creates its own files, edits a draft, follows a second page of matches, compares
+an external change, saves a copy and checks both files before removing them.
+
+Keep the [SDK](../../../apps/local-editor/src/headless.ts) in the host. Give
+`openMarkdownSession({ original, copy })` two canonical absolute `.md` paths in
+the same private temporary directory. Keep that directory stable for the visit.
+Use a regular UTF-8 original up to 16 MiB with no symbolic link or additional
+hard links. The host reads it without write access. Choose a new name for the copy.
+
+To keep one visit open over standard input, have the host set `original` and
+`copy` to those paths and start the [Bun example](../../../apps/local-editor/scripts/headless-session.ts)
+from the repository root.
+
+```sh
+bun apps/local-editor/scripts/headless-session.ts "$original" "$copy"
+```
+
+The first line reports `operations` and `state` or an open failure. Send one
+UTF-8 JSON request per line, up to 256 KiB. Wait for each JSON response and
+replace `VERSION` below with its latest `state.version`. Closing standard input
+discards an unsaved visit. A successful `saveCopy` prints the result and exits.
+
+```text
+{"id":"state"}
+{"id":"read","version":"VERSION"}
+{"id":"find","version":"VERSION","query":"Harbour"}
+```
+
+For direct SDK use, call `const visit = await openMarkdownSession({ original, copy })`.
+Give the caller the JSON catalog `editorOperations`. Its keys are operation IDs.
+Each entry describes its parameters and effect. Forward only JSON requests to
+`visit.run(request, signal?)`. Keep paths, the SDK and disposal in the host.
+Unknown fields are rejected. An open failure returns `{ ok: false, error, next }`.
+Each operation returns `ok`, the latest `state`, suggested `next` actions and either
+`data` or an `error` code. The host handles `request-grant` by choosing a fresh pair.
+
+- `{"id":"state"}` reports the version, dirty flag, selection, navigation, length,
+  line count, last observation of the original and whether the session has closed.
+  Include the current `version` in every other request. After `stale-version`,
+  inspect the current draft and reselect the range before editing.
+- `read` returns up to 32,768 UTF-16 units of Source. Line breaks count as one
+  unit. `edit` replaces `[from, to)` with `insert` in memory. Use zero-based Source
+  offsets and keep surrogate pairs together. Lines and columns start at one.
+  Each edit serializes the draft to enforce the same 16 MiB limit as the file.
+- `find` searches unsaved text and returns up to 20 matches with nearby words.
+  Pass a match's `from` and `to` to `jump`. Use `back` or `forward` to revisit a
+  selection. For `read`, `find` and `compare`, repeat the request with
+  `offset: data.nextOffset` while a next offset is present.
+- `check` rereads the original. If `state.original` is `changed`, `compare`
+  returns one change at a time with a Source jump range, or reports `identical`
+  or `full-text`. For full text, use `read` with `side: 'edits'` or
+  `side: 'external'`. Each side uses its own raw offsets including original
+  line endings. When the original is `unavailable`, only the draft can be read.
+- `saveCopy` stages the whole draft, then checks the original again. If this
+  reveals a new change, `original-changed` keeps the draft open for review.
+  Use the returned version to save an independent copy. Publication requires
+  [hard link support](https://man7.org/linux/man-pages/man2/link.2.html).
+  If the name is taken, `destination-exists` leaves the other file intact.
+
+After creating the copy, the SDK rereads both files. `data.verification.original`
+compares the original with its last observation before publication.
+`data.verification.copy` compares the new file with the serialized draft.
+Each reports `match`, `changed` for different content or `unavailable` if the
+file cannot be safely identified and read. The result contains no paths or
+file text. Even if verification fails, `data.saved` remains true. Inspect the
+files in the host and avoid repeating the write.
+
+Run one request at a time. Overlapping requests return `busy`. An aborted
+`AbortSignal` stops dispatch. A running search also checks between batches
+and returns `cancelled` without moving the selection. Once a save starts,
+wait for its result. Successful publication closes the session. To abandon
+a draft, call `visit.dispose()` when idle. It returns false during a request.
+
 ## Design and limits
 
 [KDE ghostwriter](https://ghostwriter.kde.org/) describes keyboard jumps from
