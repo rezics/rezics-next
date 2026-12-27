@@ -1,4 +1,5 @@
 import type { Clipping } from '@rezics/web-clipper';
+import { setLimit, validSelection } from './selection';
 
 export interface SavedClip extends Clipping {
   id: string;
@@ -14,7 +15,6 @@ export interface SavedClip extends Clipping {
 }
 
 export const clipPageSize = 20;
-export const setLimit = 32;
 export const setPageSize = 10;
 
 export interface ResearchSet {
@@ -264,10 +264,6 @@ export function listSets(after?: string) {
     request.onsuccess = () =>
       done({ sets: request.result.slice(0, setPageSize), more: request.result.length > setPageSize });
   });
-}
-
-function validSelection(ids: string[]) {
-  return ids.length > 0 && ids.length <= setLimit && new Set(ids).size === ids.length;
 }
 
 export function researchSet(name: string, ids: string[]): ResearchSet {
