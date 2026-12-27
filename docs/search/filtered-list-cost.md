@@ -159,6 +159,26 @@ work after index descent. First and Next need no private result writes in that c
 support and membership checks, both disclosures, the [window lookup](../../services/kernel/src/search/collection-title-window.ts),
 change coverage and the closing proof. The number displayed does not price the whole request.
 
+For a lower bound, put an unlisted list, its curator and the Books on one home. Give each Book
+one direct support, the same English title, a description, author, illustrator, date and keyword,
+with two shared visible targets. Assume an anonymous visitor, a warm release, direct editorial
+facts, a window miss and no changes. Price First and Next separately. Each page already needs
+**at least 50 PostgreSQL statements** including transaction controls.
+
+| Work on one page | Statements |
+| --- | ---: |
+| [Parent and canonical authority](../../services/kernel/src/access/collection-guest.ts) | 3 |
+| Two heads, ranges and membership proofs, four disclosures, window, barrier and two coverage reads | 14 |
+| [Requested cards](../../services/kernel/src/semantic/search-relations.ts) and their targets at two observations | 20 |
+| Published figures | 2 |
+| Search exposure and release checks | 6 |
+| HTTP response summaries | 5 |
+
+Add six engine inventory requests and two name analyses. Different names can cost more.
+This already misses the 12-statement and single-checkout limits. Count additional policy,
+provenance, media, cold data and fallback work separately. A bounded range or a fast mock
+of the reader cannot establish page admission.
+
 Unfinished work can retain one page and a resume position for the visit. A lost response can
 also leave a ready page. At most 101 locators occupy 18,787 encoded bytes, plus metadata.
 The shared build still reads every support, writes one key per terminal, reacts to edits
@@ -175,6 +195,9 @@ original plan.
 - With every Book matching and a six-byte order key, each retained result charges
   `256 + 2 × 6` bytes. The 64 MiB slot cannot hold even 251,000 matches. The implementation
   can discover this during preparation and retire the order before returning a page.
+  With [relevance order](../../services/kernel/src/search/collection-ordered-page.ts), a
+  52-byte key charges 360 bytes. Match 186,414 exceeds the same slot. The highest scoring
+  match can be last in source order, so truncating preparation changes the first page.
   This is a gap against [admission](../filtered-lists.md#admission-and-useful-pages).
 - Independent visits multiply both costs. The [shared pool](../../services/kernel/src/search/collection-visit-create.sql)
   limits occupancy. It cannot ensure timely admission while abandoned orders await
