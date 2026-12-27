@@ -123,6 +123,11 @@ binding AS MATERIALIZED (
       AND semantic.public_filter_native_json(d.capture::jsonb)->'bookTypeList'='true'::jsonb))
     /* semantic.fresh-original */
     AND o.book_rank_copy_cut IS NULL AND b.book_rank_predicate IS NULL
+    AND (r.physical_target ~ 'discovery-g[1-9][0-9]*$' OR (
+      pg.id=i.start_id AND pg.deadline=i.deadline AND pg.deadline>i.now AND pg.ceiling/6<=$6::integer
+      AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL
+      AND b.book_withdrawals IS NULL AND b.book_request_capture IS NULL
+      AND semantic.public_filter_native_json(d.capture::jsonb)->'bookTypeList'='true'::jsonb))
     /* semantic.end-fresh-original */
     AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
     AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
@@ -241,6 +246,7 @@ binding AS MATERIALIZED (
         SELECT e.id,e.execution,e.consumer_window,e.page_ordinal,e.page_parent,e.page_consumed,e.page_size,e.page_raw,e.page_status
         FROM member b JOIN search.public_filter_execution e ON (e.partition_no,e.page_id)=(b.partition_no,b.page_id)
         WHERE b.page_id IS NOT NULL AND (SELECT execution_id FROM member) IS NOT NULL
+          /* semantic.fresh-original */ AND e.observation=b.observation /* semantic.end-fresh-original */
           AND NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced) AND NOT EXISTS(SELECT 1 FROM heads)
         UNION ALL
         SELECT e.id,e.execution,e.consumer_window,e.page_ordinal,e.page_parent,e.page_consumed,e.page_size,e.page_raw,e.page_status

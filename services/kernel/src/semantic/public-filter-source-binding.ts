@@ -4377,7 +4377,7 @@ export function createNativePublicFilterSourceBinding(
           // The insert recorded native_snapshot before this invocation could dispatch a PIT.
           // An uncertain or recovered opening cannot carry that receipt into another page.
           const retainOpening = (observation: string) => {
-            if (originalOpening)
+            if (originalOpening && cut.row.withdrawal_digest === null)
               retainOriginalOpening(context, { pool, bootstrap: id, observation, cut: originalOpening });
           };
           freeze(bootstrap);
@@ -4711,8 +4711,10 @@ export function createNativePublicFilterSourceBinding(
                     const result = await batch;
                     addCost(adoptionCost, result.cost);
                     if ('reason' in result) return { ...result, cost: adoptionCost };
-                    if (result.adopted)
+                    if (result.adopted) {
+                      retainOpening(q.snapshot.observation);
                       return { status: 'adopted' as const, bootstrap, queried: q, cost: adoptionCost };
+                    }
                     // Resolve a legacy payload or concurrent loss through the original custody error mapping.
                   }
                   const retained = await ports.search.readConsumerCustody(pool, { queried: q }, { deadline });
@@ -4871,12 +4873,14 @@ export function createNativePublicFilterSourceBinding(
             snapshot === 'pit' &&
             !discoveryBook &&
             !assets &&
-            !bookList &&
             !('purpose' in capture) &&
             capture.after === undefined &&
             (mixed
               ? independent
-              : capture.sort === 'id' && !capture.text && !!capture.filterDocument && 'type' in capture.filterDocument);
+              : bookList &&
+                capture.sort === 'name' &&
+                !capture.text &&
+                isDeepStrictEqual(capture.filterDocument, { type: { in: ['schema:Book'] } }));
           // The two extra points are the local database identity and restore generation.
           const lineage = ordinaryOpening ? `,(${originalOpeningSql}) AS original_opening` : '';
           const footprint = assets
@@ -4886,10 +4890,10 @@ export function createNativePublicFilterSourceBinding(
                 ? '23:32:2'
                 : '21:30:2'
               : bookList
-                ? '36:52:1'
-                : ordinaryOpening
-                  ? '20:26:1'
-                  : '18:24:1';
+                ? ordinaryOpening
+                  ? '38:54:1'
+                  : '36:52:1'
+                : '18:24:1';
           const statement = {
             name: workParts
               ? 'semantic_attach_ranked_discovery_book_pit_v2'
@@ -4902,16 +4906,14 @@ export function createNativePublicFilterSourceBinding(
                       : ordinaryOpening
                         ? 'semantic_attach_mixed_opening_v1'
                         : 'semantic_attach_mixed_request_pit_v1'
-                    : ordinaryOpening
-                      ? 'semantic_attach_subject_opening_v1'
-                      : 'semantic_attach_request_pit_v3'
+                    : 'semantic_attach_request_pit_v3'
                   : mixed
                     ? 'semantic_attach_mixed_coverage_v1'
                     : bookList
-                      ? 'semantic_attach_book_coverage_v1'
-                      : ordinaryOpening
-                        ? 'semantic_attach_subject_coverage_opening_v1'
-                        : 'semantic_attach_subject_coverage_v1',
+                      ? ordinaryOpening
+                        ? 'semantic_attach_book_opening_v1'
+                        : 'semantic_attach_book_coverage_v1'
+                      : 'semantic_attach_subject_coverage_v1',
             text: attachment
               ? `/* semantic.native-keyed:${workParts ? `${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3` : `${bookAttachPoints}:${bookAttachKeys}:2`} */\n${attachment.text}`
               : `/* semantic.native-keyed:${footprint} */

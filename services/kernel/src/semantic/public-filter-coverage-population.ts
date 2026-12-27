@@ -48,7 +48,10 @@ const statement = population.replace(
 );
 const originalSubjectFinal = population
   .replace('/* semantic.store-lineage */ SELECT NULL::text', () => originalOpeningSql)
-  .replace('/* semantic.positioned-original */ SELECT FROM semantic.subject t WHERE false', () => positionedOriginalCopy);
+  .replace(
+    '/* semantic.positioned-original */ SELECT FROM semantic.subject t WHERE false',
+    () => positionedOriginalCopy,
+  );
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
@@ -986,7 +989,23 @@ async function readPopulations(
       new Set(members.map((m) => m.start_id)).size !== members.length
     )
       return unready();
-    if (bookPage) {
+    const member = members[0]!;
+    const discovery = /discovery-g[1-9][0-9]*$/.test(member.physical_target);
+    // A direct Book list uses the page envelope even for a single FINAL.
+    // A composed group always keeps its own shared binding and cost controls.
+    const candidate =
+      final &&
+      members.length === 1 &&
+      !publication &&
+      !facet &&
+      member.rank_original === undefined &&
+      member.rank_seal_transaction === undefined &&
+      (discovery ? joined && !bookPage : bookPage)
+        ? originalOpenings.get(requests[0]!.context)
+        : undefined;
+    const receipt = candidate?.pool === pool && candidate.observation === member.observation ? candidate : undefined;
+    if (receipt) originalOpenings.delete(requests[0]!.context);
+    if (bookPage && !receipt) {
       for (const cost of costs) {
         cost.inputKeys = cost.dependencyPoints = cost.rows = cost.resultWrites = 0;
       }
@@ -1015,8 +1034,6 @@ async function readPopulations(
     }
     // The publication seal binds one prepared execution with no page or window.
     // validBindings still decodes it and demands the exact start and empty own rows.
-    const member = members[0]!;
-    const discovery = /discovery-g[1-9][0-9]*$/.test(member.physical_target);
     const resume =
       discovery && !final && !handedOff && !publication && joined && member.page_id !== null
         ? cleanDiscoveryResumes.get(requests[0]!.context)
@@ -1029,12 +1046,6 @@ async function readPopulations(
     const opening = stableBook ? cleanBookPopulationStart(pool, member.queried, start) : undefined;
     const cleanStableBook = opening !== undefined;
     const namedStableBook = opening?.named === true;
-    const candidate =
-      final && joined && !publication && !facet && !stableBook && member.rank_original === undefined
-        ? originalOpenings.get(requests[0]!.context)
-        : undefined;
-    const receipt = candidate?.pool === pool && candidate.observation === member.observation ? candidate : undefined;
-    if (receipt) originalOpenings.delete(requests[0]!.context);
     const role = final ? 'final' : 'start';
     const sql = (
       cleanResume
