@@ -188,9 +188,15 @@ export async function assertBookShelfSignInReturn(
     expect(bobPage.url() === shelfAddress.href, 'callback returned to the exact typed Web shelf').toBe(true);
     await pageReady(bobPage, 'signed-in exact shelf return');
     await assertShelfPage(bobPage, 'schema:Book');
-    const bobSession = await bob.context.request.get(`${issuerOrigin}/session`);
-    expect(bobSession.status(), 'issuer session status').toBe(200);
-    expect((await bobSession.json()).account_id === bobAccountId, 'issuer session belongs to Bob').toBe(true);
+    // Only pages inside the private browser can resolve the isolated HTTPS issuer.
+    const sessionPage = await bob.context.newPage();
+    try {
+      const bobSession = await sessionPage.goto(`${issuerOrigin}/session`);
+      expect(bobSession?.status(), 'issuer session status').toBe(200);
+      expect((await bobSession!.json()).account_id === bobAccountId, 'issuer session belongs to Bob').toBe(true);
+    } finally {
+      await sessionPage.close();
+    }
     phase = 'mounted Bob entry and Alice exclusion';
     const row = exactShelfRow(bobPage, bobBook);
     await browserExpect(row.getByRole('link', { name: bobBook.label, exact: true })).toBeVisible();

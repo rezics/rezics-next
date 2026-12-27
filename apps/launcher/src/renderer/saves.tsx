@@ -1,5 +1,4 @@
-import { identityPeers } from '@rezics/ui/short-identifier';
-import { Identifier } from './identifier';
+import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   minecraftLoaderNames,
@@ -7,6 +6,7 @@ import {
   type Instance,
   type AutomaticBackupStatus,
   type RestorePreview,
+  type SaveRestoreResult,
   type Snapshot,
   type VisualNovelRestoreChoice,
   type VisualNovelSaveRoot,
@@ -33,12 +33,17 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Archive } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 import { RestoreSetup, sessionSetupName } from '../plugins/visual-novel/presets';
+import { Identifier } from './identifier';
 import { MinecraftWorldTransfers } from './world-transfers';
+
+type BackupReference = ReturnType<typeof identifierPreview>;
+type LocalPreview = RestorePreview & { reference?: BackupReference | undefined; fromReceipt?: boolean };
+type RestoreReceipt = LocalPreview & SaveRestoreResult;
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const integers = new Intl.NumberFormat();
@@ -137,6 +142,19 @@ export function useAutomaticBackup(
   return { status: observed ?? initial.data, error: observed ? undefined : initial.error, reload: initial.reload };
 }
 
+async function readRestorePreview(
+  api: Pick<DesktopApi, 'previewRestore'>,
+  instanceId: string,
+  snapshotId: string,
+  choices?: VisualNovelRestoreChoice[],
+) {
+  const result = choices
+    ? await api.previewRestore(instanceId, snapshotId, choices)
+    : await api.previewRestore(instanceId, snapshotId);
+  if (result.snapshot.id !== snapshotId) throw new Error('The selected backup could not be verified.');
+  return result;
+}
+
 export function Saves({
   instance,
   running,
@@ -151,16 +169,26 @@ export function Saves({
   const api = window.launcher;
   const labelId = useId();
   const scopeId = useId();
+  const recoveryButtonId = useId();
   const [label, setLabel] = useState('');
   const [world, setWorld] = useState(allWorlds);
-  const [preview, setPreview] = useState<RestorePreview>();
+  const [preview, setPreview] = useState<LocalPreview>();
   const [deleting, setDeleting] = useState<Snapshot>();
-  const [status, setStatus] = useState<string | RestorePreview>('');
+  const [status, setStatus] = useState<string | RestoreReceipt>('');
   const [failedRestore, setFailedRestore] = useState<{ id: string; message: string }>();
   const load = useCallback(() => api.readSnapshotHistory(instanceId), [api, instanceId]);
   const history = useRemote(load);
   const issues = history.data?.issues;
-  const failedRow = history.data?.snapshots.find(({ id }) => id === failedRestore?.id);
+  const snapshots = history.data?.snapshots;
+  const references = useMemo(() => {
+    const groups = identityPeers(snapshots ?? [], (row) => row.id, snapshotFacts);
+    return new Map(Array.from(groups, ([id, group]) => [id, identifierPreview(id, group)] as const));
+  }, [snapshots]);
+  const sourceReference =
+    typeof status === 'string' ? undefined : (status.reference ?? references.get(status.snapshot.id));
+  const recoveryId = typeof status === 'string' ? null : status.recoverySnapshotId;
+  const recovery = recoveryId ? snapshots?.find(({ id }) => id === recoveryId) : undefined;
+  const failedRow = snapshots?.find(({ id }) => id === failedRestore?.id);
   const worlds = useRemote(
     useCallback(
       () => (minecraft ? api.listMinecraftWorlds(instanceId) : Promise.resolve([])),
@@ -195,11 +223,46 @@ export function Saves({
     ...(worlds.data ?? []).map(({ id, name }) => ({ value: id, label: name })),
   ];
 
-  async function restore(from: RestorePreview) {
+  const previewMissing =
+    preview && !history.pending && !history.error && !snapshots?.some(({ id }) => id === preview.snapshot.id);
+  useEffect(() => {
+    if (!preview || !previewMissing || action.pending) return;
+    setPreview(undefined);
+    setStatus('');
+    setFailedRestore({
+      id: preview.snapshot.id,
+      message: preview.fromReceipt
+        ? 'The backup of your previous saves is unavailable. Choose another backup.'
+        : 'This backup is no longer available. Choose another backup.',
+    });
+  }, [preview, previewMissing, action.pending]);
+
+  function backupAction(label: string, id: string) {
+    const reference = references.get(id);
+    return reference ? label + ' · ' + reference.text : undefined;
+  }
+
+  function openPreview(snapshot: Snapshot, fromReceipt = false) {
+    const reference = references.get(snapshot.id);
+    setFailedRestore(undefined);
+    void action.run(async () => {
+      if (typeof status === 'string') setStatus('');
+      try {
+        const result = await readRestorePreview(api, instanceId, snapshot.id);
+        setPreview({ ...result, reference, fromReceipt });
+      } catch (error) {
+        reloadHistory();
+        throw error;
+      }
+    });
+  }
+
+  async function restore(from: LocalPreview) {
     if (!from.review) return;
+    setStatus('');
     try {
-      await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
-      setStatus(from);
+      const result = await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
+      setStatus({ ...from, ...result });
     } catch (error) {
       setFailedRestore({
         id: from.snapshot.id,
@@ -349,10 +412,14 @@ export function Saves({
         </div>
       )}
       {!deleting && <Failure error={action.error} />}
-      {failedRestore && !failedRow && <Failure error={failedRestore.message} />}
-      {status && (
+      {failedRestore && !failedRow && (
+        <div tabIndex={-1} ref={focusResult}>
+          <Failure error={failedRestore.message} />
+        </div>
+      )}
+      {status && !preview && (
         <Alert role="status" tabIndex={-1} ref={typeof status === 'string' ? undefined : focusResult}>
-          <AlertDescription className="[overflow-wrap:anywhere]">
+          <AlertDescription className="grid gap-1 [overflow-wrap:anywhere] [&_p:not(:last-child)]:mb-0">
             {typeof status === 'string' ? (
               status
             ) : (
@@ -364,6 +431,12 @@ export function Saves({
                 <p>
                   Restored from {status.snapshot.label && <strong>{status.snapshot.label} · </strong>}
                   {date.format(new Date(status.snapshot.createdAt))}
+                  {sourceReference && (
+                    <>
+                      {' '}
+                      <Identifier value={status.snapshot.id} preview={sourceReference} label="Backup" />
+                    </>
+                  )}
                 </p>
                 {status.snapshot.visualNovelSession && (
                   <p>
@@ -383,7 +456,30 @@ export function Saves({
                 {status.targets.some((target) => target.sharedWith?.length) && (
                   <p>The restore also changed saves used by other installations.</p>
                 )}
-                {recoveryNote(status, true)}
+                {recoveryId &&
+                  (history.pending ? (
+                    <p>Checking the backup of your previous saves…</p>
+                  ) : history.error ? (
+                    <p>Refresh save history to check the backup of your previous saves.</p>
+                  ) : recovery ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Button
+                        id={recoveryButtonId}
+                        className="text-foreground"
+                        variant="outline"
+                        size="sm"
+                        disabled={action.pending}
+                        onClick={() => openPreview(recovery, true)}
+                      >
+                        Preview replaced saves
+                      </Button>
+                      {references.has(recovery.id) && (
+                        <Identifier value={recovery.id} preview={references.get(recovery.id)} label="Replaced saves" />
+                      )}
+                    </div>
+                  ) : (
+                    <p>The backup of your previous saves is unavailable.</p>
+                  ))}
               </>
             )}
           </AlertDescription>
@@ -417,18 +513,21 @@ export function Saves({
           api={api}
           instance={instance}
           preview={preview}
-          savesBusy={savesBusy}
+          savesBusy={savesBusy || history.pending || !!history.error || !!previewMissing}
           action={action}
           setPreview={(value) => {
-            setPreview(value);
-            if (!value) requestAnimationFrame(() => document.getElementById(labelId + preview.snapshot.id)?.focus());
+            setPreview(value && { ...value, reference: preview.reference, fromReceipt: !!preview.fromReceipt });
+            if (!value) {
+              const trigger = preview.fromReceipt ? recoveryButtonId : labelId + preview.snapshot.id;
+              requestAnimationFrame(() => document.getElementById(trigger)?.focus());
+            }
           }}
           restore={(from) => (from.minecraftVersionRisk ? action.run(() => restore(from)) : restore(from))}
         />
       )}
       {!preview && (
         <ul className="rows">
-          {history.data?.snapshots.map((snapshot) => (
+          {snapshots?.map((snapshot) => (
             <li className="row-item" key={snapshot.id}>
               {snapshot.id === failedRow?.id && (
                 <div className="mt-2" tabIndex={-1} ref={focusResult}>
@@ -436,25 +535,21 @@ export function Saves({
                 </div>
               )}
               <div className="row-content">
-                <SnapshotDetails snapshot={snapshot} />
+                <SnapshotDetails snapshot={snapshot} reference={references.get(snapshot.id)} />
                 <div className="actions">
                   <Button
                     variant="outline"
                     disabled={action.pending}
                     id={labelId + snapshot.id}
-                    onClick={() => {
-                      setFailedRestore(undefined);
-                      void action.run(async () => {
-                        setStatus('');
-                        setPreview(await api.previewRestore(instanceId, snapshot.id));
-                      });
-                    }}
+                    aria-label={backupAction('Preview restore', snapshot.id)}
+                    onClick={() => openPreview(snapshot)}
                   >
                     Preview restore
                   </Button>
                   <Button
                     variant="ghost"
                     disabled={action.pending}
+                    aria-label={backupAction(snapshot.pinned ? 'Unpin' : 'Pin', snapshot.id)}
                     onClick={() =>
                       void action.run(async () => {
                         setStatus('');
@@ -470,6 +565,7 @@ export function Saves({
                   <Button
                     variant="ghost"
                     disabled={action.pending}
+                    aria-label={backupAction('Export', snapshot.id)}
                     onClick={() =>
                       void action.run(async () => {
                         setStatus('');
@@ -482,6 +578,7 @@ export function Saves({
                   </Button>
                   <Button
                     variant="ghost"
+                    aria-label={backupAction('Delete…', snapshot.id)}
                     disabled={action.pending || snapshot.pinned}
                     onClick={() => {
                       setStatus('');
@@ -507,7 +604,13 @@ export function Saves({
             <AlertDialogTitle>Delete this backup?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting
-                ? backupTitle(deleting) + (deleting.label ? ' · ' + date.format(new Date(deleting.createdAt)) : '')
+                ? [
+                    backupTitle(deleting),
+                    deleting.label && date.format(new Date(deleting.createdAt)),
+                    references.get(deleting.id)?.text,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
                 : 'This backup'}{' '}
               will be removed from the save history.
             </AlertDialogDescription>
@@ -544,13 +647,6 @@ function focusResult(node: HTMLElement | null) {
   node?.scrollIntoView({ block: 'center' });
 }
 
-function recoveryNote(preview: RestorePreview, restored = false) {
-  if (!preview.targets.some(({ path }) => preview.currentSaves[path])) return '';
-  return restored
-    ? 'The new “Before restore” backup holds the previous saves.'
-    : 'Launcher will keep the saves it replaces in a backup named “Before restore”.';
-}
-
 export function RestoreReview({
   api,
   instance,
@@ -562,11 +658,11 @@ export function RestoreReview({
 }: {
   api: Pick<DesktopApi, 'previewRestore'>;
   instance: Instance;
-  preview: RestorePreview;
+  preview: LocalPreview;
   savesBusy: boolean;
   action: ReturnType<typeof useAction>;
   setPreview(value: RestorePreview | undefined): void;
-  restore(preview: RestorePreview): Promise<void>;
+  restore(preview: LocalPreview): Promise<void>;
 }) {
   const { id: instanceId, name: instanceName } = instance;
   const minecraft = instance.kind === 'minecraft';
@@ -586,7 +682,7 @@ export function RestoreReview({
   const confirmId = useId();
   const approved = shared && confirmed === preview;
   async function submit() {
-    if (!preview.review || (shared && !approved)) return;
+    if (savesBusy || !preview.review || (shared && !approved)) return;
     await restore(approved ? { ...preview, review: { ...preview.review, confirmShared: true } } : preview);
   }
   return (
@@ -596,8 +692,8 @@ export function RestoreReview({
       tabIndex={-1}
       ref={focusResult}
     >
-      <h3>Restore destinations</h3>
-      <SnapshotDetails snapshot={preview.snapshot} />
+      <h3>{preview.fromReceipt ? 'Saves replaced by the last restore' : 'Restore destinations'}</h3>
+      <SnapshotDetails snapshot={preview.snapshot} reference={preview.reference} />
       {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">
         Restore to{' '}
@@ -632,7 +728,9 @@ export function RestoreReview({
           disabled={savesBusy || action.pending}
           change={(choices) => {
             setConfirmed(undefined);
-            void action.run(async () => setPreview(await api.previewRestore(instanceId, preview.snapshot.id, choices)));
+            void action.run(async () =>
+              setPreview(await readRestorePreview(api, instanceId, preview.snapshot.id, choices)),
+            );
           }}
         />
       )}
@@ -704,7 +802,9 @@ export function RestoreReview({
           );
         })}
       </ul>
-      {recoveryNote(preview) && <p>{recoveryNote(preview)}</p>}
+      {preview.targets.some(({ path }) => preview.currentSaves[path]) && (
+        <p>Launcher will keep the saves it replaces in a separate “Before restore” backup.</p>
+      )}
       {preview.visualNovel && !preview.review && (
         <p className="muted" role="status">
           {!preview.visualNovel.destinations.length
@@ -731,7 +831,7 @@ export function RestoreReview({
             key={versionRisk.targetVersion}
             label="Restore this backup"
             title="Restore to an older Minecraft version?"
-            description={`Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`}
+            description={`${preview.reference ? 'Backup ' + preview.reference.text + '. ' : ''}Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`}
             disabled={!preview.review || savesBusy || action.pending || (shared && !approved)}
             destructive
             confirm={submit}
@@ -762,7 +862,33 @@ function backupTitle(snapshot: Snapshot) {
   return snapshot.visualNovelSession ? name + ' · ' + sessionSetupName(snapshot.visualNovelSession) : name;
 }
 
-export function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
+function minecraftFacts({ minecraft, selection }: Snapshot) {
+  if (!minecraft) return [];
+  return [
+    selection ? 'World · ' + selection.id : 'All worlds',
+    'Minecraft ' + minecraft.version,
+    [minecraftLoaderNames[minecraft.loader], minecraft.loaderVersion].filter(Boolean).join(' '),
+    minecraft.mods.length > 0 && minecraft.mods.length + ' mods',
+  ];
+}
+
+function snapshotFacts(snapshot: Snapshot) {
+  return [
+    backupTitle(snapshot),
+    date.format(new Date(snapshot.createdAt)),
+    formatFileCount(snapshot.files),
+    formatSize(snapshot.bytes),
+    ...minecraftFacts(snapshot),
+  ];
+}
+
+export function SnapshotDetails({
+  snapshot,
+  reference,
+}: {
+  snapshot: Snapshot;
+  reference?: BackupReference | undefined;
+}) {
   const created = date.format(new Date(snapshot.createdAt));
   return (
     <div className="row-text">
@@ -770,25 +896,14 @@ export function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
         <strong className="wrap-anywhere">
           <bdi>{backupTitle(snapshot)}</bdi>
         </strong>
+        {reference && <Identifier value={snapshot.id} preview={reference} label="Backup" />}
         {snapshot.pinned && <Badge variant="secondary">Pinned</Badge>}
       </div>
       <MetaLine
         className="muted"
         items={[snapshot.label && created, formatFileCount(snapshot.files), formatSize(snapshot.bytes)]}
       />
-      {snapshot.minecraft && (
-        <MetaLine
-          className="muted"
-          items={[
-            snapshot.selection ? `World · ${snapshot.selection.id}` : 'All worlds',
-            `Minecraft ${snapshot.minecraft.version}`,
-            [minecraftLoaderNames[snapshot.minecraft.loader], snapshot.minecraft.loaderVersion]
-              .filter(Boolean)
-              .join(' '),
-            snapshot.minecraft.mods.length > 0 && `${snapshot.minecraft.mods.length} mods`,
-          ]}
-        />
-      )}
+      {snapshot.minecraft && <MetaLine className="muted" items={minecraftFacts(snapshot)} />}
     </div>
   );
 }

@@ -17,7 +17,6 @@ export type SessionAccess = {
 };
 
 const signedInPaths = [
-  /^\/books\/[^/]+\/play(?:\/|$)/,
   /^\/collections\/[^/]+\/publish(?:\/|$)/,
   /^\/(?:drafts|insights|operations|studio)(?:\/|$)/,
   /^\/moderation\/(?:cases|reports|decisions|workbench|publication-signals)(?:\/|$)/,

@@ -46,9 +46,11 @@ export function RecipientReview({ review }: { review: GrantReview }) {
 export function GrantScope({
   grant,
   place,
+  original = false,
 }: {
   grant: Pick<PublishingGrantInput, 'actions' | 'placeId' | 'threadId' | 'expiresAt'>;
   place?: Place;
+  original?: boolean;
 }) {
   const locale = getLocale();
   const permissions = [
@@ -62,7 +64,7 @@ export function GrantScope({
   );
   return (
     <div className="min-w-0 space-y-1 text-sm wrap-anywhere">
-      <p className="font-medium">{permissions}</p>
+      <p className="font-medium">{original ? m.publishing_original_permissions({ permissions }) : permissions}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2">
         {grant.placeId === PAGE_GLOBAL_CONTEXT ? (
           m.publishing_global()
@@ -86,7 +88,7 @@ export function GrantScope({
         )}
       </div>
       <time dateTime={grant.expiresAt} className="block text-muted-foreground">
-        {m.access_no_start({ end: expiry })}
+        {original ? m.publishing_original_expiry({ end: expiry }) : m.access_no_start({ end: expiry })}
       </time>
     </div>
   );

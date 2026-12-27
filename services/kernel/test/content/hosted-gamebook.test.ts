@@ -1,11 +1,25 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { choiceBlock } from '@rezics/narrata';
+import { choiceBlock, variantBlock } from '@rezics/narrata';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
 import { guest, manuscript, withManuscriptJourney } from './support/manuscript-journey.ts';
 
-function crossing(text: string, label: string, destinationId: string) {
+function crossing(text: string, label: string, destinationId: string, tide = 1) {
   const body = fromPlainText(text, 'blocks');
+  const highWater = variantBlock(
+    'tide',
+    {
+      variantId: 'variant:' + '7'.repeat(32),
+      alternatives: [
+        {
+          id: 'alternative:' + '8'.repeat(32),
+          when: [{ key: 'tide', op: 'ge', value: tide }],
+          text,
+        },
+      ],
+    },
+    text,
+  );
   const choice = choiceBlock(
     'ferry',
     {
@@ -14,7 +28,7 @@ function crossing(text: string, label: string, destinationId: string) {
     },
     label,
   );
-  return { ...manuscript(text), body: { ...body, doc: { ...body.doc, content: [...body.doc.content!, choice] } } };
+  return { ...manuscript(text), body: { ...body, doc: { ...body.doc, content: [highWater, choice] } } };
 }
 
 test('A Gamebook retains its entry across chapter corrections and rejects a missing destination or changed translated jump', async () => {
@@ -55,10 +69,25 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
       gamebookEntryId,
       occurrenceIds: [gamebookEntryId],
     };
-    expect(await f.post(path + ':publish', selection, { status: 400 })).toMatchObject({
-      gamebook: { reason: 'missing_destination', occurrenceId: gamebookEntryId, destinationId },
+    const review = path + ':reviewGamebook';
+    const missing = await f.post<Record<string, unknown>>(review, selection, { status: 400, key: null });
+    expect(missing).toMatchObject({
+      gamebook: {
+        reason: 'missing_destination',
+        occurrenceId: gamebookEntryId,
+        destinationId,
+        choicePointId: 'choice-point:' + '1'.repeat(32),
+        optionId: 'option:' + '2'.repeat(32),
+      },
     });
 
+    expect(await f.post(path + ':publish', selection, { status: 400 })).toMatchObject({ gamebook: missing.gamebook });
+    expect(await f.post(review, selection, { as: f.system.actors.other, status: 404, key: null })).not.toHaveProperty(
+      'gamebook',
+    );
+    expect(
+      await f.post(review, { ...selection, expectedPublicationId: first }, { status: 412, key: null }),
+    ).not.toHaveProperty('gamebook');
     const bind = book.occurrence(gamebookEntryId) + ':bindLanguage';
     const translation = async (expectedRevisionId: string, target: HostedDocumentTarget) =>
       f.post(bind, { expectedRevisionId, language: 'fr', title: 'La traversée', target });
@@ -69,16 +98,47 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
       expectedRevisionId: divergent.revisionId,
       occurrenceIds: [gamebookEntryId, destinationId],
     };
-    expect(await f.post(path + ':publish', all, { status: 400 })).toMatchObject({
-      gamebook: { reason: 'translation_mismatch', occurrenceId: gamebookEntryId, language: 'fr' },
+    const divergentReview = await f.post<Record<string, unknown>>(review, all, { status: 400, key: null });
+    expect(divergentReview).toMatchObject({
+      gamebook: {
+        reason: 'translation_mismatch',
+        occurrenceId: gamebookEntryId,
+        language: 'fr',
+        optionId: 'option:' + '2'.repeat(32),
+      },
     });
+    expect(await f.post(path + ':publish', all, { status: 400 })).toMatchObject({ gamebook: divergentReview.gamebook });
     expect(await f.get(path, guest)).toMatchObject({ revisionId: expectedPublicationId, gamebookEntryId });
-    const fixed = await translation(divergent.revisionId, await translated(destinationId));
-    const published = await f.post(path + ':publish', { ...all, expectedRevisionId: fixed.revisionId });
+    const changed = await translation(
+      divergent.revisionId,
+      await book.chapter(crossing('Le ferry arrive.', 'Traverser la baie', destinationId, 2)),
+    );
+    expect(
+      await f.post(path + ':publish', { ...all, expectedRevisionId: changed.revisionId }, { status: 400 }),
+    ).toMatchObject({
+      gamebook: {
+        reason: 'translation_mismatch',
+        occurrenceId: gamebookEntryId,
+        language: 'fr',
+        variantId: 'variant:' + '7'.repeat(32),
+        alternativeId: 'alternative:' + '8'.repeat(32),
+        ruleGroup: 'when',
+        ruleRow: 0,
+        rulePart: 'value',
+      },
+    });
+    const fixed = await translation(changed.revisionId, await translated(destinationId));
+    expect(await f.post(review, all, { status: 412, key: null })).not.toHaveProperty('gamebook');
+    const candidate = { ...all, expectedRevisionId: fixed.revisionId };
+    const checked = await f.request('POST', review, candidate, { key: null });
+    expect(checked.value).toEqual({ catalogueId: book.catalogueId, revisionId: fixed.revisionId });
+    expect(checked.headers.get('cache-control')).toBe('private, no-store');
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: expectedPublicationId, gamebookEntryId });
+    const published = await f.post(path + ':publish', candidate);
     expect(await f.get(path, guest)).toMatchObject({ revisionId: published.revisionId, gamebookEntryId });
 
     // A reading-only subset may omit the destination. Neither exact historical entry is rewritten.
-    await f.post(path + ':publish', {
+    const ordinary = await f.post(path + ':publish', {
       expectedPublicationId: published.revisionId,
       expectedRevisionId: fixed.revisionId,
       occurrenceIds: [gamebookEntryId],
@@ -89,5 +149,46 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
         revisionId,
         gamebookEntryId,
       });
+
+    // One option is visible and enabled, but the very first decision needs two.
+    const blockedId = f.id();
+    const choicePointId = 'choice-point:' + '4'.repeat(32);
+    const cargo = choiceBlock(
+      'cargo',
+      {
+        choicePointId,
+        min: 2,
+        max: 2,
+        options: [
+          { id: 'option:' + '5'.repeat(32), label: 'Bread', outcome: { kind: 'continue' } },
+          {
+            id: 'option:' + '6'.repeat(32),
+            label: 'Lantern',
+            outcome: { kind: 'continue' },
+            enabledIf: [{ key: 'permit', op: 'gt', value: 0 }],
+          },
+        ],
+      },
+      'Pick two provisions',
+    );
+    const blocked = fromPlainText('Pack your bag.', 'blocks');
+    const chapter = await book.chapter({
+      ...manuscript('Pack your bag.'),
+      body: { ...blocked, doc: { ...blocked.doc, content: [...blocked.doc.content!, cargo] } },
+    });
+    const extended = await book.append(fixed.revisionId, blockedId, chapter);
+    expect(
+      await f.post(
+        path + ':publish',
+        {
+          expectedPublicationId: ordinary.revisionId,
+          expectedRevisionId: extended.revisionId,
+          gamebookEntryId: blockedId,
+          occurrenceIds: [blockedId],
+        },
+        { status: 400 },
+      ),
+    ).toMatchObject({ gamebook: { reason: 'empty_entry', occurrenceId: blockedId, choicePointId } });
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: ordinary.revisionId });
   });
 }, 180_000);

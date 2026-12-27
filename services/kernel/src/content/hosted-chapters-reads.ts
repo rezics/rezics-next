@@ -24,7 +24,9 @@ import {
   type HostedPostConsents,
 } from './hosted-book-revision-disclosure.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
-import { hostedCatalogue } from './hosted-chapters-store.ts';
+import { hostedCatalogue, type HostedCatalogueRow } from './hosted-chapters-store.ts';
+import { prepareHostedDirectPublication } from './hosted-direct-publication.ts';
+import { InvalidGamebookError } from './hosted-gamebook.ts';
 import { readHostedRevisionSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
 import type { HostedPublicationPointReads } from './hosted-publication-point.ts';
 import { collectHostedPartPath } from './hosted-part-path.ts';
@@ -44,6 +46,7 @@ import {
   InvalidHostedCursorError,
   type HostedChapterTarget,
   type HostedDependencies,
+  type HostedPublishInput,
   type HostedReadSelection,
   type HostedChildrenInput,
   type HostedNavigationInput,
@@ -128,17 +131,18 @@ async function prepareCatalogue(
   if (!post && opening.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
   if (context.expectedOpeningRevisionId !== undefined && context.expectedOpeningRevisionId !== opening.value.revisionId)
     throw new ContentNotFoundError();
-  const revise =
-    post && privateRead
-      ? await accessCheck(
-          deps.access,
-          context.actor,
-          'post:revise',
-          { route, id: catalogueId },
-          { pool: deps.pool, deadline: context.deadline },
-        )
-      : null;
-  const finish = async (verify?: (client: AccessClient) => Promise<void>) => {
+  const finish = async (verify?: (client: AccessClient, row: HostedCatalogueRow) => Promise<void>) => {
+    // Recheck the same Post opening with current revision permission after any chapter work.
+    const revise =
+      post && privateRead
+        ? await accessCheck(
+            deps.access,
+            context.actor,
+            'post:revise',
+            { route, id: catalogueId },
+            { pool: deps.pool, deadline: context.deadline },
+          )
+        : null;
     let publicationChanged = false;
     const result = await opening.current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();
@@ -148,7 +152,7 @@ async function prepareCatalogue(
         if (!row.publication_id) throw new ContentNotFoundError();
         publicationChanged = true;
       }
-      await verify?.(client);
+      await verify?.(client, row);
     });
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     // Report a changed public head only after the retained opening still admits this viewer.
@@ -215,6 +219,33 @@ async function prepareCatalogue(
     finishOccurrences,
     point: point && { value: point, anchor: selected.anchor },
   };
+}
+
+/** Return diagnostics only while the writer can still open this exact draft.
+ * Successful review does not mint a publication grant or reserve the heads. */
+export async function reviewHostedGamebook(
+  deps: HostedDependencies,
+  catalogueId: string,
+  input: HostedPublishInput & { gamebookEntryId: string },
+  context: ReadContext,
+) {
+  const { expectedRevisionId, expectedPublicationId } = input;
+  const selection = await selectHostedCatalogue(deps, catalogueId, { kind: 'structure' }, context, true);
+  if (selection.view.revisionId !== expectedRevisionId) throw new RevisionPreconditionError();
+  let issue: InvalidGamebookError | undefined;
+  try {
+    await prepareHostedDirectPublication(deps, catalogueId, input, context);
+  } catch (error) {
+    if (!(error instanceof InvalidGamebookError)) throw error;
+    issue = error;
+  }
+  let stale = false;
+  const { anchor } = await selection.finish(async (_client, row) => {
+    stale = row.head_revision_id !== expectedRevisionId || row.publication_id !== expectedPublicationId;
+  });
+  if (stale) throw new RevisionPreconditionError();
+  if (issue) throw issue;
+  return { anchor, value: { catalogueId, revisionId: expectedRevisionId } };
 }
 
 async function selectResolutionPoint(

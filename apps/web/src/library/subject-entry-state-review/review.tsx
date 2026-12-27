@@ -130,6 +130,7 @@ export function entryStateBasisMatches(basis: EntryStateBasis, entry: SubjectSlo
 
 type Props = {
   subject: SubjectReference;
+  targetScope?: string | undefined;
   entry: SubjectSlotEntry | null;
   receivedLabel: string;
   stateOptions: readonly LibraryStateChoice[];
@@ -161,6 +162,7 @@ function LibraryStateSelect({
   draft,
   stateOptions,
   manageLabel,
+  targetScope,
   placeholder,
   audience,
   onChoose,
@@ -176,6 +178,7 @@ function LibraryStateSelect({
   draft: ReviewedEntryState | null;
   stateOptions: readonly LibraryStateChoice[];
   manageLabel: string | undefined;
+  targetScope?: string | undefined;
   placeholder?: string | undefined;
   audience?: RecordAudience | undefined;
   onChoose: (value: string, audience?: RecordAudience) => void;
@@ -234,6 +237,7 @@ function LibraryStateSelect({
           }}
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
+          aria-description={targetScope}
           data-entry-state-trigger
         >
           {busy && <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" />}
@@ -343,6 +347,7 @@ export function SubjectEntryStateReview(props: Props) {
 
 function EntryStateEditor({
   subject,
+  targetScope,
   entry,
   receivedLabel,
   stateOptions,
@@ -608,6 +613,7 @@ function EntryStateEditor({
         <>
           {firstEdition && !draft && <p className="text-sm text-muted-foreground">{m.library_edition_review_hint()}</p>}
           <LibraryStateSelect
+            targetScope={targetScope}
             placeholder={firstEdition ? m.library_goodreads_choose_state() : undefined}
             bookLayout={bookLayout && mode !== 'manage'}
             withReader={withReader}
@@ -632,7 +638,7 @@ function EntryStateEditor({
                 if (!open) closeEditor();
               }}
               title={m.library_subject_entry()}
-              description={subject.label}
+              description={[subject.label, targetScope].filter(Boolean).join(' · ')}
               closeLabel={m.library_entry_reading_close()}
               finalFocus={() => control.current ?? false}
               className="sm:max-w-sm"

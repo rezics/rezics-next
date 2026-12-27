@@ -8,7 +8,8 @@ import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createJourneyPost, nativeKernelClient, type JourneyPost } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
+import { startNativeBookStack } from './book-stack.ts';
+import { bundledWebFixtureTimeoutMs, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('Sustained hosted chapter transitions');
 let stack: NativeWebStack;
@@ -32,7 +33,7 @@ function report(event: string, fields: Record<string, unknown>) {
 }
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
-  stack = await startNativeWebStack({
+  stack = await startNativeBookStack({
     localShowcaseBoardCreation: true,
     bundledClient: true,
     observePersonalAccess: true,

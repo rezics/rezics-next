@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
+import { compileChapter } from '@rezics/narrata';
 import type { Locator, Page } from 'playwright';
 import type { ManuscriptPage, ManuscriptReceipt, ManuscriptView } from '../../src/studio/manuscript-contract.ts';
 import { startBookCatalogueJourneyFixture, type BookShelfBoundaryFixture } from './book-catalogue-journey-fixture.ts';
@@ -9,6 +10,11 @@ import { createJourneyPost, nativeKernelClient } from './hosted-book-journey-fix
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { checkPublicLink, resumeChapter } from './manuscript-journey-reader.ts';
 import { bundledWebFixtureTimeoutMs } from './stack.ts';
+import { repairPrivateChoice } from './gamebook-author.ts';
+import { reviewStory, writePilot } from './gamebook-pilot.ts';
+import { readAcrossDevices } from './gamebook-devices.ts';
+import { compareEditions } from './gamebook-scale.ts';
+import { reopenAfterWithdrawal } from './gamebook-disclosure.ts';
 
 // The manuscript journey keeps three distinct decisions observable in the mounted Studio.
 // Saving a document leaves the outline alone. Placing a version leaves the release alone.
@@ -47,7 +53,7 @@ async function expectWithheld(path: string, occurrenceId: string) {
   expect(result.document).toBeNull();
 }
 
-async function createBook(page: Page, title: string) {
+async function createBook(page: Page, title: string, introduction = 'A journal from the tide pools.') {
   const inventory = page.getByRole('region', { name: 'Your books', exact: true });
   await inventory.getByRole('link', { name: 'Manage books', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get('books') === '1');
@@ -55,7 +61,7 @@ async function createBook(page: Page, title: string) {
   const start = (await fixture.stack.sampleKernelRequests()).length;
   await button(inventory, 'New book').click();
   await editor(page).getByLabel('Book title', { exact: true }).fill(title);
-  await editor(page).getByRole('textbox', { name: 'Opening text', exact: true }).fill('A journal from the tide pools.');
+  await editor(page).getByRole('textbox', { name: 'Opening text', exact: true }).fill(introduction);
   await button(editor(page), 'Create private book').click();
   await openBook(page).click();
   await button(page, 'New chapter').waitFor();
@@ -71,7 +77,7 @@ async function createBook(page: Page, title: string) {
     subjectIds: [],
     authorId: url.searchParams.get('ownerAccount'),
   });
-  expect(documentText(opening.body)).toContain('A journal from the tide pools.');
+  expect(documentText(opening.body)).toContain(introduction);
   const owner = await read<{ item: unknown }>(`/v1/accounts/${opening.authorId}/hostedCatalogues/${id}`);
   expect(owner.item).toMatchObject({ threadId: null, documentRevisionId: opening.revisionId, publicationId: null });
   return { opening, start };
@@ -151,9 +157,9 @@ async function linkWork(opening: ManuscriptView) {
   return (await response.json()) as ManuscriptReceipt;
 }
 
-type Outline = {
+type Outline<Target = unknown> = {
   revisionId: string;
-  items: { title: string; occurrenceId: string; target: unknown }[];
+  items: { title: string; occurrenceId: string; target: Target }[];
 };
 
 nativeTest(
@@ -330,6 +336,132 @@ nativeTest(
 );
 
 nativeTest(
+  'Gamebook V1 follows an unsaved choice into a new private chapter and repairs a failed replay at its source',
+  240_000,
+  async () => {
+    const { stack, auth } = fixture;
+    const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+    const page = author.continueOnPage();
+    try {
+      const { opening } = await createBook(page, 'The bell after dark');
+      const id = opening.catalogueId;
+      const title = 'One minute to curfew';
+      const first = 'The square empties as the first bell rings.';
+      await newChapter(page, title, [first]);
+      await append(page, title);
+      const outline = () => read<Outline<ManuscriptReceipt>>(catalogue(id) + '/children?kind=structure');
+      const pinned = (await outline()).items[0]!;
+      await editor(page).getByRole('link', { name: 'Edit outline', exact: true }).click();
+      await button(page, 'Edit chapter “' + title + '”').click();
+      const text = chapterText(page);
+      await text.getByText(first, { exact: true }).waitFor();
+      let playRequests = 0;
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname.startsWith('/api/narrata/')) playRequests++;
+      });
+      await repairPrivateChoice(page, text);
+      const { items } = await outline();
+      expect(items.map((row) => row.title)).toEqual([title, 'The tower']);
+      expect(items[0]).toEqual(pinned);
+      // Creating the destination advanced the outline while this editor stayed open.
+      // Only an explicit review may replace the source, and it must keep the new destination.
+      await button(editor(page), 'Save draft').click();
+      await button(editor(page), 'Review outline change').click();
+      expect((await outline()).items).toEqual(items);
+      const { documentId } = pinned.target;
+      const saved = await read<ManuscriptView>(documents(id) + '/' + documentId);
+      expect(compileChapter(saved.body).choices[0]?.options[0]).toMatchObject({
+        outcome: { kind: 'goto', occurrenceId: items[1]!.occurrenceId },
+        enabledIf: [{ key: 'curfew', op: 'eq', value: 0 }],
+      });
+      await button(editor(page), 'Use this version in the outline').click();
+      await openBook(page).waitFor();
+      expect((await outline()).items).toEqual([
+        { ...pinned, target: { catalogueId: id, documentId, revisionId: saved.revisionId, sha256: saved.sha256 } },
+        items[1],
+      ]);
+      expect(playRequests).toBe(0);
+      expect((await stack.kernel(catalogue(id), {}, 'anonymous')).status).toBe(404);
+      console.info('Gamebook journey', 'Private draft reached both endings and replayed the repaired route');
+      await openBook(page).click();
+      await button(page, 'New chapter').waitFor();
+      await publishOpening(page, id);
+      await reviewStory(page, stack, pinned.occurrenceId, {
+        first: title,
+        count: 2,
+        omit: { number: 2, title: 'The tower' },
+      });
+      expect((await stack.kernel(catalogue(id), {}, 'anonymous')).status, 'The repaired draft stays private').toBe(404);
+      console.info('Gamebook journey', 'Included the missing tower directly from the author’s review');
+    } finally {
+      await author.context.close();
+    }
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'Gamebook V1 publishes a bilingual story in Studio and keeps the chosen edition across two devices',
+  480_000,
+  async () => {
+    const { stack, auth } = fixture;
+    const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+    const page = author.continueOnPage();
+    try {
+      const { opening } = await createBook(
+        page,
+        'The Storm Ledger',
+        'Seventeen raincoats on a rail. Sixteen names in a ledger.',
+      );
+      const { catalogueId } = opening;
+      const pilot = await writePilot(stack, catalogueId);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      await publishOpening(page, catalogueId);
+      const reviewed = await reviewStory(page, stack, pilot.gamebookEntryId, {
+        first: 'The seventeenth coat',
+        count: 16,
+      });
+      expect((await stack.kernel(catalogue(catalogueId), {}, 'anonymous')).status, 'Review stays private').toBe(404);
+      await publish(reviewed);
+      const first = await pilot.read(true);
+      expect(first.gamebookEntryId).toBe(pilot.gamebookEntryId);
+      await readAcrossDevices(fixture, catalogueId, pilot, first.revisionId);
+    } finally {
+      await author.context.close();
+    }
+  },
+  lifecycle,
+);
+
+for (const [description, title, timeout, observe] of [
+  ['protects a reused Post before and after an interrupted save', 'Lost letters', 240_000, reopenAfterWithdrawal],
+  [
+    'opens a thousand chapters and a long story without downloading either collection',
+    'The night timetable',
+    720_000,
+    compareEditions,
+  ],
+] as const)
+  nativeTest(
+    'Gamebook V1 ' + description,
+    timeout,
+    async () => {
+      const { auth } = fixture;
+      const author = await auth.signIn('alice', { returnTo: '/en/studio', context: await auth.newContext('alice') });
+      const page = author.continueOnPage();
+      try {
+        const { opening } = await createBook(page, title);
+        await publishOpening(page, opening.catalogueId);
+        await observe(fixture, opening.catalogueId);
+      } finally {
+        await author.context.close();
+      }
+    },
+    lifecycle,
+  );
+
+nativeTest(
   'Studio can deliberately select a private Post but its bytes require live exact consent',
   240_000,
   async () => {
@@ -381,10 +513,12 @@ nativeTest(
       await button(region, 'Inspect version').click();
       await region.getByText('A note about anemones.', { exact: true }).waitFor();
       expect(await button(region, 'Publish reviewed chapters').isDisabled()).toBe(true);
-      await region.getByRole('checkbox', {
-        name: 'I have reviewed these exact versions and want to publish this release.',
-        exact: true,
-      }).click();
+      await region
+        .getByRole('checkbox', {
+          name: 'I have reviewed these exact versions and want to publish this release.',
+          exact: true,
+        })
+        .click();
       await publish(region);
 
       // Direct publication records a reference. Only the Post author can grant the selected bytes.

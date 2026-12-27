@@ -1,3 +1,5 @@
+import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
+import { ReadingLink } from './reading-link';
 import { languageName } from '../../subject/language';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -123,6 +125,7 @@ export type HostedBookReaderProps = {
 
 /** A mounted reader usable with a supplied native projection source, without a second Studio/editor. */
 type OnlineFeatures = {
+  freePassage: typeof import('../../narrata/free-passage').freePassage;
   renderBookAtlas: typeof import('./atlas').renderBookAtlas;
   ChapterManuscriptDetails: typeof import('./book-subjects').ChapterManuscriptDetails;
 };
@@ -623,7 +626,7 @@ function BookReaderView({
         </p>
       ) : null;
     const label = forward ? m.book_reader_next({}, options) : m.book_reader_previous({}, options);
-    if (value.state === 'unavailable')
+    if (value.state !== 'available')
       return (
         <div
           className={cn('min-w-0 px-2 py-2 text-sm text-muted-foreground', forward && 'text-end')}
@@ -891,13 +894,13 @@ function BookReaderView({
               {page.publicationTitle !== title && <bdi>{page.publicationTitle}</bdi>}
               {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
               {story && (
-                <a
+                <ReadingLink
                   className="ui-control-sm inline-flex min-w-0 items-center gap-1.5 px-1 text-foreground underline underline-offset-4 hover:no-underline"
                   href={story.href}
                 >
                   <GitBranch aria-hidden className="size-4 shrink-0" />
                   {story.label}
-                </a>
+                </ReadingLink>
               )}
             </p>
           ) : null
@@ -1026,7 +1029,13 @@ function BookReaderView({
                 <PostReadingBody
                   {...page.body}
                   {...(online && !offline && state.state === 'ready'
-                    ? { renderExtension: online.renderBookAtlas }
+                    ? {
+                        renderExtension: story
+                          ? (occurrence: DocumentExtensionOccurrence) =>
+                              online.freePassage(occurrence, isLocale(locale) ? locale : getLocale()) ??
+                              online.renderBookAtlas(occurrence)
+                          : online.renderBookAtlas,
+                      }
                     : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}

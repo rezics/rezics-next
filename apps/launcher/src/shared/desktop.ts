@@ -191,7 +191,7 @@ export type DesktopApi = CreativeToolsApi &
       snapshotId: string,
       confirmation: MinecraftRestoreVersionRisk | undefined,
       review: SaveRestoreReview,
-    ): Promise<void>;
+    ): ReturnType<LauncherApi['restoreSnapshot']>;
     previewMinecraftWorld(
       instanceId: string,
       kind: WorldImportSource,

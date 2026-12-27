@@ -13,6 +13,7 @@ import { firstReplyPosition, ReplySearchResults, type ReplyPage, type ReplyPosit
 type Discussion = { id: string; title: string | null; subjectReturn?: string | undefined };
 type Props = {
   label?: string;
+  initialText?: string | undefined;
   threads: readonly Discussion[];
   viewerId: string | null;
   locale: string;
@@ -24,7 +25,7 @@ const control = 'ui-control';
 
 /** The list owner supplies the current reader and window. Opening the picker sends no requests. */
 export function DiscussionReplySearch(props: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(props.initialText));
   const available = new Map<string, Discussion>();
   for (const row of props.threads) {
     if (isPublicationScopeId(row.id) && !available.has(row.id)) available.set(row.id, row);
@@ -33,7 +34,8 @@ export function DiscussionReplySearch(props: Props) {
   return (
     <ConversationInspection
       label={props.label ?? m.discussion_reply_search_title()}
-      className={props.label ? '[&>summary]:content-center' : 'py-2'}
+      className={props.label ? 'scroll-mt-[var(--shell-header-height,4rem)] [&>summary]:content-center' : 'py-2'}
+      open={open}
       onOpenChange={setOpen}
     >
       {open && (
@@ -47,14 +49,15 @@ export function DiscussionReplySearch(props: Props) {
   );
 }
 
-function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Props) {
+function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent, initialText }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const firstChoice = useRef<HTMLSpanElement>(null);
   const owner = useRef(isCurrent);
   owner.current = isCurrent;
   const requests = useRef(new Map<string, AbortController>());
   const [selected, setSelected] = useState<string[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText ?? '');
   const [denied, setDenied] = useState(false);
   const [pages, setPages] = useState<ReadonlyMap<string, ReplyPage>>(new Map());
   const { query, invalid } = replySearchTerm(text);
@@ -74,6 +77,11 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
     setText('');
     setDenied(true);
   }, [reset]);
+  useLayoutEffect(() => {
+    if (!initialText || !owner.current() || document.activeElement !== document.body) return;
+    firstChoice.current?.focus({ preventScroll: true });
+    input.current?.closest('details')?.scrollIntoView?.({ block: 'start' });
+  }, [initialText]);
   useLayoutEffect(() => {
     if (!denied && !isCurrent()) retire();
   });
@@ -168,6 +176,7 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
                   className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 hover:bg-muted has-aria-checked:bg-muted has-disabled:cursor-default has-disabled:text-muted-foreground pointer-coarse:min-h-11"
                 >
                   <Checkbox
+                    ref={thread.id === threads[0]?.id ? firstChoice : undefined}
                     checked={checked}
                     disabled={!checked && selected.length === limit}
                     onCheckedChange={(value) => choose(thread.id, value === true)}

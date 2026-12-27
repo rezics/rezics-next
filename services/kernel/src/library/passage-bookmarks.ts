@@ -1,4 +1,6 @@
 import { parseDocument } from '@rezics/document';
+import { systemClock } from '../clock.ts';
+import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import { commandAttemptDeadline, noEffect, type CommandResult, type CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
@@ -13,7 +15,12 @@ import {
   type HostedReadingPort,
 } from './contract/hosted-reading.ts';
 import { PASSAGE_BOOKMARK_CHANGED_EVENT } from './events.ts';
-import { withHostedReadingOwnerHome, type HostedReadingDependencies } from './hosted-reading.ts';
+import {
+  hostedReadingListBinding,
+  withHostedReadingOwnerHome,
+  type HostedReadingDependencies,
+} from './hosted-reading.ts';
+import directoryPage from './passage-bookmark-directory.sql';
 import {
   hostedReadingUuid,
   parseHostedReadingPosition,
@@ -21,6 +28,7 @@ import {
 } from './hosted-reading-validate.ts';
 
 export const PASSAGE_BOOKMARK_LIMIT = 32;
+export const PASSAGE_RELEASES_PER_PAGE = 4;
 export const PASSAGE_BOOKMARK_NAME_LIMIT = 96;
 
 type Edition = Pick<HostedReadingAddress, 'catalogueId' | 'publicationRevisionId'>;
@@ -28,7 +36,7 @@ type Address = HostedReadingAddress & { documentPosition: { blockId: string; off
 type Bookmark = { id: string; name: string; address: Address };
 type SaveResult = { state: 'ready' | 'limit' };
 type Owner = Extract<Actor, { kind: 'account' }>;
-type Dependencies = Pick<HostedReadingDependencies, 'pool' | 'access' | 'clock' | 'content'>;
+type Dependencies = Pick<HostedReadingDependencies, 'pool' | 'access' | 'clock' | 'content' | 'tokens'>;
 
 const listAction = 'progress_session:list';
 const writeAction = 'progress_session:update';
@@ -137,9 +145,91 @@ export async function requireReleasedBlock(
   throw new ProblemError('invalid_request');
 }
 
+function directoryNames(bookmarks: unknown, catalogueId: string, publicationRevisionId: string) {
+  if (
+    !hostedReadingUuid(catalogueId) ||
+    !hostedReadingUuid(publicationRevisionId) ||
+    !Array.isArray(bookmarks) ||
+    !bookmarks.length ||
+    bookmarks.length > PASSAGE_BOOKMARK_LIMIT
+  )
+    throw new ProblemError('dependency_unavailable');
+  const seen = new Set<string>();
+  return bookmarks.map((bookmark: Bookmark) => {
+    if (
+      !hostedReadingUuid(bookmark?.id) ||
+      seen.has(bookmark.id) ||
+      typeof bookmark.name !== 'string' ||
+      !bookmark.name ||
+      bookmark.name.length > PASSAGE_BOOKMARK_NAME_LIMIT
+    )
+      throw new ProblemError('dependency_unavailable');
+    checkStoredPassage(bookmark.address, catalogueId, publicationRevisionId);
+    seen.add(bookmark.id);
+    return { id: bookmark.id, name: bookmark.name };
+  });
+}
+
 export function createPassageBookmarks(dependencies: Dependencies) {
   const runner = createLibraryCommandRunner(dependencies);
   return {
+    async directory(actor: Actor, cursor: string | undefined, deadline: number, signal?: AbortSignal) {
+      const owner = requireOwner(actor, listAction);
+      const now = (dependencies.clock ?? systemClock)().getTime();
+      return withHostedReadingOwnerHome(
+        dependencies,
+        owner,
+        deadline,
+        async (client, home) => {
+          const binding = hostedReadingListBinding(
+            owner,
+            home.route,
+            PASSAGE_RELEASES_PER_PAGE,
+            'library.passage_bookmarks.directory',
+          );
+          // Every admitted catalogue and release UUID sorts above the nil UUID.
+          let afterCatalogue = '00000000-0000-0000-0000-000000000000';
+          let afterRelease = afterCatalogue;
+          if (cursor !== undefined) {
+            const decoded = decodeCursor(dependencies.tokens, binding, cursor, now);
+            if (!decoded.ok) throw new ProblemError(decoded.reason === 'expired' ? 'stale_cursor' : 'invalid_cursor');
+            if (decoded.epoch !== home.epoch) throw new ProblemError('stale_cursor');
+            const [catalogue, release] = decoded.after;
+            if (decoded.after.length !== 2 || !hostedReadingUuid(catalogue) || !hostedReadingUuid(release))
+              throw new ProblemError('invalid_cursor');
+            afterCatalogue = catalogue;
+            afterRelease = release;
+          }
+          const page = await directoryPage.run(client, {
+            route: home.route,
+            account_id: owner.accountId,
+            after_catalogue: afterCatalogue,
+            after_release: afterRelease,
+            page_size: PASSAGE_RELEASES_PER_PAGE,
+          });
+          const items = page.map(
+            ({ catalogue_id: catalogueId, publication_revision_id: publicationRevisionId, bookmarks }) => {
+              const rows = directoryNames(bookmarks, catalogueId, publicationRevisionId);
+              return { catalogueId, publicationRevisionId, rows };
+            },
+          );
+          const last = items.at(-1);
+          return {
+            items,
+            nextCursor:
+              page[0]?.has_more && last
+                ? encodeCursor(
+                    dependencies.tokens,
+                    binding,
+                    { epoch: home.epoch, after: [last.catalogueId, last.publicationRevisionId] },
+                    now,
+                  )
+                : null,
+          };
+        },
+        signal,
+      );
+    },
     async list(actor: Actor, input: Edition, deadline: number, signal?: AbortSignal) {
       const owner = requireOwner(actor, listAction);
       const keys = coordinates(owner, editionOf(input));

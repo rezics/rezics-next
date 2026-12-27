@@ -15,6 +15,7 @@ import {
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { SavedChapterExit } from '../../library/hosted-checkpoint-return';
+import type { PassageExit } from '../../library/passage-directory-return';
 import { websiteSignInHref } from '../../session/return-target';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
@@ -316,7 +317,7 @@ export function hostedBookNavigationForRouter(
 }
 
 export type HostedBookVisitViewProps = {
-  savedExit?: SavedChapterExit | undefined;
+  savedExit?: SavedChapterExit | PassageExit | undefined;
   visit: HostedBookVisit;
   responseVersion?: number;
   chapterDownloads?: ReactNode;
@@ -717,7 +718,13 @@ export function HostedBookVisitView({
       <a
         className={linkClass}
         href={localizeHref(
-          savedExit.preview === 'books' ? '/books' : savedExit.preview ? '/library' : '/library/continue',
+          savedExit.preview === 'passages'
+            ? '/library/continue#account-bookmarks'
+            : savedExit.preview === 'books'
+              ? '/books'
+              : savedExit.preview
+                ? '/library'
+                : '/library/continue',
           { locale },
         )}
         onClick={(event) => {
@@ -728,11 +735,13 @@ export function HostedBookVisitView({
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
         <span className={exitLabel}>
-          {savedExit.preview === 'books'
-            ? m.books_discovery_return({}, options)
-            : savedExit.preview
-              ? m.library_hosted_return_shelf({}, options)
-              : m.library_hosted_return({}, options)}
+          {savedExit.preview === 'passages'
+            ? m.library_passage_back({}, options)
+            : savedExit.preview === 'books'
+              ? m.books_discovery_return({}, options)
+              : savedExit.preview
+                ? m.library_hosted_return_shelf({}, options)
+                : m.library_hosted_return({}, options)}
         </span>
       </a>
     ) : null;
@@ -854,6 +863,15 @@ export function HostedBookVisitView({
           release,
           gamebookEntryId: visit.gamebookEntryId,
           playHref: visit.narrataPlayHref,
+          readerOrigin: {
+            ...hostedBookSearch(visit.address),
+            subject: catalogueReturn?.subjectId ?? subjectId,
+            workReturn,
+            ...(catalogueReturn && {
+              catalogueReturn: '1' as const,
+              catalogueCursor: catalogueReturn.cursor ?? undefined,
+            }),
+          },
           locale,
           preference,
         }
@@ -1112,7 +1130,10 @@ export function HostedBookVisitView({
                         locale={locale}
                         position={position}
                         isCurrent={isCurrent}
-                        take={(back) => coordinates.passage.take(passageOwner, page, back)}
+                        take={(back) =>
+                          coordinates.passage.take(passageOwner, page, back) ??
+                          (savedExit?.preview === 'passages' ? savedExit.take(page) : undefined)
+                        }
                         returnTo={({ address, href }) => {
                           coordinates.stagePassage(passageOwner, address, href);
                           navigate(href);

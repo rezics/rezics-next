@@ -115,6 +115,11 @@ visits the literary editor with its own return address. Opening Global starts a 
 page requests correction access on demand for the same Global subject, type, revision and definitions.
 A mismatch before editing requires a fresh release read. A change of reader or target ends that access.
 
+In the literary editor, open **Published values and sources** to choose an estimate by its disclosed
+quantity. Equal amounts keep their numbered positions. **Inspect original assertion** checks the selected
+statement again before showing its qualifiers and citations. Choosing a different statement clears the
+previous evidence. See [Count Sources](../../stories/catalogue/literary-works/catalogue-literary-profile.stories.tsx).
+
 Use `CorrectionSubject` for one linked identity in a correction header. `WorkIdentity` and
 `SubjectEditHeading` share the public cover, title and type. Only the current matching summary can
 supply artwork. Keep inspection details separate from the name, and keep the name independent of the

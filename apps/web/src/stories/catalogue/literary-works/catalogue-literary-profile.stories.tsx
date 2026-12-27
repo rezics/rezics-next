@@ -2,7 +2,12 @@ import { inspectCreatedSubject } from '../../support/created-subject';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
-import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../support/select-option';
+import {
+  chooseSelectOptionByName,
+  chooseSelectValue,
+  expectSelectOptionAvailability,
+  expectSelectValue,
+} from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
@@ -178,6 +183,24 @@ export const Create: Story = {
   ),
 };
 export const CurrentBook: Story = { args: { editing: true } };
+export const CountSources: Story = {
+  args: { editing: true, scenario: 'estimates' },
+  play: async ({ canvasElement }) => {
+    const summary = await within(canvasElement).findByText(m.literary_visit_sources());
+    await userEvent.click(summary);
+    const inspector = within(summary.closest('details')!);
+    const label = pickText(literaryRelease.properties['rezics:characterCount']!.labels, getLocale()).text;
+    const trigger = inspector.getByRole('combobox', { name: m.literary_visit_statement() });
+    await chooseSelectOptionByName(trigger, label + ' · +12040 · ' + m.facts_selected_value({ number: 3 }));
+    await expect(inspector.queryByRole('article')).toBeNull();
+    const inspect = inspector.getByRole('button', { name: m.literary_visit_inspect() });
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const evidence = within(await inspector.findByRole('article'));
+    await expect(evidence.getByRole('heading')).toHaveFocus();
+    await expect(evidence.getByRole('link')).toHaveAttribute('href', 'https://example.org/count/3');
+  },
+};
 export const AddMissingField: Story = {
   args: { editing: true },
   play: async ({ canvasElement }) => {

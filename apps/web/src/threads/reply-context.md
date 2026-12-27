@@ -14,7 +14,7 @@ and unsent writing in place. The ordinary same-tab parent jump remains available
 
 The composer keeps the local post jump and offers the exact revision of the disclosed target when supplied.
 That link and the recovered off-page revision link open in a separate tab under the destination's own admission.
-The writing tab keeps its mounted editor and selection. Choosing another post or cancelling changes the target
+The writing tab keeps its mounted editor and selection. Choosing another post or **Reply to thread instead** changes the target
 without copying excerpts into the draft. The reply command still addresses the post, never a pinned revision.
 
 ## Quote selected text in a reply
@@ -86,17 +86,20 @@ The ordered list has one item per supplied post. The opening's reply entry and d
 content within that item. On a page without the opening they precede the list. The dock, sorting controls,
 receipts and editor never add posts to the count.
 
-On wide screens the reply bar below the opening starts a top-level reply. Choosing Reply on another post moves the
-same editor below it, ahead of any children. While a target is selected, the opening bar resumes
-that reply. Folding the target's ancestors moves the editor back to the opening without redirecting
-the draft.
+On wide screens the reply bar below the opening starts a top-level reply. Choosing Reply on another post moves
+the same editor below it, ahead of any children. With the editor open, the opening bar jumps to it. When
+minimized, the bar resumes the same reply. Folding the target's ancestors moves the editor back to the opening
+without redirecting the draft.
 
-On phones the bar stays at the bottom of the visible viewport. Reply on a post brings its author and
-parent link into the dock. Enlarging opens the full editor with the toolbar inside the dock. Cancel
-preserves the target and draft, returning focus to the bar on phones or the originating action on
-wide screens. A confirmed send returns phone focus to the entry beside the receipt. Clearing the
-target keeps the editor open and addresses the same draft to the thread. A guest can choose the same destinations through
-sign-in. An exact return must still have a readable target.
+On phones the bar stays at the bottom of the visible viewport. Reply on a post brings its disclosed author,
+short excerpt and parent link into the dock. Enlarging opens the full editor with the toolbar inside the dock.
+**Minimize reply** preserves the target and draft, returning focus to the bar on phones or the originating
+action on wide screens. A confirmed send returns phone focus to the entry beside the receipt.
+
+**Reply to thread instead** keeps the editor open and addresses the same draft to the thread. The Send button
+describes its destination from the current post context or the discussion title. A selected publishing identity
+is shown separately. Changing the target still requires a valid publishing choice for that target. A guest can
+choose the same destinations through sign-in. An exact return must still have a readable target.
 
 `ConversationBranches` wraps the passed Post component, preserving its existing actions, body and reply callback.
 The opening stays first. Replies to the opening and standalone comments share the top level. Group each child under its parent within a native window. Keep cross-window children in their own

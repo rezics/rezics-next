@@ -210,6 +210,49 @@ test('due discovery schedules a legacy maintenance repair on workflows under the
   expect(await store.claim(id, revision, Date.now() + 30_000)).toBeNull();
 });
 
+test('settled Book facet work survives a repeat visit during delivery and a worker restart', async () => {
+  const owner = prefix();
+  const job = {
+    consumer: { ...repairJob().consumer, physicalTarget: subjectIndexName(owner, 1) },
+    job: `0:bootstrap:${encodeURIComponent(`0:${crypto.randomUUID()}`)}`,
+  };
+  const store = createPublicPreparationStore(pool, work, owner);
+  const retain = (input: PublicFilterConsumerJob = job) =>
+    store.retain({ kind: 'repair', key: JSON.stringify(input), job: input }, Date.now() + 86_400_000);
+  const id = track(await retain());
+  const first = (await read(owner, id))!;
+  const calls: (string | undefined)[] = [];
+  const current = preparation(owner, async (received, _context, property) => {
+    calls.push(property);
+    expect(received).toEqual(job);
+    if (!property) return { status: 'settled', job, cost, bookFacet: 'schema:keywords' };
+    const leased = await read(owner, id);
+    const { physicalTarget, ...consumer } = received.consumer;
+    expect(await retain({ job: received.job, consumer: { ...consumer, physicalTarget } })).toBe(id);
+    expect(await read(owner, id)).toEqual(leased);
+    return { status: 'progress', job, cost };
+  });
+  await current.run(id, first.revision);
+  await current.stop();
+  const waiting = (await read(owner, id))!;
+  expect(waiting.locator).toMatchObject({ bookFacet: 'schema:keywords', job });
+  expect(waiting.expires_at).toBe(first.expires_at);
+  expect(await retain()).toBe(id);
+  expect(await read(owner, id)).toEqual(waiting);
+  expect(calls).toEqual([undefined, 'schema:keywords']);
+  const restarted = preparation(owner, async (received, _context, property) => {
+    calls.push(property);
+    expect(received).toEqual(job);
+    return { status: 'settled', job, cost };
+  });
+  await restarted.run(id, first.revision);
+  expect(await read(owner, id)).toEqual(waiting);
+  await restarted.run(id, waiting.revision);
+  await restarted.stop();
+  expect(calls).toEqual([undefined, 'schema:keywords', 'schema:keywords']);
+  expect(await read(owner, id)).toBeNull();
+});
+
 test('a restarted repair backs off unchanged results and resumes bounded work immediately on progress', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);
