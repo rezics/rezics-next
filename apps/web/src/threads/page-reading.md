@@ -46,7 +46,8 @@ An anonymous continuation waits for replacement when a member connects. Check th
 board security and cursor before appending. Retire outstanding work on visit or account changes.
 Keep one opening and at most four active reply windows. Preserve the original source index for each post's media,
 mentions, revision and command advice. Keep up to eight earlier positions for deliberate return.
-An exhausted stream has no trailing control. Offer retry on failure and restart on cursor expiry.
+An exhausted stream has no trailing control. Name the failed read at its edge so readers can retry
+loading earlier replies or more replies without confusing it with sending a draft. Offer restart on cursor expiry.
 Opening an exact post uses the native locator with the current order.
 The browser can restore the visible reply directly without replaying intermediate requests.
 

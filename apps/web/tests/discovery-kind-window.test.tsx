@@ -160,7 +160,9 @@ test('one of two same-name retained kinds can be removed without changing its si
     },
   };
   await show('retained', staged);
-  const controls = [...host.querySelectorAll('button')].filter((button) => button.textContent === 'Remove kind');
+  const controls = [...host.querySelectorAll('button')].filter(
+    (button) => button.textContent === m.search_result_kinds_remove(),
+  );
   expect(controls).toHaveLength(2);
   expect(controls[0]!.getAttribute('aria-label')).not.toBe(controls[1]!.getAttribute('aria-label'));
   expect(host.textContent).not.toContain('catalogue:');

@@ -919,6 +919,7 @@ export function StatementFields({
   feedback,
   localDraft = false,
   directCount = false,
+  countCheck,
   stablePartAddresses = false,
   creation = false,
   referencesOnly = false,
@@ -945,6 +946,7 @@ export function StatementFields({
   localDraft?: boolean;
   /** Direct saves accept a number. Clearing is a separate, explicit edit. */
   directCount?: boolean;
+  countCheck?: ReactNode;
   /** Keep nested control IDs attached to their statement holder as earlier rows are removed. */
   stablePartAddresses?: boolean;
   /** Use creation copy for the primary value heading. */
@@ -1335,6 +1337,7 @@ export function StatementFields({
                     />
                   ))
                 )}
+                {countCheck}
                 {comparison && fieldGuide}
                 {draft.property.id === 'schema:contentUrl' && definition?.datatype === 'url' && (
                   <FileSourceFields

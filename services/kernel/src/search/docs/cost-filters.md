@@ -107,6 +107,14 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   A continuation binds the target incarnation, release and selected type revisions. Current Source and disclosure
   checks still govern every nominated Subject. Under its writer fence, erasure settles the affected rank copies
   before acknowledging their removal. Other filter shapes use their admitted order paths and preparation bounds.
+- The [daily Book preview](requests.md#public-all-books-preview) shares this publication and its live
+  checks. A partial B-tree indexes only Books by a signed slot derived from the ID and by the ID
+  itself for ties. The day selects a starting slot. One seek reads from that slot to the end.
+  If needed, a second seek reads strictly below the initial slot. The two ranges together return
+  at most `s + 1` keys. The continuation carries the last displayed tuple, leaving the lookahead
+  for the next page. A tuple already below the initial slot can only continue below it. This costs
+  one additional index entry per published Book and no per-day or per-reader materialization.
+  [Wrap and revision fixture](../../../test/search/growth-type-collection-rank.test.ts)
 - Book text relevance keeps prepared execution. Even two required terms with one common Book can have long,
   interleaved posting lists. A short ranked window and a low total-hit threshold cannot bound that work.
   Preparation and serving each read current original and terminal identity witnesses for their raw Book hits.

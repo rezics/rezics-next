@@ -96,6 +96,17 @@ export const SourceMetadata: StoryObj = {
       },
     ]);
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const warning = canvas.getByText(m.library_mal_source_timestamp_blocked());
+    await expect(warning).toBeVisible();
+    await expect(canvas.queryByText(m.library_mal_source_blocked())).toBeNull();
+    const affected = within(warning.closest('li')!);
+    await expect(affected.getByRole('heading', { name: 'The Rain Observatory' })).toBeVisible();
+    await expect(affected.getByText(m.library_import_source_timestamp_precision())).toBeVisible();
+    await expect(affected.getByText(m.library_mal_state_effect({ effect: m.library_state_planned() }))).toBeVisible();
+    await expect(canvas.getByText('2025-06-09T11:27:00+09:00')).toBeVisible();
+  },
 };
 export const PartialResults: StoryObj = {
   render: () => (

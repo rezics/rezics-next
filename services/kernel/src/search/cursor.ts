@@ -200,7 +200,6 @@ export function typeCollectionRankContinuation(
   }
   if (!record(value) || !nonempty(value.release) || !record(value.cut) || !Array.isArray(value.after)) return null;
   const { physicalTarget, incarnation, types } = value.cut;
-  const [count, name, subject] = value.after;
   if (
     !nonempty(physicalTarget) ||
     !nonempty(incarnation) ||
@@ -213,7 +212,25 @@ export function typeCollectionRankContinuation(
         !nonempty(item.type) ||
         typeof item.revision !== 'string' ||
         !/^[1-9]\d{0,18}$/.test(item.revision),
-    ) ||
+    )
+  )
+    return null;
+  const cut = { physicalTarget, incarnation, types };
+  if (value.after.length === 2) {
+    const [slot, id] = value.after;
+    if (
+      types.length !== 1 ||
+      types[0].type !== 'schema:Book' ||
+      !Number.isInteger(slot) ||
+      slot < -2147483648 ||
+      slot > 2147483647 ||
+      !nonempty(id)
+    )
+      return null;
+    return { cut, after: [slot, id], release: value.release };
+  }
+  const [count, name, subject] = value.after;
+  if (
     value.after.length !== 3 ||
     !Number.isSafeInteger(count) ||
     count < 0 ||
@@ -222,7 +239,7 @@ export function typeCollectionRankContinuation(
     !nonempty(subject)
   )
     return null;
-  return { cut: { physicalTarget, incarnation, types }, after: [count, name, subject], release: value.release };
+  return { cut, after: [count, name, subject], release: value.release };
 }
 
 export function retainedSearchContinuation(after: readonly SearchSortValue[]): RetainedSearchContinuation | null {

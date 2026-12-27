@@ -5,7 +5,7 @@ import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import type { ClassificationOwnState } from './own-classifications/types';
+import type { ClassificationOwnState, OwnClassification } from './own-classifications/types';
 
 type Answer = Pick<ClassificationOwnState, 'assessment' | 'falsePositive'>;
 type Vote = NonNullable<Answer['assessment']>;
@@ -17,6 +17,22 @@ function voteLabel(value: Vote, locale: Locale) {
   return value === 'support'
     ? m.subject_classification_assessment_support({}, { locale })
     : m.subject_classification_assessment_oppose({}, { locale });
+}
+
+export function classificationCountStatus(
+  status: OwnClassification['own']['pending'] | 'withdrawing',
+  snapshot: boolean,
+  locale: Locale,
+) {
+  const message = {
+    current: snapshot ? m.own_classifications_snapshot_current : m.own_classifications_current,
+    pending: snapshot ? m.own_classifications_snapshot_pending : m.subject_classification_assessment_pending,
+    unknown: snapshot ? m.own_classifications_snapshot_unknown : m.own_classifications_unknown,
+    withdrawing: snapshot
+      ? m.own_classifications_snapshot_withdrawing
+      : m.subject_classification_assessment_withdrawing,
+  }[status];
+  return message({}, { locale });
 }
 
 /** A read, an edit and a request are distinct observations of the same two independent values. */

@@ -2,7 +2,9 @@ import { IdentifierDetail } from '../../resource-identifier';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import { sourceAdmissionBlock } from '../rich-private-entry/admission';
 import { ImportSourceChecks, ImportSourceFields, ImportSourceReference } from '../rich-private-entry/source-confirm';
 import type { MalOwnVoteReadback, MalPreviewRow, MalQuestion } from './contract';
 import { ImportAction } from '../../features/import-review/controls';
@@ -200,6 +202,14 @@ export function MalConfirmPage({
               >
                 <ImportSourceFields preview={preview} />
               </dl>
+              {stateSelected && target && !row.sourceAdmission && sourceAdmissionBlock(preview) ? (
+                <p className="flex items-start gap-2 text-sm font-medium">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  {preview.sourceCreated.kind === 'unsupported' || preview.sourceUpdated.kind === 'unsupported'
+                    ? m.library_mal_source_timestamp_blocked()
+                    : m.library_mal_source_blocked()}
+                </p>
+              ) : null}
               <ImportDetails>
                 <dl className="grid gap-3 text-sm sm:grid-cols-3">
                   <ImportSourceReference preview={preview} />

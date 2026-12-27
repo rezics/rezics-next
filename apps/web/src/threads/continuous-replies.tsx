@@ -315,10 +315,11 @@ export function useContinuousReplies({
           type="button"
           size="sm"
           variant="ghost"
+          className="h-auto min-h-8 max-w-full whitespace-normal"
           disabled={pending}
           onClick={() => void extend(previous, undefined, true)}
         >
-          {state === 'earlier-failed' ? m.thread_write_retry() : m.thread_replies_earlier()}
+          {state === 'earlier-failed' ? m.thread_replies_retry_earlier() : m.thread_replies_earlier()}
         </Button>
       ) : oldest.composed?.query.cursor && state !== 'expired' ? (
         <a
@@ -343,8 +344,14 @@ export function useContinuousReplies({
           {pending ? (
             <span role="status">{m.thread_replies_loading()}</span>
           ) : failed ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => void extend(next)}>
-              {m.thread_write_retry()}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-auto min-h-8 max-w-full whitespace-normal"
+              onClick={() => void extend(next)}
+            >
+              {m.thread_replies_retry_more()}
             </Button>
           ) : null}
         </div>
