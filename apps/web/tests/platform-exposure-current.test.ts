@@ -17,7 +17,8 @@ import { PlatformExposurePage } from '../src/platform/exposure/page';
 import { ExposureOperation } from '../src/platform/exposure/operation';
 
 const at = '2026-10-31T00:00:00.123456Z';
-const row = { group: 'collections', open: true, at };
+const row = { group: 'collections', open: true, grantOnly: false, at };
+const closed = { group: 'search', open: false, grantOnly: false, at };
 const operation = parseIntent({
   group: row.group,
   action: 'open',
@@ -111,25 +112,25 @@ test('delivered configuration shows actual open closed and native at with explic
       next: 'signed_next',
     },
   });
-  expect(markup(first)).toContain('Public status: open');
+  expect(markup(first)).toContain(m.exposure_state_open());
   expect(markup(first)).toContain(actionLabel(m.exposure_open(), m.library_nav_collections()));
   expect(markup(first)).not.toContain(actionLabel(m.exposure_close(), m.library_nav_collections()));
   expect(markup(first)).toContain(at);
-  expect(markup(first)).toContain('Next page');
-  expect(markup(first)).not.toContain('Current public exposure data is unavailable');
+  expect(markup(first)).toContain(m.exposure_next_page());
+  expect(markup(first)).not.toContain(m.exposure_unavailable());
   expect(native.calls.filter((url) => url.pathname.endsWith('/management'))).toHaveLength(1);
-  native.setCurrent(managementPage([{ group: 'search', open: false, at }], null, { open: false, close: true }));
+  native.setCurrent(managementPage([closed], null, { open: false, close: true }));
   const next = await loadExposure(native.client, 'Bearer viewer', { cursor: 'signed_next', limit: 1 });
   expect(native.calls.findLast((url) => url.pathname.endsWith('/management'))?.searchParams.get('cursor')).toBe(
     'signed_next',
   );
-  expect(markup(next)).toContain('Public status: closed');
+  expect(markup(next)).toContain(m.exposure_state_closed());
   expect(markup(next)).toContain(actionLabel(m.exposure_close(), m.nav_search()));
   expect(markup(next)).not.toContain(actionLabel(m.exposure_open(), m.nav_search()));
-  expect(markup(next)).not.toContain('Next page');
-  native.setCurrent(managementPage([{ group: 'search', open: false, at }], null, { open: false, close: false }));
+  expect(markup(next)).not.toContain(m.exposure_next_page());
+  native.setCurrent(managementPage([closed], null, { open: false, close: false }));
   const readOnly = await loadExposure(native.client, 'Bearer viewer', { limit: 1 });
-  expect(markup(readOnly)).toContain('Public status: closed');
+  expect(markup(readOnly)).toContain(m.exposure_state_closed());
   expect(markup(readOnly)).not.toContain(actionLabel(m.exposure_open(), m.nav_search()));
   expect(markup(readOnly)).not.toContain(actionLabel(m.exposure_close(), m.nav_search()));
 
@@ -138,7 +139,7 @@ test('delivered configuration shows actual open closed and native at with explic
   expect(discoveryUnavailable.status).toBe('ready');
   expect(discoveryUnavailable.discovery.status).toBe('unavailable');
   expect(markup(discoveryUnavailable)).not.toContain(m.exposure_unknown());
-  expect(markup(discoveryUnavailable)).toContain('Public status: closed');
+  expect(markup(discoveryUnavailable)).toContain(m.exposure_state_closed());
 
   native.setManagementStatus(403);
   const denied = await loadExposure(native.client, 'Bearer viewer');
@@ -155,6 +156,9 @@ test('closed current wire rejects excess rows malformed pages and selections wit
     managementPage([row, row], null),
     managementPage([{ ...row, at: 'yesterday' }], null),
     managementPage([{ ...row, private: true }], null),
+    managementPage([{ group: 'collections', open: false, at }], null),
+    managementPage([{ ...closed, grantOnly: 'false' }], null),
+    managementPage([{ ...row, grantOnly: true }], null),
     managementPage([row], '../cursor'),
     managementPage([], 'signed_next'),
     { ...managementPage([row], null), admitted: ['collections'] },
@@ -181,6 +185,29 @@ test('closed current wire rejects excess rows malformed pages and selections wit
   expect(await readCurrentExposure(native.client, 'Bearer viewer')).toEqual({ status: 'denied' });
 });
 
+test('a direct account requirement blocks both commands despite current operator and discovery advice', async () => {
+  const native = fixture();
+  const direct = { ...row, open: false, grantOnly: true };
+  native.setCurrent(managementPage([direct, closed], null, { open: true, close: true }));
+  const page = await loadExposure(native.client, 'Bearer viewer');
+  const html = markup(page);
+  expect(html).toContain(m.exposure_state_grant_only());
+  expect(html).not.toContain(m.exposure_admin_path());
+  for (const action of ['open', 'close'] as const) {
+    const label = action === 'open' ? m.exposure_open() : m.exposure_close();
+    expect(html).not.toContain(actionLabel(label, m.library_nav_collections()));
+    expect(html).toContain(actionLabel(label, m.nav_search()));
+    const result = await commandExposure(native.client, 'Bearer viewer', { ...operation, action });
+    expect(result.status).toBe('not-sent');
+  }
+  expect(native.calls.some((url) => /:(open|close)$/.test(url.pathname))).toBe(false);
+
+  native.setCurrent(managementPage([{ ...direct, group: 'realm_book_labels' }], null));
+  const withoutIssuer = markup(await loadExposure(native.client, 'Bearer viewer'));
+  expect(withoutIssuer).toContain(m.exposure_admin_path());
+  expect(withoutIssuer).not.toContain('/admin');
+});
+
 test('paging reload and denied current reads preserve the original uncertain operation without automatic mutation', async () => {
   const native = fixture();
   const controller = new ExposureOperation();
@@ -190,7 +217,7 @@ test('paging reload and denied current reads preserve the original uncertain ope
     commandExposure(native.client, 'Bearer viewer', intent, { limit: 1 }),
   );
   expect(outcome?.status).toBe('uncertain');
-  native.setCurrent(managementPage([{ group: 'search', open: false, at }], null));
+  native.setCurrent(managementPage([closed], null));
   await loadExposure(native.client, 'Bearer viewer', { cursor: 'signed_next', limit: 1 });
   await loadExposure(native.client, 'Bearer viewer');
   native.denyRead();

@@ -25,19 +25,34 @@ export function backToStaff(canvas: HTMLElement) {
 
 export const staffViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000411';
 const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
-export type Access = 'operator' | 'moderator' | 'limited' | 'denied' | 'revoked';
+export type Access = 'operator' | 'realm-grantor' | 'moderator' | 'limited' | 'denied' | 'revoked';
 export const longGroup = 'catalogue_contribution_review_and_publication_notifications';
-const groups = [longGroup, 'collections', 'personal_library', 'reading_progress', 'search'];
+const direct = new Set(['realm_book_labels', 'realm_discussion_classification']);
+const directory = 'realm_discussion_directory';
+const groups = [
+  longGroup,
+  'collections',
+  'personal_library',
+  'reading_progress',
+  ...direct,
+  directory,
+  'search',
+];
 
 // Exercise the installed route, session and eligibility owners with synthetic kernel replies.
 export function prepareStaffFixture(access: Access = 'operator') {
   const release = prepareStoryServerRequests();
   const fallback = globalThis.fetch;
   let managementReads = 0;
-  let open = true;
-  const accountResponses = createAccountResponses(staffViewer);
+  const opened = new Set([longGroup, 'collections', 'reading_progress', 'search']);
+  // Only this scenario assumes Global delegation and explicit client consent for the two gates.
+  const grantor = access === 'realm-grantor';
+  const accountResponses = createAccountResponses(
+    staffViewer,
+    grantor ? [...direct].map((group) => `gate:${group}`) : [],
+  );
   const moderationResponses = createModerationResponses(staffViewer);
-  const operator = access === 'operator';
+  const operator = access === 'operator' || grantor;
   const moderator = operator || access === 'moderator';
   const resetVerification = operator ? selectVerificationStory('pending') : undefined;
   const denied = () => Response.json({ code: 'forbidden' }, { status: 403 });
@@ -113,17 +128,23 @@ export function prepareStaffFixture(access: Access = 'operator') {
           actions: { open: operator, close: operator || access === 'revoked' },
           exposureGroups: groups.slice(0, Number(url.searchParams.get('limit') ?? '20')).map((group) => ({
             group,
-            open: group === longGroup ? open : group !== 'personal_library',
+            open: opened.has(group),
+            grantOnly: direct.has(group),
             at: '2026-12-11T07:12:44.123456Z',
           })),
           next: null,
         });
       }
+      case `/v1/platform/exposure/${directory}:open`:
+      case `/v1/platform/exposure/${directory}:close`:
       case `/v1/platform/exposure/${longGroup}:close`: {
         if (!operator) return denied();
-        const changed = open;
-        open = false;
-        return Response.json({ exposure: { group: longGroup, open, changed } });
+        const group = url.pathname.endsWith(longGroup + ':close') ? longGroup : directory;
+        const open = url.pathname.endsWith(':open');
+        const changed = opened.has(group) !== open;
+        if (open) opened.add(group);
+        else opened.delete(group);
+        return Response.json({ exposure: { group, open, changed } });
       }
     }
     return fallback(input, init);

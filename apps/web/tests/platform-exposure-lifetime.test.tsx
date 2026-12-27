@@ -89,7 +89,7 @@ const subjectA = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const subjectB = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 const rowTime = '2026-11-01T00:00:00.123456Z';
 
-function readyPage(group: string, next: string | null = null): Page {
+function readyPage(group: string, next: string | null = null, grantOnly = false): Page {
   return {
     status: 'ready',
     discovery: { status: 'available', groups: [group] },
@@ -97,7 +97,7 @@ function readyPage(group: string, next: string | null = null): Page {
       status: 'available',
       viewer: { accountId: subjectA, clientId: 'exposure-management' },
       actions: { open: true, close: true },
-      exposureGroups: [{ group, open: false, at: rowTime }],
+      exposureGroups: [{ group, open: false, grantOnly, at: rowTime }],
       next,
     },
   };
@@ -284,8 +284,13 @@ test('production route and page retire reader-bound work without losing same-own
   await click(button(container, m.exposure_next_page()));
   expect(readCalls).toHaveLength(2);
   expect(readCalls[1]!.query).toEqual({ cursor: 'retry-cursor', limit: 20 });
-  await resolveRead(1, envelope(subjectA, 'collections'));
-  expect(container.textContent).toContain(m.exposure_retry());
+  // The same group can still be listed while public changes are no longer eligible.
+  await resolveRead(1, { sessionSubject: subjectA, page: readyPage('collections', null, true) });
+  expect(container.textContent).toContain(m.exposure_state_grant_only());
+  expect(container.textContent).toContain(m.exposure_uncertain());
+  expect(container.textContent).not.toContain(m.exposure_retry());
+  expect(container.textContent).not.toContain(m.exposure_open_effect({ group: 'collections' }));
+  expect(changeCalls).toHaveLength(1);
 
   await click(button(container, m.exposure_reload()));
   expect(readCalls).toHaveLength(3);

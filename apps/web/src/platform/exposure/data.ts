@@ -9,7 +9,7 @@ export type CurrentExposure =
       status: 'available';
       viewer: ViewerContext;
       actions: ActionAdvice;
-      exposureGroups: { group: string; open: boolean; at: string }[];
+      exposureGroups: { group: string; open: boolean; grantOnly: boolean; at: string }[];
       next: string | null;
     }
   | { status: 'invalid-cursor' | 'signed-out' | 'denied' }
@@ -35,7 +35,11 @@ export type Page =
   | { status: 'ready'; discovery: Discovery; current: Extract<CurrentExposure, { status: 'available' }> }
   | { status: 'invalid-cursor' | 'signed-out' | 'denied' | 'unavailable'; discovery: Discovery };
 /** The production reader identity captured from the same prepared request as its credential. */
-export type ExposureReaderEnvelope = Readonly<{ page: Page; sessionSubject: string | null }>;
+export type ExposureReaderEnvelope = Readonly<{
+  page: Page;
+  sessionSubject: string | null;
+  adminHref?: string;
+}>;
 export type Outcome =
   | {
       status: 'recorded';
@@ -112,6 +116,7 @@ export async function readCurrentExposure(
       return { status: 'invalid-cursor' };
     const value: unknown = result.data;
     if (
+      result.status !== 200 ||
       result.error ||
       !object(value) ||
       Object.keys(value).length !== 4 ||
@@ -139,10 +144,12 @@ export async function readCurrentExposure(
     for (const row of value.exposureGroups) {
       if (
         !object(row) ||
-        Object.keys(row).length !== 3 ||
+        Object.keys(row).length !== 4 ||
         !validGroup(row.group) ||
         row.group <= previous ||
         typeof row.open !== 'boolean' ||
+        typeof row.grantOnly !== 'boolean' ||
+        (row.grantOnly && row.open) ||
         typeof row.at !== 'string' ||
         row.at.length > 64 ||
         /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}(?::\d{2})?)$/.exec(row.at)?.[0] !==
@@ -153,7 +160,7 @@ export async function readCurrentExposure(
         return unavailable;
       previous = row.group;
       at = row.at;
-      exposureGroups.push({ group: row.group, open: row.open, at: row.at });
+      exposureGroups.push({ group: row.group, open: row.open, grantOnly: row.grantOnly, at: row.at });
     }
     if (value.next !== null && exposureGroups.length !== limit) return unavailable;
     return {
@@ -236,9 +243,13 @@ export async function readExposureBound(
   return { page: await dependencies.read(authorization, query), sessionSubject };
 }
 
-/** A private native source page can supply selections independently of public discovery. */
-export function hasExposureGroup(page: Extract<Page, { status: 'ready' }>, group: string): boolean {
-  return page.current.exposureGroups.some((row) => row.group === group);
+/** Only the current management page supplies both group eligibility and action authority. */
+export function canChangeExposure(page: Page, group: string, action: Action): boolean {
+  return (
+    page.status === 'ready' &&
+    page.current.actions[action] === true &&
+    page.current.exposureGroups.some((row) => row.group === group && row.grantOnly === false)
+  );
 }
 
 export async function commandExposure(
@@ -249,12 +260,7 @@ export async function commandExposure(
 ): Promise<Outcome> {
   const operation = parseIntent(input);
   const current = await loadExposure(client, authorization, query);
-  if (
-    current.status !== 'ready' ||
-    !hasExposureGroup(current, operation.group) ||
-    !current.current.actions[operation.action]
-  )
-    return { status: 'not-sent', current };
+  if (!canChangeExposure(current, operation.group, operation.action)) return { status: 'not-sent', current };
   try {
     const target = client.platform.exposure({ group: operation.group });
     const options = {
