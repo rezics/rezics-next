@@ -41,7 +41,8 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
     [fixture, scenario, recovery.generation],
   );
   const title = Object.values(fixture.public.subject.labels)[0] ?? 'Music context';
-  const row = fixture.nextInverse.links[0]!;
+  // Restore an occurrence outside the five-row preview.
+  const row = fixture.nextInverse.links.at(-1)!;
   const currentHref =
     scenario === 'returned-occurrence'
       ? musicReleaseReturnHref({
@@ -119,13 +120,35 @@ export const ReturnedOccurrence: Story = {
   args: { scenario: 'returned-occurrence' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const row = await canvas.findByRole('link', { name: 'River concert' });
+    const row = await canvas.findByRole('link', { name: 'Winter recital' });
     await expect(row).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Harbour concert' })).toBeNull();
     const target = new URL(row.getAttribute('href')!, 'https://rezics.invalid');
     const origin = new URL(target.searchParams.get('via')!, 'https://rezics.invalid');
     await expect(origin.searchParams.get('musicReturnCursor')).toBe('opaque:music-location/events/next');
-    await expect(canvas.getByRole('button', { name: m.music_location_start() })).toBeEnabled();
+    const first = canvas.getByRole('button', { name: m.music_location_start() });
+    await expect(first).toBeEnabled();
+    await expect(first).toHaveAccessibleDescription(m.music_location_restored());
+    await expect(canvas.getByRole('button', { name: m.music_location_previous() })).toBeDisabled();
+  },
+};
+export const RevisitWithPreviousPage: Story = {
+  args: { scenario: 'returned-occurrence' },
+  tags: ['!dev'],
+  play: async ({ canvas, userEvent }) => {
+    const returned = await canvas.findByRole('link', { name: 'Winter recital' });
+    await expect(returned).toHaveFocus();
+    canvas.getByRole('button', { name: m.music_location_start() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('link', { name: 'Harbour concert' });
+    await expect(canvas.getByRole('heading', { name: 'Venue for' })).toHaveFocus();
+
+    canvas.getByRole('button', { name: m.work_parts_more() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('link', { name: 'River concert' });
+    await expect(canvas.getByRole('button', { name: m.music_location_previous() })).toBeEnabled();
+    await expect(canvas.queryByText(m.music_location_restored())).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'Winter recital' })).toBeNull();
   },
 };
 export const AdmittedEvent: Story = { args: { scenario: 'admitted-event' } };

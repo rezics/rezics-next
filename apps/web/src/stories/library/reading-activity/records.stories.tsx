@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -47,4 +47,38 @@ export const PublicProfile: StoryObj = {
 export const Retry: StoryObj = { render: records('?audience=private', true) };
 export const FollowingRetry: StoryObj = { render: records('?kind=following', true) };
 export const Following: StoryObj = { render: records('?kind=following') };
+export const ReadOnlyFollows: StoryObj = { ...Following, parameters: { admitted: [] } };
 export const PublicFollows: StoryObj = { render: records('?kind=following&audience=public') };
+
+export const MakeUnavailableFollowPrivate: StoryObj = {
+  ...PublicFollows,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const reference = '…' + profileId.slice(-6);
+    const action = m.library_follow_make_private();
+    const trigger = await page.findByRole('button', {
+      name: (name) => name.startsWith(action) && name.endsWith(reference),
+    });
+    const unverified = page.getByText('…678186').closest('li')!;
+    await expect(unverified).toHaveTextContent(m.library_follow_unverified());
+    await expect(within(unverified).queryByRole('button')).toBeNull();
+
+    await userEvent.click(trigger);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(dialog).toHaveTextContent(reference);
+    await expect(within(dialog).queryByRole('radio')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: action }));
+
+    // The reply was lost. The receipt must identify the follow that left Public.
+    const destination = await page.findByRole('link', {
+      name: m.library_collection_visibility() + ' · ' + m.library_visibility_private(),
+    });
+    await expect(destination.closest('[role="status"]')).toHaveTextContent(reference);
+    await userEvent.click(destination);
+    const saved = (await page.findByText(reference, { selector: 'li bdi' })).closest('li')!;
+    await expect(saved).toHaveTextContent(m.library_follow_private_only());
+    await expect(within(saved).queryByRole('button')).toBeNull();
+    await expect(within(saved).queryByRole('link')).toBeNull();
+  },
+};

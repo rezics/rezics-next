@@ -547,6 +547,8 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
 export type ParticipationAccess = 'allowed' | 'read-only' | 'join-denied';
 
 type JoinResponse = 'immediate' | 'delayed' | 'lost';
+type HomeRecovery = { title: string; failNext: 'public' | 'personal' | null };
+
 let participationFixture:
   | {
       member: boolean;
@@ -556,6 +558,7 @@ let participationFixture:
       join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
+      recovery?: HomeRecovery;
     }
   | undefined;
 
@@ -579,8 +582,24 @@ export function prepareRealmParticipationFixture(
   };
 }
 
-function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
-  const home = interfaceRealmHome(signedIn, languages);
+export function prepareRealmHomeRecovery(recovery: HomeRecovery) {
+  const release = prepareRealmParticipationFixture(true, 'allowed', false);
+  participationFixture!.recovery = recovery;
+  return release;
+}
+
+function fixtureRealmHome(request: Request) {
+  const signedIn = request.headers.has('authorization');
+  const recovery = storyAccountId() === participationAccountId ? participationFixture?.recovery : undefined;
+  if (recovery?.failNext === (signedIn ? 'personal' : 'public')) {
+    recovery.failNext = null;
+    return { status: 503, code: 'dependency_unavailable' };
+  }
+  const home = interfaceRealmHome(signedIn, requestLanguages(request));
+  if (recovery) {
+    home.realm.title = recovery.title;
+    home.presentation = { ...home.presentation, name: recovery.title };
+  }
   if (signedIn && participationFixture && !participationFixture.member && home.actions.state === 'current') {
     home.viewer = {
       readability: 'allowed',
@@ -591,7 +610,7 @@ function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
     // The invalidated Home still observes the pre-join state. Only a later read sees publication.
     if (participationFixture.join === 'publishing') participationFixture.member = true;
   }
-  return home;
+  return { status: 200, ...home };
 }
 
 export const routes: FakeRoute[] = [
@@ -846,10 +865,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/home`,
-    story: ({ request }) => ({
-      status: 200,
-      ...fixtureRealmHome(request.headers.has('authorization'), requestLanguages(request)),
-    }),
+    story: ({ request }) => fixtureRealmHome(request),
   },
   {
     method: 'GET',

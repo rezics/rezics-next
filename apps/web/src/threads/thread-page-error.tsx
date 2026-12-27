@@ -10,29 +10,36 @@ const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 /** The requested fragment has no focus target. Do not substitute another post. */
 export function UnavailableInboxPost({
   back,
+  title,
   opening,
-  isCurrent,
 }: {
   back: ReactNode;
-  opening: { title: string; href: string } | undefined;
-  isCurrent: () => boolean;
+  title: string;
+  opening?: { href: string; isCurrent: () => boolean } | undefined;
 }) {
   const status = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const target = heading.current;
-    if (target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+    if (!target) return;
+    const active = target.ownerDocument.activeElement;
+    if (active === target.ownerDocument.body || active === target.closest('main#main-content')) target.focus();
   }, [opening?.href]);
   return (
     <section className="mx-auto max-w-3xl space-y-3 p-4">
+      <PageHeading
+        ref={heading}
+        tabIndex={-1}
+        aria-describedby={opening ? status : undefined}
+        className="w-fit text-2xl sm:text-3xl"
+      >
+        {title}
+      </PageHeading>
       {opening ? (
-        <PageHeading ref={heading} tabIndex={-1} aria-describedby={status} className="w-fit text-2xl sm:text-3xl">
-          {opening.title}
-        </PageHeading>
+        <p id={status} role="status">
+          {m.thread_post_notice_unavailable()}
+        </p>
       ) : null}
-      <p id={status} role="status">
-        {opening ? m.thread_post_notice_unavailable() : m.thread_post_unavailable()}
-      </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {back}
         {opening ? (
@@ -40,7 +47,7 @@ export function UnavailableInboxPost({
             className="ui-control inline-flex items-center font-medium underline underline-offset-4"
             href={opening.href}
             onClick={(event) => {
-              if (!isCurrent()) event.preventDefault();
+              if (!opening.isCurrent()) event.preventDefault();
             }}
           >
             {m.thread_reading_position_restart()}

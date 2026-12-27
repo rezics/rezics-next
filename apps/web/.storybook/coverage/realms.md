@@ -41,6 +41,11 @@ own result determines what opens. If both lookups miss, the page cannot establis
 identify a replacement. `ChooseAnotherGroup` opens Public Realms, selects the other Night Readers,
 checks that the reader can join it and returns through the directory to the saved URL.
 
+On `r/readers-realm`, compare two failures for the same signed-in member. If the public Home opens,
+keep reading or choose Check membership. `CheckMembership` starts with Joined, loses the personal
+read on refresh and restores the same group’s choices after a keyboard retry. If the first Home read
+fails, Try again reloads the page.
+
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/realms/by-address/$address.tsx | open a public home directly | anonymous | apps/web/src/stories/community/spaces/space-home.stories.tsx#ByAddress |
@@ -51,12 +56,14 @@ checks that the reader can join it and returns through the directory to the save
 | apps/web/src/routes/realms/by-address/$address.tsx | inspect the separate r/fox-west group with no discussions or publications | anonymous | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#PublicNamesake |
 | apps/web/src/routes/realms/by-address/$address.tsx | choose the public namesake and return to the original bookmark | anonymous | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#BrowseAfterMissingAddress |
 | apps/web/src/routes/realms/by-address/$address.tsx | identify a group with a long name in the German Catalogue | anonymous | apps/web/src/stories/realms/appearance/realm-catalogue-navigation.stories.tsx#LongLocalizedName |
-| apps/web/src/routes/realms/by-address/$address.tsx | use member actions alongside a long group name | member | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | use member actions alongside a long group name | member | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#CheckMembership |
 | apps/web/src/routes/realms/by-address/$address.tsx | see that a discussion-only group has no Catalogue | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#CatalogueNotConfigured |
 | apps/web/src/routes/realms/by-address/$address.tsx | find an orphaned group whose Catalogue is unavailable | anonymous | apps/web/src/stories/realms/appearance/realm-catalogue-navigation.stories.tsx#UnreadableRealm |
 | apps/web/src/routes/realms/by-address/$address.tsx | recognize a closed platform on entry | anonymous or signed in | missing |
-| apps/web/src/routes/realms/by-address/$address.tsx | recover when the first home read fails with 503 | anonymous or signed in | missing |
-| apps/web/src/routes/realms/by-address/$address.tsx | keep the public home and check membership after a failed personal read | signed in | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | recover when the first home read fails with 503 | anonymous | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | retry the page when the first public Home read fails with 503 | signed in | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#HomeUnavailable |
+| apps/web/src/routes/realms/by-address/$address.tsx | keep public discussions and find Check membership after the first personal read fails | signed in | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#MembershipUnavailable |
+| apps/web/src/routes/realms/by-address/$address.tsx | lose member actions on a failed refresh and recover them with Check membership | member | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#CheckMembership |
 
 ### Reading and participation
 

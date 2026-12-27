@@ -1,5 +1,6 @@
 import { MetaLine } from '@rezics/ui/meta-line';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PUBLIC_RATING_SCALE } from '../../ratings/question-contract';
 
@@ -26,7 +27,7 @@ export function PublicRatingLine({
             )}
           </strong>
         ) : null,
-        m.rating_public_count({ count: number.format(count) }, { locale }),
+        ratingCounts(locale, number).global(count),
       ]}
     />
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { Layouts } from '../../../browser/src/workspace/Layouts';
 import { key, type Workspace } from '../../../browser/src/workspace/store';
 import css from '../../../browser/src/workspace/style.css?inline';
@@ -199,7 +199,37 @@ export const ReplacedFile: Story = {
   args: { removed: true },
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /^Recording session/ }));
-    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Edit layout' });
+    const editor = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Edit layout' }));
+    await expect(editor.getByRole('list', { name: 'Opening order' })).toHaveTextContent(/Harbor atlas.*Archive/);
+    await expect(editor.getByRole('combobox', { name: 'Next selection' })).toHaveTextContent('Add to end');
+    await expect(editor.queryByText('Tide tables')).toBeNull();
+  },
+};
+
+export const ReplaceSplitPartner: Story = {
+  tags: ['!dev', 'interaction'],
+  args: ReplacedFile.args,
+  play: async (context) => {
+    await ReplacedFile.play!(context);
+    const { canvas, canvasElement, userEvent } = context;
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = within(body.getByRole('dialog'));
+    editor.getByRole('checkbox', { name: /side by side/ }).focus();
+    await userEvent.tab();
+    await expect(editor.getByRole('combobox', { name: 'Next selection' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await body.findByRole('option', { name: 'Replace saved tab 2' }));
+    await expect(editor.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await userEvent.click(editor.getByRole('checkbox', { name: /Dawn sound map/ }));
+    const order = /Harbor atlas.*Dawn sound map.*Archive/;
+    await expect(editor.getByRole('list', { name: 'Opening order' })).toHaveTextContent(order);
+    await userEvent.click(editor.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: /^Recording session/ }));
+    const review = within(await body.findByRole('dialog', { name: 'Open layout' }));
+    await expect(review.getByRole('list', { name: 'Opening order' })).toHaveTextContent(order);
+    await userEvent.click(review.getByRole('button', { name: 'Open 3 tabs' }));
+    await expect(await canvas.findByText(/Split view · Harbor atlas \+ Dawn sound map/)).toBeVisible();
   },
 };
 

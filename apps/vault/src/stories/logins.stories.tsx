@@ -231,7 +231,14 @@ export const SignUp: Story = {
     const { canvas, userEvent } = context;
     const { body, editor } = await generate(context);
     await userEvent.click(editor.getByRole('button', { name: 'Save' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Review sign-up' }));
+    const signup = await canvas.findByRole('button', { name: 'Review sign-up' });
+    await expect(signup).toHaveAccessibleDescription(
+      /https:\/\/mail\.example\.invalid.*saved locally.*reader@example\.invalid.*submit.*yourself/i,
+    );
+    await expect(canvas.getByRole('button', { name: 'Choose a login (3)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Add another login' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Fill sign-up form' })).toBeNull();
+    await userEvent.click(signup);
     const review = within(await body.findByRole('dialog', { name: 'Review sign-up' }));
     await expect(review.getByText('reader@example.invalid')).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();

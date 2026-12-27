@@ -1,3 +1,11 @@
+import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import { sessionQuery } from '../../../session/query';
+import {
+  collectionCreationFixture,
+  draftReader,
+  replacementReader,
+  refusedCreates,
+} from './collection-creation-fixture';
 import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
 import { likeVisit } from '../../support/like-visit';
 import book from '../../../kernel/recorded/subject-page.json';
@@ -697,6 +705,121 @@ async function creationReady(context: { canvasElement: HTMLElement }) {
   await expect(title).toBeVisible();
   return { view, title };
 }
+
+function createVisit(unavailable = false) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={draftReader}
+      path="/collections/new"
+      credentialMode="session"
+      prepareFixture={() => collectionCreationFixture(unavailable)}
+      onReady={captureCreationVisit}
+    />
+  );
+}
+
+export const CreateDenied: Story = {
+  name: 'Reader without permission to create',
+  parameters: { admitted: ['personal_library'] },
+  render: () => createVisit(),
+};
+
+export const CreateUnavailable: Story = {
+  name: 'Reader can retry the permission check',
+  render: () => createVisit(true),
+};
+
+const readingTitle =
+  'Winter reading by the sea — islands, lighthouses and long journeys home in novels from Scotland, Japan and the Caribbean';
+const readingDescription = [
+  'For our Sunday reading group, start with To the Lighthouse and The Sound of Waves. Bring both translations of the island chapter and mark where each narrator first mentions the weather.',
+  'For the last meeting, read Wide Sargasso Sea again. Compare the places Antoinette remembers with the ones other people describe for her. Which details would change if the story began at sea?',
+  'Keep this list private until we have agreed on the final selection and checked which editions everyone can borrow.',
+].join('\n\n');
+
+async function preparePrivateDraft(context: { canvasElement: HTMLElement }) {
+  const { view, title } = await creationReady(context);
+  const description = view.getByRole('textbox', { name: m.library_collection_description() });
+  const visibility = view.getByRole('radio', { name: new RegExp(m.library_visibility_private()) });
+  await userEvent.click(title);
+  await userEvent.paste(readingTitle);
+  await userEvent.click(visibility);
+  await userEvent.click(description);
+  await userEvent.paste(readingDescription);
+  await expect(visibility).toBeChecked();
+  return { view, title, description, visibility };
+}
+
+export const CreatePrivateDraft: Story = {
+  name: 'Prepare a private reading list',
+  render: () => createVisit(),
+  play: async (context) => {
+    const { view } = await preparePrivateDraft(context);
+    await userEvent.tab();
+    await expect(view.getByRole('button', { name: m.library_collection_create() })).toBeEnabled();
+    await expect(view.getByText(readingTitle)).toBeVisible();
+  },
+};
+
+async function reviewRefusal(context: { canvasElement: HTMLElement }) {
+  const fields = await preparePrivateDraft(context);
+  const { view, title, description, visibility } = fields;
+  const submit = view.getByRole('button', { name: m.library_collection_create() });
+  await userEvent.click(submit);
+  const alert = await view.findByRole('alert');
+  await expect(alert).toHaveTextContent(m.library_collection_create_refused());
+  await expect(alert).toHaveFocus();
+  await expect(refusedCreates).toMatchObject([
+    { reader: draftReader, body: { title: readingTitle, description: readingDescription, visibility: 'private' } },
+  ]);
+  await expect(title).toHaveValue(readingTitle);
+  await expect(description).toHaveValue(readingDescription);
+  await expect(visibility).toBeChecked();
+  await expect(title).toBeEnabled();
+  await expect(description).toBeEnabled();
+  await expect(submit).toBeEnabled();
+  return fields;
+}
+
+export const CreateRefused: Story = {
+  ...CreatePrivateDraft,
+  name: 'Review a private draft after creation is refused',
+  play: async (context) => {
+    await reviewRefusal(context);
+  },
+};
+
+export const ReplaceDraftReader: Story = {
+  ...CreatePrivateDraft,
+  tags: ['!dev', 'interaction'],
+  name: 'Another reader starts with an empty form',
+  play: async (context) => {
+    const { title, description } = await reviewRefusal(context);
+    await userEvent.type(title, ' — January');
+    await expect(title).toHaveValue(readingTitle + ' — January');
+
+    // Re-read the session in the same mounted route. A fresh preview would discard the draft by itself.
+    const { queryClient, router } = creationVisit;
+    const url = router.state.location.publicHref;
+    setStoryRequestContext({ visitor: 'Signed In', accountId: replacementReader, url });
+    const session = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    await expect(session.subject).toBe(replacementReader);
+    await waitFor(() => expect(title).not.toBeInTheDocument());
+    await expect(description).not.toBeInTheDocument();
+    const fresh = await creationReady(context);
+    await expect(fresh.title).toHaveValue('');
+    await expect(fresh.view.getByRole('textbox', { name: m.library_collection_description() })).toHaveValue('');
+    await expect(fresh.view.queryByRole('alert')).toBeNull();
+    await expect(fresh.view.queryByText(readingTitle, { exact: false })).toBeNull();
+    const submit = fresh.view.getByRole('button', { name: m.library_collection_create() });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await userEvent.click(submit);
+    await expect(fresh.title).toBeInvalid();
+    await expect(fresh.title).toHaveFocus();
+    await expect(refusedCreates).toHaveLength(1);
+  },
+};
 
 export const CreateValid: Story = {
   tags: ['!dev', 'interaction'],

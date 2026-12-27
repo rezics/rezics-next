@@ -342,6 +342,28 @@ test('an explicit match refreshes the native target and vote without replacing t
   expect(snap.selectedEffects).toBe(1);
 });
 
+test('a changed rating question or vote revision withdraws only the vote on a fresh read', async () => {
+  const { vndbLifecycleReviewedRow } = await import('./lifecycle');
+  for (const change of ['question', 'vote'] as const) {
+    const row = vndbLifecycleReviewedRow();
+    const score = row.scoreDecision;
+    if (!score || !('action' in score)) throw new Error('Expected a saved vote');
+    const vote = { state: 'set' as const, units: 0, revision: 4, at: '2026-11-04T00:01:00Z' };
+    row.scoreDecision = { ...score, currentVote: vote };
+    row.nativeScore = {
+      ...row.nativeScore,
+      currentVote: change === 'vote' ? { ...vote, revision: 5 } : vote,
+      question: change === 'question' ? { ...score.question, revision: score.question.revision + 1 } : score.question,
+    };
+    const snap = await setup([row]).journey.reopen(address);
+    expect(snap.unattemptedEffects.map((effect) => effect.kind)).toEqual(['entry-state']);
+    expect(snap.rows[0]?.scoreDecision).toBeNull();
+    expect(snap.scoreNotices[0]?.reason).toBe(
+      change === 'question' ? 'native-score-basis-changed' : 'native-current-vote-changed',
+    );
+  }
+});
+
 test('refused VNDB replacement cannot restore its former vote from the same upload', async () => {
   const { vndbLifecycleReviewedRow } = await import('./lifecycle');
   const row = vndbLifecycleReviewedRow();

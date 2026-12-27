@@ -223,13 +223,13 @@ export function musicLocationExample(scenario: MusicLocationExample = 'admitted-
       },
     ],
   );
-  const makeLink = (sourceId: string, sourceType: string, sourceLabel: string, assertion?: Statement) => ({
+  const venueLink = (sourceId: string, sourceLabel: string, assertion: Statement) => ({
     subject: sourceId,
     property: 'schema:location',
-    statement: eventVenue.id,
-    ...(assertion ? { assertion } : {}),
-    summary: summary(sourceId, sourceType, sourceLabel),
-    type: sourceType,
+    statement: assertion.id,
+    assertion,
+    summary: summary(sourceId, 'schema:Event', sourceLabel),
+    type: 'schema:Event',
     label: sourceLabel,
     related: {},
   });
@@ -299,26 +299,28 @@ export function musicLocationExample(scenario: MusicLocationExample = 'admitted-
     links:
       scenario === 'sparse' || scenario === 'hidden-target'
         ? []
-        : [makeLink(musicEventId, 'schema:Event', 'Harbour concert', eventVenue)],
+        : [venueLink(musicEventId, 'Harbour concert', eventVenue)],
     freshness,
     next: scenario === 'admitted-place' ? 'opaque:music-location/events/next' : null,
   };
   const nextInverse: Inverse = {
     links: [
-      {
-        subject: '00000000-0000-4000-8000-00000000d106',
-        property: 'schema:location',
-        statement: '00000000-0000-4000-8000-00000000d214',
-        assertion: statement('00000000-0000-4000-8000-00000000d214', 'schema:location', 'wikibase-item', {
+      'River concert',
+      'Open rehearsal',
+      'Brass matinee',
+      'Piano recital',
+      'Choral evening',
+      'Winter recital',
+    ].map((label, index) =>
+      venueLink(
+        `00000000-0000-4000-8000-00000000d${106 + index}`,
+        label,
+        statement(`00000000-0000-4000-8000-00000000d${220 + index}`, 'schema:location', 'wikibase-item', {
           type: 'value',
           content: musicPlaceId,
         }),
-        summary: summary('00000000-0000-4000-8000-00000000d106', 'schema:Event', 'River concert'),
-        type: 'schema:Event',
-        label: 'River concert',
-        related: {},
-      },
-    ],
+      ),
+    ),
     freshness,
     next: null,
   };

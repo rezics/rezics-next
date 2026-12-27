@@ -188,6 +188,11 @@ const reviewIndex = (index: number) => (index < reviewScores.length ? index : [0
 const reviewUnits = (index: number) => reviewScores[reviewIndex(index)]!;
 const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / ratingCount;
 
+export function gamePublicFigure(id: string) {
+  const { figure } = ratingsFixtures[id === gameSparse.id ? 'subject-ratings-empty' : 'subject-ratings-global'].preview;
+  return id === game.id ? { ...figure, count: ratingCount, mean: reviewMean / 2, score: reviewMean / 2 } : figure;
+}
+
 type GameThreadKind = 'review' | 'discussion';
 
 function gameThreadBase(subjectId: string, kind: GameThreadKind) {
@@ -1029,13 +1034,7 @@ export const routes: FakeRoute[] = [
     story: ({ match }) => {
       const id = match?.[1];
       if (!isGameShowcase(id)) return;
-      const { figure } =
-        ratingsFixtures[id === gameSparse.id ? 'subject-ratings-empty' : 'subject-ratings-global'].preview;
-      return {
-        status: 200,
-        figure:
-          id === game.id ? { ...figure, count: ratingCount, mean: reviewMean / 2, score: reviewMean / 2 } : figure,
-      };
+      return { status: 200, figure: gamePublicFigure(id) };
     },
   },
   {
