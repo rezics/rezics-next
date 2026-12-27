@@ -5,13 +5,14 @@ import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
-const { CategoryReference, TagReference } = await import('../src/community/realm-community/tag-reference');
+const { CategoryReference, LinkedSubjectReference } =
+  await import('../src/community/realm-community/discovery-reference');
 const { m } = await import('../src/paraglide/messages.js');
 const host = document.createElement('main');
 document.body.append(host);
 const named = '/zh-Hant/realms/by-address/Reading_club-2';
 const byId = '/en/realms/0192f3a0-6c1e-7b2a-9d4e-000000000050';
-const tag = '0192f3a0-6c1e-7b2a-9d4e-000000000051';
+const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000051';
 const other = '0192f3a0-6c1e-7b2a-9d4e-000000000052';
 let root: ReturnType<typeof createRoot>;
 let admitted: boolean;
@@ -44,8 +45,10 @@ afterAll(async () => {
   await dom.restore();
 });
 
-async function show(path: string, id = tag) {
-  await act(async () => root.render(<TagReference path={path} id={id} current={current} />));
+async function show(path: string, id = subjectId) {
+  await act(async () =>
+    root.render(<LinkedSubjectReference type="skos:Concept" path={path} id={id} current={current} />),
+  );
 }
 
 async function showCategory(path: string, category: RealmPublicationCategory) {
@@ -54,16 +57,16 @@ async function showCategory(path: string, category: RealmPublicationCategory) {
 
 async function copy() {
   const button = host.querySelector('button')!;
-  expect(button.textContent).toBe(m.rwtaglink_copy());
+  expect(button.textContent).toBe(m.realm_link_copy());
   await act(async () => button.click());
 }
 
-test('only the disclosed tag is copied on either localized Realm home route', async () => {
+test('only the disclosed Subject is copied on either localized Realm home route', async () => {
   for (const path of [byId, named]) {
-    await show(`${path}?tag=${other}&tagCursor=A&threadCursor=B&filter=notes&viewer=reader#part`);
+    await show(`${path}?subject=${other}&directoryCursor=A&threadCursor=B&filter=notes&viewer=reader#part`);
     await copy();
-    expect(writes.at(-1)).toBe(`https://site.test${path}?view=tags&tag=${tag}`);
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_copied());
+    expect(writes.at(-1)).toBe(`https://site.test${path}?view=classification&type=skos%3AConcept&subject=${subjectId}`);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.realm_link_copied());
     expect(host.querySelector('input')).toBeNull();
   }
   expect(writes).toHaveLength(2);
@@ -73,12 +76,12 @@ test('category links open the localized shelf heading without a row, position or
   for (const path of [byId, named]) {
     for (const category of ['characters', 'works', 'concepts'] as const) {
       await showCategory(
-        `${path}?node=publications&cursor=private&filter=notes&address=other&tag=${tag}#realm-publication-${other}`,
+        `${path}?node=publications&cursor=private&filter=notes&address=other&subject=${subjectId}#realm-publication-${other}`,
         category,
       );
       await copy();
       expect(writes.at(-1)).toBe(`https://site.test${path}?node=${category}#realm-${category}-heading`);
-      expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_copied());
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(m.realm_link_copied());
     }
   }
   expect(writes).toHaveLength(6);
@@ -101,7 +104,7 @@ test('unsupported origins, locales, identities and nested routes offer no action
   }
   await show(named, 'not-a-concept-id');
   expect(host.childElementCount).toBe(0);
-  for (const key of ['publications', 'tags', 'works&cursor=private', 'constructor']) {
+  for (const key of ['publications', 'classification', 'works&cursor=private', 'constructor']) {
     await showCategory(named, key as RealmPublicationCategory);
     expect(host.childElementCount).toBe(0);
   }
@@ -144,8 +147,8 @@ test('clipboard denial leaves the same link selectable until the read retires', 
   expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_manual());
   const input = host.querySelector('input')!;
   expect(input.readOnly).toBe(true);
-  expect(input.getAttribute('aria-label')).toBe(m.rwtaglink_label());
-  expect(input.value).toBe(`https://site.test${named}?view=tags&tag=${tag}`);
+  expect(input.getAttribute('aria-label')).toBe(m.realm_linked_copy_label());
+  expect(input.value).toBe(`https://site.test${named}?view=classification&type=skos%3AConcept&subject=${subjectId}`);
   expect(writes).toEqual([input.value]);
   await act(async () => input.focus());
   expect(input.selectionStart).toBe(0);

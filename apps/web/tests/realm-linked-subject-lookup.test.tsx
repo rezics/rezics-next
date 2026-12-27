@@ -1,4 +1,4 @@
-import type { RealmThreadTagPage } from '@rezics/client';
+import type { RealmDiscussionSubjectsPage } from '@rezics/client';
 import { expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
@@ -6,18 +6,22 @@ import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 const { contributor } = installCatalogueCreationDom();
 const { createRoot } = await import('react-dom/client');
 const { within } = await import('@testing-library/dom');
-const { TagDirectory } = await import('../src/community/realm-community/tag-directory');
+const { LinkedSubjectDirectory } = await import('../src/community/realm-community/linked-subject-directory');
 const { m } = await import('../src/paraglide/messages.js');
 
 const path = '/en/realms/by-address/readers';
 const local = '0192f3a0-6c1e-7b2a-9d4e-000000000051';
 const translation = '0192f3a0-6c1e-7b2a-9d4e-000000000052';
 const other = '0192f3a0-6c1e-7b2a-9d4e-000000000053';
-const address = { tagCursor: 'more_tags' };
-const page: RealmThreadTagPage = {
+const address = { subjectType: 'skos:Concept', directoryCursor: 'more_subjects' };
+const page: RealmDiscussionSubjectsPage = {
   realmId: '0192f3a0-6c1e-7b2a-9d4e-000000000050',
-  tags: [{ id: local, name: 'Travel', minimumTopicCount: 2 }],
-  nextTagCursor: null,
+  types: [],
+  coverage: 'current',
+  discussions: [],
+  nextThreadCursor: null,
+  subjects: [{ id: local, type: 'skos:Concept', name: 'Travel', minimumTopicCount: 2 }],
+  nextDirectoryCursor: null,
   selection: null,
 };
 const concept = { id: translation, type: 'skos:Concept', labels: { en: 'Translation' }, summary: null };
@@ -30,11 +34,20 @@ function directory() {
   const root = createRoot(host);
   const view = within(host);
   const { click, type, clear, user } = contributor();
-  const field = (): HTMLInputElement => view.getByRole('searchbox', { name: m.realm_tags_filter_names() });
-  const more = (): HTMLButtonElement => view.getByRole('button', { name: m.rwtagfind_more() });
+  const field = (): HTMLInputElement => view.getByRole('searchbox', { name: m.realm_linked_filter_names() });
+  const more = (): HTMLButtonElement => view.getByRole('button', { name: m.realm_linked_lookup_more() });
   const show = (windowPage = page, current = () => true) =>
     act(async () =>
-      root.render(<TagDirectory page={windowPage} path={path} address={address} locale="en" current={current} />),
+      root.render(
+        <LinkedSubjectDirectory
+          page={windowPage}
+          typeLabels={{ 'skos:Concept': 'Concept' }}
+          path={path}
+          address={address}
+          locale="en"
+          current={current}
+        />,
+      ),
     );
   async function close() {
     await act(async () => root.unmount());
@@ -43,7 +56,7 @@ function directory() {
   return { view, field, more, show, close, click, type, clear, user };
 }
 
-test('a one-tag directory filters locally and looks beyond this page only on explicit submission', async () => {
+test('a single Subject directory filters locally and looks beyond this page only on explicit submission', async () => {
   const ui = directory();
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async () =>
     suggestions(
@@ -54,10 +67,10 @@ test('a one-tag directory filters locally and looks beyond this page only on exp
   );
   try {
     await ui.show();
-    expect(ui.view.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
+    expect(ui.view.queryByRole('button', { name: m.realm_linked_lookup_more() })).toBeNull();
     await ui.type(ui.field(), '  TRＡ  ');
     expect(ui.view.getByRole('link', { name: 'Travel' }).getAttribute('href')).toBe(
-      `${path}?view=tags&tag=${local}&tagCursor=more_tags`,
+      `${path}?view=classification&type=skos%3AConcept&subject=${local}&directoryCursor=more_subjects`,
     );
     expect(transport).not.toHaveBeenCalled();
     await act(async () => ui.user.keyboard('{Enter}'));
@@ -66,17 +79,21 @@ test('a one-tag directory filters locally and looks beyond this page only on exp
     const link = await ui.view.findByRole('link', { name: 'Translation' });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(transport.mock.calls[0]?.[0]).toBe('/api/search/suggestions?q=TR%EF%BC%A1&locale=en');
-    expect(link.getAttribute('href')).toBe(`${path}?view=tags&tag=${translation}&tagCursor=more_tags`);
+    expect(link.getAttribute('href')).toBe(
+      `${path}?view=classification&type=skos%3AConcept&subject=${translation}&directoryCursor=more_subjects`,
+    );
     expect(link.dataset.discoveryFocus).toBe('results');
-    expect(link.dataset.historyReturnKey).toBe(`tag-${translation}`);
-    expect(document.getElementById(link.getAttribute('aria-describedby') ?? '')?.textContent).toBe(m.rwtagfind_scope());
+    expect(link.dataset.historyReturnKey).toBe(`subject-${translation}`);
+    expect(document.getElementById(link.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      m.realm_linked_lookup_scope(),
+    );
     expect(ui.view.getAllByRole('link', { name: 'Travel' })).toHaveLength(1);
     expect(ui.view.queryByText('Translation scheme')).toBeNull();
     await ui.clear(ui.field());
     await ui.type(ui.field(), 'Translation');
     expect(ui.view.queryByRole('link', { name: 'Travel' })).toBeNull();
     expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
-    expect(ui.view.getByText(m.rwtagfind_local())).toBeTruthy();
+    expect(ui.view.getByText(m.realm_linked_lookup_local())).toBeTruthy();
     expect(transport).toHaveBeenCalledTimes(1);
   } finally {
     transport.mockRestore();
@@ -92,25 +109,25 @@ test('an empty directory keeps the query through a malformed response, an empty 
     .mockResolvedValueOnce(suggestions({ ...concept, type: 'schema:Book' }))
     .mockResolvedValueOnce(suggestions(concept));
   try {
-    await ui.show({ ...page, tags: [] });
+    await ui.show({ ...page, subjects: [] });
     await ui.type(ui.field(), '   ');
-    expect(ui.view.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
+    expect(ui.view.queryByRole('button', { name: m.realm_linked_lookup_more() })).toBeNull();
     await ui.type(ui.field(), 'a'.repeat(65));
-    expect(ui.view.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
-    expect(ui.view.getByText(m.rwtagfind_limit())).toBeTruthy();
+    expect(ui.view.queryByRole('button', { name: m.realm_linked_lookup_more() })).toBeNull();
+    expect(ui.view.getByText(m.realm_linked_lookup_limit())).toBeTruthy();
     await ui.clear(ui.field());
     await ui.type(ui.field(), '譯');
     expect(transport).not.toHaveBeenCalled();
     await ui.click(ui.more());
-    expect(await ui.view.findByText(m.condition_concept_search_unavailable())).toBeTruthy();
+    expect(await ui.view.findByText(m.realm_linked_lookup_unavailable())).toBeTruthy();
     expect(ui.field().value).toBe('譯');
     expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
     await ui.click(ui.more());
-    expect(await ui.view.findByText(m.rwtagfind_empty())).toBeTruthy();
-    expect(ui.view.queryByText(m.condition_concept_search_unavailable())).toBeNull();
+    expect(await ui.view.findByText(m.realm_linked_lookup_empty())).toBeTruthy();
+    expect(ui.view.queryByText(m.realm_linked_lookup_unavailable())).toBeNull();
     await ui.click(ui.more());
     expect(await ui.view.findByRole('link', { name: 'Translation' })).toBeTruthy();
-    await ui.show({ ...page, tags: [] });
+    await ui.show({ ...page, subjects: [] });
     expect(ui.view.queryByRole('link', { name: 'Translation' })).toBeNull();
     expect(transport).toHaveBeenCalledTimes(3);
   } finally {

@@ -88,9 +88,9 @@ export {
   type FavoriteSort,
   type FavoriteStates,
 } from './content-favorites.ts';
-type RealmThreadTagRead = Routes['realms'][':realmId']['threadTags']['get'];
-export type RealmThreadTagQuery = RealmThreadTagRead['query'];
-export type RealmThreadTagPage = RealmThreadTagRead['response'][200];
+type RealmDiscussionSubjectsRead = Routes['realms'][':realmId']['discussionSubjects']['get'];
+export type RealmDiscussionSubjectsQuery = RealmDiscussionSubjectsRead['query'];
+export type RealmDiscussionSubjectsPage = RealmDiscussionSubjectsRead['response'][200];
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { ENABLED_CONTENT_VOTES, isEnabledContentVote } from './kernel/content/contract/bounds.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';

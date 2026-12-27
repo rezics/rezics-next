@@ -1,4 +1,4 @@
-import type { RealmThreadTagPage } from '@rezics/client';
+import type { RealmDiscussionSubjectsPage } from '@rezics/client';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
@@ -9,11 +9,11 @@ import {
   type ViewerExposure,
   type ViewerObservation,
 } from '../../kernel/viewer-exposure';
-import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
+import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
 
 const depth = 8;
-export type TagView = { order: 'original' | 'title'; query: string };
-type Trail = { directory?: string; view?: TagView; tags: readonly string[]; results: readonly string[] };
+export type SubjectView = { order: 'original' | 'title'; query: string };
+type Trail = { directory?: string; view?: SubjectView; windows: readonly string[]; results: readonly string[] };
 type Entry = { href: string; trail: Trail };
 type History = {
   router: AnyRouter;
@@ -27,7 +27,7 @@ const histories = new WeakMap<QueryClient, History>();
 const idle = () => () => {};
 const empty = () => undefined;
 
-export function hasTagAccess(client: QueryClient, reader: ViewerObservation) {
+export function hasSubjectAccess(client: QueryClient, reader: ViewerObservation) {
   const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
   return (
     exposure?.status === 'success' &&
@@ -35,7 +35,7 @@ export function hasTagAccess(client: QueryClient, reader: ViewerObservation) {
     exposure.data?.subject === reader.subject &&
     exposure.data.state !== 'denied' &&
     exposure.data.state !== 'unavailable' &&
-    operationIsAdmitted('realm.thread_tags', exposure.data.admitted)
+    operationIsAdmitted('realm.discussion_subjects', exposure.data.admitted)
   );
 }
 
@@ -51,7 +51,7 @@ function start(client: QueryClient, router: AnyRouter, reader: ViewerObservation
     if (active.state !== 'signed-in' || active.observation !== reader) return clear();
     if (!exposure.every((part, index) => part === query.queryKey[index])) return;
     if (type === 'removed' && query.getObserversCount()) clear();
-    if (type === 'updated' && query.state.status !== 'pending' && !hasTagAccess(client, reader)) clear();
+    if (type === 'updated' && query.state.status !== 'pending' && !hasSubjectAccess(client, reader)) clear();
   });
   function clear() {
     stop();
@@ -82,14 +82,14 @@ function move(before: readonly string[], cursor: string | undefined, target: str
   return [...before, cursor].slice(-depth);
 }
 
-export function useTagTrail(options: {
+export function useSubjectTrail(options: {
   client: QueryClient;
   router: AnyRouter;
   reader: ViewerObservation | undefined;
   owner: string;
   path: string;
-  address: RealmTagAddress;
-  page: RealmThreadTagPage | null;
+  address: LinkedSubjectAddress;
+  page: RealmDiscussionSubjectsPage | null;
   retired: boolean;
   current: () => boolean;
   visit: (event: MouseEvent<HTMLElement>) => void;
@@ -110,14 +110,14 @@ export function useTagTrail(options: {
   }, [retired, history, router, key]);
 
   const [, refresh] = useReducer((value: number) => value + 1, 0);
-  function remember(update: { view: TagView } | { directory: string }) {
+  function remember(update: { view: SubjectView } | { directory: string }) {
     if (!key || !reader || !page || ('view' in update && !page.selection) || !current()) return;
     const active = histories.get(client);
     const store =
       active?.owner === owner && active.reader === reader && active.router === router
         ? active
         : start(client, router, reader, owner);
-    storeEntry(store, key, location.publicHref, { tags: [], results: [], ...trail, ...update });
+    storeEntry(store, key, location.publicHref, { windows: [], results: [], ...trail, ...update });
     refresh();
   }
 
@@ -127,20 +127,28 @@ export function useTagTrail(options: {
     const link = event.target instanceof Element ? event.target.closest('a[data-discovery-focus]') : null;
     const href = link?.getAttribute('href');
     if (!href || !page || !reader || !key || event.defaultPrevented || !current()) return visit(event);
-    const target = realmTagAddress(new URL(href, 'https://rezics.invalid').searchParams);
-    if (target.expired || href !== tagsHref(path, target)) return visit(event);
-    const tags = move(trail?.tags ?? [], address.tagCursor, target.tagCursor, page.nextTagCursor);
+    const target = linkedSubjectAddress(new URL(href, 'https://rezics.invalid').searchParams);
+    if (target.expired || target.subjectType !== address.subjectType || href !== classificationHref(path, target))
+      return visit(event);
+    const windows = move(
+      trail?.windows ?? [],
+      address.directoryCursor,
+      target.directoryCursor,
+      page.nextDirectoryCursor,
+    );
     const results =
-      page.selection && page.selection.id === target.tag
-        ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.selection.nextThreadCursor)
+      address.subjectId && address.subjectId === target.subjectId
+        ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.nextThreadCursor)
         : [];
-    const view = page.selection && page.selection.id === target.tag ? trail?.view : undefined;
+    const view = address.subjectId && address.subjectId === target.subjectId ? trail?.view : undefined;
     // Carry a local filter back to its matching directory row. A global suggestion can be absent here.
-    const sameDirectory = address.tagCursor === target.tagCursor;
-    const localSelection = !address.tag && link?.hasAttribute('data-discovery-heading');
+    const sameDirectory = address.directoryCursor === target.directoryCursor;
+    const localSelection = !address.subjectId && link?.hasAttribute('data-discovery-heading');
     const directory =
-      sameDirectory && (!target.tag || target.tag === address.tag || localSelection) ? trail?.directory : undefined;
-    if (!tags.length && !results.length && !view && !directory) return visit(event);
+      sameDirectory && (!target.subjectId || target.subjectId === address.subjectId || localSelection)
+        ? trail?.directory
+        : undefined;
+    if (!windows.length && !results.length && !view && !directory) return visit(event);
 
     // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -153,7 +161,7 @@ export function useTagTrail(options: {
         histories.get(client) !== saved ||
         observed.state !== 'signed-in' ||
         observed.observation !== reader ||
-        !hasTagAccess(client, reader) ||
+        !hasSubjectAccess(client, reader) ||
         !fromLocation ||
         fromLocation.state.__TSR_key !== key ||
         fromLocation.publicHref !== location.publicHref ||
@@ -161,7 +169,7 @@ export function useTagTrail(options: {
       )
         return;
       const active = history ?? start(client, router, reader, owner);
-      const next: Trail = { tags, results };
+      const next: Trail = { windows, results };
       if (directory) next.directory = directory;
       if (view) next.view = address.threadCursor === target.threadCursor ? view : { ...view, query: '' };
       storeEntry(active, destination, href, next);
@@ -178,11 +186,11 @@ export function useTagTrail(options: {
 
   return {
     view: trail?.view,
-    remember: (view: TagView) => remember({ view }),
+    remember: (view: SubjectView) => remember({ view }),
     directory: trail?.directory ?? '',
     rememberDirectory: (directory: string) => remember({ directory }),
-    previousTags: page ? trail?.tags.at(-1) : undefined,
-    previousResults: page?.selection ? trail?.results.at(-1) : undefined,
+    previousDirectory: page ? trail?.windows.at(-1) : undefined,
+    previousResults: page && address.subjectId ? trail?.results.at(-1) : undefined,
     follow,
   };
 }

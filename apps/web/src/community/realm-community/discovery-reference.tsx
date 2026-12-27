@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import type { RealmPublicationCategory } from '../contract/visit';
 import { realmReadingReturn, realmShelfReturn } from '../realm-reading-return';
 import { categories } from './category-presentation';
-import { isTagId, tagsHref } from './tag-address';
+import { isSubjectType, isSubjectId, classificationHref } from './linked-subject-address';
 
 /** Rebuild shared links from the localized Realm identity alone, without reader state. */
 function bareRealmPath(path: string) {
@@ -14,11 +14,21 @@ function bareRealmPath(path: string) {
   return pathname && realmReadingReturn(pathname) === pathname ? pathname : undefined;
 }
 
-export function TagReference({ id, path, current }: { id: string; path: string; current: () => boolean }) {
+export function LinkedSubjectReference({
+  id,
+  type,
+  path,
+  current,
+}: {
+  id: string;
+  type: string;
+  path: string;
+  current: () => boolean;
+}) {
   const pathname = bareRealmPath(path);
-  if (!pathname || !isTagId(id) || !current()) return null;
-  const href = tagsHref(pathname, { tag: id });
-  return <CopyRealmLink key={href} href={href} current={current} label={m.rwtaglink_label()} />;
+  if (!pathname || !isSubjectId(id) || !isSubjectType(type) || !current()) return null;
+  const href = classificationHref(pathname, { subjectId: id, subjectType: type });
+  return <CopyRealmLink key={href} href={href} current={current} label={m.realm_linked_copy_label()} />;
 }
 
 export function CategoryReference({
@@ -67,10 +77,10 @@ function CopyRealmLink({ href, current, label }: { href: string; current: () => 
         onClick={() => void copy()}
       >
         <LinkIcon aria-hidden="true" className="size-4" />
-        {m.rwtaglink_copy()}
+        {m.realm_link_copy()}
       </Button>
       <span id={status} role="status" className="text-muted-foreground empty:sr-only">
-        {result === 'copied' ? m.rwtaglink_copied() : manual ? m.rwtaglink_manual() : null}
+        {result === 'copied' ? m.realm_link_copied() : manual ? m.rwtaglink_manual() : null}
       </span>
       {manual ? (
         <Input

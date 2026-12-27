@@ -11,7 +11,7 @@ import { CategoryLocator } from './category-locator';
 import { CategoryRow } from './category-row';
 import { categoryPresentation } from './category-presentation';
 import { RealmShelfSection } from './shelf-section';
-import { CategoryReference } from './tag-reference';
+import { CategoryReference } from './discovery-reference';
 
 export function CategoryShelf({
   category,

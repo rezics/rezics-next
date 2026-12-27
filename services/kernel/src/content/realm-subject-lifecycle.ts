@@ -1,4 +1,4 @@
-import { readConceptSubjectIds } from '../semantic/identity-adapters/read.ts';
+import { readOriginalSubjectTypes } from '../semantic/identity-adapters/read.ts';
 import { memoizedValue } from '../memoized.ts';
 import { jsonParameter } from '../database/json.ts';
 import { createHash } from 'node:crypto';
@@ -20,7 +20,9 @@ import {
   type RealmSubjectCandidate,
 } from './realm-subject-candidates.ts';
 import { createRealmSubjectCensus } from './realm-subject-census.ts';
-import type { RealmSubjectMaintenance } from './realm-subject-source.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import maintenanceRead from './realm-subject-maintenance.sql';
+import type { RealmSubjectCoverage, RealmSubjectMaintenance } from './realm-subject-source.ts';
 import { createRealmSubjectScope, type RealmSubjectScopeChange } from './realm-subject-scope.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -394,6 +396,32 @@ export function realmSubjectIdentityWorkflowId(
   return `content.realmSubject.identity:${identityKey(work)}:${work.original}:${cursor}`;
 }
 
+/** A sparse page can disclose exact witnesses while the census or a repair is pending.
+ * Search needs the stronger, complete observation before it can enumerate a population. */
+export async function observeRealmSubjectPopulation(
+  pool: Pool,
+  realm: string,
+  coverage: RealmSubjectCoverage | null,
+  deadline: number,
+) {
+  const ancestor = await createRealmSubjectScope(pool).observe(realm, deadline);
+  const sweep =
+    coverage?.unresolved === '0' && ancestor
+      ? await realmSubjectHome(
+          pool,
+          0,
+          deadline,
+          false,
+          async (client) =>
+            (await nativeSourceQuery(client, maintenanceRead, { consumer: REALM_SUBJECT_LIFECYCLE_EFFECT }))[0],
+        )
+      : null;
+  const revision = createHash('sha256')
+    .update(JSON.stringify([coverage, sweep?.generation ?? null, ancestor]))
+    .digest('hex');
+  return { revision, complete: sweep?.ready === true };
+}
+
 /** Bounded live producer, captured-cut runner and current ancestor observation adapter. */
 export function createRealmSubjectLifecycle(input: {
   pool: Pool;
@@ -453,11 +481,11 @@ export function createRealmSubjectLifecycle(input: {
     await candidates.initialize(native.realm, deadline);
     if (!(await candidates.fence(native.realm, thread, source, deadline))) return;
     for (const part of chunks(originals, 100)) {
-      const [mappings, concepts] = await Promise.all([
+      const [mappings, types] = await Promise.all([
         input.readIdentityMappings(pool, part),
         native.active && native.kind === 'discussion'
-          ? readConceptSubjectIds(pool, part, deadline)
-          : Promise.resolve(new Set<string>()),
+          ? readOriginalSubjectTypes(pool, part, deadline)
+          : Promise.resolve(new Map<string, string>()),
       ]);
       for (const [index, original] of part.entries()) {
         const { terminal, identityEpoch } = mappings[index]!;
@@ -472,7 +500,7 @@ export function createRealmSubjectLifecycle(input: {
           board: native.board,
           kind: native.kind,
           active: native.active && native.subjects.includes(original),
-          publicConcept: concepts.has(original) && native.subjects.includes(original),
+          discussionType: native.subjects.includes(original) ? (types.get(original) ?? null) : null,
         };
         await candidates.write(candidate, source, 'live', deadline);
       }
@@ -518,9 +546,9 @@ export function createRealmSubjectLifecycle(input: {
       );
       return { state: 'done', after: null };
     }
-    const [mappings, concepts] = await Promise.all([
+    const [mappings, types] = await Promise.all([
       input.readIdentityMappings(pool, [work.original]),
-      readConceptSubjectIds(pool, [work.original], deadline),
+      readOriginalSubjectTypes(pool, [work.original], deadline),
     ]);
     const { terminal, identityEpoch } = mappings[0]!;
     for (const row of rows.rows) {
@@ -541,11 +569,11 @@ export function createRealmSubjectLifecycle(input: {
           ...row,
           terminal,
           identityEpoch,
-          publicConcept:
-            native.active &&
-            native.kind === 'discussion' &&
-            native.subjects.includes(row.original) &&
-            concepts.has(row.original),
+          active: native.active && native.subjects.includes(row.original),
+          discussionType:
+            native.active && native.kind === 'discussion' && native.subjects.includes(row.original)
+              ? (types.get(row.original) ?? null)
+              : null,
         },
         native.version,
         'live',
@@ -640,46 +668,14 @@ export function createRealmSubjectLifecycle(input: {
     bounds: { observe: dimensions, current: dimensions },
     async observe(realm, coverage, context) {
       context.work.consume(dimensions);
-      if (coverage.unresolved !== '0') return null;
-      const sweep = await sweepCursor(context.reader.deadline);
-      if (!sweep.complete) return null;
-      const pending = await pool.query(
-        `SELECT 1 FROM core.history_event_consumer
-         WHERE consumer=$1 AND state='open' LIMIT 1`,
-        [REALM_SUBJECT_LIFECYCLE_EFFECT],
-      );
-      if (pending.rows.length) return null;
-      const identities = await pool.query(
-        'SELECT 1 FROM content.realm_subject_identity_work WHERE NOT complete LIMIT 1',
-      );
-      if (identities.rows.length) return null;
-      const ancestor = await scope.observe(realm, context.reader.deadline);
-      if (!ancestor) return null;
-      return createHash('sha256')
-        .update(JSON.stringify([coverage, sweep.generation, ancestor]))
-        .digest('hex');
+      const observed = await observeRealmSubjectPopulation(pool, realm, coverage, context.reader.deadline);
+      return observed.complete ? observed.revision : null;
     },
     async current(realm, coverage, token, context) {
       context.work.consume(dimensions);
-      if (coverage.unresolved !== '0') return 'unavailable';
-      const sweep = await sweepCursor(context.reader.deadline);
-      if (!sweep.complete) return 'unavailable';
-      const pending = await pool.query(
-        `SELECT 1 FROM core.history_event_consumer
-         WHERE consumer=$1 AND state='open' LIMIT 1`,
-        [REALM_SUBJECT_LIFECYCLE_EFFECT],
-      );
-      if (pending.rows.length) return 'unavailable';
-      const identities = await pool.query(
-        'SELECT 1 FROM content.realm_subject_identity_work WHERE NOT complete LIMIT 1',
-      );
-      if (identities.rows.length) return 'unavailable';
-      const ancestor = await scope.observe(realm, context.reader.deadline);
-      if (!ancestor) return 'unavailable';
-      const current = createHash('sha256')
-        .update(JSON.stringify([coverage, sweep.generation, ancestor]))
-        .digest('hex');
-      return current === token ? 'current' : 'changed';
+      const observed = await observeRealmSubjectPopulation(pool, realm, coverage, context.reader.deadline);
+      if (!observed.complete) return 'unavailable';
+      return observed.revision === token ? 'current' : 'changed';
     },
   };
 

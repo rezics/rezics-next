@@ -2,9 +2,9 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createContext, useContext } from 'react';
 
-test('a tag activation follows only its own reader and history entry through a Realm remount', async () => {
+test('a Subject activation follows only its own reader and history entry through a Realm remount', async () => {
   const { Window } = await import('happy-dom');
-  const browser = new Window({ url: 'https://web.test/?view=tags' });
+  const browser = new Window({ url: 'https://web.test/?view=classification' });
   const restoreDomGlobals = installReactGlobals(browser, {
     location: browser.location,
     requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
@@ -17,11 +17,11 @@ test('a tag activation follows only its own reader and history entry through a R
     const { createMemoryHistory, createRootRoute, createRouter, RouterProvider, useLocation } =
       await import('@tanstack/react-router');
     const { useDiscoveryNavigation } = await import('../src/community/realm-community/discovery-navigation');
-    const href = '/?view=tags&tag=notes';
+    const href = '/?view=classification&type=skos%3AConcept&subject=notes';
     const State = createContext({ owner: 'reader', ready: false, denied: false });
     function Panel({ results }: { results: boolean }) {
       const { owner, ready, denied } = useContext(State);
-      const navigation = useDiscoveryNavigation(owner, () => true, !results || ready, 'tags');
+      const navigation = useDiscoveryNavigation(owner, () => true, !results || ready, 'classification');
       if (denied) return <p>Access changed</p>;
       if (results && !ready) return <p>Loading</p>;
       return (
@@ -49,7 +49,7 @@ test('a tag activation follows only its own reader and history entry through a R
       const root = createRoot(host);
       const router = createRouter({
         routeTree: createRootRoute({ component: Realm }),
-        history: createMemoryHistory({ initialEntries: ['/?view=tags'] }),
+        history: createMemoryHistory({ initialEntries: ['/?view=classification'] }),
         isServer: false,
       });
       try {
@@ -68,7 +68,7 @@ test('a tag activation follows only its own reader and history entry through a R
         expect(opener.isConnected).toBe(false);
         const entry = router.state.location.state.__TSR_key;
         if (scenario === 'refresh') {
-          // The Realm refreshes its supporting page while the new tag read is pending.
+          // The Realm refreshes its supporting page while the new Subject read is pending.
           await act(async () => {
             await router.invalidate();
           });
@@ -84,7 +84,7 @@ test('a tag activation follows only its own reader and history entry through a R
         if (scenario === 'move') other.focus();
         if (scenario === 'redirect') {
           await act(async () => {
-            await router.navigate({ href: '/?view=tags' });
+            await router.navigate({ href: '/?view=classification' });
           });
           await act(async () => {
             await router.navigate({ href });

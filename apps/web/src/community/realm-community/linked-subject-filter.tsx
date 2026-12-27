@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import { usePageFind } from '../../search/header-search/page-find';
 
 // The directory and the selected discussion list share one shell field. A phrase never enters the URL.
-export function useTagFilter<T>(
+export function useSubjectFilter<T>(
   rows: readonly T[],
   title: (row: T) => string,
   locale: string,
@@ -18,7 +18,7 @@ export function useTagFilter<T>(
 ) {
   const { active, current, change, directory } = input;
   const query = active ? input.query : '';
-  const label = directory ? m.realm_tags_filter_names() : m.realm_tags_filter_titles();
+  const label = directory ? m.realm_linked_filter_names() : m.realm_linked_filter_titles();
   const summary = useRef<HTMLParagraphElement>(null);
   const header = usePageFind({
     label,
@@ -62,9 +62,9 @@ export function useTagFilter<T>(
             <bdi className="font-medium">{query}</bdi>
             {' · '}
             {matches.length ? (
-              m.realm_tags_filtered({ shown: numbers.format(matches.length), total: numbers.format(rows.length) })
+              m.realm_linked_filtered({ shown: numbers.format(matches.length), total: numbers.format(rows.length) })
             ) : (
-              <span>{directory ? m.rwtagfind_local() : m.rw_access_no_matches()}</span>
+              <span>{directory ? m.realm_linked_lookup_local() : m.rw_access_no_matches()}</span>
             )}
           </>
         ) : null}

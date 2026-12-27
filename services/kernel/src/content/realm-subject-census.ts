@@ -1,5 +1,5 @@
 import type { Pool, QueryResultRow } from 'pg';
-import { readConceptSubjectIds, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { readOriginalSubjectTypes, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import {
   createRealmSubjectCandidates,
   realmSubjectHome,
@@ -122,11 +122,11 @@ export function createRealmSubjectCensus(pool: Pool) {
         }
         // Semantic alone determines terminals. An unavailable mapping remains a structural
         // original, with unresolved coverage; it is never silently treated as a self mapping.
-        const [mappings, concepts] = await Promise.all([
+        const [mappings, types] = await Promise.all([
           readIdentityMappings(pool, [original]),
           pending.publicOpening
-            ? readConceptSubjectIds(pool, [original], deadline)
-            : Promise.resolve(new Set<string>()),
+            ? readOriginalSubjectTypes(pool, [original], deadline)
+            : Promise.resolve(new Map<string, string>()),
         ]);
         const mapping = mappings[0]!;
         await candidates.write(
@@ -139,7 +139,7 @@ export function createRealmSubjectCensus(pool: Pool) {
             kind: pending.kind,
             original,
             active: true,
-            publicConcept: concepts.has(original),
+            discussionType: types.get(original) ?? null,
             terminal: mapping.state === 'mapped' ? mapping.terminal : null,
             identityEpoch: mapping.state === 'mapped' ? mapping.epoch.toString() : null,
           },
