@@ -7,6 +7,7 @@ import { readWithin } from '../kernel/read-deadline';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { receiveBoardQuestions, type BoardQuestion } from './board-question-status';
+import { boardRequestSort } from './discussion-filter-values';
 import { isPublicationScopeId } from './publication-scope';
 
 export type RelatedDiscussion = {
@@ -96,7 +97,7 @@ export const readRelatedDiscussions = createServerFn({ method: 'GET' })
           const result = await kernelClient(undefined, authorization)
             ['publication-places']({ placeId })
             .threads.get({
-              query: { kind: 'discussion', sort: 'active', limit },
+              query: { kind: 'discussion', sort: boardRequestSort('active'), limit },
               fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
             });
           if (result.error || result.status !== 200 || !result.data) return null;

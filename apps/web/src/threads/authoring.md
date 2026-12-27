@@ -58,7 +58,7 @@ Editing the title or selected Subjects retires the comparison. Finding a match n
 
 An unfiltered public Board also offers a local comparison of the title and selected Subjects.
 The [sample read](new-thread-related-read.ts) verifies the signed-in author before requesting up
-to twenty active public openings and five pins. Only the place ID enters the GET address. A changed
+to twenty public openings by most recent visible activity and five pins. Only the place ID enters the GET address. A changed
 or missing session stops the read. The browser ranks up to four suggestions without sending draft
 text or selected Subjects. The sample cannot rule out duplicates.
 
