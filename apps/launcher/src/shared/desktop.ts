@@ -46,7 +46,6 @@ export type Picker = 'executable' | 'workingDirectory' | 'saveDirectory';
 export type LocationReview = Record<Picker, string> & {
   revision: string;
   saveAvailable: boolean;
-  archiveUnchecked: boolean;
 };
 
 type VisualNovelDirectory = VisualNovelDiscovery['installations'][number];

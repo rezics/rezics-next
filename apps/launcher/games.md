@@ -43,6 +43,8 @@ the query and its `matches` array, which can be empty. A row error includes a me
 `workingDirectory` and `saveDirectory` paths. An optional `subjectId` links the instance to REZICS.
 Supply `"installSource": {"platform":"gog"}` to classify a local installation. Only Steam accepts an
 optional numeric string `steamAppId`. See [installation sources](../../packages/launcher-contract/src/install-source.ts).
+The command and desktop local game import reject an executable already registered in this profile,
+even with a different working folder. Open the existing installation or restore it from the archive.
 Use `import-vn` for visual novels.
 
 Use `list-installed` to select instances, `archive-local-games` to move them to Archived instances, and
@@ -80,14 +82,19 @@ Keep the ID through the edit and use the existing [backup review](backups.md) to
 These are source observations about the two open clients. Neither establishes how proprietary
 store clients match installations, validate licences or sync saves.
 
-The [desktop host](src/main/plugins/local-game.ts) checks the picked program against the
-bounded folder import preview at review and again at save. It never confirms an import.
-For a file omitted by discovery, it checks active local games one at a time and checks visual
-novel registrations. The archive list omits local executable paths, so this case needs a
-player check if archived local games exist. File identity, size and timestamps can reveal
-a replacement during review. They cannot establish the edition or detect every content change.
-The core checks the edited instance revision under its lock. Other installations can still
-change between the desktop check and the write. Avoid concurrent imports during repair.
+The [desktop host](src/main/plugins/local-game.ts) checks the picked program against active
+and archived installations, including visual novels. It checks file identity, size and timestamps
+again at save. These checks can reveal a replacement but cannot establish the edition or detect
+every content change.
+
+The [core](../../packages/launcher-core/src/instances.ts) uses the folder import executable key.
+A new local game import or a move to another program checks installation metadata once under
+the profile's installation lock and holds it through the write. This includes programs skipped
+by discovery. The check reads one record per installation without scanning game folders.
+For a move, the host first checks the settings revision and recovers interrupted restores under
+the old settings. If an import wins the race, the edit fails and the existing game keeps its paths.
+If the move wins, the import fails. Edits that keep the program leave existing shared registrations
+alone. Trusted SDK callers can still use `importInstance` to register separate instances deliberately.
 
 ## Game Footprints
 
