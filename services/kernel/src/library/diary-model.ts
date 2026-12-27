@@ -19,11 +19,13 @@ export type DiaryOccurrence = {
   versionSubject: DiarySubject | null;
 };
 
-/** A bounded, authorized label only; full catalogue and accepted progress meaning belong to detail. */
+/** A bounded, authorized display summary; full catalogue and accepted progress meaning belong to detail. */
 export type DiarySubject = {
   id: string;
   label: string | null;
   language: string | null;
+  /** Current Movie classification for viewing labels, never an accepted recording profile. */
+  film?: true;
 };
 
 /** An omitted month selects the whole year; unallocated selects only year precision. */
