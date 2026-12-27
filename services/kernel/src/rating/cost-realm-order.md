@@ -16,8 +16,9 @@ One `createRealmRankOrderSource.observe` capture performs current Realm authoriz
 `R_R` physical rows), selected-question metadata/provenance authority (`A_Q` statements and `R_Q` physical rows
 for the authority alone), prior eligibility/freshness, and rank-publication observation. Its fixed SQL is:
 
-- Question home: BEGIN, SET LOCAL, partition point read, question/label/lifecycle point joins, COMMIT: five
-  statements/control statements; at most four physical metadata rows (one home and three point-joined records).
+- The [standard question point](realm-rank-standard-question.sql) reads the home, question, caption and
+  lifecycle in one statement. The other questions use BEGIN, SET LOCAL, partition point, metadata and COMMIT.
+  Both visit at most four physical rows. Each releases the checkout before checking provenance.
 - Population home: [one statement](realm-rank-prior.sql) reads the home, pending EXISTS and optional prior in
   the same snapshot. At most three physical rows. Pending EXISTS visits at most one exact population key.
 - Committed publication frontier: one statement through `realm_rank_generation_population_idx` for the exact
@@ -27,9 +28,9 @@ for the authority alone), prior eligibility/freshness, and rank-publication obse
 - Canonical population observation: one statement through `partition_subjects_canonical_frontier`, visiting at most
   P occupied native population counter rows and P home point joins, where P <= 4,096. The 4,097th row fails closed.
 
-Thus each capture uses `8 + A_R + A_Q` statements/control statements. Its fixed relation reads visit at most
-`7 + 2P + 3S` physical table rows, plus `R_R + R_Q`. The three transaction controls belong to
-the question snapshot. Global/standard questions use current
+A standard capture costs `4 + A_R + A_Q` statements and a custom capture costs `8 + A_R + A_Q`,
+including three transaction controls. Both visit at most `7 + 2P + 3S` physical table rows, plus
+`R_R + R_Q`. Standard selection also binds the question home's epoch and position. Global questions use current
 `definitions:read`; admitted custom questions use current owning-Realm readability. Their authority terms must
 remain distinct in growth evidence. Publication digest changes do not change measurement identity.
 
@@ -69,9 +70,9 @@ home again. Each home transaction independently verifies ownership, epoch, posit
 
 Let U be the size of the union of the P canonical and S scored homes, and D = 2 × max(1, U).
 The opening performs D selection checks, four inventory statements and U serial one-row seeks.
-This costs at most `D(6 + A_R + A_Q) + 4 + 5U` statements including controls and
-`D(7 + R_R + R_Q) + 4P + 6S + 6U` physical relation rows. The two inventory captures return
-`2(P+S)` entries. The indexed expectations and pages use O(P+S) memory.
+This costs at most `D(2 + A_R + A_Q) + 4 + 5U` statements including controls for the standard question,
+or `4D` more for a custom question. Both visit at most `D(7 + R_R + R_Q) + 4P + 6S + 6U` physical relation rows.
+The two inventory captures return `2(P+S)` entries. The indexed expectations and pages use O(P+S) memory.
 
 Search refills with `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
 observation, { deadline })`. Each refill has its own two complete captures, adding `2F(P+S)` inventory entries
@@ -100,7 +101,8 @@ figure value fail the whole read; joins never discard or refill a candidate. Any
 rows, not a complete score tie. Index positioning is `O(log N+B)`; joined points add `O(B log F+B log T)` for figure
 and Subject relations. Retained memory is `O(P+S+B)`.
 
-A successful single-home scored canonical read costs at most `21 + 2A_R + 2A_Q` statements/control statements and
+A successful single-home scored canonical read costs at most `13 + 2A_R + 2A_Q` statements including controls
+for the standard question, or eight more for a custom question. Both visit at most
 `17 + 4P + 6S + 3B + 2R_R + 2R_Q` physical relation rows, B <= 200. These include both complete captures,
 the native home point, generation/coverage points, rank seek and both candidate joins. If Semantic's whole
 population has no Subjects in a retained inventory home, a cursor-independent exact-prefix `LIMIT 1` probe
@@ -209,9 +211,9 @@ refresh the Subject key transactionally. Those write costs are separate from the
 `createRealmRankOrderSource.readCanonicalPartition` performs four complete selected-question/Realm captures,
 one canonical name read, and one complete figure proof. There are six canonical frontier observations and four
 scored publication frontier observations in total.
-For a nonempty B-row page the source bound is `42 + 4A_R + 4A_Q` statements/control statements, with 16 transaction
-controls, at most `34 + 12P + 12S + 4B + 4R_R + 4R_Q` physical table rows, and O(P+S+B)
-retained memory. An empty page omits the figure SQL, reducing that statement bound by one. Figure and canonical
+For a nonempty B-row page the standard source bound is `26 + 4A_R + 4A_Q` statements including four
+transaction controls. A custom question adds 16 statements including 12 controls. Both use at most
+`34 + 12P + 12S + 4B + 4R_R + 4R_Q` physical table rows and O(P+S+B) retained memory. An empty page omits the figure SQL, reducing that statement bound by one. Figure and canonical
 home observations must agree. An inactive prior still requires the complete successful figure read; zero remains
 scored, pending evidence fails closed, and below-threshold figures remain withheld. Raw scored candidates in this
 canonical walk are explicit proofs, not an unscored result or an exhaustion assertion. Current Subject disclosure
@@ -247,31 +249,30 @@ point. Each jump adds one end seek and one Subject point. At most 3b distinct ID
 and rank points. The figure proof adds four home points and up to 9b key visits. Together with at most
 6b seek and endpoint visits, this costs at most 15b variable visits, independent of the length of a scored prefix. With four
 complete captures, two bounded transactions, two home points and four coverage/publication/pending points,
-budget `41 + 4A_R + 4A_Q` statements including 16 transaction controls and
+budget `25 + 4A_R + 4A_Q` statements including four transaction controls and
 `38 + 8P + 12S + 15b + 4R_R + 4R_Q` table rows. Retained memory is O(P+S+b). Search reserves b candidates
 before each seek and charges the actual merged rows, including rejects and unused lookahead. Physical
 acceptance still requires index plans for both opening and continuation under the normal deadline.
 
 ## Exact standard Realm batch
 
-For [a finite set](docs/realm-order.md#exact-subject-sets), let B be the number of distinct requested IDs
-(0–256) and H the number of touched Subject homes (H ≤ B). One `observeFigureScope` admission costs a
-selection without either inventory, or `6 + A_R + A_Q` statements including controls and at most
-`7 + R_R + R_Q` table points. Each `proveFigureBatch` repeats that selection twice, including on empty input.
-Nonempty input adds one statement with H exact home, Semantic generation, rank publication and coverage
-joins each, and B exact Subject, figure and rank joins each. The result has B rows. Keyed work uses O(B)
-space and O(B log B) local comparison work for an order-independent digest.
+For [a finite set](docs/realm-order.md#exact-subject-sets), B is the number of distinct requested IDs
+(0–256) and H the number of touched Subject homes (H ≤ B). One standard selection costs
+`2 + A_R + A_Q` statements and at most `7 + R_R + R_Q` table points. It reads neither inventory.
+Each nonempty proof adds one [keyed statement](realm-rank-figures.sql) with H home, Semantic generation,
+rank publication and coverage points each, and B Subject, figure and rank points each. It returns B rows.
+The per-set digest takes O(B) memory and O(B log B) local ordering work.
 
-Admission, one nonempty proof and its nonempty closing recheck together require
-`32 + 5(A_R + A_Q)` statements including controls and up to `35 + 5(R_R + R_Q) + 8H + 6B` table points.
-Two empty proofs retain all five selections and omit both keyed statements, giving `30 + 5(A_R + A_Q)`.
-These source counts exclude Search and Subject access and exceed the direct-page statement budget.
-For an ordinary direct account reading a public Realm and the standard question through the current
-point checks, [each action](../access/permission.ts) needs a preparation clock, inverse, decision clock
-and formula. [Realm eligibility](../community/realm-read.ts) adds two binding reads and the head.
-[Global definitions](../semantic/eligibility.ts) adds two context reads. Thus `A_R >= 7` and `A_Q >= 6`
-even without memberships or delegation. The nonempty path costs at least 97 statements before other
-owners and authentication. Physical plans, page-wide budgets and release qualification remain unproven.
+`withFigureScope` selects before enumeration and again after private projection and both proofs. On success
+this costs `6 + 2(A_R + A_Q)` statements and at most `14 + 2(R_R + R_Q) + 8H + 6B` table points.
+Two empty proofs cost `4 + 2(A_R + A_Q)`. Charge both reads on failure when both ran. Closing selection
+also runs on callback failure. No transaction or checkout spans callback work.
+
+Separately calling `observeFigureScope` and two standalone `proveFigureBatch` operations performs five
+selections, costing `12 + 5(A_R + A_Q)` statements when nonempty and `10 + 5(A_R + A_Q)` when empty.
+Charge [Realm](../community/realm-read.ts) and [definitions](../semantic/eligibility.ts) decisions on
+every selection. Search, Library, authentication and Subject disclosure are additional. These source
+counts do not establish physical plans, whole-page budget compliance or release qualification.
 
 ## Scored-only compatibility page
 
