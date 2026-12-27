@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "Tras editar, sustituye las citas pegadas y la bibliografía. Los números pueden cambiar. Los enlaces abren los registros actuales.",
   "cite_inline_whole": "Entrada completa",
   "cite_intake_authors": "Usar autores del archivo",
-  "cite_intake_book": "Se requiere un libro con título",
+  "cite_intake_book": "Elige un libro completo con título",
   "cite_intake_check": "Comprobar ISBN",
   "cite_intake_compare": "Compara la edición y la traducción con tu ejemplar. Indica la ubicación del pasaje.",
   "cite_intake_editors": "Editores",

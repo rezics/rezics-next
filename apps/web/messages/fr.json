@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "Après modification, remplacez les citations collées et la bibliographie. Les numéros peuvent changer. Les liens ouvrent les notices actuelles.",
   "cite_inline_whole": "Notice entière",
   "cite_intake_authors": "Utiliser les auteurs du fichier",
-  "cite_intake_book": "Un livre avec un titre est requis",
+  "cite_intake_book": "Choisissez un livre entier avec un titre",
   "cite_intake_check": "Vérifier l’ISBN",
   "cite_intake_compare": "Comparez le tirage et la traduction avec votre exemplaire. Saisissez vous-même l’emplacement du passage.",
   "cite_intake_editors": "Direction éditoriale",

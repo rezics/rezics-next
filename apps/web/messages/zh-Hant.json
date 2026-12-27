@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "編輯後編號可能會改變，請替換已貼上的引文和參考文獻。連結開啟目前的紀錄。",
   "cite_inline_whole": "整個條目",
   "cite_intake_authors": "使用檔案中的作者",
-  "cite_intake_book": "需要有書名的圖書項目",
+  "cite_intake_book": "請選擇有書名的整本書記錄",
   "cite_intake_check": "核對 ISBN",
   "cite_intake_compare": "請對照手中的書核對版次和譯本，手動填寫引文位置。",
   "cite_intake_editors": "編者",
