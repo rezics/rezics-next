@@ -10650,6 +10650,7 @@
   "library_passage_error": "Couldn’t check your bookmarks.",
   "library_passage_guide": "Choose a bookmark to check the chapter or compare two passages.",
   "library_passage_refresh": "Refresh bookmarks",
+  "library_comparison_bookmark": "Bookmark {ref}",
   "library_comparison_notes": "Comparison notes",
   "library_comparison_find": "Find a note",
   "library_comparison_personal": "My note on A and B",

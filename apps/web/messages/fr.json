@@ -10650,6 +10650,7 @@
   "library_passage_error": "Impossible de vérifier vos marque-pages.",
   "library_passage_guide": "Choisissez un marque-page pour vérifier le chapitre ou comparer deux passages.",
   "library_passage_refresh": "Actualiser les signets",
+  "library_comparison_bookmark": "Signet {ref}",
   "library_comparison_notes": "Notes de comparaison",
   "library_comparison_find": "Rechercher une note",
   "library_comparison_personal": "Ma note sur A et B",

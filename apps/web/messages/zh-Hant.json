@@ -10650,6 +10650,7 @@
   "library_passage_error": "暫時無法查看書籤。",
   "library_passage_guide": "選擇書籤，查看章節或比較兩段原文。",
   "library_passage_refresh": "重新整理書籤",
+  "library_comparison_bookmark": "書籤 {ref}",
   "library_comparison_notes": "對照筆記",
   "library_comparison_find": "尋找筆記",
   "library_comparison_personal": "我對 A 和 B 的筆記",

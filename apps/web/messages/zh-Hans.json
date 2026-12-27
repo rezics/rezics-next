@@ -10650,6 +10650,7 @@
   "library_passage_error": "暂时无法查看书签。",
   "library_passage_guide": "选择书签，查看章节或对比两段原文。",
   "library_passage_refresh": "刷新书签",
+  "library_comparison_bookmark": "书签 {ref}",
   "library_comparison_notes": "对照笔记",
   "library_comparison_find": "查找笔记",
   "library_comparison_personal": "我对 A 和 B 的笔记",
