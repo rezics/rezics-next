@@ -1,10 +1,22 @@
-import { findSnapshotPassages, type EditorEditPositionRestorer } from '@rezics/editor';
+import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { Check, CopyPlus, History, Link2, LockKeyhole, Plus, Trash2, List, NotebookPen, RotateCcw } from 'lucide-react';
+import {
+  Pause,
+  Check,
+  CopyPlus,
+  History,
+  Link2,
+  LockKeyhole,
+  Plus,
+  Trash2,
+  List,
+  NotebookPen,
+  RotateCcw,
+} from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { ProductHeading } from '../shell/page-heading';
 import { MemoPortability } from './memo-portability';
@@ -15,6 +27,7 @@ import { DocumentBody } from '../document-body';
 import { MemoTagBatch } from './memo-tag-batch';
 import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
+import { PausedDraft, usePausedMemo, type PausedMemo } from './memo-pause';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -44,7 +57,14 @@ export type MemoOperations = {
   write(intent: MemoIntent): Promise<MemoOutcome>;
 };
 
-type Review = { memoId: string; hit?: MemoHit; receipt?: MemoReceipt; conflict?: boolean; created?: boolean };
+type Review = {
+  memoId: string;
+  continuing?: MemoReceipt;
+  hit?: MemoHit;
+  receipt?: MemoReceipt;
+  conflict?: boolean;
+  created?: boolean;
+};
 type Progress =
   | { state: 'idle' | 'saving' | 'rejected' | 'saved' | 'trashed' | 'unavailable' | 'missing' }
   | { state: 'uncertain'; intent: MemoIntent }
@@ -157,6 +177,8 @@ export function MemoWorkspace({
   const [draft, setDraft] = useState(() => fromPlainText(''));
   const body = useRef(draft);
   const base = useRef(draft);
+  const position = useRef<EditorEditPosition | undefined>(undefined);
+  const [restorePosition, setRestorePosition] = useState<EditorEditPosition>();
   const pending = useRef(false);
   const saveWhenReady = useRef(false);
   const [changing, setChanging] = useState(false);
@@ -213,7 +235,7 @@ export function MemoWorkspace({
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: 'nearest' });
   }, [start, restored]);
-  const { requestNavigation } = useAuthoringDeparture(
+  const { requestNavigation: navigate } = useAuthoringDeparture(
     () => pending.current || dirty || unresolved,
     unresolved,
     JSON.stringify([editor, dirty, unresolved]),
@@ -228,10 +250,19 @@ export function MemoWorkspace({
     ({ pathname, search }) => JSON.stringify([pathname, search]),
   );
 
+  const { paused, setPaused, requestNavigation, requestDiscard } = usePausedMemo(navigate);
   const [missed, setMissed] = useState(false);
   const reveal = useMemo(
     () => (restore: EditorEditPositionRestorer | null) => {
       if (!restore) return;
+      if (restorePosition) {
+        const frame = requestAnimationFrame(() => {
+          if (operations.current() && !pending.current && position.current === restorePosition)
+            restore(restorePosition);
+          setRestorePosition(undefined);
+        });
+        return () => cancelAnimationFrame(frame);
+      }
       if (blank && !head) {
         const frame = requestAnimationFrame(() => {
           if (operations.current() && !pending.current) restore(blank);
@@ -253,7 +284,7 @@ export function MemoWorkspace({
       });
       return () => cancelAnimationFrame(frame);
     },
-    [operations, hit, head, blank],
+    [operations, hit, head, blank, restorePosition],
   );
 
   function moveFocus() {
@@ -285,6 +316,8 @@ export function MemoWorkspace({
   }
 
   function replaceBody(value: DocumentSnapshot) {
+    position.current = undefined;
+    setRestorePosition(undefined);
     body.current = value;
     base.current = value;
     pending.current = false;
@@ -318,6 +351,41 @@ export function MemoWorkspace({
     requestAnimationFrame(() => focus.current?.querySelector<HTMLElement>('.ProseMirror')?.focus());
   }
 
+  function switchDraft() {
+    if (pending.current || locked.current || blocked || !operations.current()) return;
+    let next: PausedMemo | undefined;
+    if (dirty && writable) {
+      next = {
+        // Keep the edit baseline, never a resolved Subject or a retry intent.
+        head: head && { ...head, links: [] },
+        body: body.current,
+        position: position.current,
+        organization,
+        copied,
+        recovered,
+      };
+    } else if (dirty || !paused) return;
+    setPaused(next);
+    reset();
+    if (!paused) return;
+    replaceBody(paused.body);
+    const original = paused.head;
+    base.current = original?.body ?? fromPlainText('');
+    position.current = paused.position;
+    setRestorePosition(paused.position);
+    setOrganization(paused.organization);
+    setCopied(paused.copied);
+    setRecovered(paused.recovered);
+    if (original) {
+      setHead(original);
+      const { memoId, revisionId, versionId } = original;
+      place.memoId = memoId;
+      setResume(memoId);
+      void read({ memoId, continuing: { memoId, revisionId, versionId } });
+    }
+    focusEditor();
+  }
+
   function startMemo() {
     requestNavigation(() => {
       reset();
@@ -347,6 +415,17 @@ export function MemoWorkspace({
       return;
     }
     const fresh = result.detail;
+    if (review.continuing) {
+      const { versionId, revisionId } = review.continuing;
+      if (fresh.versionId !== versionId || fresh.revisionId !== revisionId) {
+        setProgress({ state: 'conflict', current: fresh, acknowledged: false });
+      } else {
+        // Keep the resumed snapshot and any subsequent typing. Only refresh resolved links.
+        setHead(fresh);
+        setProgress({ state: 'idle' });
+      }
+      return;
+    }
     // The saved day can differ from the retry day after a lost acknowledgement at midnight.
     if (review.created && place.active.beforeJournal) {
       place.active = journalDay(place.active, day(fresh.createdAt));
@@ -517,7 +596,11 @@ export function MemoWorkspace({
     lifecycle ||
     (unresolved && !operations.can('read')) ||
     ((unresolved || checking) && !operations.can('revise'));
-  const waiting = checking && !progress.review.conflict && (!progress.review.receipt || (!head && !valid && !dirty));
+  const waiting =
+    checking &&
+    !progress.review.continuing &&
+    !progress.review.conflict &&
+    (!progress.review.receipt || (!head && !valid && !dirty));
   return (
     <>
       <header
@@ -582,12 +665,21 @@ export function MemoWorkspace({
           tabIndex={-1}
           className="min-w-0 scroll-mt-24 space-y-3 focus:outline-none lg:col-start-2 lg:row-start-1"
         >
+          {paused && (
+            <PausedDraft
+              edit={!!paused.head}
+              swap={dirty}
+              disabled={changing || blocked}
+              resume={switchDraft}
+              discard={() => requestDiscard()}
+            />
+          )}
           {!head && copied && !blocked && (
             <p className="text-sm text-muted-foreground" role="status">
               {copied === 'form' ? m.notes_form_draft() : m.notes_daily_hint()}
             </p>
           )}
-          {!head && !blocked && resume && !copied && operations.can('read') && (
+          {!head && !paused && !blocked && resume && !copied && operations.can('read') && (
             <Button
               variant="ghost"
               className={knowledgeControl}
@@ -664,6 +756,9 @@ export function MemoWorkspace({
               <MemoComposer
                 key={editor}
                 editPositionRef={reveal}
+                onEditPosition={(value) => {
+                  position.current = value;
+                }}
                 locale={locale}
                 value={draft}
                 onShortcut={() => {
@@ -717,7 +812,22 @@ export function MemoWorkspace({
               />
               {!readOnly ? (
                 <MemoOrganizationEditor
-                  key={head?.versionId ?? 'new'}
+                  key={`tags-${editor}`}
+                  pause={
+                    !paused &&
+                    dirty &&
+                    !blocked && (
+                      <Button
+                        className={knowledgeControl + ' ms-auto'}
+                        variant="ghost"
+                        disabled={changing}
+                        onClick={switchDraft}
+                      >
+                        <Pause aria-hidden />
+                        {m.notes_pause_action()}
+                      </Button>
+                    )
+                  }
                   value={organization}
                   reader={tagReader}
                   revision={tagRevision}
@@ -731,7 +841,10 @@ export function MemoWorkspace({
               ) : (
                 head && <MemoLabels value={head} />
               )}
-              {!head && !valid && !dirty && !readOnly && progress.state === 'idle' && (
+              {!paused && !readOnly && dirty && !blocked && (
+                <p className="px-2 text-sm text-muted-foreground">{m.notes_pause_limit()}</p>
+              )}
+              {!paused && !head && !valid && !dirty && !readOnly && progress.state === 'idle' && (
                 <p className="hidden px-2 text-sm text-muted-foreground lg:block">{m.notes_workspace_help_save()}</p>
               )}
               {readOnly && (
