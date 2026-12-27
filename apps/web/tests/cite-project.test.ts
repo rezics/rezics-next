@@ -131,3 +131,26 @@ test('CSL keeps one item per checked ID and separates literal roles, dates and p
   expect(next.map((row) => row.review)).toEqual([true, false, true]);
   expect(formatBibliography(next, 'en', origin, true)).toBeUndefined();
 });
+
+test('in-text numbers follow first use across same-title editions and keep the matching evidence', () => {
+  const second = {
+    ...source,
+    id: bookId(103),
+    path: `/en/subjects/${bookId(103)}`,
+    sourcesHref: `/en/subjects/${bookId(103)}/first-printing/sources`,
+  };
+  const other = { ...locations[0]!, id: second.id, source: second };
+  const whole = { ...other, location: '' };
+  const origin = 'https://example.org';
+  const rows = [locations[0]!, other, locations[1]!, whole];
+  const { markers, text } = formatBibliography(rows, 'en', origin, false)!.inline;
+  expect(markers.map((marker) => marker.text)).toEqual(['[1, p. 10]', '[2, p. 10]', '[1, p. 45]', '[2]']);
+  const references = text.split('\n\n');
+  expect(references).toHaveLength(2);
+  expect(references[0]).toContain(origin + source.sourcesHref);
+  expect(references[1]).toContain(origin + second.sourcesHref);
+  expect(text).not.toContain('p. 10');
+  const reordered = formatBibliography([other, ...locations, whole], 'en', origin, true)!.inline;
+  expect(reordered.markers[2]!.text).toBe('[2, p. 45]');
+  expect(reordered.text.split('\n\n')[0]).toContain(origin + second.sourcesHref);
+});

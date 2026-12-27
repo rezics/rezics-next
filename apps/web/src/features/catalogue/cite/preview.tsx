@@ -59,11 +59,12 @@ export function CitationPreview({
   text: string;
   locale: Locale;
   shortened: boolean;
-  group?: 'text' | 'csl';
+  group?: 'text' | 'inline' | 'csl';
   actions?: ReactNode;
 }) {
   const o = { locale };
   const csl = group === 'csl';
+  const list = group === 'text';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const pending = useRef(false);
   // Editing away and back must not make an older clipboard completion current.
@@ -96,15 +97,17 @@ export function CitationPreview({
       )}
       <Textarea
         readOnly
-        dir={csl ? 'ltr' : 'auto'}
+        dir={csl || group === 'inline' ? 'ltr' : 'auto'}
         spellCheck={false}
-        aria-label={csl ? 'CSL-JSON' : group ? m.cite_bibliography({}, o) : m.subject_citation_preview({}, o)}
+        aria-label={csl ? 'CSL-JSON' : list ? m.cite_bibliography({}, o) : m.subject_citation_preview({}, o)}
         className={
           csl
             ? 'max-h-[32dvh] font-mono text-xs wrap-anywhere'
-            : group
+            : list
               ? 'max-h-[48dvh] wrap-anywhere'
-              : 'max-h-[16lh] wrap-anywhere'
+              : group === 'inline'
+                ? 'min-h-11 max-h-[20dvh] wrap-anywhere'
+                : 'max-h-[16lh] wrap-anywhere'
         }
         value={text}
         onFocus={(event) => event.currentTarget.select()}
@@ -119,13 +122,13 @@ export function CitationPreview({
           aria-disabled={status === 'pending'}
           onClick={copy}
         >
-          {csl ? m.cite_csl_copy({}, o) : group ? m.cite_copy_list({}, o) : m.subject_citation_copy({}, o)}
+          {csl ? m.cite_csl_copy({}, o) : list ? m.cite_copy_list({}, o) : m.subject_citation_copy({}, o)}
         </Button>
         {group && actions}
         <span role="status" className="text-sm text-muted-foreground">
           {completed === draft.version &&
             status === 'copied' &&
-            (csl ? m.following_reading_copied({}, o) : group ? m.cite_copied({}, o) : m.subject_citation_copied({}, o))}
+            (csl ? m.following_reading_copied({}, o) : list ? m.cite_copied({}, o) : m.subject_citation_copied({}, o))}
           {completed === draft.version && status === 'manual' && m.following_reading_copy_failed({}, o)}
         </span>
       </div>

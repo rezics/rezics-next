@@ -1,5 +1,8 @@
+import { useRef, useState } from 'react';
+import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -180,39 +183,33 @@ export function Output({
   close: () => void;
 }) {
   const o = { locale };
+  const [format, setFormat] = useState('text');
+  const visited = useVisitedTabs(format);
   const checked = formatBibliography(rows, locale, origin, numbered);
   return (
     <section className="grid min-w-0 gap-3">
       {checked ? (
-        <Tabs defaultValue="text" className="min-w-0 gap-3">
-          <TabsList aria-label={m.asset_search_format({}, o)}>
+        <Tabs value={format} onValueChange={(value) => setFormat(String(value))} className="min-w-0 gap-3">
+          <TabsList
+            className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto [&>button]:min-h-8"
+            aria-label={m.asset_search_format({}, o)}
+          >
             <TabsTrigger value="text">{m.editor_preferences_plain({}, o)}</TabsTrigger>
+            <TabsTrigger value="inline">{m.cite_inline({}, o)}</TabsTrigger>
             <TabsTrigger value="csl">CSL-JSON</TabsTrigger>
           </TabsList>
-          <TabsContent value="text" className="grid min-w-0 gap-3">
+          <TabsContent value="text" keepMounted={visited.includes('text')} className="grid min-w-0 gap-3">
             <p className="text-muted-foreground">{m.cite_share({}, o)}</p>
             <label className="ui-touch-target inline-flex w-fit items-center gap-2">
               <Checkbox aria-label={m.cite_numbered({}, o)} checked={numbered} onCheckedChange={toggle} />
               {m.cite_numbered({}, o)}
             </label>
-            <CitationPreview
-              group="text"
-              locale={locale}
-              shortened={checked.shortened}
-              text={checked.text}
-              actions={
-                <Button
-                  variant="outline"
-                  type="button"
-                  className="ui-control"
-                  onClick={() => download(checked.text, 'text')}
-                >
-                  {m.cite_text({}, o)}
-                </Button>
-              }
-            />
+            <TextPreview entry={checked} locale={locale} download={(text) => download(text, 'text')} />
           </TabsContent>
-          <TabsContent value="csl" className="min-w-0">
+          <TabsContent value="inline" keepMounted={visited.includes('inline')} className="min-w-0">
+            <InlinePreview checked={checked} locale={locale} download={(text) => download(text, 'text')} />
+          </TabsContent>
+          <TabsContent value="csl" keepMounted={visited.includes('csl')} className="min-w-0">
             <CslPreview
               sources={checked.sources}
               locale={locale}
@@ -228,6 +225,111 @@ export function Output({
         {m.access_review_edit({}, o)}
       </Button>
     </section>
+  );
+}
+
+function TextPreview({
+  entry,
+  locale,
+  download,
+}: {
+  entry: { text: string; shortened: boolean };
+  locale: Locale;
+  download: (text: string) => void;
+}) {
+  return (
+    <CitationPreview
+      group="text"
+      locale={locale}
+      text={entry.text}
+      shortened={entry.shortened}
+      actions={
+        <Button type="button" className="ui-control" variant="outline" onClick={() => download(entry.text)}>
+          {m.cite_text({}, { locale })}
+        </Button>
+      }
+    />
+  );
+}
+
+function InlinePreview({
+  checked,
+  locale,
+  download,
+}: {
+  checked: NonNullable<ReturnType<typeof formatBibliography>>;
+  locale: Locale;
+  download: (text: string) => void;
+}) {
+  const o = { locale };
+  const first = useRef<HTMLSpanElement>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const { markers } = checked.inline;
+  const ids = checked.sources.map(({ source }) => source.id);
+  const citation = markers
+    .filter((_, i) => selected.includes(i))
+    .map((marker) => marker.text)
+    .join(' ');
+  return (
+    <div className="grid min-w-0 gap-3">
+      <fieldset className="min-w-0">
+        <legend className="mb-2 font-medium">{m.cite_inline_hint({}, o)}</legend>
+        <div className="max-h-[34dvh] divide-y overflow-y-auto border-y">
+          {markers.map(({ source, location, text }, index) => (
+            <Field key={index} orientation="horizontal">
+              <FieldLabel className="min-h-12 min-w-0 cursor-pointer gap-3 px-2 py-2">
+                <Checkbox
+                  ref={index === 0 ? first : undefined}
+                  checked={selected.includes(index)}
+                  onCheckedChange={(include) =>
+                    setSelected((current) => (include ? [...current, index] : current.filter((i) => i !== index)))
+                  }
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium tabular-nums">
+                    <bdi dir="ltr">{text}</bdi>
+                    {!location && ' ' + m.cite_inline_whole({}, o)}
+                  </span>
+                  <span className="font-normal text-muted-foreground">
+                    <bdi>{source.title}</bdi> · {source.isbn ? 'ISBN ' + source.isbn : source.type}
+                    {checked.sources.some(
+                      (item) => item.source.id !== source.id && item.source.title === source.title,
+                    ) && ' · ' + shortenIdentifier(source.id, ids)}
+                  </span>
+                </span>
+              </FieldLabel>
+            </Field>
+          ))}
+        </div>
+      </fieldset>
+      {citation && (
+        <CitationPreview
+          group="inline"
+          locale={locale}
+          text={citation}
+          shortened={false}
+          actions={
+            <Button
+              type="button"
+              className="ui-control"
+              variant="ghost"
+              onClick={() => {
+                setSelected([]);
+                first.current?.focus();
+              }}
+            >
+              {m.collection_workbench_clear_selection({}, o)}
+            </Button>
+          }
+        />
+      )}
+      <NativeDisclosure label={m.cite_inline_list({ count: ids.length }, o)}>
+        <div className="grid min-w-0 gap-3">
+          <TextPreview entry={checked.inline} locale={locale} download={download} />
+        </div>
+      </NativeDisclosure>
+      <p className="text-muted-foreground">{m.cite_inline_refresh({}, o)}</p>
+    </div>
   );
 }
 
