@@ -73,7 +73,7 @@ export function LoanReferences({ loan, id }: { loan: Loan; id?: string | undefin
   );
 }
 
-function loanTitle(item: LoanItem) {
+export function loanTitle(item: LoanItem) {
   const context = item.copy.state === 'available' && item.copy.id === item.loan.copyId ? item.copy.context : undefined;
   const holding = context?.state === 'available' || context?.state === 'unsupported' ? item.copy.holding : null;
   const subject = subjectOf(holding?.subject);

@@ -6,7 +6,8 @@ import { shiftLoanDay } from './loan-days';
 import { loansFilterCopy } from './loans-filter-copy';
 import { ExtensionPlan } from './loan-plan';
 import { CalendarDayField, displayDay } from './calendar-day-field';
-import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
+import { CalendarCorrection, LoanEvent } from './loan-calendar-download';
+import { loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchForCopy, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -193,6 +194,7 @@ export function LoanControls({
   const canEdit = state.phase === 'idle' && !disabled;
 
   const saved = state.phase === 'saved' ? state.result : savedReceipt;
+  const acknowledged = saved && item && item.loan.id === saved.loan.id && item.loan.copyId === saved.loan.copyId;
   if (saved)
     return (
       <div
@@ -210,7 +212,7 @@ export function LoanControls({
         >
           {m.library_loans_receipt()}
         </p>
-        {item && item.loan.id === saved.loan.id && item.loan.copyId === saved.loan.copyId ? (
+        {acknowledged ? (
           <LoanIdentity item={item} confirmation receiptId={`${id}-receipt-ids`}>
             {holding}
           </LoanIdentity>
@@ -220,7 +222,13 @@ export function LoanControls({
           <LoanReferences id={`${id}-receipt-ids`} loan={saved.loan} />
         )}
         <LoanFacts loan={saved.loan} today={saved.boundary.today} />
-        {loan?.dueOn && <p className="text-sm">{m.library_loans_calendar_update()}</p>}
+        {acknowledged && item.loan.dueOn && (
+          <CalendarCorrection
+            day={item.loan.dueOn}
+            id={item.loan.id}
+            next={loanCalendarDate(saved.loan) ? (saved.loan.dueOn ?? undefined) : undefined}
+          />
+        )}
         <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
         <Button
           type="button"
@@ -231,6 +239,9 @@ export function LoanControls({
         >
           {restart ? loansFilterCopy(getLocale()).restart : (exactRefresh?.label ?? m.library_loans_refresh())}
         </Button>
+        {acknowledged && !needsRefresh && loanCalendarDate(saved.loan) && originating.isCurrent('copy.list') && (
+          <LoanEvent item={{ ...item, loan: saved.loan }} origin={originating} disabled={disabled || checking} />
+        )}
       </div>
     );
 
@@ -309,76 +320,15 @@ export function LoanControls({
             </Button>
           ) : null}
         </div>
-        {!needsRefresh && loan?.dueOn && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
-          <form
-            key={loan.id}
-            data-slot="loan-calendar-form"
-            className="grid min-w-0 max-w-prose justify-items-start gap-3 border-t border-border pt-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (
-                disabled ||
-                !machine.current() ||
-                !originating.isCurrent('copy.list') ||
-                event.currentTarget.closest('[hidden]')
-              )
-                return;
-              const values = new FormData(event.currentTarget);
-              const title = values.get('title');
-              if (typeof title !== 'string') return;
-              const link =
-                values.get('includeLoanLink') === 'yes'
-                  ? { origin: window.location.origin, locale: getLocale() }
-                  : undefined;
-              downloadLoanCalendar(loan, title, link);
-            }}
-          >
-            <div className="space-y-1">
-              <p className="font-medium">
-                {m.library_loans_calendar_day()} ·{' '}
-                <time dateTime={loan.dueOn}>{displayDay(loan.dueOn, getLocale())}</time>
-              </p>
-              <p id={`${id}-calendar-manual`} className="text-sm text-muted-foreground">
-                {m.library_loans_calendar_manual()}
-              </p>
-            </div>
-            <label className="grid w-full min-w-0 gap-1">
-              <span className="text-sm">{m.library_loans_calendar_title()}</span>
-              <Input
-                name="title"
-                defaultValue={m.library_loans_calendar_summary()}
-                required
-                pattern=".*\S.*"
-                maxLength={120}
-                disabled={disabled}
-              />
-            </label>
-            <div>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="includeLoanLink"
-                  value="yes"
-                  disabled={disabled}
-                  aria-describedby={`${id}-calendar-link-help`}
-                />
-                {m.library_loans_calendar_include_link()}
-              </label>
-              <p id={`${id}-calendar-link-help`} className="text-sm text-muted-foreground">
-                {m.library_loans_calendar_link_help()}
-              </p>
-            </div>
-            <Button
-              type="submit"
-              aria-describedby={`${id}-calendar-manual`}
-              variant="outline"
-              className="ui-control h-auto whitespace-normal"
-              disabled={disabled}
-            >
-              {m.library_loans_calendar_download()}
-            </Button>
-          </form>
-        ) : null}
+        {!needsRefresh &&
+          item &&
+          loan?.dueOn &&
+          originating.isCurrent('copy.list') &&
+          (loanCalendarDate(loan) ? (
+            <LoanEvent key={loan.id} item={item} origin={originating} disabled={disabled || checking} />
+          ) : loan.state === 'returned' || loan.state === 'voided' ? (
+            <CalendarCorrection day={loan.dueOn} id={loan.id} />
+          ) : null)}
       </div>
       {operation ? (
         <form
