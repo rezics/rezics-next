@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Trash2, Files, Globe2, Link2, LockKeyhole, Plus, RefreshCw } from 'lucide-react';
 import { pickZoneName } from '@rezics/composition';
 import { SiteAvatar } from './site-avatar';
+import { useRestoreClock } from './restore-clock';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
@@ -169,25 +170,12 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
     admission: OwnerCapture | null | undefined;
   } | null>(null);
   const [reloadFailure, setReloadFailure] = useState<Failure | null>(null);
-  const [now, setNow] = useState(Date.now);
   const paths = zonePaths(locale);
   const number = new Intl.NumberFormat(locale);
   const capture = owner?.capture();
   const currentRead = !owner || owner.owns(outcome?.ownerObservation);
   const visibleOutcome = owner && !currentRead ? null : outcome;
-  useEffect(() => {
-    if (outcome?.kind !== 'ready' || !input.deleted || (owner && !owner.isCurrent(capture))) return;
-    const deadlines = outcome.page.zones.flatMap((zone) => (zone.restoreUntil ? [Date.parse(zone.restoreUntil)] : []));
-    const next = Math.min(...deadlines.filter((deadline) => deadline > Date.now()));
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(
-      () => {
-        if (!owner || owner.isCurrent(capture)) setNow(Date.now());
-      },
-      Math.min(next - Date.now() + 1, 2_147_483_647),
-    );
-    return () => clearTimeout(timer);
-  }, [outcome, input.deleted, now, owner, capture]);
+  const now = useRestoreClock(input.deleted && visibleOutcome?.kind === 'ready' ? visibleOutcome.page.zones : []);
 
   async function submit(
     command: LifecycleCommand,
@@ -258,6 +246,11 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
     (item, index) => [names[index]!.text, ...item.navigation.slice(0, 3).map(({ route }) => route)],
   );
   const savedZone = result?.kind === 'saved' ? result.zone : null;
+  const visibilityLabels = {
+    private: m.zones_owner_private,
+    unlisted: m.zones_owner_unlisted,
+    public: m.zones_owner_public,
+  };
   const savedName = savedZone ? pickZoneName(savedZone, locale) : null;
   const savedInTrash = !!savedZone?.deletedAt;
   const attemptedName = attempted?.zone ? pickZoneName(attempted.zone, locale) : null;
@@ -307,10 +300,26 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           {m.zones_owner_create({}, options)}
         </a>
       ) : (
-        <ShellPathLink path="/my/zones/new" className={createClass} href={paths.create}>
-          <Plus aria-hidden="true" />
-          {m.zones_owner_create({}, options)}
-        </ShellPathLink>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {!input.deleted && (
+            <ShellPathLink
+              path="/my/zones/new"
+              search={{ starter: 'simple' }}
+              href={paths.create + '?starter=simple'}
+              className={createClass}
+            >
+              <Plus aria-hidden="true" />
+              {m.zone_guide_write({}, options)}
+            </ShellPathLink>
+          )}
+          <ShellPathLink
+            path="/my/zones/new"
+            className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ui-control-lg')}
+            href={paths.create}
+          >
+            {m.zones_owner_create({}, options)}
+          </ShellPathLink>
+        </div>
       )}
     </header>
   );
@@ -396,6 +405,14 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           <p className="min-w-0 [overflow-wrap:anywhere]">
             <strong lang={savedName?.lang ?? undefined}>{savedName?.text || m.zones_owner_unnamed({}, options)}</strong>
           </p>
+          <p>
+            {savedInTrash
+              ? m.zone_guide_restore_as({ visibility: visibilityLabels[savedZone.visibility]({}, options) }, options)
+              : m.zone_editor_current_visibility(
+                  { visibility: visibilityLabels[savedZone.visibility]({}, options) },
+                  options,
+                )}
+          </p>
           <LayoutIdentity zone={savedZone} locale={locale} compact identify />
           <div className="flex flex-wrap items-center gap-2">
             {!savedInTrash && (
@@ -479,7 +496,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
             {input.deleted ? m.zones_owner_empty_trash({}, options) : m.zones_owner_empty({}, options)}
           </h2>
           <p className="text-muted-foreground">
-            {input.deleted ? m.zones_owner_trash_help({}, options) : m.zones_owner_empty_help({}, options)}
+            {input.deleted ? m.zones_owner_trash_help({}, options) : m.zone_guide_empty({}, options)}
           </p>
         </section>
       ) : (
@@ -510,11 +527,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
             const hasDeadline = Number.isFinite(deadline);
             const expired = hasDeadline && deadline <= now;
             const VisibilityIcon = { private: LockKeyhole, unlisted: Link2, public: Globe2 }[zone.visibility];
-            const visibility = {
-              private: m.zones_owner_private,
-              unlisted: m.zones_owner_unlisted,
-              public: m.zones_owner_public,
-            }[zone.visibility];
+            const visibility = visibilityLabels[zone.visibility];
             return (
               <ContentItem
                 key={zone.id}
@@ -526,13 +539,27 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                     }
                   : {})}
                 title={title}
+                context={
+                  input.deleted
+                    ? undefined
+                    : (heading) => (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {heading}
+                          <span className="text-sm text-muted-foreground" aria-hidden>
+                            {m.zone_guide_edit({}, options)}
+                          </span>
+                        </div>
+                      )
+                }
                 {...(name.lang ? { titleLang: name.lang } : {})}
                 visual={<SiteAvatar zone={zone} />}
                 metadata={
                   <>
                     <span className="inline-flex items-center gap-1.5">
                       <VisibilityIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                      {visibility({}, options)}
+                      {input.deleted
+                        ? m.zone_guide_restore_as({ visibility: visibility({}, options) }, options)
+                        : visibility({}, options)}
                     </span>
                     {!input.deleted && zone.navigation.length > 0 ? (
                       <span className="inline-flex items-center gap-1.5">

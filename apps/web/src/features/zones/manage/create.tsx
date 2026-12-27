@@ -11,20 +11,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { pickText, pickZoneName, UI_LOCALES, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
-import {
-  BookOpen,
-  ChefHat,
-  Clapperboard,
-  FilePenLine,
-  Gamepad2,
-  LibraryBig,
-  LockKeyhole,
-  MessagesSquare,
-  PanelsTopLeft,
-  UsersRound,
-  ChevronRight,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronRight, LockKeyhole } from 'lucide-react';
 import { LayoutIdentity, type LayoutSummary } from './layout-summary';
 import { MyZonesLink } from './return-link';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -34,7 +21,7 @@ import { ZoneNameFields } from '../editor/name-fields';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
 import type { NavigationSession } from '../../../shell/navigation';
-import { starterChoices } from './starters';
+import { starterOptions, starterPageLabels } from './starter-options';
 import {
   editorHref,
   invalidLabels,
@@ -46,31 +33,6 @@ import {
 import { CreateNavigationGuard } from './create-navigation';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
 import { hasValidOwnerCsrfToken, type OwnerCapture, type OwnerLifetime } from '../editor/owner-lifetime';
-
-// Only describe the paths in the bundled starters. These labels never enter the saved configuration.
-const starterPageLabels = new Map<string, typeof m.zone_home>([
-  ['editions', m.subject_editions],
-  ['works', m.subject_works],
-  ['add-ons', m.zones_create_addons],
-  ['releases', m.subject_releases],
-  ['volumes', m.book_contents_manga_volumes],
-  ['films', m.discover_films],
-  ['series', m.discover_tv],
-  ['book-series', m.work_franchise_kind_book_series],
-  ['creative-works', m.zones_create_series],
-]);
-
-const starterIcons: Record<string, LucideIcon> = {
-  simple: FilePenLine,
-  anime: Clapperboard,
-  book: BookOpen,
-  character: UsersRound,
-  game: Gamepad2,
-  manga: PanelsTopLeft,
-  recipe: ChefHat,
-  series: LibraryBig,
-  'visual-novel': MessagesSquare,
-};
 
 type NamedCommand = Pick<DuplicateCommand, 'labels' | 'primaryLanguage' | 'key'>;
 
@@ -143,7 +105,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   const settlementFocus = useSettlementFocus();
   const initialLanguage = UI_LOCALES.find((language) => language === locale) ?? 'en';
   const guest = !duplicate && session === 'signed-out';
-  const initial = (!duplicate && starterChoices.find((choice) => choice.id === initialStarter)?.id) || '';
+  const initial = (!duplicate && starterOptions.find((choice) => choice.id === initialStarter)?.id) || '';
   const [starter, setStarter] = useState(initial);
   const [labels, setLabels] = useState<ZoneConfiguration['labels'] | null>(duplicate || initial ? {} : null);
   const [primaryLanguage, setPrimaryLanguage] = useState<ZoneLanguage>(initialLanguage);
@@ -171,7 +133,8 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   const sourceNeedsReview =
     isDuplicate && (result?.kind === 'missing' || (result?.kind === 'conflict' && !!result.sourceLayout));
   const frozen = busy || command !== null || sourceNeedsReview;
-  const selectedStarter = starterChoices.find((choice) => choice.id === starter);
+  const selectedStarter = starterOptions.find((choice) => choice.id === starter);
+  const directGuide = initial === 'simple' && starter === initial;
   const rejectedNames =
     !duplicate && result?.kind === 'invalid'
       ? result.fields?.filter((field) => field.startsWith('/configuration/labels/'))
@@ -206,10 +169,10 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
     return route ? (starterPageLabels.get(route)?.({}, options) ?? route) : m.zone_home({}, options);
   }
 
-  function tile(choice: (typeof starterChoices)[number]) {
+  function tile(choice: (typeof starterOptions)[number]) {
     const name = pickText(choice.labels, locale);
     const simple = choice.id === 'simple';
-    const Icon = starterIcons[choice.id] ?? PanelsTopLeft;
+    const Icon = choice.icon;
     const description = starterId + '-' + choice.id;
     return (
       <div
@@ -340,7 +303,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   const requestMayComplete = busy || inFlight.current || result?.kind === 'unavailable';
   const createdName = result?.kind === 'saved' ? pickZoneName(result.zone, locale) : null;
   const requestStarter =
-    command && 'starter' in command ? starterChoices.find((choice) => choice.id === command.starter) : undefined;
+    command && 'starter' in command ? starterOptions.find((choice) => choice.id === command.starter) : undefined;
   return (
     <article
       onClickCapture={(event) => {
@@ -366,7 +329,11 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
       <header className="space-y-2">
         <MyZonesLink locale={locale} {...(duplicate ? { returnTo } : {})} />
         <PageHeading {...(duplicate ? { ref: heading, tabIndex: -1 } : {})}>
-          {duplicate ? m.zones_duplicate_layout({}, options) : m.zones_owner_create({}, options)}
+          {duplicate
+            ? m.zones_duplicate_layout({}, options)
+            : directGuide
+              ? m.zone_guide_write({}, options)
+              : m.zones_owner_create({}, options)}
         </PageHeading>
         {duplicate ? (
           <p className="min-w-0 [overflow-wrap:anywhere]">
@@ -417,7 +384,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         <p role="status">{m.zones_owner_loading({}, options)}</p>
       ) : (
         <form
-          className="min-w-0 space-y-6"
+          className={cn('min-w-0 space-y-6', directGuide && 'max-w-2xl')}
           noValidate
           onSubmit={(event) => submit(event, submitActivation.current)}
           onPointerDownCapture={() => {
@@ -438,7 +405,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             className={cn(
               'grid min-w-0 gap-4 border-t border-border py-5',
               (duplicate || selectedStarter) && 'border-b',
-              duplicate
+              duplicate || directGuide
                 ? 'max-w-2xl'
                 : selectedStarter &&
                     '@min-[42rem]/create-zone:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @min-[42rem]/create-zone:gap-8',
@@ -450,19 +417,33 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   <LockKeyhole aria-hidden="true" className="mt-1 size-4 shrink-0" />
                   <p>{m.zones_create_visibility({}, options)}</p>
                 </div>
-                {!selectedStarter ? (
+                {directGuide ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span>{m.zones_create_simple_help({}, options)}</span>
+                    <Button
+                      type="button"
+                      variant="link"
+                      ref={choose}
+                      disabled={frozen}
+                      className="ui-control px-0"
+                      onClick={() => changeStarter(null)}
+                    >
+                      {m.zones_create_choose({}, options)}
+                    </Button>
+                  </div>
+                ) : !selectedStarter ? (
                   <section ref={gallery} aria-labelledby={starterId} className="space-y-4">
                     <h2 id={starterId} className="text-xl font-semibold">
                       {m.zones_create_choose({}, options)}
                     </h2>
                     {hasAuthoredNames && <p role="status">{m.rwzonestart_resume({}, options)}</p>}
                     <div className="grid items-start gap-5 @min-[48rem]/create-zone:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] @min-[48rem]/create-zone:gap-8">
-                      {starterChoices.filter((choice) => choice.id === 'simple').map(tile)}
+                      {starterOptions.filter((choice) => choice.id === 'simple').map(tile)}
                       <div className="min-w-0 space-y-1">
                         <h3 className="font-semibold">{m.zones_create_catalogues({}, options)}</h3>
                         <p className="text-sm text-muted-foreground">{m.zones_create_starter_help({}, options)}</p>
                         <div className="grid gap-x-6 @min-[36rem]/create-zone:grid-cols-2">
-                          {starterChoices.filter((choice) => choice.id !== 'simple').map(tile)}
+                          {starterOptions.filter((choice) => choice.id !== 'simple').map(tile)}
                         </div>
                       </div>
                     </div>
@@ -477,7 +458,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                       disabled={frozen}
                       items={[
                         { value: null, label: m.zones_create_choose({}, options) },
-                        ...starterChoices.map((choice) => ({
+                        ...starterOptions.map((choice) => ({
                           value: choice.id,
                           label: pickText(choice.labels, locale).text,
                         })),
@@ -498,7 +479,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                           <SharedSelect.SelectItem value={null}>
                             {m.zones_create_choose({}, options)}
                           </SharedSelect.SelectItem>
-                          {starterChoices.map((choice) => (
+                          {starterOptions.map((choice) => (
                             <SharedSelect.SelectItem
                               key={choice.id}
                               value={choice.id}
@@ -515,12 +496,12 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                 )}
               </section>
             ) : null}
-            {selectedStarter ? (
+            {selectedStarter && !directGuide ? (
               <section className="min-w-0 self-start space-y-3 @min-[42rem]/create-zone:col-start-2 @min-[42rem]/create-zone:row-span-2 @min-[42rem]/create-zone:row-start-1 @min-[42rem]/create-zone:border-s @min-[42rem]/create-zone:border-border @min-[42rem]/create-zone:ps-6">
                 <div aria-live="polite" aria-atomic="true">
                   <h2 className="font-semibold">{m.rw_curation_starter_pages({}, options)}</h2>
                   <ul className="min-w-0 divide-y divide-border text-sm">
-                    {selectedStarter.pages.map(({ route, listTitle }) => (
+                    {selectedStarter.pages.map(({ route, listTitle, hint }) => (
                       <li
                         key={route}
                         className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 py-2"
@@ -531,18 +512,13 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                             /{route}
                           </code>
                         )}
-                        {selectedStarter.id !== 'book' && selectedStarter.id !== 'simple' && (
+                        {selectedStarter.id !== 'simple' && (
                           <span className="col-span-2 text-muted-foreground">
-                            {listTitle ? pageText(listTitle, locale).text : m.zones_create_text_only({}, options)}
-                          </span>
-                        )}
-                        {selectedStarter.id === 'book' && (
-                          <span className="col-span-2 text-muted-foreground">
-                            {route === 'works'
-                              ? m.zones_create_book_works({}, options)
-                              : route === 'editions'
-                                ? m.zones_create_book_editions({}, options)
-                                : m.zones_create_book_home({}, options)}
+                            {hint
+                              ? hint({}, options)
+                              : listTitle
+                                ? pageText(listTitle, locale).text
+                                : m.zones_create_text_only({}, options)}
                           </span>
                         )}
                       </li>

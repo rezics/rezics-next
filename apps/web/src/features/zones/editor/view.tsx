@@ -37,6 +37,7 @@ import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
 import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
 
+import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
 import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
@@ -307,6 +308,8 @@ export function ZoneConfigurationEditor({
     window.addEventListener('beforeunload', leave);
     return () => window.removeEventListener('beforeunload', leave);
   }, [session]);
+  const simple = loaded.options.scopes.kind === 'deferred';
+  const now = useRestoreClock(saved?.zone.deletedAt ? [saved.zone] : []);
   const dirty = session.dirty();
   const pageChanges =
     dirty && saved && draft ? pageChangeSummary({ saved: saved.configuration, draft: draft.configuration }) : null;
@@ -388,7 +391,9 @@ export function ZoneConfigurationEditor({
     }
     const { target } = focusRequest;
     if (target.pageIndex !== undefined && draft?.configuration.pages[target.pageIndex] !== page) return;
-    const element = editor.current?.querySelector<HTMLElement>(`[id="${target.id}"]`);
+    const element =
+      editor.current?.querySelector<HTMLElement>(`[id="${target.id}"]`) ??
+      (simple ? editor.current?.querySelector<HTMLElement>('#zone-page-title') : null);
     if (!element) return;
     // Reveal existing translations without synthesizing or changing a name.
     const details = element.closest('details');
@@ -399,9 +404,17 @@ export function ZoneConfigurationEditor({
       : element;
     focusable?.focus();
     setFocusRequest(null);
-  }, [focusRequest, page, draft, enabled, session]);
+  }, [focusRequest, page, draft, enabled, session, simple]);
   useEffect(() => {
     if (!session.isCurrent() || session.snapshot().generation !== state.generation) return;
+    if (saved?.zone.deletedAt) {
+      editor.current?.querySelector<HTMLElement>('#zone-trashed')?.focus();
+      return;
+    }
+    if (state.notice === 'restored') {
+      editor.current?.querySelector<HTMLElement>('#zone-pages-heading')?.focus();
+      return;
+    }
     const id = state.conflict
       ? 'zone-conflict'
       : state.violations.length
@@ -412,7 +425,7 @@ export function ZoneConfigurationEditor({
             ? 'zone-live-note'
             : undefined;
     if (id) editor.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
-  }, [state.violations, state.failure, state.conflict, state.notice, state.generation, session]);
+  }, [state.violations, state.failure, state.conflict, state.notice, state.generation, session, saved?.zone.deletedAt]);
   const issues = [
     ...state.violations.map((issue, index) => ({ issue, id: `zone-local-error-${index}` })),
     ...(state.failure?.errors ?? []).map((issue, index) => ({ issue, id: `zone-api-error-${index}` })),
@@ -468,13 +481,12 @@ export function ZoneConfigurationEditor({
     else
       session.edit({ ...draft, mounts: checked ? [...draft.mounts, id] : draft.mounts.filter((item) => item !== id) });
   }
-  const guest =
-    state.preview?.kind === 'ready' && state.preview.value.template.key === route ? state.preview.guest : undefined;
+  const guest = savedPage && href ? state.guestChecks.get(savedPage.id) : undefined;
   const unavailable = state.preview?.kind === 'failure' && [401, 403, 404].includes(state.preview.status);
   const canLink = !!href && !unavailable && !state.conflict && state.preview?.kind !== 'changed';
-  const canCopy = canLink && guest !== 'missing';
+  const canCopy = canLink && (saved?.zone.visibility === 'private' || guest === 'open');
   async function copy() {
-    if (!href || !canCopy || disabled || !currentDraft() || session.snapshot().preview !== state.preview) return;
+    if (!href || !canCopy || disabled || !currentDraft() || session.snapshot() !== state) return;
     const request = ++copyRequest.current;
     try {
       await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
@@ -562,7 +574,7 @@ export function ZoneConfigurationEditor({
           origin.focus();
           if (origin.ownerDocument.activeElement === origin) return;
         }
-        correct({ id: composing ? 'zone-composition' : 'zone-page' });
+        correct({ id: composing ? 'zone-composition' : simple ? 'zone-page-title' : 'zone-page' });
       }}
     >
       {m.rwzonehandoff_return()}
@@ -584,6 +596,50 @@ export function ZoneConfigurationEditor({
       }}
     />
   ) : null;
+  if (saved?.zone.deletedAt) {
+    const deadline = saved.zone.restoreUntil;
+    const ends = deadline ? Date.parse(deadline) : NaN;
+    const expired = ends <= now;
+    return (
+      <article ref={editor} className="max-w-prose space-y-4 wrap-anywhere" aria-busy={loading}>
+        <PageHeading>
+          <bdi lang={name?.lang}>{name?.text || m.zones_owner_unnamed()}</bdi>
+        </PageHeading>
+        <section id="zone-trashed" tabIndex={-1} role="status" className="space-y-2">
+          <h2 className="font-semibold">{m.zone_guide_trash()}</h2>
+          <p>{m.zone_editor_saved_head({ revision: saved.zone.revision })}</p>
+          <p>{m.zone_guide_restore_as({ visibility: visibilityLabel(saved.zone.visibility) })}</p>
+          {deadline && Number.isFinite(ends) && (
+            <p>
+              {m.zones_owner_deadline()}{' '}
+              <time dateTime={deadline}>
+                {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'long', timeZone: 'UTC' }).format(
+                  new Date(deadline),
+                )}
+              </time>
+            </p>
+          )}
+        </section>
+        {mutationFailure}
+        {state.conflict ? (
+          <Button
+            className={actionButtonClass}
+            disabled={loading}
+            onClick={async () => {
+              await readCurrent();
+              if (current() && session.snapshot().conflict?.resource.kind === 'ready') session.resolve('reload');
+            }}
+          >
+            {m.zones_owner_refresh()}
+          </Button>
+        ) : !Number.isFinite(ends) || expired ? (
+          <p>{expired ? m.zones_owner_expired() : m.zone_editor_option_unavailable()}</p>
+        ) : (
+          lifecycle
+        )}
+      </article>
+    );
+  }
   const scopeOptions = loaded.options.scopes;
   const mountOptions = loaded.options.collections;
   // Keep each checkbox in its group until a new saved version arrives. Toggling must preserve focus.
@@ -696,7 +752,7 @@ export function ZoneConfigurationEditor({
         ) : (
           <PageHeading>{m.zone_editor_heading()}</PageHeading>
         )}
-        {draft && saved && (
+        {draft && saved && !simple && (
           <nav aria-label={m.rwzonespot_on_this_page()} className="flex flex-wrap gap-x-3 border-b">
             {(
               [
@@ -736,38 +792,46 @@ export function ZoneConfigurationEditor({
           </Button>
         </>
       ) : (
-        <>
-          {loading || dirty ? <p role="status">{loading ? m.zone_editor_loading() : m.zone_editor_dirty()}</p> : null}
-          {!loaded.permissions.available ? (
-            <div className="space-y-2">
-              <p role="alert">{m.zone_editor_actions_unavailable()}</p>
-              {loaded.permissions.failure ? (
-                <EditorFailure failure={loaded.permissions.failure} locale={locale} />
-              ) : null}
-            </div>
-          ) : !loaded.permissions.configure ? (
-            <p role="note">{m.zone_editor_denied()}</p>
-          ) : null}
-          {!publishFailure && mutationFailure}
-          {state.violations.length ? (
-            <Alert id="zone-validation" tabIndex={-1} aria-describedby="zone-validation-guidance">
-              <AlertTitle>{m.zone_editor_validation()}</AlertTitle>
-              <AlertDescription id="zone-validation-guidance" className="flex flex-col gap-3">
-                <FieldGuidanceList
-                  issues={state.violations}
-                  draft={draft}
-                  locale={locale}
-                  onCorrect={enabled ? correct : undefined}
-                  issuePrefix="zone-local-error"
-                />
-              </AlertDescription>
-              <TechnicalDetails issues={state.violations} locale={locale} />
-            </Alert>
-          ) : null}
+        <div
+          className={
+            simple ? 'grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,1fr)] xl:items-start' : 'contents'
+          }
+        >
+          <div className={simple ? 'col-span-full space-y-3 empty:hidden' : 'contents'}>
+            {state.notice === 'restored' && <p role="status">{m.zones_owner_restored()}</p>}
+            {loading || dirty ? <p role="status">{loading ? m.zone_editor_loading() : m.zone_editor_dirty()}</p> : null}
+            {!loaded.permissions.available ? (
+              <div className="space-y-2">
+                <p role="alert">{m.zone_editor_actions_unavailable()}</p>
+                {loaded.permissions.failure ? (
+                  <EditorFailure failure={loaded.permissions.failure} locale={locale} />
+                ) : null}
+              </div>
+            ) : !loaded.permissions.configure ? (
+              <p role="note">{m.zone_editor_denied()}</p>
+            ) : null}
+            {!publishFailure && mutationFailure}
+            {state.violations.length ? (
+              <Alert id="zone-validation" tabIndex={-1} aria-describedby="zone-validation-guidance">
+                <AlertTitle>{m.zone_editor_validation()}</AlertTitle>
+                <AlertDescription id="zone-validation-guidance" className="flex flex-col gap-3">
+                  <FieldGuidanceList
+                    issues={state.violations}
+                    draft={draft}
+                    locale={locale}
+                    onCorrect={enabled ? correct : undefined}
+                    issuePrefix="zone-local-error"
+                  />
+                </AlertDescription>
+                <TechnicalDetails issues={state.violations} locale={locale} />
+              </Alert>
+            ) : null}
+          </div>
           <div
             className={cn(
               'grid min-w-0 gap-6 xl:items-start',
-              !composing && 'xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]',
+              simple && 'xl:row-span-2',
+              !simple && !composing && 'xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]',
             )}
           >
             <section
@@ -785,113 +849,138 @@ export function ZoneConfigurationEditor({
                   id="zone-pages-heading"
                   className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
                 >
-                  {m.zone_editor_pages()}
+                  {simple ? m.zone_guide_guide() : m.zone_editor_pages()}
                 </h2>
-                <Button
-                  className={actionButtonClass}
-                  variant={composing ? 'default' : 'outline'}
-                  disabled={editDisabled}
-                  onClick={() => {
-                    if (!canEdit()) return;
-                    setBlock(null);
-                    setComposing(!composing);
-                  }}
-                  id="zone-compose"
-                  aria-invalid={invalid('zone-compose')}
-                  aria-describedby={descriptions['zone-compose']}
-                  aria-expanded={composing}
-                >
-                  {composing ? m.zone_editor_finish_blocks() : m.zone_editor_compose()}
-                </Button>
-              </div>
-              {!ambiguous && pageChanges}
-              <div className="flex flex-wrap items-end gap-3">
-                <Field className="min-w-32 flex-1">
-                  <FieldLabel htmlFor="zone-page">{m.zone_editor_page()}</FieldLabel>
-                  <SharedSelect.Select
+                {simple ? (
+                  <Button
+                    className={actionButtonClass}
+                    variant="outline"
                     disabled={disabled}
-                    value={String(draft.configuration.pages.indexOf(page!))}
-                    items={draft.configuration.pages.map((item, index) => ({
-                      value: String(index),
-                      label: pageLabel(item.route, index),
-                    }))}
-                    onValueChange={(value) => {
-                      if (value === null) return;
+                    onClick={async () => {
                       if (!currentDraft()) return;
-                      setSelected(Number(value));
-                      setComposing(false);
-                      session.clearPreview();
+                      await session.refresh(true);
+                      if (current() && !session.snapshot().conflict) correct({ id: 'zone-pages-heading' });
                     }}
                   >
-                    <SharedSelect.SelectTrigger id="zone-page" className="w-full">
-                      <SharedSelect.SelectValue />
-                    </SharedSelect.SelectTrigger>
-                    <SharedSelect.SelectContent>
-                      <SharedSelect.SelectGroup>
-                        {draft.configuration.pages.map((item, index) => (
-                          <SharedSelect.SelectItem key={item.id} value={String(index)}>
-                            {pageLabel(item.route, index)}
-                          </SharedSelect.SelectItem>
-                        ))}
-                      </SharedSelect.SelectGroup>
-                    </SharedSelect.SelectContent>
-                  </SharedSelect.Select>
-                </Field>
-                {page && selected > 0 && (
-                  <Dialog.AlertDialog>
-                    <Dialog.AlertDialogTrigger
-                      render={
-                        <Button className={actionButtonClass} variant="outline" disabled={editDisabled || ambiguous} />
-                      }
-                    >
-                      {m.zone_editor_remove()}
-                    </Dialog.AlertDialogTrigger>
-                    <Dialog.AlertDialogContent className="min-w-0">
-                      <Dialog.AlertDialogHeader className="min-w-0">
-                        <Dialog.AlertDialogTitle className="min-w-0 wrap-anywhere">
-                          {m.zone_editor_remove_title({ path: route })}
-                        </Dialog.AlertDialogTitle>
-                        <Dialog.AlertDialogDescription>{m.zone_editor_remove_note()}</Dialog.AlertDialogDescription>
-                      </Dialog.AlertDialogHeader>
-                      <Dialog.AlertDialogFooter className="sm:flex-wrap">
-                        <Dialog.AlertDialogCancel className={actionButtonClass}>
-                          {m.zones_owner_cancel()}
-                        </Dialog.AlertDialogCancel>
-                        <Dialog.AlertDialogAction
-                          className={actionButtonClass}
-                          variant="destructive"
-                          disabled={editDisabled}
-                          onClick={() => {
-                            if (!canEdit()) return;
-                            session.edit({
-                              ...draft,
-                              configuration: {
-                                ...draft.configuration,
-                                pages: draft.configuration.pages.filter((item) => item !== page),
-                              },
-                            });
-                            setSelected(0);
-                            requestAnimationFrame(() =>
-                              editor.current?.querySelector<HTMLElement>('#zone-page')?.focus(),
-                            );
-                            setComposing(false);
-                          }}
-                        >
-                          {m.zone_editor_remove()}
-                        </Dialog.AlertDialogAction>
-                      </Dialog.AlertDialogFooter>
-                    </Dialog.AlertDialogContent>
-                  </Dialog.AlertDialog>
+                    {m.zone_guide_settings()}
+                  </Button>
+                ) : (
+                  <Button
+                    className={actionButtonClass}
+                    variant={composing ? 'default' : 'outline'}
+                    disabled={editDisabled}
+                    onClick={() => {
+                      if (!canEdit()) return;
+                      setBlock(null);
+                      setComposing(!composing);
+                    }}
+                    id="zone-compose"
+                    aria-invalid={invalid('zone-compose')}
+                    aria-describedby={descriptions['zone-compose']}
+                    aria-expanded={composing}
+                  >
+                    {composing ? m.zone_editor_finish_blocks() : m.zone_editor_compose()}
+                  </Button>
                 )}
               </div>
-              {page && (
+              {!simple && !ambiguous && pageChanges}
+              {(!simple || pages.length > 1) && (
+                <div className="flex flex-wrap items-end gap-3">
+                  <Field className="min-w-32 flex-1">
+                    <FieldLabel htmlFor="zone-page">{m.zone_editor_page()}</FieldLabel>
+                    <SharedSelect.Select
+                      disabled={disabled}
+                      value={String(draft.configuration.pages.indexOf(page!))}
+                      items={draft.configuration.pages.map((item, index) => ({
+                        value: String(index),
+                        label: pageLabel(item.route, index),
+                      }))}
+                      onValueChange={(value) => {
+                        if (value === null) return;
+                        if (!currentDraft()) return;
+                        setSelected(Number(value));
+                        setComposing(false);
+                        session.clearPreview();
+                      }}
+                    >
+                      <SharedSelect.SelectTrigger id="zone-page" className="w-full">
+                        <SharedSelect.SelectValue />
+                      </SharedSelect.SelectTrigger>
+                      <SharedSelect.SelectContent>
+                        <SharedSelect.SelectGroup>
+                          {draft.configuration.pages.map((item, index) => (
+                            <SharedSelect.SelectItem key={item.id} value={String(index)}>
+                              {pageLabel(item.route, index)}
+                            </SharedSelect.SelectItem>
+                          ))}
+                        </SharedSelect.SelectGroup>
+                      </SharedSelect.SelectContent>
+                    </SharedSelect.Select>
+                  </Field>
+                  {page && selected > 0 && (
+                    <Dialog.AlertDialog>
+                      <Dialog.AlertDialogTrigger
+                        render={
+                          <Button
+                            className={actionButtonClass}
+                            variant="outline"
+                            disabled={editDisabled || ambiguous}
+                          />
+                        }
+                      >
+                        {m.zone_editor_remove()}
+                      </Dialog.AlertDialogTrigger>
+                      <Dialog.AlertDialogContent className="min-w-0">
+                        <Dialog.AlertDialogHeader className="min-w-0">
+                          <Dialog.AlertDialogTitle className="min-w-0 wrap-anywhere">
+                            {m.zone_editor_remove_title({ path: route })}
+                          </Dialog.AlertDialogTitle>
+                          <Dialog.AlertDialogDescription>{m.zone_editor_remove_note()}</Dialog.AlertDialogDescription>
+                        </Dialog.AlertDialogHeader>
+                        <Dialog.AlertDialogFooter className="sm:flex-wrap">
+                          <Dialog.AlertDialogCancel className={actionButtonClass}>
+                            {m.zones_owner_cancel()}
+                          </Dialog.AlertDialogCancel>
+                          <Dialog.AlertDialogAction
+                            className={actionButtonClass}
+                            variant="destructive"
+                            disabled={editDisabled}
+                            onClick={() => {
+                              if (!canEdit()) return;
+                              session.edit({
+                                ...draft,
+                                configuration: {
+                                  ...draft.configuration,
+                                  pages: draft.configuration.pages.filter((item) => item !== page),
+                                },
+                              });
+                              setSelected(0);
+                              requestAnimationFrame(() =>
+                                editor.current?.querySelector<HTMLElement>('#zone-page')?.focus(),
+                              );
+                              setComposing(false);
+                            }}
+                          >
+                            {m.zone_editor_remove()}
+                          </Dialog.AlertDialogAction>
+                        </Dialog.AlertDialogFooter>
+                      </Dialog.AlertDialogContent>
+                    </Dialog.AlertDialog>
+                  )}
+                </div>
+              )}
+              {!simple && page && (
                 <PagePathFields
                   key={`${state.generation}:${page.id}`}
                   page={page}
                   savedPage={savedPage}
                   managerHref={
                     savedPage && canLink && loaded.permissions.configure
-                      ? pathManagerHref(locale, { family: 'zone-page', zoneId: saved.zone.id, targetId: savedPage.id })
+                      ? pathManagerHref(locale, {
+                          family: 'zone-page',
+                          zoneId: saved.zone.id,
+                          targetId: savedPage.id,
+                        })
                       : undefined
                   }
                   pages={pages}
@@ -906,12 +995,15 @@ export function ZoneConfigurationEditor({
               )}
               {!composing &&
                 !state.conflict &&
+                (!simple || dirty) &&
                 page &&
                 page.document.content.length > 0 &&
                 page.document.content.every(({ type }) => type === 'Heading' || type === 'Text') && (
                   <div className="min-w-0 space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">{m.zone_editor_text_preview()}</p>
-                    <div className="max-h-[50vh] overflow-auto rounded-lg border border-border wrap-anywhere">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {simple && dirty ? m.zone_guide_draft() : m.zone_editor_text_preview()}
+                    </p>
+                    <div className="max-h-[50vh] overflow-auto rounded-lg border border-border px-4 wrap-anywhere">
                       <Suspense fallback={<EditorLoading />}>
                         <TextPreview zone={saved.zone} document={page.document} locale={locale} route={route} />
                       </Suspense>
@@ -941,255 +1033,271 @@ export function ZoneConfigurationEditor({
                   </Suspense>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-end gap-3">
-                <Field className="min-w-0 flex-1">
-                  <FieldLabel htmlFor="zone-new-route">{m.zone_editor_new_route()}</FieldLabel>
-                  <Input
-                    id="zone-new-route"
-                    spellCheck={false}
-                    autoCapitalize="none"
-                    aria-invalid={newRouteTaken || newRouteInvalid}
-                    aria-describedby={[newRouteTaken && 'zone-new-route-unique', 'zone-route-help']
-                      .filter(Boolean)
-                      .join(' ')}
-                    value={newRoute}
-                    onChange={(event) => {
-                      if (current()) setNewRoute(event.target.value);
-                    }}
-                    disabled={editDisabled || pages.length >= MAX_ZONE_PAGES}
-                    maxLength={ZONE_ROUTE_MAX_LENGTH}
-                  />
-                </Field>
-                <Button
-                  className={actionButtonClass}
-                  variant="outline"
-                  disabled={
-                    editDisabled || pages.length >= MAX_ZONE_PAGES || !newRoute || newRouteTaken || newRouteInvalid
-                  }
-                  onClick={() => {
-                    if (!canEdit()) return;
-                    const pages = [
-                      ...draft.configuration.pages,
-                      { id: crypto.randomUUID(), route: newRoute, document: { root: { props: {} }, content: [] } },
-                    ].sort(byRoute);
-                    session.edit({ ...draft, configuration: { ...draft.configuration, pages } });
-                    setSelected(pages.findIndex((item) => item.route === newRoute));
-                    setNewRoute('');
-                    requestAnimationFrame(() =>
-                      editor.current?.querySelector<HTMLElement>('#zone-page-title')?.focus(),
-                    );
-                    setComposing(false);
-                  }}
-                >
-                  {m.zone_editor_add()}
-                </Button>
-              </div>
-              {newRouteTaken && (
-                <FieldDescription id="zone-new-route-unique" className="text-destructive">
-                  {m.zone_editor_route_unique()}
-                </FieldDescription>
-              )}
-              <FieldDescription>{m.zone_editor_navigation_note()}</FieldDescription>
-              <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
-              <NativeDisclosure label={m.zone_editor_appearance()} className="border-y [&>div]:space-y-4">
-                {saved && (
-                  <fieldset key={`${saved.zone.id}:${state.generation}`} className="min-w-0 space-y-4">
-                    <legend className="text-sm font-medium">{m.zone_editor_images()}</legend>
-                    {(
-                      [
-                        { field: 'avatarMediaId', purpose: 'zone-avatar', image: saved.zone.avatar },
-                        {
-                          field: 'headerArtworkMediaId',
-                          purpose: 'zone-header-artwork',
-                          image: saved.zone.headerArtwork,
-                        },
-                      ] as const
-                    ).map(({ field, purpose, image }) => (
-                      <ZoneImageField
-                        key={field}
-                        zone={saved.zone.id}
-                        purpose={purpose}
-                        value={draft.configuration[field]}
-                        saved={image}
-                        disabled={editDisabled || !writeEnabled}
-                        onChange={(id) => changeImage(field, id)}
-                        onUploading={(uploading) => {
-                          if (!current()) return;
-                          setUploads((pending) => {
-                            const next = new Set(pending);
-                            if (uploading) next.add(purpose);
-                            else next.delete(purpose);
-                            return next;
-                          });
+              {!simple && (
+                <>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field className="min-w-0 flex-1">
+                      <FieldLabel htmlFor="zone-new-route">{m.zone_editor_new_route()}</FieldLabel>
+                      <Input
+                        id="zone-new-route"
+                        spellCheck={false}
+                        autoCapitalize="none"
+                        aria-invalid={newRouteTaken || newRouteInvalid}
+                        aria-describedby={[newRouteTaken && 'zone-new-route-unique', 'zone-route-help']
+                          .filter(Boolean)
+                          .join(' ')}
+                        value={newRoute}
+                        onChange={(event) => {
+                          if (current()) setNewRoute(event.target.value);
                         }}
+                        disabled={editDisabled || pages.length >= MAX_ZONE_PAGES}
+                        maxLength={ZONE_ROUTE_MAX_LENGTH}
                       />
-                    ))}
-                  </fieldset>
-                )}
-                <Field data-invalid={invalid('zone-header-mode')}>
-                  <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
-                  <ChoiceField
-                    id="zone-header-mode"
-                    value={draft.configuration.headerMode ?? DEFAULT_ZONE_HEADER_MODE}
-                    disabled={editDisabled}
-                    aria-invalid={invalid('zone-header-mode')}
-                    aria-describedby={['zone-header-mode-hint', descriptions['zone-header-mode']]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onValueChange={(headerMode) => {
-                      if (!canEdit() || !isZoneHeaderMode(headerMode)) return;
-                      session.edit({ ...draft, configuration: { ...draft.configuration, headerMode } });
-                    }}
-                    items={[
-                      { value: 'replace', label: m.zone_editor_header_replace() },
-                      { value: 'auto-hide', label: m.zone_editor_header_auto_hide() },
-                    ]}
-                  />
-                  <FieldDescription id="zone-header-mode-hint">{m.zone_editor_header_mode_hint()}</FieldDescription>
-                </Field>
-              </NativeDisclosure>
-              {previewShortcut()}
-            </section>
-            <div className={cn('min-w-0 space-y-6', !composing && 'xl:border-s xl:border-border xl:ps-6')}>
-              <div data-zone-naming className="flex min-w-0 flex-col gap-4">
-                <ZoneNameFields
-                  locale={locale}
-                  labels={draft.configuration.labels}
-                  primaryLanguage={draft.configuration.primaryLanguage}
-                  disabled={editDisabled}
-                  descriptions={descriptions}
-                  errors={issues.flatMap(({ issue }) => {
-                    const target = fieldGuidance(issue, draft, locale).target;
-                    return target?.language ? [`/configuration/labels/${target.language}`] : [];
-                  })}
-                  onChange={(names) => {
-                    if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
-                  }}
-                />
-                <div className="flex flex-wrap gap-x-4">
-                  {dirty && (
+                    </Field>
                     <Button
-                      variant="link"
-                      className="ui-control px-0"
-                      disabled={disabled}
+                      className={actionButtonClass}
+                      variant="outline"
+                      disabled={
+                        editDisabled || pages.length >= MAX_ZONE_PAGES || !newRoute || newRouteTaken || newRouteInvalid
+                      }
                       onClick={() => {
-                        const target = editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading');
-                        target?.focus({ preventScroll: true });
-                        target?.scrollIntoView({ block: 'start' });
+                        if (!canEdit()) return;
+                        const pages = [
+                          ...draft.configuration.pages,
+                          {
+                            id: crypto.randomUUID(),
+                            route: newRoute,
+                            document: { root: { props: {} }, content: [] },
+                          },
+                        ].sort(byRoute);
+                        session.edit({ ...draft, configuration: { ...draft.configuration, pages } });
+                        setSelected(pages.findIndex((item) => item.route === newRoute));
+                        setNewRoute('');
+                        requestAnimationFrame(() =>
+                          editor.current?.querySelector<HTMLElement>('#zone-page-title')?.focus(),
+                        );
+                        setComposing(false);
                       }}
                     >
-                      {m.zone_editor_changes()}
+                      {m.zone_editor_add()}
                     </Button>
+                  </div>
+                  {newRouteTaken && (
+                    <FieldDescription id="zone-new-route-unique" className="text-destructive">
+                      {m.zone_editor_route_unique()}
+                    </FieldDescription>
                   )}
+                  <FieldDescription>{m.zone_editor_navigation_note()}</FieldDescription>
+                  <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
+                  <NativeDisclosure label={m.zone_editor_appearance()} className="border-y [&>div]:space-y-4">
+                    {saved && (
+                      <fieldset key={`${saved.zone.id}:${state.generation}`} className="min-w-0 space-y-4">
+                        <legend className="text-sm font-medium">{m.zone_editor_images()}</legend>
+                        {(
+                          [
+                            { field: 'avatarMediaId', purpose: 'zone-avatar', image: saved.zone.avatar },
+                            {
+                              field: 'headerArtworkMediaId',
+                              purpose: 'zone-header-artwork',
+                              image: saved.zone.headerArtwork,
+                            },
+                          ] as const
+                        ).map(({ field, purpose, image }) => (
+                          <ZoneImageField
+                            key={field}
+                            zone={saved.zone.id}
+                            purpose={purpose}
+                            value={draft.configuration[field]}
+                            saved={image}
+                            disabled={editDisabled || !writeEnabled}
+                            onChange={(id) => changeImage(field, id)}
+                            onUploading={(uploading) => {
+                              if (!current()) return;
+                              setUploads((pending) => {
+                                const next = new Set(pending);
+                                if (uploading) next.add(purpose);
+                                else next.delete(purpose);
+                                return next;
+                              });
+                            }}
+                          />
+                        ))}
+                      </fieldset>
+                    )}
+                    <Field data-invalid={invalid('zone-header-mode')}>
+                      <FieldLabel htmlFor="zone-header-mode">{m.zone_editor_header_mode()}</FieldLabel>
+                      <ChoiceField
+                        id="zone-header-mode"
+                        value={draft.configuration.headerMode ?? DEFAULT_ZONE_HEADER_MODE}
+                        disabled={editDisabled}
+                        aria-invalid={invalid('zone-header-mode')}
+                        aria-describedby={['zone-header-mode-hint', descriptions['zone-header-mode']]
+                          .filter(Boolean)
+                          .join(' ')}
+                        onValueChange={(headerMode) => {
+                          if (!canEdit() || !isZoneHeaderMode(headerMode)) return;
+                          session.edit({ ...draft, configuration: { ...draft.configuration, headerMode } });
+                        }}
+                        items={[
+                          { value: 'replace', label: m.zone_editor_header_replace() },
+                          { value: 'auto-hide', label: m.zone_editor_header_auto_hide() },
+                        ]}
+                      />
+                      <FieldDescription id="zone-header-mode-hint">{m.zone_editor_header_mode_hint()}</FieldDescription>
+                    </Field>
+                  </NativeDisclosure>
                   {previewShortcut()}
+                </>
+              )}
+            </section>
+            {!simple && (
+              <div className={cn('min-w-0 space-y-6', !composing && 'xl:border-s xl:border-border xl:ps-6')}>
+                <div data-zone-naming className="flex min-w-0 flex-col gap-4">
+                  <ZoneNameFields
+                    locale={locale}
+                    labels={draft.configuration.labels}
+                    primaryLanguage={draft.configuration.primaryLanguage}
+                    disabled={editDisabled}
+                    descriptions={descriptions}
+                    errors={issues.flatMap(({ issue }) => {
+                      const target = fieldGuidance(issue, draft, locale).target;
+                      return target?.language ? [`/configuration/labels/${target.language}`] : [];
+                    })}
+                    onChange={(names) => {
+                      if (canEdit()) session.edit({ ...draft, configuration: { ...draft.configuration, ...names } });
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-x-4">
+                    {dirty && (
+                      <Button
+                        variant="link"
+                        className="ui-control px-0"
+                        disabled={disabled}
+                        onClick={() => {
+                          const target = editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading');
+                          target?.focus({ preventScroll: true });
+                          target?.scrollIntoView({ block: 'start' });
+                        }}
+                      >
+                        {m.zone_editor_changes()}
+                      </Button>
+                    )}
+                    {previewShortcut()}
+                  </div>
+                  <ZoneIntroductionFields
+                    locale={UI_LOCALES.find((language) => language === locale) ?? 'en'}
+                    primaryLanguage={zonePrimaryLanguage(draft.configuration) ?? 'en'}
+                    introductions={draft.configuration.introductions}
+                    disabled={editDisabled}
+                    descriptions={descriptions}
+                    onChange={(language, value) => {
+                      if (canEdit()) session.editIntroduction(language, value);
+                    }}
+                  />
                 </div>
-                <ZoneIntroductionFields
-                  locale={UI_LOCALES.find((language) => language === locale) ?? 'en'}
-                  primaryLanguage={zonePrimaryLanguage(draft.configuration) ?? 'en'}
-                  introductions={draft.configuration.introductions}
-                  disabled={editDisabled}
-                  descriptions={descriptions}
-                  onChange={(language, value) => {
-                    if (canEdit()) session.editIntroduction(language, value);
-                  }}
-                />
-              </div>
-              <section
-                tabIndex={-1}
-                data-correction-section=""
-                className="min-w-0 space-y-4 border-t pt-5"
-                aria-labelledby="zone-sources-heading"
-                aria-describedby={
-                  [descriptions['zone-scopes'], descriptions['zone-mounts']].filter(Boolean).join(' ') || undefined
-                }
-              >
-                <h2
-                  id="zone-sources-heading"
-                  tabIndex={-1}
-                  className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
-                >
-                  {m.zone_editor_sources()}
-                </h2>
-                <fieldset
-                  id="zone-scopes"
+                <section
                   tabIndex={-1}
                   data-correction-section=""
-                  aria-invalid={invalid('zone-scopes')}
-                  aria-describedby={descriptions['zone-scopes']}
-                  disabled={editDisabled}
-                  className="space-y-3"
+                  className="min-w-0 space-y-4 border-t pt-5"
+                  aria-labelledby="zone-sources-heading"
+                  aria-describedby={
+                    [descriptions['zone-scopes'], descriptions['zone-mounts']].filter(Boolean).join(' ') || undefined
+                  }
                 >
-                  <legend className="font-semibold">{m.zone_editor_scopes()}</legend>
-                  {scopeOptions.kind === 'failure' ? <EditorFailure failure={scopeOptions} locale={locale} /> : null}
-                  {scopeOptions.kind === 'ready' &&
-                  !scopeOptions.value.ids.length &&
-                  !draft.configuration.scope.length ? (
-                    <p>{m.zone_editor_no_options()}</p>
-                  ) : null}
-                  {filterIds.map(filterChoice)}
-                  {otherFilters.length > 0 && (
-                    <NativeDisclosure label={m.tpl_gallery_filters()} className="[&>div]:space-y-3">
-                      {otherFilters.map(filterChoice)}
-                    </NativeDisclosure>
-                  )}
-                </fieldset>
-                <fieldset
-                  id="zone-mounts"
-                  tabIndex={-1}
-                  data-correction-section=""
-                  aria-invalid={invalid('zone-mounts')}
-                  aria-describedby={descriptions['zone-mounts']}
-                  disabled={editDisabled}
-                  className="space-y-3"
-                >
-                  <legend className="font-semibold">{m.zone_editor_mounts()}</legend>
-                  {mountOptions.kind === 'failure' ? <EditorFailure failure={mountOptions} locale={locale} /> : null}
-                  {mountOptions.kind === 'ready' &&
-                  !mountOptions.value.items.length &&
-                  !mountOptions.value.next &&
-                  !draft.mounts.length ? (
-                    <p>{m.zone_editor_no_options()}</p>
-                  ) : null}
-                  {mountIds.map((id) => {
-                    const item = mounts.find((entry) => entry.id === id);
-                    const identify = !item?.title || repeatedTitles.has(id);
-                    return (
-                      <Field orientation="horizontal" key={id}>
-                        <Checkbox
-                          id={`mount-${id}`}
-                          checked={draft.mounts.includes(id)}
-                          disabled={editDisabled || (!draft.mounts.includes(id) && draft.mounts.length >= 16)}
-                          onCheckedChange={(checked) => toggle(id, checked === true, false)}
-                        />
-                        <FieldLabel className="break-words" htmlFor={`mount-${id}`}>
-                          {item?.title || m.zone_editor_option_unavailable()}
-                          {identify && <span className="sr-only">{shortenIdentifier(id, mountIds)}</span>}
-                        </FieldLabel>
-                        {identify && <ResourceIdentifier value={id} peers={mountIds} locale={locale} />}
-                      </Field>
-                    );
-                  })}
-                </fieldset>
-                {mountOptions.kind === 'ready' && mountOptions.value.next ? (
-                  <Button
-                    className={actionButtonClass}
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={() => void readMore()}
+                  <h2
+                    id="zone-sources-heading"
+                    tabIndex={-1}
+                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
                   >
-                    {m.zone_editor_more()}
-                  </Button>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Button className={actionButtonClass} variant="outline" disabled={disabled} onClick={readCurrent}>
-                    {m.zone_editor_refresh()}
-                  </Button>
-                  {previewShortcut()}
-                </div>
-              </section>
-            </div>
+                    {m.zone_editor_sources()}
+                  </h2>
+                  <fieldset
+                    id="zone-scopes"
+                    tabIndex={-1}
+                    data-correction-section=""
+                    aria-invalid={invalid('zone-scopes')}
+                    aria-describedby={descriptions['zone-scopes']}
+                    disabled={editDisabled}
+                    className="space-y-3"
+                  >
+                    <legend className="font-semibold">{m.zone_editor_scopes()}</legend>
+                    {scopeOptions.kind === 'failure' ? <EditorFailure failure={scopeOptions} locale={locale} /> : null}
+                    {scopeOptions.kind === 'ready' &&
+                    !scopeOptions.value.ids.length &&
+                    !draft.configuration.scope.length ? (
+                      <p>{m.zone_editor_no_options()}</p>
+                    ) : null}
+                    {filterIds.map(filterChoice)}
+                    {otherFilters.length > 0 && (
+                      <NativeDisclosure label={m.tpl_gallery_filters()} className="[&>div]:space-y-3">
+                        {otherFilters.map(filterChoice)}
+                      </NativeDisclosure>
+                    )}
+                  </fieldset>
+                  <fieldset
+                    id="zone-mounts"
+                    tabIndex={-1}
+                    data-correction-section=""
+                    aria-invalid={invalid('zone-mounts')}
+                    aria-describedby={descriptions['zone-mounts']}
+                    disabled={editDisabled}
+                    className="space-y-3"
+                  >
+                    <legend className="font-semibold">{m.zone_editor_mounts()}</legend>
+                    {mountOptions.kind === 'failure' ? <EditorFailure failure={mountOptions} locale={locale} /> : null}
+                    {mountOptions.kind === 'ready' &&
+                    !mountOptions.value.items.length &&
+                    !mountOptions.value.next &&
+                    !draft.mounts.length ? (
+                      <p>{m.zone_editor_no_options()}</p>
+                    ) : null}
+                    {mountIds.map((id) => {
+                      const item = mounts.find((entry) => entry.id === id);
+                      const identify = !item?.title || repeatedTitles.has(id);
+                      return (
+                        <Field orientation="horizontal" key={id}>
+                          <Checkbox
+                            id={`mount-${id}`}
+                            checked={draft.mounts.includes(id)}
+                            disabled={editDisabled || (!draft.mounts.includes(id) && draft.mounts.length >= 16)}
+                            onCheckedChange={(checked) => toggle(id, checked === true, false)}
+                          />
+                          <FieldLabel className="break-words" htmlFor={`mount-${id}`}>
+                            {item?.title || m.zone_editor_option_unavailable()}
+                            {identify && <span className="sr-only">{shortenIdentifier(id, mountIds)}</span>}
+                          </FieldLabel>
+                          {identify && <ResourceIdentifier value={id} peers={mountIds} locale={locale} />}
+                        </Field>
+                      );
+                    })}
+                  </fieldset>
+                  {mountOptions.kind === 'ready' && mountOptions.value.next ? (
+                    <Button
+                      className={actionButtonClass}
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() => void readMore()}
+                    >
+                      {m.zone_editor_more()}
+                    </Button>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <Button className={actionButtonClass} variant="outline" disabled={disabled} onClick={readCurrent}>
+                      {m.zone_editor_refresh()}
+                    </Button>
+                    {previewShortcut()}
+                  </div>
+                </section>
+              </div>
+            )}
           </div>
-          <section className="space-y-5 border-t border-border pt-5" aria-labelledby="zone-head-actions-heading">
+          <section
+            className={cn(
+              'min-w-0 space-y-5 border-t border-border pt-5',
+              simple && 'xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0',
+            )}
+            aria-labelledby="zone-head-actions-heading"
+          >
             <div className="space-y-4">
               <h2
                 id="zone-head-actions-heading"
@@ -1263,6 +1371,7 @@ export function ZoneConfigurationEditor({
                         !dirty ||
                         state.busy ||
                         state.conflict.resource.kind !== 'ready' ||
+                        !!state.conflict.resource.value.zone.deletedAt ||
                         !state.conflict.permissions.configure
                       }
                       onClick={() => {
@@ -1280,7 +1389,7 @@ export function ZoneConfigurationEditor({
                   </div>
                 </section>
               ) : (
-                <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+                <div className={cn('grid min-w-0 gap-5', !simple && 'lg:grid-cols-2')}>
                   <div
                     role="group"
                     aria-label={m.zone_editor_save()}
@@ -1294,7 +1403,7 @@ export function ZoneConfigurationEditor({
                       className="max-w-prose scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                     >
                       <strong>{m.zone_editor_current_visibility({ visibility: visibilityName })}</strong>
-                      {state.notice && (
+                      {state.notice && state.notice !== 'restored' && (
                         <p>
                           {state.notice === 'refreshed'
                             ? m.zone_editor_refreshed()
@@ -1327,9 +1436,13 @@ export function ZoneConfigurationEditor({
                         }
                       }}
                     >
-                      {m.zone_editor_save()}
+                      {!simple
+                        ? m.zone_editor_save()
+                        : savedVisibility === 'private'
+                          ? m.zone_guide_private_save()
+                          : m.zone_guide_live()}
                     </Button>
-                    {state.notice === 'saved' && !dirty && previewShortcut()}
+                    {!simple && state.notice === 'saved' && !dirty && previewShortcut()}
                   </div>
                   <div
                     role="group"
@@ -1363,6 +1476,14 @@ export function ZoneConfigurationEditor({
                       </Field>
                     )}
                     <div id="zone-audience" role="status" className="max-w-prose space-y-1 text-sm empty:hidden">
+                      {loaded.permissions.publish && saved.configuration.pages.length > 1 && (
+                        <p className="text-muted-foreground wrap-anywhere">
+                          {m.zone_guide_whole()}{' '}
+                          {saved.configuration.pages
+                            .map(({ route }) => (route ? '/' + route : m.zone_home()))
+                            .join(' · ')}
+                        </p>
+                      )}
                       {pendingVisibility && (
                         <p>
                           <strong>
@@ -1398,7 +1519,7 @@ export function ZoneConfigurationEditor({
                           }
                         }}
                       >
-                        {m.zone_editor_publish()}
+                        {simple && pendingVisibility === 'private' ? m.zone_guide_withdraw() : m.zone_editor_publish()}
                       </Button>
                     ) : pendingVisibility && loaded.permissions.configure ? (
                       <Button
@@ -1417,7 +1538,7 @@ export function ZoneConfigurationEditor({
           </section>
           <section
             id="zone-preview"
-            className="min-w-0 space-y-4 border-t border-border pt-5"
+            className={cn('min-w-0 space-y-4 border-t border-border pt-5', simple && 'xl:border-s xl:ps-6')}
             aria-labelledby="zone-preview-heading"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1520,7 +1641,9 @@ export function ZoneConfigurationEditor({
                   >
                     {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
                       ? m.zone_editor_retry()
-                      : m.zone_editor_preview()}
+                      : simple && savedVisibility !== 'private'
+                        ? m.zone_guide_check()
+                        : m.zone_editor_preview()}
                   </Button>
                   {canCopy && (
                     <Button
@@ -1531,7 +1654,11 @@ export function ZoneConfigurationEditor({
                       disabled={disabled}
                       onClick={() => void copy()}
                     >
-                      {m.zone_editor_copy()}
+                      {savedVisibility === 'private'
+                        ? m.zone_guide_copy_private()
+                        : savedVisibility === 'unlisted'
+                          ? m.zone_guide_copy_unlisted()
+                          : m.zone_guide_copy_public()}
                     </Button>
                   )}
                   {canCopy && copied && (
@@ -1577,18 +1704,14 @@ export function ZoneConfigurationEditor({
               </Suspense>
             ) : null}
           </section>
-        </>
+        </div>
       )}
       {saved && (
         <footer className="min-w-0 border-t pt-4">
-          {saved.zone.deletedAt === null ? (
-            <NativeDisclosure label={m.zones_owner_trash_action()}>
-              <p className="mb-3 max-w-prose text-muted-foreground">{m.zones_owner_confirm_description()}</p>
-              {lifecycle}
-            </NativeDisclosure>
-          ) : (
-            lifecycle
-          )}
+          <NativeDisclosure label={m.zones_owner_trash_action()}>
+            <p className="mb-3 max-w-prose text-muted-foreground">{m.zones_owner_confirm_description()}</p>
+            {lifecycle}
+          </NativeDisclosure>
         </footer>
       )}
     </article>

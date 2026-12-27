@@ -21,6 +21,74 @@ function draft(session: ZoneEditorSession): ZoneConfigureInput {
   return structuredClone(value);
 }
 
+test('only plain sites defer choices and the full editor keeps unsaved text when requested', async () => {
+  const fixture = zoneEditorFixture();
+  const local = new ZoneEditorSession(fixture.transport, fixture.initial);
+  const empty = draft(local);
+  empty.configuration.pages[0]!.document.content = [];
+  local.edit(empty);
+  await local.save();
+  const site = new ZoneEditorSession(fixture.transport, await fixture.transport.load());
+  expect(site.snapshot().loaded.options.scopes.kind).toBe('deferred');
+  expect(fixture.calls.some((call) => new URL(call.url).pathname === '/v1/collections')).toBe(false);
+
+  const written = draft(site);
+  written.configuration.pages[0]!.document.content = [{ type: 'Text', props: { id: 'welcome', text: 'At ten.' } }];
+  site.edit(written);
+  await site.refresh(true);
+  expect(site.snapshot().loaded.options.collections.kind).toBe('ready');
+  expect(site.snapshot().draft).toEqual(written);
+  expect(site.dirty()).toBe(true);
+  written.configuration.pages.push({
+    id: crypto.randomUUID(),
+    route: 'guide',
+    document: {
+      root: { props: {} },
+      content: [{ type: 'Text', props: { id: 'guide', text: { en: 'Guide', ja: '案内' } } }],
+    },
+  });
+  site.edit(written);
+  await site.save();
+  expect((await fixture.transport.load()).options.scopes.kind).toBe('ready');
+});
+
+test('guest checks follow the saved page through editing and end at the next revision', async () => {
+  const fixture = zoneEditorFixture('public');
+  let guest: 'missing' | 'unconfirmed' | 'open' = 'missing';
+  const session = new ZoneEditorSession(
+    {
+      ...fixture.transport,
+      preview: async (route) => ({ ...(await fixture.transport.preview(route)), guest }),
+    },
+    fixture.initial,
+  );
+  const markup = () => renderToStaticMarkup(createElement(ZoneConfigurationEditor, { session, locale: 'en' }));
+  expect(markup()).not.toContain(m.zone_guide_copy_public());
+  await session.preview('');
+  const changed = draft(session);
+  changed.configuration.labels.en = 'A local edit';
+  session.edit(changed);
+  session.clearPreview();
+  expect(markup()).toContain(m.zone_editor_guest_missing());
+  expect(markup()).not.toContain(m.zone_guide_copy_public());
+  await session.save();
+  expect(markup()).not.toContain(m.zone_editor_guest_missing());
+  guest = 'unconfirmed';
+  await session.preview('');
+  expect(markup()).not.toContain(m.zone_guide_copy_public());
+  guest = 'open';
+  await session.preview('');
+  expect(markup()).toContain(m.zone_guide_copy_public());
+  await session.changeLifecycle('delete');
+  expect(markup()).not.toContain('target="_blank"');
+  expect(markup()).not.toContain(m.zone_editor_current_visibility({ visibility: m.zones_owner_public() }));
+  expect(markup()).not.toContain(m.zone_guide_copy_public());
+  fixture.mode.configure = false;
+  await session.changeLifecycle('restore');
+  expect(session.snapshot().loaded.permissions.configure).toBe(false);
+  expect(markup()).not.toContain(m.zone_guide_copy_public());
+});
+
 test('renaming preserves only saved paths and updates exact local references when an old path is removed', () => {
   const saved = zoneEditorFixture().current();
   const guide = {
