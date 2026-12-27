@@ -1,4 +1,5 @@
 import { componentReferenceId, visitReferenceNodes, type KnowledgeReference } from '../reference-model';
+import { passageLabel } from '../../passage-label';
 import type { KnowledgeReadRequest } from '../public-read';
 import { exactSource, passages, sourceHref, type Source } from './evidence';
 
@@ -7,7 +8,7 @@ type Occurrence = {
   origin: KnowledgeReadRequest;
   label: string;
   role: KnowledgeReference['role'];
-  text?: string | undefined;
+  passage?: { excerpt: string; folded: string } | undefined;
 };
 
 export type ReferenceGroup = {
@@ -35,7 +36,13 @@ export function referenceIndex(sources: Source[]) {
       const id = componentReferenceId(node);
       if (id) labels.set(id, String(node.attrs?.fallback ?? ''));
     });
-    const text = new Map(passages(document).map((p) => [p.id, p.text]));
+    // One long paragraph can carry every reference. Prepare its preview only once.
+    const attached = new Set(document.references.map((row) => row.sourceBlockId));
+    const blocks = new Map(
+      passages(document)
+        .filter((p) => attached.has(p.id))
+        .map((p) => [p.id, { excerpt: passageLabel(p.text), folded: p.text.toLocaleLowerCase() }]),
+    );
     for (const { target, sourceBlockId, id, role } of document.references) {
       if (target && target.kind !== 'revision') continue;
       const request = target && {
@@ -57,7 +64,7 @@ export function referenceIndex(sources: Source[]) {
         origin: exactSource(document, locale, sourceBlockId),
         role,
         label: target ? (labels.get(id) ?? '') : '',
-        text: sourceBlockId ? text.get(sourceBlockId) : undefined,
+        passage: sourceBlockId ? blocks.get(sourceBlockId) : undefined,
       });
     }
   }

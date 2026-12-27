@@ -2,10 +2,9 @@ import { useMemo } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
-import { passageLabel } from '../../passage-label';
 import { referenceCopy } from '../reference-copy';
 import { KnowledgeDetails, knowledgeActionLink, knowledgeControl } from '../workspace';
 import { sourceHref, type Source } from './evidence';
@@ -15,7 +14,7 @@ export type Position = { page: number; query: string; focus?: string };
 const size = 6;
 
 function Origin({ item, peers }: { item: ReferenceGroup['occurrences'][number]; peers: string[] }) {
-  const { title, role, origin, text } = item;
+  const { title, role, origin, passage } = item;
   return (
     <div className="text-sm">
       <a className={knowledgeActionLink + ' gap-1'} href={sourceHref(origin)} target="_blank" rel="noreferrer">
@@ -31,9 +30,9 @@ function Origin({ item, peers }: { item: ReferenceGroup['occurrences'][number]; 
         {' · '}
         {referenceCopy(origin.locale).roles[role]}
       </p>
-      {text && (
+      {passage && (
         <p dir="auto" className="mt-1 leading-relaxed">
-          {passageLabel(text)}
+          {passage.excerpt}
         </p>
       )}
     </div>
@@ -49,7 +48,7 @@ export function ReferenceResults({
   sources: Source[];
   position: Position;
   move: (position: Position) => void;
-  follow: (group: ReferenceGroup) => void;
+  follow: (group: ReferenceGroup, preview: ReturnType<typeof identifierPreview>) => void;
 }) {
   const groups = useMemo(() => referenceIndex(sources), [sources]);
   const peers = groups.flatMap(({ request, occurrences }) => [
@@ -57,14 +56,22 @@ export function ReferenceResults({
     ...occurrences.map(({ origin }) => origin.revisionId!),
   ]);
   const query = position.query.trim().toLocaleLowerCase();
+  const hits = new Map<string, boolean>();
+  function matchesText(value?: string) {
+    if (!value) return false;
+    if (!hits.has(value)) hits.set(value, value.includes(query));
+    return hits.get(value);
+  }
   const matches = groups.filter(
     ({ request, occurrences }) =>
       !query ||
       [request?.revisionId, request?.citation?.blockId].some((value) => value?.toLocaleLowerCase().includes(query)) ||
-      occurrences.some(({ label, title, origin, text }) =>
-        [label, title, origin.revisionId, origin.citation?.blockId, text].some((value) =>
-          value?.toLocaleLowerCase().includes(query),
-        ),
+      occurrences.some(
+        ({ label, title, origin, passage }) =>
+          matchesText(passage?.folded) ||
+          [label, title, origin.revisionId, origin.citation?.blockId].some((value) =>
+            value?.toLocaleLowerCase().includes(query),
+          ),
       ),
   );
   const pages = Math.ceil(matches.length / size);
@@ -124,7 +131,7 @@ export function ReferenceResults({
                       className={knowledgeControl}
                       variant="outline"
                       data-trace={key}
-                      onClick={() => follow(group)}
+                      onClick={() => follow(group, identifierPreview(request.revisionId!, peers))}
                     >
                       {m.research_trace_read()}
                       <span className="sr-only">
