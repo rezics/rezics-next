@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { SubjectMap } from '@rezics/document';
 import { atlasPath, atlasTarget, parseAtlasLink, type AtlasDefinition, type AtlasSheet } from '@rezics/document/atlas';
 import { mapChecks, searchMarkers } from '../threads/subject-boards/map-reading';
+import { compareAtlasViews } from './studio-compare-model';
 import { sheetChoices, sourcePath } from './source-model';
 import {
   ascend,
@@ -122,6 +123,17 @@ test('an exact marker link cannot open either its binding or the native spoiler 
   expect(passageClues(opened, context.choices).map((marker) => marker.label)).toEqual(['Treasure']);
   expect(passageClues(opened, new Set(['option:right']))).toEqual([]);
   expect(passageClues(opened, undefined)).toEqual([]);
+
+  // Replaying the reveal admits the event but does not switch the source layer on.
+  const fresh = { at: 8, through: 8, chapter: 5, branch: 'Train', rehearsal: false };
+  const scene = { visit, context: revealed, address: { layers: ['main'] } };
+  const pair = compareAtlasViews(atlas, scene, fresh, { ...fresh, rehearsal: true })!;
+  const vault = { kind: 'reveal', owner: 'marker' } as const;
+  expect(pair.events().find(({ event }) => event.key === 'ending')).toMatchObject({ before: vault, after: undefined });
+  expect(pair.markers(station, map).find(({ marker }) => marker.key === 'vault')).toMatchObject({
+    before: vault,
+    after: 'layer',
+  });
 });
 
 test('calendar windows include both endpoints, respect branches and never use a stale link to guess a marker', () => {
@@ -222,7 +234,7 @@ test('a dated place limits related events and reveal prompts until the reader ch
   const limited = atlasIndex(story, visit, closed, through);
   expect(limited.events.map((event) => event.key)).toEqual(['lift', 'now']);
   expect(limited.concealed).toEqual([]);
-  expect(limited.blocked(memory)).toEqual({ kind: 'limit' });
+  expect(limited.blocked(memory)).toEqual({ kind: 'limit', through: undefined });
   expect(limited.target('platform', 'lift')).toBe(limited.target('station', 'gate'));
   const transfer = atlasTarget(station.key, 'stairs', station.bindings[0]);
   expect(limited.byPlace.get(transfer)?.map((event) => event.key)).toEqual(['lift', 'now']);

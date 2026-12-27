@@ -151,7 +151,7 @@ export function sharedDate(definition: AtlasDefinition, view?: AtlasReference) {
 
 // A timeline entry and its destination drawing have independent disclosure rules.
 export type TimelineBlock =
-  | { kind: 'limit' }
+  | { kind: 'limit'; through: number | undefined }
   | { kind: 'window' | 'reveal'; item: AtlasWindow; owner: 'event' | 'sheet' | 'marker' };
 
 export function atlasIndex(definition: AtlasDefinition, time: Time, context: ReadingContext, through?: number) {
@@ -182,7 +182,8 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
   }
   // Test the display period now and the destination at the event's effective date.
   function blocked(event: AtlasEvent): TimelineBlock | undefined {
-    if (through !== undefined && (event.at === null || event.at > through)) return { kind: 'limit' };
+    if (through !== undefined && (event.at === null || event.at > through))
+      return { kind: 'limit', through: event.at === null ? undefined : through };
     if (!inWindow(event, time)) return { kind: 'window', owner: 'event', item: event };
     const sheet = sheets.get(event.sheet);
     if (!sheet) return { kind: 'window', owner: 'sheet', item: event };

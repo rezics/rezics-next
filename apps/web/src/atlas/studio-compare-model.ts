@@ -1,6 +1,8 @@
 import type { MapMarker, SubjectMap } from '@rezics/document';
-import type { AtlasDefinition, AtlasSheet } from '@rezics/document/atlas';
+import type { AtlasDefinition, AtlasSheet, AtlasWindow } from '@rezics/document/atlas';
 import type { PreviewScene } from './reader';
+import { studioEvents } from './studio-chronology';
+import type { ReadingContext, Visit } from './reader-model';
 import { atlasIndex, mapView, visitSheet, type TimelineBlock } from './reader-model';
 import { dateInRange } from './studio-model';
 
@@ -17,16 +19,24 @@ export function comparisonStart(scene: PreviewScene, rehearsal: boolean): Compar
   return { at, branch, through: rehearsal ? scene.index.through : at, chapter: undefined, rehearsal };
 }
 
-export function validComparison(view: ComparisonView, definition: AtlasDefinition) {
+function validComparison(view: ComparisonView, definition: AtlasDefinition) {
   return (
     dateInRange(view.at, definition.start, definition.end) &&
+    (view.through === undefined || dateInRange(view.through, view.at, definition.end)) &&
+    (view.branch === undefined ? !definition.branches.length : definition.branches.includes(view.branch)) &&
     (view.chapter === undefined || dateInRange(view.chapter, 1, 1_000_000))
   );
 }
 
 // The draft editor has no reader account hints. Only explicit actions in this preview can be replayed.
-export function comparisonIndex(definition: AtlasDefinition, scene: PreviewScene, view: ComparisonView) {
-  const revealed = view.rehearsal ? scene.context.revealed : new Set<never>();
+export type Rehearsal = {
+  context: Pick<ReadingContext, 'revealed'>;
+  visit: Pick<Visit, 'sheet' | 'layers' | 'requestedLayers'>;
+  address: Pick<PreviewScene['address'], 'layers'>;
+};
+
+function comparisonIndex(definition: AtlasDefinition, scene: Rehearsal, view: ComparisonView) {
+  const revealed = view.rehearsal ? scene.context.revealed : new Set<AtlasWindow>();
   const index = atlasIndex(definition, view, { revealed, chapter: view.chapter }, view.through);
   function drawingBlock(sheet: AtlasSheet) {
     return index.sheetBlock(sheet.key);
@@ -46,4 +56,31 @@ export function comparisonIndex(definition: AtlasDefinition, scene: PreviewScene
   return { index, drawingBlock, markers };
 }
 
-export type ComparisonIndex = ReturnType<typeof comparisonIndex>;
+/** Compare the same validated draft on both sides. The caller supplies only an admitted source drawing. */
+export function compareAtlasViews(definition: AtlasDefinition, scene: Rehearsal, a: ComparisonView, b: ComparisonView) {
+  if (!validComparison(a, definition) || !validComparison(b, definition)) return;
+  const left = comparisonIndex(definition, scene, a);
+  const right = comparisonIndex(definition, scene, b);
+  return {
+    events: () =>
+      studioEvents(definition.events).map(({ event, number }) => ({
+        event,
+        number,
+        before: left.index.blocked(event),
+        after: right.index.blocked(event),
+      })),
+    sheets: () =>
+      definition.sheets.map((sheet) => ({
+        sheet,
+        before: left.drawingBlock(sheet),
+        after: right.drawingBlock(sheet),
+      })),
+    closed: (sheet: AtlasSheet) => !!left.drawingBlock(sheet) && !!right.drawingBlock(sheet),
+    markers(sheet: AtlasSheet, map: SubjectMap) {
+      const before = left.markers(sheet, map);
+      const after = right.markers(sheet, map);
+      return map.markers.map((marker, i) => ({ marker, number: i + 1, before: before(marker), after: after(marker) }));
+    },
+  };
+}
+export type Comparison = NonNullable<ReturnType<typeof compareAtlasViews>>;

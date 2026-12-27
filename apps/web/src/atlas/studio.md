@@ -161,6 +161,44 @@ across the [bounded definition](../../../../docs/atlas.md#location-and-time). Fi
 most 256 events and checks at most 200 bindings per event. Sorting costs O(n log n) for n
 matching events. Only eight rows render together. No background map or audience lookup is needed.
 
+## Compare reader views
+
+In **Preview**, open **Compare reader views** to inspect one working draft. **After** starts
+at the current date, branch and timeline limit, including manual reveals and layer changes.
+**Before** starts with the ordinary layers of a dated [reader link](reader.md#sharing-and-progress)
+to that scene. If the timeline already ends at the displayed date and there are no manual
+changes, Before steps back one calendar unit when possible.
+
+Expand either side. Set the same date and branch on both to isolate a chapter reveal.
+A blank chapter assumes no progress. No Book choices are assumed. When available, **Use
+preview reveals and layers** replays the actions in Preview, including manual overrides
+of chapter and choice conditions. Only the active drawing inherits its layer selection.
+Changing a date also moves that side's timeline limit unless **Full timeline** is on.
+
+- **Events** compares timeline entries across all sheets. A dated entry tests its own
+  display period at the viewing date and its destination at the event date. A blocked
+  drawing or a layer switched off can still leave an event and its note on the timeline.
+- **Sheets** compares which sheets the story rules admit, including parents. Both sheets
+  and **Markers** use the viewing date. Select a numbered sheet for markers. Simulated
+  Post access applies to both sides. If neither side opens the sheet or the drawing is
+  unavailable, the comparison cannot report its markers.
+- Clear **Only visibility changes** to catch a clue already present in both views.
+  Search within the current list. Check the number within the sheet and the first
+  blocking rule on each side. **Edit** takes you to the entry. Change the event to
+  delay its text alone, or adjust the marker or sheet to affect dependent entries.
+  Preview again to check the correction before saving.
+
+Comparison settings last only while the dialog is open. They neither read a playthrough
+nor enter a shared address. A reader may still reveal an item manually or inspect the
+released text. Keep confidential material outside the release.
+[Worked example and alternatives](../../../../docs/research/product-visits/worldcompare.md)
+
+[compareAtlasViews](studio-compare-model.ts) evaluates two reader indexes over the same
+validated draft, with the same event and binding bounds as Author review. A per-sheet
+marker comparison reuses the active drawing or requests one other source on demand.
+It checks each marker against at most 200 bindings per side and renders eight results
+per page. It does not enumerate other source drawings or require an audience lookup.
+
 ## Acceptance
 
 Author two linked floors from separate Post revisions on a phone and with a keyboard. Preview
@@ -181,6 +219,11 @@ In **Transfer preview**, hide access to the station Post. Find the transfer in T
 In Author review, preview the earlier signal on the city map. Check the tram namesake stays
 out of this place’s history. Edit the hidden call, rename it and preview again. Check the
 unchanged transfer at the same time. Dismiss and confirm the call is still selected.
+
+In **Reveal comparison**, compare the two **Old Town** markers on the city and station
+drawings at −5 with a blank chapter and chapter five. Clear the changes filter and search
+Events for **The spare key**. Add chapter five to the city event. Reopen the same comparison
+and verify that both announcements now change, one through the event and one through its marker.
 
 In **Subject timeline**, open **A five-minute transfer**, then **Subject timeline**.
 Compare the ledger with both reports, clear the filter and find the undated ticket.

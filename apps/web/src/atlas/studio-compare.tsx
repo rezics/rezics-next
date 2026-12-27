@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Tabs, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { ArrowLeftRight, Eye, EyeOff, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -13,12 +13,10 @@ import { previewDialog, previewTitle } from './gallery-parts';
 import type { PreviewScene } from './reader';
 import type { TimelineBlock } from './reader-model';
 import { useAtlasSource } from './sources';
-import { studioEvents } from './studio-chronology';
 import {
-  comparisonIndex,
+  compareAtlasViews,
   comparisonStart,
-  validComparison,
-  type ComparisonIndex,
+  type Comparison as Compared,
   type ComparisonView,
 } from './studio-compare-model';
 import type { StudioSelection } from './studio-events';
@@ -40,7 +38,6 @@ type Row = {
   before: Block;
   after: Block;
 };
-type Pair = { before: ComparisonIndex; after: ComparisonIndex };
 type Results = Pick<Props, 'repair'> & { changes: boolean; query: string; reset: string; names: Map<string, string> };
 
 function Settings({
@@ -146,7 +143,10 @@ function Verdict({
     <div className="flex min-w-0 items-start gap-2">
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div>
-        <span className="text-xs text-muted-foreground">{name}</span>
+        <span className="text-xs text-muted-foreground">
+          {name}
+          {block ? ' · ' + m.editor_preferences_hidden() : ''}
+        </span>
         <p>
           {text}
           {sheet && (
@@ -184,9 +184,9 @@ function Rows({ rows, changes, query, repair, names }: Results & { rows: Row[] }
           {shown.slice(start, start + pageSize).map(({ label, detail, note, selection, before, after }) => (
             <li
               key={JSON.stringify(selection)}
-              className="grid min-w-0 grid-cols-2 items-start gap-2 py-3 sm:grid-cols-[minmax(0,1.5fr)_1fr_1fr_auto] sm:gap-4"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_auto] sm:gap-4"
             >
-              <div className="col-span-2 min-w-0 sm:col-span-1">
+              <div className="min-w-0">
                 <p className="font-semibold">
                   <bdi>{label}</bdi>
                 </p>
@@ -199,10 +199,12 @@ function Rows({ rows, changes, query, repair, names }: Results & { rows: Row[] }
                   </p>
                 )}
               </div>
-              <Verdict name={m.collection_review_before()} block={before} event={!!selection.event} names={names} />
-              <Verdict name={m.collection_review_after()} block={after} event={!!selection.event} names={names} />
+              <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2 sm:col-span-1 sm:gap-4">
+                <Verdict name={m.collection_review_before()} block={before} event={!!selection.event} names={names} />
+                <Verdict name={m.collection_review_after()} block={after} event={!!selection.event} names={names} />
+              </div>
               <Button
-                className="ui-control-sm justify-self-start"
+                className="ui-control-sm justify-self-start max-sm:col-start-2 max-sm:row-start-1"
                 variant="outline"
                 size="sm"
                 type="button"
@@ -226,12 +228,11 @@ function Rows({ rows, changes, query, repair, names }: Results & { rows: Row[] }
 function Places({
   sheet,
   scene,
-  before,
-  after,
+  comparison,
   ...results
-}: Pair & Results & { sheet: AtlasSheet; scene: PreviewScene }) {
+}: Results & { sheet: AtlasSheet; scene: PreviewScene; comparison: Compared }) {
   const active = scene.visit.sheet === sheet.key && scene.source.status !== 'idle';
-  const closed = before.drawingBlock(sheet) && after.drawingBlock(sheet);
+  const closed = comparison.closed(sheet);
   const other = useAtlasSource(active || closed ? null : sheet.source);
   const source = active ? scene.source : other;
   if (closed) return <p role="status">{m.atlas_worldcompare_closed()}</p>;
@@ -248,13 +249,9 @@ function Places({
       </div>
     );
   const map = source.data.map;
-  const left = before.markers(sheet, map),
-    right = after.markers(sheet, map);
-  const rows = map.markers.map((marker, i): Row => {
-    const a = left(marker),
-      b = right(marker);
+  const rows = comparison.markers(sheet, map).map(({ marker, number: position, before: a, after: b }): Row => {
     const layer = map.layers.find((item) => item.key === marker.layer);
-    const number = m.atlas_embed_marker_number({ number: i + 1 });
+    const number = m.atlas_embed_marker_number({ number: position });
     const title = layer?.spoiler && a && b ? undefined : marker.label?.trim();
     return {
       label: title ? number + ' · ' + title : number,
@@ -287,10 +284,8 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
   const names = new Map(options.map((item) => [item.value, item.label]));
   const selected = definition.sheets.find((item) => item.key === sheet) ?? definition.sheets[0]!;
 
-  const valid = validComparison(a, definition) && validComparison(b, definition);
-  function content() {
-    const before = comparisonIndex(definition, scene, a);
-    const after = comparisonIndex(definition, scene, b);
+  const compared = compareAtlasViews(definition, scene, a, b);
+  function content(comparison: Compared) {
     const results = { query, changes, names, repair, reset: JSON.stringify([tab, query, changes, a, b]) };
     if (tab === 'markers' && withoutPosts.has(selected.source.postId))
       return (
@@ -299,26 +294,26 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
         </p>
       );
     if (tab === 'markers')
-      return <Places key={selected.key} {...results} scene={scene} sheet={selected} before={before} after={after} />;
+      return <Places key={selected.key} {...results} scene={scene} sheet={selected} comparison={comparison} />;
     const rows: Row[] =
       tab === 'events'
-        ? studioEvents(definition.events).map((row) => {
+        ? comparison.events().map((row) => {
             const { event } = row;
             return {
               label: eventLabel(row),
               detail: [names.get(event.sheet), event.marker, event.branch].filter(Boolean).join(' · '),
               note: event.note,
               selection: { sheet: event.sheet, marker: event.marker, event: event.key },
-              before: before.index.blocked(event),
-              after: after.index.blocked(event),
+              before: row.before,
+              after: row.after,
             };
           })
-        : definition.sheets.map((item) => ({
+        : comparison.sheets().map(({ sheet: item, before, after }) => ({
             label: names.get(item.key)!,
             detail: item.parent ? names.get(item.parent)! : m.atlas_studio_sheet(),
             selection: { sheet: item.key },
-            before: before.index.sheetBlock(item.key),
-            after: after.index.sheetBlock(item.key),
+            before,
+            after,
           }));
     return <Rows key={results.reset} rows={rows} {...results} />;
   }
@@ -347,34 +342,36 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
             {m.subject_map_markers()}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value={tab} className="grid min-w-0 gap-3">
+          {tab === 'markers' && (
+            <AtlasKeyField
+              label={m.atlas_studio_sheet()}
+              options={options}
+              value={selected.key}
+              change={(key) => key && select(key)}
+            />
+          )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <Input
+              aria-label={m.nav_search()}
+              placeholder={m.nav_search()}
+              type="search"
+              className="min-w-0 flex-1 basis-44"
+              value={query}
+              onChange={(e) => search(e.currentTarget.value)}
+            />
+            <label className="flex min-h-11 items-center gap-2">
+              <Checkbox checked={changes} onCheckedChange={filter} />
+              {m.atlas_worldcompare_changes()}
+            </label>
+          </div>
+          {compared ? (
+            <div className="grid min-w-0 gap-2">{content(compared)}</div>
+          ) : (
+            <p role="alert">{m.atlas_worldcompare_invalid({ start: definition.start, end: definition.end })}</p>
+          )}
+        </TabsContent>
       </Tabs>
-      {tab === 'markers' && (
-        <AtlasKeyField
-          label={m.atlas_studio_sheet()}
-          options={options}
-          value={selected.key}
-          change={(key) => key && select(key)}
-        />
-      )}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-        <Input
-          aria-label={m.nav_search()}
-          placeholder={m.nav_search()}
-          type="search"
-          className="min-w-0 flex-1 basis-44"
-          value={query}
-          onChange={(e) => search(e.currentTarget.value)}
-        />
-        <label className="flex min-h-11 items-center gap-2">
-          <Checkbox checked={changes} onCheckedChange={filter} />
-          {m.atlas_worldcompare_changes()}
-        </label>
-      </div>
-      {valid ? (
-        <div className="grid min-w-0 gap-2">{content()}</div>
-      ) : (
-        <p role="alert">{m.atlas_worldcompare_invalid({ start: definition.start, end: definition.end })}</p>
-      )}
       <p className="text-muted-foreground">{m.atlas_world_disclosure()}</p>
     </div>
   );
@@ -382,14 +379,22 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
 
 export function CompareViews(props: Props) {
   const title = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Dialog>
-      <DialogTrigger render={<Button type="button" variant="outline" className="ui-control-sm" size="sm" />}>
+      <DialogTrigger
+        ref={trigger}
+        render={<Button type="button" variant="outline" className="ui-control-sm" size="sm" />}
+      >
         <ArrowLeftRight aria-hidden />
         {m.atlas_worldcompare_title()}
       </DialogTrigger>
-      <DialogContent initialFocus={title} className={previewDialog}>
-        <DialogTitle ref={title} tabIndex={-1} className={previewTitle}>
+      <DialogContent
+        initialFocus={title}
+        finalFocus={() => (trigger.current?.isConnected ? trigger.current : false)}
+        className={previewDialog}
+      >
+        <DialogTitle ref={title} tabIndex={-1} className={previewTitle + ' outline-none'}>
           {m.atlas_worldcompare_title()} · <bdi>{props.atlas.title}</bdi>
         </DialogTitle>
         <Comparison {...props} />
