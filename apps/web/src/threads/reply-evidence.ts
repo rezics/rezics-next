@@ -7,11 +7,10 @@ import { discussionSubjectLimit, isPublicationScopeId } from './publication-scop
 import type { ExactRevisionIdentity } from './exact-revision';
 
 export type ReplyEvidence = ExactRevisionIdentity;
-type EditionRequest = { id: string; locale: string };
+type EvidenceRequest = ReplyEvidence & { reader: string | null; edition?: { id: string; locale: string } };
 export type ReplyEdition = { id: string; revision: number; facts: string };
 export type ReplyDisclosure =
-  | { state: 'ready'; subjects: string[]; edition?: ReplyEdition }
-  | { state: 'lost' | 'failed' };
+  { state: 'ready'; subjects: string[]; edition?: ReplyEdition } | { state: 'lost' | 'failed' };
 
 function unavailable(status: number): ReplyDisclosure {
   return { state: [401, 403, 404, 410].includes(status) ? 'lost' : 'failed' };
@@ -80,10 +79,7 @@ export async function readReplyEvidence(
 }
 
 export const checkReplyEvidence = createServerFn({ method: 'GET' })
-  .validator(({ postId, revisionId, reader, edition }: ReplyEvidence & {
-    reader: string | null;
-    edition?: EditionRequest;
-  }) => {
+  .validator(({ postId, revisionId, reader, edition }: EvidenceRequest) => {
     if (
       !isPublicationScopeId(postId) ||
       !isPublicationScopeId(revisionId) ||

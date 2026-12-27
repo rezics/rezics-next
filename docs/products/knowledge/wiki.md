@@ -30,10 +30,14 @@ in a reply’s **More actions** menu. You can also open an older reply version a
 The accepted answer opens the version selected at the time. A later edit can describe
 a different printing.
 
-Choose the entry the evidence describes. Check the edition, language and ISBN in the
-editor. If the entry is wrong, go back and choose another. Edit a fact and cite your
-evidence, such as the publisher’s imprint. **Cite this reply version** adds a separate
-link to the public reply. It copies no text. Use **Open this reply version** to read it
+Choose the entry the evidence describes. For books with the same title, expand
+**Edition details** and compare the format, publication date, language and ISBN
+with your copy. Only unambiguous details appear. Open **Sources** or the reply
+version in a separate tab and return to the list. Check another page if needed.
+Choose **Edit this edition** when you recognize the printing.
+
+Edit a fact and cite your evidence, such as the publisher’s imprint. **Cite this reply
+version** adds a separate link to the public reply. It copies no text. Use **Open this reply version** to read it
 again without leaving your draft. Review the included changes and submit them for a
 separate Wiki decision.
 

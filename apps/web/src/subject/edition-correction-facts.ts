@@ -1,9 +1,9 @@
 import type { SubjectRead } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { languageName } from './language';
 import { readingDateText, timePresentation } from './time-presentation';
 import { defaultReader } from './reader-settings';
 import { bestRank, pageText, spoilerLevel } from '../features/pages/reading-values';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 
 /** The picker and editor use the same unambiguous, public Global facts. */
 export function editionCorrectionFacts(reading: SubjectRead, locale: string) {

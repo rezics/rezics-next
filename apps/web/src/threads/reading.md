@@ -209,6 +209,15 @@ origin may reorder them. The native limit is 128. Resolve four original public S
 previews per window. Report missing labels, redirects and failed reads without substituting
 another identity. Retire the chooser with its reader and visit.
 
+[Same-title editions](../../../../docs/research/product-visits/correctionchoice.md)
+can differ even when their previews agree. Opening one row repeats the association
+check and adds at most one anonymous Global Subject read under the same deadline.
+Resolve only the selected original. Return its record revision and the
+[editor’s edition facts](../subject/edition-correction-facts.ts). A changed link set
+retires the choices. A failed inspection can retry in place. Changing pages or
+closing the row drops the inspection. Reading all 128 records would take up to
+32 preview windows and 128 deliberate inspections. There is no speculative scan.
+
 Only the target and Post/revision identity travel to the Global facts editor. It rechecks
 the association on entry and once before sealing any new included proposals that cite this
 link. The contributor can add a separate ordinary URL reference. Keep the evidence groups,

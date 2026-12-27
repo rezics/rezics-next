@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { QueryClientContext } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime/index';
@@ -86,23 +86,23 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
     origin.session === session &&
     origin.revision === session.snapshot() &&
     origin.locale === getLocale();
-  const live = useRef(active);
-  live.current = active;
+  const stillCurrent = useEffectEvent(active);
   useEffect(() => {
-    if (reader === undefined || !live.current()) return;
+    if (reader === undefined || !stillCurrent()) return;
     const controller = new AbortController();
     const signal = controller.signal;
     async function load(reader: string | null) {
       const source = await checkReplyEvidence({ data: { postId, revisionId, reader }, signal });
+      if (signal.aborted || !stillCurrent()) return;
       const ids = source.state === 'ready' ? orderedSubjects(source.subjects, originSubject) : [];
       const window = ids.slice(start, start + windowSize);
       const records = window.length
         ? await readOriginalSubjectWindow(window, null, signal)
         : new Map<string, SubjectPreviewRecord>();
-      if (!signal.aborted && live.current()) setPage({ key, ids, records, state: source.state });
+      if (!signal.aborted && stillCurrent()) setPage({ key, ids, records, state: source.state });
     }
     void load(reader).catch(() => {
-      if (!signal.aborted && live.current()) setPage({ key, ids: [], records: new Map(), state: 'failed' });
+      if (!signal.aborted && stillCurrent()) setPage({ key, ids: [], records: new Map(), state: 'failed' });
     });
     return () => controller.abort();
   }, [key, postId, revisionId, reader, start, originSubject]);
@@ -112,16 +112,17 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
   const ids = page.ids.slice(start, start + windowSize);
   const partial = page.records.size < ids.length || (start > 0 && !ids.length);
   const message =
-    page.state === 'changed' ? m.reply_evidence_edition_updated() :
-    page.state === 'lost'
-      ? m.reply_evidence_unavailable()
-      : page.state === 'failed'
-        ? m.reply_evidence_failed()
-        : !page.ids.length
-          ? m.reply_evidence_none()
-          : partial
-            ? m.reply_evidence_partial()
-            : null;
+    page.state === 'changed'
+      ? m.reply_evidence_edition_updated()
+      : page.state === 'lost'
+        ? m.reply_evidence_unavailable()
+        : page.state === 'failed'
+          ? m.reply_evidence_failed()
+          : !page.ids.length
+            ? m.reply_evidence_none()
+            : partial
+              ? m.reply_evidence_partial()
+              : null;
   return (
     <div className="space-y-3" ref={choices}>
       {page.records.size > 0 && (
@@ -158,7 +159,10 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
                         onClick={() => active() && expand(opened ? undefined : { key, id })}
                       >
                         {label}
-                        <ChevronDown aria-hidden className={opened ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
+                        <ChevronDown
+                          aria-hidden
+                          className={opened ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'}
+                        />
                       </button>
                     ) : (
                       <a
@@ -181,7 +185,11 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
                         current={active}
                         onCheck={(subjects) => {
                           const fresh = subjects && orderedSubjects(subjects, originSubject);
-                          if (fresh && fresh.length === page.ids.length && fresh.every((value, i) => value === page.ids[i]))
+                          if (
+                            fresh &&
+                            fresh.length === page.ids.length &&
+                            fresh.every((value, i) => value === page.ids[i])
+                          )
                             return;
                           restoreFocus.current = true;
                           expand(undefined);
@@ -198,10 +206,15 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
       {message && (
         <div className="space-y-2">
           <p role="status">{message}</p>
-          <Button type="button" className="ui-control" variant="outline" onClick={() => {
-            navigate(start);
-            retry(attempt + 1);
-          }}>
+          <Button
+            type="button"
+            className="ui-control"
+            variant="outline"
+            onClick={() => {
+              navigate(start);
+              retry(attempt + 1);
+            }}
+          >
             {m.subject_view_retry()}
           </Button>
         </div>

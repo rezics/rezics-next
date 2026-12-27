@@ -1,7 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ExternalLink } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { exactRevisionHref, replySelector } from './exact-revision-href';
@@ -25,26 +25,27 @@ export function ReplyEditionChoice({
 }) {
   const [edition, setEdition] = useState<ReplyEdition | null>();
   const [attempt, retry] = useState(0);
-  const live = useRef({ current, onCheck });
-  live.current = { current, onCheck };
+  const stillCurrent = useEffectEvent(current);
+  const checked = useEffectEvent(onCheck);
   const panel = useRef<HTMLDivElement>(null);
   const locale = getLocale();
   const { postId, revisionId } = reply;
   useEffect(() => {
+    if (!stillCurrent()) return;
     const controller = new AbortController();
     const signal = controller.signal;
     void checkReplyEvidence({ data: { postId, revisionId, reader, edition: { id, locale } }, signal })
       .then((result) => {
-        if (signal.aborted || !live.current.current()) return;
-        if (result.state === 'lost') return live.current.onCheck(null);
+        if (signal.aborted || !stillCurrent()) return;
+        if (result.state === 'lost') return checked(null);
         if (result.state === 'ready') {
-          live.current.onCheck(result.subjects);
+          checked(result.subjects);
           if (result.edition?.id === id) return setEdition(result.edition);
         }
         setEdition(null);
       })
       .catch(() => {
-        if (!signal.aborted && live.current.current()) setEdition(null);
+        if (!signal.aborted && stillCurrent()) setEdition(null);
       });
     return () => controller.abort();
   }, [attempt, id, locale, postId, reader, revisionId]);
@@ -59,7 +60,7 @@ export function ReplyEditionChoice({
   return (
     <div
       ref={panel}
-      className="space-y-2 pb-3 text-sm wrap-anywhere"
+      className="mb-3 space-y-2 border-s-2 ps-3 text-sm wrap-anywhere"
       onClickCapture={(event) => {
         if (!current()) event.preventDefault();
       }}
@@ -84,7 +85,12 @@ export function ReplyEditionChoice({
         </>
       ) : (
         <>
-          <p role="status" className="font-medium">{edition.facts || m.reply_evidence_edition_unknown()}</p>
+          <div role="status" className="flex flex-wrap items-baseline gap-x-3">
+            <bdi className="font-medium">{edition.facts || m.reply_evidence_edition_unknown()}</bdi>
+            <span className="text-muted-foreground">
+              {m.board_directory_global()} · {m.changes_revision({ revision: edition.revision })}
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a
               className={buttonVariants({ className: 'ui-control' })}
@@ -96,9 +102,9 @@ export function ReplyEditionChoice({
               href={path + '/sources'}
               target="_blank"
               rel="noopener noreferrer"
-              className="ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4"
+              className="ui-touch-target inline-flex min-h-9 flex-wrap items-center gap-1 underline underline-offset-4"
             >
-              {m.subject_sources()} · {m.changes_revision({ revision: edition.revision })}
+              {m.subject_sources()}
               <ExternalLink className="size-3.5" aria-hidden />
               <span className="sr-only">{m.catalogue_context_new_tab()}</span>
             </a>
@@ -106,7 +112,7 @@ export function ReplyEditionChoice({
               href={exactRevisionHref(reply, locale)}
               target="_blank"
               rel="noopener noreferrer"
-              className="ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4"
+              className="ui-touch-target inline-flex min-h-9 flex-wrap items-center gap-1 underline underline-offset-4"
             >
               {m.reply_evidence_back()} <bdi className="font-mono">{shortenIdentifier(revisionId)}</bdi>
               <ExternalLink className="size-3.5" aria-hidden />
