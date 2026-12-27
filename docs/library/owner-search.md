@@ -6,9 +6,9 @@ These are consumer requirements for the shared Search grammar. Check the [delive
 
 ## Scoped Subject search
 
-[Direct Collection search](../search/sources.md#search-within-one-collection) covers a bounded
-curated or admitted published result. The remaining owner and preparation requirements below
-extend beyond that direct path.
+[Collection search](../search/sources.md#search-within-one-collection) covers direct curated and
+admitted published reads. A verified owner can also prepare a larger stored curated result
+through the same POST. Other owner sources still require the individual capabilities below.
 
 [Search conditions](../search/conditions.md) is the sole shared condition authority for universal mixed-kind requests;
 existing `subjects:search` is its first producer. Search's README owns its native integration. Consumers use the
@@ -42,9 +42,10 @@ in `search_text`: `cjk_bigram_v2` uses ICU NFKC_CF, standard tokenization, Tradi
 folding, CJK bigrams and stopwords. Analyzer normalization does not rewrite transport values. Native owner PostgreSQL
 execution must preserve term/phrase/Boolean semantics, default relevance with text/name without text, stable ties
 and encrypted cursors. Substring/title-only matching or local relevance is insufficient. Private notes, progress
-and label names add no public text fields. Owner-local text/index/analyzer/ranking and complete Source ports remain
-REQUIRED missing capabilities; neither public catalogue top-N intersected with owner IDs nor one point per subject
-is an owner plan. Missing ports do not make all normal text unsupported or establish completion.
+and label names add no public text fields. For stored curated overflow, [Search](../../services/kernel/src/search/collection-relevance.ts)
+scores every matching slice against the same catalogue reader and binds its exact security revisions.
+Public top-N intersection cannot establish that order. Private dynamic sources and general owner
+text still need independent native support.
 
 ### Native preparation admission
 
@@ -61,8 +62,11 @@ receives the REAL verified Actor/native source eligibility and `accessCommandAut
 partition, with the same at-most-two-account native active fences (own Collection fences the viewer). No new grant,
 override, Actor, resource, Access port, engine or queue. Current Actor/request/source/family grants/gates/consent
 precede private work. The [catalogue route](../../services/kernel/src/search/http/routes.ts) passes the current
-Actor and Access through the read context for direct reads. The principal string alone cannot
-authorize preparation. Require separate verified command authority for derived writes.
+Actor and Access through the read context. Stored curated overflow also receives the original request
+deadline and native work client. [Members](../../services/kernel/src/library/members-preparation-contract.md#request-driven-collection-order)
+requires separate verified command authority for each mutation. Bind the owner, current Source and
+keyed request commitment. Reuse a sealed episode only after current reader and change checks.
+A principal string alone cannot authorize preparation.
 
 Positive own presence uses REAL logical Everything's ID through
 [builtin-identity.ts](../../services/kernel/src/library/builtin-identity.ts): existing `derivedId`, owner namespace/route,
@@ -138,6 +142,6 @@ completed-session-without-state; mixed type/tag/>1M words/text; raw phrases/CJK/
 negative/excluded/order/withheld original AND terminal; text edit/reveal behind frontier; source/release/cursor
 changes; queued owner T; holder fanout steps/total work/crash replay; denied/anonymous ZERO writes/DBOS; and
 same-query scope aliases sharing ONE preparation. These cases are not asserted written, frozen or passed.
-Full owner execution still needs logical-owner and preparation authorization, native indexing,
+General owner execution beyond the stored curated path still needs logical-owner and preparation authorization, native indexing,
 privacy and identity evidence and physical qualification. Preserve concurrent scoped identity
 rules without introducing a global marker or universal page gate.

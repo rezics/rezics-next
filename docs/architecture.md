@@ -454,6 +454,22 @@ keys with `(route, id) = ANY(keys)`, with no join between partitions. All of a r
 `REPEATABLE READ` snapshot per database, grouped by the database that holds the partitions. Partition rows are read
 the same way. A moved partition answers as it does for a single-partition read.
 
+Two ordered readers can seek a bounded prefix of a single native index across homes when
+`core.partition_coverage` certifies all 4,096 homes active and unmoved on the same database.
+
+- [Realm order](../services/kernel/src/search/realm-rating-native.md#complete-co-located-source)
+  can read the selected score or canonical name order. Check placement and the complete inventory
+  before use, at each window and at close. Prove the returned keys on their own homes in the window
+  snapshot. Select routed execution only at admission. A changed placement requires restart.
+- [Ordered Collection validation](../services/kernel/src/search/collection-coverage.ts) can read
+  the latest Semantic and selected Rating change suffixes with their loss markers. Bind to the
+  same native installation, restore and placement generation throughout. Combine only independent
+  controls and ordered change keys. Check affected support against Library on the owner route.
+  Missing coverage withholds the result.
+
+Both exceptions are read-only. Keep business joins and all mutations local to their owning home.
+Charge all participating rows, controls, proofs and failed attempts, including empty seeks.
+
 Statement bounds for these reads are stated per database.
 
 First-public-scope boundaries live in [scope](scope.md). Detailed behaviour lives in the owning product document or

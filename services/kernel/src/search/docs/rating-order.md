@@ -11,11 +11,14 @@ ordering, including public Realms, stays native. Private Realm figures never ent
 Search uses the published score and does not recompute or reinterpret that policy.
 
 For a [required Collection](../../../../../docs/search/sources.md#search-within-one-collection),
-[the direct reader](../collection-search.ts) obtains exact figure evidence for all admitted
-matches before slicing a page. Global uses the rated Subject snapshot and current public
-view. A selected Realm uses its keyed native proof and Semantic canonical name ties. Both
-include zero before unscored Subjects. Recheck the complete order after projection, including
-empty input. The catalogue-wide traversals below apply outside this bounded source.
+[Search](../collection-search.ts) obtains exact figure evidence before slicing. Global uses
+the rated Subject snapshot and current public view. A selected Realm uses its keyed native
+proof and Semantic canonical name ties. Both include zero before unscored Subjects.
+Direct reads repeat the complete order after projection, including empty input. An ordered
+owner result proves each slice twice, tracks [off-page changes](../collection-coverage.ts)
+and serves only the sealed order. Fresh page proofs, authority and coverage must still agree
+at delivery. The [finite Rating scope](../../rating/docs/realm-order.md#exact-subject-sets)
+never lends permission across requests. Catalogue-wide traversal applies outside a Collection.
 
 The public figure's `asOf` adapter keeps its RFC3339 grammar and exact original string, capped at 64 characters:
 four-digit years, `T`/`t`, `Z`/`z` or numeric offsets, and optional fractional seconds. Time, offset and UTC-minute

@@ -39,15 +39,17 @@ Built-ins are logical on reads and private by default; account setup creates no 
 list, detail, and logical built-in discovery reads are pure: they create no Collection header, grant, receipt, domain
 event, or other user-visible resource state. Liked follows the same logical/read-only contract; its identity and
 Content raw/version integration remain implementation requirements; its shared DTO/discovery binding must preserve
-this scope without treating the existing Everything/state helper as Liked delivery. The common members GET is the
-sole read exception: it may start bounded, retained derived preparation as an idempotent cache fill under the
+this scope without treating the existing Everything/state helper as Liked delivery. The common members GET
+may start bounded, retained derived preparation as an idempotent cache fill under the
 existing quotas and budgets. Its key includes the
 actual viewer, Collection, validated filter and sort, and accepted release/meaning. Only the derived preparation
 record and its work intent may be written. This cannot materialize a Collection, grant access, or perform a receipt,
 domain event, rename, follow, or other resource mutation. Authorization, current source eligibility, and privacy are
 checked before disclosure and revalidated by the owning admitted plan; preparation is never cached authority.
-Collection list previews remain read-only and never reserve Members preparation; the common Members GET is the sole
-preparation entry point because it carries the current bound Source and filter read.
+Collection list previews remain read-only. Only the common Members GET starts queued Members
+preparation. The [ordered owner Search POST](../search/sources.md#ordered-owner-results) advances
+its own private ordered result under the same quota. It can request existing Source maintenance.
+The two entry points have separate status and retry contracts.
 Accounts owns the additive fenced event-free operational transaction plus atomic durable intent/native SPEC.
 Use only its actual [Core contract/export](../../services/kernel/src/command/docs/operational.md#operational-transactions):
 the adopted mechanism uses same-client DBOS `enqueueInTransaction`, native Access/current-T finalization and

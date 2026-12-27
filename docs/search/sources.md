@@ -63,31 +63,73 @@ reading members and close both authorities even for an empty result.
 expression including exact quantities, direct tags and exclusions. Check text on current
 labels, aliases and descriptions with the installed analyzer. Apply every condition before
 ordering the complete selection. No text defaults to name, text defaults to relevance.
-Relevance reads the entire matching ID set in one keyed catalogue query. Name and Global
-rating ties use the installed name normalizer. [Rating](../../services/kernel/src/search/docs/rating-order.md)
-keeps the standard Realm order and Global card figures distinct. Require complete evidence
-for both scored and unscored rows.
+Name and Global rating ties use the installed name normalizer.
+[Rating](../../services/kernel/src/search/docs/rating-order.md) keeps the standard Realm order
+and Global card figures distinct. Zero ranks before an absent score. The last eligible
+member can outrank every earlier one. Never slice in membership order and then rank the page.
 
-The [page](../../services/kernel/src/search/collection-order.ts) binds the viewer, exact request
-including limit, source supports, release, participating index, predicate outcomes, order
-and last tuple. Recompute on Next and repeat proof after projection. Return a full page or
-prove exhaustion. Keep responses private and uncached. Omit trending, supplemental recovery,
+The [cursor](../../services/kernel/src/search/collection-order.ts) binds the viewer and exact
+request, including the page size, release, source and order. Return a full page or prove
+exhaustion. Keep responses private and uncached. Omit trending, supplemental recovery,
 share preparation and facet previews. [Scoped facets](../../services/kernel/src/search/scoped-facet-admission.ts)
 have separate authority. A ranked page supplies no aggregate.
 
-Concealed source returns 404. Unsupported shapes and proven source overflows return 422.
-This includes private rule evaluation, owner or mixed operands, descendant expansion, Geo
-and alternate sorts. Changed cuts require restart. Inconclusive evidence withholds the page
-with 503. No broader query, temporary owner results or saved grants are created.
+#### Direct reads
 
-For `s` requested slots (1–100, default 20), each source seek reserves `B` keys including one
-exhaustion key, bounded by Library's 100 keys and `2s + 1`. Two source observations share
-`c = min(600, 6s + 3)` candidates. Relevance also reserves two complete keyed reads,
-so `2B + 2(B − 1) ≤ c`. At 50 slots that admits up to 75 placements for relevance and
-99 for other orders. Requesting 100 slots still admits at most 99 placements. These are
-candidate ceilings only. All [physical budgets](filtered-list-cost.md#budgets)
-remain release requirements. In particular the selected Realm's authority reads still exceed
-the one-backend statement target. Larger owner results need independent preparation admission.
+[Library](../../services/kernel/src/library/direct-collection-proof.ts) authorizes the source
+and proves the whole population twice, including withheld and repeated occurrences. Search
+repeats the complete selection after projection and rebuilds it on Next. Direct relevance
+scores the complete matching set in one keyed catalogue search per observation.
+
+For `s` requested slots (1–100, default 20), the [window](../../services/kernel/src/search/collection-order.ts)
+shares `c = min(600, 6s + 3)` candidates across both observations. The ordinary raw seek
+reserves up to `min(100, 2s + 1)` keys including exhaustion. Relevance must also fund both
+keyed score vectors. At 50 slots the ordinary ceiling is 75 placements for relevance and
+99 for other orders. The Web Collection request uses 100 slots.
+
+A visitor to a public or unlisted curated Collection can use a larger direct window for
+name order with a complete terms read, no extra display properties and at most Type filters.
+The same option applies to admitted published output, even for its author. At 100 slots
+allow up to **150 curated placements** or **149 published originals**. Each observation pays
+for the raw range and for both endpoints of every pair, including negatives. The published
+reader reserves one extra key per observation. Require complete packets, the actual viewer
+and a supported disclosure profile. A larger grant or result set is never inferred from
+the first 100. Other point, byte and work limits can still refuse a smaller request.
+
+#### Ordered owner results
+
+A verified owner searching a stored curated Collection beyond the ordinary window can
+[prepare the complete order](../../services/kernel/src/library/members-preparation-contract.md#request-driven-collection-order).
+The page limit bounds output. Preparation can cross any number of native ranges within
+the owner, identity, disclosure, storage and time limits. This path supports name,
+relevance, Global rating and the selected Realm's standard rating.
+
+- Only an authorized first-page Search POST can wake [canonical source maintenance](../library/collection-source.md#preparation-and-canonical-maintenance)
+  when its head is missing or obsolete. Enqueuing that work cannot produce results.
+- Each admitted turn advances up to 100 raw references or verifies a bounded suffix of
+  changes. Continue after the last consumed reference, even across exclusions and
+  duplicated terminals. Keep one eligible occurrence witness per matching terminal.
+  [Relevance](../../services/kernel/src/search/collection-relevance.ts) compares all
+  batches against one physical point in time. Losing it restarts the order.
+- [Change coverage](../../services/kernel/src/search/collection-coverage.ts) includes
+  original and terminal supports, negative predicates, reader eligibility and rating
+  changes off the page. Affected keys or unprovable continuity prevent reuse. A foreign
+  statement dependency can require a quiet change interval. An active non-Global definition
+  in a required historical chain cannot supply a durable selection.
+- Seal only on exhaustion. Use the exact sealed count and [ordered key](../../services/kernel/src/search/collection-ordered-page.ts)
+  on Next. Recheck current permission, membership, selection and rank before returning
+  the page. No stored witness confers access.
+
+A committed advance can return HTTP 503 `index_not_ready` with `Search-Preparation: collection`,
+`Retry-After: 1` and `Cache-Control: private, no-store`. Repeat the same POST after the
+delay. Unmarked 503 conveys no progress, including after a source wake or a busy claim.
+The separate Members GET keeps its [own preparation response](../library/dynamic-collections.md).
+
+Concealed source returns 404. Unsupported shapes and proven overflows outside these
+plans return 422. This includes private rule evaluation, mixed owner operands, descendant
+expansion, Geo and alternate sorts. Changed cuts require restart. Inconclusive evidence
+withholds the page. [Whole-page and step budgets](filtered-list-cost.md#budgets) remain
+release requirements. The native paths do not establish release qualification.
 
 ### Preparation authority
 
@@ -103,8 +145,8 @@ and derived [Everything identity](../../services/kernel/src/library/builtin-iden
 supply no such permission. Share the Members basis, quota and deduplication across presence,
 Everything and explicit Members reads. Keep locators and basis within 4,096 UTF-8 JSON
 bytes, without raw text. Retained text requires History custody and viewer erasure.
-A verified reader reaching the Scope adapter alone cannot demonstrate operational authorization
-or [complete owner execution](../library/owner-search.md#required-future-native-cases-and-delivery-gaps).
+The ordered path commits to the request without retaining raw text and shares owner quota
+with queued Members work. It does not enable [general owner execution](../library/owner-search.md#required-future-native-cases-and-delivery-gaps).
 
 ### Agent credits and Zone pages
 

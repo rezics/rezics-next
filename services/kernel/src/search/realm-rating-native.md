@@ -40,13 +40,16 @@ score prefix once. It checks the returned keys by exact routed points before dis
 groups verified hits by partition for the existing outer merge. A short read still requires an
 explicit empty seek. An inactive prior goes straight to the name index.
 
-In the active tail, spend a raw name probe only with room for B further candidates. Account for
-every probed score including zero. Continue strictly beyond the last inspected key inside that
-window. If a probe hits a score, use the [local run proof](../rating/realm-rank-tail.ts) to fill
-the remainder. Tight budgets and exhaustion-only probes start with this proof directly. One
-batch walks every occupied home independently and verifies both jump endpoints and survivors.
-If A and C are adjacent scores in one home, B in a second home can still win. Only consumed
-buffers refill. Empty packets must carry a terminal seek. The outer cursor never contains
+For the active unscored tail, spend a raw name probe only with room for B further candidates.
+Account for each scored key including zero. A short raw name read proves exhaustion before
+filtering. After a full probe with K scores, inspect at most `min(K, B−K)` additional names
+once, starting strictly after the last inspected key. If slots remain, use the
+[local run proof](../rating/realm-rank-tail.ts) from that new boundary. Tight budgets and
+exhaustion-only probes start with this proof directly. Walk each occupied home independently.
+If A and C are adjacent scores in one home, B in a second home can still win. Verify every jump
+endpoint and survivor on its own route. [Pack](../rating/realm-rank-packets.ts) up to four
+groups of at most 256 keys in one statement without changing the expected membership of any
+group. Refill only a consumed buffer without a proved terminal miss. The outer cursor never contains
 a private probe or jump boundary.
 
 ### Routed source

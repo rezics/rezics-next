@@ -222,6 +222,13 @@ Authorize every resource even under true OR/NOT before candidates. The exact one
 Everything basis equivalence, remaining preparation authority and native text cost obligations are in that
 owner section; generic prepared-plan vocabulary below grants no wider request-time operational permission.
 
+For [ordered owner results](../search/sources.md#ordered-owner-results), use the current
+[canonical reference range](../../services/kernel/src/library/direct-collection-range.sql) of the
+same stored curated Collection. Carry a partially consumed terminal across requests. Authorize
+both endpoints of each support, including negatives, and bind a sealed result to the exact
+source generation and change coverage. An ordered result never changes display order, notes
+or membership. Visitors and sealed public outputs use direct reads only.
+
 ## Admitted access and publication
 
 Admission covers filter + Collection source + order. Commerce owns direct owner index and prepared owner result
