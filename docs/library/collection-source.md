@@ -157,10 +157,25 @@ full-row payload, acceptance, integration or main readiness; those proofs are de
 
 `createNativeLibrarySourceCustody().retireCapture` takes the existing `allowance` and absolute `deadline`, a live
 Core `CommandTransaction` as `client` and its matching `AuthoritativeTime` as `at`, exact `identity` and `captureId`,
-and the current `sourceGeneration`. Its closed `episode` is either
-`{kind:'deleted', deletionId, revision, purgeAfter}` or `{kind:'terminal'}`. The latter requires the actual current
-native account erasure obligation; the former requires the exact deleted Collection episode and its original
-720-hour deadline at command T. Values are lookup hints, never authority. Active-source repair is refused.
+and the current `sourceGeneration`. Cleanup commands use `{kind:'deleted', deletionId, revision, purgeAfter}`
+for the exact deleted Collection episode and its original 720-hour deadline at command T, or `{kind:'terminal'}`
+for the actual current native account erasure obligation. Values are lookup hints, never authority.
+
+The [canonical worker](../../services/kernel/src/library/canonical-source-reclamation.ts) alone admits
+`{kind:'superseded'}` on a live, fenced operational transaction. It locks the active never-public stored curated
+Collection after a capacity refusal. Both scopes and generations stay capped at two. Each page checks both
+prefixes and the two plan keys (a third row refuses), the stable Semantic registration and consumer fences.
+Any retained plan including its old head, label evidence, a live hold or unresolved native proof preserves custody.
+A selected predecessor needs a newer registered capture on this Source. An interrupted, unregistered successor
+may go first. A newer committed revision of the same capture permits only a stale non-head generation to drain.
+
+A single serializable attempt seeks the first remaining exact native identity capture, including a first page
+committed before its frontier. It retires at most 80 released holds under the native declaration, clearing the
+matching frontier with the final receipt and capture. Later pages abandon the obsolete generation by version,
+delete at most 100 references in primary-key order, then remove its empty header and finally the empty scope.
+Local work reserves 100 candidate keys, 1,024 rows, points and empty seeks each, 32 identity metadata rows,
+48 statements and 256 KiB including rollback and one transactional maintenance intent. Each committed change
+queues the same owner and Collection locator once. A blocked page leaves recovery to the existing sweep.
 
 The result is `retired` or `progress` with `removed`, `blocked` with `live_hold`, `release_uncommitted`, `source`
 or `public_custody`, or the existing typed `unavailable`; every result carries the actual `WorkReceipt`. None
