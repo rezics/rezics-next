@@ -1,0 +1,207 @@
+import { createHmac } from 'node:crypto';
+import {
+  authoritativeTimeValue,
+  preflightCommandReceipt,
+  principalCommandIdentity,
+  runCommand,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../../command/command.ts';
+import { requestDigest } from '../../command/request.ts';
+import { nativeQueryValues } from '../../database/native-source-query.ts';
+import type { Actor } from '../../request/access.ts';
+import { newId, partitionOf, routeOf } from '../../route/route.ts';
+import { lockKnowledgeRevisionAccounts, resourceAuthorization } from '../access-port.ts';
+import { RevisionPreconditionError } from '../commands.ts';
+import { validateContentBody } from '../document.ts';
+import { KNOWLEDGE_RESTORE_WINDOW_MS } from '../knowledge-lifecycle.ts';
+import { declareKnowledgeMemoHistory } from '../knowledge-memo-history.ts';
+import {
+  KnowledgeInvalidInputError,
+  KnowledgeNotFoundError,
+  type KnowledgeCommandContext,
+  type KnowledgeDependencies,
+} from '../knowledge-model.ts';
+import {
+  currentPersonalAccount,
+  memoOwner,
+  prepareMemoLinks,
+  MEMO_EXCERPT_LIMIT,
+  MEMO_SUBJECT_LIMIT,
+} from './authority.ts';
+import { memoRevision } from './store.ts';
+import advance from './advance.sql';
+import append from './append.sql';
+import create from './create.sql';
+import lock from './lock.sql';
+
+type Link = { add: string } | { remove: number };
+type Existing = { memoId: string; expectedVersionId: string };
+type Change =
+  | { kind: 'create'; body: unknown }
+  | (Existing & { kind: 'revise'; body?: unknown; link?: Link })
+  | (Existing & { kind: 'trash' | 'restore' });
+type Receipt = { memoId: string; revisionId: string; versionId: string };
+type Locked = { version_id: string; head_revision_id: string; deleted_at: Date | null };
+
+function memoBody(input: unknown) {
+  const { snapshot, canonicalBytes, sha256, searchText } = validateContentBody(input);
+  const text = searchText.trim();
+  if (snapshot.profile !== 'text' || !text || text.includes('\0')) throw new KnowledgeInvalidInputError();
+  // Cap the UTF-16 prefix before counting code points. Never cut a surrogate pair.
+  const excerpt = Array.from(text.slice(0, MEMO_EXCERPT_LIMIT * 2))
+    .slice(0, MEMO_EXCERPT_LIMIT)
+    .join('');
+  return { body: Buffer.from(canonicalBytes), digest: Buffer.from(sha256, 'hex'), excerpt };
+}
+
+async function nextRevision(
+  tx: CommandTransaction,
+  route: number,
+  owner: string,
+  memo: string,
+  body: ReturnType<typeof memoBody> | undefined,
+  link: Link | undefined,
+  disclose: Awaited<ReturnType<typeof prepareMemoLinks>> | undefined,
+) {
+  const previous = await memoRevision(tx, route, owner, memo);
+  if (!previous) throw new KnowledgeNotFoundError();
+  const subjects = [...previous.subject_ids];
+  if (link && 'add' in link) {
+    if (!disclose || (await disclose(tx))[0] !== link.add) throw new KnowledgeNotFoundError();
+    if (subjects.length >= MEMO_SUBJECT_LIMIT || subjects.includes(link.add)) throw new KnowledgeInvalidInputError();
+    subjects.push(link.add);
+  } else if (link) {
+    if (!Number.isInteger(link.remove) || link.remove < 0 || link.remove >= subjects.length)
+      throw new KnowledgeInvalidInputError();
+    subjects.splice(link.remove, 1);
+  }
+  return {
+    ...(body ?? { body: previous.canonical_bytes, digest: previous.body_sha256, excerpt: previous.excerpt }),
+    subjects,
+  };
+}
+
+export async function changeMemo(
+  deps: KnowledgeDependencies,
+  actor: Actor,
+  owner: string,
+  input: Change,
+  context: KnowledgeCommandContext,
+) {
+  const viewer = memoOwner(actor, owner);
+  const { route } = viewer;
+  const change = structuredClone(input);
+  const memo = change.kind === 'create' ? newId(route) : change.memoId;
+  if (routeOf(memo) !== route) throw new KnowledgeNotFoundError();
+  const link = change.kind === 'revise' ? change.link : undefined;
+  const body =
+    change.kind === 'create' || (change.kind === 'revise' && change.body !== undefined)
+      ? memoBody(change.body)
+      : undefined;
+  if (change.kind === 'revise' && !body && !link) throw new KnowledgeInvalidInputError();
+
+  const { deadline, idempotencyKey } = context;
+  const partition = partitionOf(route);
+  const kind = `content.knowledge.memo.${change.kind}` as const;
+  const base = resourceAuthorization({
+    access: deps.access,
+    actor: viewer.actor,
+    action: 'account:update',
+    anchor: { resource: { id: owner, route }, validate: (client) => currentPersonalAccount(client, viewer) },
+    context: { pool: deps.pool, deadline, partition },
+  });
+  let locked: Locked | undefined;
+  const authorization: CommandAuthorization = {
+    ...base,
+    async authorize(tx, attempt, evidence) {
+      if (
+        (await lockKnowledgeRevisionAccounts(tx, owner, owner, route)) !== 'active' ||
+        !(await currentPersonalAccount(tx, viewer))
+      )
+        throw new KnowledgeNotFoundError();
+      const mode = await base.authorize(tx, attempt, evidence);
+      if (change.kind !== 'create') {
+        locked = (
+          await tx.query<Locked>(
+            lock.sql,
+            nativeQueryValues(lock, {
+              route,
+              owner,
+              memo,
+              at: authoritativeTimeValue(attempt.time),
+              retention_ms: BigInt(KNOWLEDGE_RESTORE_WINDOW_MS),
+            }),
+          )
+        ).rows[0];
+        if (!locked) throw new KnowledgeNotFoundError();
+      }
+      return mode;
+    },
+  };
+  const options = {
+    ...principalCommandIdentity(viewer.actor),
+    partition,
+    deadline,
+    authorization,
+    receipt: {
+      kind,
+      key: idempotencyKey,
+      digest: createHmac('sha256', deps.routeKey)
+        .update('rezics.content.knowledge.memo.receipt.v1\0')
+        .update(requestDigest(kind, viewer.actor, { owner, change }))
+        .digest(),
+    },
+  };
+  let disclose: Awaited<ReturnType<typeof prepareMemoLinks>> | undefined;
+  if (link && 'add' in link) {
+    // A previously accepted link may since have disappeared. Its receipt carries no Subject or body.
+    const replay = await preflightCommandReceipt<Receipt>(deps.pool, options);
+    if (replay) return replay;
+    options.authorization = {
+      ...authorization,
+      async prepare(attempt) {
+        const proof = await base.prepare!(attempt);
+        disclose = await prepareMemoLinks(deps, viewer.actor, [link.add], deadline);
+        return proof;
+      },
+    };
+  }
+  return runCommand<Receipt>(deps.pool, options, async (tx, { time }) => {
+    const at = authoritativeTimeValue(time);
+    const version = newId(route);
+    if (change.kind !== 'create') {
+      if (!locked || locked.version_id !== change.expectedVersionId) throw new RevisionPreconditionError();
+      if ((locked.deleted_at !== null) !== (change.kind === 'restore')) throw new KnowledgeNotFoundError();
+    }
+    const updated =
+      change.kind === 'create'
+        ? { ...body!, subjects: [] }
+        : change.kind === 'revise'
+          ? await nextRevision(tx, route, owner, memo, body, link, disclose)
+          : null;
+    const revision = updated ? newId(route) : locked!.head_revision_id;
+    await declareKnowledgeMemoHistory(tx, kind, owner, route);
+    if (change.kind === 'create') {
+      await tx.query(create.sql, nativeQueryValues(create, { route, memo, owner, version, revision, at }));
+    } else {
+      const moved = await tx.query(
+        advance.sql,
+        nativeQueryValues(advance, {
+          route,
+          memo,
+          version,
+          revision,
+          expected: change.expectedVersionId,
+          deleted: change.kind === 'trash' ? at : null,
+        }),
+      );
+      if (moved.rowCount !== 1) throw new RevisionPreconditionError();
+    }
+    if (updated) await tx.query(append.sql, nativeQueryValues(append, { route, memo, revision, at, ...updated }));
+    return {
+      value: { memoId: memo, revisionId: revision, versionId: version },
+      events: [{ type: 'com.rezics.content.knowledge.memo.changed.v1', subject: memo, data: {} }],
+    };
+  });
+}

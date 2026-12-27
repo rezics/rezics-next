@@ -93,6 +93,7 @@ export function tool<T extends TSchema>(
       access === 'publish' ||
       name === 'conversation_update' ||
       name === 'knowledge_revise' ||
+      name === 'knowledge_memo_revise' ||
       name === 'feed_configuration_save'
         ? { destructiveHint: true }
         : {}),

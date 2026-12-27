@@ -18,7 +18,7 @@ import { PageStory } from '../../page';
 const meta = {
   title: 'Content/Knowledge/Choose a Subject',
   id: 'pages-knowledge-create-entry',
-  render: () => <PageStory visitor="Signed Out" path="/knowledge/new" />,
+  render: () => <PageStory visitor="Signed Out" path="/knowledge/new?destination=notebook" />,
   parameters: {
     layout: 'fullscreen',
     docs: {

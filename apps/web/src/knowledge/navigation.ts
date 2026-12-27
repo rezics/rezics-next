@@ -14,7 +14,7 @@ export const knowledgeNavigation = {
   icon: NotebookPen,
   match: 'prefix',
   signedIn: true,
-  operation: 'knowledge_notebook.owned_list',
+  operation: { anyOf: ['knowledge_notebook.owned_list', 'knowledge_memo.list', 'knowledge_memo.create'] },
 } satisfies NavigationContribution;
 
 export const KNOWLEDGE_NAVIGATION_PAGE_LIMIT = 20;

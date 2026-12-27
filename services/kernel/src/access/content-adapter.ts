@@ -19,12 +19,14 @@ export type { shareAccount, shareAdmittedAccount } from './account-share.ts';
 import { accessRoot } from './derived-access.ts';
 export type { accessRoot } from './derived-access.ts';
 import {
+  lockAccountAuthority,
   readAccount,
   readAccountCommandState,
   readPublicIdentities,
   readPublicIdentityObservations,
 } from './account-data.ts';
 export type {
+  lockAccountAuthority,
   readAccount,
   readAccountCommandState,
   readPublicIdentities,
@@ -162,6 +164,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     initializeResourceGrants,
     isActiveKnowledgeAccount,
     isManuscriptEditorOwner,
+    lockAccountAuthority,
     lockKnowledgeRevisionAccounts,
     ensureStandingParentGrant,
     installStandingParentGrant,

@@ -1,0 +1,67 @@
+-- migrate:up
+CREATE TABLE content.knowledge_memo (
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    memo_id uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    head_revision_id uuid,
+    created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
+    deleted_at timestamptz CHECK (isfinite(deleted_at)),
+    purge_order uuid NOT NULL DEFAULT gen_random_uuid(),
+    purge_started_at timestamptz CHECK (isfinite(purge_started_at)),
+    legal_hold boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (route, memo_id),
+    CHECK (route = get_byte(uuid_send(memo_id), 10) * 256 + get_byte(uuid_send(memo_id), 11)),
+    CHECK (route = get_byte(uuid_send(owner_account_id), 10) * 256 + get_byte(uuid_send(owner_account_id), 11)),
+    CHECK (route = get_byte(uuid_send(version_id), 10) * 256 + get_byte(uuid_send(version_id), 11)),
+    CHECK (head_revision_id IS NOT NULL OR purge_started_at IS NOT NULL)
+);
+
+CREATE TABLE content.knowledge_memo_revision (
+    route integer NOT NULL,
+    memo_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
+    canonical_bytes bytea NOT NULL CHECK (octet_length(canonical_bytes) BETWEEN 1 AND 2097152),
+    body_sha256 bytea NOT NULL CHECK (octet_length(body_sha256) = 32),
+    excerpt text NOT NULL CHECK (char_length(excerpt) BETWEEN 1 AND 160),
+    subject_ids uuid[] NOT NULL DEFAULT '{}'
+        CHECK (cardinality(subject_ids) <= 16 AND array_position(subject_ids, NULL) IS NULL),
+    PRIMARY KEY (route, memo_id, revision_id),
+    CHECK (route = get_byte(uuid_send(revision_id), 10) * 256 + get_byte(uuid_send(revision_id), 11)),
+    FOREIGN KEY (route, memo_id) REFERENCES content.knowledge_memo (route, memo_id)
+);
+
+ALTER TABLE content.knowledge_memo ADD CONSTRAINT knowledge_memo_head_fk
+    FOREIGN KEY (route, memo_id, head_revision_id)
+    REFERENCES content.knowledge_memo_revision (route, memo_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX knowledge_memo_owner ON content.knowledge_memo (route, owner_account_id, memo_id);
+CREATE INDEX knowledge_memo_unheld ON content.knowledge_memo (route, owner_account_id, memo_id) WHERE NOT legal_hold;
+CREATE INDEX knowledge_memo_active ON content.knowledge_memo (route, owner_account_id, created_at DESC, memo_id DESC)
+    WHERE deleted_at IS NULL AND purge_started_at IS NULL;
+CREATE INDEX knowledge_memo_trash ON content.knowledge_memo (route, owner_account_id, deleted_at DESC, memo_id DESC)
+    WHERE deleted_at IS NOT NULL AND purge_started_at IS NULL;
+CREATE UNIQUE INDEX knowledge_memo_due ON content.knowledge_memo (deleted_at, route, purge_order)
+    WHERE deleted_at IS NOT NULL AND NOT legal_hold;
+CREATE INDEX knowledge_memo_history ON content.knowledge_memo_revision (route, memo_id, created_at DESC, revision_id DESC);
+
+-- The owner detaches the head before draining revisions in bounded batches.
+CREATE FUNCTION content.guard_memo_revision() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND EXISTS (
+        SELECT 1 FROM content.knowledge_memo
+        WHERE route = OLD.route AND memo_id = OLD.memo_id
+          AND purge_started_at IS NOT NULL AND head_revision_id IS NULL AND NOT legal_hold
+    ) THEN RETURN OLD; END IF;
+    RAISE EXCEPTION 'Memo revisions are immutable' USING ERRCODE = '23514';
+END;
+$$;
+CREATE TRIGGER knowledge_memo_revision_immutable BEFORE UPDATE OR DELETE ON content.knowledge_memo_revision
+FOR EACH ROW EXECUTE FUNCTION content.guard_memo_revision();
+
+-- migrate:down
+ALTER TABLE content.knowledge_memo DROP CONSTRAINT knowledge_memo_head_fk;
+DROP TABLE content.knowledge_memo_revision;
+DROP FUNCTION content.guard_memo_revision();
+DROP TABLE content.knowledge_memo;

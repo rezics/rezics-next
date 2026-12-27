@@ -6,9 +6,32 @@ Opening a notebook should leave the writer in control of one draft. Keep outline
 and commands with Knowledge. [Shell](../shell/README.md#current-workspace-navigation)
 places the navigation beside the canvas or in the phone menu.
 
+## Capture a memo
+
+The account menu opens Knowledge. A personal account with memo access can write immediately,
+even without Search or any notebooks. Only bare `/knowledge/new` shares this composer.
+[Validate the whole address](create-intent.ts) before selecting the notebook chooser,
+an anchored note or an existing placement. An incomplete handoff must never start a memo.
+
+[The workspace](memo-workspace.tsx) owns one native Text editor, the observed head and an
+in-memory pending command. An uncertain write retries its frozen input with the original
+credential and key. A receipt retires that command. A failed read of the acknowledged memo
+can retry only the read. Later typing and the losing side of a conflict remain local until the
+writer explicitly resolves them. Changing owner, session, CSRF token, locale or memo admission
+retires the private visit.
+
+The [timeline and history](memo-list.tsx) replace one 20-row page and retain at most eight prior
+cursors. Row 21 takes a second explicit request. Selecting a memo or revision checks one exact
+body and resolves up to 16 currently disclosed links together. Hidden slots remain removable by
+position. No page, target list or draft enters route state, persistent storage or shared query data.
+[Memo stories](../stories/content/knowledge/knowledge-memos.stories.tsx) exercise the installed
+entry using an in-memory account. See [Knowledge workspaces](../../../../docs/knowledge-workspaces.md)
+for native ownership and deletion.
+
 ## From notebook discovery to writing
 
-Knowledge, a notebook, a document and new-document creation are distinct destinations. The directory offers creation
+Your notebooks opens `/knowledge?view=notebooks`. Its New private note action opens
+`/knowledge/new?destination=notebook` to choose a Subject. The directory offers creation
 under its existing grants and shows the supplied titles and creation dates in native order. Selecting a Subject uses
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
 cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces

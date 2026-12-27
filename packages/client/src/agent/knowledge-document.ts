@@ -1,4 +1,5 @@
 import {
+  documentText,
   fromMarkdown,
   normalizeDocument,
   parseCanonicalStoredDocument,
@@ -95,13 +96,10 @@ export const knowledgeContent = t.Object(
 );
 
 /** The Markdown importer generates fresh block IDs. Replay of a command must send the same bytes. */
-export function prepareKnowledgeContent(input: Static<typeof knowledgeContent>) {
-  const { markdown, citations = [], ...metadata } = input;
+function stableMarkdown(markdown: string, profile: 'text' | 'blocks') {
   if (new TextEncoder().encode(markdown).length > bodyLimit)
     throw new AgentError('Choose a shorter Knowledge document.');
-  if (new Set(citations.map((c) => c.id)).size !== citations.length)
-    throw new AgentError('Give each Knowledge citation a distinct local ID.');
-  const imported = fromMarkdown(markdown);
+  const imported = fromMarkdown(markdown, profile);
   let index = 0;
   function stable(node: DocumentNode): DocumentNode {
     return {
@@ -110,7 +108,22 @@ export function prepareKnowledgeContent(input: Static<typeof knowledgeContent>) 
       ...(node.content ? { content: node.content.map(stable) } : {}),
     };
   }
-  const content = (imported.doc.content ?? []).map(stable);
+  return { imported, content: (imported.doc.content ?? []).map(stable) };
+}
+
+export function memoText(markdown: string) {
+  const { imported, content } = stableMarkdown(markdown, 'text');
+  const body = normalizeDocument({ ...imported, doc: { ...imported.doc, content } });
+  if (!documentText(body).trim() || new TextEncoder().encode(serializeDocument(body)).length > bodyLimit)
+    throw new AgentError('Provide nonblank memo text within the 2 MiB document limit.');
+  return body;
+}
+
+export function prepareKnowledgeContent(input: Static<typeof knowledgeContent>) {
+  const { markdown, citations = [], ...metadata } = input;
+  if (new Set(citations.map((c) => c.id)).size !== citations.length)
+    throw new AgentError('Give each Knowledge citation a distinct local ID.');
+  const { imported, content } = stableMarkdown(markdown, 'blocks');
   const references: KnowledgeReference[] = [];
   for (const { label, ...reference } of citations) {
     references.push(reference);

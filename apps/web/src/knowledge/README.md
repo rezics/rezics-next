@@ -1,6 +1,6 @@
 # Knowledge interface
 
-Use this guide for the Web notebook, editor and public reader.
+Use this guide for private memos, notebooks and the public document reader.
 [Knowledge workspaces](../../../../docs/knowledge-workspaces.md) owns what can be
 created, shared and published. The current reader still needs access to the exact
 document. Membership alone cannot supply a head, and saving a draft cannot replace
@@ -8,6 +8,7 @@ a published revision.
 
 | When the person wants to… | Web guide | Start in code |
 | --- | --- | --- |
+| Write or reopen a private memo | [Capture a memo](writing.md#capture-a-memo) | [Account entry](memo-route.tsx) and [workspace](memo-workspace.tsx) |
 | Find a notebook, expand a branch or continue a draft | [Navigation and writing](writing.md) | [Notebook outline](navigation-page.tsx) and [private editor](private-page.tsx) |
 | Read, cite or reuse an exact public passage | [Publication and references](public-reading.md) | [Publication panel](publication-panel.tsx) and [copy visit](transfer-visit.ts) |
 | Compare revisions, repair a reference or restore a subtree | [History and recovery](history-recovery.md) | [Revision reads](history.ts) and [lifecycle controller](lifecycle-controller.ts) |
