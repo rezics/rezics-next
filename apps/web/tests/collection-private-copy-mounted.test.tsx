@@ -10,10 +10,11 @@ const source = { id: id(1), title: 'Public list', revision: 8 };
 const subject = { id: id(2), label: 'Repeated book', type: 'Book', types: ['Book'], cover: null };
 const members: CollectionMember[] = [
   { id: id(3), subjectId: subject.id, subject, note: 'Secret first note', addedAt: '2026-11-29T00:00:00Z' },
+  { id: id(9), subject: null, note: null, addedAt: '2026-11-29T00:00:00Z' },
   {
     id: id(4),
     subjectId: id(5),
-    subject: { ...subject, id: id(5), label: 'Unselected book' },
+    subject: { ...subject, id: id(5) },
     note: null,
     addedAt: '2026-11-29T00:00:00Z',
   },
@@ -42,7 +43,7 @@ mock.module('../src/library/collection-private-copy-server', () => ({
       state: 'ready',
       preview: {
         source,
-        members: [members[0]!, members[2]!].map(({ id }) => ({ id, target: { family: 'subject', id: subject.id } })),
+        members: [id(3), id(6)].map((id) => ({ id, target: { family: 'subject', id: subject.id } })),
         previewSha256: digest,
       },
       credential: 'original-sealed-bearer',
@@ -63,6 +64,7 @@ const restoreDomGlobals = installReactGlobals(window, {
 
 const { createRoot } = await import('react-dom/client');
 const { CollectionPrivateCopy } = await import('../src/library/collection-private-copy-view');
+const { collectionItemCount } = await import('../src/shell/collection-item-count');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 setLocale('en', { reload: false });
@@ -95,6 +97,7 @@ test('mounted copy preserves exact ordered occurrences and retries the original 
   const button = (text: string) => [...host.querySelectorAll('button')].find((control) => control.textContent === text);
   const selectAndReview = async () => {
     const checks = host.querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+    expect(checks).toHaveLength(3);
     await click(checks[2]!);
     await click(checks[0]!);
     await click(button(labels.preview)!);
@@ -110,10 +113,11 @@ test('mounted copy preserves exact ordered occurrences and retries the original 
         headers: { 'X-CSRF-Token': 'original-csrf' },
       },
     ]);
-    expect([...host.querySelectorAll('form li')].map((item) => item.textContent)).toEqual([
-      'Repeated book',
-      'Repeated book',
-    ]);
+    const preview = host.querySelectorAll('form li');
+    expect(preview).toHaveLength(2);
+    expect(preview[0]!.textContent).toContain(labels.sourceItem(1));
+    expect(preview[1]!.textContent).toContain(labels.sourceItem(4));
+    for (const item of preview) expect(item.textContent).toContain(subject.label);
     expect(button(labels.confirm)).toBeDefined();
     expect(commands).toHaveLength(0);
 
@@ -124,6 +128,12 @@ test('mounted copy preserves exact ordered occurrences and retries the original 
     await render(true, 'second-public-window');
     await click(host.querySelector('summary')!);
     await selectAndReview();
+    await click(button(m.editor_cancel())!);
+    const checked = host.querySelectorAll('input:checked');
+    expect(checked).toHaveLength(2);
+    expect(document.activeElement === checked[0]).toBe(true);
+    expect(commands).toHaveLength(0);
+    await click(button(labels.preview)!);
     const title = host.querySelector<HTMLInputElement>('form input')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(title, 'My private list');
@@ -153,8 +163,12 @@ test('mounted copy preserves exact ordered occurrences and retries the original 
     // A dispatched request keeps its receipt address even after the window becomes unavailable.
     await render(false, 'withdrawn-after-lost-ack');
     expect(host.textContent).not.toContain(subject.label);
-    await click(button(m.library_archive_recovery_retry_original())!);
-    expect(previews).toHaveLength(2);
+    expect(host.textContent).toContain('My private list');
+    expect(host.textContent).toContain(collectionItemCount(2));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.library_collection_create_unknown());
+    expect(host.querySelector('a')).toBeNull();
+    await click(button(m.library_collection_create_retry())!);
+    expect(previews).toHaveLength(3);
     expect(commands).toHaveLength(2);
     expect(JSON.stringify(commands[1])).toBe(original);
     expect(host.querySelector('a')?.getAttribute('href')).toBe(`/en/collections/${destination}`);

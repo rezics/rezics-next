@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useCallback, useRef } from 'react';
@@ -8,7 +9,7 @@ import release from '../../../kernel/recorded/definitions-release.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
-import { PageStory, type PageStoryContext } from '../../page';
+import { PageStory, type PageStoryContext, type PreparePageFixture } from '../../page';
 import { openResourceDetails } from '../../support/resource-details';
 import { openingDiscoveryCopy } from '../../../books/opening-discovery-copy';
 import { hostedOpeningHref } from '../../../books/reader/address';
@@ -16,6 +17,15 @@ import { lanternBooks } from './book-namesakes';
 import { searchStoryResults } from './search-results-story';
 
 const independent = ['018f0000-0000-7000-8000-000000000031', '018f0000-0000-7000-8000-000000000032'];
+const openings = independent.map((catalogueId, i) => ({
+  catalogueId,
+  revisionId: '018f0000-0000-7000-8000-00000000004' + i,
+  title: 'The Lantern Ferry',
+}));
+const introductions = [
+  'At midnight, a child rows a paper ferry under the city bridges.',
+  'An engineer takes the last crossing to inspect a lighthouse with no keeper.',
+];
 const as_of = '2026-12-19T00:00:00Z';
 const scheme = { id: '018f0000-0000-7000-8000-000000000011', label: 'Themes' };
 const setting = { id: '018f0000-0000-7000-8000-000000000012', label: 'Settings' };
@@ -26,8 +36,9 @@ const tags = [
 ];
 
 /** A plain title finds two namesakes. Combined filters reach a terminal empty page. */
-function prepareBooks() {
+function prepareBooks(changeDuringPreview = false) {
   const release = prepareStoryServerRequests();
+  let unlisted: string | undefined;
   const previous = globalThis.fetch;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input instanceof Request ? input.clone() : input, init);
@@ -58,12 +69,32 @@ function prepareBooks() {
         const cursor = url.searchParams.get('cursor');
         if (cursor === 'later') return Response.json({ items: [], nextCursor: null });
         return Response.json({
-          items: independent.map((catalogueId, i) => ({
-            catalogueId,
-            revisionId: '018f0000-0000-7000-8000-00000000004' + i,
-            title,
-          })),
+          items: openings.filter((item) => item.catalogueId !== unlisted),
           nextCursor: 'later',
+        });
+      }
+      const index = openings.findIndex(
+        ({ catalogueId }) => url.pathname === `/v1/hostedCatalogues/${catalogueId}/opening`,
+      );
+      if (index >= 0) {
+        if (request.method !== 'GET' || url.search || request.headers.has('authorization'))
+          return new Response(null, { status: 400 });
+        const item = openings[index]!;
+        // One author withdraws only the listing. The other republishes under the same title.
+        if (changeDuringPreview && index === 0) unlisted = item.catalogueId;
+        const revisionId =
+          changeDuringPreview && index === 1 ? '018f0000-0000-7000-8000-000000000099' : item.revisionId;
+        const body = fromPlainText(introductions[index]!, 'blocks', () => revisionId);
+        const bytes = new TextEncoder().encode(serializeDocument(body));
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Response.json({
+          ...item,
+          documentId: item.catalogueId,
+          revisionId,
+          body,
+          sha256: Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join(''),
+          licence: 'CC0-1.0',
+          subjectIds: [],
         });
       }
       const item = [...tags, scheme, setting].find(({ id }) => url.pathname === '/v1/subjects/' + id);
@@ -126,19 +157,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function NamesakeResults() {
+function NamesakeResults({ prepare = prepareBooks }: { prepare?: PreparePageFixture }) {
   return (
     <PageStory
       prepareSessionOnEntry
       visitor="Signed Out"
       path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
-      prepareFixture={prepareBooks}
+      prepareFixture={prepare}
     />
   );
 }
 
 export const Namesakes: Story = {
-  render: NamesakeResults,
+  render: () => <NamesakeResults />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
     await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
@@ -160,7 +191,7 @@ export const Namesakes: Story = {
 
 export const OriginalOpenings: Story = {
   name: 'Original openings alongside same-title catalogue books',
-  render: NamesakeResults,
+  render: () => <NamesakeResults />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
     const locale = getLocale();
@@ -171,6 +202,34 @@ export const OriginalOpenings: Story = {
     await expect(links.map((link) => link.getAttribute('href'))).toEqual(
       independent.map((id) => hostedOpeningHref(id, locale)),
     );
+    const previews = dialog.getAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
+    await userEvent.click(previews[0]!);
+    await expect(await dialog.findByText(introductions[0]!)).toBeVisible();
+    await userEvent.click(previews[1]!);
+    await expect(await dialog.findByText(introductions[1]!)).toBeVisible();
+    await expect(dialog.queryByText(introductions[0]!)).toBeNull();
+    await expect(links[0]!).toBeVisible();
+    await expect(links[1]!).toBeVisible();
+  },
+};
+
+const changingOpenings = () => prepareBooks(true);
+
+export const OriginalOpeningChanged: Story = {
+  render: () => <NamesakeResults prepare={changingOpenings} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    const copy = openingDiscoveryCopy[getLocale()];
+    await userEvent.click(await page.findByRole('button', { name: copy.find }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const previews = await dialog.findAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
+    await expect(previews).toHaveLength(2);
+    for (const preview of previews) {
+      await userEvent.click(preview);
+      await expect(await dialog.findByText(copy.previewFailed)).toBeVisible();
+      for (const text of introductions) await expect(dialog.queryByText(text)).toBeNull();
+    }
+    await expect(dialog.getAllByRole('link', { name: (name) => name.startsWith(copy.read) })).toHaveLength(2);
   },
 };
 

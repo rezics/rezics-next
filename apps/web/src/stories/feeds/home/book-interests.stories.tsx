@@ -259,6 +259,53 @@ export const WithoutFacets: StoryObj<typeof meta> = {
   play: waitForSample,
   render: () => member('/books', 'plain'),
 };
+
+export const RevertPreviewEdit: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: WithoutFacets.render!,
+  play: async ({ canvas, userEvent }) => {
+    const input = await canvas.findByRole('textbox', { name: m.books_discovery_ask() });
+    const pinned = { label: 'crossing' };
+    const unpin = { name: m.books_discovery_unpin(pinned) };
+    await userEvent.type(input, pinned.label + '{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.books_discovery_save_pin(pinned) }));
+    await canvas.findByRole('button', unpin);
+
+    // Only the second group of English matches contains War and Peace.
+    const label = 'the';
+    await userEvent.clear(input);
+    await userEvent.type(input, label + '{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.books_discovery_more({ label }) }));
+    const preview = within(canvas.getByRole('region', { name: label }));
+    const last = await preview.findByRole('link', { name: 'War and Peace' });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'tide');
+    canvas.getByRole('button', { name: m.books_discovery_revert({ phrases: label }) }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue(label);
+    await expect(last).toBeVisible();
+
+    const reset = () => canvas.getByRole('button', { name: m.books_discovery_reset() });
+    await userEvent.type(input, ' sea');
+    reset().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue('');
+    await expect(canvas.queryByRole('region', { name: label })).toBeNull();
+    await expect(canvas.getByRole('button', unpin)).toBeVisible();
+
+    // Without an applied phrase both the old and new input sources are empty.
+    await userEvent.click(
+      await canvas.findByRole('button', { name: m.books_discovery_more({ label: m.feeds_topic_catalogue() }) }),
+    );
+    await userEvent.type(input, 'voyage');
+    await userEvent.click(reset());
+    await expect(input).toHaveValue('');
+  },
+};
+
 let searchVisit: PageStoryContext | undefined;
 export const PinLiteralSearch: StoryObj<typeof meta> = {
   name: 'Pin, unpin and return from a literal Book search by keyboard',

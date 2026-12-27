@@ -1,8 +1,8 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { BookOpenTextIcon } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { BookOpenTextIcon, ChevronDownIcon } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { openingDiscoveryCopy } from '../books/opening-discovery-copy';
 import { hostedOpeningHref } from '../books/reader/address';
 import { readWithin } from '../kernel/read-deadline';
@@ -10,7 +10,44 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { titleCopy } from '../studio/manuscript-title-copy';
-import type { OpeningMatches } from './original-openings';
+import type { OpeningMatches, OpeningPreview } from './original-openings';
+
+type Match = OpeningMatches['items'][number];
+
+function OpeningExcerpt({
+  result,
+  locale,
+  onRefresh,
+}: {
+  result: OpeningPreview | undefined;
+  locale: Locale;
+  onRefresh: () => void;
+}) {
+  const copy = openingDiscoveryCopy[locale];
+  if (result === undefined) return <p>{m.candidate_loading({}, { locale })}</p>;
+  if (result === null) {
+    return (
+      <>
+        <p>{copy.previewFailed}</p>
+        <Button type="button" variant="outline" size="sm" className="ui-control" onClick={onRefresh}>
+          {copy.find}
+        </Button>
+      </>
+    );
+  }
+  if (!result.text) return <p>{copy.previewEmpty}</p>;
+  return (
+    <>
+      <p dir="auto">
+        {result.text}
+        {!result.complete && '…'}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {m.own_drafts_licence({}, { locale })} · <bdi>{result.licence}</bdi>
+      </p>
+    </>
+  );
+}
 
 export function OriginalOpeningDialog({ title, locale }: { title: string; locale: Locale }) {
   const copy = openingDiscoveryCopy[locale];
@@ -19,8 +56,21 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<OpeningMatches | null>();
   const [cursor, setCursor] = useState<string>();
+  const [preview, setPreview] = useState<{ item: Match; result?: OpeningPreview }>();
+  const previewId = useId();
   const results = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => {
+    const leave = () => {
+      request.current?.abort();
+      setPreview(undefined);
+      setOpen(false);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      request.current?.abort();
+    };
+  }, []);
   useLayoutEffect(() => {
     if (open && page !== undefined && cursor) results.current?.focus();
   }, [open, page, cursor]);
@@ -29,6 +79,7 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    setPreview(undefined);
     setCursor(after);
     setPage(undefined);
     const result = await readWithin(
@@ -42,7 +93,29 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
     if (!controller.signal.aborted) setPage(result);
   }
 
+  async function togglePreview(item: Match) {
+    request.current?.abort();
+    if (item === preview?.item) {
+      setPreview(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    setPreview({ item });
+    const result = await readWithin(
+      async (signal) => {
+        const { previewOriginalOpening } = await import('./original-openings');
+        signal.throwIfAborted();
+        return previewOriginalOpening({ data: { title, cursor, item }, signal });
+      },
+      controller.signal,
+      8000,
+    ).catch(() => null);
+    if (!controller.signal.aborted) setPreview({ item, result });
+  }
+
   const peers = page?.items.map((item) => item.catalogueId) ?? [];
+  const compare = peers.length > 1 || !!cursor || !!page?.nextCursor;
   return (
     <>
       <Button
@@ -62,7 +135,10 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
       <ResponsiveDialog
         open={open}
         onOpenChange={(next) => {
-          if (!next) request.current?.abort();
+          if (!next) {
+            request.current?.abort();
+            setPreview(undefined);
+          }
           setOpen(next);
         }}
         finalFocus={() => trigger.current ?? false}
@@ -79,32 +155,70 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
         >
           {page?.items.length ? (
             <ul className="divide-y">
-              {page.items.map(({ catalogueId, title: label }) => (
-                <li
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
-                  key={catalogueId}
-                >
-                  <div className="grid min-w-0 gap-1">
-                    <bdi className="font-medium wrap-anywhere">{label}</bdi>
-                    <ResourceIdentifier
-                      value={catalogueId}
-                      peers={peers}
-                      label={titleCopy[locale].bookId}
-                      locale={locale}
-                    />
-                  </div>
-                  <a
-                    className="ui-touch-target inline-flex items-center text-sm font-medium text-primary underline underline-offset-4"
-                    href={hostedOpeningHref(catalogueId, locale)}
+              {page.items.map((item) => {
+                const { catalogueId, title: label } = item;
+                const selected = preview?.item === item ? preview : undefined;
+                const name = label + ' · ' + shortenIdentifier(catalogueId, peers);
+                return (
+                  <li
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
+                    key={catalogueId}
                   >
-                    {copy.read}
-                    <span className="sr-only">
-                      {' '}
-                      · {label} · {shortenIdentifier(catalogueId, peers)}
-                    </span>
-                  </a>
-                </li>
-              ))}
+                    <div className="grid min-w-0 gap-1">
+                      <bdi className="font-medium wrap-anywhere">{label}</bdi>
+                      <ResourceIdentifier
+                        value={catalogueId}
+                        peers={peers}
+                        label={titleCopy[locale].bookId}
+                        locale={locale}
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                      {compare && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="ui-control"
+                          aria-expanded={!!selected}
+                          aria-controls={selected ? previewId : undefined}
+                          aria-label={copy.preview + ' · ' + name}
+                          onClick={() => void togglePreview(item)}
+                        >
+                          {copy.preview}
+                          <ChevronDownIcon
+                            data-icon="inline-end"
+                            aria-hidden="true"
+                            className={selected ? 'rotate-180' : ''}
+                          />
+                        </Button>
+                      )}
+                      <a
+                        className="ui-touch-target inline-flex items-center text-sm font-medium text-primary underline underline-offset-4"
+                        href={hostedOpeningHref(catalogueId, locale)}
+                      >
+                        {copy.read}
+                        <span className="sr-only"> · {name}</span>
+                      </a>
+                    </div>
+                    {selected && (
+                      <div
+                        id={previewId}
+                        className="min-w-0 basis-full space-y-1 py-1 text-sm leading-relaxed wrap-anywhere"
+                      >
+                        <OpeningExcerpt
+                          result={selected.result}
+                          locale={locale}
+                          onRefresh={() => {
+                            results.current?.focus();
+                            void load();
+                          }}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <>
