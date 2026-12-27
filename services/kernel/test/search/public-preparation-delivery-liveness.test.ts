@@ -316,6 +316,42 @@ test.each(['mixed', 'prepared'] as const)(
   },
 );
 
+test('a committed Type page holds the original lease for four turns and yields to a new delivery', async () => {
+  const owner = prefix();
+  const store = createPublicPreparationStore(pool, work, owner);
+  const seed = repairJob();
+  const job = {
+    consumer: { ...seed.consumer, physicalTarget: owner + 'subjects-g1' },
+    job: '0:' + crypto.randomUUID(),
+  };
+  const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+  const original = (await read(owner, id))!;
+  const revisions: string[] = [];
+  const worker = preparation(owner, async () => {
+    revisions.push((await read(owner, id))!.revision);
+    return { status: 'progress', job, typeFacetPage: true, cost };
+  });
+  try {
+    await worker.run(id, original.revision);
+  } finally {
+    await worker.stop();
+  }
+  expect(revisions).toHaveLength(4);
+  expect(new Set(revisions).size).toBe(1);
+  const next = (await read(owner, id))!;
+  expect(next.lease_until).toBe('0');
+  expect(next.revision).not.toBe(revisions[0]!);
+  const resumed = preparation(owner);
+  try {
+    await resumed.run(id, original.revision);
+    expect((await read(owner, id))!.revision).toBe(next.revision);
+    await resumed.run(id, next.revision);
+    expect(await read(owner, id)).toBeNull();
+  } finally {
+    await resumed.stop();
+  }
+});
+
 test('a retired physical generation ends the retained repair delivery', async () => {
   const owner = prefix();
   const store = createPublicPreparationStore(pool, work, owner);

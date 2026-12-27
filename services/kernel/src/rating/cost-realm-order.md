@@ -6,7 +6,7 @@ not a proxy for complete Search ordering.
 
 ## Native order primitives and complete Search readiness
 
-`createRealmRankOrderSource.readScoredCanonicalPartition` supplies the additional scored canonical-name seek.
+`createRealmRankOrderSource` supplies scored canonical-name heads and single-home refills.
 Search owns its binding into `realm-rating-native.ts`, complete predicate execution, merge and disclosure. The
 Semantic fixed-cut ID-key rebuild inventory is separate. The bounds below cover delivered Rating source, not
 integration, release, successful complete Search pages or native acceptance. The rebuild scheduling binding
@@ -59,14 +59,24 @@ the score projection writer; the additional native capture and bounded rebuild b
 
 ## Scored canonical call and update protocol
 
-Search calls `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
-observation, { deadline })` on the existing `createRealmRankOrderSource({ pool, access, tokens })` factory.
-`observation` is the complete result of `source.observe` for the same actor, Realm and question.
-Search opens the union of canonical and scored homes. The method copies the actor, request, continuation and
-observation before suspension and retains the original deadline through the existing bounded read/cleanup path.
-Before and after captures compare the complete canonical homes and committed `scoredHomes`, as well as all
-existing question/prior/publication/provenance/Realm bindings. The native read must match the observed home epoch
-and position. This applies to first, continuation, withheld and empty pages.
+Search opens with `source.readScoredCanonicalHeads(actor, { realmId, questionId, after }, observation, { deadline })`.
+[Rating](realm-rank-observation.ts) indexes both inventories once and seeks one row in every canonical home,
+then every remaining scored home. A successful batch includes an explicit page even for each empty seek.
+The complete capture before and after the batch compares both inventories and all selection evidence, even
+for a union of size zero. The first and last captures also cover the first and last authority checks. Before
+and after every intervening home read, Rating checks the Realm, selected question, prior and population
+home again. Each home transaction independently verifies ownership, epoch, position and publication.
+
+Let U be the size of the union of the P canonical and S scored homes, and D = 2 × max(1, U).
+The opening performs D selection checks, four inventory statements and U serial one-row seeks.
+This costs at most `D(10 + A_R + A_Q) + 4 + 5U` statements including controls and
+`D(7 + R_R + R_Q) + 4P + 6S + 6U` physical relation rows. The two inventory captures return
+`2(P+S)` entries. The indexed expectations and pages use O(P+S) memory.
+
+Search refills with `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
+observation, { deadline })`. Each refill has its own two complete captures, adding `2F(P+S)` inventory entries
+for F refills. Both calls copy the actor, request, continuation and complete observation from `source.observe`
+before suspension. All reads and cleanup retain the original deadline.
 
 `after` is null or `{ score: string, name: string | null, subjectId: string }`. The merged continuation
 compares against every home, including those with no remaining rows. Only returned subjects must belong
@@ -89,7 +99,7 @@ figure value fail the whole read; joins never discard or refill a candidate. Any
 rows, not a complete score tie. Index positioning is `O(log N+B)`; joined points add `O(B log F+B log T)` for figure
 and Subject relations. Retained memory is `O(P+S+B)`.
 
-A successful scored canonical read costs at most `29 + 2A_R + 2A_Q` statements/control statements and
+A successful single-home scored canonical read costs at most `29 + 2A_R + 2A_Q` statements/control statements and
 `17 + 4P + 6S + 3B + 2R_R + 2R_Q` physical relation rows, B <= 200. These include both complete captures,
 the native home point, generation/coverage points, rank seek and both candidate joins. If Semantic's whole
 population has no Subjects in a retained inventory home, a cursor-independent exact-prefix `LIMIT 1` probe

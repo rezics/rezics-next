@@ -16,6 +16,7 @@ import {
   conversationLong,
   conversationSpoilers,
   conversationPageSize,
+  expiredDiscussionCursor,
   conversationReview,
   conversationThreadCursor,
   conversationUntitled,
@@ -403,13 +404,12 @@ export const MissingDiscussion: Story = {
     path: threadHref({ id: missingDiscussionId, title: null }),
   },
 };
-const expiredOffset = Math.ceil(largeThreadReplyCount / conversationPageSize) * conversationPageSize;
 export const ExpiredContinuation: Story = {
   name: 'Restart an expired page of newest replies',
   args: {
     visitor: 'Signed Out',
     credentialMode: 'anonymous',
-    path: `${threadHref(largeConversationThread)}?sort=new&cursor=${encodeURIComponent(`replies/${expiredOffset}+=`)}`,
+    path: `${threadHref(largeConversationThread)}?sort=new&cursor=${encodeURIComponent(expiredDiscussionCursor)}`,
   },
   play: async ({ canvas }) => {
     const restart = await canvas.findByRole('link', { name: m.thread_page_restart() });

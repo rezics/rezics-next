@@ -15,13 +15,23 @@ This checks your status without sending another request. If you can participate 
 **Getting started** suggests a discussion or offers to start one. Open a thread to see whether you can reply.
 Use the Realm name above the conversation to return.
 
-For a protected Realm, a manager must add you. If asked, use **Copy account ID** on the
-membership notice and share it privately with the manager. **Check membership** refreshes
-your status.
-
 Find your memberships under **Your Realms**. Joining can also add a [follow](follows.md).
 After leaving, check **Library** under **Following** if you also want to stop updates.
 Your follow can remain active. Following alone gives no access to members-only discussions.
+
+### If a shared link opens Page not found
+
+The link alone grants no access. A missing page can mean the address is out of date or
+your account cannot read it. If you trust the sender, ask them privately to confirm the
+link. A public group with the same name may be a different Realm.
+
+1. Sign in with the account you want to use. If the page still won't open, choose
+   **Check account in Settings**. You can also open **Settings → Account**.
+2. Under **Your account**, check the handle and open **Account details** to see your
+   account ID. If you see an ID instead of a handle, select it to copy the full value.
+   Share it privately only if a trusted manager asks. A manager can add you to a protected Realm.
+3. Use your browser's **Back** button and choose **Try again**, or reopen the original
+   link. If the change is still pending, the same missing page can appear.
 
 ## Start a Realm
 

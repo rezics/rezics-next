@@ -1,4 +1,5 @@
 import { useSearchLibraryActionHost } from './library-action-port';
+import { SearchCriteria } from './search-context/coverage';
 import { SaveSearchFeed } from '../feeds/search-editor';
 import { websiteSignInHref } from '../session/return-target';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -1338,6 +1339,11 @@ export function SearchPage({
     ) : (
       <SaveQuery id="catalogue-search" selection={savedQuery} />
     ));
+  const feedState = fixedResourceScope ? committedState : (incoming?.queryState ?? committedState);
+  const showBookCriteria = bookType && (appliedBookTags.tags.length > 0 || ranges.some(([key]) => isBookCount(key)));
+  const feedTitle = [query.trim(), ...constraints.slice(0, 2).map((item, index) => chipLabel(item.text, index))]
+    .filter(Boolean)
+    .join(' · ');
   const feedAction = (standalone || fixedResourceScope) &&
     !filtersOnly &&
     !editing &&
@@ -1346,10 +1352,15 @@ export function SearchPage({
     data?.recovery?.status === 'ready' && (
       <SaveSearchFeed
         locale={locale}
-        state={fixedResourceScope ? committedState : (incoming?.queryState ?? committedState)}
-        title={[query.trim(), ...constraints.slice(0, 2).map((item, index) => chipLabel(item.text, index))]
-          .filter(Boolean)
-          .join(' · ')}
+        state={feedState}
+        criteria={
+          showBookCriteria && (
+            <div className="min-w-0 space-y-1 text-sm wrap-anywhere">
+              <SearchCriteria state={feedState} data={data} locale={locale} bookTagNames={tagNames} confirmation />
+            </div>
+          )
+        }
+        title={showBookCriteria && constraints.length > 2 ? feedTitle + ' …' : feedTitle}
         signInHref={saveAccess === 'signed-out' && searchHref ? websiteSignInHref(searchHref) : undefined}
       />
     );
@@ -1739,7 +1750,16 @@ export function SearchPage({
       locale={locale}
       type={type}
       selectedFacets={selectedFacets}
-      criteriaToolbar={criteriaToolbar ? { filters: filterEntrance, edit: editAction, feed: feedAction } : undefined}
+      criteriaToolbar={
+        criteriaToolbar
+          ? {
+              filters: filterEntrance,
+              edit: editAction,
+              feed: feedAction,
+              bookTagNames: bookType ? tagNames : undefined,
+            }
+          : undefined
+      }
       share={share}
       save={editing ? null : save}
       saveAccess={saveAccess}

@@ -1,6 +1,11 @@
 import { hasPublicBookSearchShape } from './request.ts';
 import type { PublicFilterDependencyKey } from '../semantic/index.ts';
-import type { PublicCanonicalCaptureInput, PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
+import type {
+  PublicCanonicalCaptureInput,
+  PublicFilterConsumerCaptureInput,
+  PublicFilterQueriedObservation,
+} from './public-filter-consumer-contract.ts';
+import type { CustodyRetainedDefinition } from './public-filter-custody-contract.ts';
 import type { compileFilter } from './filter.ts';
 import type { FilterRelease } from '@rezics/filter';
 import { admitFacets, codeFacet } from './facets.ts';
@@ -56,6 +61,17 @@ export function isTypeFacetCapture(input: PublicCanonicalCaptureInput) {
     input.pageSize === undefined &&
     input.rating === undefined &&
     input.ratingPhase === undefined
+  );
+}
+
+/** The retained purpose and exact prepared Subject binding must agree at repair and settlement. */
+export function isPreparedTypeFacet(definition: CustodyRetainedDefinition, queried: PublicFilterQueriedObservation) {
+  return (
+    isTypeFacetCapture(definition.capture) &&
+    queried.snapshot.kind === 'prepared' &&
+    /subjects-g[1-9][0-9]*$/.test(queried.consumer.physicalTarget) &&
+    definition.readDefinition === queried.consumer.readDefinition &&
+    definition.dependencyKeys.some((key) => key.kind === 'type')
   );
 }
 
