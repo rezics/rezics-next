@@ -40,6 +40,7 @@ import {
   KnowledgeIdSchema,
   KnowledgeNotebookMetadataSchema,
   KnowledgeOutlineSchema,
+  KnowledgeTitlePrefix,
   KnowledgePageQuerySchema,
   KnowledgePrivateDocumentSchema,
 } from './knowledge-schemas.ts';
@@ -71,6 +72,7 @@ function collaborationSchemas() {
         {
           ...KnowledgePageQuerySchema.properties,
           parentPlacementId: t.Optional(KnowledgeIdSchema),
+          titlePrefix: t.Optional(KnowledgeTitlePrefix),
         },
         { additionalProperties: false },
       ),
@@ -206,6 +208,7 @@ export function knowledgeCollaborationRoutes(app: ReturnType<typeof createApp>, 
               notebookId,
               {
                 ...knowledgePageInput(query),
+                ...(query.titlePrefix === undefined ? {} : { titlePrefix: query.titlePrefix }),
                 ...(query.parentPlacementId ? { parentPlacementId: query.parentPlacementId } : {}),
               },
               context,

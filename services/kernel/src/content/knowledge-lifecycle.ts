@@ -1,3 +1,4 @@
+import invalidateTitles from './knowledge-title-invalidate.sql';
 import type { Actor, AccessClient } from '../request/access.ts';
 import {
   authoritativeTimeValue,
@@ -295,6 +296,7 @@ export async function changeKnowledgeLifecycle(
       );
       const row = updated.rows[0];
       if (!row) throw new KnowledgeNotFoundError();
+      if (!asyncRestore) await invalidateTitles.run(tx, { route, notebook_id: owner.notebook_id });
       const changed: LifecycleRow = { ...current, ...row, current_publication_id: null };
       let progress: KnowledgeLifecycleProgress | null = null;
       let complete = true;
