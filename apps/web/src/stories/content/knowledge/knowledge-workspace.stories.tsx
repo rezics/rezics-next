@@ -22,6 +22,7 @@ import {
 import { KnowledgeNavigationReturnLink, useKnowledgeNavigationReturn } from '../../../knowledge/navigation-return-link';
 import { KnowledgeNotebookCollaborationPanel } from '../../../knowledge/notebook-collaboration-panel';
 import { backlinkExample } from './backlinks-example';
+import { bodyExample, type BodyScenario } from './body-example';
 import { titleExample, type TitleScenario } from './title-example';
 import { notebookAccessExample } from './notebook-access-example';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
@@ -84,6 +85,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   compare: 'available',
 };
 type Scenario =
+  | BodyScenario
   | TitleScenario
   | 'manuals'
   | 'handover'
@@ -282,13 +284,17 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
       provenance: null,
     };
   };
+  const bodies =
+    scenario === 'pageText' || scenario === 'pageTextMoved' || scenario === 'pageTextDenied'
+      ? bodyExample(scenario, heads, base, structureRevisionId)
+      : undefined;
   const titles =
     scenario === 'interrupted' || scenario === 'renamed' || scenario === 'revoked'
       ? titleExample(scenario, heads, base, structureRevisionId)
       : undefined;
   const operations: KnowledgePrivateOperations = {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential }),
-    read: async (address) => ({ state: 'ready', viewer, csrfToken, credential, head: heads.get(address.documentId)! }),
+    read: async (address) => ({ state: 'ready', viewer, csrfToken, credential, head: bodies?.open(address.documentId) ?? heads.get(address.documentId)! }),
     listNotebooks: async () => ({
       state: 'ready',
       page: {
@@ -340,6 +346,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     readOutline: async (request, binding) => {
       if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
       if (request.notebookId !== sourceId) return { state: 'not-found', status: 404 };
+      if (bodies) return bodies.outline(request.parentPlacementId, request.cursor);
       if (titles) return titles.outline(request.parentPlacementId);
       const currentBranch = (scenario === 'branches' || linked) && request.parentPlacementId === currentPlacementId;
       const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
@@ -505,6 +512,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     },
   };
   const navigation: KnowledgeNavigationOperations = {
+    ...(bodies ? { findTitles: bodies.findTitles, findBodies: bodies.findBodies } : {}),
     ...(titles ? { findTitles: titles.findTitles } : {}),
     read: async (request) => {
       if (request.kind === 'owned') {
@@ -541,7 +549,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
     const manuals = scenario === 'manuals';
     const archive = manuals ? exampleSources(scenario, archiveId) : undefined;
     const archiveAccess = manuals ? notebookAccessExample(credential, false) : undefined;
-    const shared = scenario === 'shared' || scenario === 'handover' || !!sources.navigation.findTitles;
+    const shared = scenario === 'shared' || scenario === 'handover' || (!!sources.navigation.findTitles && !sources.navigation.findBodies);
     const editing = scenario === 'handover';
     const collaborators = notebookAccessExample(credential, teamAccess || manuals, manuals);
     function Notebook() {
@@ -577,7 +585,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
         <KnowledgePrivateAccessEntry
           address={{ kind: 'resume', notebookId: params.notebookId, documentId: params.documentId }}
           access={
-            shared
+            sources.navigation.findBodies ? { ...access, navigationBinding: 'illustrative-workspace', history: 'denied', compare: 'denied' } : shared
               ? {
                   ...access,
                   collaborationRole: editing ? 'editor' : 'reader',
@@ -667,7 +675,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
     });
     const initial = manuals
       ? '/knowledge'
-      : scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared
+      : scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared || sources.navigation.findBodies
         ? `/knowledge/notebooks/${notebookId}`
         : scenario === 'reading'
           ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
@@ -706,6 +714,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const PageText: Story = {
+  args: { scenario: 'pageText' },
+  parameters: { docs: { description: { story: 'Find text → brass key. Pause after 64, retry at 128 and continue after 512. Open the two shift reports and return to the refreshed group. The first record changes on open.' } } },
+};
+export const PageTextDenied: Story = { args: { scenario: 'pageTextDenied' } };
+export const PageTextMoved: Story = { args: { scenario: 'pageTextMoved' } };
 export const FindPage: Story = { args: { scenario: 'interrupted' } };
 export const FindPageAfterRename: Story = { args: { scenario: 'renamed' } };
 export const FindPageAccessEnded: Story = { args: { scenario: 'revoked' } };

@@ -146,6 +146,7 @@ import {
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
+import { BodyArrival } from './body-arrival';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { focusPassage } from './scroll-to-passage';
@@ -214,6 +215,7 @@ export type KnowledgePrivatePageAccess =
       viewer: string;
       csrfToken: string;
       owner: string;
+      navigationBinding?: string;
       read: KnowledgePrivateAdmission;
       createNotebook: KnowledgePrivateAdmission;
       listNotebooks: KnowledgePrivateAdmission;
@@ -3242,6 +3244,8 @@ function PrivateKnowledgeEditor({
             <div hidden={preview}>
               <DocumentDraftFields
                 personal={!access.collaborationRole}
+                arrival={access.navigationBinding && !dirty && !preview && !formLocked && !editorPending
+                  ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
                 replaceBlock={replaceBlock}
@@ -3439,6 +3443,7 @@ function PrivateKnowledgeEditor({
 
 function DocumentDraftFields({
   personal,
+  arrival,
   referenceReturn,
   previewArticle,
   replaceBlock,
@@ -3459,6 +3464,7 @@ function DocumentDraftFields({
   mediaSelection = null,
 }: {
   personal: boolean;
+  arrival?: { head: KnowledgePrivateHead; binding: string } | undefined;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
   replaceBlock?: React.RefObject<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>;
@@ -3559,6 +3565,7 @@ function DocumentDraftFields({
         </span>
       </PageHeading>
       <div className="min-w-0 space-y-2">
+        {arrival && <BodyArrival {...arrival} editor={revealEdit} locale={locale} />}
         <RichTextEditor
           preset="knowledge"
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
@@ -3794,6 +3801,7 @@ export function KnowledgePrivatePage({
       viewer,
       csrfToken: session.csrfToken,
       memoReader,
+      navigationBinding: knowledgeNavigationBinding(viewer, session.csrfToken, sessionRevision, exposureRevision, locale),
       owner: JSON.stringify([
         viewer,
         session.csrfToken,

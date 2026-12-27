@@ -1,3 +1,5 @@
+import { NotebookBodySearch } from './body-search';
+import type { BodyRequest, BodyRead } from './body-read';
 import { NotebookTitleSearch } from './title-search';
 import type { TitleRequest, TitleRead } from './title-read';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -41,6 +43,7 @@ import { knowledgeNavigationControl, knowledgeNavigationLink } from './navigatio
 export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | 'unavailable' | 'signed-out';
 export type KnowledgeNavigationOperations = Readonly<{
   read: KnowledgeNavigationReader;
+  findBodies?: (request: BodyRequest, signal: AbortSignal) => Promise<BodyRead>;
   findTitles?: (request: TitleRequest) => Promise<TitleRead>;
   organization?: OrganizationOperations;
   canCreateChild?: boolean;
@@ -238,15 +241,16 @@ function KnowledgeNavigationOwner({
   returning?: KnowledgeNavigationReturn | undefined;
 }) {
   const [initialized, setInitialized] = useState(false);
-  const [search, setSearch] = useState<string>();
-  const [closedSearch, setClosedSearch] = useState(false);
+  const [search, setSearch] = useState<{ mode: 'title' | 'body'; query: string }>();
+  const [closedSearch, setClosedSearch] = useState<'title' | 'body'>();
   const initial = useRef<KnowledgeNavigationRestoration & { frontier: KnowledgeNavigationFrontier }>(null);
   const [reading, setReading] = useState<KnowledgeNavigationReading>();
   useLayoutEffect(() => {
     if (!initial.current) {
       const restored = address.kind === 'outline' ? returning?.take(binding, address.notebookId) : undefined;
       if (address.kind === 'owned') returning?.clear();
-      if (restored?.frontier?.titles) setSearch(restored.frontier.titles.titlePrefix);
+      if (restored?.frontier?.titles) setSearch({ mode: 'title', query: restored.frontier.titles.titlePrefix });
+      if (restored?.frontier?.bodies) setSearch({ mode: 'body', query: restored.frontier.bodies.q });
       initial.current = {
         ...restored,
         frontier: restored?.frontier ?? knowledgeNavigationRoot(address),
@@ -272,12 +276,13 @@ function KnowledgeNavigationOwner({
     };
   }, [JSON.stringify(address), binding, operations, returning]);
   if (address.kind === 'outline' && initialized && initial.current) {
-    if (search !== undefined && operations.findTitles) {
+    if (search && (search.mode === 'body' ? operations.findBodies : operations.findTitles)) {
+      const SearchView = search.mode === 'body' ? NotebookBodySearch : NotebookTitleSearch;
       return (
-        <NotebookTitleSearch
+        <SearchView
           conceal={conceal}
           notebookId={address.notebookId}
-          initial={search}
+          initial={search.query}
           locale={locale}
           operations={operations}
           binding={binding}
@@ -286,7 +291,7 @@ function KnowledgeNavigationOwner({
           close={() => {
             initial.current?.orientation?.cancel();
             initial.current = { frontier: knowledgeNavigationRoot(address), expired: false };
-            setClosedSearch(true);
+            setClosedSearch(search.mode);
             setSearch(undefined);
           }}
         />
@@ -296,7 +301,8 @@ function KnowledgeNavigationOwner({
       <KnowledgeOutlineOwner
         address={address}
         frontier={initial.current.frontier}
-        find={!embedded && operations.findTitles ? setSearch : undefined}
+        find={!embedded && operations.findTitles ? (query) => setSearch({mode:'title',query}) : undefined}
+        findBody={!embedded && operations.findBodies ? (query) => setSearch({mode:'body',query}) : undefined}
         focusFind={closedSearch}
         expired={initial.current.expired}
         locale={locale}
@@ -493,6 +499,7 @@ function NavigationFailure({
 
 function KnowledgeOutlineOwner({
   find,
+  findBody,
   focusFind,
   address,
   frontier,
@@ -507,7 +514,8 @@ function KnowledgeOutlineOwner({
 }: {
   address: Extract<KnowledgeNavigationAddress, { kind: 'outline' }>;
   find: ((query: string) => void) | undefined;
-  focusFind: boolean;
+  findBody: ((query: string) => void) | undefined;
+  focusFind: 'title' | 'body' | undefined;
   frontier: KnowledgeNavigationFrontier;
   expired: boolean;
   operations: KnowledgeNavigationOperations;
@@ -553,6 +561,7 @@ function KnowledgeOutlineOwner({
       {reading ? (
         <KnowledgeOutlineRows
           find={find}
+          findBody={findBody}
           focusFind={focusFind}
           reading={reading}
           locale={locale}
@@ -605,7 +614,8 @@ export function KnowledgeOutlineRows({
 }: {
   reading: KnowledgeOutlineReading;
   find?: ((query: string) => void) | undefined;
-  focusFind?: boolean;
+  findBody?: ((query: string) => void) | undefined;
+  focusFind?: 'title' | 'body' | undefined;
   inspectNote?: InspectNote | undefined;
   canCreateChild: boolean;
   locale: string;
@@ -670,12 +680,23 @@ export function KnowledgeOutlineRows({
                 </Button>
               )}
             </div>
+            {props.findBody && (
+              <Button
+                type="button"
+                variant="outline"
+                className={knowledgeNavigationControl}
+                autoFocus={props.focusFind === 'body'}
+                onClick={() => props.findBody?.(query.trim())}
+              >
+                {m.knowledge_body_open({}, options)}
+              </Button>
+            )}
             {props.find && (
               <Button
                 type="button"
                 variant="outline"
                 className={knowledgeNavigationControl}
-                autoFocus={props.focusFind}
+                autoFocus={props.focusFind === 'title'}
                 onClick={() => props.find?.(query.trim())}
               >
                 {m.knowledge_find_open({}, options)}

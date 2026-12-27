@@ -39,6 +39,7 @@ export const operationGroups = {
   'knowledge_memo.trash': 'knowledge_memo.trash',
   'knowledge_memo.restore': 'knowledge_memo.restore',
   'knowledge_notebook.owned_list': 'knowledge_notebook.owned_list',
+  'knowledge_notebook.search': 'knowledge_notebook.search',
   'knowledge_notebook.outline': 'knowledge_notebook.outline',
   'knowledge_notebook.metadata': 'knowledge_notebook.metadata',
   'knowledge_notebook.rename': 'knowledge_notebook.rename',

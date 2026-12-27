@@ -1,3 +1,4 @@
+import type { BodyPosition } from './body-read';
 import type { TitlePosition } from './title-read';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type {
@@ -14,6 +15,7 @@ export type KnowledgeNavigationFrontier = Readonly<{
   breadcrumbs: readonly KnowledgeBreadcrumb[];
   structureRevisionId?: string;
   titles?: TitlePosition;
+  bodies?: BodyPosition & { revisionId: string };
 }>;
 export type KnowledgeNavigationSnapshot = Readonly<{
   state: 'preparing' | 'ready' | 'denied' | 'unavailable' | 'changed' | 'signed-out' | 'retired';

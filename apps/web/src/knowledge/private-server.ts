@@ -1,3 +1,4 @@
+import { admitBodyPage, validBodyQuery, type BodyRead } from './body-read';
 import { admitTitlePage, type TitleRead } from './title-read';
 import { memoChange, memoQuery, readMemo, writeMemo, type MemoResult, type MemoOutcome } from './memo';
 import { admitReferenceManifest, parseReferenceTarget } from './reference-model';
@@ -731,6 +732,35 @@ export const readKnowledgeNavigationVisit = createServerFn({ method: 'POST' })
     } catch (error) {
       if (isPlatformClosedError(error)) return { state: 'unavailable' };
       throw error;
+    }
+  });
+
+export const readNotebookBodies = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || typeof value.q !== 'string' || !validBodyQuery(value.q))
+      throw new Error('Invalid notebook phrase');
+    return {
+      notebookId: boundedId(value.notebookId, 'notebook'),
+      expected: expectedSession(value.expected),
+      q: value.q.trim(),
+      cursor: navigationCursor(value.cursor),
+    };
+  })
+  .handler(async ({ data }): Promise<BodyRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      const result = await kernelClient()
+        .accounts({ accountId: identity.viewer })
+        .knowledge.notebooks({ notebookId: data.notebookId })
+        .documents.$search.post(
+          { q: data.q, ...(data.cursor ? { cursor: data.cursor } : {}) },
+          { headers: { authorization: identity.authorization }, fetch: { ...notebookFetch, signal: getRequest().signal } },
+        );
+      return admitBodyPage(result.status, result.error ? null : result.data, data.notebookId, data);
+    } catch {
+      return { state: 'unavailable' };
     }
   });
 
