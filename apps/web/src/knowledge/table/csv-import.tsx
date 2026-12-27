@@ -27,7 +27,9 @@ export function CsvImport(props: Props) {
   const [failed, setFailed] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => choose.current?.focus(), []);
+  useLayoutEffect(() => {
+    if (!reading) choose.current?.focus();
+  }, [reading]);
   useTableDeparture(!!file, copy);
 
   async function open(selected: File) {
