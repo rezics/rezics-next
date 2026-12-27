@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ChevronRight, Eye, EyeOff, Play } from 'lucide-react';
 import type { TrialAddress, TrialRoute } from '@rezics/narrata';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
@@ -15,8 +16,8 @@ type Props = {
   audit: DraftAudit;
   busy: boolean;
   advance: (all: boolean) => void;
-  jump: (address: TrialAddress & { reason?: 'missing' }, route?: TrialRoute) => void;
-  replay: (route: TrialRoute) => void;
+  jump: (from: HTMLElement, address: TrialAddress & { reason?: 'missing' }, route?: TrialRoute) => void;
+  replay: (from: HTMLElement, route: TrialRoute) => void;
   inspect: () => void;
 };
 
@@ -29,6 +30,7 @@ function Review({ audit, jump, replay }: Props) {
   const [reveal, setReveal] = useState(false);
   const [filter, setFilter] = useState<keyof Findings>();
   const [page, setPage] = useState(1);
+  const review = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   if (!result) return null;
   const { groups, sampled, finished, tried, options, truncated, incomplete } = result;
@@ -36,6 +38,11 @@ function Review({ audit, jump, replay }: Props) {
   const active = filter ?? categories[0];
   const rows = active ? groups[active] : [];
   const start = (page - 1) * pageSize;
+  const filters = categories.map((value) => ({ value, label: copy[value] + ' · ' + groups[value].length }));
+  function select(value: keyof Findings) {
+    setFilter(value);
+    setPage(1);
+  }
   function goTo(next: number) {
     setPage(next);
     requestAnimationFrame(() => {
@@ -56,10 +63,19 @@ function Review({ audit, jump, replay }: Props) {
         {!active && !incomplete && !truncated && <p className="pt-2 font-medium">{copy.empty}</p>}
       </div>
       {active && (
-        <div className="grid min-w-0 gap-3 border-t pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {categories.map((group) => {
-              const label = copy[group] + ' · ' + groups[group].length;
+        <div ref={review} className="grid min-w-0 gap-3 border-t pt-3">
+          {reveal && (
+            <ChoiceField
+              wrap
+              className="md:hidden"
+              value={active}
+              items={filters}
+              onValueChange={select}
+              aria-label={m.library_filtered_status_predicate({}, { locale })}
+            />
+          )}
+          <div className={reveal ? 'hidden flex-wrap items-center gap-2 md:flex' : 'flex flex-wrap items-center gap-2'}>
+            {filters.map(({ value: group, label }) => {
               return reveal ? (
                 <Button
                   key={group}
@@ -67,10 +83,7 @@ function Review({ audit, jump, replay }: Props) {
                   variant={group === active ? 'default' : 'outline'}
                   aria-pressed={group === active}
                   className="ui-control"
-                  onClick={() => {
-                    setFilter(group);
-                    setPage(1);
-                  }}
+                  onClick={() => select(group)}
                 >
                   {label}
                 </Button>
@@ -86,7 +99,10 @@ function Review({ audit, jump, replay }: Props) {
             className="ui-control w-fit"
             variant="outline"
             aria-expanded={reveal}
-            onClick={() => setReveal(!reveal)}
+            onClick={() => {
+              setReveal(!reveal);
+              if (!reveal) requestAnimationFrame(() => review.current?.scrollIntoView({ block: 'start' }));
+            }}
           >
             {reveal ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
             {reveal ? copy.hide : copy.reveal}
@@ -146,7 +162,7 @@ function Review({ audit, jump, replay }: Props) {
                               type="button"
                               variant="outline"
                               className="ui-control"
-                              onClick={() => replay(route)}
+                              onClick={(event) => replay(event.currentTarget, route)}
                             >
                               <Play aria-hidden />
                               {copy.replayTo}
@@ -156,7 +172,9 @@ function Review({ audit, jump, replay }: Props) {
                             type="button"
                             variant="secondary"
                             className="ui-control"
-                            onClick={() => jump({ ...address, ...(reason && { reason }) }, route)}
+                            onClick={(event) =>
+                              jump(event.currentTarget, { ...address, ...(reason && { reason }) }, route)
+                            }
                           >
                             {local && choicePointId ? choiceCopy[locale].edit : copy.source}
                             <ChevronRight aria-hidden />
