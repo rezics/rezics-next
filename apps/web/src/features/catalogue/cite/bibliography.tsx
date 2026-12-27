@@ -193,13 +193,13 @@ export function Output({
           className="@container/export min-w-0 gap-3"
         >
           <TabsList
-            className="grid w-full max-w-full grid-cols-6 rounded-2xl group-data-horizontal/tabs:h-auto @md/export:flex @md/export:w-fit [&>button]:h-auto [&>button]:min-h-8 [&>button]:whitespace-normal [&>button]:pointer-coarse:min-h-11"
+            className="grid w-full max-w-full grid-cols-6 rounded-2xl group-data-horizontal/tabs:h-auto @md/export:flex @md/export:w-fit [&>button]:h-auto [&>button]:min-h-8 [&>button]:flex-auto [&>button]:pointer-coarse:min-h-11"
             aria-label={m.asset_search_format({}, o)}
           >
-            <TabsTrigger value="text" className="col-span-2">
+            <TabsTrigger value="text" className="col-span-2 whitespace-normal">
               {m.editor_preferences_plain({}, o)}
             </TabsTrigger>
-            <TabsTrigger value="inline" className="col-span-2">
+            <TabsTrigger value="inline" className="col-span-2 whitespace-normal">
               {m.cite_inline({}, o)}
             </TabsTrigger>
             <TabsTrigger value="chicago" className="col-span-2">

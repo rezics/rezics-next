@@ -131,6 +131,40 @@ After editing or reordering, check and export again. Replace pasted text in your
 document, since the numbers may have changed. The project keeps your locations.
 The selection for a sentence lasts only for the current preview.
 
+### Paste a Chicago book note
+
+For a paper using Chicago 18 notes and bibliography, put your passages in
+document order. Choose **Check & export** → **Chicago** for an English note
+about a print book. Your editor supplies the footnote or endnote number.
+
+1. Pick a passage by position, location and edition. Check the title against
+   the title page. Remove catalogue labels such as a binding description.
+   Check the credits, publisher and year against your copy and **Sources**.
+2. Use **Add author** for missing names or **Edit** to correct the location.
+   Enter a page or both ends of a range, such as `pp. 125–127`. Cite prints
+   `125–27`. Leave the location blank for the whole book. Saving checks
+   the list again and returns to the passage if the records are current.
+3. Check the **Full note** for the first use. For example, Rin Hayashi,
+   *The Atlas of Borrowed Days*, trans. Mara Chen (Lantern Quay Press, 2019), 10.
+   For another passage from this edition, check the short title and supply
+   family names or a group name if asked. The result might read Hayashi,
+   *Atlas of Borrowed Days*, 45–46. Choose **Use full note** if the first
+   mention is missing from your paper. Keep the publication details when
+   two editions could share a short note.
+4. Choose **Copy citation**. Insert a note in your editor and paste. Check that
+   the book title is italic. Plain text loses formatting. If copying fails,
+   select the preview and copy it manually.
+
+Check the title and names again for each passage. Changes inside a preview
+last only for that choice of passage and note form. Save a project to keep
+locations and added authors. After reordering or editing, check every pasted
+note against the new order, especially which passage now needs the full note.
+
+Use this for a single-volume book with one or two authors, one publisher,
+a year and at most one editor or translator. For a numbered or revised edition,
+electronic book, chapter, complex credits or a formatted bibliography, use a
+citation manager with your complete record.
+
 ### Take sources to a citation manager
 
 1. Choose **CSL-JSON**. Check the source count. Two page references to one edition
