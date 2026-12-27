@@ -58,6 +58,41 @@ CREATE TYPE search.public_filter_ack_basis_v1 AS (
 
 
 --
+-- Name: admit_literal_step(text, text, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.admit_literal_step(target text, expected text, proof jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- VOLATILE and READ COMMITTED give the gate read its own snapshot after
+  -- acquiring the same admission lock as the other retained copies.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN RETURN false; END IF;
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended(target,741));
+  PERFORM FROM search.public_filter_target t
+    JOIN search.public_filter_registration r USING (partition_no,physical_target)
+    JOIN semantic.public_filter_bootstrap b
+      ON (b.partition_no,b.bootstrap)=(r.partition_no,(proof->>'bootstrap')::uuid)
+    JOIN search.public_filter_observation o ON (o.partition_no,o.registration)=(r.partition_no,r.id)
+    JOIN search.public_filter_pit l ON (l.partition_no,l.observation)=(o.partition_no,o.observation)
+    WHERE (t.partition_no,t.physical_target,t.incarnation)=(0,target,expected)
+      AND NOT EXISTS (SELECT FROM search.identity_writer_gate g
+        WHERE g.partition_no=0 AND g.physical_target=target AND g.publication_fence IS NOT NULL)
+      AND r.id=proof->>'registration' AND r.state='active' AND r.consumer=proof->>'consumer'
+      AND r.consumer_bootstrap='0:'||b.bootstrap::text AND r.consumer_work=proof->>'work'
+      AND b.snapshot_kind='prepared' AND b.publication_job IS NULL AND b.state='begun' AND b.queried IS NULL
+      AND b.consumer=proof->>'source' AND b.coverage_publication=(proof->>'publication')::uuid
+      AND o.observation=proof->>'observation' AND o.state='open' AND o.queried=proof->>'queried'
+      AND o.covered=proof->>'covered' AND o.prepared_build IS NULL AND o.stock_rank_execution IS NULL
+      AND o.expires_at>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+      AND l.id=proof->>'pit' AND l.state='owned'
+    FOR SHARE OF t,r,b,l FOR UPDATE OF o;
+  RETURN FOUND;
+END
+$$;
+
+
+--
 -- Name: adopt_subject_receiver_page_v1(bigint, integer); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1914,6 +1949,13 @@ BEGIN
    WHERE (p.partition_no,p.registration,p.build,p.generation)=(s.partition_no,s.registration,s.build,s.generation)
      AND p.population_job IS NOT NULL AND p.raw_exhausted AND p.state='active'
      AND p.segment_state IN ('building','complete') AND p.verified_raw>s.changed;
+  -- A scored seal relies on immutable contiguous appends. Losing even
+  -- one row permanently retires the order, including during abort.
+  UPDATE search.public_filter_prepared p SET state='erasing',segment_state='erasing'
+    FROM (SELECT DISTINCT partition_no,registration,build,generation
+            FROM original_segments WHERE literal_subject IS NOT NULL) s
+   WHERE (p.partition_no,p.registration,p.build,p.generation)=(s.partition_no,s.registration,s.build,s.generation)
+     AND p.literal_rank AND p.state='active';
   RETURN NULL;
 END
 $$;
@@ -3273,14 +3315,21 @@ CREATE FUNCTION search.require_generation_population_batch() RETURNS trigger
     AS $$
 BEGIN
   IF EXISTS (
-    SELECT FROM (SELECT DISTINCT partition_no,registration,build,generation FROM appended
-                  WHERE raw_ordinal>=1000 OR output_ordinal>=1000) a
+    SELECT FROM (
+      SELECT partition_no,registration,build,generation,count(*) AS n,
+             count(literal_subject) AS ranked,min(raw_ordinal) AS lo,max(raw_ordinal) AS hi
+      FROM appended WHERE raw_ordinal>=1000 OR output_ordinal>=1000 OR literal_subject IS NOT NULL
+      GROUP BY partition_no,registration,build,generation
+    ) a
     WHERE NOT EXISTS (SELECT FROM search.public_filter_prepared p
       WHERE (p.partition_no,p.registration,p.build,p.generation)=(a.partition_no,a.registration,a.build,a.generation)
-        AND p.population_job IS NOT NULL AND p.state='active' AND p.segment_state='building'
-        AND NOT p.raw_exhausted FOR SHARE OF p)
+        AND p.state='active' AND p.segment_state='building'
+        AND ((p.population_job IS NOT NULL AND NOT p.raw_exhausted AND a.ranked=0)
+          OR (p.literal_rank AND TG_OP='INSERT' AND a.ranked=a.n AND a.n<=100
+            AND a.lo=p.raw_count-a.n AND a.hi=p.raw_count-1))
+      FOR SHARE OF p)
   ) THEN
-    RAISE EXCEPTION 'A wide prepared segment requires its original private generation build' USING ERRCODE='23514';
+    RAISE EXCEPTION 'Prepared segment exceeds its enrolled build' USING ERRCODE='23514';
   END IF;
   RETURN NULL;
 END
@@ -5394,6 +5443,7 @@ CREATE TABLE search.public_filter_observation (
     book_rank_copy_cut jsonb,
     stock_rank_execution uuid,
     window_retry_after bigint,
+    literal_prefix text COLLATE pg_catalog."C",
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
@@ -5662,7 +5712,10 @@ CREATE TABLE search.public_filter_preparation_segment (
     raw_ordinal integer NOT NULL,
     output_ordinal integer,
     payload jsonb NOT NULL,
+    literal_subject uuid,
+    literal_score_key double precision,
     CONSTRAINT public_filter_preparation_segment_generation_check CHECK (((generation > (0)::numeric) AND (scale(generation) = 0))),
+    CONSTRAINT public_filter_preparation_segment_literal_check CHECK ((((literal_subject IS NULL) AND (literal_score_key IS NULL)) OR ((literal_subject IS NOT NULL) AND (literal_score_key IS NOT NULL) AND (literal_score_key > '-Infinity'::double precision) AND (literal_score_key < (0)::double precision) AND (output_ordinal IS NOT NULL) AND (output_ordinal = raw_ordinal)))),
     CONSTRAINT public_filter_preparation_segment_output_ordinal_check CHECK ((output_ordinal >= 0)),
     CONSTRAINT public_filter_preparation_segment_raw_ordinal_check CHECK ((raw_ordinal >= 0))
 );
@@ -5688,11 +5741,13 @@ CREATE TABLE search.public_filter_prepared (
     population_verified boolean DEFAULT false NOT NULL,
     verified_raw integer DEFAULT 0 NOT NULL,
     verified_output integer DEFAULT 0 NOT NULL,
+    literal_rank boolean DEFAULT false NOT NULL,
     CONSTRAINT public_filter_prepared_check CHECK (((output_count >= 0) AND (output_count <= raw_count))),
     CONSTRAINT public_filter_prepared_check1 CHECK (((verified_output >= 0) AND (verified_output <= verified_raw))),
     CONSTRAINT public_filter_prepared_facet_shape CHECK (((segment_state <> 'facet'::text) OR ((raw_count = 0) AND (output_count = 0) AND (NOT raw_exhausted) AND (source_cursor IS NULL) AND (population_job IS NULL) AND (NOT population_verified) AND (verified_raw = 0) AND (verified_output = 0)))),
     CONSTRAINT public_filter_prepared_generation_check CHECK (((generation > (0)::numeric) AND (scale(generation) = 0))),
-    CONSTRAINT public_filter_prepared_raw_count_check CHECK (((raw_count >= 0) AND ((population_job IS NOT NULL) OR (raw_count <= 1000)))),
+    CONSTRAINT public_filter_prepared_literal_check CHECK (((NOT literal_rank) OR ((population_job IS NULL) AND (raw_count = output_count) AND (partition_no = 0) AND (generation = (1)::numeric) AND ((state = 'erasing'::text) OR ((source_cursor IS NOT NULL) AND (segment_state = ANY (ARRAY['building'::text, 'complete'::text]))))))),
+    CONSTRAINT public_filter_prepared_raw_count_check CHECK (((raw_count >= 0) AND ((population_job IS NOT NULL) OR literal_rank OR (raw_count <= 1000)))),
     CONSTRAINT public_filter_prepared_rows_check CHECK ((octet_length(rows) <= 1048576)),
     CONSTRAINT public_filter_prepared_segment_state_check CHECK ((segment_state = ANY (ARRAY['legacy'::text, 'building'::text, 'complete'::text, 'erasing'::text, 'facet'::text]))),
     CONSTRAINT public_filter_prepared_source_cursor_check CHECK ((octet_length(source_cursor) <= 4096)),
@@ -7479,6 +7534,13 @@ CREATE INDEX public_filter_observation_covered ON search.public_filter_observati
 
 
 --
+-- Name: public_filter_observation_literal_due; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_observation_literal_due ON search.public_filter_observation USING btree (literal_prefix, GREATEST(expires_at, window_retry_after), observation) WHERE (literal_prefix IS NOT NULL);
+
+
+--
 -- Name: public_filter_observation_prepared_build; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -7539,6 +7601,20 @@ CREATE INDEX public_filter_pit_reader ON search.public_filter_pit USING btree (r
 --
 
 CREATE INDEX public_filter_pit_siblings ON search.public_filter_pit USING btree (partition_no, id, observation) WHERE ((state = 'owned'::text) AND (reader_scope IS NOT NULL));
+
+
+--
+-- Name: public_filter_preparation_segment_literal_order; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_preparation_segment_literal_order ON search.public_filter_preparation_segment USING btree (partition_no, registration, build, generation, literal_score_key, literal_subject) WHERE (literal_subject IS NOT NULL);
+
+
+--
+-- Name: public_filter_preparation_segment_literal_subject; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX public_filter_preparation_segment_literal_subject ON search.public_filter_preparation_segment USING btree (partition_no, registration, build, generation, literal_subject) WHERE (literal_subject IS NOT NULL);
 
 
 --

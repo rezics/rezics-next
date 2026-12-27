@@ -49,6 +49,13 @@ import repairPages from './public-filter-custody-repair-pages.sql';
 import repairState from './public-filter-custody-repair-state.sql';
 import facetMarker from './public-filter-facet-marker.sql';
 import facetReceipt from './public-filter-facet-receipt.sql';
+import openLiteral from './public-filter-literal-open.sql';
+import appendLiteral from './public-filter-literal-append.sql';
+import readLiteral from './public-filter-literal-read.sql';
+import dueLiterals from './public-filter-literal-due.sql';
+import fenceLiteral from './public-filter-literal-fence.sql';
+import removeLiteral from './public-filter-literal-remove.sql';
+import { literalAdvance, literalBinding, literalHits, literalPosition, literalSeek } from './public-filter-scored.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -656,6 +663,7 @@ function preparationFrontier(
         output_count: number;
         source_cursor: string | null;
         raw_exhausted: boolean;
+        literal_rank?: boolean;
         population_job?: string | null;
         population_verified?: boolean;
       }
@@ -666,8 +674,14 @@ function preparationFrontier(
     state: row.segment_state,
     rawCount: row.raw_count,
     outputCount: row.output_count,
-    after: row.source_cursor === null ? undefined : decode(row.source_cursor),
+    after:
+      row.source_cursor === null
+        ? undefined
+        : row.literal_rank
+          ? literalPosition(row.source_cursor)
+          : decode(row.source_cursor),
     rawExhausted: row.raw_exhausted,
+    ...(row.literal_rank ? { literal: true as const } : {}),
     ...(row.population_job ? { populationVerified: row.population_verified === true } : {}),
   };
 }
@@ -3191,7 +3205,7 @@ export function createPublicFilterCustody(
         const result = await sql(
           pool,
           meter,
-          `SELECT population_job,population_verified,segment_state,raw_count,output_count,source_cursor,raw_exhausted
+          `SELECT population_job,population_verified,segment_state,raw_count,output_count,source_cursor,raw_exhausted,literal_rank
            FROM search.public_filter_prepared
            WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4::numeric)`,
           [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
@@ -3199,6 +3213,38 @@ export function createPublicFilterCustody(
         return {
           status: 'found' as const,
           frontier: preparationFrontier(result.rows[0]),
+          cost: meter,
+        };
+      });
+    },
+    openLiteralStep(request, context) {
+      const input = copyCustodyInput(request);
+      queried(input.queried);
+      registration(input.registration);
+      const binding = literalBinding(input);
+      return run(context, async (meter, lifetime) => {
+        const use = { observation: input.queried.snapshot.observation, token: randomUUID() };
+        // The volatile admission function takes the publication lock, then
+        // reads its fresh gate and the original owners inside this statement.
+        meter.statements += 2;
+        const result = await sql(
+          pool,
+          meter,
+          openLiteral.sql,
+          nativeQueryValues(openLiteral, {
+            ...binding,
+            token: use.token,
+            expires: String(Math.min(lifetime.deadline, Date.now() + 300_000)),
+          }),
+          { points: 8, keys: 12, writes: 1 },
+        );
+        const row = result.rows[0];
+        if (!row) throw new Failure('observation_lost');
+        return {
+          status: 'acquired' as const,
+          use,
+          frontier: preparationFrontier(row.segment_state === null ? undefined : row),
+          ...(row.queried && { queried: decode<PublicFilterQueriedObservation>(row.queried) }),
           cost: meter,
         };
       });
@@ -3215,6 +3261,32 @@ export function createPublicFilterCustody(
       for (const [index, entry] of input.entries.entries()) {
         requireValue(entry.rawOrdinal === input.expected.rawCount + index);
         if (entry.outputOrdinal !== null) requireValue(Number.isInteger(entry.outputOrdinal));
+      }
+      if (input.literal) {
+        queried(input.literal.queried);
+        const { use } = input.literal;
+        const advance = literalAdvance(input);
+        const n = input.entries.length;
+        return run(context, async (meter) => {
+          meter.statements += 2;
+          // Include the transition table, ordinal keys and inserted witnesses.
+          meter.rows += 2 + 4 * n;
+          const result = await sql(pool, meter, appendLiteral.sql, nativeQueryValues(appendLiteral, advance), {
+            points: 10,
+            keys: 24 + n,
+            writes: 2 + n + Number(input.rawExhausted),
+          });
+          const row = result.rows[0];
+          if (!row || (!row.replayed && row.added !== n) || Boolean(row.queried) !== input.rawExhausted)
+            throw new Failure('observation_lost');
+          if (!row.replayed) meter.frontierWrites++;
+          await wakeDrainedReference(use.observation, meter);
+          return {
+            status: row.replayed ? ('replayed' as const) : ('appended' as const),
+            ...(row.queried && { queried: decode<PublicFilterQueriedObservation>(row.queried) }),
+            cost: meter,
+          };
+        });
       }
       return run(context, async (meter) => {
         const known = await registered(input.registration, meter);
@@ -3234,7 +3306,7 @@ export function createPublicFilterCustody(
           const saved = await sql(
             client,
             meter,
-            `SELECT population_job,state,segment_state,raw_count,output_count,source_cursor,raw_exhausted
+            `SELECT population_job,state,segment_state,raw_count,output_count,source_cursor,raw_exhausted,literal_rank
              FROM search.public_filter_prepared
              WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4::numeric) FOR UPDATE`,
             [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
@@ -3242,6 +3314,7 @@ export function createPublicFilterCustody(
           const row = saved.rows[0];
           if (
             !row ||
+            row.literal_rank ||
             (row.population_job && row.population_job !== input.populationJob) ||
             row.state !== 'active' ||
             (row.segment_state !== 'building' && row.segment_state !== 'complete')
@@ -3366,9 +3439,7 @@ export function createPublicFilterCustody(
       text(input.build);
       text(input.covered.observation);
       requireValue(typeof input.generation === 'bigint' && input.generation > 0n);
-      requireValue(
-        Number.isInteger(input.rawCount) && input.rawCount >= 0 && (input.rawCount <= 1000 || !!input.populationJob),
-      );
+      requireValue(Number.isInteger(input.rawCount) && input.rawCount >= 0 && input.rawCount < 2 ** 31);
       requireValue(
         Number.isInteger(input.outputCount) && input.outputCount >= 0 && input.outputCount <= input.rawCount,
       );
@@ -3380,7 +3451,7 @@ export function createPublicFilterCustody(
           const prepared = await sql(
             client,
             meter,
-            `SELECT population_job,state,segment_state,raw_count,output_count,source_cursor,raw_exhausted
+            `SELECT population_job,state,segment_state,raw_count,output_count,source_cursor,raw_exhausted,literal_rank
              FROM search.public_filter_prepared
              WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4::numeric) FOR UPDATE`,
             [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
@@ -3388,7 +3459,10 @@ export function createPublicFilterCustody(
           const frontier = preparationFrontier(prepared.rows[0]);
           if (
             prepared.rows[0]?.state !== 'active' ||
-            (input.rawCount > 1000 && prepared.rows[0]?.population_job !== input.populationJob) ||
+            (frontier.literal
+              ? input.populationJob !== undefined || input.covered.observation !== input.build
+              : input.rawCount > 1000 &&
+                (!input.populationJob || prepared.rows[0]?.population_job !== input.populationJob)) ||
             (frontier.state !== 'building' && frontier.state !== 'complete') ||
             !frontier.rawExhausted ||
             frontier.rawCount !== input.rawCount ||
@@ -3398,11 +3472,20 @@ export function createPublicFilterCustody(
           const prior = await sql(
             client,
             meter,
-            `SELECT queried FROM search.public_filter_observation
+            `SELECT queried,covered,expires_at FROM search.public_filter_observation
              WHERE (partition_no,registration,prepared_build,prepared_generation)=($1,$2,$3,$4::numeric)
                AND state='open' ORDER BY observation DESC LIMIT 1`,
             [input.registration.partition, input.registration.id, input.build, input.generation.toString()],
           );
+          // EOF created the sole observation in the append transaction.
+          // A replay cannot recreate it after withdrawal or refresh its expiry.
+          if (
+            frontier.literal &&
+            (!prior.rowCount ||
+              prior.rows[0]!.covered !== encode(input.covered) ||
+              Number(prior.rows[0]!.expires_at) <= Date.now())
+          )
+            throw new Failure('observation_lost');
           if (prior.rowCount) {
             const queriedValue = decode<PublicFilterQueriedObservation>(prior.rows[0]!.queried);
             queried(queriedValue);
@@ -3447,9 +3530,7 @@ export function createPublicFilterCustody(
       const input = copyCustodyInput(request);
       queried(input.queried);
       requireValue(input.queried.snapshot.kind === 'prepared');
-      requireValue(
-        Number.isInteger(input.rawCount) && input.rawCount >= 0 && (input.rawCount <= 1000 || !!input.populationJob),
-      );
+      requireValue(Number.isInteger(input.rawCount) && input.rawCount >= 0 && input.rawCount < 2 ** 31);
       requireValue(
         Number.isInteger(input.outputCount) && input.outputCount >= 0 && input.outputCount <= input.rawCount,
       );
@@ -3463,13 +3544,19 @@ export function createPublicFilterCustody(
             client,
             meter,
             `SELECT o.state,o.queried,o.registration,p.state AS prepared_state,p.segment_state,p.raw_count,p.output_count,
-                    p.raw_exhausted,p.population_job,p.verified_raw,p.verified_output
+                    p.raw_exhausted,p.population_job,p.verified_raw,p.verified_output,p.literal_rank
              FROM search.public_filter_observation o
              JOIN search.public_filter_prepared p
                ON (p.partition_no,p.registration,p.build,p.generation)=
                   (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
              WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3
                AND o.prepared_build=$4 AND o.prepared_generation=$5::numeric
+               AND (NOT p.literal_rank OR (o.expires_at>$6 AND o.covered=$7 AND EXISTS (
+                 SELECT FROM semantic.public_filter_bootstrap b
+                 WHERE (b.partition_no,b.bootstrap)=(o.partition_no,CASE WHEN p.literal_rank THEN substring(p.build FROM 3)::uuid END)
+                   AND b.queried=o.observation AND b.state='adopted' AND b.snapshot_kind='prepared'
+                   AND b.publication_job IS NULL AND b.coverage_publication IS NOT NULL FOR SHARE OF b
+               )))
              FOR UPDATE OF o,p`,
             [
               partition(snapshot.observation),
@@ -3477,11 +3564,17 @@ export function createPublicFilterCustody(
               encode(q),
               snapshot.build,
               snapshot.generation.toString(),
+              Date.now(),
+              encode({ observation: snapshot.build }),
             ],
           );
           const row = found.rows[0];
           if (!row || row.state !== 'open' || row.prepared_state !== 'active') throw new Failure('observation_lost');
-          if (input.rawCount > 1000 && (!input.populationJob || row.population_job !== input.populationJob))
+          if (
+            row.literal_rank
+              ? input.populationJob !== undefined
+              : input.rawCount > 1000 && (!input.populationJob || row.population_job !== input.populationJob)
+          )
             throw new Failure('binding_mismatch');
           if (row.segment_state === 'complete') {
             if (row.raw_count !== input.rawCount || row.output_count !== input.outputCount)
@@ -3561,7 +3654,9 @@ export function createPublicFilterCustody(
             );
             meter.frontierWrites++;
             if (end < input.rawCount) return { status: 'verifying' as const, cost: meter };
-          } else {
+          } else if (!row.literal_rank) {
+            // The scored append advances over exactly its immutable witnesses
+            // and any loss retires the parent. No whole-ranking recount.
             const exact = await sql(
               client,
               meter,
@@ -3620,6 +3715,32 @@ export function createPublicFilterCustody(
             input.titleWorks.every((id) => typeof id === 'string' && routeOf(id) !== null),
         );
       requireValue(Number.isInteger(input.size) && input.size >= 1 && input.size <= 200);
+      if (input.literalAfter !== undefined) {
+        if (input.titleWorks !== undefined || (input.literalAfter === null) !== (input.afterOutputOrdinal === 0))
+          return run(context, async (meter) => ({ status: 'missing' as const, cost: meter }));
+        const seek = literalSeek(input);
+        return run(context, async (meter) => {
+          const result = await sql(pool, meter, readLiteral.sql, nativeQueryValues(readLiteral, seek), {
+            points: 4,
+            keys: 8,
+            writes: 0,
+          });
+          const row = result.rows[0];
+          meter.rows += result.rows.length;
+          if (!row) return { status: 'missing' as const, cost: meter };
+          const hits = literalHits(result.rows, input.queried.consumer.physicalTarget);
+          if (hits.length !== Math.min(input.size, row.output_count - input.afterOutputOrdinal))
+            return { status: 'missing' as const, cost: meter };
+          return {
+            status: 'ready' as const,
+            literalRank: true as const,
+            hits,
+            rawCount: row.raw_count,
+            outputCount: row.output_count,
+            cost: meter,
+          };
+        });
+      }
       return run(context, async (meter) =>
         transaction(meter, async (client) => {
           const q = input.queried;
@@ -4525,6 +4646,7 @@ export async function drainExpiredServingPits(
   const results = await Promise.allSettled([
     drainExpiredPitClaims(pool, search, prefix, context),
     drainExpiredDiscoveryWindows(pool, search, prefix, context),
+    drainExpiredLiteralOrders(pool, search, prefix, context),
   ]);
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) throw failed.reason;
@@ -4669,6 +4791,82 @@ async function drainExpiredDiscoveryWindows(
     }
   }
   return due.rows.length === 8;
+}
+
+/** A sealed Subject order has no serving PIT claim. Its own EOF marker also
+ * identifies the input if the producer died between retention and handoff. */
+async function drainExpiredLiteralOrders(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  context: PublicFilterConsumerContext,
+) {
+  const now = Date.now();
+  if (now >= context.deadline) return true;
+  const meter = operationCost(pool, context);
+  const due = await sql(
+    pool,
+    meter,
+    dueLiterals.sql,
+    nativeQueryValues(dueLiterals, {
+      prefix,
+      now_ms: String(now),
+      retry_ms: String(now + 10_000),
+    }),
+    { points: 12, keys: 16, writes: 4 },
+  );
+  for (const row of due.rows) {
+    const q = decode<PublicFilterQueriedObservation>(row.queried);
+    queried(q);
+    if (
+      q.snapshot.kind !== 'prepared' ||
+      q.snapshot.observation !== row.observation ||
+      q.snapshot.build !== row.prepared_build ||
+      q.snapshot.generation !== 1n ||
+      row.covered !== encode({ observation: row.prepared_build }) ||
+      !q.consumer.physicalTarget.startsWith(prefix) ||
+      !/^subjects-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length))
+    )
+      continue;
+    const copy = {
+      partition: 0,
+      registration: row.registration,
+      incarnation: q.consumer.incarnation,
+      observation: q.snapshot.observation,
+      expiry: { queriedDigest: digest(q), expiresAt: Number(row.expires_at) },
+    };
+    let original: (RetainedErasureCopy & { input: PublicFilterQueriedObservation }) | undefined;
+    if (row.original) {
+      const input = decode<PublicFilterQueriedObservation>(row.input_query);
+      queried(input);
+      if (
+        input.snapshot.kind !== 'pit' ||
+        input.snapshot.observation !== row.original ||
+        row.input_cut !== row.covered ||
+        digest(input) !== row.reader ||
+        !isDeepStrictEqual(input.consumer, q.consumer)
+      )
+        continue;
+      original = {
+        ...copy,
+        input,
+        observation: input.snapshot.observation,
+        expiry: { queriedDigest: row.reader, expiresAt: Number(row.input_expiry) },
+      };
+    }
+    for (let unit = 0; unit < 16; unit++) {
+      if (Date.now() >= context.deadline) return true;
+      const result = await stepObservationCleanup(pool, original ?? copy, search, context, false, {
+        prefix,
+        build: q.snapshot.build,
+        queried: original?.input ?? q,
+      });
+      if (result.state === 'more') continue;
+      if (result.state !== 'removed' || !original) break;
+      original = undefined;
+    }
+  }
+  return due.rows.length === 4;
 }
 
 /** The worker owns one bounded scan. Quiet prefixes sleep; remaining work schedules the next scan promptly. */
@@ -4870,6 +5068,7 @@ async function stepObservationCleanup(
   search: OpenSearch | undefined,
   context: PublicFilterConsumerContext,
   discoveryWindow: boolean,
+  literal?: { prefix: string; build: string; queried: PublicFilterQueriedObservation },
 ): Promise<RetainedErasureProgress> {
   context = requestContext({ deadline: Math.min(context.deadline, Date.now() + 5000) });
   home(copy.partition);
@@ -4878,57 +5077,89 @@ async function stepObservationCleanup(
   text(copy.incarnation);
   const meter = operationCost(pool, context);
   const keys = [copy.partition, copy.observation];
+  const literalPrefix = literal?.prefix;
   let q: PublicFilterQueriedObservation | undefined;
   try {
     check(context);
     // The observation lock serializes acquire, renew, execution append and final erasure.
     // Compare against the observation's original UUID; a newer public_filter_target cannot certify it.
-    const barrier = await transaction(meter, async (tx) => {
-      await sql(tx, meter, "SET LOCAL statement_timeout='5000ms'");
-      const found = await sql(
-        tx,
-        meter,
-        `SELECT registration,queried,expires_at::text FROM search.public_filter_observation
-           WHERE (partition_no,observation)=($1,$2) FOR UPDATE`,
-        keys,
-      );
-      if (!found.rowCount) return 'absent';
-      const row = found.rows[0];
-      q = decode<PublicFilterQueriedObservation>(row.queried);
-      queried(q);
+    const expireLiteral = async (owner: NonNullable<typeof literal>) => {
+      q = owner.queried;
       if (
-        row.registration !== copy.registration ||
+        !copy.expiry ||
+        copy.expiry.expiresAt > Date.now() ||
+        digest(q) !== copy.expiry.queriedDigest ||
         q.snapshot.observation !== copy.observation ||
         q.consumer.incarnation !== copy.incarnation ||
-        (discoveryWindow &&
-          (!copy.expiry || copy.partition !== 0 || q.snapshot.kind !== 'pit' || !q.consumer.readDefinition)) ||
-        (copy.expiry !== undefined &&
-          (String(copy.expiry.expiresAt) !== row.expires_at ||
-            copy.expiry.expiresAt > Date.now() ||
-            createHash('sha256').update(row.queried).digest('hex') !== copy.expiry.queriedDigest))
+        copy.partition !== 0
       )
-        return 'mismatch';
-      await sql(
-        tx,
+        return 'mismatch' as const;
+      const fenced = await sql(
+        pool,
         meter,
-        `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN state ELSE 'closing' END
-           WHERE (partition_no,observation)=($1,$2)`,
-        keys,
+        fenceLiteral.sql,
+        nativeQueryValues(fenceLiteral, {
+          observation: copy.observation,
+          registration: copy.registration,
+          expires: String(copy.expiry.expiresAt),
+          queried: encode(q),
+          original: q.snapshot.kind === 'pit',
+          prefix: owner.prefix,
+          build: owner.build,
+          covered: encode({ observation: owner.build }),
+        }),
+        { points: 4, keys: 8, writes: 2 },
       );
-      if (q.snapshot.kind === 'prepared') {
-        // The payload is shared with other retained observations. Refuse recapture of this generation
-        // before scrubbing its duplicate; their own observation payloads remain separate work items.
+      return fenced.rowCount === 1 ? ('found' as const) : ('mismatch' as const);
+    };
+    const retainedBarrier = () =>
+      transaction(meter, async (tx) => {
+        await sql(tx, meter, "SET LOCAL statement_timeout='5000ms'");
+        const found = await sql(
+          tx,
+          meter,
+          `SELECT registration,queried,expires_at::text FROM search.public_filter_observation
+           WHERE (partition_no,observation)=($1,$2) FOR UPDATE`,
+          keys,
+        );
+        if (!found.rowCount) return 'absent';
+        const row = found.rows[0];
+        q = decode<PublicFilterQueriedObservation>(row.queried);
+        queried(q);
+        if (
+          row.registration !== copy.registration ||
+          q.snapshot.observation !== copy.observation ||
+          q.consumer.incarnation !== copy.incarnation ||
+          (discoveryWindow &&
+            (!copy.expiry || copy.partition !== 0 || q.snapshot.kind !== 'pit' || !q.consumer.readDefinition)) ||
+          (copy.expiry !== undefined &&
+            (String(copy.expiry.expiresAt) !== row.expires_at ||
+              copy.expiry.expiresAt > Date.now() ||
+              createHash('sha256').update(row.queried).digest('hex') !== copy.expiry.queriedDigest))
+        )
+          return 'mismatch';
         await sql(
           tx,
           meter,
-          `UPDATE search.public_filter_prepared SET state='erasing'
+          `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN state ELSE 'closing' END
+           WHERE (partition_no,observation)=($1,$2)`,
+          keys,
+        );
+        if (q.snapshot.kind === 'prepared') {
+          // The payload is shared with other retained observations. Refuse recapture of this generation
+          // before scrubbing its duplicate; their own observation payloads remain separate work items.
+          await sql(
+            tx,
+            meter,
+            `UPDATE search.public_filter_prepared SET state='erasing'
              ,segment_state=CASE WHEN segment_state='legacy' THEN 'legacy' ELSE 'erasing' END
              WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4)`,
-          [copy.partition, copy.registration, q.snapshot.build, q.snapshot.generation.toString()],
-        );
-      }
-      return 'found';
-    });
+            [copy.partition, copy.registration, q.snapshot.build, q.snapshot.generation.toString()],
+          );
+        }
+        return 'found';
+      });
+    const barrier = literal ? await expireLiteral(literal) : await retainedBarrier();
     if (barrier === 'mismatch') return { state: 'pending', reason: 'binding-mismatch', cost: meter };
     if (barrier === 'absent') return { state: 'removed', cost: meter };
     let publishedHome = false;
@@ -4948,6 +5179,17 @@ async function stepObservationCleanup(
       [...keys, Date.now()],
     );
     if (live.rowCount) return { state: 'pending', reason: 'in-use', cost: meter };
+    // A large literal has many more witnesses than pages. Drain an indexed
+    // batch before probing the independent page and repair inventories.
+    if (literalPrefix !== undefined && q?.snapshot.kind === 'prepared') {
+      const key = preparationKey(
+        { partition: copy.partition, id: copy.registration },
+        q.snapshot.build,
+        q.snapshot.generation,
+      );
+      const removed = await retireSegmentRows((statement, values) => sql(pool, meter, statement, values), key, 100);
+      if (removed) return { state: 'more', cost: meter };
+    }
     // Delete one expired lease per unit; don't disguise a large DELETE as a bounded probe.
     const refs = await sql(
       pool,
@@ -5099,8 +5341,10 @@ async function stepObservationCleanup(
         q.snapshot.build,
         q.snapshot.generation,
       );
-      const removed = await retireSegmentRows((statement, values) => sql(pool, meter, statement, values), key, 100);
-      if (removed) return { state: 'more', cost: meter };
+      if (literalPrefix === undefined) {
+        const removed = await retireSegmentRows((statement, values) => sql(pool, meter, statement, values), key, 100);
+        if (removed) return { state: 'more', cost: meter };
+      }
       await sql(
         pool,
         meter,
@@ -5110,6 +5354,29 @@ async function stepObservationCleanup(
          WHERE (partition_no,registration,build,generation)=($1,$2,$3,$4) AND state='erasing'`,
         [copy.partition, copy.registration, q.snapshot.build, q.snapshot.generation.toString(), encode([])],
       );
+    }
+    if (literalPrefix !== undefined && q?.snapshot.kind === 'prepared' && copy.expiry) {
+      const removed = await sql(
+        pool,
+        meter,
+        removeLiteral.sql,
+        nativeQueryValues(removeLiteral, {
+          prefix: literalPrefix,
+          bootstrap: q.snapshot.build.slice(2),
+          observation: copy.observation,
+          registration: copy.registration,
+          expires: String(copy.expiry.expiresAt),
+          queried: encode(q),
+          covered: encode({ observation: q.snapshot.build }),
+          consumer: encode(q.consumer),
+          target: q.consumer.physicalTarget,
+          source: JSON.stringify(tree(q.consumer, 'value')),
+        }),
+        { points: 12, keys: 16, writes: 4 },
+      );
+      return removed.rowCount === 1
+        ? { state: 'removed', cost: meter }
+        : { state: 'pending', reason: 'binding-mismatch', cost: meter };
     }
     const bookPrefix =
       q?.snapshot.kind === 'pit' && copy.partition === 0
