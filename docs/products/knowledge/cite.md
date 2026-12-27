@@ -11,9 +11,13 @@ ID travels with the link. Enter your location in the tool where you will use it.
 ## Pick the source you used
 
 Choose **Edition** to narrow a book title or **Recording** for a performance.
-Use the edition’s ISBN when two printings have the same title. Check the current
-date, language, publisher or recording artist against your copy. A search result
-can become unavailable before you open it.
+A title or ISBN can match several records. Check the format, language and short
+ID, then open a match to verify the publisher, date or recording artist. A search
+result can become unavailable before you open it.
+
+If the ISBN lookup is incomplete, try the title or paste the public entry link.
+Use a plain Global entry link without filters. Cite checks that the edition you
+open still has the ISBN you searched for.
 
 **Facts with references by field** shows how many displayed statements for each field
 have at least one visible reference. For example, 1 / 2 under Artist means only one

@@ -20,7 +20,7 @@ import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { musicSubjects } from '../../../kernel/fake/music-showcase';
 import { PageStory, PatternStory, type PageStoryContext } from '../../page';
-import { lookupFixture } from '../../support/subject-lookup';
+import { musicLookup } from '../../support/subject-lookup';
 import { chooseSelectOptionByName } from '../../support/select-option';
 
 const id = (n: number) => '01939240-28a1-7c61-870c-' + String(n).padStart(12, '0');
@@ -372,13 +372,6 @@ export const ChangeAndReturn: Story = {
   },
 };
 
-function musicLookup() {
-  const { album, event, recording } = musicSubjects;
-  return lookupFixture(
-    false,
-    [album, event, recording].map(({ id, type, labels }) => ({ id, type, labels })),
-  );
-}
 const start = () => (
   <PageStory
     visitor="Signed Out"

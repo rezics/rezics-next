@@ -7,7 +7,8 @@ import { ArrowUpRight, Plus } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import type { Choice, Filter, Finder } from './find';
+import { entryFeedback, type EntryChoice, type EntryFeedback } from '../entry-lookup';
+import type { Filter, Finder } from './find';
 import { formatCitation, line, validLocation } from './format';
 import { CitationPreview, LocationField } from './preview';
 import type { Row } from './project';
@@ -25,6 +26,7 @@ export function FinderField({
   const o = { locale };
   const id = useId();
   const [filter, setFilter] = useState<Filter>('all');
+  const [feedback, setFeedback] = useState<EntryFeedback>();
   return (
     <div className="grid min-w-0 gap-3">
       <h2 className="text-xl font-semibold tracking-tight">
@@ -40,6 +42,7 @@ export function FinderField({
             type="button"
             aria-pressed={filter === kind}
             onClick={() => {
+              if (kind !== filter) setFeedback(undefined);
               setFilter(kind);
               requestAnimationFrame(() => document.getElementById(id)?.focus());
             }}
@@ -52,20 +55,38 @@ export function FinderField({
           </Button>
         ))}
       </div>
-      <EntityPicker
-        key={filter}
-        inlineResults
-        inputId={id}
-        label={m.cite_find({}, o)}
-        placeholder={m.cite_hint({}, o)}
-        value={[]}
-        src={coverSrc}
-        search={(text, signal) => find(text, filter, signal)}
-        onValueChange={([choice]) => {
-          if (choice) choose(choice.id, (choice as Choice).isbn);
-        }}
-      />
-      <p className="text-sm text-muted-foreground">{m.cite_search_help({}, o)}</p>
+      <div className="min-w-0" onChange={() => setFeedback(undefined)}>
+        <EntityPicker
+          key={filter}
+          inlineResults
+          inputId={id}
+          validationMessage={feedback?.validation}
+          label={m.cite_find({}, o)}
+          placeholder={m.cite_hint({}, o)}
+          value={[]}
+          src={coverSrc}
+          className="[&_[role=option]_.line-clamp-2]:line-clamp-none"
+          search={async (text, signal) => {
+            const result = await find(text, filter, signal);
+            signal.throwIfAborted();
+            const editions = result.kind === 'ready' && result.items.length > 1 && result.items[0]?.isbn;
+            const message = entryFeedback(result, locale);
+            setFeedback(message ?? (editions ? { notice: m.literary_edition_choose({}, o) } : undefined));
+            if (message?.validation) return [];
+            if (result.kind !== 'ready') throw new Error('Citation lookup unavailable');
+            return result.items;
+          }}
+          onValueChange={([choice]: EntryChoice[]) => {
+            if (choice) choose(choice.id, choice.isbn);
+          }}
+        />
+      </div>
+      {feedback?.notice && (
+        <p className="text-sm" role="status">
+          {feedback.notice}
+        </p>
+      )}
+      {!feedback && <p className="text-sm text-muted-foreground">{m.cite_search_help({}, o)}</p>}
     </div>
   );
 }
