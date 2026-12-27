@@ -1,5 +1,6 @@
 SELECT t.board_id, t.publication_place_id, t.author_account_id, t.first_post_id, t.question,
        t.classification_revision, t.classification_choices, t.classification_opening,
+       t.accepted_answer_revision_id IS NOT NULL AS has_selection,
        p.head_revision_id, r.subject_ids,
        CASE WHEN :term::text = '' THEN true
             WHEN strpos(lower(:headline::text), lower(:term::text)) > 0 THEN true

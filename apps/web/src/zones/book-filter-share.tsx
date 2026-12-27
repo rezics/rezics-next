@@ -59,7 +59,7 @@ export function BookFilterShare({ href, locale }: { href: string; locale: Locale
         {m.bd_share_copy({}, { locale })}
       </Button>
       <span id={status} role="status" className="text-muted-foreground empty:sr-only">
-        {result === 'copied' ? m.book_share_copied({}, { locale }) : manual ? m.rwtaglink_manual({}, { locale }) : null}
+        {result === 'copied' ? m.book_share_copied({}, { locale }) : manual ? m.link_copy_manual({}, { locale }) : null}
       </span>
       {manual && (
         <Input

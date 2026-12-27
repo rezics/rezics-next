@@ -13,6 +13,7 @@ const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const yes = t.Optional(t.Literal('yes'));
 export const PublicDiscussionClassificationsQuery = t.Object(
   {
+    fieldsOnly: yes,
     filters: t.Optional(t.String({ minLength: 36, maxLength: 1183 })),
     query: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
     questionsOnly: yes,
@@ -27,7 +28,7 @@ export const PublicDiscussionClassificationsQuery = t.Object(
   closed,
 );
 export const DiscussionClassificationsQuery = t.Object(
-  { fieldsOnly: yes, threadId: t.Optional(id), ...PublicDiscussionClassificationsQuery.properties },
+  { threadId: t.Optional(id), ...PublicDiscussionClassificationsQuery.properties },
   closed,
 );
 const entry = {
@@ -41,6 +42,7 @@ const listing = {
   publishedByDelegate: t.Optional(t.Literal(true)),
   publishedAt: t.String({ format: 'date-time' }),
   question: t.Boolean(),
+  hasAcceptedAnswer: t.Optional(t.Literal(true)),
 };
 const coverage = t.Union([t.Literal('current'), t.Literal('incomplete')]);
 const name = t.String({ minLength: 1, maxLength: 512 });

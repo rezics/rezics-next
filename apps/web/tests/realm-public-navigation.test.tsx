@@ -147,10 +147,10 @@ test('Polls requires the same live reader and all links recheck their visit befo
   reader = {};
   link.click();
   current = false;
-  const tags = host.querySelector<HTMLAnchorElement>('a[href$="?view=classification"]')!;
-  tags.click();
+  const filters = host.querySelector<HTMLAnchorElement>('a[href$="?view=classification"]')!;
+  filters.click();
   for (const event of ['auxclick', 'contextmenu']) {
-    expect(tags.dispatchEvent(new window.MouseEvent(event, { bubbles: true, cancelable: true }))).toBe(false);
+    expect(filters.dispatchEvent(new window.MouseEvent(event, { bubbles: true, cancelable: true }))).toBe(false);
   }
   expect(navigate).not.toHaveBeenCalled();
 });

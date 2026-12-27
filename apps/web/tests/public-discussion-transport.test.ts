@@ -196,11 +196,19 @@ test('read-only decoders reject management evidence, broken paths, orphaned Subj
     supportsAnswerStatus: false,
   };
   expect(matchesPublicDirectory(page, realmId, { filters: option.id })).toBe(true);
+  expect(matchesPublicDirectory(page, realmId, { fieldsOnly: 'yes' })).toBe(false);
+  expect(matchesPublicDirectory({ ...page, discussions: [] }, realmId, { fieldsOnly: 'yes' })).toBe(true);
   expect(matchesPublicDirectory(page, realmId, { questionsOnly: 'yes' })).toBe(false);
   expect(matchesPublicDirectory(page, realmId, { answerStatus: 'accepted' })).toBe(false);
-  expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(
-    true,
-  );
+  const accepted = {
+    ...page,
+    supportsAnswerStatus: true,
+    discussions: [{ ...page.discussions[0]!, hasAcceptedAnswer: true }],
+  };
+  expect(matchesPublicDirectory(accepted, realmId, { answerStatus: 'accepted' })).toBe(true);
+  expect(matchesPublicDirectory(accepted, realmId, { answerStatus: 'no-accepted-answer' })).toBe(false);
+  expect(matchesPublicDirectory({ ...accepted, supportsAnswerStatus: false }, realmId, {})).toBe(false);
+  expect(matchesPublicDirectory({ ...page, supportsAnswerStatus: true }, realmId, { answerStatus: 'accepted' })).toBe(false);
   expect(matchesPublicDirectory(page, realmId, { emptyFieldId: field.id })).toBe(false);
   expect(matchesPublicDirectory({ ...page, canManage: false }, realmId, {})).toBe(false);
   for (const hidden of [{ managerOnly: true }, { parentId: crypto.randomUUID() }, { parentId: option.id }])

@@ -127,6 +127,12 @@ function discussionPage(params: URLSearchParams) {
   const page = managedDiscussionFixture(interfaceRealmId);
   if (active?.scenario === 'manager-to-author') page.canManage = true;
   if (active?.scenario === 'after-refusal') page.canManage = false;
+  if (params.has('fieldsOnly')) {
+    if (params.get('fieldsOnly') !== 'yes' || params.size !== 1) return { status: 400, code: 'invalid_request' };
+    page.supportsAnswerStatus = false;
+    if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
+    return { status: 200, ...page };
+  }
   if (active?.scenario === 'none') return { status: 200, ...page, fields: [], subjects: [] };
   if (active?.scenario === 'incomplete') page.coverage = 'incomplete';
   const threadId = params.get('threadId');
@@ -163,8 +169,8 @@ function discussionPage(params: URLSearchParams) {
     }
     const question = item.question === true;
     if (params.has('questionsOnly') && !question) continue;
-    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== (index === 0 || index === 2))
-      continue;
+    const accepted = index === 0 || index === 2;
+    if (params.has('answerStatus') && (params.get('answerStatus') === 'accepted') !== accepted) continue;
     if (subjectId && (!linked || ![linkedModel.id, translationConcept.id].includes(subjectId))) continue;
     if (field?.options.some((value) => choices.includes(value.id))) continue;
     const matches = (filter: string) =>
@@ -184,6 +190,7 @@ function discussionPage(params: URLSearchParams) {
       ...row,
       authorId: missing ? missingStarter : item.firstPost.authorId,
       publishedAt: item.publishedAt,
+      ...(accepted ? { hasAcceptedAnswer: true as const } : {}),
       ...('publishedByDelegate' in item && item.publishedByDelegate ? { publishedByDelegate: true } : {}),
       question,
     });
@@ -218,7 +225,7 @@ export const routes: FakeRoute[] = [
     path: `/v1/realms/${interfaceRealmId}/discussionClassifications`,
     story: ({ request }) => {
       const params = new URL(request.url).searchParams;
-      if (params.has('fieldsOnly')) return;
+      if (params.has('fieldsOnly') && !active) return;
       if (!allowed(request)) return { status: 403 };
       return discussionPage(params);
     },

@@ -119,7 +119,7 @@ test('category fallback selects only the canonical URL and retires on replacemen
   const input = host.querySelector('input')!;
   expect(input.readOnly).toBe(true);
   expect(input.getAttribute('aria-label')).toBe(m.guide_url());
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_manual());
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.link_copy_manual());
   expect(input.value).toBe(`https://site.test${named}?node=works#realm-works-heading`);
   expect(writes).toEqual([input.value]);
   await act(async () => input.focus());
@@ -144,7 +144,7 @@ test('clipboard denial leaves the same link selectable until the read retires', 
   });
   await show(named);
   await copy();
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwtaglink_manual());
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.link_copy_manual());
   const input = host.querySelector('input')!;
   expect(input.readOnly).toBe(true);
   expect(input.getAttribute('aria-label')).toBe(m.realm_linked_copy_label());

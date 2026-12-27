@@ -103,6 +103,12 @@ references. Start with **Realm classifications** for the group's fields. Combine
 **Bugs × opening links to this model**. The same Thread appears once even if several reasons
 qualify. Readers can also find discussions missing a choice where the field is fully disclosed.
 
+Share a field directory to explain how **Section** works, or a filtered list to show the
+reports in **Bugs**. A directory can include choices with no discussions yet. Following
+one asks for matching discussions visible to that visitor. On a Realm with accepted answers,
+a mark confirms access to the exact selected reply. Its absence says nothing about other
+replies or whether a bug has been fixed.
+
 Apply the selection before paging. Keep directory progress separate from discussion progress.
 An empty page with a next step is unfinished. A partial index cannot prove absence. Share the
 selection without private cursors. Returning to the discussion list requires a current read as
