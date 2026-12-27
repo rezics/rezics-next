@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
-import { prepareRealmBookLabels } from '../../../kernel/fake/realm-book-labels';
+import { labelVisit, prepareRealmBookLabels } from '../../../kernel/fake/realm-book-labels';
 import {
   interfaceRealmAddress,
   interfaceRealmId,
@@ -14,6 +14,7 @@ import { subjectViewHref } from '../../../subject/subject-href';
 import { PageStory, pageReady } from '../../page';
 import { atView, BookStory, visit } from '../../support/book-showcase-story';
 import { bookShelfState } from '../../support/book-shelf';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const admitted = [
   'realm.book_labels',
@@ -30,6 +31,18 @@ async function categories(context: Canvas) {
   await waitFor(() =>
     expect(within(context.canvasElement).getByRole('button', { name: m.realm_book_label_title() })).toBeVisible(),
   );
+}
+
+async function labelDialog(context: Canvas) {
+  const body = within(context.canvasElement.ownerDocument.body);
+  return within(await body.findByRole('dialog', { name: m.realm_book_label_title() }));
+}
+
+async function chooseRealm(dialog: ReturnType<typeof within>, address: string) {
+  await userEvent.click(await dialog.findByRole('button', { name: m.realm_picker_choose() }));
+  await userEvent.type(await dialog.findByLabelText(m.realm_picker_input()), address);
+  await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
+  await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
 }
 
 const meta = {
@@ -127,12 +140,8 @@ function readerStory(directory?: 'realm_discussion_directory' | 'realm.discussio
       await categories(context);
       const canvas = within(context.canvasElement);
       await userEvent.click(canvas.getByRole('button', { name: m.realm_book_label_title() }));
-      const body = within(context.canvasElement.ownerDocument.body);
-      const dialog = within(await body.findByRole('dialog', { name: m.realm_book_label_title() }));
-      await userEvent.click(await dialog.findByRole('button', { name: m.realm_picker_choose() }));
-      await userEvent.type(await dialog.findByLabelText(m.realm_picker_input()), interfaceRealmAddress);
-      await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
-      await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
+      const dialog = await labelDialog(context);
+      await chooseRealm(dialog, interfaceRealmAddress);
       await expect(await dialog.findByText(m.realm_book_label_authorship())).toBeVisible();
       await expect(dialog.queryByRole('combobox', { name: m.realm_book_label_search() })).toBeNull();
       await expect(dialog.queryByText(m.realm_publication_review_button())).toBeNull();
@@ -155,3 +164,84 @@ function readerStory(directory?: 'realm_discussion_directory' | 'realm.discussio
 export const Reader = readerStory('realm_discussion_directory');
 export const PrivateDirectory = readerStory('realm.discussion_subjects');
 export const WithoutDirectory = readerStory();
+
+async function returnToTab(dialog: ReturnType<typeof within>) {
+  const before = labelVisit.reads.length;
+  const current = labelVisit.reads.at(-1);
+  const previous = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+  window.dispatchEvent(new Event('blur'));
+  try {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(dialog.queryByText(/^r\//)).toBeNull());
+    await expect(labelVisit.reads).toHaveLength(before);
+  } finally {
+    if (previous) Object.defineProperty(document, 'visibilityState', previous);
+    else Reflect.deleteProperty(document, 'visibilityState');
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+  await waitFor(() => expect(labelVisit.reads.slice(before)).toEqual([current]));
+}
+
+function hideSelectedConcept() {
+  const selected = new URL(labelVisit.reads.at(-1)!).searchParams.get('conceptId');
+  if (!selected) throw new Error('Expected a single Concept in the current visit.');
+  labelVisit.hidden = selected;
+}
+
+export const ReturnToRealmLabels: Story = {
+  ...Reader,
+  name: 'Interaction · return to a topic, change clubs and recover an unconfirmed withdrawal',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await Reader.play!(context);
+    if (onDiscussionPage()) return;
+    const dialog = await labelDialog(context);
+    await chooseSelectOptionByName(
+      dialog.getByRole('combobox', { name: m.realm_book_label_type() }),
+      m.realm_book_label_topic(),
+    );
+    await dialog.findByText('Family relationships');
+    dialog.getByText(m.realm_book_label_discussions()).focus();
+    await returnToTab(dialog);
+    await expect(await dialog.findByText(m.realm_book_label_discussions())).toHaveFocus();
+    await userEvent.click(await dialog.findByText('Family relationships'));
+    await dialog.findByText('War and Peace');
+    hideSelectedConcept();
+    await returnToTab(dialog);
+    await expect(await dialog.findByText(m.realm_publication_check_denied())).toBeVisible();
+    await expect(dialog.queryByText('War and Peace')).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: m.subject_connections_return() }));
+    await dialog.findByText(m.realm_book_label_empty());
+    await userEvent.click(await dialog.findByRole('button', { name: m.realm_publication_change() }));
+    await chooseRealm(dialog, 'r/night-ferry');
+    await expect(await dialog.findByText('Night watches')).toBeVisible();
+    await expect(dialog.getByText('r/night-ferry')).toBeVisible();
+    await expect(dialog.queryByText('Family relationships')).toBeNull();
+    await expect(dialog.queryByText(m.realm_book_label_discussions())).toBeNull();
+
+    await userEvent.click(dialog.getByText(m.realm_publication_review_button()));
+    const withdraw = await dialog.findByRole('button', { name: m.realm_book_label_withdraw() });
+    labelVisit.loseReceipt = true;
+    await userEvent.click(withdraw);
+    await dialog.findByText(m.realm_book_label_uncertain());
+    await returnToTab(dialog);
+    await expect(await dialog.findByText(m.realm_book_label_uncertain())).toBeVisible();
+    await expect(dialog.queryByText(m.realm_book_label_active())).toBeNull();
+    await expect(dialog.queryByText(m.realm_book_label_inactive())).toBeNull();
+    await expect(labelVisit.writes).toHaveLength(1);
+    const [intent] = labelVisit.writes;
+    await userEvent.click(dialog.getByRole('button', { name: m.contribution_retry() }));
+    await expect(await dialog.findByText(m.realm_book_label_inactive())).toBeVisible();
+    await expect(labelVisit.writes).toEqual([intent, intent]);
+    await userEvent.click(dialog.getByRole('button', { name: m.realm_book_label_endorse() }));
+    await dialog.findByText(m.realm_book_label_active());
+    hideSelectedConcept();
+    await returnToTab(dialog);
+    await expect(await dialog.findByText(m.realm_publication_check_denied())).toBeVisible();
+    await expect(dialog.queryByText('Night watches')).toBeNull();
+    await expect(dialog.queryByText(m.realm_book_label_withdraw())).toBeNull();
+  },
+};

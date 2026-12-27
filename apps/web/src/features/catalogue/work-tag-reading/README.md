@@ -51,17 +51,25 @@ catalogue tags or ballots. The control requires a signed-in session with the `re
 Search and Review also need the independent `realm.decide_book_label` marker and the
 selected Realm's current management permission.
 
-[Choose a Realm](../../../community/realm-picker.tsx) from My Realms or check its address,
-link or ID. The page’s editorial Context never selects the club. Choose Genre or Topic.
+[Choose a Realm](../../../community/realm-picker.tsx) from My Realms or enter its address
+(`r/night-ferry` or `night-ferry`), link or ID. This also works for managers outside
+the membership list. The page’s editorial Context never selects the club. Choose Genre
+or Topic. **Change** keeps that choice and opens the other Realm’s first page for the
+same Book. The new club supplies its own labels and permissions.
+
 A manager can search for a Concept by name or paste its ID for an exact review. Check the
-book, Realm, visibility, label type and Concept before confirming. An uncertain response
-offers a retry with the same request. A changed decision requires another review.
+Book, Realm, visibility, label type and Concept before confirming. If the response is lost,
+the dialog withholds the endorsement status. Only **Retry same request** repeats the write.
+**Reload** checks the current decision without repeating the write. A changed decision
+requires another review.
 
 Open a label to see the club’s Books with that exact classification. Both lists identify the
 manager’s decision. Members may disagree. Book links open a separate tab.
 Back returns to the originating label and page when still available. Closing returns
-focus to Realm labels. Each move reloads one private window. The dialog retains up to eight
-previous cursor positions per direction and discards the visit when the reader changes.
+focus to Realm labels. Each move reloads one private window. Returning to the tab rechecks
+the current list page or exact review, including access, once. An in-flight decision finishes
+before its review reloads. The dialog retains up to eight previous cursor positions per
+direction and discards the visit when the reader changes.
 
 For a public Realm, **Discussions that link to this book** opens the
 [linked discussion directory](../../../community/realm-catalogue-navigation.md#linked-discussion-subjects)
@@ -76,4 +84,5 @@ In the [Book examples](../../../stories/book/works/realm-book-labels.stories.tsx
 *A Map Still Unfolding* starts with no catalogue tags and no Realm endorsements. In either
 example, paste `0193b000-0000-7000-8000-000000000963` to review *Night watches*.
 In **Reader**, follow *Dream of the Red Chamber* to its discussions in Readers Across Languages.
+Choose Topic and change to `r/night-ferry` to compare *Family relationships* with *Night watches*.
 Compare **Private Directory** and **Without Directory** with the same labels and reader.

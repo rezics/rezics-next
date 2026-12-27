@@ -13001,7 +13001,7 @@
   "realm_book_label_topic": "テーマ（キーワード）",
   "realm_book_label_type": "タグの種類",
   "realm_book_label_unavailable": "レルムの現在のタグを読み込めませんでした。",
-  "realm_book_label_uncertain": "変更を確認できませんでした。同じリクエストを再試行するか、現在の判断を確認してください。",
+  "realm_book_label_uncertain": "変更を確認できませんでした。",
   "realm_book_label_withdraw": "レルムの承認を取り消す",
   "realm_catalogue_browse": "すべての作品を見る",
   "realm_catalogue_heading": "完全なカタログ",
