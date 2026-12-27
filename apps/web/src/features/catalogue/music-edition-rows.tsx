@@ -18,6 +18,8 @@ import { isMusicRelease, musicReleaseEntry } from './music-release-reader/model'
 import { addressedMusicSubject } from './music-navigation';
 import { musicReleaseReturnHref } from './music-release-reader/navigation';
 import { PressingTracks, type Comparison, type RecordingChoice } from './music-release-reader/compare';
+import type { Pressing } from './music-release-reader/track-order';
+import { TrackComparison } from './music-release-reader/track-comparison';
 import { EditionCopies } from './music-release-reader/copies';
 import { EditionValue } from './music-release-reader/edition-value';
 
@@ -155,6 +157,15 @@ function EditionCheck({
       </div>,
     ];
   });
+  const number = admittedProperty(definitions, body.subject.type, 'schema:catalogNumber')
+    ? selectedStatements(body.subject.statements['schema:catalogNumber']).find(
+        (s) =>
+          s.property.id === 'schema:catalogNumber' &&
+          spoilerLevel(s) <= reader.spoilerLevel &&
+          s.value.type === 'value' &&
+          typeof s.value.content === 'string',
+      )?.value
+    : undefined;
   const track =
     membership === 'schema:track' &&
     musicReleaseReturnHref({
@@ -183,7 +194,7 @@ function EditionCheck({
           {forward('schema:track') ? (
             <PressingTracks
               {...choice}
-              title={title}
+              title={number?.type === 'value' ? title + ' · ' + number.content : title}
               overview={overview}
               membership={row.statement}
               address={{
@@ -231,6 +242,15 @@ function trackListing(row: Edition, locale: string) {
   const position = row.assertion?.qualifiers.find(
     (part) => part.property.id === 'schema:position' && part.property.data_type === 'string',
   )?.value;
+  const number = admittedProperty(definitions, body.subject.type, 'schema:catalogNumber')
+    ? selectedStatements(body.subject.statements['schema:catalogNumber']).find(
+        (s) =>
+          s.property.id === 'schema:catalogNumber' &&
+          spoilerLevel(s) <= reader.spoilerLevel &&
+          s.value.type === 'value' &&
+          typeof s.value.content === 'string',
+      )?.value
+    : undefined;
   const track =
     position?.type === 'value' && typeof position.content === 'string'
       ? m.music_listing_track({ position: position.content }, o)
@@ -251,6 +271,7 @@ export function MusicEditionRows({
   address: AlbumEditionAddress | undefined;
 }) {
   const overview = useContext(OverviewContext);
+  const [pair, setPair] = useState<Pressing[]>([]);
   const [comparison, choose] = useState<Comparison>();
   const [opened, setOpened] = useState<string[]>([]);
   const returnTo =
@@ -341,8 +362,8 @@ export function MusicEditionRows({
                 </ListRow>
                 {active && canRead && (
                   <EditionCheck
-                    choice={{ comparison, choose }}
-                    title={title}
+                    choice={{ comparison, choose, pair, setPair }}
+                    title={number?.type === 'value' ? title + ' · ' + number.content : title}
                     row={row}
                     overview={overview}
                     address={address}
@@ -354,6 +375,21 @@ export function MusicEditionRows({
           );
         }}
       </MusicList>
+      {pair[0] && pair[1] && overview?.subject && (
+        <TrackComparison
+          first={pair[0]}
+          second={pair[1]}
+          album={overview.subject}
+          locale={locale}
+          realm={overview.realm}
+          threshold={overview.reader.spoilerLevel}
+          returnTo={returnTo}
+          onClose={() => {
+            setPair([]);
+            pair[1]?.opener.focus();
+          }}
+        />
+      )}
     </>
   );
 }

@@ -1,0 +1,157 @@
+import { m } from '../../../paraglide/messages.js';
+import { spoilerLevel } from '../../pages/shared';
+import { musicListingIdentity } from '../music-listing-row';
+import { encodedBytes } from '../release-fidelity/encoding';
+import type { MusicReleaseAddress } from './model';
+import type { PressingPage } from './pressing';
+
+export type Pressing = {
+  name: string;
+  membership: string;
+  address: MusicReleaseAddress;
+  retire: () => void;
+  opener: HTMLButtonElement;
+};
+
+export type Entry = {
+  address: MusicReleaseAddress;
+  title: string;
+  statement: string;
+  recording?: string;
+  identity: string;
+  position: string;
+  named: boolean;
+};
+
+export type Listing = {
+  entries: Entry[];
+  cursors: string[];
+  next: string | null;
+  bytes: number;
+  pendingIndex: boolean;
+  incomplete: boolean;
+  limited: boolean;
+  total?: number;
+};
+export const startListing: Listing = {
+  entries: [],
+  cursors: [],
+  next: null,
+  bytes: 0,
+  pendingIndex: false,
+  incomplete: false,
+  limited: false,
+};
+
+// Keep a compact occurrence index. Source bodies and undisclosed targets never enter it.
+export function appendListing(
+  old: Listing,
+  page: PressingPage,
+  threshold: number,
+  locale: string,
+): Listing | undefined {
+  const entries: Entry[] = [];
+  const seen = new Set(old.entries.map((entry) => entry.statement));
+  const cursors = [...old.cursors, page.address.cursor ?? ''];
+  if (page.next && cursors.includes(page.next)) return;
+  let incomplete = old.incomplete;
+  for (const row of page.rows) {
+    const { statement, summary } = row;
+    if (!statement || !summary || spoilerLevel(statement) > threshold) {
+      incomplete = true;
+      continue;
+    }
+    if (seen.has(row.statementId)) return;
+    seen.add(row.statementId);
+    const text = (id: string) =>
+      statement.qualifiers.flatMap((part) =>
+        part.property.id === id &&
+        part.property.data_type === 'string' &&
+        part.value.type === 'value' &&
+        typeof part.value.content === 'string' &&
+        part.value.content.trim()
+          ? [part.value.content.trim()]
+          : [],
+      );
+    const names = text('wdt:P1932');
+    const named = !!(names.length || summary.label?.value.trim());
+    entries.push({
+      address: page.address,
+      statement: row.statementId,
+      ...(summary.type === 'schema:MusicRecording' ? { recording: summary.id } : {}),
+      title:
+        names.join(' / ') || summary.label?.value.trim() || m.subject_value_unlabelled({}, { locale: locale as never }),
+      named,
+      identity: musicListingIdentity(row, page, locale),
+      position: text('schema:position').join(' / '),
+    });
+  }
+
+  const bytes = old.bytes + encodedBytes(entries);
+  if (bytes > 4 * 1024 * 1024) return { ...old, limited: true };
+  const total = page.count?.exact ? page.count.value : old.total;
+  if (total !== undefined && old.total !== undefined && total !== old.total) return;
+  const all = [...old.entries, ...entries];
+  return {
+    entries: all,
+    cursors,
+    next: page.next,
+    bytes,
+    ...(total !== undefined ? { total } : {}),
+    pendingIndex: old.pendingIndex || !page.caughtUp,
+    incomplete: incomplete || (!page.next && total !== undefined && all.length !== total),
+    limited: !!page.next && cursors.length >= 50,
+  };
+}
+
+export function settled(list: Listing) {
+  return list.cursors.length > 0 && !list.next && !list.pendingIndex && !list.limited && !list.incomplete;
+}
+
+type Group = { left: Entry[]; right: Entry[]; collision: boolean };
+
+// One group per recording. Never pair individual occurrences of a repeated recording by ordinal.
+export function align(left: Entry[], right: Entry[]) {
+  const groups = new Map<string, Group>();
+  const labels = [new Map<string, Set<string>>(), new Map<string, Set<string>>()] as const;
+  for (const side of [0, 1] as const) {
+    for (const entry of side === 0 ? left : right) {
+      const key = entry.recording ?? side + ':' + entry.statement;
+      const group = groups.get(key) ?? ({ left: [], right: [], collision: false } as Group);
+      group[side === 0 ? 'left' : 'right'].push(entry);
+      groups.set(key, group);
+      if (entry.recording && entry.named) {
+        const ids = labels[side].get(entry.title) ?? new Set<string>();
+        ids.add(entry.recording);
+        labels[side].set(entry.title, ids);
+      }
+    }
+  }
+  return Array.from(groups.values(), (group) => {
+    const collision = (row: Entry, others: Map<string, Set<string>>) => {
+      const ids = others.get(row.title);
+      return !!(row.named && row.recording && ids && (ids.size > 1 || !ids.has(row.recording)));
+    };
+    group.collision =
+      group.left.some((entry) => collision(entry, labels[1])) ||
+      group.right.some((entry) => collision(entry, labels[0]));
+    const a = group.left[0],
+      b = group.right[0];
+    const shared = !!(a && b);
+    const repeated = group.left.length > 1 || group.right.length > 1;
+    const renamed = !!(a?.named && b?.named && !repeated && a.title !== b.title);
+    const moved = !!(a?.position && b?.position && !repeated && a.position !== b.position);
+    const changed =
+      !shared ||
+      repeated ||
+      group.collision ||
+      renamed ||
+      moved ||
+      !a.named ||
+      !b.named ||
+      !a.position ||
+      !b.position ||
+      a.identity !== b.identity;
+    return { ...group, shared, repeated, renamed, moved, changed };
+  });
+}
