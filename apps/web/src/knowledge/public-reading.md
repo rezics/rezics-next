@@ -200,6 +200,72 @@ and list positions including the local filter. At the limit continue in the exac
 Returning to the combined list or comparison costs up to four exact checks. An explicit addition
 also pays the normal add cost. No target prefetch or reverse lookup.
 
+### Prepare a private research draft from a trusted host
+
+Call [`researchDraft`](research/draft.ts) with the writer’s explicit selection. The
+[workbench](research/workspace.tsx) uses the same local function. It reads no session or editor
+buffer and performs no network operation. Supply a claim (up to 256 characters), a conclusion
+(up to 4,000) and one to four ordered assessments. A Bun host can import the function from the
+repository root without generating Web messages.
+
+```ts
+import { researchDraft } from './apps/web/src/knowledge/research/draft.ts';
+
+const prepared = researchDraft(
+  { claim, conclusion, sources: [{ request, document, finding: 'challenges', comment }] },
+  {
+    supports: 'Supports',
+    challenges: 'Challenges',
+    unclear: 'Inconclusive',
+    passage: 'Cited passage',
+    whole: 'Whole document',
+  },
+);
+```
+
+Bind each `request` to the reviewed `documentId`, `revisionId` and `citation` with `publicationId`,
+`sha256` and optional `blockId`. Supply the corresponding freshly admitted public `document` from
+[`knowledge_get`](../../../../packages/client/src/agent/knowledge.ts) or the public reader.
+The host verifies disclosure and the body digest. Use `document.sourceSha256` as the citation’s
+`sha256`. Reconfirm the assessment if the disclosure changed. Pass an empty comment or up to
+1,200 characters of reasoning. The host supplies the five display labels.
+
+A missing finding, failed read, mismatched pin, absent block, repeated passage or invalid input
+returns `null` for the entire selection. Resolve it and review again. Two blocks in one revision
+remain distinct. Success gives the first Subject, `requireUnshared: true` and an unsaved `draft`
+with title, native body and ordered references. Each reference points to its assessment’s first
+paragraph, including when earlier comments span several lines.
+
+Only after confirming the destination and obtaining `account:update`, use the existing
+[typed first save](private-knowledge.ts) on the authorized client. Keep the writer’s language,
+licence, notebook and observed structure revision. Use `null` for a root placement.
+The Markdown-only `knowledge_create` tool cannot carry these paragraph anchors or the audience guard.
+
+```ts
+if (prepared && confirmed) {
+  const { draft, subjectId, requireUnshared } = prepared;
+  const result = await client.knowledge.notebooks({ id: notebookId }).documents.post(
+    {
+      ...draft,
+      references: [...draft.references],
+      subjectIds: [subjectId],
+      language,
+      licence,
+      expectedStructureRevisionId,
+      parentPlacementId,
+      requireUnshared,
+    },
+    { headers: { 'idempotency-key': JSON.stringify(key) } },
+  );
+}
+```
+
+A [shared notebook or stale placement](../../../../services/kernel/src/content/knowledge-commands.ts)
+blocks insertion. Keep the draft and confirm a fresh location. Never drop the guard. An uncertain
+reply requires the identical command and key, including generated IDs. Read the acknowledged revision
+back with `knowledge_draft` under `account:read` and verify the body and reference anchors. Subsequent
+notebook grants can change readership. Publication requires a separate decision.
+
 ### Papers and editorial changes
 
 Can someone revisit a result after a correction without changing the evidence for the original claim?

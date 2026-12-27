@@ -27,6 +27,7 @@ run these commands without configuring an account or origin. Each verb takes one
 echo '{}' | bun examples/agents/cli.ts rezics_capabilities
 echo '{"tool":"conversation_import"}' | bun examples/agents/cli.ts rezics_capabilities
 echo '{}' | bun examples/agents/cli.ts rezics_destinations
+echo '{"topic":"api"}' | bun examples/agents/cli.ts rezics_guide
 echo '{"topic":"conversations"}' | bun examples/agents/cli.ts rezics_guide
 jq -Rs '{source:.}' examples/conversations/echo.md | bun examples/agents/cli.ts conversation_import
 bun examples/agents/cli.ts tools
@@ -39,6 +40,10 @@ The destinations tool returns paths for the main Website and arguments for
 For [a Local Editor session](../../docs/products/applications/local-editor.md#headless-markdown-session),
 [Studio import](../../apps/web/src/studio/works.md#preview-markdown-with-bun) or another locally
 authorized operation, choose the [host that owns the data](../../docs/architecture/agent-native.md#installed-clients-and-companion-hosts).
+The [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md#work-with-a-selected-item)
+names the trusted host calls. The [product map](../../docs/architecture/agent-native.md#web-and-kernel)
+links each operation to its owner and examples. Keep the approved selection and destination
+in that host. An enabled general tool cannot grant access to another app's state.
 
 In an MCP client, register `bun` with arguments `["examples/agents/cli.ts","mcp"]` and the checkout
 root as the working directory. Alternatively use an absolute script path. The [stdio host](stdio.ts)

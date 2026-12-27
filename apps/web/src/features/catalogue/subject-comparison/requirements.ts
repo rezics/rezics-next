@@ -1,9 +1,8 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { m } from '../../../paraglide/messages.js';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/identifier-text';
 import { readRequirements, requirementFields } from './address';
-import type { Fact, Pair } from './model';
+import type { Fact, Pair } from './projection';
 
 export type ComparisonRow = {
   key: string | undefined;
@@ -17,11 +16,10 @@ export type ComparisonRow = {
 };
 
 /** Resolve the public value again on every reading. Neither translated text nor list positions are identities. */
-export function requirementChoices(pair: Pair, locale: string, needs?: string, selectedOnly = false) {
+export function requirementChoices(pair: Pair, unavailable: string, needs?: string, selectedOnly = false) {
   const selected = needs ? readRequirements(needs) : undefined;
   const { left, right } = pair;
   if (!selected && !left.fields && !right.fields) return [];
-  const o = { locale: locale as never };
   const choices = [];
   for (const [code, property] of Object.entries(requirementFields)) {
     const selectedValue = selected?.get(code);
@@ -41,7 +39,7 @@ export function requirementChoices(pair: Pair, locale: string, needs?: string, s
       key,
     }));
     const match = options.find((option) => option.value === selectedValue);
-    const wanted = selectedValue ? (match?.label ?? m.subject_compare_need_gone({}, o)) : undefined;
+    const wanted = selectedValue ? (match?.label ?? unavailable) : undefined;
     const label = field ?? row.left[0]?.label ?? row.right[0]?.label ?? { text: property, lang: undefined };
     const requirement = { label, wanted, key: match?.key };
     choices.push({

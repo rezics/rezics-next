@@ -3,7 +3,7 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { readCalendarDate, type CalendarDate } from '@rezics/filter';
 import { languageName } from '../../../subject/language';
-import { spoilerLevel, type Stmt } from '../../pages/shared';
+import { spoilerLevel, type Stmt } from '../../pages/reading-values';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { isA, selectedStatements } from '../release-fidelity/model';
 

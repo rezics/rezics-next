@@ -24,13 +24,13 @@ import {
   duplicate,
   exactSource,
   publicSource,
-  researchDraft,
   researchHref,
   sharedSources,
   type Source,
   type VersionCheck,
 } from './evidence';
 import { CitationList, reviewedCitations } from './citation-list';
+import { researchDraft, researchTextLimits } from './draft';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
 
@@ -313,13 +313,20 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     void check(next, removed.index);
   }
   function continueWriting() {
-    const subjectId = sources[0]?.document?.subjectId;
-    if (!review || !canContinue || !subjectId || !session.subject || !session.csrfToken) return;
+    if (!review || !canContinue || !session.subject || !session.csrfToken) return;
+    const prepared = researchDraft(
+      { claim, conclusion, sources },
+      { ...findingLabels(), passage: m.knowledge_public_compare_passage(), whole: m.knowledge_reference_whole() },
+    );
+    if (!prepared) {
+      setNotice(m.knowledge_private_invalid());
+      return;
+    }
     onContinue({
       viewer: session.subject,
       csrfToken: session.csrfToken,
-      subjectId,
-      draft: researchDraft(claim, conclusion, sources, findingLabels()),
+      subjectId: prepared.subjectId,
+      draft: prepared.draft,
     });
   }
 
@@ -355,7 +362,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             aria-describedby="research-private"
             value={claim}
             autoComplete="off"
-            maxLength={256}
+            maxLength={researchTextLimits.claim}
             onChange={(event) => setClaim(event.target.value)}
             className="font-normal"
           />
@@ -466,7 +473,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             <label className="grid gap-2 text-sm font-medium">
               {m.research_conclusion()}
               <Textarea
-                maxLength={4000}
+                maxLength={researchTextLimits.conclusion}
                 rows={4}
                 value={conclusion}
                 className="font-normal"

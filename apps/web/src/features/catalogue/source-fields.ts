@@ -1,6 +1,7 @@
 import type { SelectedFact } from '@rezics/composition';
-import { isGameDestinationProperty } from '@rezics/definitions/contract';
-import { isRecord, pageText, webUrl, type Related, type Snak, type Stmt } from '../pages/shared';
+import { catalogueWebUrl, isGameDestinationProperty } from '@rezics/definitions/contract';
+import type { Related } from '../../subject/read-contract';
+import { isRecord, type pageText, type Snak, type Stmt } from '../pages/reading-values';
 
 type Label = ReturnType<typeof pageText>;
 export type SourcePart = { label: Label; snak: Snak; partial?: boolean };
@@ -36,7 +37,7 @@ function presentable(snak: Snak, related: Related): boolean {
       Object.hasOwn(related, content) &&
       Object.values(related[content]?.labels ?? {}).some((label) => typeof label === 'string' && !!label.trim())
     );
-  if (snak.property.data_type === 'url') return typeof content === 'string' && webUrl(content);
+  if (snak.property.data_type === 'url') return typeof content === 'string' && !!catalogueWebUrl(content);
   return typeof content === 'string' || isRecord(content);
 }
 
