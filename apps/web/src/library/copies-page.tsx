@@ -826,13 +826,17 @@ export function CopyForm({
             ) : null}
           </div>
         ) : selected ? (
-          <CopyChoiceField
-            name="status"
-            label={m.library_copy_status()}
-            value={draft.status}
-            choices={selected.statuses}
-            onChange={(value) => change('status', value)}
-          />
+          editionContext && selected.statuses.length === 1 ? (
+            <input type="hidden" name="status" value={draft.status} />
+          ) : (
+            <CopyChoiceField
+              name="status"
+              label={m.library_copy_status()}
+              value={draft.status}
+              choices={selected.statuses}
+              onChange={(value) => change('status', value)}
+            />
+          )
         ) : null}
         {editable ? (
           <CopyOptionalFields

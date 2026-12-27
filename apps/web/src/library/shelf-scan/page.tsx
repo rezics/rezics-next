@@ -14,9 +14,9 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import type { CopiesOrigin, CopyForm } from '../copies-page';
-import { Edition, type Receipt } from './edition';
+import { Editions, type Receipt } from './edition';
 
-type Visit = { isbn: string; result?: BookIsbnLookup; selected?: string };
+type Visit = { isbn: string; result?: BookIsbnLookup; offset?: number };
 type Recent = { isbn: string; receipt?: Receipt };
 
 export default function ShelfScan({
@@ -46,11 +46,12 @@ export default function ShelfScan({
     const controller = new AbortController();
     void lookUpBookIsbn(visit.isbn, readBookIsbn, locale, controller.signal)
       .then((answer) => {
-        if (!controller.signal.aborted && isCurrent('copy.list')) setVisit({ ...visit, result: answer });
+        if (!controller.signal.aborted && isCurrent('copy.list'))
+          setVisit((current) => (current === visit ? { ...visit, result: answer } : current));
       })
       .catch(() => {
         if (!controller.signal.aborted && isCurrent('copy.list'))
-          setVisit({ ...visit, result: { state: 'unavailable' } });
+          setVisit((current) => (current === visit ? { ...visit, result: { state: 'unavailable' } } : current));
       });
     return () => controller.abort();
   }, [visit, isCurrent, locale]);
@@ -60,7 +61,10 @@ export default function ShelfScan({
     setText(isbn || value);
     setVisit(isbn ? { isbn } : { isbn: '', result: { state: 'invalid' } });
     field.current?.focus();
-    requestAnimationFrame(() => field.current?.select());
+    requestAnimationFrame(() => {
+      const input = field.current;
+      if (input && document.activeElement === input && input.value === (isbn || value)) input.select();
+    });
   }
   function next(receipt?: Receipt) {
     if (!isCurrent('copy.list')) return;
@@ -70,25 +74,29 @@ export default function ShelfScan({
     setText('');
     setVisit(undefined);
     field.current?.focus();
-    field.current?.scrollIntoView({ block: 'center' });
+    field.current?.scrollIntoView({ block: 'nearest' });
   }
-  const choices = result?.state === 'ambiguous' ? result.editions : [];
-  const edition = result?.state === 'unique' ? result.edition : choices.find((item) => item.id === visit?.selected);
+  const choices = result?.state === 'ambiguous' ? result.editions : result?.state === 'unique' ? [result.edition] : [];
+  const offset = visit?.offset ?? 0;
   const incomplete = result?.state === 'ambiguous' && !result.complete;
   const failed = result?.state === 'unavailable' || incomplete;
-  const latest = recent[0]?.receipt;
+
+  const recentEditions = recent.flatMap((item) => (item.receipt?.editionId ? [item.receipt.editionId] : []));
+  const recentIds = recent.flatMap((item) => (item.receipt ? [item.receipt.id] : []));
   return (
-    <div className="max-w-4xl space-y-5 wrap-anywhere">
-      <Button
-        variant="link"
-        size="sm"
-        className="ui-control-sm px-0"
-        onClick={() => isCurrent('copy.list') && onDone(saved.current)}
-      >
-        <ArrowLeftIcon aria-hidden="true" />
-        {m.library_copy_heading()}
-      </Button>
-      <PageHeading>{m.library_scan_check()}</PageHeading>
+    <div className="max-w-4xl space-y-3 wrap-anywhere sm:space-y-5">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:block sm:space-y-5">
+        <Button
+          variant="link"
+          size="sm"
+          className="ui-control-sm px-0"
+          onClick={() => isCurrent('copy.list') && onDone(saved.current)}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          {m.library_copy_heading()}
+        </Button>
+        <PageHeading className="text-2xl sm:text-4xl">{m.library_scan_check()}</PageHeading>
+      </header>
       <form
         className="space-y-2"
         onSubmit={(event) => {
@@ -112,6 +120,14 @@ export default function ShelfScan({
             enterKeyHint="search"
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? id + '-error' : undefined}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData('text/plain');
+              if (pasted.length > BOOK_ISBN_INPUT_LIMIT || /[\r\n]/.test(pasted.trim())) {
+                event.preventDefault();
+                setText('');
+                setVisit({ isbn: '', result: { state: 'invalid' } });
+              }
+            }}
             onChange={(event) => {
               setText(event.target.value);
               setVisit(undefined);
@@ -130,7 +146,7 @@ export default function ShelfScan({
       </form>
       {visit && !invalid ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 border-t pt-2">
+          <div className="flex items-center justify-between gap-x-3 border-t pt-2">
             <span role="status" className="text-sm font-medium">
               {!result
                 ? m.library_copy_lookup_loading()
@@ -138,7 +154,7 @@ export default function ShelfScan({
                   ? m.subject_compare_incomplete()
                   : result.state === 'unknown'
                     ? m.cite_intake_none()
-                    : choices.length
+                    : choices.length > 1
                       ? m.library_scan_choose()
                       : m.content_edition_heading()}
             </span>
@@ -151,33 +167,32 @@ export default function ShelfScan({
               {m.subject_view_retry()}
             </Button>
           )}
-          {!failed && choices.length > 0 && (
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {choices.map((item, i) => (
-                <li key={item.id} className="flex min-w-0 items-center gap-2">
-                  <Button
-                    variant={item.id === visit.selected ? 'secondary' : 'outline'}
-                    className="ui-control h-auto min-w-0 grow justify-start whitespace-normal py-2 text-start"
-                    aria-pressed={item.id === visit.selected}
-                    onClick={() => isCurrent('copy.list') && setVisit({ ...visit, selected: item.id })}
-                  >
-                    <span className="text-muted-foreground">{i + 1}</span>
-                    <bdi>{item.label || m.subject_value_unlabelled()}</bdi>
-                  </Button>
-                  <ResourceIdentifier
-                    value={item.id}
-                    peers={choices.map((item) => item.id)}
-                    label={m.content_edition_heading()}
-                  />
-                </li>
-              ))}
-            </ul>
+          {!failed && choices.length > 2 && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="ui-control"
+                variant="outline"
+                disabled={!offset}
+                onClick={() => isCurrent('copy.list') && setVisit({ ...visit, offset: offset - 2 })}
+              >
+                {m.library_continue_previous_window()}
+              </Button>
+              <Button
+                className="ui-control"
+                variant="outline"
+                disabled={offset + 2 >= choices.length}
+                onClick={() => isCurrent('copy.list') && setVisit({ ...visit, offset: offset + 2 })}
+              >
+                {m.library_next_page()}
+              </Button>
+            </div>
           )}
-          {!failed && edition && (
-            <Edition
-              key={edition.id}
+          {!failed && choices.length > 0 && (
+            <Editions
+              key={offset}
               isbn={visit.isbn}
-              edition={edition}
+              choices={choices}
+              offset={offset}
               origin={origin}
               Editor={Editor}
               onSaved={next}
@@ -186,14 +201,9 @@ export default function ShelfScan({
           )}
         </div>
       ) : null}
-      <div role="status" className="empty:hidden">
-        {!text && latest && (
-          <p>
-            {m.library_copy_exact_saved()} {latest.title || m.library_scan_changed()}{' '}
-            <ResourceIdentifier value={latest.id} label={m.library_loans_copy_id()} />
-          </p>
-        )}
-      </div>
+      <span className="sr-only" role="status">
+        {!text && recent[0]?.receipt ? m.library_copy_exact_saved() : null}
+      </span>
       {recent.length > 0 && (
         <section className="space-y-2 border-t pt-4 text-sm">
           <h2 className="font-semibold">{m.library_scan_recent()}</h2>
@@ -214,7 +224,20 @@ export default function ShelfScan({
                 {receipt && (
                   <>
                     <bdi>{receipt.title || m.library_scan_changed()}</bdi>
-                    <ResourceIdentifier value={receipt.id} label={m.library_loans_copy_id()} />
+                    {receipt.editionId && (
+                      <span>
+                        {m.content_edition_heading()}{' '}
+                        <ResourceIdentifier
+                          value={receipt.editionId}
+                          peers={recentEditions}
+                          label={m.content_edition_heading()}
+                        />
+                      </span>
+                    )}
+                    <span>
+                      {m.library_loans_copy_id()}{' '}
+                      <ResourceIdentifier value={receipt.id} peers={recentIds} label={m.library_loans_copy_id()} />
+                    </span>
                   </>
                 )}
               </li>

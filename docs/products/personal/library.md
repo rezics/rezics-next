@@ -38,6 +38,11 @@ Use [Continue](progress.md) to resume actual reading. Adding an edition creates 
 3. Add a location, a platform or a private account nickname if useful. Leave passwords out.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
 
+For a book in hand, open **Copies → Check ISBN**. Scan or paste one number and press
+Enter. Check the binding and publication date against the book. If your signed copy is
+on loan and this is a second copy, choose **Add another copy** and save its location.
+**Next book** skips without saving. Choose a recent number to check it again.
+
 For software, record the version and where you got it. A mod on another store can appear
 in a [Launcher](../applications/launcher.md) list even when it is absent from this device.
 You never have to prove a purchase to keep these records.

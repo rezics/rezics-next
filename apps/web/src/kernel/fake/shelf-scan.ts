@@ -33,10 +33,21 @@ export function scanFixture(mode: ScanMode) {
       : [original];
   const receipts = new Map<string, typeof original>();
   let interrupted = mode === 'scan-retry';
+  let pendingLoanFailure = false;
   const failure = { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
   return async (request: Request) => {
     if (storyAccountId() !== storyViewerId) return { status: 403, code: 'forbidden' };
     const url = new URL(request.url);
+    if (url.pathname === '/v1/copy-loans') {
+      if (!pendingLoanFailure || !url.searchParams.has('copyIds')) return;
+      pendingLoanFailure = false;
+      return failure;
+    }
+    if (url.pathname.startsWith('/v1/copies/')) {
+      const id = url.pathname.split('/').at(-1);
+      const copy = [...rows, ...receipts.values()].find((item) => item.id === id);
+      return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
+    }
     if (request.method === 'POST') {
       const key = request.headers.get('idempotency-key');
       const input = (await request.json()) as typeof original;
@@ -57,10 +68,11 @@ export function scanFixture(mode: ScanMode) {
     const id = url.searchParams.get('subjectId');
     if (id && interrupted) {
       interrupted = false;
+      pendingLoanFailure = true;
       return failure;
     }
     const offset = Number(url.searchParams.get('cursor') ?? 0);
-    const copies = [...receipts.values(), ...rows].filter((copy) => !id || copy.subjectId === id);
+    const copies = [...rows, ...receipts.values()].filter((copy) => !id || copy.subjectId === id);
     return {
       status: 200,
       copies: copies.slice(offset, offset + 100),

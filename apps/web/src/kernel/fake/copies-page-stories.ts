@@ -160,6 +160,11 @@ function platformInventory(request: Request) {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/copy-loans',
+    story: ({ request }) => (mode === 'scan-retry' ? scan?.(request) : undefined),
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/subjects\/[^/]+$/,
     story: ({ request }) => {
       if (mode !== 'platforms') return;
@@ -222,6 +227,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/copies\/[^/]+$/,
     story: ({ request }) => {
+      if (scan) return scan(request);
       if (mode === 'denied-detail') return { status: 403, code: 'forbidden' };
       const id = new URL(request.url).pathname.split('/').at(-1);
       if (mode === 'none') {
