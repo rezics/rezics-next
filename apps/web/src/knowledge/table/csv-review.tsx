@@ -6,7 +6,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
-import { available, cellLimit, convert, type Draft, type Field } from './csv';
+import { available, cellLimit, convert, type Draft, type Field, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
 import { writeTable, type ResearchTable, type Property, type Study } from './records';
 
@@ -16,7 +16,7 @@ type ReviewProps = {
   table: ResearchTable;
   copy: TableCopy;
   mapping: { properties: Property[]; fields: Field[] };
-  header: string[];
+  file: Sheet;
   drafts: Draft[];
   page: number;
   setPage: (page: number) => void;
@@ -25,12 +25,12 @@ type ReviewProps = {
   append: (table: ResearchTable, count: number) => void;
 };
 
-export function CsvReview({ table, copy, mapping, header, drafts, page, setPage, update, back, append }: ReviewProps) {
+export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, update, back, append }: ReviewProps) {
   const words = csvCopy[getLocale()];
   const { fields, properties } = mapping;
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<number>();
-  const [jump, setJump] = useState<number>();
+  const [jump, setJump] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const room = available(table);
   const rows: Study[] = [];
@@ -45,18 +45,18 @@ export function CsvReview({ table, copy, mapping, header, drafts, page, setPage,
   });
   const first = issues[0];
   const canApply = rows.length > 0 && rows.length <= room && first === undefined;
-  const skipped = header.flatMap((name, index) =>
+  const skipped = file.header.flatMap((name, index) =>
     fields.some((field) => field.index === index) ? [] : [`${index + 1} · ${name || '—'}`],
   );
   const start = (page - 1) * pageSize;
   const pages = Math.ceil(drafts.length / pageSize);
 
   useLayoutEffect(() => {
-    if (jump === undefined) return;
+    if (!jump) return;
     const target = list.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? list.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center' });
-    setJump(undefined);
+    setJump(false);
   }, [jump]);
 
   function apply() {
@@ -100,7 +100,7 @@ export function CsvReview({ table, copy, mapping, header, drafts, page, setPage,
             onClick={() => {
               setPage(Math.floor(first / pageSize) + 1);
               setEditing(first);
-              setJump(first);
+              setJump(true);
             }}
           >
             {words.first} {first + 1} · 1/{issues.length}
@@ -145,6 +145,13 @@ export function CsvReview({ table, copy, mapping, header, drafts, page, setPage,
                   {fields.map(({ index: column, target, label }) => {
                     const error = errors.get(column);
                     const value = draft.cells[column]!;
+                    const original = file.rows[index]![column]!;
+                    function correct(next: string) {
+                      const cells = draft.cells.slice();
+                      cells[column] = next;
+                      setEditing(index);
+                      update(index, { ...draft, cells });
+                    }
                     const output =
                       target === 'status'
                         ? copy[row.status]
@@ -155,27 +162,33 @@ export function CsvReview({ table, copy, mapping, header, drafts, page, setPage,
                             : row.answers?.[target];
                     if (edit || error)
                       return (
-                        <label key={column} className="grid content-start gap-1">
-                          <span>
-                            {label} · CSV {column + 1}
-                          </span>
-                          <Textarea
-                            className="min-h-12 max-h-44 scroll-my-24"
-                            dir="auto"
-                            autoComplete="off"
-                            spellCheck={false}
-                            value={value}
-                            maxLength={cellLimit}
-                            aria-invalid={!!error}
-                            onChange={(event) => {
-                              const cells = draft.cells.slice();
-                              cells[column] = event.target.value;
-                              setEditing(index);
-                              update(index, { ...draft, cells });
-                            }}
-                          />
-                          {error && <span className="text-destructive">{error}</span>}
-                        </label>
+                        <div key={column} className="grid content-start gap-1">
+                          <label className="grid gap-1">
+                            <span>
+                              {label} · CSV {column + 1}
+                            </span>
+                            <Textarea
+                              className="min-h-12 max-h-44 scroll-my-24"
+                              dir="auto"
+                              autoComplete="off"
+                              spellCheck={false}
+                              value={value}
+                              maxLength={cellLimit}
+                              aria-invalid={!!error}
+                              onChange={(event) => correct(event.target.value)}
+                            />
+                            {error && <span className="text-destructive">{error}</span>}
+                          </label>
+                          {value !== original && (
+                            <div className="text-muted-foreground">
+                              <Button variant="ghost" className={knowledgeControl} onClick={() => correct(original)}>
+                                {m.editor_undo()}
+                              </Button>
+                              {m.catalogue_file_inspection_original_value()} ·{' '}
+                              <bdi className="whitespace-pre-wrap">{original || '—'}</bdi>
+                            </div>
+                          )}
+                        </div>
                       );
                     if (target === 'title') return null;
                     return (

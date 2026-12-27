@@ -117,7 +117,7 @@ function Mapping({ table, copy, cancel, append, file }: Props & { file: Sheet })
           copy={copy}
           mapping={mapping}
           drafts={drafts}
-          header={file.header}
+          file={file}
           page={page}
           setPage={setPage}
           update={(index, next) => setDrafts(drafts.map((row, i) => (i === index ? next : row)))}
