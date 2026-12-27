@@ -231,7 +231,7 @@ export async function observeSubjectIdentityOperation(
     route: redirectedRoute,
     subject_id: job.intent.redirected,
   });
-  if (!latest) return null;
+  if (latest?.revision == null) return null;
   return {
     operation: {
       id: job.ref.jobId,
@@ -282,7 +282,7 @@ export async function mergeSubjectsInCommand(
     if (gone.type !== kept.type) throw new EditorialConflictError();
   }
   const latest = (await readLatestRevision.run(tx, { route, subject_id: options.redirected }))!;
-  const revision = latest.revision + 1;
+  const revision = latest.revision! + 1;
   await insertRevision.run(tx, {
     route,
     subject_id: options.redirected,

@@ -123,7 +123,7 @@ async function observeReviewedPersonIdentityWith(
   });
   if (claim?.subject !== subject) return null;
   const latest = await readLatestRevision.run(tx, { route, subject_id: subject });
-  if (!latest) return null;
+  if (latest?.revision == null) return null;
   let selected: Awaited<ReturnType<typeof caps.slots.effectiveGlobalSlotFacts>>;
   try {
     selected = await caps.slots.effectiveGlobalSlotFacts(tx, subject, identity.property, undefined, lockSelected);

@@ -44,6 +44,16 @@ claim. [Retry the command](../outbound-membership.ts) within its existing deadli
 changes contribute the difference between the new and previous live relation flags. Holder and target
 refreshes require the observed slot and membership, advance only their own key and cannot create a row.
 
+### Editorial revision at an endpoint
+
+Use the [committed revision](cost-model.md#editorial-revision-head) on the original Subject.
+When the number is null or this transaction already has an assigned ID, read the latest history
+at the same address. With no revision, omit the [endpoint](../link-endpoints.sql),
+[date point](../link-date-points.sql), [scalar date head](../link-date-head.sql) or
+[merge head](../merges-read-latest-revision.sql). A missing date point still gets the full read.
+[Holder repair](../read-holder-facts.sql) keeps a Subject with missing history and returns a null
+revision and release together. Derive each label's revision and release from its recording transaction.
+
 ### Date order and membership
 
 For a date-ordered inverse such as a Work's editions, the earliest disclosed, nondeprecated Global publication date of each holder determines its position. A missing date sorts last. The forward order uses the target's corresponding key. The [native Page diff](../subject-page-publication-native.ts) advances the owning Subject's date clock with the public minimum. Whole-Subject visibility changes and the first delivery of a relevant imported Source withdrawal also advance that clock. Removal of an already fenced date covers a concurrent loss of the reverse dependency. Creation starts at zero.

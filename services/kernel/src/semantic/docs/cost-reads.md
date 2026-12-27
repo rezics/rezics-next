@@ -153,7 +153,16 @@ column, creates a new tuple version and can produce transaction-specific custody
 A concentrated workload still pays the serialization cost on that home. These are logical counts.
 The growth observations below predate the change in physical identity.
 
-For positive date copies, let U be distinct endpoints in one receiving page and E the exceptions. No endpoints means no query. Otherwise one repeatable-read snapshot probes each exact Subject, latest revision, redirect head, Page clock and last Fact in its Global date slot. A possible native assertion adds up to two recording revisions and one retained-owner and candidate probe each. The page returns at most U rows. A single public disclosure batch covers at most 200 candidates. At fixed page size these are keyed seeks independent of degree. Every exception pays its share of the initial probe **plus** its original scalar snapshot, slot history, disclosure, owner and fence work as applicable.
+Each [numbered endpoint](links.md#editorial-revision-at-an-endpoint) without an assigned transaction
+ID saves one latest-history lookup on its existing Subject read. Budget the lookup on every fallback.
+Ordinary non-date preparation can save up to 100 per forward page, one per distinct requested target.
+The [installed comparison](../link-installed.sql) still probes history for up to 200 endpoints.
+Only its subsequent proof of stale endpoints can save another lookup per distinct requested address.
+A name refresh saves at most one per nonempty direction page for the changed Subject. Holder repair,
+visibility restoration and outbound merge pages can each save one per holder observation.
+Direct initial admission and locked mapping writes receive no credit. Statement counts stay unchanged.
+
+For positive date copies, let U be distinct endpoints in one receiving page and E the exceptions. No endpoints means no query. Otherwise one repeatable-read snapshot probes each exact Subject, redirect head, Page clock and last Fact in its Global date slot. Up to U + E latest-history lookups can be avoided across the page and the scalar rereads. A possible native assertion still adds up to two recording revisions and one retained-owner and candidate probe each. The page returns at most U rows. A single public disclosure batch covers at most 200 candidates. At fixed page size these are keyed seeks independent of degree. Every exception pays its share of the initial probe **plus** its original scalar snapshot, slot history, disclosure, owner and fence work as applicable.
 
 Excluding transaction setup, completion and unchanged receiver checks, this costs 1 + E snapshots and one data query, plus one if any compact candidate needs disclosure, plus every exception's scalar queries. With 100 empty slots, 80 visible single native dates and 20 exceptions, 200 snapshots become 21 and the common portion drops from 600 data queries to two. If all U need fallback, the page adds one snapshot and one query. Repeated addresses cost one read per page, including on fallback. These are structural bounds. The mixed case in `test/semantic/relation-page-summaries.test.ts` compares complete results against scalar reads and observes the batch and fallback addresses.
 

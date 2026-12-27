@@ -3,16 +3,24 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import initializeResource from '../../src/access/resource-initialization.sql';
 import initializeSubjectBirth from '../../src/access/resource-initialization-subject-birth.sql';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
+import { jsonParameter } from '../../src/database/json.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { revisionResource } from '../../src/semantic/authorship.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import countSubject from '../../src/semantic/change-partition-subject-count.sql';
 import openBookPage from '../../src/semantic/initial-book-page-inputs.sql';
+import readDateHead from '../../src/semantic/link-date-head.sql';
+import readDatePoints from '../../src/semantic/link-date-points.sql';
+import readEndpoints from '../../src/semantic/link-endpoints.sql';
+import { endpointInput } from '../../src/semantic/link-endpoints.ts';
+import readMergeHead from '../../src/semantic/merges-read-latest-revision.sql';
+import readHolder from '../../src/semantic/read-holder-facts.sql';
 import { pageSemanticRecordSourceSets } from '../../src/semantic/record-source-set.ts';
 import readTargets from '../../src/semantic/read-related-identities.sql';
 import readIdentity from '../../src/semantic/read-subject-identity.sql';
 import sealSource from '../../src/semantic/record-source-set-seal.sql';
+import { slotId } from '../../src/semantic/slots.ts';
 import initializePoint from '../../src/semantic/subject-page-publication-initialize.sql';
 import readPageSources from '../../src/semantic/subject-page-publication-read-source.sql';
 import initializeComponents from '../../src/semantic/subject-page-publication-initial-components.sql';
@@ -350,6 +358,15 @@ test('authored Book birth confirms one native name and captures its full erasure
             observe_global_heads: false,
           });
           expect(identity?.revision).toBe(3);
+          // Each Link read must see the pending append. The label still belongs to edit 2.
+          const key = { route, subject_id: id };
+          const property = 'schema:datePublished';
+          const points = jsonParameter([{ ...key, idx: 0, slot_id: slotId(id, property) }]);
+          expect((await readEndpoints.run(client, endpointInput([{ id, named: true }])))[0]?.revision).toBe(3);
+          expect((await readDatePoints.run(client, { points, property }))[0]?.revision).toBe(3);
+          expect((await readDateHead.run(client, key))?.revision).toBe(3);
+          expect((await readMergeHead.run(client, key))?.revision).toBe(3);
+          expect((await readHolder.run(client, key))[0]).toMatchObject({ revision: 3, fact_revision: 2 });
           await client.query('SET CONSTRAINTS semantic.revision_head IMMEDIATE');
           const cleared = await client.query(
             'SELECT current_revision FROM semantic.subject WHERE (route,subject_id)=($1,$2)',
