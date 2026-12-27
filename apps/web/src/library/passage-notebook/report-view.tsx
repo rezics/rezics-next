@@ -1,0 +1,306 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  BookOpenIcon,
+  DownloadIcon,
+  FilePlus2Icon,
+  FileTextIcon,
+  XIcon,
+} from 'lucide-react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { downloadLocalBlob } from '../../shell/local-download';
+import { observationLimit } from '../continue/comparison-notes';
+import { ComparisonReference } from '../continue/comparison-reference';
+import type { Comparison } from '../continue/passage-directory-return';
+import { reportLimit, reviewReport, type Place, type ReportEntry, type ReportRead } from './report';
+
+type Props = {
+  locale: Locale;
+  resume: ReportEntry[] | undefined;
+  disabled: boolean;
+  revoked: boolean;
+  request: ReportRead;
+  denied: () => void;
+  change: (pair: Comparison) => void;
+};
+
+export function useReadingReport({ locale, resume, disabled, revoked, request, denied, change }: Props) {
+  const [rows, setRows] = useState<ReportEntry[]>(resume ?? []);
+  const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const operation = useRef<AbortController | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const focus = useRef<string | undefined>(undefined);
+  const title = m.library_report_title();
+  const peers = rows.flatMap((row) => row.places.map(({ target }) => target));
+
+  useLayoutEffect(() => () => operation.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (revoked) reset();
+  }, [revoked]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const target = focus.current
+        ? body.current?.querySelector<HTMLElement>('[data-entry="' + focus.current + '"]')
+        : body.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
+      focus.current = undefined;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, preview, rows.length]);
+
+  function close() {
+    operation.current?.abort();
+    operation.current = null;
+    setOpen(false);
+    setBusy(false);
+    setPreview(undefined);
+    setNotice('');
+  }
+
+  function reset() {
+    close();
+    setRows([]);
+  }
+
+  function update(next: ReportEntry[]) {
+    setNotice('');
+    setRows(next);
+  }
+
+  function move(index: number, delta: number) {
+    const next = rows.slice();
+    const [row] = next.splice(index, 1);
+    if (delta) next.splice(index + delta, 0, row!);
+    else focus.current = (next[index] ?? next[index - 1])?.key;
+    if (!next.length) return reset();
+    update(next);
+  }
+
+  async function review() {
+    if (operation.current || !rows.length) return;
+    const controller = new AbortController();
+    operation.current = controller;
+    setNotice('');
+    setBusy(true);
+    try {
+      const next = await reviewReport(rows, locale, request, controller.signal);
+      if (controller.signal.aborted) return;
+      if (next === 'denied') return denied();
+      if (next === 'interrupted') {
+        setPreview(undefined);
+        return setNotice(m.library_passage_error());
+      }
+      setRows(next.entries);
+      if (next.text !== preview) {
+        if (preview) setNotice(m.library_report_recheck());
+        setPreview(next.text);
+        return;
+      }
+      downloadLocalBlob(new Blob([preview], { type: 'text/plain;charset=utf-8' }), 'rezics-reading-report.txt');
+      setNotice(m.library_export_downloaded());
+    } catch {
+      if (!controller.signal.aborted) setNotice(preview ? m.library_export_save_failed() : m.library_passage_error());
+    } finally {
+      if (operation.current === controller) {
+        operation.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  const add = (places: Place[], comment = '', label?: string) => (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-haspopup="dialog"
+      disabled={disabled}
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        if (rows.length < reportLimit) {
+          const key = crypto.randomUUID();
+          focus.current = key;
+          update([...rows, { key, places, comment, include: false, ...(label && { label }) }]);
+        } else setNotice(m.library_report_limit({ count: reportLimit }));
+        setOpen(true);
+      }}
+    >
+      <FilePlus2Icon aria-hidden />
+      {places.length === 2 ? m.library_report_pair() : m.library_report_add()}
+    </Button>
+  );
+
+  const control = rows.length > 0 && (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={disabled}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        setOpen(true);
+      }}
+    >
+      <FileTextIcon aria-hidden />
+      {title} · {rows.length}
+    </Button>
+  );
+
+  const dialog = (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) close();
+      }}
+      title={title + ' · ' + rows.length + ' / ' + reportLimit}
+      description={preview ? m.library_report_intake() : m.library_report_scope()}
+      closeLabel={m.library_destination_close()}
+      finalFocus={() => opener.current ?? false}
+      className="sm:max-w-2xl"
+    >
+      {open && (
+        <div ref={body} tabIndex={-1} className="min-w-0 space-y-3 text-sm wrap-anywhere outline-none">
+          {preview ? (
+            <div className="space-y-2">
+              <p className="font-medium">{m.library_export_privacy()}</p>
+              <div dir="auto" className="rounded-lg bg-muted/50 p-3 leading-relaxed whitespace-pre-wrap">
+                {preview}
+              </div>
+            </div>
+          ) : (
+            <ol className="divide-y">
+              {rows.map((row, index) => {
+                const ordinal = index + 1;
+                const replace = (patch: Partial<ReportEntry>) =>
+                  update(rows.map((item) => (item === row ? { ...item, ...patch } : item)));
+                const command = (delta: number, label: string, icon: React.ReactNode) => (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="max-sm:min-w-11"
+                    title={label}
+                    aria-label={label + ' · ' + ordinal}
+                    focusableWhenDisabled
+                    disabled={busy || index + delta < 0 || index + delta >= rows.length}
+                    onClick={() => move(index, delta)}
+                  >
+                    {icon}
+                  </Button>
+                );
+                return (
+                  <li
+                    key={row.key}
+                    tabIndex={-1}
+                    data-entry={row.key}
+                    className="scroll-my-2 space-y-1 py-3 outline-none first:pt-0"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span className="me-auto font-semibold">
+                        {ordinal}.{' '}
+                        <bdi>
+                          {row.label ??
+                            (row.places.length === 1 ? m.library_pair_position() : m.library_passage_parallel_title())}
+                        </bdi>
+                      </span>
+                      {command(-1, m.library_member_move_up(), <ArrowUpIcon aria-hidden />)}
+                      {command(1, m.library_member_move_down(), <ArrowDownIcon aria-hidden />)}
+                      {command(0, m.library_remove(), <XIcon aria-hidden />)}
+                    </div>
+                    {row.places.map(({ target }, i) => (
+                      <div key={i} className="flex items-baseline gap-2">
+                        {row.places.length === 2 && <span>{i === 0 ? 'A' : 'B'}</span>}
+                        <ComparisonReference target={target} peers={peers} />
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap items-center justify-between gap-x-2">
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                        <Checkbox
+                          disabled={busy}
+                          checked={row.include}
+                          onCheckedChange={(include) => replace({ include })}
+                        />
+                        {m.library_report_include()}
+                        <span className="sr-only"> · {ordinal}</span>
+                      </label>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => {
+                          const [a, b] = row.places;
+                          opener.current = null;
+                          close();
+                          change(b ? [{ ...a!.target }, { ...b.target }] : [{ ...a!.target }]);
+                        }}
+                      >
+                        <BookOpenIcon aria-hidden />
+                        {m.library_report_revisit()}
+                      </Button>
+                    </div>
+                    {row.include ? (
+                      <Textarea
+                        dir="auto"
+                        autoComplete="off"
+                        maxLength={observationLimit}
+                        disabled={busy}
+                        aria-label={m.library_comparison_personal() + ' · ' + ordinal}
+                        value={row.comment}
+                        onChange={(event) => replace({ comment: event.target.value })}
+                      />
+                    ) : (
+                      row.comment && (
+                        <p dir="auto" className="whitespace-pre-wrap text-muted-foreground">
+                          {row.comment}
+                        </p>
+                      )
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <div className="sticky bottom-0 space-y-2 border-t bg-background py-2">
+            <p role="status" className="empty:hidden">
+              {busy ? m.library_passage_loading() : notice}
+            </p>
+            <div className="flex flex-wrap justify-between gap-2">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (!preview) return close();
+                  setPreview(undefined);
+                  setNotice('');
+                }}
+              >
+                {preview ? m.library_collection_edit() : m.library_report_more()}
+              </Button>
+              <Button disabled={busy} onClick={() => void review()}>
+                {preview ? (
+                  <>
+                    <DownloadIcon aria-hidden />
+                    {m.library_report_download()}
+                  </>
+                ) : (
+                  m.library_report_preview()
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </ResponsiveDialog>
+  );
+  return { rows, add, control, dialog, reset };
+}

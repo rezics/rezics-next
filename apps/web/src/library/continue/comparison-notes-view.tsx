@@ -251,5 +251,5 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
       </div>
     </div>
   );
-  return { finder, note, editing };
+  return { finder, note, editing, observation: saved?.text };
 }
