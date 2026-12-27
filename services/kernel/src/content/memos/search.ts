@@ -8,13 +8,16 @@ import {
   MEMO_QUERY_LENGTH,
   MEMO_SEARCH_WINDOW,
   MEMO_TEXT_BYTES,
+  MEMO_TAG_PAGE,
   memoTagKey,
 } from './organization.ts';
 import type { MemoSummaryRow } from './store.ts';
+import tagPage from './tag-page.sql';
 import dayCounts from './day-counts.sql';
 import searchPage from './search-page.sql';
 
 export type MemoSearch = KnowledgePageInput & {
+  tagLookup?: { prefix: string; after?: string };
   dayBounds?: string[];
   q?: string;
   tag?: string;
@@ -23,6 +26,24 @@ export type MemoSearch = KnowledgePageInput & {
   until?: string;
   order?: 'newest' | 'oldest';
 };
+
+export async function findMemoTags(client: AccessClient, route: number, owner: string, input: MemoSearch) {
+  const lookup = input.tagLookup;
+  if (!lookup || Object.keys(input).length !== 1) throw new KnowledgeInvalidInputError();
+  const prefix = lookup.prefix === '' ? '' : memoTagKey(lookup.prefix);
+  const after = lookup.after === undefined ? undefined : memoTagKey(lookup.after);
+  if (after && !after.startsWith(prefix)) throw new KnowledgeInvalidInputError();
+  // Under C collation U+0001 is the smallest non-NUL suffix. Even extensions of the last key still qualify.
+  const params = nativeQueryValues(tagPage, {
+    route,
+    owner,
+    prefix,
+    start_key: after ? after + '\u0001' : prefix,
+    size: MEMO_TAG_PAGE + 1,
+  });
+  const { rows } = await client.query<{ label: string }>(tagPage.sql, params);
+  return { labels: rows.slice(0, MEMO_TAG_PAGE).map(({ label }) => label), more: rows.length > MEMO_TAG_PAGE };
+}
 
 export async function countMemoDays(client: AccessClient, route: number, owner: string, input: MemoSearch) {
   const bounds = input.dayBounds;

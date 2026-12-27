@@ -161,7 +161,9 @@ export function MemoWorkspace({
   const [lifecycle, setLifecycle] = useState(false);
   const valid = useMemo(() => Boolean(documentText(draft).trim()), [draft]);
   const textDirty = changing || (draft !== base.current && (!!head || valid));
-  const tag = pendingTag(organization);
+  // A prefix typed to find a tag must never become one on Save or Ctrl+Enter.
+  const tagReader = operations.can('search') ? operations : undefined;
+  const tag = tagReader && organization.input.trim() ? null : pendingTag(organization);
   const tagsChanged =
     !!organization.input.trim() || JSON.stringify(organization.tags) !== JSON.stringify(head?.tags ?? []);
   const pinChanged = organization.pinned !== (head?.pinned ?? false);
@@ -603,6 +605,7 @@ export function MemoWorkspace({
                 <MemoOrganizationEditor
                   key={head?.versionId ?? 'new'}
                   value={organization}
+                  reader={tagReader}
                   changed={tagsChanged || pinChanged}
                   disabled={blocked}
                   update={(next) => {

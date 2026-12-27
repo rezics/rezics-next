@@ -36,7 +36,10 @@ export type MemoList =
   | { kind: MemoState }
   | { kind: 'search'; filters: MemoFilters; limit?: 1 }
   | { kind: 'history'; memoId: string };
+export type MemoTagLookup = { prefix: string; after?: string };
+export type MemoTagPage = { labels: string[]; more: boolean };
 export type MemoQuery =
+  | { kind: 'tags'; tagLookup: MemoTagLookup }
   | { kind: 'days'; dayBounds: string[] }
   | (MemoList & { cursor?: string })
   | { kind: 'read'; memoId: string; revisionId?: string; resolveLinks?: false };
@@ -48,6 +51,7 @@ export type MemoPage = {
 export type MemoFailure = { state: 'unavailable' | 'retired' | 'missing' | 'stale' };
 export type MemoResult =
   | MemoFailure
+  | { state: 'tags'; page: MemoTagPage }
   | { state: 'days'; counts: number[] }
   | { state: 'page'; page: MemoPage }
   | { state: 'detail'; detail: MemoDetail };
@@ -91,6 +95,56 @@ function tags(value: unknown): value is string[] {
     new Set(value.map((item) => item.toLowerCase())).size === value.length
   );
 }
+// C-collated UTF-8 keys sort by Unicode scalar, including across the UTF-16 surrogate range.
+export function compareTagKeys(left: string, right: string) {
+  const a = Array.from(left);
+  const b = Array.from(right);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const diff = a[i]!.codePointAt(0)! - b[i]!.codePointAt(0)!;
+    if (diff) return diff;
+  }
+  return a.length - b.length;
+}
+
+function tagLookup(value: unknown): MemoTagLookup {
+  if (record(value)) {
+    const { prefix, after } = value;
+    if (
+      typeof prefix === 'string' &&
+      (prefix === '' || tags([prefix])) &&
+      (after === undefined ||
+        (typeof after === 'string' && tags([after]) && after.toLowerCase().startsWith(prefix.toLowerCase())))
+    )
+      return { prefix, ...(after ? { after } : {}) };
+  }
+  throw new Error('Invalid tag lookup');
+}
+
+function readTags({ prefix, after }: MemoTagLookup, value: Record<string, unknown>): MemoResult {
+  const page = value.tagPage;
+  const failed = { state: 'unavailable' } as const;
+  if (
+    !record(page) ||
+    !tags(page.labels) ||
+    page.labels.length > 8 ||
+    typeof page.more !== 'boolean' ||
+    (page.more && page.labels.length !== 8) ||
+    value.dayCounts !== undefined ||
+    !Array.isArray(value.items) ||
+    value.items.length ||
+    value.examined !== 0 ||
+    value.next !== null
+  )
+    return failed;
+  let last = after?.toLowerCase() ?? '';
+  for (const label of page.labels) {
+    const key = label.toLowerCase();
+    if (!key.startsWith(prefix.toLowerCase()) || compareTagKeys(key, last) <= 0) return failed;
+    last = key;
+  }
+  return { state: 'tags', page: { labels: page.labels, more: page.more } };
+}
+
 function organization(value: Record<string, unknown>): Partial<MemoOrganization> {
   const { pinned, tags: labels } = value;
   if ((pinned !== undefined && typeof pinned !== 'boolean') || (labels !== undefined && !tags(labels)))
@@ -142,6 +196,7 @@ function memoFilters(value: unknown): MemoFilters {
 export function memoQuery(value: unknown): MemoQuery {
   if (record(value)) {
     const { kind, memoId, revisionId, cursor } = value;
+    if (kind === 'tags') return { kind, tagLookup: tagLookup(value.tagLookup) };
     if (kind === 'days') {
       const bounds = value.dayBounds;
       if (
@@ -228,7 +283,7 @@ function receipt(value: Record<string, unknown>): MemoReceipt | null {
     : null;
 }
 
-function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' }>, value: unknown): MemoResult {
+function readPage(query: Exclude<MemoQuery, { kind: 'read' | 'days' | 'tags' }>, value: unknown): MemoResult {
   const failed = { state: 'unavailable' } as const;
   if (
     !record(value) ||
@@ -297,6 +352,7 @@ async function memoLinks(client: KernelClient, ids: (string | null)[]): Promise<
 export async function readMemo(client: KernelClient, accountId: string, request: MemoQuery): Promise<MemoResult> {
   const memos = client.accounts({ accountId }).knowledge.memos;
   function retrieve() {
+    if (request.kind === 'tags') return memos.$search.post({ tagLookup: request.tagLookup }, { fetch });
     if (request.kind === 'days') return memos.$search.post({ dayBounds: request.dayBounds }, { fetch });
     if (request.kind === 'read')
       return memos({ memoId: request.memoId }).get({
@@ -317,6 +373,8 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   if (result.status === 409 || result.status === 400) return { state: 'stale' };
   const value: unknown = result.data;
   if (result.status !== 200 || !record(value)) return { state: 'unavailable' };
+  if (request.kind === 'tags') return readTags(request.tagLookup, value);
+  if (value.tagPage !== undefined) return { state: 'unavailable' };
   if (request.kind === 'days') {
     const counts = value.dayCounts;
     if (

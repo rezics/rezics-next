@@ -7,6 +7,7 @@ import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { memoTag, validMemoTag, type MemoFilters } from './memo';
+import { MemoTagChoices, type TagReader } from './memo-tag-choices';
 import { knowledgeControl } from './workspace';
 import { day, midnight } from './memo-days';
 
@@ -16,13 +17,19 @@ export function MemoFinder({
   embedded,
   journal,
   current,
+  tagReader,
+  revision,
 }: {
   filters: MemoFilters;
   apply: (filters: MemoFilters) => void;
   embedded: boolean;
   journal?: 'day' | 'week' | undefined;
   current: () => boolean;
+  tagReader?: TagReader | undefined;
+  revision: number;
 }) {
+  const [tagInput, setTagInput] = useState(filters.tag ?? '');
+  const [composing, setComposing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState('');
   const toggle = useRef<HTMLButtonElement>(null);
@@ -70,20 +77,21 @@ export function MemoFinder({
         : filters.until
           ? m.notes_workspace_through() + ' ' + day(filters.until, -1)
           : '';
-  const summary = [filters.q, filters.tag && '#' + filters.tag, dates].filter(Boolean);
-  const active = !!(summary.length || filters.pinned || oldest);
+  const summary = [filters.q, !tagReader && filters.tag && '#' + filters.tag, dates].filter(Boolean);
+  const active = !!(summary.length || filters.tag || filters.pinned || oldest);
   const close = () => {
     setError('');
     setExpanded(false);
+    setComposing(false);
     toggle.current?.focus();
   };
   const root = useRef<HTMLDivElement>(null);
-  const submit = () => {
+  const submit = (chosen?: string) => {
     if (!current()) return;
     const field = (name: string) =>
       root.current?.querySelector<HTMLInputElement>(`input[data-criteria=${name}]`)?.value;
     const q = String(field('q') ?? filters.q ?? '').trim();
-    const tag = memoTag(String(field('tag') ?? filters.tag ?? ''));
+    const tag = chosen ?? memoTag(String(field('tag') ?? filters.tag ?? ''));
     const from = String(field('from') ?? day(filters.from));
     const to = String(field('to') ?? day(filters.until, -1));
     if (tag && !validMemoTag(tag)) return setError(m.notes_workspace_tag_error());
@@ -126,7 +134,7 @@ export function MemoFinder({
           />
           <Button
             type="button"
-            onClick={submit}
+            onClick={() => submit()}
             size="icon"
             variant="ghost"
             className="ui-touch-target"
@@ -157,7 +165,11 @@ export function MemoFinder({
             variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
             aria-expanded={expanded}
             className={knowledgeControl}
-            onClick={() => (expanded ? close() : setExpanded(true))}
+            onClick={() => {
+              if (expanded) return close();
+              setTagInput(filters.tag ?? '');
+              setExpanded(true);
+            }}
           >
             <ListFilter aria-hidden />
             {m.search_filters()}
@@ -193,11 +205,26 @@ export function MemoFinder({
             <Input
               data-criteria="tag"
               maxLength={96}
-              defaultValue={filters.tag}
+              value={tagInput}
+              placeholder={tagReader ? m.notes_tag_prefix() : undefined}
+              onChange={(event) => setTagInput(event.currentTarget.value)}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
               autoComplete="off"
               spellCheck={false}
             />
           </label>
+          {tagReader && !composing && (
+            <MemoTagChoices
+              key={revision}
+              reader={tagReader}
+              input={tagInput}
+              choose={(label) => {
+                setTagInput(label);
+                submit(label);
+              }}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             <label className="grid min-w-0 flex-auto gap-1">
               {m.notes_workspace_from()}
@@ -222,7 +249,7 @@ export function MemoFinder({
           </div>
           {error && <p role="alert">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={submit} className={knowledgeControl}>
+            <Button type="button" onClick={() => submit()} className={knowledgeControl}>
               {m.search_apply()}
             </Button>
             <Button type="button" variant="ghost" onClick={close} className={knowledgeControl}>
@@ -233,25 +260,43 @@ export function MemoFinder({
       )}
       {active && (
         <div className="flex flex-wrap items-center gap-1 px-1 text-sm">
+          {tagReader && filters.tag && (
+            <Button
+              type="button"
+              variant="secondary"
+              className={knowledgeControl + ' max-w-full whitespace-normal'}
+              aria-label={m.notes_workspace_remove({ tag: filters.tag })}
+              onClick={() => {
+                close();
+                const { tag, ...rest } = filters;
+                apply(rest);
+              }}
+            >
+              <bdi className="min-w-0 [overflow-wrap:anywhere]">#{filters.tag}</bdi>
+              <X aria-hidden />
+            </Button>
+          )}
           {summary.map((text, index) => (
             <bdi className="max-w-full break-words rounded-md bg-muted px-2 py-1" key={index}>
               {text}
             </bdi>
           ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className={knowledgeControl}
-            onClick={() => {
-              close();
-              const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
-              if (query) query.value = '';
-              apply({});
-            }}
-          >
-            <X aria-hidden />
-            {m.refinement_clear()}
-          </Button>
+          {(!tagReader || summary.length > 0 || filters.pinned || oldest) && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={knowledgeControl}
+              onClick={() => {
+                close();
+                const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
+                if (query) query.value = '';
+                apply({});
+              }}
+            >
+              <X aria-hidden />
+              {m.refinement_clear()}
+            </Button>
+          )}
         </div>
       )}
     </div>

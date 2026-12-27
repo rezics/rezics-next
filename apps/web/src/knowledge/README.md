@@ -65,6 +65,16 @@ Only reveal an exact editable range on the same head. In the
 search for “kingfisher” and compare both endings after the interruption.
 [Retrieval comparison](../../../../docs/research/product-visits/memofind.md)
 
+The main timeline and composer share [tag choices](memo-tag-choices.tsx)
+under search admission. Only the normalized prefix and last page boundary
+go to [tag lookup](../../../../services/kernel/src/content/knowledge-contract.md#organize-and-find-a-private-memo).
+Validate increasing folded keys, discard late replies, and retry a failed
+page at its original boundary. The tag picker has its own short page trail.
+Adding just a tag to a search keeps one prior list position for removal.
+A typed prefix in the composer needs an explicit choice or addition before
+Save. Without search, manual organization remains available. The notebook
+picker and import preview never request suggestions.
+
 Save [tags and pins](memo-organization.tsx) with the current version precondition.
 Omit unchanged fields, especially the body on an organization-only write. An
 acknowledged command followed by failed readback offers a read retry. An

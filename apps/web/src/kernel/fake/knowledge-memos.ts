@@ -1,5 +1,5 @@
 import { documentText, fromPlainText, parseDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
-import { memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
+import { compareTagKeys, memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
@@ -107,6 +107,7 @@ function fieldNotes() {
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
 type Scenario =
+  | 'tags'
   | 'find'
   | 'calendar'
   | 'daily'
@@ -119,7 +120,7 @@ type Scenario =
   | 'list-failed';
 function setup(mode: Scenario) {
   const items =
-    mode === 'find'
+    mode === 'find' || mode === 'tags'
       ? fieldNotes()
       : mode === 'lost'
         ? []
@@ -133,6 +134,28 @@ function setup(mode: Scenario) {
             ),
           );
   items.forEach((memo, index) => {
+    if (mode === 'tags') {
+      if (index === 311) memo.tags = ['Harbor 港口', 'Harbor 港口/潮位'];
+      if (index === 404) memo.tags = ['HARBOR 港口', 'Harbor 港口/船舶'];
+      if (index === 501)
+        memo.tags = [
+          'Harbor dawn',
+          'Harbor east',
+          'Harbor ferry',
+          'Harbor lights',
+          'Harbor map',
+          'Harbor north',
+          'Harbor rail',
+          'Harbor seals',
+          'Harbor west',
+          '潮汐 🌊',
+        ];
+      if (index === 602) {
+        memo.tags = ['Harbor retired'];
+        memo.deletedAt = new Date().toISOString();
+      }
+      return;
+    }
     if (mode === 'find') return;
     memo.pinned = index === 0 || index === 3 || index === 20;
     memo.tags =
@@ -204,6 +227,8 @@ function setup(mode: Scenario) {
   return {
     items,
     interrupted: mode === 'find',
+    tagRetry: mode === 'tags',
+    tagDelay: mode === 'tags',
     slow: mode === 'find',
     changedMatch: mode === 'find' ? items[1152]?.memoId : undefined,
     inspected: false,
@@ -301,6 +326,31 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const input: unknown = await request.json();
   if (!isRecord(input) || active !== visit) return invalid;
   if (request.url.endsWith(':search')) {
+    if (isRecord(input.tagLookup)) {
+      const { prefix, after } = input.tagLookup;
+      if (typeof prefix !== 'string' || (after !== undefined && typeof after !== 'string')) return invalid;
+      if (after && visit.tagRetry) {
+        visit.tagRetry = false;
+        return unavailable;
+      }
+      if (visit.tagDelay && prefix) await new Promise((resolve) => setTimeout(resolve, 350));
+      const labels = new Map<string, string>();
+      for (const memo of visit.items) {
+        if (memo.deletedAt) continue;
+        for (const label of memo.tags) {
+          const folded = label.toLowerCase();
+          if (
+            folded.startsWith(prefix.toLowerCase()) &&
+            !labels.has(folded) &&
+            (!after || compareTagKeys(folded, after.toLowerCase()) > 0)
+          )
+            labels.set(folded, label);
+        }
+      }
+      const keys = [...labels.keys()].sort(compareTagKeys);
+      const tagPage = { labels: keys.slice(0, 8).map((key) => labels.get(key)!), more: keys.length > 8 };
+      return { status: 200, items: [], next: null, examined: 0, tagPage, headers };
+    }
     const bounds = input.dayBounds;
     if (Array.isArray(bounds) && bounds.length >= 2 && bounds.length <= 32 && bounds.every(memoInstant)) {
       if (visit.failedMonth) {

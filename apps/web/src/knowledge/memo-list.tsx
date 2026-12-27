@@ -269,9 +269,28 @@ export function MemoRows({
           journal={week ? 'week' : journal ? 'day' : undefined}
           filters={address.filters}
           embedded={!toggle}
+          revision={revision + reload}
+          tagReader={timeline && !journal ? operations : undefined}
           current={operations.current}
           apply={(filters) => {
-            if (!journal && !week) return change(firstMemos(filters));
+            if (!journal && !week) {
+              const next = firstMemos(filters);
+              // Keep one return address only while the tag is the sole change to the search.
+              const previous = position.beforeTag ?? position;
+              if (
+                timeline &&
+                !previous.filters.tag &&
+                previous.filters.q === filters.q &&
+                previous.filters.pinned === filters.pinned &&
+                previous.filters.order === filters.order &&
+                previous.filters.from === filters.from &&
+                previous.filters.until === filters.until
+              ) {
+                if (filters.tag) next.beforeTag = previous;
+                else if (position.beforeTag) return change(previous);
+              }
+              return change(next);
+            }
             const { q: _, ...range } = address.filters;
             change({ ...address, ...firstMemos(filters.q ? { ...range, q: filters.q } : range) });
           }}

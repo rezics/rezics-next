@@ -72,13 +72,19 @@ place. Their tags, pins and links stay with them.
 
 ## Find a thought again
 
-Choose **Pin** for work in progress, or open **Tags** and press Enter after
-each label. Save your changes. You can use up to 12 tags on a memo. Changing
-tags or pins leaves the text history and capture time intact.
+Choose **Pin** for work in progress. Open **Tags** and type the beginning of
+a label to find one you already use. Pick a suggestion or press Enter to add
+the text you typed. Escape clears the field. Save to keep up to 12 different
+labels. Changing tags or pins leaves the text history and capture time intact.
 
 - Open **Pinned** for just those memos. Choose **Newest first** to switch to
-  the oldest captures. Use **Filters** for an exact tag or a range of local
-  capture dates, including both dates. **Clear filters** returns to recent memos.
+  the oldest captures. Use **Filters** for a range of local capture dates,
+  including both dates.
+- In **Filters**, type a tag prefix or page through **Tags in use**. The
+  choices cover all active memos, even outside your date range. Select one
+  to apply the exact tag with your other filters. Remove the tag beside the
+  results to return to the previous page if only the tag changed. Use
+  **Clear filters** to remove several filters together.
 - Use **Search my memos** for a phrase anywhere in the latest saved text.
   Case and repeated spaces do not matter. Keep the tag or dates when
   changing the phrase. **Refresh list** checks again from the start.
