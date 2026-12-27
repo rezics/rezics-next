@@ -14,10 +14,12 @@ export function PublicationLine({
   publishedAt,
   request,
   peers,
+  publications,
 }: {
   publishedAt: string;
   request: KnowledgeReadRequest;
   peers: string[];
+  publications?: string[];
 }) {
   return (
     <span className="text-sm text-muted-foreground">
@@ -30,6 +32,14 @@ export function PublicationLine({
       <bdi dir="ltr" className="font-mono text-xs">
         {shortenIdentifier(request.revisionId!, peers)}
       </bdi>
+      {publications && request.citation?.publicationId && (
+        <span className="block">
+          {m.knowledge_publication_heading()} ·{' '}
+          <bdi dir="ltr" className="font-mono text-xs">
+            {shortenIdentifier(request.citation.publicationId, publications)}
+          </bdi>
+        </span>
+      )}
     </span>
   );
 }
@@ -124,7 +134,12 @@ export function SeriesReading({
         </PageHeading>
         {note && (
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <PublicationLine publishedAt={note.publishedAt} request={request} peers={[note.revisionId]} />
+            <PublicationLine
+              publishedAt={note.publishedAt}
+              request={request}
+              peers={[note.revisionId]}
+              publications={[note.publicationId]}
+            />
             {note.language && <bdi>{note.language}</bdi>}
             <bdi>{note.licence}</bdi>
           </div>
@@ -155,7 +170,7 @@ export function SeriesReading({
         </>
       ) : read ? (
         <div className="space-y-3">
-          <p role="status">{read.failure === 'missing' ? m.research_missing() : m.knowledge_unavailable()}</p>
+          <p role="status">{read.failure === 'missing' ? m.knowledge_series_missing() : m.knowledge_unavailable()}</p>
           <Button type="button" variant="outline" className={knowledgeControl} onClick={retry}>
             {m.content_edition_retry()}
           </Button>

@@ -13,7 +13,7 @@ and any later draft in place. Only a known published version supplies this actio
 
 1. Paste another published note link or find one by Subject. A pasted passage has
    to resolve before the whole note can join. Choose two to four distinct documents.
-   Remove an earlier choice before choosing another version of the same document.
+   Use **Check publication** on an existing entry to choose another version.
 2. Check the exact links, dates, revision codes and excerpts, especially when titles
    coincide. Move a note up or down. Removing a choice changes only this selection.
    Undo reads that choice again in its former position.
@@ -21,6 +21,27 @@ and any later draft in place. Only a known published version supplies this actio
    that a guest will see. Open an exact reading to check the whole publication.
    **Edit selection** returns to the working order. Copy the link to keep or share it.
    If the clipboard is blocked, select the address manually.
+
+## Check a correction
+
+Open an earlier link and choose **Make a new version**. Use **Check publication**
+on the affected row, even in a full notebook. The [comparison](../../apps/web/src/knowledge/series/replacement.tsx)
+reads what guests can open at the selected citation and checks the current
+publication separately. If both are readable versions of one note, step through
+differences in visible text and order. Open either exact title for a full reading.
+Formatting, spoilers, media and footnotes are outside the text comparison.
+
+- **Keep selection** returns to the same position. An unavailable entry stays
+  empty. A different publication of the same revision cannot reopen its citation.
+- **Choose another published note** lets you review a pasted link or a Subject
+  result instead. A passage must resolve and the replacement takes the whole note.
+  A document already at another position cannot fill this one.
+- **Replace note** checks the pair again. A changed disclosure or failed check
+  stops the replacement. Inspect the fresh result or retry. **Undo replacement**
+  checks the original address again while its document has no other position.
+- **Recheck and review** marks replacements in the working order. Give recipients
+  the newly reviewed link. An earlier link still requests the earlier publications.
+  See [when to keep a maintained site](../research/product-visits/republish.md).
 
 ## Read and cite one note
 
@@ -87,13 +108,21 @@ another set. Inputs are at most 4,096 characters per pasted address and 6,400
 for the encoded set query. Reordering and removal use local state. Opening,
 adding, undoing, reviewing, returning to the tab or retrying checks at most
 four notes in order in the contents, each via one native document read.
-Only one full body (up to 2 MiB) is processed at a time per pass. Each row
+Each contents pass processes one full body (up to 2 MiB) at a time. Each row
 retains a summary with at most 72 code points of visible text. Reading a note,
 changing position or returning to the reading tab costs one anonymous read of
 the selected citation. Only that body is retained. The reader uses the public
 reference manifest and public media selection. Subject browsing keeps its own
 page and continuation.
-No cost grows with the number of private siblings. See
+
+Replacing the second note previously required removing it, adding another
+and moving it back into place. The [pair check](../../apps/web/src/knowledge/series/publications.ts)
+reads two public bodies sequentially per comparison, tab return or confirmation.
+It holds at most two bodies for that comparison and indexes visible text by block
+in linear time and space. Only summaries, disclosure identities and visible
+differences survive until the next check or exit. Returning to the order checks
+up to four entries again. Undo keeps addresses alone. No cost grows with the
+number of private siblings. See
 [publication and reference costs](../knowledge-workspaces.md#launch-operation-bounds).
 
 In the [mounted examples](../../apps/web/src/stories/content/knowledge/public-notebook.stories.tsx),
