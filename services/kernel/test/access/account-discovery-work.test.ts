@@ -5,7 +5,8 @@ import { withConnection } from '../../src/database/pool.ts';
 import type { Effect, NativeEffect } from '../../src/events/effects.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { handleRoute } from '../../src/access/handle-route.ts';
-import { newId, partitionOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { SUBJECT_ADOPTED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
 import {
   ACCOUNT_DISCOVERY_IDLE_MS as IDLE,
   ACCOUNT_DISCOVERY_START_DELAY_MS as START,
@@ -31,6 +32,7 @@ function fixture() {
   };
   const homes: number[] = [];
   const subjectHomes: number[] = [];
+  const coverageHomes: number[] = [];
   const pendingCoverage = new Set<number>();
   const firstStatements: string[] = [];
   let statements = 0,
@@ -60,7 +62,13 @@ function fixture() {
           if (sql.includes('AND input_key=$2') && String(args[1]) === '["scope","subject"]')
             subjectHomes.push(args[0]!);
           await beforeQuery?.();
-          if (sql.includes('SELECT * FROM semantic.public_filter_privacy_pending')) coverageHome = args[0];
+          if (
+            sql.includes('SELECT * FROM semantic.public_filter_privacy_pending') &&
+            !sql.includes('AND input_key=$2')
+          ) {
+            coverageHome = args[0];
+            coverageHomes.push(args[0]!);
+          }
           if (sql === 'COMMIT' && coverageHome !== undefined) pendingCoverage.delete(coverageHome);
           if (sql.startsWith('SELECT partition_no FROM semantic.public_filter_privacy_pending')) {
             const next = [...pendingCoverage].filter((home) => home >= args[0]!).sort((a, b) => a - b)[0];
@@ -98,10 +106,18 @@ function fixture() {
     } as unknown as WorkContext,
     time,
   );
+  async function admitNative(type: string, data: unknown, subject?: string) {
+    const effect = native.find((item) => item.types.includes(type));
+    if (!effect) throw new Error('No native wake for ' + type);
+    await withConnection(pool as unknown as Pool, (client) =>
+      effect.admit(client, { type, subject, data } as Parameters<Effect['run']>[0]),
+    );
+  }
   return {
     pool,
     homes,
     subjectHomes,
+    coverageHomes,
     firstStatements,
     pendingCoverage,
     start: () => start(),
@@ -113,14 +129,9 @@ function fixture() {
       beforeQuery = run;
     },
     wake: (home = 37) => effects[0]!.run({ data: { accountId: newId(home * 16) } } as Parameters<Effect['run']>[0]),
-    async registration(kind: string, accountId: string, handle?: string) {
-      const type = 'com.rezics.access.' + kind + '.v1';
-      const effect = native.find((item) => item.types.includes(type));
-      if (!effect) throw new Error('No registration wake for ' + type);
-      await withConnection(pool as unknown as Pool, (client) =>
-        effect.admit(client, { type, data: { accountId, ...(handle && { handle }) } } as Parameters<Effect['run']>[0]),
-      );
-    },
+    admitNative,
+    registration: (kind: string, accountId: string, handle?: string) =>
+      admitNative('com.rezics.access.' + kind + '.v1', { accountId, ...(handle && { handle }) }),
     admitVisibility: (home: number, visibility: 'hidden' | 'visible') =>
       withConnection(pool as unknown as Pool, (client) =>
         effects[0]!.admit!(client, {
@@ -177,6 +188,50 @@ test('empty indexed recovery idles, source wakes one home, and a missed wake at 
   expect(f.pendingCoverage.size).toBe(0);
   await service.stop();
   expect(f.next()).toBe(Infinity);
+});
+
+test('committed selection changes wake the exact home during idle, including under pool pressure', async () => {
+  const f = fixture();
+  const service = await f.start();
+  await f.advance(START);
+  const subject = newId(1797 * 16);
+  const adoption = { id: subject, kind: 'adopt', revision: 8 };
+  const moderation = 'com.rezics.subject.statement_visibility_changed.v1';
+  const visibility = (id: string, mode: string) => ({
+    id,
+    candidate: newId(routeOf(id)!),
+    visibility: mode,
+    security_revision: 3,
+  });
+  await f.admitNative(SUBJECT_REVISED, { ...adoption, kind: 'propose' }, subject);
+  await f.admitNative(moderation, visibility(subject, 'visible'), subject);
+  expect(f.next()).toBe(START + IDLE);
+  f.pool.waitingCount = 1;
+  f.pendingCoverage.add(1); // A global seek would visit another home first.
+  f.pendingCoverage.add(1797);
+  await f.admitNative(SUBJECT_REVISED, adoption, subject);
+  await f.admitNative(SUBJECT_REVISED, adoption, subject);
+  await f.advance(0);
+  expect(f.coverageHomes).toEqual([1797]);
+  expect([...f.pendingCoverage]).toEqual([1]);
+  expect(f.next()).toBe(START + IDLE);
+  f.pool.waitingCount = 0;
+  const hidden = newId(3 * 16);
+  await f.admitNative(
+    SUBJECT_ADOPTED,
+    { context: newId(0), property: 'schema:wordCount', mode: 'replace', revision: 8, head: 1 },
+    newId(2 * 16),
+  );
+  await f.admitNative(moderation, visibility(hidden, 'hidden'));
+  await f.admitNative('com.rezics.statement.retracted.v1', { candidate: newId(4 * 16), revision: 8 }, newId(4 * 16));
+  // Whole-Subject moderation must retain its own scope even for the same home.
+  await f.admitVisibility(3, 'hidden');
+  await f.advance(4 * STEP);
+  expect(f.coverageHomes).toEqual([1797, 2, 3, 4]);
+  expect(f.subjectHomes).toEqual([3]);
+  expect(f.homes).toEqual([]);
+  expect(f.stats()).toMatchObject({ peak: 1, held: 0 });
+  await service.stop();
 });
 
 test('pool pressure admits live Source barriers ahead of ordinary recovery on one serial connection', async () => {

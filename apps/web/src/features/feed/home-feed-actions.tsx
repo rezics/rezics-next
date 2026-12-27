@@ -101,6 +101,14 @@ export function HomeFeedMenu({
       target={{ kind, id: dest.id }}
       canonicalHref={href}
       contentTitle={title}
+      // An unnamed work can use its opening prose as a card heading. Keep that text out of a saved link.
+      favoriteSource={
+        kind === 'subject'
+          ? 'label' in item.summary && item.summary.id === dest.id
+            ? (item.summary.label?.value.trim() ?? '')
+            : ''
+          : undefined
+      }
       shareTitle={title}
       verification={kind === 'realm' || kind === 'subject' ? verification : undefined}
       extraEntries={[

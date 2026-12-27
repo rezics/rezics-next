@@ -12,12 +12,20 @@ targets, released Library state and native scores require independent explicit c
 
 ## Locate a row during review
 
-[Find a title on this page](review-jump.tsx) searches only the displayed title strings on
+[Jump to a row on this page](review-jump.tsx) searches only the displayed title strings on
 the current review page of each provider. Each match shows its one-based row in the source. Two identical titles
 still have distinct destinations on a later page. Enter moves to the first match. A separate action finds the first
 row without a recorded choice on this page, independent of the search. A recorded choice can include skipping
 a row. It implies neither complete review of every field nor application. Neither jump hides other rows, changes
 drafts or issues a request. The page owner replaces the finder when its current window or admission changes.
+
+In [VNDB review](row.tsx), catalogue search belongs to the individual source row. Choose the proposed
+match or select a search result to see the Library status options. Editing search text withdraws the draft
+target and status. Skipping or keeping private evidence needs no target. The [review summary](review.tsx)
+counts each loaded source row with a saved choice once. A vote alone counts even if a Library decision
+remains open. The button counts outstanding changes, including skips and private retention. A status and
+a vote on one row count twice. Confirmation groups them under that row and uses only the reviewed
+target's state labels. A missing title preview leaves the target ID and the choices intact.
 
 ## Review page navigation
 

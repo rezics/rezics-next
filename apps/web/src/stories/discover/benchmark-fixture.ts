@@ -270,6 +270,7 @@ export const reportComparison = (variant: 'comparable' | 'conflict' | 'unknown')
   '&against=' +
   (variant === 'comparable' ? replication : variant === 'conflict' ? copy : declaration).id;
 export const releaseComparison = '/benchmarks?view=reports&id=' + id(89) + '&against=' + id(88);
+export const versionForm = '/benchmarks?publish=1&subjectId=' + original.subjectId;
 export const reportForm =
   '/benchmarks?view=reports&publish=1&subjectId=' + original.subjectId + '&releaseId=' + kestrel;
 
@@ -308,6 +309,9 @@ export function prepareBenchmarks(
     | 'limits'
     | 'reports'
     | 'reportRetry'
+    | 'versionRetry'
+    | 'withdrawals'
+    | 'blindWithdrawal'
     | 'staleEvidence'
     | 'expiredReports'
     | 'sparseReports',
@@ -316,7 +320,8 @@ export function prepareBenchmarks(
   let expire = scenario === 'expiredReports';
   const positions = new Map<string, { scope: string; start: number; sparse: boolean; seen?: boolean }>();
   const canReport = scenario === 'reports' || scenario === 'reportRetry' || scenario === 'expiredReports';
-  const release = scenario === 'submission' || canReport ? prepareStoryServerRequests() : undefined;
+  const review = scenario === 'withdrawals' || scenario === 'blindWithdrawal' || scenario === 'versionRetry';
+  const release = scenario === 'submission' || canReport || review ? prepareStoryServerRequests() : undefined;
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;
   let added: BenchmarkRun | undefined;
@@ -324,6 +329,10 @@ export function prepareBenchmarks(
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (review && url.origin === storyKernelOrigin && request.method !== 'GET') {
+      // Nothing leaves the story. An interrupted publication has no confirmed receipt.
+      return Response.json({}, { status: 503 });
+    }
     if (canReport && url.origin === storyKernelOrigin && request.method !== 'GET') {
       if (request.method !== 'POST' || !url.pathname.endsWith('/benchmarks')) return Response.json({}, { status: 405 });
       const command = (await request.json()) as BenchmarkCommand;
@@ -418,6 +427,22 @@ export function prepareBenchmarks(
           return Response.json({}, { status: 503 });
         }
         const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits', select, added);
+        if (page?.detail?.id === timetable && scenario === 'withdrawals') {
+          page.detail.owned = true;
+          for (const run of page.detail.runs) run.owned = run.provider === 'Cloud Nine';
+          page.detail.jobs = [id(201), id(202)].map((id) => ({ id, task: 2, state: 'failed' }));
+        }
+        if (page?.detail?.id === timetable && scenario === 'blindWithdrawal') {
+          page.detail = {
+            ...page.detail,
+            mode: 'arena',
+            runs: [],
+            rankings: [],
+            battles: [
+              { id: id(203), task: 2, createdAt: '2026-06-10T01:20:00Z', owned: true, left: '08:45', right: '08:30' },
+            ],
+          };
+        }
         if (added && page?.detail?.id === timetable) {
           const detail = page.detail;
           detail.rankings.push({

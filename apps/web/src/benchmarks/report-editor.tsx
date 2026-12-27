@@ -57,6 +57,9 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
       focusRelease(key);
       return;
     }
+    // Capture the selected names alongside the IDs before the form locks. Only the command goes on the wire.
+    const names = new Map([[field('subject'), field('subjectLabel')]]);
+    for (const key of keys) names.set(field('release' + key), field('releaseLabel' + key));
     send(
       {
         kind: 'report',
@@ -72,6 +75,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
         results,
       },
       departure.release,
+      names,
     );
   }
   return (
@@ -83,6 +87,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
             label={m.benchmark_subject()}
             type="rezics:Benchmark"
             name="subject"
+            labelName="subjectLabel"
             disabled={locked}
             onSelect={() => setDirty(true)}
             {...initial(subjectId)}
@@ -128,6 +133,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
                 label={m.conversation_release()}
                 type="rezics:AIModelRelease"
                 name={'release' + key}
+                labelName={'releaseLabel' + key}
                 disabled={locked}
                 onSelect={edited}
                 {...initial(key === 0 ? releaseId : undefined)}

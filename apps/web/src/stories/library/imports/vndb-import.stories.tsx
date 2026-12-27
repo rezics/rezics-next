@@ -27,10 +27,12 @@ import { ImportLibraryReaderContext } from '../../../library/showcase-import-ret
 import type { ImportLibraryPage, ImportLibraryRead } from '../../../library/showcase-import-return/read';
 import { m } from '../../../paraglide/messages.js';
 import { cataloguePreviews } from './catalogue';
-import { reviewMedia } from '../../../kernel/fixtures/collection-showcase';
+import { reviewId, reviewMedia } from '../../../kernel/fixtures/collection-showcase';
 import { vndbReviewHref } from '../../../library/personal-list-import/address';
 import { PageStory, PatternStory } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
+
+const viewerId = '00000000-0000-4000-8000-000000000011';
 
 function illustrativeLibraryPage(): ImportLibraryPage {
   const page = vndbLifecycleLibraryPage();
@@ -154,11 +156,18 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
         'After the Storm',
       ];
       for (let ordinal = rows.length; ordinal < 157; ordinal++) {
+        const title = titles[ordinal % titles.length]!;
         rows.push({
           ...vndbLifecycleUnmatchedRow(),
           ordinal,
-          title: titles[ordinal % titles.length]! + ' · ' + (1 + Math.floor(ordinal / titles.length)),
+          title: title + ' · ' + (1 + Math.floor(ordinal / titles.length)),
           identifier: { provider: 'vndb', kind: 'vn', value: 'v' + (5000 + ordinal) },
+          ...(title === 'The Last Ferry'
+            ? {
+                fields: { score: matched.fields.score! },
+                nativeScore: { ...matched.nativeScore, currentVote: { state: 'unavailable' as const } },
+              }
+            : {}),
         });
       }
     }
@@ -212,7 +221,7 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
   const visit = useMemo<VndbVisit>(() => {
     const controller = new AbortController();
     return {
-      subject: VNDB_LIFECYCLE_TARGET,
+      subject: viewerId,
       csrfToken: 'story-csrf',
       controller,
       current: () => !controller.signal.aborted,
@@ -224,6 +233,7 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       <VndbImportPortContext.Provider value={port}>
         <PageStory
           visitor="Signed In"
+          accountId={viewerId}
           prepareSessionOnEntry
           prepareFixture={prepareCatalogue}
           path={vndbReviewHref({ uploadId: VNDB_LIFECYCLE_UPLOAD, offset: 0 })}
@@ -232,7 +242,11 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
     );
   const retained = scenario !== 'upload' && scenario !== 'signed-out' && scenario !== 'library';
   return (
-    <PatternStory path="/library/import-vndb" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      path="/library/import-vndb"
+      visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}
+      accountId={viewerId}
+    >
       <aside className="mx-auto max-w-5xl space-y-2 border-b p-4 text-sm">
         {scenario === 'refused-review' ? (
           <p>
@@ -291,7 +305,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 function prepareCatalogue() {
-  return cataloguePreviews({ [VNDB_LIFECYCLE_TARGET]: reviewMedia[0]!, [reviewMedia[1]!.id]: reviewMedia[1]! });
+  const ferry = {
+    id: reviewId(178),
+    type: 'schema:VideoGame' as const,
+    labels: { en: 'The Last Ferry' },
+    description: 'A night crossing with one passenger left to find.',
+    color: '#234a59',
+  };
+  return cataloguePreviews({
+    [VNDB_LIFECYCLE_TARGET]: reviewMedia[0]!,
+    [reviewMedia[1]!.id]: reviewMedia[1]!,
+    [ferry.id]: ferry,
+  });
 }
 export const CatalogueReview: Story = {
   args: { scenario: 'catalogue' },
@@ -306,11 +331,15 @@ export const JumpToUnrecordedChoice: Story = {
     const search = await canvas.findByRole('searchbox', { name: m.rwimportjump_find() });
     const title = canvas.getByRole('heading', { level: 3, name: 'Unmatched private title' });
     const row = within(title.closest('li')!);
+    await expect(row.getByRole('combobox', { name: m.library_vndb_target_search() })).toBeVisible();
+    await expect(row.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    await expect(row.queryByRole('combobox', { name: m.library_vndb_state_label() })).toBeNull();
     const skip = row.getByRole('button', { name: m.library_vndb_action_skip() });
     await userEvent.click(skip);
     await expect(skip).toHaveAttribute('aria-pressed', 'true');
     await userEvent.type(search, 'Unmatched');
-    await expect(search).toHaveValue('Unmatched');
+    await expect(canvas.getByText(m.rwimportjump_find())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /Unmatched private title/ })).toBeVisible();
     await userEvent.clear(search);
     const next = canvas.getByRole('button', { name: m.rwimportjump_next() });
     next.focus();
@@ -329,7 +358,9 @@ export const Results: Story = {
   args: { scenario: 'results' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 2 }) }));
+    await expect(await canvas.findByText(m.library_vndb_rows_reviewed({ count: 1 }))).toBeVisible();
+    await expect(canvas.getByText(m.library_vndb_count_help())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_vndb_confirm_selection({ count: 2 }) }));
     await userEvent.click(await canvas.findByRole('button', { name: m.library_vndb_apply_selection({ count: 2 }) }));
     await userEvent.click(await canvas.findByRole('button', { name: m.library_bangumi_retry_command() }));
     await inspectCurrentLibrary(canvasElement);
