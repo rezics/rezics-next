@@ -17,6 +17,8 @@ import { OwnVoteEditor, type OwnVoteFeedback } from './editor';
 import { indexOwnVotes, removeOwnVote, replaceOwnVote, votePairKey, type VotePair } from './inventory';
 import { createOwnVoteIntent, isAdmittedVoteAction, validOwnVoteUnits, type OwnVoteIntent } from './intent';
 import type { OwnVoteReadback } from './readback';
+import { copyReader, type CopyReader } from './review-copy';
+import { ReviewCopyDialog } from './review-copy-dialog';
 import { OwnVotesInspection } from './inspection';
 import {
   useOwnVotesCoordinates,
@@ -214,6 +216,7 @@ export function CurrentViewerOwnVotesPage({
       onRefresh={origin.failedCheck ? origin.retryCheck : returnVisit.refresh}
       onUpdatePage={origin.updatePage}
       headingRef={heading}
+      {...(origin.subject && { readCopy: copyReader(origin.subject, origin.locale, audience) })}
       execute={executeOwnVoteIntent}
       review={({ data }) => voteReadbackForIntent(data.intent, data.after)}
       returnPending={returnVisit.pending && !returnVisit.failed}
@@ -236,6 +239,7 @@ const windowLink =
 export function OwnVotesWorkspace({
   state,
   audience,
+  readCopy,
   embedded = false,
   personal = false,
   page,
@@ -261,6 +265,7 @@ export function OwnVotesWorkspace({
 }: {
   state: OwnVotesRead['state'];
   audience?: RecordAudience | undefined;
+  readCopy?: CopyReader;
   embedded?: boolean;
   personal?: boolean;
   page: OwnVotesPage | null;
@@ -659,9 +664,14 @@ export function OwnVotesWorkspace({
       }
     >
       {!embedded && (
-        <PageHeading ref={headingRef} tabIndex={-1}>
-          {m.library_my_ratings_heading()}
-        </PageHeading>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PageHeading ref={headingRef} tabIndex={-1}>
+            {m.library_my_ratings_heading()}
+          </PageHeading>
+          {readCopy && visibleState === 'ready' && visiblePage && indexedPageValid && !locked && (
+            <ReviewCopyDialog locale={locale} audience={audience} read={readCopy} current={presentationCurrent} />
+          )}
+        </div>
       )}
       {personal && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
