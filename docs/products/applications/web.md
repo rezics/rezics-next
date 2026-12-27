@@ -25,6 +25,10 @@ To show someone your own work, use its sharing controls.
 | Make a ranking or compare two orders | [Rank](../community/boards.md) at `/rank` |
 | Explore a story map at a particular time | [Worlds](../knowledge/atlas.md) at `/atlases` |
 
+You can try Notes and review a conversation in Dialogue before signing in. Keep a copy
+before leaving the page. Download the note as text or export just the reviewed messages
+as JSON. To continue in your account, sign in and import the file.
+
 Choose the product name to stay on the main website. When a separate site is available,
 its address appears under the product. Open or copy that address to return directly to
 that site.

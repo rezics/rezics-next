@@ -19,12 +19,12 @@ no operational effect.
 
 | Product and native start | First useful result | How someone returns or takes the work away |
 | --- | --- | --- |
-| [Notes](products/personal/knowledge.md) `/knowledge` | Save a private line with no title, notebook or Subject | Retrieve it by text, date, pin or tag. Review an older version, export selected notes or develop one passage in a notebook |
+| [Notes](products/personal/knowledge.md) `/knowledge` | Write a line without a title or account. Download a text copy or sign in to save a private memo | Retrieve it by text, date, pin or tag. Review an older version, export selected notes or develop one passage in a notebook |
 | [Studio](products/creation/studio.md) `/studio` | Write the first chapter without creating a public record | Resume that manuscript, review a disputed save and take a copy in outline order |
-| [Dialogue](products/personal/conversations.md) `/studio/conversations` | Review an imported branch or write a private conversation | Find the draft again. Preview the selected publication, cite a precise reply and withdraw the publication without exposing the draft |
+| [Dialogue](products/personal/conversations.md) `/studio/conversations` | Review an export on the device, remove personal details and keep the selected messages | Find the draft again. Preview the selected publication, cite a precise reply and withdraw the publication without exposing the draft |
 | [Research](knowledge/references.md) `/knowledge/research` | Assess how published documents or passages support a claim | Send only the public sources, or review a private interpretation and its notebook location before saving |
-| [Compare](products/knowledge/analytics.md) `/catalogue/compare` | Identify each entry through a title, identifier or link and compare the evidence | Open the ordered pair again, replace a side or follow the exact source of a difference |
-| [Cite](products/knowledge/cite.md) `/cite` | Distinguish editions or recordings, then add the page or time used | Reorder the bibliography, recover a removal and reopen a downloaded project |
+| [Compare](products/knowledge/analytics.md) `/catalogue/compare` | Identify each entry through a title, identifier or link and compare the evidence | Reopen the ordered pair, follow a difference to its source or export the values as reviewed |
+| [Cite](products/knowledge/cite.md) `/cite` | Distinguish editions or recordings, then add the page or time used | Reorder the bibliography, reopen the downloaded project or send the sources to a citation manager as CSL-JSON |
 | [Lists](products/personal/collections.md) `/collections` | Follow a reading order or start a private guide in My lists | Return to the exact occurrence, even when a work appears twice. The curator can preview changes and read the saved result |
 | [Rank](products/community/boards.md) `/rank` | Build a board or reorder a private copy of a shared one | Save in this browser, exchange a board file or image, compare orders and deliberately add the result to a discussion draft |
 | [Worlds](products/knowledge/atlas.md) `/atlases` | Explore a story map or create a private one | Return to an event on the right sheet, preview changes and share the released place at the intended story time |

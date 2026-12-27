@@ -131,7 +131,8 @@ function ProductLink({
   const router = useRouter();
   const path = productPaths[product];
   const Icon = productIcons[product];
-  const signIn = guest && (isSignedInPath(path) || product === 'notes');
+  // Dialogue admits a local review only at its bare start. Private draft links retain the Studio guard.
+  const signIn = guest && product !== 'dialogue' && isSignedInPath(path);
   const copy = directoryCopy[locale];
   return (
     <li className="flex min-w-0 flex-col border-t py-1">
