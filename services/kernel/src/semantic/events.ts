@@ -20,6 +20,7 @@ const linkChange = Type.Object(
     target: Type.Union([UUID, Type.Null()]),
     present: Type.Boolean(),
     project_outbound: Type.Optional(Type.Boolean()),
+    character_target: Type.Optional(UUID),
     relation: Type.Optional(Type.Boolean()),
     slot_id: Type.Optional(UUID),
     external: Type.Optional(Type.Union([Type.String(), Type.Null()])),

@@ -160,6 +160,7 @@ type LinkChangeRow = {
   target: string | null;
   present: boolean;
   project_outbound?: boolean;
+  character_target?: string;
   relation?: boolean;
   slot_id?: string;
   external?: string | null;
@@ -223,6 +224,7 @@ type StoredOutboundChange = {
   property: string;
   statementId: string;
   target: string | null;
+  characterTarget?: string;
   targetOrderKey?: string;
   targetRevision?: number;
   targetType?: string;
@@ -335,6 +337,7 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
           property: change.property,
           statementId: change.statement,
           target: change.target,
+          ...(change.character_target !== undefined && { characterTarget: change.character_target }),
           slotId: change.slot_id,
           relation: change.relation === true,
           external: change.external ?? null,
@@ -691,6 +694,7 @@ async function applyOutboundChanges(
               filter_value: change.filterValue,
               order_key: targetOrder,
               target_subject_id: target ?? NIL_UUID,
+              ...(change.characterTarget !== undefined && { character_target: change.characterTarget }),
               statement_id: change.statementId,
               slot_id: change.slotId,
               relation: change.relation,
@@ -759,6 +763,7 @@ type OutboundProjectionRow = {
   statement_id: string;
   slot_id: string;
   target: string | null;
+  character_target?: string | null;
   filter_value: string;
   order_key: string;
   relation: boolean;
@@ -783,6 +788,7 @@ function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange
     property: String(row.property),
     statementId: String(row.statement_id),
     target: typeof row.target === 'string' ? row.target : null,
+    ...(typeof row.character_target === 'string' && { characterTarget: row.character_target }),
     slotId: String(row.slot_id),
     relation: row.relation === true,
     external: typeof row.external === 'string' ? row.external : null,
@@ -937,32 +943,35 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   await applyOutboundChanges(pool, outbound);
   await applyChanges(
     pool,
-    outbound.flatMap((change): StoredChange[] =>
-      change.target === null
-        ? []
-        : [
-            {
-              route: routeOf(change.target)!,
-              subjectId: change.target,
-              context_id: change.context_id ?? GLOBAL_CONTEXT,
-              suppressed: change.suppressed ?? false,
-              property: change.property,
-              sourceSubjectId: data.subject,
-              statementId: change.statementId,
-              sourceRevision: change.sourceRevision,
-              sourceSecurityRevision: change.sourceSecurityRevision,
-              sourceKeyRevision: change.sourceKeyRevision!,
-              ...(change.sourceDateVersion !== undefined && { sourceDateVersion: change.sourceDateVersion }),
-              outboundOrder: change.outboundOrder,
-              refreshKeys: true,
-              present: true,
-              position: 0n,
-              sourceType: change.sourceType,
-              orderKey: change.sourceOrderKey,
-              filterValue: change.filterValue,
-            },
-          ],
-    ),
+    outbound.flatMap((change): StoredChange[] => {
+      const target = change.target;
+      if (target === null) return [];
+      const inverse: StoredChange = {
+        route: routeOf(target)!,
+        subjectId: target,
+        context_id: change.context_id ?? GLOBAL_CONTEXT,
+        suppressed: change.suppressed ?? false,
+        property: change.property,
+        sourceSubjectId: data.subject,
+        statementId: change.statementId,
+        sourceRevision: change.sourceRevision,
+        sourceSecurityRevision: change.sourceSecurityRevision,
+        sourceKeyRevision: change.sourceKeyRevision!,
+        ...(change.sourceDateVersion !== undefined && { sourceDateVersion: change.sourceDateVersion }),
+        outboundOrder: change.outboundOrder,
+        refreshKeys: true,
+        present: true,
+        position: 0n,
+        sourceType: change.sourceType,
+        orderKey: change.sourceOrderKey,
+        filterValue: change.filterValue,
+      };
+      // The Character receives the holder's current key without a forward row of its own.
+      const character = change.characterTarget;
+      return character
+        ? [inverse, { ...inverse, route: routeOf(character)!, subjectId: character, filterValue: character }]
+        : [inverse];
+    }),
   );
   if (rows.length > page.length) {
     const last = page.at(-1)!;

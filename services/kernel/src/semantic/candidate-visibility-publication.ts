@@ -36,6 +36,7 @@ export async function publishCandidateVisibility(
       target: key.target,
       present: input.scope === 'global' && action === 'restore',
       project_outbound: key.project_outbound ?? false,
+      ...(key.character_target !== undefined && { character_target: key.character_target }),
       relation: true,
       slot_id: slot,
       outbound_order: key.outbound_order ?? null,

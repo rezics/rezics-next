@@ -15,6 +15,16 @@ distinct Quotation holders in one statement, using at most 100 exact route and S
 It makes no such read for other holders. Group local writes once by route. Match erasure roles
 by original page position before filtering redirected rows. A forwarded page resolves its own roles.
 
+### Cast credits
+
+The actor is the forward target. A released cast statement with a Character qualifier
+also has an inverse at that Character. Keep the extra address only on the unfiltered
+forward membership and in its repair input. This lets a later hide reach both inverses
+even when the assertion payload is no longer readable. Role filters create no additional
+Character work. One holder refresh page of 100 base credits can therefore name 200 inverse
+updates, subject to the usual 100-change receiver limit. A key refresh never adds a membership.
+Display still needs the original authorized selection and its current qualifiers.
+
 ### Date order and membership
 
 For a date-ordered inverse such as a Work's editions, the earliest disclosed, nondeprecated Global publication date of each holder determines its position. A missing date sorts last. The forward order uses the target's corresponding key. The [native Page diff](../subject-page-publication-native.ts) advances the owning Subject's date clock with the public minimum. Whole-Subject visibility changes and the first delivery of a relevant imported Source withdrawal also advance that clock. Removal of an already fenced date covers a concurrent loss of the reverse dependency. Creation starts at zero.

@@ -11757,6 +11757,8 @@ CREATE TABLE semantic.outbound_link (
     source_key_revision integer DEFAULT 0 NOT NULL,
     source_date_version bigint DEFAULT '-1'::bigint NOT NULL,
     target_date_version bigint DEFAULT '-1'::bigint NOT NULL,
+    character_target uuid,
+    CONSTRAINT outbound_link_character_check CHECK (((character_target IS NULL) OR (relation AND (filter_value = '00000000-0000-0000-0000-000000000000'::uuid) AND (target_subject_id <> '00000000-0000-0000-0000-000000000000'::uuid)))),
     CONSTRAINT outbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT outbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT outbound_link_route_check CHECK ((route BETWEEN 0 AND 65535)),

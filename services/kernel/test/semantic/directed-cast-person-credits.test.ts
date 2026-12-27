@@ -135,6 +135,22 @@ test('released inverse descriptors keep the original cast property and pin quali
     works.push(work);
   }
 
+  // Only the unfiltered actor membership owns the Character repair address.
+  // Role-filtered copies cannot each cause a second inverse withdrawal.
+  const castCopies = await admin.query(
+    `SELECT property, target_subject_id::text AS target, filter_value::text AS filter, character_target::text AS character
+     FROM semantic.outbound_link
+     WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property IN ('wdt:P161','wdt:P725') AND present`,
+    [routeOf(works[0]!.id), works[0]!.id, GLOBAL_CONTEXT],
+  );
+  for (const property of ['wdt:P161', 'wdt:P725']) {
+    const copies = castCopies.rows.filter((row) => row.property === property);
+    expect(copies.every((row) => row.target === actor.id)).toBe(true);
+    expect(copies.filter((row) => row.character !== null)).toEqual([
+      { property, target: actor.id, filter: '00000000-0000-0000-0000-000000000000', character: characterSubject.id },
+    ]);
+  }
+
   const appearances = await call('GET', `/v1/subjects/${characterSubject.id}/links?property=schema%3Acharacter`);
   expect(appearances.response.status).toBe(200);
   expect(appearances.body.links.map((link: any) => link.subject).sort()).toEqual(works.map(({ id }) => id).sort());

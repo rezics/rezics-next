@@ -472,6 +472,7 @@ test('holder key source pages preserve payloads and every filter and Context cur
         statement_id: statement,
         slot_id: slot,
         target: index % 3 ? target : null,
+        character_target: null,
         filter_value: filter,
         order_key: `0${55 - index}`,
         relation: true,
