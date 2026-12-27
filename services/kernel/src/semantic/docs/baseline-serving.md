@@ -76,11 +76,13 @@ It grants no ACK. Suggestions and lexical keyword visits keep their own coverage
 
 ### The first attached page after a correction
 
-All books in ID order, Home and an ordinary mixed shelf can encounter the same changed Book.
+The standalone name-ordered Book list, Home and an ordinary mixed shelf can encounter the same changed Book.
 A selection outside the enrolled predicate can leave that population current while the Book’s
 own privacy position has advanced. [Attachment](../public-filter-source-binding.ts) records the
 local store and restore generation alongside its pre-PIT PostgreSQL snapshot. Only the request
 which opens and adopts that attachment can offer the receipt for its first sealed page.
+The standalone list requires the installed name and ID order, a single Book type filter and an
+unexpired native page. Grouped readers retain their own shared population checks.
 A physical reader lease must first prove equality with the current directory reader.
 
 [FINAL](../public-filter-coverage-population.sql) checks the publication, pending inputs, receiver
