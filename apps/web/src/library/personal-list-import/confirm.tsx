@@ -4,12 +4,17 @@ import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
 import { ImportAction } from '../../features/import-review/controls';
 import { VndbStage } from './vndb-workspace';
+import type { VndbRow } from './contract';
+import { reviewedStateLabel } from './review-status';
 import { vndbProgressReview } from './progress-copy';
 
-function selectionLabel(status: string, state: string | null, replace: boolean): string {
+function selectionLabel(row: VndbRow): string {
+  if (!row.decision) return m.library_vndb_action_state();
+  const { status, replace } = row.decision;
   if (status === 'skipped') return m.library_vndb_action_skip();
   if (status === 'unsupported') return m.library_vndb_action_retain();
-  if (!state) return m.library_vndb_action_state();
+  if (!row.decision.state) return m.library_vndb_action_state();
+  const state = reviewedStateLabel(row, row.decision.state);
   return replace ? m.library_vndb_confirm_replace({ state }) : m.library_vndb_confirm_state({ state });
 }
 
@@ -77,9 +82,7 @@ export function VndbConfirmPage({
                         ? m.library_vndb_progress_title()
                         : effect.kind === 'score'
                           ? m.library_vndb_score_effect()
-                          : row.decision
-                            ? selectionLabel(row.decision.status, row.decision.state, row.decision.replace)
-                            : m.library_vndb_action_state()}
+                          : selectionLabel(row)}
                     </p>
                     {effect.kind === 'score' && score?.reviewId === effect.reviewId ? (
                       <p>
@@ -105,7 +108,7 @@ export function VndbConfirmPage({
                     {effect.kind === 'entry-state' && row.decision?.baseline ? (
                       <p>
                         {m.library_bangumi_current({
-                          state: row.decision.baseline.state,
+                          state: reviewedStateLabel(row, row.decision.baseline.state),
                           revision: row.decision.baseline.revision,
                         })}
                       </p>

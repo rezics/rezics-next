@@ -99,8 +99,27 @@ publication, subscription or hit window cannot use that path.
 Default public Search composition supplies `facetProvider` from the same Access-bound runtime. Prepared facet
 captures keep the admitted text/filter and add the requested property to `overflowProperties` (name order for
 item labels) so Source coverage includes value membership without a second facet protocol. A preparing capture
-hands its exact native repair locator to the same durable Search worker used by Subject pages. Subsequent
-visits retain that delivery. A host without a preparation worker can attempt one inline repair step.
+hands its exact native repair locator to the same durable Search worker used by Subject pages.
+When a statement needs its own population, one home-zero transaction reserves its original
+Source bootstrap, assigns the registration's initial work and retains the due repair. Enrollment
+starts in the worker. A lost HTTP reply leaves that same revision visible to the regular due sweep.
+Another reader can wake the original delivery without resetting its lease or enrolling the same
+homes. A host without a preparation worker can attempt one inline repair step.
+
+A statement cursor presents its original observation after authentication. It can reopen that
+descriptor only. A temporarily missing proof withholds the page. A replaced or closed descriptor
+requires a restart. For an independent, adopted statement an outstanding acknowledgement alone
+can mean first enrollment. Once a relevant write advances that same registration beyond the
+captured generation, the old receipt cannot settle it. After Search closes the exact observation
+and Source records retirement, a fresh read may release the matching delivery pointer and start
+one successor within the original budget. A cursor never requests that successor.
+
+An edit to another property on a returned Book or Concept can leave this filter current
+while moving one of its witnesses. FINAL compares the existing point reads with their own
+baseline. A later position under the same unfenced owner, at or below its current head,
+confirms that this witness changed. Missing or inconsistent evidence only withholds the page.
+A fresh public Book request can reserve the affected list after retirement. It returns no
+values from either generation and shares the original deadline. Continuations never reserve work.
 
 For the public Book catalogue, the worker also builds keyword and genre values after enrollment settles.
 This applies only to the unscoped, text-free Book type filter with the single matching property in

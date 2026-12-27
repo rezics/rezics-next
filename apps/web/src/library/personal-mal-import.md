@@ -53,7 +53,11 @@ assignment read reports current facts after acknowledgement and does not settle 
 reservations, expiry, authorization and cancellation remain authoritative; see the
 [tag adoption owner](../../../../docs/library/import-mal-labels.md).
 
-Confirmation separates status effect, retained source evidence, score effect and source admission. Results also separate
+Confirmation follows the reviewed target and the saved field selection for each row. A pending or unreadable catalogue
+title leaves the exact target link and an inspectable identifier. Original privacy, creation and update values remain
+visible before the source checks, including absent, unknown and unsupported fields. The source disclosure keeps the
+record, review version, label reasons and unchanged score details. Returning to review preserves an unchecked status
+and lets the owner select it again. Results also separate
 the overall row outcome, whether status was applied, the score receipt and any later current-vote reading. A state result
 does not imply a score result. Exact supplied native reasons (including `atomic_guard_unavailable`) remain visible.
 Unavailable or stale score review can return to the existing deliberate fresh-review path by choosing the score again

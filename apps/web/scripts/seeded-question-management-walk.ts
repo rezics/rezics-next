@@ -192,7 +192,7 @@ async function manage(page: Page, manager: Reader, realmId: string) {
     await button(page, 'Create definition').click();
     const form = page.getByRole('region', { name: 'Create definition', exact: true });
     await form.getByLabel('Fixed meaning', { exact: true }).fill(meaning);
-    await form.getByLabel('Rating question', { exact: true }).fill(label);
+    await form.getByLabel('Caption', { exact: true }).fill(label);
     await button(page, 'Review definition').click();
     await button(page, 'Publish question').click();
     await page.getByRole('heading', { name: label, exact: true }).waitFor();
