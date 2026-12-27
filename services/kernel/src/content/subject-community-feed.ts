@@ -1,3 +1,4 @@
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { orderedDiscussions } from './discussion-order.ts';
 import { discussionActivity, visibleReplies, type ReplyResume } from './discussion-activity.ts';
 import type { DiscussionActivity } from './discussion-activity-schema.ts';
@@ -193,6 +194,7 @@ async function readThreadKeys(
       route: 'subject_community.list',
       viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
       query: {
+        reader: discussionCursorReader(context.actor),
         subjectId,
         kind: input.kind,
         sort: input.sort ?? 'newest',

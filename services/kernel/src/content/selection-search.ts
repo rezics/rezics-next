@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { documentTextOutsideSpoilers, normalizeReplyText, visibleTextExcerpt } from '@rezics/document';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -178,8 +179,7 @@ export async function searchDiscussionSelection(
     route: input.source,
     viewer: actor.kind === 'account' ? actor.accountId : null,
     query: {
-      client: actor.kind === 'account' ? actor.clientId : null,
-      authnEpoch: actor.kind === 'account' ? actor.authnEpoch : null,
+      reader: discussionCursorReader(actor),
       selection: digest(Object.entries(input.selection).sort(([a], [b]) => a.localeCompare(b))),
       phrase: digest(phrase),
       includeOpenings,

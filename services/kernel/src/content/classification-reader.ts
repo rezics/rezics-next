@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { realmParticipationAnchor } from '../community/participation.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -289,6 +290,7 @@ async function readClassificationWindow(
     route: directory ? 'realm.public_discussion_classifications' : 'realm.discussion_classifications',
     viewer: actor.kind === 'account' ? actor.accountId : null,
     query: {
+      reader: discussionCursorReader(actor),
       realmId,
       boardId,
       revision,

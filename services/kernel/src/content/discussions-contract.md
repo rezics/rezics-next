@@ -79,6 +79,11 @@ inclusively with one lookahead and the same Thread home epoch and position. It t
 the opening or continues the pending seek. A changed source invalidates the pending proof. Both the
 list and private search can therefore offer another page after an empty window.
 
+A skipped or carried reply is evidence for one reader. Subject, managed and Board activity cursors
+and private searches bind the [current reader](discussion-cursor.ts), including client, authentication
+epoch, delegated identity and effective scopes. A different credential on the same account can make
+a protected reply visible. Restart from the selection if those facts change.
+
 ## Visible discussion activity
 
 The managed Realm and Subject community readers accept `sort=active`. Subject community requires
@@ -99,10 +104,17 @@ again before returning a carried reply. Paused reply seeks and displaced results
 of each contributing Thread home. A change there can require a fresh visit.
 
 A change to an existing published upper bound rotates one generation on its Board or direct Subject home.
-The reader checks each included source in the same snapshot as the indexed seek. On a change it can
-revisit the prefix in bounded steps, keeping the visitor’s last emitted key and discarding old candidates.
-A second change before progress or a change during a paused reply seek invalidates the cursor. Start over
-to include new visible activity above a previously consumed position.
+The reader checks each included source in the same snapshot as the indexed seek. When both the
+Subject and a designated Realm supply a Thread, the higher indexed occurrence owns its place in
+the scan. The bounded window checks for an earlier occurrence by primary key on at most five sources.
+
+On an upper-bound change or an overflow restart, the reader checks the whole consumed prefix before
+emitting another row. Its cursor stores a fixed-size checksum of the Thread, visible time and reply
+identity for each settled position, combined independently of indexed order. The replay advances
+across sparse pages until every unseen bound is below the last settled key. A hidden bump can
+therefore change raw order without invalidating an unchanged visible prefix. Losing an earlier
+visible reply, a second movement before progress or a movement during a paused reply seek requires
+a fresh visit. Start over to include new visible activity above a previously consumed position.
 
 Managed `replyStatus` accepts `no-replies`, `unaccepted` or `answered`. It is independent of
 `questionsOnly=yes` and mutually exclusive with `answerStatus`. A visible accepted revision establishes

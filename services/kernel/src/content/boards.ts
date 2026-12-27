@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { limit as pageLimit, orderBy, sql, where } from 'reylo';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { discussionCursorReader } from './discussion-cursor.ts';
 import { discussionActivity, visibleReplies, type ReplyEvidence, type ReplyResume } from './discussion-activity.ts';
 import type { DiscussionActivity, ReplyStatus } from './discussion-activity-schema.ts';
 import { orderedDiscussions } from './discussion-order.ts';
@@ -287,7 +288,7 @@ async function listBoardThreadsFromSource(
           : {
               replyStatus,
               answerRevision: answers.revision,
-              reader: createHash('sha256').update(JSON.stringify(context.actor)).digest('hex'),
+              reader: discussionCursorReader(context.actor),
             }),
         viewer: context.actor,
         pinRevision,
@@ -395,7 +396,7 @@ async function listBoardThreadsFromSource(
               query: createHash('sha256').update(query).digest('hex'),
               questionsOnly: questionsOnly ?? null,
               replyStatus: replyStatus ?? null,
-              reader: binding.reader ?? null,
+              reader: binding.reader ?? discussionCursorReader(context.actor),
             },
           },
           selected.epoch,

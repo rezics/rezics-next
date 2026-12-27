@@ -184,13 +184,25 @@ test('managed windows preserve publication order and paginate the reader’s vis
     await invalid(recent + more(displaced.next));
     await seedResourceDenial(admin, routeOf(added.id)!, added.id, reader.accountId, ['post:read']);
 
-    // Twelve displaced openings exceed the sealed carry. The remaining oldest
-    // report must wait until the four discarded rows have also been visited.
-    for (const item of initial.slice(1)) {
+    // Two visible replies lead ten displaced openings, more than the cursor can carry.
+    const { post: boundary } = await respond(initial[1]!.id);
+    const { post: promoted } = await respond(initial[2]!.id);
+    for (const item of initial.slice(3)) {
       const { post } = await respond(item.id);
       await seedResourceDenial(admin, routeOf(post.id)!, post.id, reader.accountId, ['post:read']);
     }
     for (const route of partitions.values()) await replayDiscussionEvents(pool, route);
+    const prefix = await get(active);
+    expect(ids(prefix)).toEqual([initial[2]!.id, initial[1]!.id]);
+    expect(prefix.discussions[0].activity.latestReply.postId).toBe(promoted.id);
+    expect(prefix.discussions[1].activity.latestReply.postId).toBe(boundary.id);
+    expect(prefix.nextCursor).toBeString();
+    // The last emitted position is unchanged, but the first would now appear again below it.
+    await seedResourceDenial(admin, routeOf(promoted.id)!, promoted.id, reader.accountId, ['post:read']);
+    await invalid(active + more(prefix.nextCursor));
+
+    // With all twelve displaced, the oldest report must wait for every discarded row.
+    await seedResourceDenial(admin, routeOf(boundary.id)!, boundary.id, reader.accountId, ['post:read']);
     const overflow = await walk(active, reader.bearer);
     expect(ids(overflow)).toEqual(publishedIds);
     expect(overflow.firstCursor!.length).toBeLessThanOrEqual(2560);
