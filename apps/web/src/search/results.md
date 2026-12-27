@@ -81,6 +81,21 @@ and [homonyms](../stories/discover/search/search-work-context.stories.tsx). The 
 **Data Display → Search Result** shows the primitive. Web’s **Discover → Search → Result Components**
 shows complete synthetic row examples.
 
+## Inspect asset specifications
+
+Distinguish a creative asset from a version by the released type and version label. Keep
+same-title, same-version items distinct with a short reference. Use admitted artwork when
+present and a small decorative symbol when absent. Show compact format names beside the
+kind. Keep exact MIME codes in [specifications](asset-result.tsx) and filters.
+
+Only a ready public Global search can offer **Inspect specs**. Expanding a model or sprite
+[reads one anonymous Subject](asset-result-inspection.ts) for that result. Keep the read
+separate from ranking, analysis and the Search cache. Retire it on close, selection or visit
+change. Keep the exact record link on failure or mismatch. Show only that record's current
+revision and unambiguous public quantities with their units and bounds. See the
+[model and sprite choices](../../../../docs/products/creation/assets.md#find-a-model-or-sprite-sheet)
+and [mounted examples](../stories/discover/search/creative-assets.stories.tsx).
+
 ## Page analysis
 
 Standalone Search offers [Analyze this page](../../../../docs/entity-analysis.md#compare-a-page-of-results)

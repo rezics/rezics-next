@@ -80,6 +80,21 @@ an unpublished merge mapping, a redirect on the observed terminal,
 or two different partition cuts for one home during assembly answers
 `unavailable` rather than a mixed old/new membership or a leaked terminal.
 
+## Software release history
+
+The Global inverse page for `rezics:releaseOfSoftware` with type `rezics:SoftwareRelease` and a limit
+of at most 12 can include `links[].softwareRelease`. Each result carries the active Definitions digest
+in `definitions` and at least one of `version` and `date`. The [projection](../software-release-history.ts)
+requires a caught-up, unfiltered page and the exact membership, holder and application. Other Contexts
+keep their ordinary links.
+
+On the holder Summary authorization snapshot, bind the distinct homes and select at most 24 Global
+scalar slots together. Check visibility, stored evidence and Source fences before showing a unique
+selected value. Omit an unavailable or ambiguous field independently. Keep the published version text
+and the exact Gregorian precision of a positive year, month or day. If optional details fail or would
+take the page over 1 MiB, keep the independently authorized links within the original deadline.
+The exact release owns citations. This projection makes no current release or channel decision.
+
 ## Copy and release work disclosure Cost
 
 - Touches: at most 100 raw inputs (U distinct sources), identity mappings in

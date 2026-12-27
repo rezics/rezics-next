@@ -8,6 +8,7 @@ import { catalogueReturnFocus } from './catalogue-return-focus';
 import { candidateContext } from './candidate-context';
 import { pageText } from '../pages/data';
 import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
+import { factChoices, FactDistinction } from './fact-choices';
 import { StatementSummary } from './statement-summary';
 import { maintainedCount } from './book-counts';
 import {
@@ -254,6 +255,7 @@ export function FactsChangedReview({
           const definition = read.release.properties[item.property];
           const label = pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o);
           const selected = read.public.subject.statements[item.property] ?? [];
+          const choices = factChoices(read, item.property, locale);
           const maintained = item.countChange && maintainedCount(read, item.property, item.source);
           // A correction compares one exact statement. An addition leaves every current value in place.
           const existing =
@@ -278,11 +280,9 @@ export function FactsChangedReview({
                 <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-8">
                   <section aria-label={m.facts_review_current({}, o)} className="min-w-0 space-y-2">
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
-                    {existing.map((value, index) => (
-                      <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere">
-                        {existing.length > 1 && item.property !== 'schema:image' && (
-                          <p className="text-sm font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
-                        )}
+                    {existing.map((value) => (
+                      <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere [&+div]:border-t [&+div]:pt-2">
+                        <FactDistinction choice={choices.get(value.id)} locale={locale} />
                         <StatementSummary labelled statement={value} read={read} locale={locale} />
                       </div>
                     ))}
@@ -344,9 +344,12 @@ function draftLabel(draft: FactDraft, read: FactsCurrent, locale: string) {
   const label = pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property;
   const values = read.public.subject.statements[draft.property] ?? [];
   const index = values.findIndex((value) => value.id === draft.source);
-  return values.length > 1 && index >= 0
-    ? `${label} · ${m.facts_selected_value({ number: index + 1 }, { locale: locale as never })}`
-    : label;
+  if (values.length < 2 || index < 0) return label;
+  const cue =
+    draft.property === 'schema:image'
+      ? m.facts_selected_value({ number: index + 1 }, { locale: locale as never })
+      : factChoices(read, draft.property, locale).get(values[index]!.id)?.label;
+  return [label, cue].filter(Boolean).join(' · ');
 }
 
 export function FactReviewPath({

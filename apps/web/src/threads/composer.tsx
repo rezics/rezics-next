@@ -764,6 +764,8 @@ type PostComposerProps<T, Context> = {
   initialKey: string;
   initialBody?: DocumentSnapshot;
   titleRequired?: boolean;
+  bodyLabel?: string;
+  submitLabel?: string;
   allowEmptyBody?: boolean;
   renderBodyPreview?: (body: DocumentSnapshot) => ReactNode;
   renderTitleSuggestions?: ((title: string, focusTitle: () => void) => ReactNode) | undefined;
@@ -830,6 +832,8 @@ function PostComposerContent<T, Context = undefined>({
   destination,
   initialBody,
   titleRequired = false,
+  bodyLabel: customBodyLabel,
+  submitLabel,
   allowEmptyBody = false,
   renderBodyPreview,
   renderTitleSuggestions,
@@ -1579,13 +1583,15 @@ function PostComposerContent<T, Context = undefined>({
       </p>
     );
 
-  const bodyLabel = opening?.review
-    ? m.thread_review_body()
-    : allowEmptyBody
-      ? m.thread_poll_optional_commentary()
-      : titleRequired
-        ? m.thread_new_body_label()
-        : m.thread_reply_label();
+  const bodyLabel =
+    customBodyLabel ??
+    (opening?.review
+      ? m.thread_review_body()
+      : allowEmptyBody
+        ? m.thread_poll_optional_commentary()
+        : titleRequired
+          ? m.thread_new_body_label()
+          : m.thread_reply_label());
   const isReply = !opening && !titleRequired;
   const quickReply = isReply && replyMode !== 'full';
   const showInspection = !isReply || (writingAdmitted && (!quickReply || bodyCanSend || pendingUploads > 0));
@@ -1668,7 +1674,7 @@ function PostComposerContent<T, Context = undefined>({
         ? opening?.accountDraft
           ? m.own_drafts_retry_save()
           : m.thread_write_retry()
-        : (opening?.delivery ?? m.thread_write_send())}
+        : (opening?.delivery ?? submitLabel ?? m.thread_write_send())}
     </Button>
   );
   return (
@@ -2001,6 +2007,7 @@ type InlinePostEditorProps = {
   renderBodyPreview?: (body: DocumentSnapshot) => ReactNode;
   destination?: string | undefined;
   bodyLabel?: string;
+  submitLabel?: string;
   reviewScope?: SubjectPublicationScope | undefined;
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
@@ -2050,6 +2057,7 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 function InlinePostEditorContent({
   renderBodyPreview,
   bodyLabel: customBodyLabel,
+  submitLabel,
   destination,
   initialBody,
   initialTitle,
@@ -2719,7 +2727,7 @@ function InlinePostEditorContent({
                 disabled={!ready || submitting || pendingUploads > 0}
               >
                 {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-                {m.thread_edit_save()}
+                {submitLabel ?? m.thread_edit_save()}
               </Button>
               {allowPublish ? (
                 <Button

@@ -22,6 +22,8 @@ import { BookLength } from '../subject/book-length';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';
+import { assetFormatName } from '../features/catalogue/asset-codes';
+import { AssetVisual, assetIdentity, type AssetIdentity } from './asset-result';
 import { ResultAnalysis } from './result-analysis';
 import { m } from '../paraglide/messages.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
@@ -216,6 +218,7 @@ export function resultTitles(
   const { locale, yearProperties } = presentation;
   const seen = new Set<string>();
   const repeated = new Set<string>();
+  const assets = [];
   const editions = [];
   const books = [];
   for (const hit of hits) {
@@ -223,6 +226,8 @@ export function resultTitles(
     const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
     if (seen.has(title)) repeated.add(title);
     seen.add(title);
+    const asset = assetIdentity(hit);
+    if (asset) assets.push({ ...asset, title });
     if (hit.type !== 'bf:Instance' && hit.type !== 'schema:Book') continue;
     const date = resultDateFact(hit.facts, yearProperties)?.date;
     const description = resultDescription(hit, locale);
@@ -264,7 +269,12 @@ export function resultTitles(
   );
   const workTitles = new Set(books.map(({ title }) => title));
   const sharedTitles = new Set(editions.filter(({ title }) => workTitles.has(title)).map(({ title }) => title));
-  return { repeated, editions: editionCues(editions), works, sharedTitles };
+  const assetPeers = identityPeers(
+    assets,
+    (asset) => asset.id,
+    (asset) => [asset.title, asset.type, asset.version ?? ''],
+  );
+  return { repeated, editions: editionCues(editions), works, sharedTitles, assetPeers };
 }
 
 /** Supplies localized subject data and destinations to the shared Search result layout. */
@@ -275,6 +285,7 @@ export function ResultRow({
   scopeType,
   entry,
   hit,
+  inspectAsset,
   details,
   locale,
   hitTypes,
@@ -287,6 +298,7 @@ export function ResultRow({
   entry?: 'present' | 'absent' | 'unavailable' | undefined;
   hit: ResultHit;
   as?: 'li' | 'div';
+  inspectAsset?: ((asset: AssetIdentity, title: string, href: string) => ReactNode) | undefined;
   details?: (identity: ReactNode) => ReactNode;
 }) {
   const label = localizedLabel(hit.labels, locale);
@@ -310,8 +322,20 @@ export function ResultRow({
         ? m.content_edition_heading({}, messageOptions)
         : undefined
     : undefined;
-  const rowType = scopeType === hit.type && (!repeated || book) ? { text: '' } : typeName;
-  const short = book?.short ?? edition?.short;
+  const asset = assetIdentity(hit);
+  const rowType = asset
+    ? {
+        text:
+          asset.type === 'rezics:AssetVersion'
+            ? [m.rw_catalogue_asset_version({}, messageOptions), asset.version].filter(Boolean).join(' ')
+            : m.rw_catalogue_asset({}, messageOptions),
+        lang: locale,
+      }
+    : scopeType === hit.type && (!repeated || book)
+      ? { text: '' }
+      : typeName;
+  const peers = asset && titles?.assetPeers.get(hit.id);
+  const short = peers ? shortenIdentifier(hit.id, peers) : (book?.short ?? edition?.short);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
   const distinguish = !literary && repeated && Boolean(rowType.text || date || short);
   const choice = repeated
@@ -322,6 +346,7 @@ export function ResultRow({
         !book && date && releaseDateText(date, locale),
         edition?.cue,
         edition?.short,
+        asset && short,
       ])
     : undefined;
   const identity = (
@@ -335,14 +360,21 @@ export function ResultRow({
     />
   );
   const cover = coverOf(hit.summary);
-  const { subject, listPresentation, facts, lengths } =
-    book?.preview ??
-    resultPreview(hit, title, {
-      locale,
-      yearProperties,
-      factDefinitions,
-      listPresentationFor,
-    });
+  const inspection = asset && inspectAsset?.(asset, choice ?? title, subjectLink);
+  const {
+    subject,
+    listPresentation,
+    facts: previewFacts,
+    lengths,
+  } = book?.preview ??
+  resultPreview(hit, title, {
+    locale,
+    yearProperties,
+    factDefinitions,
+    listPresentationFor,
+  });
+  const facts = asset?.version ? previewFacts.filter((fact) => fact.property !== 'rezics:versionLabel') : previewFacts;
+  const format = asset?.format ? assetFormatName(asset.format) : undefined;
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
   const hasParent = hit.type === 'bf:Instance' && facts.some((fact) => fact.property === 'schema:exampleOfWork');
   const factItems = facts.map((fact, index) => (
@@ -351,11 +383,13 @@ export function ResultRow({
       lang={fact.sameWorkTitle ? locale : fact.lang}
       dir="auto"
       data-property={fact.property}
+      title={format && fact.property === 'schema:encodingFormat' ? (asset?.format ?? undefined) : undefined}
       className={
         badgeProperties.includes(fact.property) ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums' : undefined
       }
     >
-      {!fact.sameWorkTitle &&
+      {!(asset && (fact.property === 'rezics:assetKind' || fact.property === 'schema:encodingFormat')) &&
+      !fact.sameWorkTitle &&
       facts.findIndex((value) => value.property === fact.property) === index &&
       fact.propertyLabel.text ? (
         <span lang={fact.propertyLabel.lang} className={hasParent ? 'max-sm:block' : undefined}>
@@ -379,11 +413,18 @@ export function ResultRow({
         >
           {fact.sameWorkTitle ? m.library_entry_reading_open_work({}, { locale: locale as never }) : fact.text}
         </a>
+      ) : fact.property === 'schema:encodingFormat' && format ? (
+        <>
+          {format}
+          {!inspection && <span className="sr-only"> · {asset?.format}</span>}
+        </>
       ) : (
         fact.text
       )}
     </span>
   ));
+  const compactAsset = asset && !distinguish && !details && !short;
+  if (compactAsset) factItems.unshift(<span key="asset">{identity}</span>);
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
   const aliases = pickedAliases?.aliases.filter((alias) => alias !== title);
@@ -412,6 +453,14 @@ export function ResultRow({
       {...(listPresentation ? { listPresentation } : {})}
     />
   );
+  const visual = (
+    <div
+      data-slot="member-list-row-cover"
+      className={listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-24'}
+    >
+      {artwork}
+    </div>
+  );
   return (
     <SearchResultRow
       as={as}
@@ -428,14 +477,7 @@ export function ResultRow({
       titleLang={label.lang}
       href={subjectLink}
       forceOverlay={hit.storyOverlay ?? false}
-      visual={
-        <div
-          data-slot="member-list-row-cover"
-          className={listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-24'}
-        >
-          {artwork}
-        </div>
-      }
+      visual={asset ? <AssetVisual kind={asset.kind}>{cover && visual}</AssetVisual> : visual}
       matchEvidence={
         remaining.length ? (
           <MatchReasons reasons={remaining} locale={locale} primaryInline={remaining[0] !== reasons[0]} />
@@ -449,7 +491,7 @@ export function ResultRow({
         lengths.length > 0 ? (
           <>
             <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
-              {!distinguish && identity}
+              {!distinguish && !compactAsset && identity}
               {!distinguish && short && <bdi>{short}</bdi>}
               {details?.(
                 <div className="flex min-w-0 items-center gap-3 border-b pb-3">
@@ -499,10 +541,15 @@ export function ResultRow({
         ) : null
       }
       preview={
-        description.text ? (
-          <ItemDescription lang={description.lang} dir="auto" className="text-start">
-            {descriptionMatch ? highlight(descriptionMatch) : description.text}
-          </ItemDescription>
+        description.text || inspection ? (
+          <>
+            {description.text ? (
+              <ItemDescription lang={description.lang} dir="auto" className="text-start">
+                {descriptionMatch ? highlight(descriptionMatch) : description.text}
+              </ItemDescription>
+            ) : null}
+            {inspection}
+          </>
         ) : null
       }
       trailing={
