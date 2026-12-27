@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "Detalles del bloqueo",
   "realm_bans_receipt_latest": "Última de esta visita",
   "realm_bans_receipt_previous": "Antes en esta visita",
+  "realm_bans_receipt_reviewed": "Cuenta al confirmar",
   "realm_bans_refresh": "Actualizar bloqueos",
   "realm_bans_removal_pending": "La retirada de la membresía se puso en cola. Esta página no puede confirmar si ha terminado.",
   "realm_bans_restart": "Empezar desde la primera página",

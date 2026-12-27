@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "차단 세부 정보",
   "realm_bans_receipt_latest": "이번 방문의 최근 결정",
   "realm_bans_receipt_previous": "이번 방문의 이전 결정",
+  "realm_bans_receipt_reviewed": "확인 당시 계정",
   "realm_bans_refresh": "차단 목록 새로고침",
   "realm_bans_removal_pending": "회원 삭제가 대기열에 추가되었습니다. 이 페이지에서는 완료 여부를 확인할 수 없습니다.",
   "realm_bans_restart": "첫 페이지부터 시작",

@@ -31,6 +31,7 @@ export function RealmBanCurrentControl({
   inspect,
   resolve,
   inspectAccount,
+  onObservation,
   peers = [],
   cursor,
   gate,
@@ -41,6 +42,7 @@ export function RealmBanCurrentControl({
   inspect: InspectRealmBanCurrent;
   resolve?: ResolveBanTarget;
   inspectAccount?: Ref<(accountId: string) => void>;
+  onObservation?: (observation: RealmBanCurrentObservation) => void;
   peers?: readonly string[];
   cursor?: string | undefined;
   gate: RealmBanLifetime;
@@ -137,6 +139,7 @@ export function RealmBanCurrentControl({
       next = { state: 'unavailable' };
     }
     if (!owns()) return;
+    if (next.state === 'current' || next.state === 'absent') onObservation?.(next);
     setResult(next);
     working.current = false;
     setPending(false);

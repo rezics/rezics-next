@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "Details zur Sperre",
   "realm_bans_receipt_latest": "Letzte Entscheidung bei diesem Besuch",
   "realm_bans_receipt_previous": "Früher bei diesem Besuch",
+  "realm_bans_receipt_reviewed": "Konto bei Bestätigung",
   "realm_bans_refresh": "Sperren aktualisieren",
   "realm_bans_removal_pending": "Die Entfernung des Mitglieds wurde vorgemerkt. Diese Seite kann den Abschluss nicht bestätigen.",
   "realm_bans_restart": "Bei der ersten Seite beginnen",

@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "封禁详情",
   "realm_bans_receipt_latest": "本次访问中的最新决定",
   "realm_bans_receipt_previous": "本次访问中较早的决定",
+  "realm_bans_receipt_reviewed": "确认解除封禁时的账号",
   "realm_bans_refresh": "刷新封禁列表",
   "realm_bans_removal_pending": "移除成员的任务已加入队列。此页面无法确认是否已完成。",
   "realm_bans_restart": "从第一页开始",

@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "利用禁止の詳細",
   "realm_bans_receipt_latest": "今回の訪問での最新の判断",
   "realm_bans_receipt_previous": "今回の訪問での以前の判断",
+  "realm_bans_receipt_reviewed": "確認時のアカウント",
   "realm_bans_refresh": "禁止リストを更新",
   "realm_bans_removal_pending": "メンバーの削除をキューに追加しました。このページでは完了を確認できません。",
   "realm_bans_restart": "最初のページから開始",

@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "封鎖詳情",
   "realm_bans_receipt_latest": "本次瀏覽中最新的決定",
   "realm_bans_receipt_previous": "本次瀏覽中較早的決定",
+  "realm_bans_receipt_reviewed": "確認解除封鎖時的帳號",
   "realm_bans_refresh": "重新整理封鎖清單",
   "realm_bans_removal_pending": "移除成員的工作已排入佇列。此頁面無法確認是否已完成。",
   "realm_bans_restart": "從第一頁開始",

@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "Détails du bannissement",
   "realm_bans_receipt_latest": "Dernière décision de cette visite",
   "realm_bans_receipt_previous": "Plus tôt pendant cette visite",
+  "realm_bans_receipt_reviewed": "Compte à la confirmation",
   "realm_bans_refresh": "Actualiser les bannissements",
   "realm_bans_removal_pending": "Le retrait du membre a été mis en attente. Cette page ne peut pas en confirmer la fin.",
   "realm_bans_restart": "Repartir de la première page",

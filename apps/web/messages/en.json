@@ -12624,6 +12624,7 @@
   "realm_bans_receipt_details": "Ban details",
   "realm_bans_receipt_latest": "Latest this visit",
   "realm_bans_receipt_previous": "Earlier this visit",
+  "realm_bans_receipt_reviewed": "Account at confirmation",
   "realm_bans_refresh": "Refresh bans",
   "realm_bans_removal_pending": "Membership removal was queued. This page can’t confirm completion.",
   "realm_bans_restart": "Start from first page",
