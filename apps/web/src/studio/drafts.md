@@ -88,8 +88,10 @@ For a Realm discussion, keep the publication place from the admitted draft or ex
 when reopening a Post or creating an account draft. The local review reads the
 [publication choices](../threads/authoring.md#classify-a-realm-discussion) for this Realm.
 Changing a choice or refreshing the form retires confirmation. Publish carries the selection
-and policy revision on the same saved opening revision. Retry retains the original command.
-A private save carries no classification.
+and policy revision on the same saved opening revision. When a fresh refusal reveals a changed
+form, keep the reviewed article and require consent again. After a lost response even a refused
+retry retains the original command. My contributions can help locate the discussion while the
+receipt remains unknown. A private save carries no classification.
 
 ## Structured initial drafts
 

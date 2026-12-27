@@ -85,10 +85,25 @@ a combination containing all its restricted values. Managers can approve only a 
 current opening supplies. When new limits are lower, permit intermediate reductions and require
 every limit at submission.
 
-Submit the reviewed policy revision and exact option IDs in the publication command.
-The Kernel rechecks current grants and policy. An uncertain delivery keeps its immutable command
-and key. [Server drafts](own-drafts/README.md) and [Studio](../studio/drafts.md) collect choices
-when publishing the saved opening.
+Submit the reviewed public policy revision and exact option IDs, including an empty list for a
+Realm with no fields. Omit classification for a protected Realm. The Kernel rechecks current grants
+and policy on direct publication and the first publication of a saved opening.
+
+On a fresh classified write, [decode the native problem](opening-classification.ts). A confirmed
+`not_applied` conflict, missing resource or denial can have several causes. Read the same
+[author’s form](discussion-form.tsx) once. When the revision changed or the assignments are no
+longer permitted, keep the title, body, references and other controls. Clear an inadmissible set
+as a whole. If a fresh member read confirms a protected Realm, clear every choice. Explain the
+change and require confirmation for the replacement before publishing. Apply the same review
+when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
+the original refusal in place. A failed read blocks publication until the author refreshes.
+Keep a revision precondition failure and an idempotency conflict separate from a policy change.
+
+An uncertain delivery retains the original command and key. A later refusal can precede receipt
+lookup and cannot establish the first attempt’s outcome. Keep the exact retry available and
+prevent a replacement. [My contributions](../community/my-realms-lifetime.md#my-contributions)
+can help locate a discussion. Only a successful receipt confirms the request.
+[Server drafts](own-drafts/README.md) and [Studio](../studio/drafts.md) apply the same rule.
 
 ## Writing a work review
 

@@ -418,7 +418,12 @@ export function createStudioAccountPort(
       },
       signal,
     );
-    if (!result.ok) return writeFailure(result.reason, locale);
+    if (!result.ok) {
+      const refusal = writeFailure(result.reason, locale);
+      if (!refusal.ok && result.reason !== 'stale' && result.recheckClassification)
+        return { ok: false, error: { ...refusal.error, recheckClassification: true } };
+      return refusal;
+    }
     if (!isCurrent()) return { ok: false, error: uncertain(locale) };
     const post = result.post;
     if (

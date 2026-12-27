@@ -88,6 +88,9 @@ only to Publish. Reopen the selected draft to read the current Realm policy. Kee
 available even when a required field is empty or the form is unavailable. A title edit and a
 body-only promotion send the same classification with the pinned revision. An uncertain publication
 locks the picker and reuses the original choices, policy revision and command key on retry.
+A fresh policy refusal keeps the editor and the pinned draft revision while the author reviews
+the current form. A refusal on a retry leaves the original publication uncertain. **Read current
+post** remains available and cannot release that command.
 
 Keep the language and licence with the selected draft. Show reference groups only for attached Subjects
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside

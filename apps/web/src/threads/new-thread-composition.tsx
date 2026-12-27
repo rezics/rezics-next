@@ -221,6 +221,7 @@ function NewThreadEditor({
   const handleIntentLockChange = useCallback(
     (locked: boolean) => {
       if (!lifetime.isCurrent(ticket)) return;
+      if (locked && lockedSubmissionContext.current.active) return;
       lockedSubmissionContext.current = locked
         ? { active: true, value: cloneSubmissionContext(renderedSubmissionContext.current) }
         : { active: false, value: undefined };
@@ -230,8 +231,8 @@ function NewThreadEditor({
   );
   const { placeId, subjectId: primarySubject } = origin.publication;
   const form = useDiscussionForm({
-    realmId:
-      current && bound && !review && board.realmId === placeId && board.visibility !== 'protected' ? placeId : null,
+    realmId: current && bound && !review && board.realmId === placeId ? placeId : null,
+    protectedRealm: board.visibility === 'protected',
     accountId: lifetime.accountId,
     current: () => lifetime.isCurrent(ticket, false),
     disabled: !editable,
@@ -604,7 +605,9 @@ function NewThreadEditor({
                 </div>
               ) : (
                 <SlowModePortProvider port={slowModePort}>
-                  {bound && !review && !accountDraft ? form.control : null}
+                  {bound && !review && !accountDraft && !(board.visibility === 'protected' && !editable)
+                    ? form.control
+                    : null}
                   <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                     initialKey={origin.idempotencyKey}
                     {...(initialStep ? { initialBody: initialStep } : {})}
@@ -662,6 +665,9 @@ function NewThreadEditor({
                       admitted,
                       hasPollDraft: pollDraft !== null,
                       classificationChanged: !accountDraft && form.changed,
+                      ...(!accountDraft && !review && placeId !== PAGE_GLOBAL_CONTEXT
+                        ? { recheckClassification: form.recheck }
+                        : {}),
                       accountDraft,
                     }}
                     allowEmptyBody={!review && poll !== null}
@@ -669,7 +675,7 @@ function NewThreadEditor({
                       admitted &&
                       !choosingPlace &&
                       !ratingPending &&
-                      (review || accountDraft || form.ready) &&
+                      (review || accountDraft || form.ready || lockedSubmissionContext.current.active) &&
                       (pollDraft === null || poll !== null)
                     }
                     openingScope={publicationScope}

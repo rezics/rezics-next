@@ -1,4 +1,5 @@
 import type { OpeningClassification } from './opening-classification';
+import { realmAuthorHref } from '../search/realm-author';
 import { ResourceIdentifier } from '../resource-identifier';
 import { replyParentExcerpt } from './reply-parent-read';
 import { DraftDetails } from './own-drafts/details';
@@ -95,6 +96,7 @@ type WriteResult<T> = { ok: true; value: T } | WriteFailure;
 type WritingAction = 'create' | 'create-draft' | 'reply' | 'save' | 'publish';
 type WritingRequest<Result, Value> = {
   send: () => Promise<Result>;
+  recheckClassification?: (() => Promise<boolean>) | undefined;
   finish: (value: Value) => void;
   workingRevision: number;
   credential: string | null;
@@ -139,7 +141,10 @@ function WritingRequestRecovery({
   onKeepEditing,
 }: {
   command: ReplyCommand<unknown>;
-  request: Pick<WritingRequest<unknown, unknown>, 'action' | 'target' | 'destination' | 'revisionId' | 'publisher'>;
+  request: Pick<
+    WritingRequest<unknown, unknown>,
+    'action' | 'target' | 'destination' | 'revisionId' | 'publisher' | 'recheckClassification'
+  >;
   changed: boolean;
   submitting: boolean;
   acknowledged: boolean;
@@ -178,6 +183,23 @@ function WritingRequestRecovery({
       <p role="status" aria-live="polite">
         {acknowledged ? m.thread_recovery_acknowledged() : m.thread_recovery_unknown()}
       </p>
+      {!acknowledged && request.action === 'create' && request.recheckClassification && request.target ? (
+        <p className="text-sm">
+          {m.rfc_verify()}{' '}
+          <a
+            className="font-medium underline underline-offset-4"
+            href={
+              command.publishingAs
+                ? `/${getLocale()}/realms/${encodeURIComponent(request.target)}`
+                : realmAuthorHref(getLocale(), { realm: request.target, scope: 'self' })
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {command.publishingAs ? m.my_realms_open() : m.my_realms_contributions()}
+          </a>
+        </p>
+      ) : null}
       {changed || acknowledged ? <p>{m.thread_write_uncertain_changed()}</p> : null}
       <p className="text-sm text-muted-foreground">
         {request.destination ? (
@@ -789,6 +811,7 @@ type PostComposerProps<T, Context> = {
     reviewScope?: SubjectPublicationScope | undefined;
     options: ReactNode;
     classificationChanged?: boolean;
+    recheckClassification?: () => Promise<boolean>;
     draftChoice?: ReactNode;
     delivery: string;
     context: string;
@@ -1448,6 +1471,7 @@ function PostComposerContent<T, Context = undefined>({
       const command = replyIntent.current.prepare(draft, replyTargetId ?? null, commandContext);
       delivery = {
         send: () => onSubmit(command),
+        recheckClassification: opening?.recheckClassification,
         finish: onSuccess,
         settleWriting: (outcome) => localWriting.draft?.settle(outcome),
         workingRevision: writingRevision.current,
@@ -1489,9 +1513,17 @@ function PostComposerContent<T, Context = undefined>({
       }
       if (!current()) return;
       if (!result.ok) {
+        // A refused replay can fail authorization before receipt lookup. Only success settles the original.
+        if (retryOriginal && original.recheckClassification) {
+          original.settleWriting?.('unknown');
+          setFailure({ ok: false, reason: 'unavailable' });
+          return;
+        }
         replyIntent.current.settle(result.reason !== 'unavailable');
         original.settleWriting?.(result.reason === 'unavailable' ? 'unknown' : 'refused');
         if (result.reason !== 'unavailable') request.current = null;
+        if (result.recheckClassification && (await original.recheckClassification?.())) return;
+        if (!current()) return;
         setFailure({
           ...result,
           ...(result.reason === 'media-unavailable'
@@ -1904,6 +1936,8 @@ function PostComposerContent<T, Context = undefined>({
                       : refusalText(failure)}
               </p>
               {!retryPosting &&
+              !failure.recheckClassification &&
+              !failure.idempotencyConflict &&
               failure.reason !== 'media-unavailable' &&
               failure.reason !== 'thread-locked' &&
               !replyIntent.current.unresolved &&
@@ -2029,6 +2063,7 @@ type InlinePostEditorProps = {
       ready: boolean;
       changed: boolean;
       classification: OpeningClassification | undefined;
+      recheck: () => Promise<boolean>;
     };
     previewContext?: string;
     postId: string;
@@ -2468,6 +2503,10 @@ function InlinePostEditorContent({
       };
       delivery = {
         send: () => sender(input),
+        recheckClassification:
+          action === 'publish' && ownDraftContext?.publication?.classification
+            ? ownDraftContext.publication.recheck
+            : undefined,
         finish: submittedTitle === undefined ? onSuccess : (post) => onSuccess(post, submittedTitle),
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
@@ -2503,6 +2542,9 @@ function InlinePostEditorContent({
       if (!result.ok) {
         editIntent.current.settle(result.reason !== 'unavailable');
         if (result.reason !== 'unavailable') request.current = null;
+        if (result.reason !== 'stale' && result.recheckClassification && (await original.recheckClassification?.()))
+          return;
+        if (!current()) return;
         setFailure({
           ...result,
           ...(result.reason === 'media-unavailable'

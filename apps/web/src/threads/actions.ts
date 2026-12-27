@@ -50,6 +50,8 @@ export type WriteFailure = {
   reason: FailureReason;
   retryAfter?: number;
   existingReviewId?: string;
+  recheckClassification?: true;
+  idempotencyConflict?: true;
   media?: DraftMediaState[];
 };
 export type ThreadResource = ReturnType<KernelClient['threads']>;

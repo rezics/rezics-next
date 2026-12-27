@@ -84,6 +84,7 @@ export type StudioFeedback =
   | 'article-published'
   | 'withdrawn';
 export type StudioFailure = Readonly<{
+  recheckClassification?: true;
   kind: 'denied' | 'unavailable' | 'stale' | 'block-stale' | 'withdrawn' | 'invalid' | 'uncertain';
   /** Confirmed absence on a read, distinct from an interrupted request. */
   notFound?: true;

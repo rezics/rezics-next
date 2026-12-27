@@ -1,4 +1,4 @@
-import { openingClassification } from '../opening-classification';
+import { classifiedOpeningFailure, openingClassification } from '../opening-classification';
 import { checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -129,6 +129,10 @@ export const publishOwnDraft = createServerFn({ method: 'POST' })
         },
       );
       if (!result.error) return { ok: true, post: result.data.post };
+      if (data.classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
       if (result.status === 409 && problemCode(result.error.value) === 'thread_locked')
         return { ok: false, reason: 'thread-locked' };
       if (result.status === 412) {

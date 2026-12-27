@@ -1,4 +1,4 @@
-import type { OpeningClassification } from './opening-classification';
+import { classifiedOpeningFailure, type OpeningClassification } from './opening-classification';
 import type { KernelClient, PublishingAs } from '@rezics/client';
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
@@ -112,6 +112,10 @@ export async function startThreadRequest(
       },
     );
     if (result.error) {
+      if (input.kind === undefined && input.classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
       const failure = refusal(result.status, result.headers, result.error.value);
       if (failure.reason === 'media-unavailable') {
         failure.media = await readDraftMediaStates(client, authorization, input.mediaIds ?? []);
@@ -217,6 +221,10 @@ export async function revisePostRequest(
       },
     );
     if (result.error) {
+      if (input.classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
       if (result.status === 412) {
         const current = await client.posts({ id: input.postId }).get({ headers: { authorization } });
         if (!current.error && current.data) {

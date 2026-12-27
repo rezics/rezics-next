@@ -1,4 +1,6 @@
+import { decodeKernelFailure } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import type { WriteFailure } from './actions';
 
 export type OpeningClassification = { policyRevision: number; choices: string[] };
 const key = /^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -26,4 +28,21 @@ export function openingClassification(input: object, publishing: boolean) {
   )
     throw new Error('Invalid opening classification');
   return { classification: { policyRevision: selection.policyRevision, choices: [...selection.choices] as string[] } };
+}
+
+/** Only a proven refusal can release a classified intent. A conflict alone does not identify the cause. */
+export function classifiedOpeningFailure(response: unknown): WriteFailure | undefined {
+  const failure = decodeKernelFailure(response);
+  if (failure.kind !== 'problem' || failure.problem.effect_status !== 'not_applied')
+    return { ok: false, reason: 'unavailable' };
+  switch (failure.problem.code) {
+    case 'conflict':
+      return { ok: false, reason: 'conflict', recheckClassification: true };
+    case 'not_found':
+      return { ok: false, reason: 'not-found', recheckClassification: true };
+    case 'forbidden':
+      return { ok: false, reason: 'forbidden', recheckClassification: true };
+    case 'idempotency_conflict':
+      return { ok: false, reason: 'conflict', idempotencyConflict: true };
+  }
 }

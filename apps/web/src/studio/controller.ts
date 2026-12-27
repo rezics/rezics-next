@@ -255,7 +255,10 @@ export class StudioController {
   private createAttempt: { projectId: string; title: string; idempotencyKey: string } | null = null;
   private nativeCreateAttempt: (NativeDraftCreate & { projectId: string; idempotencyKey: string }) | null = null;
   private organizeAttempt: Parameters<BookOrganizerPort['change']>[0] | null = null;
-  private publishAttempt: Parameters<StudioPort['publish']>[0] | null = null;
+  private publishAttempt: {
+    command: Parameters<StudioPort['publish']>[0];
+    recheck: (() => Promise<boolean>) | undefined;
+  } | null = null;
 
   constructor(
     readonly input: StudioInput,
@@ -353,6 +356,7 @@ export class StudioController {
     action: (signal: AbortSignal) => Promise<StudioResult<T>>,
     apply: (value: T) => void,
     mutation = false,
+    handleRefusal?: (error: StudioFailure) => Promise<boolean>,
   ): Promise<boolean> {
     if (!this.current() || this.state.operation) return false;
     const request = new AbortController();
@@ -371,6 +375,7 @@ export class StudioController {
       const result = await action(request.signal);
       if (!current()) return false;
       if (!result.ok) {
+        if (handleRefusal && ((await handleRefusal(result.error)) || !current())) return false;
         const selected = this.state.selected;
         this.patch({
           issue:
@@ -1205,7 +1210,7 @@ export class StudioController {
     if (!this.canMutate()) return;
     this.patch({ review: null });
   };
-  publish = async (classification?: OpeningClassification): Promise<boolean> => {
+  publish = async (classification?: OpeningClassification, recheck?: () => Promise<boolean>): Promise<boolean> => {
     if (
       !this.current() ||
       this.state.operation ||
@@ -1213,6 +1218,7 @@ export class StudioController {
       (this.hasUnresolvedCommand() && !this.publishAttempt)
     )
       return false;
+    const replay = !!this.publishAttempt;
     if (!this.publishAttempt) {
       const { review, selected } = this.state;
       const target = review?.withdrawal ? this.withdrawalTarget() : this.publicationTarget();
@@ -1234,24 +1240,25 @@ export class StudioController {
       }
       if (classification && (review.authority !== 'local' || review.target.kind !== 'article' || !review.articleSnapshot?.realm))
         return false;
-      this.publishAttempt = { projectId: this.input.projectId, review, idempotencyKey: crypto.randomUUID(),
-        ...(classification ? {classification: structuredClone(classification)} : {}) };
+      this.publishAttempt = {
+        command: {
+          projectId: this.input.projectId,
+          review,
+          idempotencyKey: crypto.randomUUID(),
+          ...(classification ? { classification: structuredClone(classification) } : {}),
+        },
+        recheck,
+      };
     }
-    const attempt = this.publishAttempt;
+    const { command: attempt, recheck: recheckOriginal } = this.publishAttempt;
     return this.run<PublicationRecord>(
       attempt.review.withdrawal ? 'withdraw' : 'publish',
       async (signal) => {
         const result = await this.port.publish(attempt, signal);
-        if (!result.ok) {
-          if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') {
-            this.publishAttempt = null;
-            this.patch({
-              review: null,
-              ...(result.error.replacedPublicationId ? { currentBookPublication: null } : {}),
-            });
-          }
-          return result;
-        }
+        // Authorization may fail before Kernel reaches an existing publication receipt.
+        if (!result.ok && replay && attempt.review.articleSnapshot?.realm)
+          return { ok: false, error: failure('uncertain') };
+        if (!result.ok) return result;
         const entries = result.value.entries;
         const localTarget =
           attempt.review.authority === 'local' && attempt.review.target.kind === 'article'
@@ -1322,6 +1329,19 @@ export class StudioController {
         );
       },
       true,
+      async (error) => {
+        if (error.kind === 'uncertain' || error.kind === 'unavailable') return false;
+        // The form owns a confirmed filing change. Keep the frozen article, retire its consent and key.
+        const refreshed = error.recheckClassification && attempt.classification && (await recheckOriginal?.());
+        if (!this.current()) return true;
+        this.publishAttempt = null;
+        if (refreshed) return true;
+        this.patch({
+          review: null,
+          ...(error.replacedPublicationId ? { currentBookPublication: null } : {}),
+        });
+        return false;
+      },
     );
   };
   loadPublications = async () => {
