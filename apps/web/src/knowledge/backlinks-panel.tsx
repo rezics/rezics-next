@@ -5,7 +5,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ComponentProps } from 'react';
 import type { OperationAdmission } from '../kernel/exposure';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
@@ -22,6 +22,9 @@ import {
 import { notebookChoices } from './notebook-identity';
 import type { KnowledgeNavigationPage, KnowledgeNavigationResult, KnowledgeNotebookRow } from './navigation-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
+import type { KnowledgePrivateOperations } from './private-page';
+import { ReferenceRepairVisit } from './reference-repair';
+import type { Locale } from '../paraglide/runtime.js';
 import { referenceCopy } from './reference-copy';
 import { referenceRoles, type KnowledgeReference } from './reference-model';
 import { rememberReferenceRepair, type ReferenceRepairSelection } from './reference-repair-selection';
@@ -31,6 +34,8 @@ export type KnowledgeHistoryBacklinks = Readonly<{
   admission: OperationAdmission;
   ownedAdmission: OperationAdmission;
   repairAdmission?: OperationAdmission;
+  returnToDocument: () => void;
+  source: Pick<KnowledgePrivateOperations, 'read' | 'inspectReference' | 'revise'>;
   read(
     address: KnowledgePrivateAddress,
     request: KnowledgeBacklinksRequest,
@@ -74,15 +79,11 @@ function ReferenceRepairLink({
   expected,
   locale,
   current,
-  describedBy,
-  linkRef,
 }: {
   selection: ReferenceRepairSelection;
   expected: { viewer: string; csrfToken: string };
   locale: string;
   current: () => boolean;
-  describedBy: string;
-  linkRef: Ref<HTMLAnchorElement>;
 }) {
   const client = useQueryClient();
   const [token] = useState(() => crypto.randomUUID());
@@ -92,8 +93,6 @@ function ReferenceRepairLink({
       params={selection.address}
       search={{ referenceRepair: token }}
       preload={false}
-      ref={linkRef}
-      aria-describedby={describedBy}
       className={`${knowledgeActionLink} scroll-mt-24`}
       onClick={(event) => {
         if (!current()) {
@@ -140,7 +139,8 @@ export function KnowledgeBacklinksPanel({
   const relationshipId = useId();
   const chooser = useRef<HTMLButtonElement>(null);
   const jump = useRef<HTMLButtonElement>(null);
-  const repair = useRef<HTMLAnchorElement>(null);
+  const firstContext = useRef<HTMLButtonElement>(null);
+  const [inspection, setInspection] = useState<ComponentProps<typeof ReferenceRepairVisit> | null>(null);
   const options = { locale: locale as never };
   const [view, setView] = useState<ReadView>({ state: 'idle' });
   const [notebooks, setNotebooks] = useState<NotebookView | null>(null);
@@ -182,11 +182,12 @@ export function KnowledgeBacklinksPanel({
   const sourceNotebookId = selection?.notebookId ?? address.notebookId;
   const expected = { viewer: binding.viewer, csrfToken: binding.csrfToken };
   const current = () => active.current && currentOwner.current();
-  function begin(event: MouseEvent<HTMLElement>) {
+  function begin(event?: MouseEvent<HTMLElement>) {
     if (!current() || running.current) return null;
     const ticket = ++sequence.current;
     running.current = true;
-    focus.request(event.currentTarget, event.detail === 0, () => current() && sequence.current === ticket);
+    if (event) focus.request(event.currentTarget, event.detail === 0, () => current() && sequence.current === ticket);
+    else focus.cancel();
     return ticket;
   }
   function complete(ticket: number, state: KnowledgeBacklinksRead['state'] | NotebookRead['state']) {
@@ -202,7 +203,7 @@ export function KnowledgeBacklinksPanel({
     }
     return true;
   }
-  async function read(navigation: KnowledgeHistoryNavigation, event: MouseEvent<HTMLElement>) {
+  async function read(navigation: KnowledgeHistoryNavigation, event?: MouseEvent<HTMLElement>, keep?: Relationship) {
     const ticket = begin(event);
     if (ticket === null) return;
     const request: KnowledgeBacklinksRequest = {
@@ -222,7 +223,8 @@ export function KnowledgeBacklinksPanel({
       setView({
         ...result,
         navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
-        relationship: 'all',
+        relationship:
+          keep && sourceChoices(result.page.items, locale).some((choice) => choice.value === keep) ? keep : 'all',
       });
     } else if (result.state === 'unavailable') {
       setView({ state: 'unavailable', navigation });
@@ -287,9 +289,48 @@ export function KnowledgeBacklinksPanel({
     ({ item }) => [item.title],
   );
   const first =
-    operations.repairAdmission === 'available' && (rows.length > 1 || (rows[0]?.item.references.length ?? 0) > 1)
+    rows.length > 1 || (rows[0]?.item.references.length ?? 0) > 1
       ? rows.find((row) => row.visible && row.references.length)?.references[0]
       : undefined;
+  function inspect(selection: ReferenceRepairSelection, opener: HTMLButtonElement) {
+    if (!current() || running.current || !navigation) return;
+    focus.cancel();
+    const canRevise = operations.repairAdmission === 'available';
+    // Freeze the clicked occurrence. A parent render must not restart the visit or lose an exact retry.
+    setInspection({
+      selection,
+      locale: locale as Locale,
+      visit: {
+        expected,
+        current,
+        read: (address) => operations.source.read(address, expected),
+        inspect: async (target, notebookId) =>
+          operations.source.inspectReference
+            ? operations.source.inspectReference({ target, notebookId, locale }, expected)
+            : { state: 'unavailable' },
+        revise: ({ viewer, csrfToken, credential, ...command }) =>
+          operations.source.revise({ ...command, binding: { viewer, csrfToken, credential } }),
+      },
+      backlink: {
+        opener,
+        onRetire,
+        notebookId: address.notebookId,
+        // Never move the save basis of the editor underneath this visit.
+        canRepair: canRevise && selection.address.documentId !== address.documentId,
+        separate: canRevise && (
+          <ReferenceRepairLink selection={selection} expected={expected} locale={locale} current={current} />
+        ),
+        close(refresh) {
+          if (!current()) return;
+          setInspection(null);
+          if (refresh) {
+            results.current?.focus();
+            void read(navigation, undefined, relationship);
+          }
+        },
+      },
+    });
+  }
   function moveTo(control: HTMLElement | null) {
     if (!current() || running.current || !control?.isConnected) return;
     focus.cancel();
@@ -472,7 +513,7 @@ export function KnowledgeBacklinksPanel({
                             {...common}
                             ref={jump}
                             className={`${knowledgeControl} scroll-mt-24`}
-                            onClick={() => moveTo(repair.current)}
+                            onClick={() => moveTo(firstContext.current)}
                           >
                             {m.rwkbsource_first({}, options)}
                           </Button>
@@ -497,7 +538,7 @@ export function KnowledgeBacklinksPanel({
                         const id = `${relationshipId}-source-${index}`;
                         const repeated = duplicates.get(item.documentId);
                         const occurrenceIds = item.references.map((reference) => reference.referenceId);
-                        // Keep each occurrence mounted so filtering does not issue a different repair token.
+
                         return (
                           <li key={item.documentId} hidden={!visible} className="min-w-0 space-y-1 py-2">
                             <div id={id} className="flex flex-wrap items-baseline gap-x-2">
@@ -542,27 +583,33 @@ export function KnowledgeBacklinksPanel({
                                             </>
                                           )}
                                         </span>
-                                        {operations.repairAdmission === 'available' && (
-                                          <ReferenceRepairLink
-                                            linkRef={isFirst ? repair : null}
-                                            describedBy={`${id} ${occurrence}`}
-                                            selection={{
-                                              address: { notebookId: sourceNotebookId, documentId: item.documentId },
-                                              sourceRevisionId: item.revisionId,
-                                              sourceSha256: item.sha256,
-                                              ...reference,
-                                              target: {
-                                                kind: 'revision',
-                                                documentId: address.documentId,
-                                                revisionId: target.revisionId,
-                                                sha256: target.sha256,
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          className={`${knowledgeControl} scroll-mt-24`}
+                                          aria-haspopup="dialog"
+                                          ref={isFirst ? firstContext : null}
+                                          aria-describedby={`${id} ${occurrence}`}
+                                          onClick={(event) =>
+                                            inspect(
+                                              {
+                                                address: { notebookId: sourceNotebookId, documentId: item.documentId },
+                                                sourceRevisionId: item.revisionId,
+                                                sourceSha256: item.sha256,
+                                                ...reference,
+                                                target: {
+                                                  kind: 'revision',
+                                                  documentId: address.documentId,
+                                                  revisionId: target.revisionId,
+                                                  sha256: target.sha256,
+                                                },
                                               },
-                                            }}
-                                            expected={expected}
-                                            locale={locale}
-                                            current={current}
-                                          />
-                                        )}
+                                              event.currentTarget,
+                                            )
+                                          }
+                                        >
+                                          {m.knowledge_backlinks_context({}, options)}
+                                        </Button>
                                         {isFirst && back}
                                       </div>
                                     </li>
@@ -669,9 +716,18 @@ export function KnowledgeBacklinksPanel({
                 </Button>
               </>
             )}
+            <Button
+              {...common}
+              variant="link"
+              className={`${knowledgeControl} px-0`}
+              onClick={operations.returnToDocument}
+            >
+              {m.knowledge_workspace_return_editor({}, options)}
+            </Button>
           </div>
         )
       )}
+      {inspection && <ReferenceRepairVisit {...inspection} />}
     </section>
   );
 }
