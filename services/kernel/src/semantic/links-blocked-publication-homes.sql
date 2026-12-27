@@ -27,6 +27,9 @@ JOIN LATERAL (
   SELECT origin_position, origin_input, withdrawn_candidates, generation FROM semantic.relation_publication
   WHERE (partition_no, origin_epoch, origin_position) = (home.partition_no, home.epoch, checkpoint.position + 1)
     AND phase = 'projected' AND withdrawal IS NULL
+    -- Local absences can run during deletion. A superseded local restore
+    -- rechecks the exact native withdrawal instead of waiting on its payload.
+    AND origin_input -> 'localCredit' IS NULL
     AND jsonb_array_length(repair_page -> 'contexts') > 0
   LIMIT 1
 ) AS publication ON true
