@@ -93,35 +93,35 @@ async function withdraw(input: Input, key: VisitKey, lease: string | null, expir
 
 async function open(input: Input, binding: Buffer): Promise<{ state: State; lease: string | null; until: number }> {
   const { pool, deadline, episode } = input;
-  charge(input, 1, 2, 1, 80 * 1024);
-  const state = await withScopePreparationConnection(
-    pool,
-    deadline,
-    async (client) =>
-      (
-        await client.query<State & { expired: boolean }>(
-          header.sql,
-          nativeQueryValues(header, { binding, episode: episode ?? null }),
-        )
-      ).rows[0],
-  );
-  if (episode !== undefined && (!state?.complete || state.episode !== episode || state.expired)) throw stale();
-  if (state && !state.expired && state.complete) return { state, lease: null, until: deadline };
-  if (state?.expired) await withdraw(input, { binding, episode: state.episode, version: state.version }, null, true);
+  if (episode !== undefined) {
+    charge(input, 1, 2, 1, 80 * 1024);
+    const { rows } = await withScopePreparationConnection(pool, deadline, (client) =>
+      client.query<State & { expired: boolean }>(header.sql, nativeQueryValues(header, { binding, episode })),
+    );
+    const state = rows[0];
+    if (!state?.complete || state.episode !== episode || state.expired) throw stale();
+    return { state, lease: null, until: deadline };
+  }
+
+  // Prepay both the lookup and possible update, including a busy or lost CAS.
+  charge(input, 1, 6, 5, 84 * 1024);
   const lease = randomUUID();
+  const claimUntil = Math.min(deadline, Date.now() + 5000);
+  const { rows } = await withScopePreparationConnection(pool, deadline, (client) =>
+    client.query<State & { expired: boolean; acquired: string | null }>(
+      acquire.sql,
+      nativeQueryValues(acquire, { binding, lease, until: new Date(claimUntil).toISOString() }),
+    ),
+  );
+  const state = rows[0];
+  if (state && !state.expired) {
+    if (state.complete) return { state, lease: null, until: deadline };
+    if (state.acquired !== lease) throw busy();
+    return { state, lease, until: claimUntil };
+  }
+  if (state) await withdraw(input, { binding, episode: state.episode, version: state.version }, null, true);
   const expires = Math.min(deadline, Date.now() + 5000);
   const until = new Date(expires).toISOString();
-  if (state && !state.expired) {
-    charge(input, 1, 4, 4, 4096);
-    const result = await withScopePreparationConnection(pool, deadline, (client) =>
-      client.query(
-        acquire.sql,
-        nativeQueryValues(acquire, { binding, episode: state.episode, version: state.version, lease, until }),
-      ),
-    );
-    if (result.rowCount !== 1) throw busy();
-    return { state, lease, until: expires };
-  }
   // One bounded admission across all workers and prefixes. Charge the whole
   // slot domain, including a full store and a conflicting first request.
   charge(input, 1, 520, 264, 4096);
