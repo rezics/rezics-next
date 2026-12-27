@@ -54,7 +54,6 @@ CREATE TABLE semantic.collection_change (
     subject_id uuid NOT NULL,
     stamp bigint NOT NULL CHECK (stamp > 0),
     base_stamp bigint CONSTRAINT collection_change_base_stamp_check CHECK (base_stamp > 0 AND base_stamp <= stamp),
-    base_writer_xid xid8,
     PRIMARY KEY (route, subject_id),
     FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
@@ -79,14 +78,12 @@ DECLARE
   common_stamp bigint := CASE WHEN NOT statements_only THEN change_stamp END;
 BEGIN
   IF k IS NOT NULL AND get_byte(uuid_send(k),6)>>4 IN (7,8) AND get_byte(uuid_send(k),8)>>6=2 THEN
-    INSERT INTO semantic.collection_change AS c (route,subject_id,stamp,base_stamp,base_writer_xid)
-    SELECT r,k,change_stamp,common_stamp,CASE WHEN NOT statements_only THEN pg_current_xact_id() END
-    FROM semantic.subject s
+    INSERT INTO semantic.collection_change AS c (route,subject_id,stamp,base_stamp)
+    SELECT r,k,change_stamp,common_stamp FROM semantic.subject s
     WHERE (s.route,s.subject_id)=(r,k)
     ON CONFLICT (route,subject_id) DO UPDATE
     SET stamp=greatest(c.stamp,EXCLUDED.stamp),
-        base_stamp=greatest(c.base_stamp,EXCLUDED.base_stamp),
-        base_writer_xid=EXCLUDED.base_writer_xid;
+        base_stamp=greatest(c.base_stamp,EXCLUDED.base_stamp);
     IF FOUND THEN RETURN; END IF;
   END IF;
   INSERT INTO semantic.collection_change_reset AS f (route,stamp,base_stamp)
@@ -141,17 +138,6 @@ BEGIN
      (TG_OP='INSERT' OR old_context<>global_context) AND
      (TG_OP='DELETE' OR new_context<>global_context) THEN
     RETURN NULL;
-  END IF;
-  -- A base write covers both streams until this writer releases its shared
-  -- transaction fence. Reuse only its own tuple for a keyed child insert.
-  -- A rolled-back marker disappears. A subtransaction xmin takes the full path.
-  IF TG_OP='INSERT' AND local_key AND TG_TABLE_NAME<>'subject' THEN
-    IF EXISTS (SELECT FROM semantic.collection_change c
-               WHERE (c.route,c.subject_id)=(new_route,new_key)
-                 AND c.base_writer_xid=pg_current_xact_id() AND c.xmin=c.base_writer_xid::xid
-                 AND c.base_stamp=c.stamp) THEN
-      RETURN NULL;
-    END IF;
   END IF;
   -- Lock a moved pair in key order. A same-key change needs one allocation.
   IF old_route IS NOT NULL AND (new_route IS NULL OR old_route<new_route OR

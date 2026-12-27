@@ -3504,18 +3504,45 @@ CREATE FUNCTION semantic.collection_change_barrier() RETURNS bigint
     LANGUAGE plpgsql
     AS $$
 DECLARE
-  barrier bigint;
+  turn bigint;
+  issued bigint;
+  active integer;
+  idle boolean;
+  cut bigint;
 BEGIN
   IF pg_current_xact_id_if_assigned() IS NOT NULL THEN
     RAISE EXCEPTION 'Collection barrier requires a separate statement' USING ERRCODE='25001';
   END IF;
-  IF NOT pg_try_advisory_xact_lock(hashtextextended('semantic.collection-change/v1',0)) THEN
+  -- Only one opener can sample or switch lanes. No exclusive ever queues
+  -- ahead of a writer that might already hold another writer's row lock.
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('semantic.collection-change/v1',2)) THEN
     RETURN NULL;
   END IF;
-  barrier := semantic.collection_change_stamp();
-  -- Only the exclusive holder issues this floor. Even a lost reply is safe.
-  PERFORM setval('semantic.collection_change_issued',barrier,true);
-  RETURN barrier;
+  SELECT t.last_value,CASE WHEN i.is_called THEN i.last_value ELSE 0 END
+    INTO STRICT turn,issued
+    FROM semantic.collection_change_turn t CROSS JOIN semantic.collection_change_issued i;
+  active := (turn<0)::integer;
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('semantic.collection-change/v1',1-active)) THEN
+    RETURN NULL;
+  END IF;
+  idle := pg_try_advisory_xact_lock(hashtextextended('semantic.collection-change/v1',active));
+  cut := nextval('semantic.collection_change_clock');
+  IF cut<=greatest(abs(turn),issued) THEN
+    RAISE EXCEPTION 'Collection change allocator is behind its barrier' USING ERRCODE='55000';
+  END IF;
+  IF idle THEN
+    PERFORM setval('semantic.collection_change_issued',cut,true);
+    RETURN cut;
+  END IF;
+
+  -- At the previous flip today's active lane was exclusively held through
+  -- reservation. The opposite lane has now drained. Only that earlier cut
+  -- can be issued. An idle issuance or an interrupted flip can supersede it.
+  IF abs(turn)>issued THEN
+    PERFORM setval('semantic.collection_change_issued',abs(turn),true);
+  END IF;
+  PERFORM setval('semantic.collection_change_turn',CASE WHEN active=0 THEN -cut ELSE cut END,true);
+  RETURN CASE WHEN abs(turn)>issued THEN abs(turn) END;
 END;
 $$;
 
@@ -3530,15 +3557,19 @@ CREATE FUNCTION semantic.collection_change_lineage() RETURNS text
   SELECT encode(sha256(convert_to(
     core.subject_retention_store_v1()||'/'||f.restore_generation::text||'/'||p.generation::text||
     '/'||d.generation::text||'/'||pg_relation_filenode(c.seqrelid)::text||
-    '/'||pg_relation_filenode(i.seqrelid)::text,'UTF8')),'hex')
+    '/'||pg_relation_filenode(i.seqrelid)::text||'/'||pg_relation_filenode(t.seqrelid)::text,'UTF8')),'hex')
   FROM core.partition_coverage p
   CROSS JOIN dbos.workflow_writer_fence_domain f
   CROSS JOIN semantic.collection_change_domain d
   CROSS JOIN pg_catalog.pg_sequence c
   CROSS JOIN pg_catalog.pg_sequence i
+  CROSS JOIN pg_catalog.pg_sequence t
   WHERE p.singleton AND p.ready AND f.singleton AND d.partition_no=0 AND NOT pg_is_in_recovery()
     AND c.seqrelid='semantic.collection_change_clock'::regclass
     AND i.seqrelid='semantic.collection_change_issued'::regclass
+    AND t.seqrelid='semantic.collection_change_turn'::regclass
+    AND NOT t.seqcycle AND t.seqcache=1 AND t.seqincrement=1 AND t.seqstart=0
+    AND t.seqmin=-9223372036854775807 AND t.seqmax=9223372036854775807
     AND NOT c.seqcycle AND NOT i.seqcycle AND c.seqcache=1 AND i.seqcache=1
     AND c.seqincrement=1 AND i.seqincrement=1
 $$;
@@ -3552,13 +3583,20 @@ CREATE FUNCTION semantic.collection_change_stamp() RETURNS bigint
     LANGUAGE plpgsql
     AS $$
 DECLARE
+  reserved bigint;
   allocated bigint;
 BEGIN
-  PERFORM pg_advisory_xact_lock_shared(hashtextextended('semantic.collection-change/v1',0));
+  -- A late grant on the other lane is safe: either lane prevents two
+  -- successive flips. Never choose the lane from a writer's MVCC snapshot.
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('semantic.collection-change/v1',(last_value<0)::integer))
+    FROM semantic.collection_change_turn;
+  -- Sample both floors after the grant, before allocating. A later flip can
+  -- reserve a higher value but cannot seal it while this grant survives.
+  SELECT greatest(abs(t.last_value),CASE WHEN i.is_called THEN i.last_value ELSE 0 END)
+    INTO STRICT reserved
+    FROM semantic.collection_change_turn t CROSS JOIN semantic.collection_change_issued i;
   allocated := nextval('semantic.collection_change_clock');
-  -- A writer can have an older MVCC snapshot than the last successful barrier.
-  -- Guard against a rewound allocator with the non-MVCC issued floor.
-  IF EXISTS (SELECT FROM semantic.collection_change_issued WHERE is_called AND last_value>=allocated) THEN
+  IF allocated<=reserved THEN
     RAISE EXCEPTION 'Collection change allocator is behind its barrier' USING ERRCODE='55000';
   END IF;
   RETURN allocated;
@@ -10983,6 +11021,18 @@ CREATE TABLE semantic.collection_change_reset (
     CONSTRAINT collection_change_reset_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT collection_change_reset_stamp_check CHECK ((stamp > 0))
 );
+
+
+--
+-- Name: collection_change_turn; Type: SEQUENCE; Schema: semantic; Owner: -
+--
+
+CREATE SEQUENCE semantic.collection_change_turn
+    START WITH 0
+    INCREMENT BY 1
+    MINVALUE -9223372036854775807
+    NO MAXVALUE
+    CACHE 1;
 
 
 --

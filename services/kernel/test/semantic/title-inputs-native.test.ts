@@ -106,6 +106,55 @@ test('ordered Collection changes exclude rolled back writes and preserve a repla
   }
 });
 
+test('a Collection cut survives a lost switch reply and drains while a newer writer remains active', async () => {
+  const pool = driver.fixtures.pool;
+  const input = { pool, deadline: Date.now() + 10_000, charge() {} };
+  const opening = await openCollectionBarrier(input);
+  if (!opening.stamp) throw new Error('Expected an idle Collection barrier');
+  const stamp = async (client: PoolClient) => {
+    const result = await client.query<{ stamp: string }>('SELECT semantic.collection_change_stamp()::text AS stamp');
+    return BigInt(result.rows[0]!.stamp);
+  };
+  const first = await pool.connect();
+  const next = await pool.connect();
+  try {
+    await first.query('BEGIN');
+    const old = await stamp(first);
+    await next.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await next.query('SELECT pg_current_snapshot()');
+    // Fail the whole opening statement after switching lanes. Its reply
+    // cannot authorize a position, but the next writer must see the switch.
+    await expect(
+      pool.query(`DO $$ BEGIN
+        IF semantic.collection_change_barrier() IS NOT NULL THEN RAISE EXCEPTION 'premature cut'; END IF;
+        RAISE EXCEPTION 'abort after flip';
+      END $$`),
+    ).rejects.toThrow('abort after flip');
+    const newer = await stamp(next);
+    await first.query('SAVEPOINT child');
+    expect(await stamp(first)).toBeGreaterThan(newer);
+    await first.query('ROLLBACK TO child');
+    expect((await openCollectionBarrier(input)).stamp).toBeNull();
+    await first.query('COMMIT');
+
+    const drained = await openCollectionBarrier(input);
+    expect(drained.lineage).toBe(opening.lineage);
+    if (!drained.stamp) throw new Error('The new writer prevented the previous cohort from draining');
+    expect(BigInt(drained.stamp)).toBeGreaterThan(old);
+    expect(BigInt(drained.stamp)).toBeLessThan(newer);
+    expect((await openCollectionBarrier(input)).stamp).toBeNull();
+    await next.query('COMMIT');
+    const closed = await openCollectionBarrier(input);
+    if (!closed.stamp) throw new Error('Expected the second cohort to drain');
+    expect(BigInt(closed.stamp)).toBeGreaterThan(newer);
+  } finally {
+    for (const client of [first, next]) {
+      if (client.getTransactionStatus() !== 'I') await client.query('ROLLBACK');
+      client.release();
+    }
+  }
+});
+
 test('only a surviving base mark covers later child inserts at the same Collection key', async () => {
   const first = await createSubject('Base mark');
   const second = await createSubject('Moved mark');

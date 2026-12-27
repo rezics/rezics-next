@@ -63,6 +63,12 @@ test('a busy barrier issues no stamp and a fresh seek preserves the latest overw
   });
   expect(v.calls.map((args) => args.map(String))).toEqual([[], [], ['true', after, '101'], ['false', barrier, '1']]);
   expect(v.released()).toBe(4);
+  expect(v.costs.map(({ nativeRows, nativePoints }) => [nativeRows, nativePoints])).toEqual([
+    [20, 16],
+    [20, 16],
+    [118, 13],
+    [18, 13],
+  ]);
   expect(v.costs.every((cost) => cost.statements === 1 && cost.candidateKeys === 0)).toBe(true);
 });
 

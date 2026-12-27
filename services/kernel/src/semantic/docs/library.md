@@ -26,11 +26,12 @@ Compare the same store, topology, restore, installation and allocator identities
 control is unavailable. A different identity retires the old observation. Keep [scoped identity](identity-readers.md),
 Collection generation, reader authority, deadlines and the selected rating population independently current.
 
-The [mutation hooks](../../../db/semantic/migrations/20261227061500_collection_changes.sql) keep one row per
-changed live Subject. Track the latest stamp for base inputs and for all inputs. Keep the greatest of each
-when a writer with a lower allocation arrives last. Each allocation takes a shared transaction lock, advances
-the sequence and checks the issued floor. Charge one indexed upsert per mark, a Subject point for local
-keys and a foreign key check on insertion. A move still visits both endpoints in key order. Count nested
+The [mutation hooks](../../../db/semantic/schema.sql) keep one row per changed live Subject.
+Track the latest stamp for base inputs and for all inputs. Keep the greatest of each
+when a writer with a lower allocation arrives last. Each allocation reads the turn, takes one shared transaction
+lock, then reads the reserved and issued floors before advancing the clock. This adds two sequence reads
+per allocation with no additional client statement. Charge one indexed upsert per mark, a Subject point for
+local keys and a foreign key check on insertion. A move still visits both endpoints in key order. Count nested
 triggers, cascading loss and independent Rating marks separately. Writers never enumerate readers
 or update another owner's results.
 
@@ -75,22 +76,55 @@ Global definitions invalidate statement-dependent results. Changes solely to ano
 or its composite registrations skip this reset. Holder and truncation hooks remain independent.
 An erasure can hide a personal agent and its uses as an item or qualifier. It raises the general floor
 without recording account details. Base release changes also invalidate both seeks.
-Truncation rotates installation identity. Keep both sequences logged, noncycling and at CACHE 1. Never reset
-allocator or issued state in place. Restore must rotate the native restore generation. A clock behind the last
-issued barrier refuses a write. The issued floor cannot serve as a read watermark.
+Truncation rotates installation identity. Keep all three sequences logged, noncycling and at CACHE 1.
+Never reset them in place. Restore must rotate the native restore generation. Replacing a sequence changes
+lineage. An allocation at or below either sampled floor fails. No sequence maximum proves a committed cut.
 
-The [opening statement](../collection-barrier.sql) tries the exclusive fence in autocommit. It releases before
-the first candidate snapshot. Busy gives no new watermark. A previous safe watermark can still be validated.
-[Seek](../collection-changes.sql) strictly after it in a fresh snapshot, including at close. Never cap the seek
-at the new barrier. A later overwrite can move the only remaining change past that barrier. Validate both streams
-together before advancing, at most through the barrier and only under the same episode CAS. A full window proves
+### Opening under overlapping writes
+
+One [standalone statement](../collection-barrier.sql) reads installation identity, then tries an exclusive
+transaction lock to elect one opener. Contenders return busy. The opener uses only try-locks, with no
+writer rows or external calls under the grants. A writer can encounter an already granted exclusive until
+the statement ends. Queuing an exclusive behind an old writer could strand a new writer holding a row the
+old writer needs.
+
+Only the elected opener sets `collection_change_turn`. Its sign selects the writer lane, zero for
+nonnegative values and one for negative values. Its magnitude is a reserved stamp. Writers read live
+sequence state even under an old SERIALIZABLE snapshot. Each lock lasts through its transaction.
+A writer samples both floors under the grant so a delayed choice cannot bypass a newer reservation.
+
+1. Try the inactive lane exclusively. If busy, leave both floors alone. Otherwise try the active lane too.
+   With both exclusive, issue a fresh clock value immediately.
+2. With active writers, reserve a fresh clock value and switch lanes with one signed `setval`. This first
+   switch alone issues no new proof. At reservation the incoming lane is exclusively held. Every surviving
+   writer with an earlier stamp therefore holds the outgoing lane.
+3. The next switch requires exclusive access to that outgoing lane. Only then can the earlier reservation
+   be issued, and only above the issued floor. New writers can overlap the drain. Even a writer missing
+   several switches takes a lock before allocation. Holding the inactive lane blocks a switch outright.
+   Holding the active lane blocks the following switch. Neither permits sealing over that allocation.
+
+Sequence writes survive rollback. A gap before switching is harmless. Issuance precedes the switch, so an
+abort between them leaves a superseded reservation that cannot be reissued. A lost reply after switching
+leaves lane and cut together. The next opener still has to drain the old lane. Transaction rollback removes
+its marks with their grants. A child rollback cannot release a surviving parent's grant.
+
+The first candidate snapshot follows the statement. Busy gives no new watermark. A previous safe watermark
+can still be validated. A long writer can delay its cohort indefinitely. No deadline or lost reply releases
+a live grant or extends a reader's authority.
+
+[Seek](../collection-changes.sql) strictly after the safe watermark in a fresh snapshot, including at close.
+Never cap the seek at the new barrier. A later overwrite can move the only remaining change past that barrier.
+Validate both streams together before advancing, at most through the barrier and only under the same episode CAS. A full window proves
 no exhaustion. Keep the settled Collection frontier while draining verified disjoint prefixes. Withhold results
 until the complete suffix is checked. Overlapping writers can delay the barrier and sustained distinct changes
 faster than validation can delay exhaustion. Neither condition licenses an unproved page.
 
-One visit reserves one statement, twelve control points and sixteen control rows, plus up to 101 indexed rows
-including the sentinel on a seek. Reserve one possible missing control plus two empty range probes on a seek,
-the statement bytes, 512 transport bytes and 80 bytes per key. These controls charge no result candidates.
+Each observation reserves one statement. The turn adds one sequence identity check to both paths.
+An opening reserves 16 points and 20 rows even when busy. Its eight rotation operations cover election,
+two sequence reads, two probes, allocation and at most two sequence writes. A seek reserves 13 points and
+17 control rows plus up to 101 indexed rows including the sentinel. Reserve one possible missing control
+plus two empty range probes on a seek, the statement bytes, 512 transport bytes and 80 bytes per key.
+These controls charge no result candidates.
 For rating order, append the [selected population suffix](../../rating/docs/collection-order.md#bound-per-cut)
 in the same statement and charge its points and rows. Send the Semantic control and changes once
 alongside the first Rating row, including on an empty score range. Missing evidence withholds both.
