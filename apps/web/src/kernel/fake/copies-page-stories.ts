@@ -14,6 +14,7 @@ export type CopiesStoryMode =
   | 'error'
   | 'refusal'
   | 'stale-delete'
+  | 'denied-list'
   | 'denied-detail'
   | 'platforms'
   | 'exact-copy';
@@ -177,6 +178,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (mode === 'platforms') return platformInventory(request);
       if (mode === 'exact-copy') return { status: 200, copies: exactStoryCopies(), next: null };
+      if (mode === 'denied-list') return { status: 403, code: 'forbidden' };
       if (mode === 'unavailable')
         return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
       if (mode === 'error')

@@ -1,9 +1,20 @@
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
+import novelist from '../recorded/agent-page.json';
 
 const SUBJECT = '0192f3a0-6c1e-7b2a-e001-000000000001';
 const OPERATOR = '0192f3a0-6c1e-7b2a-f001-000000000009';
 const HANDLE = 'helper';
+
+// The automated profile reuses the recorded ID. Only the novelist visit owns its catalogue lookup.
+let personVisit: object | undefined;
+export function prepareVerifiedPerson() {
+  const visit = {};
+  personVisit = visit;
+  return () => {
+    if (personVisit === visit) personVisit = undefined;
+  };
+}
 
 function recording(source: KernelRecording | undefined): KernelRecording | undefined {
   if (!source || !source.reads || typeof source.reads !== 'object') return;
@@ -61,6 +72,11 @@ const operator = {
 
 export const routes: FakeRoute[] = [
   {
+    method: 'GET',
+    path: `/v1/subjects/${novelist.subject}`,
+    story: () => personVisit && { status: 200, ...novelist.reads.r0.body },
+  },
+  {
     method: 'POST',
     path: '/v1/pages:read',
     story: async ({ request, recordings }) => {
@@ -68,7 +84,7 @@ export const routes: FakeRoute[] = [
       const target = input?.target;
       if (!target || typeof target !== 'object' || Array.isArray(target)) return;
       const pageTarget = target as Record<string, unknown>;
-      if (pageTarget.subject === SUBJECT)
+      if (pageTarget.subject === SUBJECT && !personVisit)
         return redirect(request, { account: HANDLE, ...(pageTarget.view ? { view: pageTarget.view } : {}) });
       if (pageTarget.account === HANDLE) return recording(recordings['agent-page']);
     },
@@ -85,10 +101,12 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/accounts',
-    story: async ({ request }) =>
-      new URL(request.url).searchParams.get('ids') === OPERATOR
-        ? { status: 200, accounts: [operator], next: null }
-        : undefined,
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (personVisit && query.get('agent') === novelist.subject)
+        return { status: 200, ...novelist.reads.r1.body, next: null };
+      if (query.get('ids') === OPERATOR) return { status: 200, accounts: [operator], next: null };
+    },
     fixture: async ({ request }) =>
       new URL(request.url).searchParams.get('ids') === OPERATOR
         ? { status: 200, accounts: [operator], next: null }

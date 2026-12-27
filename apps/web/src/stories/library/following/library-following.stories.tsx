@@ -381,23 +381,20 @@ export const OlderFollowRecovery: Story = {
 };
 
 export const Unavailable: Story = {
-  render: () => FollowingStory('unavailable'),
-  play: async (context) => {
-    await pageReady(context);
-    await expect(
-      await within(context.canvasElement).findByRole('heading', { level: 1, name: m.error_heading() }),
-    ).toBeVisible();
+  render: () => {
+    const page = FollowingStory();
+    setLibraryFollowingStoryAdmission('unavailable');
+    return page;
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(m.library_follow_unavailable())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_follow_retry() })).toBeEnabled();
   },
 };
 
 export const Error: Story = {
+  ...Unavailable,
   render: () => FollowingStory('error'),
-  play: async (context) => {
-    await pageReady(context);
-    await expect(
-      await within(context.canvasElement).findByRole('heading', { level: 1, name: m.error_heading() }),
-    ).toBeVisible();
-  },
 };
 
 export const HiddenTarget: Story = {
@@ -652,6 +649,24 @@ export const ReturnReadmission: Story = {
     await expect(reads.every((read) => read.cursor === followingStoryCursor && read.targetType === null)).toBe(true);
     await inspectCommunity(canvasElement);
     await expect(await within(canvasElement).findByText(m.following_reading_current_identity())).toBeVisible();
+  },
+};
+
+export const FirstListRecovery: Story = {
+  ...Unavailable,
+  tags: ['!dev', 'interaction'],
+  name: 'Interaction · retry an interrupted first visit to Following',
+  play: async (context) => {
+    await Unavailable.play!(context);
+    const { canvas, canvasElement } = context;
+    const href = currentPage!.router.history.location.href;
+    const attempts = libraryFollowingStoryReads().length;
+    setLibraryFollowingStoryAdmission('ready');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_follow_retry() }));
+    await followRow(canvasElement, followsRecording.follows[0]!.target.label);
+    await expect(canvas.queryByText(m.library_follow_unavailable())).toBeNull();
+    await expect(currentPage!.router.history.location.href).toBe(href);
+    await expect(libraryFollowingStoryReads().slice(attempts)).toEqual([{ cursor: null, targetType: null }]);
   },
 };
 
