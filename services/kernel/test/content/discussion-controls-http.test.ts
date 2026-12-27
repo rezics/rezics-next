@@ -2,6 +2,7 @@ import { fromPlainText } from '@rezics/document';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { routeOf } from '../../src/route/route.ts';
+import { replayDiscussionEvents } from './support/discussion-place-seed.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { grantResource } from './support/native-board-host.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
@@ -49,6 +50,52 @@ test('private unread markers follow the chosen edge and conceal a withdrawn targ
       204,
     );
     expect((await read()).value).toEqual({ state: 'none' });
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
+test('a deleted public parent preserves only the nested reply admitted for each visitor', async () => {
+  const fixture = await replyNoticeFixture();
+  try {
+    const { recipient: reader, actor: author } = fixture.accounts;
+    const thread = await fixture.thread();
+    const parent = await fixture.post(thread.id, author);
+    const child = await fixture.post(thread.id, author, parent.id);
+    const posts = `/v1/threads/${thread.id}/posts`;
+    const frontier = `/v1/threads/${thread.id}/read-frontier`;
+    const recent = `/v1/publication-places/${fixture.placeId}/threads?kind=discussion&sort=recent`;
+    const exact = '/v1/posts/' + child.id;
+    const mark = { edge: 'through', postId: thread.firstPost.id };
+    expect((await fixture.call(reader, 'PUT', frontier, { expectedVersion: null, mark })).status).toBe(204);
+    expect((await fixture.call(author, 'DELETE', '/v1/posts/' + parent.id)).status).toBe(204);
+    await replayDiscussionEvents(fixture.db.pool, routeOf(thread.id)!);
+
+    const activity = async (viewer: string | null) => {
+      const page = await fixture.call(viewer, 'GET', recent);
+      expect(page.status).toBe(200);
+      expect(page.value.threads).toMatchObject([{ id: thread.id }]);
+      return page.value.threads[0].activity;
+    };
+    const visible = { replyStatus: 'unaccepted', latestReply: { postId: child.id } };
+    for (const viewer of [null, reader]) {
+      const listed = await fixture.call(viewer, 'GET', posts);
+      expect(listed.value.posts).toContainEqual(expect.objectContaining({ id: child.id, parentId: parent.id }));
+      expect((await fixture.call(viewer, 'GET', exact)).value.post).toMatchObject({
+        id: child.id,
+        revisionId: child.revisionId,
+      });
+      expect(await activity(viewer)).toMatchObject(visible);
+    }
+    expect((await fixture.call(reader, 'GET', frontier)).value.next).toEqual({ state: 'unread', postId: child.id });
+
+    // The placeholder itself carries no entitlement. The exact reader must still
+    // check the erased ancestor for the visitor before the list can link its child.
+    await seedResourceDenial(fixture.db.pool, routeOf(parent.id)!, parent.id, reader, ['post:read']);
+    expect((await fixture.call(reader, 'GET', exact)).status).toBe(404);
+    expect(await activity(reader)).toEqual({ replyStatus: 'no-replies' });
+    expect((await fixture.call(reader, 'GET', frontier)).value.next).toEqual({ state: 'caught_up' });
+    expect(await activity(null)).toMatchObject(visible);
   } finally {
     await fixture.close();
   }

@@ -5129,14 +5129,13 @@ async function readPostReferenceContexts<T>(
               while (current && chain.length < 33 && !seen.has(current.id)) {
                 if (current.thread_id !== thread.id) break;
                 if (!permitted.has(current) && !(exactHead && current === post)) {
-                  // A reader may still reach a reply through a deleted public parent. Require
-                  // an intact published slot in this thread and recheck the entire chain below.
+                  // Posts belong to the thread checked above. Only that thread carries
+                  // the board. For either visitor a deleted public parent can nominate
+                  // the child for exact metadata disclosure, never grant it access.
                   if (
                     !requireOpening ||
-                    context.actor.kind !== 'account' ||
                     current === post ||
                     current.id === thread.first_post_id ||
-                    current.board_id !== thread.board_id ||
                     current.availability !== 'erased' ||
                     current.visibility !== 'published' ||
                     current.revision_restriction !== null ||
