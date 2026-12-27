@@ -1,8 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import recording from '../../../kernel/recorded/settings-preferences.json';
-import { notificationRecoveryTransport, settingsPreferencePage } from '../../../kernel/fake/settings-notifications';
+import {
+  mergeStoryNotifications,
+  notificationRecoveryTransport,
+  settingsPreferencePage,
+} from '../../../kernel/fake/settings-notifications';
 import { m } from '../../../paraglide/messages.js';
 import { NotificationsCard } from '../../../settings/notifications';
 import type { NotificationEditorIO } from '../../../settings/notification-recovery';
@@ -62,17 +67,7 @@ function Example({
           return { ok: true, ...receipt, page: settingsPreferencePage(receipt.notifications, receipt.version) };
         originalKey = input.idempotencyKey;
         current = {
-          notifications:
-            input.notifications === null
-              ? { ...recording.notifications }
-              : {
-                  ...current.notifications,
-                  ...Object.fromEntries(
-                    Object.entries(input.notifications).filter(
-                      (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
-                    ),
-                  ),
-                },
+          notifications: mergeStoryNotifications(current.notifications, input.notifications),
           version: input.expectedVersion + 1,
         };
         receipt = current;
@@ -99,17 +94,20 @@ function Example({
     };
   });
   return (
-    <div className="mx-auto max-w-2xl">
-      <NotificationsCard
-        initial={settingsPreferencePage(recording.notifications, recording.version)}
-        version={version}
-        csrfToken="story-token"
-        action="/en/settings"
-        focusKind={focusKind}
-        onVersionChange={setVersion}
-        io={io}
-      />
-    </div>
+    // This example supplies its own IO. The preview cache has no signed-in viewer.
+    <QueryClientContext.Provider value={undefined}>
+      <div className="mx-auto max-w-2xl">
+        <NotificationsCard
+          initial={settingsPreferencePage(recording.notifications, recording.version)}
+          version={version}
+          csrfToken="story-token"
+          action="/en/settings"
+          focusKind={focusKind}
+          onVersionChange={setVersion}
+          io={io}
+        />
+      </div>
+    </QueryClientContext.Provider>
   );
 }
 async function toggle(canvasElement: HTMLElement) {
@@ -142,11 +140,22 @@ export const SavedAndRestored: Story = {
   globals: {},
   render: () => <Example />,
   play: async ({ canvasElement }) => {
-    const view = await toggle(canvasElement);
+    const view = within(canvasElement);
+    const answer = await view.findByRole('switch', { name: m.settings_notification_answer_change() });
+    const status = view.getByRole('switch', { name: m.settings_notification_status_change() });
+    const views = view.getByRole('switch', { name: m.settings_notification_discussion_view() });
+    await expect(answer).toHaveAccessibleDescription(m.settings_notification_answer_change_help());
+    await expect(answer).not.toBeChecked();
+    await userEvent.click(answer);
     await view.findByText(m.settings_saved());
-    await expect(view.getByRole('switch', { name: m.settings_notification_reply() })).not.toBeChecked();
+    await expect(answer).toBeChecked();
+    await expect(status).not.toBeChecked();
+    await userEvent.click(views);
+    await view.findByText(m.settings_saved());
+    await expect(views).not.toBeChecked();
     await userEvent.click(view.getByRole('button', { name: m.settings_notifications_restore() }));
-    await expect(view.getByRole('switch', { name: m.settings_notification_reply() })).toBeChecked();
+    await waitFor(() => expect(answer).not.toBeChecked());
+    await expect(views).toBeChecked();
   },
 };
 export const OriginalSaveRecoveredWithDraft: Story = {

@@ -3,7 +3,12 @@ import { m } from '../paraglide/messages.js';
 import type { InboxContentPort } from './ports/content';
 import type { InboxNotice, NativeTarget, ResolvedNotice } from './inbox-decode';
 
-function discussionActivity({ kind, summary }: Pick<InboxNotice, 'kind' | 'summary'>) {
+function discussionActivity({ kind, summary, target }: Pick<InboxNotice, 'kind' | 'summary' | 'target'>) {
+  if (kind === 'answer_change')
+    return summary === 'cleared the accepted answer' ? m.inbox_answer_cleared() : m.inbox_answer_accepted();
+  if (kind === 'status_change')
+    return target?.status ? m.inbox_status_changed({ status: target.status }) : m.inbox_status_cleared();
+  if (kind === 'discussion_view') return m.inbox_view_match();
   if (kind === 'reply' && summary === 'replied in a discussion') return m.inbox_notice_reply_summary();
   if (kind === 'mention' && summary === 'mentioned you') return m.inbox_notice_mention_summary();
   if (kind === 'thread_watch' && summary === 'new activity in a watched discussion')
@@ -13,7 +18,7 @@ function discussionActivity({ kind, summary }: Pick<InboxNotice, 'kind' | 'summa
 }
 
 /** Localize the installed system messages while retaining any separately supplied notice text. */
-export function inboxNoticeSummary(notice: Pick<InboxNotice, 'kind' | 'summary'>): string | undefined {
+export function inboxNoticeSummary(notice: Pick<InboxNotice, 'kind' | 'summary' | 'target'>): string | undefined {
   const { kind, summary } = notice;
   const activity = discussionActivity(notice);
   if (activity) return activity;
@@ -74,17 +79,17 @@ export function noticeSources(items: readonly ResolvedNotice[], realmReference: 
   const threads = items.filter(
     (item) => item.href && item.threadId && item.target?.state === 'available' && discussionActivity(item),
   );
-  const replies = threads.filter((item) => item.kind === 'reply');
-  const realmIds = replies.flatMap(({ target }) => (target?.place?.kind === 'realm' ? [target.place.id] : []));
+  const located = threads.filter((item) => item.kind === 'reply' || item.target?.place);
+  const realmIds = located.flatMap(({ target }) => (target?.place?.kind === 'realm' ? [target.place.id] : []));
   const sources = new Map<string, string>();
   for (const item of threads) {
     const id = item.threadId!;
-    if (item.kind !== 'reply' && sources.has(id)) continue;
+    if (!item.target?.place && sources.has(id)) continue;
     const place = noticePlace(item.target, realmReference, realmIds);
     if (place) sources.set(id, place);
   }
   const peers = identityPeers(
-    replies,
+    located,
     (item) => item.threadId!,
     (item) => [
       item.target?.threadTitle,

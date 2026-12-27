@@ -803,6 +803,7 @@ function SettingsSections({
               scope={{
                 personal: managedTarget === undefined && !managedSelectionUnavailable,
                 shelf: 'preferences' in page,
+                notificationKinds: 'preferences' in page ? (page.page?.kinds.map(({ kind }) => kind) ?? []) : [],
                 inventory: collectionsAdmitted,
                 gameSaves: gameSavesAdmitted && owner.isCurrent(),
               }}

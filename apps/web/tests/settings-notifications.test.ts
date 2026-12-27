@@ -1,9 +1,14 @@
 import { startDevServer } from './support/dev-server.ts';
+import { readingAdviceFor } from '../src/settings/reading-preferences';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { csrfTokenFromRequest } from '../src/session/csrf';
-import { settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
+import {
+  mergeStoryNotifications,
+  optionalDefaults as catalogue,
+  settingsPreferencePage,
+} from '../src/kernel/fake/settings-notifications';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type Page } from 'playwright';
 
@@ -37,13 +42,17 @@ let rejectNotifications = false;
 let delayNotifications = false;
 let stored: Stored;
 
-const catalogue = { reply: true, mention: true, thread_watch: true, publication_activity: true };
 const notificationsPath = '/en/settings#notifications';
 const preferenceGets = () =>
   calls.filter((call) => call.method === 'GET' && call.path === '/v1/accounts/alice/preferences');
 
 function present(current: Stored) {
-  return { ...current, shelf: {}, page: settingsPreferencePage(current.notifications, current.version) };
+  return {
+    ...current,
+    ...readingAdviceFor(current),
+    shelf: {},
+    page: settingsPreferencePage(current.notifications, current.version),
+  };
 }
 
 function reset(notifications: Record<string, boolean> = catalogue) {
@@ -204,14 +213,8 @@ const fake = Bun.serve({
           headers: { 'cache-control': 'no-store', 'retry-after': '30' },
         });
       if (rejectNotifications && 'notifications' in change) return json(apiProblem(400, 'invalid_request'), 400, true);
-      if (change.notifications === null) {
-        stored.notifications = { ...catalogue };
-      } else if (change.notifications) {
-        for (const [kind, value] of Object.entries(change.notifications)) {
-          if (!(kind in catalogue)) continue;
-          stored.notifications[kind] = value === null ? true : value;
-        }
-      }
+      if (change.notifications !== undefined)
+        stored.notifications = mergeStoryNotifications(stored.notifications, change.notifications);
       stored = { ...stored, version: stored.version + 1 };
       return json(present(stored));
     }
@@ -272,30 +275,22 @@ async function readPage(path: string) {
   const response = await fetch(`${await site()}${path}`, { headers: { cookie: `${session}=${cookie}` } });
   return { status: response.status, html: await response.text(), cookie };
 }
-async function open(path: string, cookie: string, javascriptEnabled = true): Promise<Page> {
+async function open(path: string, cookie: string, javaScriptEnabled = true): Promise<Page> {
   browser ??= await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
-    javascriptEnabled,
+    javaScriptEnabled,
   });
   await context.addCookies([
     { name: session, value: cookie, domain: '127.0.0.1', path: '/', httpOnly: true, secure: true, sameSite: 'Lax' },
   ]);
   const page = await context.newPage();
-  await page.goto(`${await site()}${path}`, { waitUntil: javascriptEnabled ? 'networkidle' : 'load' });
-  if (javascriptEnabled) await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 15_000 });
+  await page.goto(`${await site()}${path}`, { waitUntil: javaScriptEnabled ? 'networkidle' : 'load' });
+  if (javaScriptEnabled) await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 15_000 });
   return page;
 }
 const patches = () => calls.filter((call) => call.method === 'PATCH');
-async function until(condition: () => boolean) {
-  const deadline = Date.now() + 15_000;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error('the API did not receive the write in time');
-    await Bun.sleep(50);
-  }
-}
-
 afterAll(async () => {
   await browser?.close();
   fake.stop(true);
@@ -308,7 +303,10 @@ test(
     const origin = await site();
     browser ??= await chromium.launch();
     for (const [start, destination] of [
-      ['/fr/settings?notification=reply#notifications', '/fr/settings?notification=reply#notifications'],
+      [
+        '/fr/settings?notification=status_change#notifications',
+        '/fr/settings?notification=status_change#notifications',
+      ],
       ['/fr/settings?from=profile', '/fr/settings?from=profile'],
       [
         '/auth/sign-in?return_to=' + encodeURIComponent('/fr/settings?notification=reply#notifications'),
@@ -333,8 +331,9 @@ test(
         if (destination.endsWith('#notifications')) {
           const panel = page.locator('[data-settings-panel="notifications"]');
           await panel.getByRole('heading', { name: 'Notifications', exact: true }).waitFor();
+          const kind = new URL(destination, origin).searchParams.get('notification');
           await panel
-            .locator('form:has(input[name="notificationKind"][value="reply"]) [role="switch"]:focus')
+            .locator(`form:has(input[name="notificationKind"][value="${kind}"]) [role="switch"]:focus`)
             .waitFor();
         } else {
           await page.locator('[data-settings-panel="reading"]:visible').waitFor();
@@ -366,17 +365,23 @@ test(
       await page.getByRole('heading', { level: 2, name: 'Notifications' }).waitFor();
       const group = page.getByRole('group', { name: 'Notifications' });
       const switches = group.getByRole('switch');
-      expect(await switches.count()).toBe(4);
+      expect(await switches.count()).toBe(Object.keys(catalogue).length);
       expect(await switches.nth(0).getAttribute('aria-label')).toBe('Replies to your posts');
       expect(await switches.nth(1).getAttribute('aria-label')).toBe('Mentions of you');
-      expect(await switches.nth(2).getAttribute('aria-label')).toBe('Activity in threads you watch');
-      expect(await switches.nth(3).getAttribute('aria-label')).toBe('New threads in places you watch');
+      expect(await switches.nth(2).getAttribute('aria-label')).toBe('Replies in threads you watch');
+      expect(await switches.nth(3).getAttribute('aria-label')).toBe('Accepted answer changes');
+      expect(await switches.nth(4).getAttribute('aria-label')).toBe('Status changes in threads you watch');
+      expect(await switches.nth(5).getAttribute('aria-label')).toBe('New threads in places you watch');
+      expect(await switches.nth(6).getAttribute('aria-label')).toBe(
+        'New threads matching saved views you subscribe to',
+      );
       expect(await group.getByRole('switch', { name: 'Weekly Digest' }).count()).toBe(0);
       expect(first.html).not.toContain('Weekly Digest');
       await group.getByRole('heading', { name: 'Always sent' }).waitFor();
       await group.getByText('Moderation, report and appeal outcomes', { exact: true }).waitFor();
       await group.getByRole('link', { name: 'Manage discussion and thread watches' }).waitFor();
-      expect(await group.getByText('Default: on').count()).toBe(4);
+      expect(await group.getByText('Default: on').count()).toBe(Object.values(catalogue).filter(Boolean).length);
+      expect(await group.getByText('Default: off').count()).toBe(2);
       expect(await group.getByRole('switch', { name: 'Moderation, report and appeal outcomes' }).count()).toBe(0);
     } finally {
       await page.context().close();
@@ -391,8 +396,10 @@ test(
       const group = chinese.getByRole('group', { name: '通知' });
       expect(await group.getByRole('switch').nth(0).getAttribute('aria-label')).toBe('有人回复了你的帖子');
       expect(await group.getByRole('switch').nth(1).getAttribute('aria-label')).toBe('有人提到了你');
-      expect(await group.getByRole('switch').nth(2).getAttribute('aria-label')).toBe('你关注的主题有新活动');
-      expect(await group.getByRole('switch').nth(3).getAttribute('aria-label')).toBe('你关注的看板有新主题');
+      expect(await group.getByRole('switch').nth(2).getAttribute('aria-label')).toBe('你关注的讨论有新回复');
+      expect(await group.getByRole('switch').nth(3).getAttribute('aria-label')).toBe('已采纳回答的变更');
+      expect(await group.getByRole('switch').nth(4).getAttribute('aria-label')).toBe('你关注的讨论有状态变更');
+      expect(await group.getByRole('switch').nth(5).getAttribute('aria-label')).toBe('你订阅的发布位置有新讨论串');
       await group.getByRole('heading', { name: '始终发送' }).waitFor();
       await group.getByText('审核、举报与申诉结果').waitFor();
     } finally {
@@ -454,7 +461,7 @@ test(
       const requests = calls.length;
       for (const control of [
         replies,
-        group.getByRole('switch', { name: 'Activity in threads you watch' }),
+        group.getByRole('switch', { name: 'Replies in threads you watch' }),
         restore,
         reload,
       ]) {
@@ -482,7 +489,7 @@ test(
       expect(patches()).toHaveLength(2);
       expect(patches()[1]!.body).toEqual({ expectedVersion: 3, notifications: null });
       expect(patches()[1]!.key).not.toBe(patches()[0]!.key);
-      expect(await group.getByRole('switch', { name: 'Activity in threads you watch' }).isChecked()).toBe(true);
+      expect(await group.getByRole('switch', { name: 'Replies in threads you watch' }).isChecked()).toBe(true);
     } finally {
       await page.context().close();
     }
@@ -518,15 +525,15 @@ test(
     const first = await readPage(notificationsPath);
     const page = await open(notificationsPath, first.cookie!, false);
     try {
-      const watches = page.getByRole('switch', { name: 'Activity in threads you watch' });
-      await watches.click();
-      const form = watches.locator('xpath=ancestor::form');
+      const status = page.getByRole('switch', { name: 'Status changes in threads you watch' });
+      await status.click();
+      const form = status.locator('xpath=ancestor::form');
       await form.getByRole('button', { name: 'Save' }).click();
-      await page.getByRole('switch', { name: 'Activity in threads you watch' }).waitFor();
-      expect(await page.getByRole('switch', { name: 'Activity in threads you watch' }).isChecked()).toBe(false);
+      await status.waitFor();
+      expect(await status.isChecked()).toBe(true);
       expect(patches()).toHaveLength(1);
       expect(patches()[0]).toMatchObject({
-        body: { notifications: { thread_watch: false } },
+        body: { notifications: { status_change: true } },
         contentType: 'application/merge-patch+json',
       });
     } finally {
@@ -596,15 +603,17 @@ test(
 test(
   'Every notification preference has a shared keyboard-operable switch and comfortable labelled row while its real no-JavaScript form and original recovery command remain intact',
   async () => {
-    for (const javascriptEnabled of [false, true]) {
+    for (const javaScriptEnabled of [false, true]) {
       reset(catalogue);
       const first = await readPage(notificationsPath);
-      const page = await open(notificationsPath, first.cookie!, javascriptEnabled);
+      const page = await open(notificationsPath, first.cookie!, javaScriptEnabled);
       try {
         const group = page.getByRole('group', { name: 'Notifications' });
         const switches = group.getByRole('switch');
-        expect(await switches.count()).toBe(4);
-        expect(await group.getByRole('button', { name: 'Save', exact: true }).count()).toBe(javascriptEnabled ? 0 : 4);
+        expect(await switches.count()).toBe(Object.keys(catalogue).length);
+        expect(await group.getByRole('button', { name: 'Save', exact: true }).count()).toBe(
+          javaScriptEnabled ? 0 : Object.keys(catalogue).length,
+        );
         for (const width of [390, 1280]) {
           await page.setViewportSize({ width, height: 900 });
           for (const control of await switches.all()) {
@@ -618,7 +627,7 @@ test(
             expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
             expect(await form.locator('input[name="enabled"]').count()).toBe(1);
             expect(await form.getByRole('switch').count()).toBe(1);
-            expect(await control.getAttribute('data-slot')).toBe(javascriptEnabled ? 'switch' : null);
+            expect(await control.getAttribute('data-slot')).toBe(javaScriptEnabled ? 'switch' : null);
           }
         }
 
@@ -634,7 +643,7 @@ test(
           'true',
         ]);
 
-        if (javascriptEnabled) {
+        if (javaScriptEnabled) {
           await replies.focus();
           await replies.press('Space');
           await group.getByText('Saved', { exact: true }).waitFor();
@@ -650,7 +659,7 @@ test(
         }
 
         await form.locator('label').click({ position: { x: 12, y: 12 } });
-        if (javascriptEnabled) {
+        if (javaScriptEnabled) {
           await group.getByText('Saved', { exact: true }).waitFor();
         } else {
           expect(patches()).toHaveLength(0);
@@ -659,9 +668,9 @@ test(
           await replies.waitFor();
         }
         expect(await replies.isChecked()).toBe(false);
-        expect(patches()).toHaveLength(javascriptEnabled ? 3 : 1);
+        expect(patches()).toHaveLength(javaScriptEnabled ? 3 : 1);
         expect(patches().at(-1)?.body).toEqual({
-          expectedVersion: javascriptEnabled ? 5 : 3,
+          expectedVersion: javaScriptEnabled ? 5 : 3,
           notifications: { reply: false },
         });
       } finally {

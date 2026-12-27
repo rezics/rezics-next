@@ -253,12 +253,18 @@ function validTarget(value: unknown): value is NativeTarget {
       'boardTitle',
       ...('place' in value ? ['place'] : []),
       ...('subjectId' in value ? ['subjectId'] : []),
+      ...('status' in value ? ['status'] : []),
       ...('publishedByDelegate' in value ? ['publishedByDelegate'] : []),
     ])
   )
     return false;
   if ('place' in value && (value.state !== 'available' || !validPlace(value.place))) return false;
   if ('subjectId' in value && !noticeId(value.subjectId)) return false;
+  if (
+    'status' in value &&
+    (typeof value.status !== 'string' || !value.status.trim() || Array.from(value.status).length > 80)
+  )
+    return false;
   if (
     'publishedByDelegate' in value &&
     (value.publishedByDelegate !== true || value.state !== 'available' || !noticeId(value.threadId))
@@ -323,9 +329,17 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
       'unread',
     ]) ||
     !noticeId(value.id) ||
-    !['reply', 'mention', 'moderation_decision', 'thread_watch', 'publication_activity', 'geo_subscription'].includes(
-      String(value.kind),
-    ) ||
+    ![
+      'reply',
+      'mention',
+      'moderation_decision',
+      'thread_watch',
+      'publication_activity',
+      'geo_subscription',
+      'answer_change',
+      'status_change',
+      'discussion_view',
+    ].includes(String(value.kind)) ||
     typeof value.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(value.createdAt)) ||
     new Date(value.createdAt).toISOString() !== value.createdAt ||
@@ -359,7 +373,24 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
   if (!expectedPath || value.actions.markSeen.path !== expectedPath) return false;
   const target = value.target;
   const open = value.actions.open as NativeActions['open'];
-  if (target.place && value.kind !== 'reply') return false;
+  const discussion =
+    value.kind === 'answer_change' || value.kind === 'status_change' || value.kind === 'discussion_view';
+  if (
+    value.kind === 'answer_change' &&
+    value.summary !== 'accepted an answer' &&
+    value.summary !== 'cleared the accepted answer'
+  )
+    return false;
+  if (value.kind === 'status_change') {
+    if (
+      value.summary !==
+      (target.status === undefined ? 'cleared the discussion status' : 'changed the discussion status')
+    )
+      return false;
+  } else if (target.status !== undefined) return false;
+  if (value.kind === 'discussion_view' && value.summary !== 'new discussion matching a saved view') return false;
+  if (target.place && value.kind !== 'reply' && !discussion) return false;
+  if (discussion && open?.kind !== 'thread_post') return false;
   if (value.kind === 'reply' && open !== null && open.kind !== 'thread_post') return false;
   if (value.threadId !== target.threadId || value.postId !== target.postId) {
     // An author's decision keeps its original references even when Content withholds the live target.
@@ -397,7 +428,7 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
     return open?.kind === 'thread' && target.subjectId === undefined && openMatchesNotice(open, value);
   }
   if (target.subjectId !== undefined) return false;
-  if (value.kind === 'reply' || value.kind === 'mention')
+  if (discussion || value.kind === 'reply' || value.kind === 'mention')
     return (
       target.state === 'available' &&
       target.threadId !== null &&
@@ -467,7 +498,14 @@ export function isInboxSelection(value: unknown): value is InboxSelection {
 }
 
 export function isInboxKindFilter(value: unknown): value is InboxKindFilter {
-  return value === 'reply' || value === 'mention' || value === 'moderation_decision';
+  return (
+    value === 'reply' ||
+    value === 'mention' ||
+    value === 'moderation_decision' ||
+    value === 'answer_change' ||
+    value === 'status_change' ||
+    value === 'discussion_view'
+  );
 }
 
 /** The address selects a window. The native read still admits the cursor for the current viewer and filters. */
@@ -687,6 +725,9 @@ export function decodeUnreadCount(value: unknown, status?: number): UnreadCountR
 export function inboxKindLabel(item: Pick<InboxNotice, 'kind' | 'watch' | 'reportId'>): string {
   if (item.kind === 'thread_watch' || item.watch === 'thread') return m.inbox_kind_thread_activity();
   if (item.kind === 'publication_activity' || item.watch === 'board') return m.inbox_kind_publication_activity();
+  if (item.kind === 'answer_change') return m.inbox_kind_answer_change();
+  if (item.kind === 'status_change') return m.inbox_kind_status_change();
+  if (item.kind === 'discussion_view') return m.inbox_kind_discussion_view();
   if (item.kind === 'geo_subscription') return m.inbox_kind_geo_subscription();
   if (item.reportId || item.kind === 'moderation_decision') return m.inbox_kind_moderation();
   if (item.kind === 'mention') return m.inbox_kind_mention();

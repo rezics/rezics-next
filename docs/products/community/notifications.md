@@ -1,11 +1,11 @@
 ---
 title: "Notifications"
-description: "Find replies, mentions and moderation decisions in Inbox and choose which notices to receive."
+description: "Follow a discussion, check an answer or status change and choose what reaches your Inbox."
 ---
 
 Open **Inbox** while signed in. Choose **Unread** to see what needs attention, or **All**
-to return to an older notice. Narrow either list to a **Reply**, a **Mention** or a
-[moderation decision](moderation.md).
+to return to an older notice. Use **Reply**, **Mention**, [**Moderation**](moderation.md), **Answers**,
+**Status** or **Saved views** to narrow either list.
 
 ## Read a notice
 
@@ -29,10 +29,31 @@ pages. Newer notices stay unread.
 If a reply becomes unavailable, the Inbox can no longer show its source. Return to
 the list for the current results. A report receipt may still be available separately.
 
+## Follow one report
+
+Open the bell on the discussion and choose **Watch**. Under **About watching**, follow
+**Notification settings**. Turn on **Accepted answer changes** or **Status changes in
+threads you watch**. Both start off. You can turn off **Replies in threads you watch**
+and keep the other alerts. Posting a reply never starts a watch.
+
+- **Answers** opens the selected reply. If you wrote it, turning on answer changes
+  lets you hear when someone accepts your reply even without a watch. Watch the discussion
+  for later replacements and clears. A clear opens the original question.
+- **Status** opens the report. A Realm manager can designate one controlled field
+  as its discussion status. Choosing or clearing a status sends an alert. Moving the
+  report between ordinary sections does not.
+- **Saved views** opens a new discussion matching a view you subscribed to. Saving a view
+  alone sends nothing. Overlapping subscriptions and place watches send one notice for
+  the same opening.
+
+Choose **Back to inbox** to resume your filter. Only the current decision can appear.
+An earlier answer or status disappears when replaced or cleared. The discussion and
+selected reply must still be available to you.
+
 ## Choose what arrives
 
 Open **Settings** and select **Notifications**. Replies and mentions are optional and on
-by default. Save your choices or reset them to the defaults. Moderation decisions remain
+by default. Changes save automatically unless you are asked to confirm. Moderation decisions remain
 on so you can check the outcome and any appeal deadline.
 
 Where available, [watch new discussions in a Realm](realms.md#combine-a-section-and-a-subject)
@@ -40,6 +61,5 @@ from its list or choose individual options such as **Bugs** and **Releases**. A 
 filed under both can send one notice. Removing one option leaves the others in place. A watch
 on an individual discussion covers replies separately.
 
-The first public release targets in-app notices for replies, mentions and moderation
-outcomes. It does not include email delivery. Private conversations have their own
+Notifications arrive in the app only. Private conversations have their own
 [Messages](messaging.md) list and read positions.

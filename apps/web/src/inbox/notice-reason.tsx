@@ -2,7 +2,11 @@ import { Settings2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { inboxLinkVisit } from './inbox-return';
 import { m } from '../paraglide/messages.js';
-import { notificationPreferenceHref, type NotificationPreferenceKind } from '../settings/notification-target';
+import {
+  notificationName,
+  notificationPreferenceHref,
+  type NotificationPreferenceKind,
+} from '../settings/notification-target';
 import type { InboxNotice } from './inbox-decode';
 
 type NoticeReason = {
@@ -10,13 +14,10 @@ type NoticeReason = {
   preference?: { href: string; label: string };
 };
 
-function optionalNotice(
-  kind: NotificationPreferenceKind,
-  text: string,
-  label: string,
-  hasDestination: boolean,
-): NoticeReason {
-  return hasDestination ? { text, preference: { href: notificationPreferenceHref(kind), label } } : { text };
+function optionalNotice(kind: NotificationPreferenceKind, text: string, hasDestination: boolean): NoticeReason {
+  return hasDestination
+    ? { text, preference: { href: notificationPreferenceHref(kind), label: notificationName(kind) } }
+    : { text };
 }
 
 /** Delivery reason comes from the native kind, independent of current target disclosure or preferences. */
@@ -26,36 +27,22 @@ export function inboxNoticeReason(
 ): NoticeReason | undefined {
   if (notice.kind === 'moderation_decision') return { text: m.settings_notification_moderation_always_on() };
   if (notice.kind === 'thread_watch' || notice.watch === 'thread')
-    return optionalNotice(
-      'thread_watch',
-      m.inbox_thread_activity_text(),
-      m.settings_notification_thread_watch(),
-      hasDestination,
-    );
+    return optionalNotice('thread_watch', m.inbox_thread_activity_text(), hasDestination);
   if (notice.kind === 'publication_activity' || notice.watch === 'board')
-    return optionalNotice(
-      'publication_activity',
-      m.inbox_publication_activity_text(),
-      m.settings_notification_publication_activity(),
-      hasDestination,
-    );
+    return optionalNotice('publication_activity', m.inbox_publication_activity_text(), hasDestination);
   switch (notice.kind) {
     case 'geo_subscription':
-      return optionalNotice(
-        'geo_subscription',
-        m.inbox_geo_subscription_reason(),
-        m.settings_notification_geo_subscription(),
-        hasDestination,
-      );
+      return optionalNotice(notice.kind, m.inbox_geo_subscription_reason(), hasDestination);
     case 'reply':
-      return optionalNotice('reply', m.inbox_notice_reason_reply(), m.settings_notification_reply(), hasDestination);
+      return optionalNotice(notice.kind, m.inbox_notice_reason_reply(), hasDestination);
     case 'mention':
-      return optionalNotice(
-        'mention',
-        m.inbox_notice_reason_mention(),
-        m.settings_notification_mention(),
-        hasDestination,
-      );
+      return optionalNotice(notice.kind, m.inbox_notice_reason_mention(), hasDestination);
+    case 'answer_change':
+      return optionalNotice(notice.kind, m.settings_notification_answer_change_help(), hasDestination);
+    case 'status_change':
+      return optionalNotice(notice.kind, m.inbox_reason_status(), hasDestination);
+    case 'discussion_view':
+      return optionalNotice(notice.kind, m.inbox_reason_view(), hasDestination);
     default:
       return undefined;
   }

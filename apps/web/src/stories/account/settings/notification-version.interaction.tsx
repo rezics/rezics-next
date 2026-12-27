@@ -3,8 +3,12 @@ import type { StoryObj } from '@storybook/react-vite';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { notificationName } from '../../../settings/notifications';
-import { settingsPreferencePage } from '../../../kernel/fake/settings-notifications';
+import { notificationName } from '../../../settings/notification-target';
+import {
+  mergeStoryNotifications,
+  optionalDefaults,
+  settingsPreferencePage,
+} from '../../../kernel/fake/settings-notifications';
 import { readingAdviceFor } from '../../../settings/reading-preferences';
 import type {
   NotificationChange,
@@ -31,12 +35,7 @@ function gate() {
 /** Local scheduling only; the page still owns its session guards, editors and shared version. */
 function controlledPreferences() {
   let preferences: ReadingPreferences = { spoilerLevel: 0, suitability: 'blur', version: 1 };
-  let notifications: NotificationPreferences = {
-    reply: true,
-    mention: true,
-    thread_watch: true,
-    publication_activity: true,
-  };
+  let notifications: NotificationPreferences = { ...optionalDefaults };
   let loseNext = true;
   let heldRead: ReturnType<typeof gate> | undefined;
   let heldWrite: ReturnType<typeof gate> | undefined;
@@ -83,17 +82,7 @@ function controlledPreferences() {
           reason: 'conflict',
           page: settingsPreferencePage(notifications, preferences.version),
         };
-      notifications =
-        input.notifications === null
-          ? { reply: true, mention: true, thread_watch: true, publication_activity: true }
-          : {
-              ...notifications,
-              ...Object.fromEntries(
-                Object.entries(input.notifications).filter(
-                  (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
-                ),
-              ),
-            };
+      notifications = mergeStoryNotifications(notifications, input.notifications);
       preferences = { ...preferences, version: preferences.version + 1 };
       const result: NotificationWriteResult = {
         ok: true,
