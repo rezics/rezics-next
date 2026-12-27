@@ -31,21 +31,27 @@ function baseServings(read: Read, recipe: SubjectRead, locale: string) {
 }
 
 // Reduce the exact decimal times the serving ratio. Show recurring results as mixed fractions.
-function portion(decimal: string, servings: bigint, base: bigint): string {
+export function portionRatio(decimal: string, servings: string, base: string) {
   const [whole = '0', digits = ''] = decimal.slice(1).split('.');
-  const numerator = BigInt(whole + digits) * servings;
-  const denominator = 10n ** BigInt(digits.length) * base;
+  const numerator = BigInt(whole + digits) * BigInt(servings);
+  const denominator = 10n ** BigInt(digits.length) * BigInt(base);
+  return reduceRatio(numerator, denominator);
+}
+
+export function reduceRatio(numerator: bigint, denominator: bigint) {
   let divisor = numerator;
   let remainder = denominator;
   while (remainder) [divisor, remainder] = [remainder, divisor % remainder];
-  const bottom = denominator / divisor;
-  const top = numerator / divisor;
+  return { top: numerator / divisor, bottom: denominator / divisor };
+}
+
+export function portionNumber({ top, bottom }: ReturnType<typeof portionRatio>): string {
   if (bottom === 1n) return String(top);
   let factor = bottom;
   while (factor % 2n === 0n) factor /= 2n;
   while (factor % 5n === 0n) factor /= 5n;
   const integer = top / bottom;
-  remainder = top % bottom;
+  let remainder = top % bottom;
   if (factor !== 1n) return (integer ? integer + ' ' : '') + remainder + '/' + bottom;
   let fraction = '';
   while (remainder) {
@@ -57,7 +63,7 @@ function portion(decimal: string, servings: bigint, base: bigint): string {
 }
 
 export function portionText(value: Quantity, unit: string, servings: string, base: string) {
-  const scale = (amount: string) => portion(amount, BigInt(servings), BigInt(base));
+  const scale = (amount: string) => portionNumber(portionRatio(amount, servings, base));
   const bounds = [];
   if (value.lowerBound) bounds.push('≥ ' + scale(value.lowerBound));
   if (value.upperBound) bounds.push('≤ ' + scale(value.upperBound));
@@ -65,7 +71,7 @@ export function portionText(value: Quantity, unit: string, servings: string, bas
 }
 
 // Limit proportional previews to explicit counts and known mass units. Never infer units from wording or labels.
-const proportionalUnits = new Set([
+export const proportionalUnits = new Set([
   '1',
   'http://www.wikidata.org/entity/Q41803',
   'http://www.wikidata.org/entity/Q11570',
