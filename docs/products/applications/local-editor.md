@@ -11,9 +11,10 @@ keep the whole manuscript on your computer.
 
 1. Start writing in **Untitled.md**, or choose **Open** and select a UTF-8 `.md`
    or `.markdown` file up to 16 MB.
-2. Edit in **Source** and switch to **Live Preview** to check the result. Both views
-   use the same text and undo history. If something looks different, return to Source
-   to inspect it. The preview never rewrites the file.
+2. Write in **Source**. The highlighted line number tracks the cursor. Choose
+   **Live Preview** (the eye) to read beside the source, or in its place in a
+   narrow window. Choose **Source** (the pencil) to return. Both views use the
+   same text and undo history. The preview never rewrites the file.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
@@ -36,7 +37,7 @@ every scene. Use the source line number to tell two chapters with the same name 
   inside code fences and HTML blocks stay out of the list.
 
 For long manuscripts, Live Preview shows an excerpt with its line range. Use
-**Previous** and **Next** to read nearby passages. Formatting that crosses an
+the arrows by the line range to read nearby passages. Formatting that crosses an
 excerpt boundary can look different. Source, undo and saving still cover the whole file.
 
 ## Find words across chapters
@@ -52,7 +53,7 @@ Source or try a shorter phrase. If the search fails, choose **Retry**.
   have different columns. The first highlighted result starts at or after the
   start of your source selection, wrapping to the beginning if necessary.
 - Press **Down** to enter the results. Use the arrow and page keys as in Outline.
-  **Previous** and **Next** move a page at a time.
+  The arrows beside the result range move a page at a time.
   **Home** and **End** reach the first and last results across all pages. **Esc**
   or **Cancel** keeps your place, even while the search is running.
 - Click a result or press **Enter** to select those exact words in **Source**.
@@ -85,8 +86,9 @@ shown beside your manuscript. The selected file may already contain your edits.
 
 - Press **Right** for the next change or **Left** for the previous one. Each
   side shows its own line numbers and nearby text, even under repeated headings.
-  An **Insertion** appears only on the right, a **Deletion** only on the left.
-  A **Replacement** shows the two readings side by side.
+  An **Insertion** appears only in the other version, a **Deletion** only in
+  **Your edits**. A **Replacement** highlights both readings. In a narrow
+  window your edits appear above the other version.
 - **Tab** to either passage and scroll it with **Up** or **Down**. For changes
   in spacing alone, dots show spaces, arrows show tabs and labels such as
   `[CRLF]` and `[LF]` show line endings. **Full text** shows the original text.
@@ -107,6 +109,16 @@ start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
 saves revisions there independently of your file.
 
 ## Design and limits
+
+[KDE ghostwriter](https://ghostwriter.kde.org/) describes keyboard jumps from
+its outline into live preview. [VS Code](https://code.visualstudio.com/docs/languages/markdown)
+also supports a side preview and can lock it to a file. Its
+[preview manager](https://github.com/microsoft/vscode/blob/1.105.0/extensions/markdown-language-features/src/preview/previewManager.ts)
+tracks the file, editor column and lock state.
+
+Local Editor keeps one manuscript open. Heading jumps work in either view,
+and Back brings you to the passage you left. A separate preview lock would
+add a choice without a second file to follow.
 
 [VS Code navigation](https://code.visualstudio.com/docs/editing/editingevolved)
 supports returning within a file. The open-source workbench

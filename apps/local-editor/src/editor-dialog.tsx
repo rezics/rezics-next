@@ -1,37 +1,64 @@
-import { useLayoutEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rezics/ui/shadcn/alert-dialog';
+import { useRef } from 'react';
 
-export function EditorDialog({
-  title,
-  children,
+export function DiscardDialog({
+  action,
+  name,
   onCancel,
-  wide = false,
+  onConfirm,
 }: {
-  title: string;
-  children: ReactNode;
+  action: 'new' | 'open' | 'close';
+  name: string;
   onCancel: () => void;
-  wide?: boolean;
+  onConfirm: () => void;
 }) {
-  const heading = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useLayoutEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
-
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={heading}
-      className={wide ? 'wide-dialog' : undefined}
-      onCancel={(event) => {
-        event.preventDefault();
-        onCancel();
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
       }}
     >
-      <h2 id={heading}>{title}</h2>
-      {children}
-    </dialog>
+      <AlertDialogContent initialFocus={cancel}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {action === 'close'
+              ? 'Close without saving?'
+              : action === 'new'
+                ? 'Start a new manuscript?'
+                : 'Open another manuscript?'}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {action === 'open' ? 'If another file opens, unsaved changes to' : 'Unsaved changes to'}{' '}
+            <strong className="text-foreground">
+              <bdi>{name}</bdi>
+            </strong>{' '}
+            will be lost.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancel} className="ui-control">
+            {action === 'close' ? 'Keep Editing' : 'Cancel'}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant={action === 'open' ? 'default' : 'destructive'}
+            className="ui-control"
+            onClick={onConfirm}
+          >
+            {action === 'close' ? 'Close Without Saving' : action === 'new' ? 'Discard and Start New' : 'Choose File…'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
