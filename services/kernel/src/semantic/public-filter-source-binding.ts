@@ -5490,6 +5490,13 @@ export function createNativePublicFilterSourceBinding(
     );
   }
 
+  // Use the same admission for producing a batched home walk and reopening
+  // its counted event receipts. Only the bound Subject publication can
+  // additionally coalesce a range of commands for the same original.
+  function admitsRepairHomeBatch(cut: Awaited<ReturnType<typeof loadBootstrap>>, subjectPublication: boolean) {
+    return subjectPublication || 'representation' in cut.definition.capture || preparedStatementFacet(cut);
+  }
+
   type RepairReadScope = {
     input: Omit<NativeSourceRepairStepRead, 'predecessor'>;
     deadline: number;
@@ -5913,11 +5920,7 @@ export function createNativePublicFilterSourceBinding(
             expected = scanned.next;
             expectedWindowBatch = scanned.batch;
           } else {
-            if (
-              record.bridgeEvents !== undefined &&
-              !subjectPublication &&
-              !('representation' in cut.definition.capture)
-            )
+            if (record.bridgeEvents !== undefined && !admitsRepairHomeBatch(cut, subjectPublication))
               throw new BindingError('binding_mismatch');
             const bridge = await advanceCreationBridge(
               input.bootstrap,
@@ -6707,9 +6710,7 @@ export function createNativePublicFilterSourceBinding(
           (!Number.isInteger(input.homeLimit) ||
             input.homeLimit < input.inputLimit ||
             input.homeLimit > repairHomeBatchLimit ||
-            (!('representation' in cut.definition.capture) &&
-              !boundSubjectPublication(cut, input) &&
-              !preparedStatementFacet(cut)))
+            !admitsRepairHomeBatch(cut, boundSubjectPublication(cut, input)))
         )
           throw new BindingError('binding_mismatch');
         if (cut.row.coverage_publication) throw new BindingError('owner_unavailable');
