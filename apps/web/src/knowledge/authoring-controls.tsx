@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { useSubjectLabels } from '../subject/public-labels';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -130,20 +132,24 @@ export function KnowledgeDestinationReview({
   destination,
   detail,
   subjectIds,
+  showSubject = false,
 }: {
+  showSubject?: boolean;
   locale: string;
   destination: KnowledgeAuthoringDestination;
   detail?: string | undefined;
   subjectIds: readonly string[];
 }) {
   const options = localeOptions(locale);
+  const heading = useId();
+  const label = useSubjectLabels(showSubject ? [destination.subjectId] : []).get(destination.subjectId);
   const parent =
     destination.parentPlacementId === null
       ? m.knowledge_private_destination_root({}, options)
       : (destination.parentTitle ?? shortenIdentifier(destination.parentPlacementId));
   return (
-    <section className="min-w-0 space-y-1" aria-labelledby="knowledge-private-destination-review">
-      <h2 id="knowledge-private-destination-review" className="text-sm text-muted-foreground">
+    <section className="min-w-0 space-y-1" aria-labelledby={heading}>
+      <h2 id={heading} className="text-sm text-muted-foreground">
         {m.knowledge_private_review_destination({}, options)}
       </h2>
       <dl className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-medium">
@@ -164,6 +170,11 @@ export function KnowledgeDestinationReview({
           </dd>
         </div>
       </dl>
+      {showSubject && (
+        <p className="text-sm text-muted-foreground">
+          {m.knowledge_private_subject({}, options)} · <bdi>{label ?? shortenIdentifier(destination.subjectId)}</bdi>
+        </p>
+      )}
       <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
         <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
           <KnowledgeIdentity

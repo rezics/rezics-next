@@ -52,7 +52,7 @@ export type KnowledgePrivateFailure =
   | { state: 'denied'; status: 401 | 403 }
   | { state: 'invalid'; status: 400 | 422 }
   | { state: 'not-found'; status: 404 }
-  | { state: 'conflict'; status: 412 }
+  | { state: 'conflict'; status: 412; reason?: 'notebook_shared' }
   | { state: 'unavailable'; status: number }
   | { state: 'uncertain' };
 
@@ -74,6 +74,7 @@ export type KnowledgeNotebookCommand = Readonly<{
   authorization: string;
 }>;
 export type KnowledgeDocumentCommand = Readonly<{
+  requireUnshared?: true;
   notebookId: string;
   structureRevisionId: string;
   parentPlacementId: string | null;
@@ -332,10 +333,22 @@ export async function createKnowledgePrivateDocument(
       licence: input.licence,
       subjectIds: [...new Set([input.subjectId, ...(input.subjectIds ?? [])])],
       expectedStructureRevisionId: input.structureRevisionId,
+      ...(input.requireUnshared ? { requireUnshared: true as const } : {}),
       parentPlacementId: input.parentPlacementId,
     },
     { headers },
   );
+  const problem: unknown = result.error?.value;
+  if (
+    input.requireUnshared &&
+    result.response &&
+    result.status === 412 &&
+    isRecord(problem) &&
+    problem.code === 'precondition_failed' &&
+    problem.reason === 'notebook_shared' &&
+    problem.effect_status === 'not_applied'
+  )
+    return { state: 'conflict', status: 412, reason: 'notebook_shared' };
   return commandResult(
     result,
     [200, 201],
