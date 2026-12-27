@@ -75,6 +75,7 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   expect(productLink(input, research)).toBe(website + create + '#');
   for (const location of [
     '/fr/knowledge?view=notebooks',
+    '/fr/knowledge?view=table',
     '/fr/knowledge/new?destination=notebook',
     '/fr/knowledge/new?' + new URLSearchParams({ chapter }),
   ]) {

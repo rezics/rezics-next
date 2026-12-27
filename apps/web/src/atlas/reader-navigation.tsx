@@ -16,7 +16,7 @@ export type Navigation = {
   index: ReturnType<typeof atlasIndex>;
   visit: Visit;
   openSheet: (key: string, via?: string) => void;
-  openEvent: (event: AtlasEvent) => void;
+  openEvent: (event: AtlasEvent, origin?: 'place') => void;
   reveal: Reveal;
 };
 
@@ -141,7 +141,9 @@ export function EventLink({
   active,
   onOpen,
   author,
+  place,
 }: {
+  place?: boolean;
   author?: boolean;
   event: AtlasEvent;
   sheet?: AtlasSheet | undefined;
@@ -154,10 +156,17 @@ export function EventLink({
       className={action + ' w-full justify-start gap-2 rounded-lg px-2 text-start'}
       variant={active ? 'secondary' : 'ghost'}
       size="sm"
+      data-place-event={place ? event.key : undefined}
       aria-current={active ? 'step' : undefined}
       onClick={() => onOpen(event)}
     >
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{event.at ?? m.footprint_undated()}</span>
+      <span
+        className={
+          'shrink-0 text-xs tabular-nums text-muted-foreground' + (place ? ' order-last max-w-[30%] text-end' : '')
+        }
+      >
+        {event.at ?? m.footprint_undated()}
+      </span>
       <span className="min-w-0 flex-1">
         <bdi>{event.title || m.library_collection_title()}</bdi>
         {sheet ? (
@@ -172,7 +181,7 @@ export function EventLink({
           </span>
         ) : null}
       </span>
-      {event.marker ? <MapPin aria-hidden /> : null}
+      {event.marker && !place ? <MapPin aria-hidden /> : null}
     </Button>
   );
 }
@@ -254,12 +263,14 @@ function Timeline({ visit, index, openSheet, openEvent, reveal }: Navigation) {
 export function AtlasCalendar({
   definition,
   setTime,
+  limitTimeline,
   showFull,
   restoreShared,
   ...navigation
 }: Navigation & {
   definition: AtlasDefinition;
   setTime: (at: number, branch: string | undefined) => void;
+  limitTimeline: () => void;
   showFull: () => void;
   restoreShared: (() => void) | undefined;
 }) {
@@ -276,9 +287,33 @@ export function AtlasCalendar({
   const change = (value: number) => {
     if (value !== at && Number.isInteger(value) && value >= start && value <= end) setTime(value, branch);
   };
-  return (
+  const controls = (
     <>
+      {index.through !== undefined ? (
+        <span className="text-muted-foreground">{m.atlas_reader_through({ date: index.through })}</span>
+      ) : null}
+      {index.through !== undefined || definition.events.length > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={action}
+          onClick={index.through !== undefined ? showFull : limitTimeline}
+        >
+          {index.through !== undefined ? m.atlas_reader_full_timeline() : m.atlas_reader_limit()}
+        </Button>
+      ) : null}
+      {restoreShared ? (
+        <Button type="button" variant="outline" size="sm" className={action} onClick={restoreShared}>
+          {m.atlas_reader_return_shared()}
+        </Button>
+      ) : null}
+    </>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <NativeDisclosure
+        className="open:w-full"
         title={m.atlas_reader_timeline()}
         label={
           <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-start">
@@ -298,27 +333,7 @@ export function AtlasCalendar({
         onToggle={(e) => setShowTimeline(e.currentTarget.open)}
       >
         <div className="min-w-0 space-y-2">
-          {index.through !== undefined || restoreShared ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {index.through !== undefined ? (
-                <span className="text-muted-foreground">{m.atlas_reader_through({ date: index.through })}</span>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={action}
-                onClick={index.through !== undefined ? showFull : restoreShared}
-              >
-                {index.through !== undefined ? m.atlas_reader_full_timeline() : m.atlas_reader_return_shared()}
-              </Button>
-              {index.through !== undefined && restoreShared ? (
-                <Button type="button" variant="outline" size="sm" className={action} onClick={restoreShared}>
-                  {m.atlas_reader_return_shared()}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          {showTimeline ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{controls}</div> : null}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {branches.length ? (
               <Picker
@@ -407,11 +422,7 @@ export function AtlasCalendar({
           </div>
         </div>
       </NativeDisclosure>
-      {!showTimeline && restoreShared ? (
-        <Button type="button" variant="outline" size="sm" className={action} onClick={restoreShared}>
-          {m.atlas_reader_return_shared()}
-        </Button>
-      ) : null}
-    </>
+      {!showTimeline ? controls : null}
+    </div>
   );
 }

@@ -76,7 +76,8 @@ the page selection action. Entering this mode alone selects nothing. Retained cr
 their checks and review actions available. Clearing the selection also ends selection mode.
 
 The phone grid shows four, three or two covers across for small, medium or large. Fit wider grids to
-the available shelf width, including when a sidebar changes it. Allow two lines for titles and preserve
+the available shelf width, including when a sidebar changes it. The shell and the shelf share the 80 rem
+maximum used for search results. Allow two lines for titles and preserve
 the full name on the link. Put the entry menu and selection in opposite bottom corners of the image.
 On covers narrower than 88px, move selection to the top corner so the two 44px targets stay separate.
 Keep the primary link independent of both controls. On a phone the list leaves dates to the

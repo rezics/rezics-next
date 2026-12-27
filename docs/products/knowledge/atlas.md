@@ -19,9 +19,15 @@ Use **Expand map**, **Find a place** or follow a marker into a linked drawing.
 the exact Post revision in another tab. An ordinary marker opens at the same spot on that map.
 The Post can show places hidden at this story date. Close the tab to continue exploring.
 
-Open **Timeline** to choose a date or jump to an event. A location may exist only on one
-branch of the story. You decide whether to reveal spoilers. Exploring the atlas leaves your
-story choices and chapter progress alone.
+Check the date beside **Timeline**. Choose **Hide later and undated events** before opening
+the timeline or picking a marker to read only through that date. You can explore earlier
+dates and switch branches. **Show full timeline** removes the limit. You still decide
+whether to reveal spoilers.
+
+Select a marker and look under **Events here**. If the author connected a station on
+the city map to its entrance on the platform plan with the same location ID, you can
+read both histories together. Choose an event to see its map at that moment. **Back**
+returns to the event in the list. Exploring leaves story choices and chapter progress alone.
 
 Record notes and visited places for each playthrough. Signed-in readers can reopen
 **Exploration** from Worlds or Library. Guests keep a journal in the current tab. Signed-in readers keep a local

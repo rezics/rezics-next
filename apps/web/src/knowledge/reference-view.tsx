@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { FactPreview } from './fact-preview';
 import { factCitation } from './fact-citation';
 import { privateDocumentLink, referenceAddressLimit } from './reference-paste';
-import { isKnowledgeId } from './private-knowledge';
+import { isKnowledgeId, privateDocumentHref } from './private-knowledge';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
 import {
@@ -346,6 +346,16 @@ export function KnowledgeReferenceList({
     inspectionRegion.current?.scrollIntoView?.({ block: 'start' });
     origin.enter = null;
   }, [key, reference]);
+  function openInspection(event: MouseEvent<HTMLButtonElement>, item: KnowledgeReference, notebook: string | null) {
+    const control = event.currentTarget;
+    opening.current = {
+      control,
+      sourceKey: key,
+      enter: event.detail === 0 && control.ownerDocument.activeElement === control ? 'focus' : 'scroll',
+    };
+    setNotebookId('');
+    void read(item, notebook);
+  }
   function currentInspection(generation: number, context: InspectionContext) {
     return (
       current.current.active &&
@@ -574,6 +584,17 @@ export function KnowledgeReferenceList({
                     {m.knowledge_retry({}, { locale: locale as never })}
                   </Button>
                 )}
+                {privateTargets && localNotebookId && inspectable === true && documentTarget && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={referenceControl}
+                    disabled={copyLocked}
+                    onClick={(event) => openInspection(event, item, localNotebookId)}
+                  >
+                    {m.knowledge_outline_read({}, { locale: locale as never })}
+                  </Button>
+                )}
                 {(inspectable === true || (inspectable === 'facts' && isFact)) &&
                 item.target &&
                 item.target.kind !== 'subject' ? (
@@ -583,19 +604,13 @@ export function KnowledgeReferenceList({
                     className={referenceControl}
                     disabled={documentTarget && copyLocked}
                     aria-describedby={description ?? passage}
-                    onClick={(event) => {
-                      const control = event.currentTarget;
-                      opening.current = {
-                        control,
-                        sourceKey: key,
-                        enter:
-                          event.detail === 0 && control.ownerDocument.activeElement === control ? 'focus' : 'scroll',
-                      };
-                      setNotebookId('');
-                      void read(item, null);
-                    }}
+                    onClick={(event) => openInspection(event, item, null)}
                   >
-                    {isFact ? copy.factCheck : copy.inspect}
+                    {isFact
+                      ? copy.factCheck
+                      : privateTargets && localNotebookId && documentTarget
+                        ? copy.publicMode
+                        : copy.inspect}
                   </Button>
                 ) : null}
                 {actions?.(item, passage)}
@@ -718,6 +733,23 @@ export function KnowledgeReferenceList({
           ) : result?.state === 'ready' ? (
             <div className="min-w-0 space-y-3">
               <h4 className="font-semibold [overflow-wrap:anywhere]">{result.title}</h4>
+              {privateTargets &&
+                openInNewTab &&
+                localNotebookId &&
+                activeWorkspace?.context.notebookId === localNotebookId &&
+                result.mediaSelection?.representation === 'authoring' &&
+                reference.target &&
+                'documentId' in reference.target &&
+                result.documentId === reference.target.documentId && (
+                  <a
+                    className={`${knowledgeLink} me-3 min-h-11`}
+                    {...linkProps}
+                    href={productAnchor(router, privateDocumentHref(locale, localNotebookId, result.documentId))}
+                  >
+                    {m.knowledge_outline_open({}, { locale: locale as never })}
+                    {newTabHint}
+                  </a>
+                )}
               {!privateTargets &&
                 activeWorkspace?.context.notebookId === null &&
                 result.mediaSelection?.representation === 'public' && (

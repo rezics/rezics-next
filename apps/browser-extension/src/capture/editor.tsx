@@ -6,9 +6,12 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowLeft, ArrowUpRight, Check as Saved, LocateFixed, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookOpen, Check as Saved, LocateFixed, Save, Trash2 } from 'lucide-react';
 import { useCapture } from './services';
 import type { SavedClip } from './saved';
+import { ClipSource, Reader } from './reader';
+import { queuePlace } from './reading';
+import { Check } from '../controls';
 import { Subjects } from './subjects';
 
 export function Editor({
@@ -17,11 +20,13 @@ export function Editor({
   close,
   libraryOnly,
   fromReview,
+  fromQueue,
   openSaved,
 }: {
   initial: SavedClip;
   libraryOnly?: boolean;
   fromReview: boolean;
+  fromQueue: boolean;
   openSaved: (clip: SavedClip) => void;
   webOrigin: string;
   close: (saved?: SavedClip, deleted?: boolean) => void;
@@ -29,6 +34,7 @@ export function Editor({
   const { updateClip, locate, getClip } = useCapture();
   const [saved, remember] = useState(initial);
   const [value, set] = useState(initial);
+  const [reading, read] = useState(!!(fromQueue && initial.revision && initial.reading));
   const dirty = !value.revision || value !== saved;
   const backButton = useRef<HTMLButtonElement>(null);
   const [include, setInclude] = useState(() => defaults(initial));
@@ -78,9 +84,43 @@ export function Editor({
     return '';
   }
 
-  function back() {
-    close(value.revision ? value : undefined);
+  function move(reading: SavedClip['reading']) {
+    void run(async () => {
+      const next = await updateClip({ ...saved, reading });
+      if ('duplicate' in next) throw Error('Reopen the saved clip.');
+      set(next);
+      remember(next);
+      if (!reading) {
+        read(false);
+        window.scrollTo(0, 0);
+        return 'Removed from Read later. Your clip is still in All clips.';
+      }
+      return saved.reading ? '' : 'Added to Read later on this device.';
+    });
   }
+
+  function back() {
+    close(saved.revision ? saved : undefined);
+  }
+
+  const backLabel = fromReview ? 'Back to review' : fromQueue ? 'Read later' : value.revision ? 'Saved clips' : 'Back';
+
+  if (reading)
+    return (
+      <Reader
+        item={saved}
+        busy={busy}
+        error={error}
+        back={back}
+        backLabel={backLabel}
+        edit={() => {
+          fail('');
+          read(false);
+          window.scrollTo(0, 0);
+        }}
+        move={move}
+      />
+    );
 
   const subject = value.subjectId && (
     <>
@@ -107,7 +147,7 @@ export function Editor({
             }}
           >
             <ArrowLeft aria-hidden />
-            {fromReview ? 'Back to review' : value.revision ? 'Saved clips' : 'Back'}
+            {backLabel}
           </Button>
           {dirty ? (
             <Button
@@ -158,9 +198,14 @@ export function Editor({
             <strong className="truncate" dir="auto">
               {value.title.trim() || 'Untitled clip'}
             </strong>
+            {confirm === 'delete' && (
+              <small dir="ltr" className="clip-delete-source">
+                {saved.url} · {new Date(saved.captured).toLocaleString()}
+              </small>
+            )}
             <p>
               {confirm === 'delete'
-                ? 'Delete this clip and annotation from this device? It will be missing from any research sets.'
+                ? 'Delete the clip, annotation and reading place from this profile? Sets will lose this clip. Other copies and files stay intact.'
                 : 'Leave and discard unsaved changes?'}
             </p>
             <div className="row">
@@ -190,13 +235,42 @@ export function Editor({
         {status && !confirm && <p role="status">{status}</p>}
       </header>
       <fieldset disabled={busy} className="stack">
-        <div className="clip-source">
-          <h1 dir="auto">{value.title.trim() || 'Untitled clip'}</h1>
-          <small>{[value.site.trim(), value.author, value.published].filter(Boolean).join(' · ')}</small>
-          <a href={value.url} dir="ltr" target="_blank" rel="noreferrer noopener">
-            {value.url} <ArrowUpRight aria-label="Open source" />
-          </a>
-        </div>
+        <ClipSource item={value} />
+        {value.markdown && (
+          <div className="row">
+            {!value.revision ? (
+              <Check checked={!!value.reading} set={(add) => change({ reading: add ? queuePlace() : undefined })}>
+                Add to Read later
+              </Check>
+            ) : value.reading ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={dirty}
+                onClick={() => {
+                  fail('');
+                  report('');
+                  read(true);
+                }}
+              >
+                <BookOpen aria-hidden />
+                {value.reading.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" disabled={dirty} onClick={() => move(queuePlace())}>
+                <Bookmark aria-hidden /> Add to Read later
+              </Button>
+            )}
+            {value.revision > 0 && value.reading && <small>In Read later</small>}
+            {!value.revision && fromQueue && (
+              <small>
+                From a file. Check the source and passage before saving in this profile.
+                {value.reading && value.reading.part > 0 && ' Resume at part ' + (value.reading.part + 1) + '.'}
+              </small>
+            )}
+          </div>
+        )}
+        {!value.markdown && <small>Citation only. Capture a passage or article to read offline.</small>}
         {value.quote && (
           <div>
             <blockquote className="clip-passage" dir="auto" tabIndex={0}>
@@ -220,17 +294,19 @@ export function Editor({
                   Find passage
                 </Button>
               )}
-              <NativeDisclosure label="Surrounding text">
-                <p>
-                  {value.quote.prefix}{' '}
-                  <mark>
-                    {value.quote.exact.slice(0, 120)}
-                    {value.quote.exact.length > 120 ? '…' : ''}
-                  </mark>{' '}
-                  {value.quote.suffix}
-                </p>
-                <small>Open Connect on the source tab to find the passage. Only matching text is selected.</small>
-              </NativeDisclosure>
+              {(value.quote.prefix || value.quote.suffix) && (
+                <NativeDisclosure label="Surrounding text">
+                  <p>
+                    {value.quote.prefix}{' '}
+                    <mark>
+                      {value.quote.exact.slice(0, 120)}
+                      {value.quote.exact.length > 120 ? '…' : ''}
+                    </mark>{' '}
+                    {value.quote.suffix}
+                  </p>
+                  <small>Open Connect on the source tab to find the passage. Only matching text is selected.</small>
+                </NativeDisclosure>
+              )}
             </div>
           </div>
         )}

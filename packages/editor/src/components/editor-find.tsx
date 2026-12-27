@@ -14,7 +14,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { useEditorState } from '@tiptap/react';
 import { useDeferredValue, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { editorLabel, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
-import { unspacedScript } from '@rezics/document';
+import { schemaForProfile, unspacedScript, type DocumentSnapshot } from '@rezics/document';
 import { wordSegmenter } from './editor-text-segmentation.ts';
 import { editorSnapshot, maxSnapshotBytes } from './rich-text-editor-snapshot.ts';
 import { compactTransaction } from './editor-compact-transaction.ts';
@@ -67,15 +67,58 @@ function wordAt(text: string, index: number): boolean {
 /** Match across adjacent marked text, never across an atom, ruby boundary or block boundary. */
 export function findDocumentMatches(doc: DocumentNode, query: string, options: EditorFindOptions, locale?: string) {
   const matches: EditorFindMatch[] = [];
-  let total = 0;
-  if (!query || query.length > 256) return { matches, total, limited: false };
+  scanDocument(doc, query, options, locale, 0, (match) => {
+    matches.push(match);
+    return true;
+  });
+  return { matches, total: matches.length, limited: matches.length > matchLimit };
+}
+
+export type EditorPassage = EditorFindMatch & { before: string; after: string };
+
+/** A bounded page of excerpts in the same coordinates as the mounted editor. Resume at the first omitted match. */
+export function findSnapshotPassages(
+  snapshot: DocumentSnapshot,
+  query: string,
+  start: number,
+  limit: number,
+): { passages: EditorPassage[]; next: number | null } {
+  const doc = schemaForProfile(snapshot.profile).nodeFromJSON(snapshot.doc);
+  const passages: EditorPassage[] = [];
+  let next: number | null = null;
+  scanDocument(doc, query, { matchCase: false, wholeWord: false }, undefined, start, (match, run, index) => {
+    if (passages.length >= limit) {
+      next = match.from;
+      return false;
+    }
+    const end = index + match.text.length;
+    const before =
+      index > 48 ? '…' + run.slice(index - 48, index).replace(/^[\uDC00-\uDFFF]/, '') : run.slice(0, index);
+    const after =
+      run.length > end + 60 ? run.slice(end, end + 60).replace(/[\uD800-\uDBFF]$/, '') + '…' : run.slice(end);
+    passages.push({ ...match, before, after });
+    return true;
+  });
+  return { passages, next };
+}
+
+function scanDocument(
+  doc: DocumentNode,
+  query: string,
+  options: EditorFindOptions,
+  locale: string | undefined,
+  start: number,
+  accept: (match: EditorFindMatch, run: string, index: number) => boolean,
+) {
+  if (!query || query.length > 256) return;
   const expression = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), options.matchCase ? 'gu' : 'giu');
   let run = '';
   let from = 0;
   let end = -1;
   const segmenter = options.wholeWord && unspacedScript.test(query) ? wordSegmenter(locale) : undefined;
   const scan = () => {
-    expression.lastIndex = 0;
+    if (end <= start) return true;
+    expression.lastIndex = Math.max(0, start - from);
     const segments = segmenter?.segment(run);
     for (const match of run.matchAll(expression)) {
       const index = match.index!;
@@ -87,22 +130,26 @@ export function findDocumentMatches(doc: DocumentNode, query: string, options: E
           : !wordAt(run, endIndex);
         if (!startBoundary || !endBoundary) continue;
       }
-      total += 1;
-      matches.push({ from: from + index, to: from + endIndex, text: match[0] });
+      if (!accept({ from: from + index, to: from + endIndex, text: match[0] }, run, index)) return false;
     }
+    return true;
   };
+  let more = true;
   doc.descendants((node, position) => {
+    if (!more) return false;
     if (!node.isText) return;
     if (position !== end) {
-      scan();
+      if (!scan()) {
+        more = false;
+        return false;
+      }
       run = '';
       from = position;
     }
     run += node.text!;
     end = position + node.nodeSize;
   });
-  scan();
-  return { matches, total, limited: total > matchLimit };
+  if (more) scan();
 }
 
 /** One history event retaining the first matched text's marks, including non-inclusive links. */

@@ -14,7 +14,6 @@ import {
   parseBookChapterLink,
   parseLaunchLink,
   parseSubjectLink,
-  type LaunchRoute,
 } from './protocol';
 import { checkPublicBookChapter } from './public-book-chapter';
 import {
@@ -28,6 +27,7 @@ import {
 import {
   backChannel,
   cancelLinkChannel,
+  downloadsChannel,
   openLinkChannel,
   pasteChannel,
   retryChannel,
@@ -36,14 +36,21 @@ import {
   shellUrl,
   shellStateChannel,
 } from './shell-bridge';
+import { createWorkspaceShortcut, developmentAppPath } from './windows-shortcut';
 import {
-  productsPath,
+  destinations,
+  ordinaryWindowsLaunch,
+  windowsLaunch,
+  workspaceAt,
   workspaceForKey,
   workspaceLocale,
+  workspaceName,
   workspaces,
   workspaceUrl,
+  type DesktopLaunch,
+  type Destination,
   type WorkspaceKey,
-  type WorkspacePath,
+  type WorkspaceLaunch,
 } from './workspace-menu';
 import {
   maximumWorkspacePins,
@@ -79,7 +86,11 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let openWindow: ReturnType<typeof start> | undefined;
-let pending = launchLinkFromArguments(process.argv, origins.webOrigin);
+const launch = (args: readonly string[]) =>
+  process.platform === 'win32'
+    ? windowsLaunch(args, origins.webOrigin, developmentAppPath)
+    : launchLinkFromArguments(args, origins.webOrigin);
+let pending = launch(process.argv);
 
 if (app.requestSingleInstanceLock()) {
   app.on('open-url', (event, url) => {
@@ -87,8 +98,9 @@ if (app.requestSingleInstanceLock()) {
     receive(parseLaunchLink(url, origins.webOrigin));
   });
   app.on('second-instance', (_event, args) => {
-    if (args.length === 1) openWindow?.();
-    else receive(launchLinkFromArguments(args, origins.webOrigin));
+    if (args.length === 1 || (process.platform === 'win32' && ordinaryWindowsLaunch(args, developmentAppPath)))
+      openWindow?.();
+    else receive(launch(args));
   });
   app.on('activate', () => openWindow?.());
   app.on('window-all-closed', () => {
@@ -108,7 +120,7 @@ if (app.requestSingleInstanceLock()) {
   app.quit();
 }
 
-function receive(route: LaunchRoute | undefined): void {
+function receive(route: DesktopLaunch | undefined): void {
   if (!route) return;
   if (openWindow) openWindow(route);
   else pending = route;
@@ -130,7 +142,7 @@ function readDevelopmentOrigins(): typeof productionOrigins {
   return { webOrigin: loopback(value.webOrigin), authOrigin: loopback(value.authOrigin) };
 }
 
-function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void {
+function start(initial: DesktopLaunch | undefined): (route?: DesktopLaunch) => void {
   if (!app.isPackaged) app.dock?.setIcon(icon);
   registerShell();
   const webSession = session.fromPartition('persist:rezics-web', { cache: false });
@@ -156,6 +168,7 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
   }
   const productContents = new Set<Electron.WebContents>();
   const admittedPages = new WeakSet<Electron.WebContents>();
+  const pendingWorkspaces = new WeakMap<Electron.WebContents, WorkspaceLaunch>();
   const pendingSave = new WeakSet<Electron.WebContents>();
   session.defaultSession.on('will-download', (event) => event.preventDefault());
   webSession.on('will-download', (event, item, contents, frame) => {
@@ -196,11 +209,13 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         websiteUrl(): string;
         navigate(href: string): void;
         retry(): void;
+        recoveryDownloads(): void;
         leaveRecovery(): void;
         setLinkEntry(visible: boolean): void;
         paste(): void;
         openLink(input: unknown): boolean;
         visibleWebsite(): Electron.WebContents | undefined;
+        resumeWorkspace(href: string): boolean;
         openPin(pin: WorkspacePin): Promise<void>;
         openDownloads(): Promise<void>;
         back(): void;
@@ -223,6 +238,9 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
   });
   ipcMain.handle(retryChannel, (event, ...args: unknown[]) => {
     if (fromShell(event) && args.length === 0) actions?.retry();
+  });
+  ipcMain.handle(downloadsChannel, (event, ...args: unknown[]) => {
+    if (fromShell(event) && args.length === 0) actions?.recoveryDownloads();
   });
   ipcMain.handle(pasteChannel, (event, ...args: unknown[]) => {
     if (fromShell(event) && args.length === 0) actions?.paste();
@@ -254,43 +272,74 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     return { locale: workspaceLocale(origins.webOrigin, actions?.websiteUrl()) };
   }
 
-  function openWorkspace(focused: Electron.BaseWindow | undefined, path: WorkspacePath, target: 'current' | 'new') {
+  function openWorkspace(focused: Electron.BaseWindow | undefined, workspace: Destination, target: 'current' | 'new') {
     const source = workspaceSource(focused);
     if (!source) return;
-    const href = workspaceUrl(origins.webOrigin, path, source.locale);
+    const href = workspaceUrl(origins.webOrigin, workspace.path, source.locale);
     if (target === 'new' && current) {
       // Let the native menu return focus to its owner before showing the new window.
-      setImmediate(() => loadWorkspace(createProductWindow(), href));
+      setImmediate(() => loadWorkspace(createProductWindow(), { href, workspace }));
     } else if (target === 'current' && source.popup) {
-      loadWorkspace(source.popup, href);
+      loadWorkspace(source.popup, { href, workspace });
     } else openMainWindow(href);
   }
 
-  // Only the main window has the shell's recovery view. Retry the menu destination
+  // A shortcut cannot tell whether a page has unsaved edits. Only focus an
+  // exact landing page, never navigate an existing document or hidden reader.
+  function activateWorkspace(request: WorkspaceLaunch) {
+    if (current && actions?.resumeWorkspace(request.href)) {
+      showWindow(current);
+      return;
+    }
+    for (const window of BrowserWindow.getAllWindows()) {
+      const page = window === current ? actions?.visibleWebsite() : window.webContents;
+      if (!page) continue;
+      const opening = pendingWorkspaces.get(page);
+      if (!opening && (!admittedPages.has(page) || page.isLoadingMainFrame())) continue;
+      if ((opening?.href ?? page.getURL()) !== request.href) continue;
+      showWindow(window);
+      return;
+    }
+    if (!current) openMainWindow(request.href);
+    else loadWorkspace(createProductWindow(), request);
+  }
+
+  // Only the main window has the shell's recovery view. Retry the original start
   // in the same window, even if sign-in redirected the failed request.
-  function loadWorkspace(popup: BrowserWindow, href: string) {
-    void popup.loadURL(href).catch(async (error: NodeJS.ErrnoException) => {
-      if (popup.isDestroyed() || error.code === 'ERR_ABORTED') return;
-      const contents = popup.webContents;
-      const failed = contents.getURL();
-      const stillFailed = () => !contents.isDestroyed() && !admittedPages.has(contents) && contents.getURL() === failed;
-      if (!stillFailed()) return;
-      const back = contents.navigationHistory.canGoBack();
-      const choice = await dialog
-        .showMessageBox(popup, {
-          title: 'REZICS Desktop',
-          type: 'warning',
-          message: 'This workspace could not load.',
-          detail: 'Check your connection and try again.',
-          buttons: ['Try Again', back ? 'Go Back' : 'Close Window'],
-          cancelId: 1,
-        })
-        .catch(() => undefined);
-      if (!choice || !stillFailed() || contents.isLoadingMainFrame()) return;
-      if (choice.response === 0) loadWorkspace(popup, href);
-      else if (back) contents.navigationHistory.goBack();
-      else popup.close();
-    });
+  function loadWorkspace(popup: BrowserWindow, request: WorkspaceLaunch) {
+    const { href, workspace } = request;
+    const contents = popup.webContents;
+    pendingWorkspaces.set(contents, request);
+    void popup
+      .loadURL(href)
+      .catch(async (error: NodeJS.ErrnoException) => {
+        if (popup.isDestroyed() || error.code === 'ERR_ABORTED') return;
+        const failed = contents.getURL();
+        const stillFailed = () =>
+          !contents.isDestroyed() &&
+          pendingWorkspaces.get(contents) === request &&
+          !admittedPages.has(contents) &&
+          contents.getURL() === failed;
+        if (!stillFailed()) return;
+        const back = contents.navigationHistory.canGoBack();
+        const choice = await dialog
+          .showMessageBox(popup, {
+            title: 'REZICS Desktop',
+            type: 'warning',
+            message: `${workspaceName(workspace)} couldn’t load`,
+            detail: 'Check your connection and try again. Your other windows stay open.',
+            buttons: ['Try Again', back ? 'Go Back' : 'Close Window'],
+            cancelId: 1,
+          })
+          .catch(() => undefined);
+        if (!choice || !stillFailed() || contents.isLoadingMainFrame()) return;
+        if (choice.response === 0) loadWorkspace(popup, { href, workspace });
+        else if (back) contents.navigationHistory.goBack();
+        else popup.close();
+      })
+      .finally(() => {
+        if (pendingWorkspaces.get(contents) === request) pendingWorkspaces.delete(contents);
+      });
   }
 
   function setStartup(focused: Electron.BaseWindow | undefined, key?: WorkspaceKey) {
@@ -387,10 +436,10 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
       }),
     );
     const menuLabel = (label: string) => (process.platform === 'win32' ? label : label.replace('&', ''));
-    const destinations = (target: 'current' | 'new') =>
-      workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
-        label: menuLabel(label),
-        click: (_item, window) => openWorkspace(window, path, target),
+    const commands = (target: 'current' | 'new') =>
+      (target === 'current' ? destinations : workspaces).map<Electron.MenuItemConstructorOptions>((workspace) => ({
+        label: menuLabel(workspace.label),
+        click: (_item, window) => openWorkspace(window, workspace, target),
       }));
     const menu: Electron.MenuItemConstructorOptions[] = [
       {
@@ -426,13 +475,9 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         label: menuLabel('&Workspace'),
         submenu: [
           { label: 'Open in This Window', enabled: false },
-          {
-            label: menuLabel('All &Products'),
-            click: (_item, window) => openWorkspace(window, productsPath, 'current'),
-          },
-          ...destinations('current'),
+          ...commands('current'),
           { type: 'separator' },
-          { label: menuLabel('Open in &New Window'), submenu: destinations('new') },
+          { label: menuLabel('Open in &New Window'), submenu: commands('new') },
           {
             label: menuLabel('&At Startup'),
             submenu: [
@@ -450,6 +495,21 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
               })),
             ],
           },
+          ...(process.platform === 'win32'
+            ? [
+                {
+                  label: 'Create Windows Shortc&ut',
+                  submenu: destinations.map<Electron.MenuItemConstructorOptions>((workspace) => ({
+                    label: workspace.label + '…',
+                    click: (_item, window = BrowserWindow.getFocusedWindow() ?? current) => {
+                      const source = workspaceSource(window);
+                      if (window instanceof BrowserWindow && source)
+                        void createWorkspaceShortcut(window, workspace, source.locale);
+                    },
+                  })),
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -471,16 +531,23 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
   if (initial) openMainWindow(initial.href);
   else if (startup) openMainWindow(workspaceUrl(origins.webOrigin, startup.path, state.startup?.locale));
   else openMainWindow(saved?.invalidStartup ? origins.webOrigin : undefined);
-  return (requested) => openMainWindow(requested?.href);
+  return (requested) => {
+    if (requested && 'workspace' in requested) activateWorkspace(requested);
+    else openMainWindow(requested?.href);
+  };
+
+  function showWindow(window: BrowserWindow) {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  }
 
   function openMainWindow(href?: string) {
     let window = current;
     if (!window && !href) window = BrowserWindow.getAllWindows().find((item) => productContents.has(item.webContents));
     if (window) {
       if (href) actions?.navigate(href);
-      if (window.isMinimized()) window.restore();
-      window.show();
-      window.focus();
+      showWindow(window);
     } else {
       createWindow(href);
     }
@@ -528,6 +595,7 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
   function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
     productContents.add(contents);
     contents.on('did-navigate', (_event, _url, status) => {
+      pendingWorkspaces.delete(contents);
       if (status >= 200 && status < 300) admittedPages.add(contents);
       else admittedPages.delete(contents);
     });
@@ -622,6 +690,7 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     const restoredPin = requested ? undefined : state.pins?.find((pin) => sameSubjectPin(pin, state.subject));
     const restoredChapter = requested ? undefined : state.chapter;
     let lastWebsiteUrl = requested ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
+    let openingWorkspace: WorkspaceLaunch | undefined;
     let checkpointTimer: NodeJS.Timeout | undefined;
     let chapterCheck: AbortController | undefined;
     let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
@@ -642,6 +711,9 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         webOrigin: origins.webOrigin,
         entry: linkEntry,
         recovery,
+        ...(recovery && openingWorkspace
+          ? { workspace: workspaceName(openingWorkspace.workspace), downloads: offlineBooks.available }
+          : {}),
         canGoBack: contents.navigationHistory.canGoBack(),
       });
     };
@@ -730,6 +802,7 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
       }
     });
     contents.on('did-navigate', (_event, url) => {
+      openingWorkspace = undefined;
       if (
         pinnedNavigation &&
         (!admittedPages.has(contents) || !sameSubjectPin(pinnedNavigation.pin, subjectPinAt(url, origins.webOrigin)))
@@ -747,7 +820,13 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
       if (!mainFrame || code === -3 || offlineBooks.localView) return;
       showRecovery();
-      if (url === lastWebsiteUrl && unreachableWebsiteCodes.has(code) && isTrustedNavigation(url, websiteOnly)) {
+      // A failed workspace needs its own retry, even with books saved offline.
+      if (
+        !openingWorkspace &&
+        url === lastWebsiteUrl &&
+        unreachableWebsiteCodes.has(code) &&
+        isTrustedNavigation(url, websiteOnly)
+      ) {
         const chapter = parseBookChapterLink(url, origins.webOrigin)?.chapter;
         void offlineBooks.open(chapter ?? '/', true).catch(() => {});
       }
@@ -762,6 +841,8 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
     });
     const navigate = (href: string, pin?: WorkspacePin, restoring = false) => {
       if (!isTrustedNavigation(href, origins)) return;
+      const workspace = workspaceAt(origins.webOrigin, href);
+      openingWorkspace = workspace ? { workspace, href } : undefined;
       navigationIntent++;
       offlineBooks.close();
       cancelPinCheck();
@@ -780,10 +861,10 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         if (!contents.isDestroyed() && !contents.getURL() && !contents.isLoadingMainFrame()) showRecovery();
       });
     };
-    const retry = () => navigate(lastWebsiteUrl);
+    const retry = () => navigate(openingWorkspace?.href ?? lastWebsiteUrl);
     const activeContents = () => offlineBooks.localView?.webContents ?? contents;
     const returnToWebsite = (chapter?: string) => {
-      navigate(chapter === undefined ? origins.webOrigin : origins.webOrigin + chapter);
+      navigate(chapter === undefined ? (openingWorkspace?.href ?? origins.webOrigin) : origins.webOrigin + chapter);
     };
     offlineBooks.attach({
       window,
@@ -836,6 +917,10 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
       retry: () => {
         if (recovery && !linkEntry && !offlineBooks.localView) retry();
       },
+      recoveryDownloads: () => {
+        if (openingWorkspace && recovery && !linkEntry && !offlineBooks.localView && offlineBooks.available)
+          void actions?.openDownloads();
+      },
       setLinkEntry,
       paste() {
         if (linkEntry && window.isFocused() && window.webContents.isFocused()) window.webContents.paste();
@@ -848,13 +933,21 @@ function start(initial: LaunchRoute | undefined): (route?: LaunchRoute) => void 
         return true;
       },
       visibleWebsite: () => (view.getVisible() ? contents : undefined),
+      resumeWorkspace(href) {
+        if (linkEntry || offlineBooks.localView || openingWorkspace?.href !== href) return false;
+        if (recovery && !contents.isLoadingMainFrame()) retry();
+        return true;
+      },
       openPin,
       async openDownloads() {
         cancelPinCheck();
         cancelChapterCheck();
         const ticket = ++navigationIntent;
         if ((await offlineBooks.open('/', false).catch(() => false)) || ticket !== navigationIntent) return;
-        pinNotice(window, 'The download library is unavailable for this Website session.');
+        pinNotice(
+          window,
+          'Can’t open downloaded chapters for this session. Reconnect and check your sign-in, then try again.',
+        );
       },
       back: () => {
         if (linkEntry) return setLinkEntry(false);

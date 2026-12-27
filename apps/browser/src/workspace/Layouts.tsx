@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
-import { Columns2, PanelsTopLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bookmark, Columns2, PanelsTopLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ListRow } from '@rezics/ui/list-row';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -14,11 +15,13 @@ import {
   compatible,
   layoutLimit,
   layoutItems,
+  layoutTabs,
   type LayoutItem,
   openTargets,
   PartialOpen,
   removeLayout,
   saveLayout,
+  saveTabLayout,
   supportsSplit,
   type Target,
 } from './pairing';
@@ -43,16 +46,22 @@ function useOpenTargets() {
 }
 
 function itemDisplay(item: LayoutItem) {
-  if (item.kind === 'note') return item.name ? { title: item.name, detail: 'Research note' } : noteDisplay(item);
+  if (item.kind === 'note') {
+    const { title, detail } = noteDisplay(item);
+    return { title, detail: 'Note · ' + detail };
+  }
   return { title: item.name, detail: item.kind === 'site' ? item.url : describeLink(item) };
 }
 
-function ItemLabel({ item, pair }: { item: LayoutItem; pair?: boolean }) {
+function ItemLabel({ item, pair, pin }: { item: LayoutItem; pair?: boolean; pin?: boolean }) {
   const { title, detail } = itemDisplay(item);
   return (
     <span className="min-w-0">
-      <bdi className="block font-medium wrap-anywhere">{title}</bdi>
-      <small className="block wrap-anywhere" dir="ltr">
+      <bdi className="block font-medium wrap-anywhere">
+        {title}
+        {pin && <small> · New pin</small>}
+      </bdi>
+      <small className="block wrap-anywhere" dir={item.kind === 'note' ? 'auto' : 'ltr'}>
         {detail}
         {pair && item.kind === 'note' && ' · Saved version'}
       </small>
@@ -64,10 +73,12 @@ function OpeningOrder({
   items,
   split,
   remove,
+  pins,
 }: {
   items: LayoutItem[];
   split: boolean;
   remove?: (item: LayoutItem) => void;
+  pins?: Set<string>;
 }) {
   const paired = split && items.length >= 2;
   return (
@@ -81,7 +92,7 @@ function OpeningOrder({
                 {paired && i < 2 && (i === 0 ? ' · Left' : ' · Right')}
               </span>
             </span>
-            <ItemLabel item={item} />
+            <ItemLabel item={item} pin={pins?.has(item.id)} />
           </>
         );
         return (
@@ -106,7 +117,8 @@ function OpenNotice({ items }: { items: LayoutItem[] }) {
   return (
     <p>
       {items.some((i) => i.kind === 'note') && 'Note references stay closed. '}
-      {items.some((i) => i.kind === 'site') && 'Sites open with your existing sign-ins. '}
+      {items.some((i) => i.kind === 'site') &&
+        'Sites open with your existing sign-ins. Check each tab for load errors. '}
       {items.some((i) => i.kind !== 'note' && isLocal(i)) &&
         'Open local files or folders in their tabs to check read access. '}
       {items.some((i) => i.kind !== 'note' && isServer(i)) && 'Servers wait for you to connect.'}
@@ -246,6 +258,200 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
         </p>
       )}
       <OpenNotice items={items} />
+    </Dialog>
+  );
+}
+
+function LayoutFromTabs({ space, tabs, close, saved }: WindowProps & Close & { saved: (name: string) => void }) {
+  const [snapshot] = useState(() => ({ space, choices: layoutTabs(space, tabs), total: tabs.length }));
+  const [ids, select] = useState<number[]>([]);
+  const [query, search] = useState('');
+  const [start, setStart] = useState(0);
+  const [review, setReview] = useState(false);
+  const [name, rename] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [split, setSplit] = useState<boolean>();
+  const step = useRef<HTMLParagraphElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const { choices, total } = snapshot;
+  const term = query.trim().toLowerCase();
+  const visible = term
+    ? choices.filter(({ item }) => {
+        const { title, detail } = itemDisplay(item);
+        return (title + ' ' + detail).toLowerCase().includes(term);
+      })
+    : choices;
+  const selected = choices.filter(({ tabId }) => ids.includes(tabId));
+  const pair = selected[0]?.splitViewId;
+  const paired = supportsSplit() && (split ?? (pair != null && pair >= 0 && pair === selected[1]?.splitViewId));
+  const pins = new Set(selected.filter((tab) => tab.pin).map((tab) => tab.item.id));
+  const skipped = total - choices.length;
+  const page = visible.slice(start, start + layoutLimit);
+  const paged = visible.length > layoutLimit;
+  useEffect(() => {
+    if (review) input.current?.focus();
+    else step.current?.focus();
+  }, [review]);
+
+  return (
+    <Dialog
+      title={review ? 'Review layout' : 'Layout from open tabs'}
+      formClassName="flex max-h-[calc(85dvh-7rem)] flex-col gap-2 md:max-h-[calc(100dvh-10rem)] md:gap-4 [&>:not(.source-links,ol)]:shrink-0 [&>ol]:min-h-20"
+      close={close}
+      disabled={!name.trim() || selected.length < 2}
+      label="Save layout"
+      save={
+        review
+          ? async () => {
+              setSaving(true);
+              try {
+                await saveTabLayout(snapshot.space, name.trim(), selected, paired);
+                saved(name.trim());
+              } catch (error) {
+                setSaving(false);
+                if (/quota/i.test(String(error)))
+                  throw new Error('Profile storage is full. Free up space and try again.');
+                throw error;
+              }
+            }
+          : undefined
+      }
+    >
+      <p ref={step} tabIndex={-1} className="outline-none">
+        {review ? 'Save in ' : 'Choose 2–' + layoutLimit + ' tabs from '}
+        <bdi className="font-semibold text-foreground">{snapshot.space.name}</bdi>.
+        {review
+          ? ' Anyone using this profile can see the saved links.'
+          : ' Use public links only. Tabs stay open and keep their order.'}
+      </p>
+      {review ? (
+        <>
+          <Label className="grid min-w-0 gap-2 leading-snug">
+            Layout name
+            <Input
+              ref={input}
+              autoComplete="off"
+              disabled={saving}
+              value={name}
+              onChange={(event) => rename(event.target.value)}
+              required
+              maxLength={60}
+            />
+          </Label>
+          <div className="actions justify-between">
+            <strong>Opening order · {selected.length}</strong>
+            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setReview(false)}>
+              Change tabs
+            </Button>
+          </div>
+          <OpeningOrder items={selected.map(({ item }) => item)} split={paired} pins={pins} />
+          {supportsSplit() && (
+            <Label className="min-h-11">
+              <Checkbox checked={paired} disabled={saving} onCheckedChange={setSplit} />
+              Open the first two tabs side by side
+            </Label>
+          )}
+          <p>
+            {pins.size > 0 && (pins.size === 1 ? 'One site will be pinned. ' : pins.size + ' sites will be pinned. ')}
+            {selected.some(({ item }) => item.kind === 'note') && 'Notes reopen as last saved. '}
+            Page titles, history and drafts are excluded.
+          </p>
+        </>
+      ) : (
+        <>
+          {skipped > 0 && (
+            <p>
+              {skipped} skipped. Only distinct HTTPS addresses and saved notes qualify. Loading and sleeping tabs,
+              embedded credentials, queries and fragments are excluded.
+            </p>
+          )}
+          {choices.length < 2 ? (
+            <p>Open two different HTTPS pages or saved notes in this window, then try again.</p>
+          ) : (
+            <>
+              {choices.length > filterThreshold && (
+                <Input
+                  type="search"
+                  autoComplete="off"
+                  value={query}
+                  onChange={(event) => {
+                    search(event.target.value);
+                    setStart(0);
+                  }}
+                  aria-label="Filter tabs"
+                  placeholder="Find an address or note"
+                />
+              )}
+              <div className="actions justify-between">
+                <strong role="status">
+                  {ids.length} of {Math.min(layoutLimit, choices.length)} selected
+                </strong>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!ids.length && !visible.length}
+                  onClick={() => select(ids.length ? [] : page.map((tab) => tab.tabId))}
+                >
+                  {ids.length ? 'Clear selection' : paged ? 'Select page' : term ? 'Select matches' : 'Select all'}
+                </Button>
+              </div>
+              {paged && (
+                <div className="actions justify-between">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!start}
+                    onClick={() => setStart(start - layoutLimit)}
+                  >
+                    Previous
+                  </Button>
+                  <small role="status">
+                    {start + 1}–{start + page.length} of {visible.length}
+                  </small>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={start + page.length === visible.length}
+                    onClick={() => setStart(start + layoutLimit)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+              <div key={start} className="source-links min-h-20 min-w-0 divide-y px-1">
+                {page.map(({ tabId, index, item, pin }) => {
+                  const checked = ids.includes(tabId);
+                  return (
+                    <Label key={tabId} className="grid min-w-0 leading-snug">
+                      <Checkbox
+                        checked={checked}
+                        disabled={!checked && ids.length >= layoutLimit}
+                        onCheckedChange={(on) => select(on ? [...ids, tabId] : ids.filter((id) => id !== tabId))}
+                      />
+                      <span className="flex min-w-0 items-center gap-3">
+                        <small className="shrink-0 tabular-nums">Tab {index + 1}</small>
+                        <ItemLabel item={item} pin={pin} />
+                      </span>
+                    </Label>
+                  );
+                })}
+                {!visible.length && <p role="status">No matches. Try another address or note.</p>}
+              </div>
+              <Button
+                type="button"
+                className="ui-control justify-self-end"
+                disabled={selected.length < 2}
+                onClick={() => setReview(true)}
+              >
+                Review layout
+              </Button>
+            </>
+          )}
+        </>
+      )}
     </Dialog>
   );
 }
@@ -399,14 +605,23 @@ export function RestoreLayout({ space, layout, close }: { space: Workspace; layo
   );
 }
 
-type Action = { kind: 'split' } | { kind: 'edit'; layout?: Layout } | { kind: 'remove' | 'open'; layout: Layout };
+type Action =
+  | { kind: 'split' | 'tabs' }
+  | { kind: 'edit'; layout?: Layout }
+  | { kind: 'remove' | 'open'; layout: Layout };
 
 export function Layouts({ space, tabs }: WindowProps) {
   const [action, setAction] = useState<Action>();
   const create = useRef<HTMLButtonElement>(null);
+  const [saved, setSaved] = useState<string>();
+  const result = useRef<HTMLButtonElement>(null);
   const layouts = space.layouts ?? [];
   function close() {
     setAction(undefined);
+    if (action?.kind === 'tabs' || (action?.kind === 'edit' && !action.layout)) {
+      (result.current ?? create.current)?.focus();
+      setSaved(undefined);
+    }
     if (action?.kind === 'remove' && !layouts.some((layout) => layout.id === action.layout.id)) create.current?.focus();
   }
   const available = layoutItems(space);
@@ -421,14 +636,33 @@ export function Layouts({ space, tabs }: WindowProps) {
               Split tabs
             </Button>
           )}
-          <Button ref={create} variant="outline" className="ui-control" onClick={() => setAction({ kind: 'edit' })}>
-            <Plus />
-            New layout
-          </Button>
+          <Menu
+            title="New layout"
+            trigger={
+              <Button ref={create} variant="outline" className="ui-control">
+                <Plus />
+                New layout
+              </Button>
+            }
+            entries={[
+              {
+                type: 'item',
+                label: 'From open tabs',
+                icon: <PanelsTopLeft />,
+                onSelect: () => setAction({ kind: 'tabs' }),
+              },
+              {
+                type: 'item',
+                label: 'From saved items',
+                icon: <Bookmark />,
+                onSelect: () => setAction({ kind: 'edit' }),
+              },
+            ]}
+          />
         </div>
       </div>
       {!layouts.length ? (
-        <p className="empty">Save links and notes to open together.</p>
+        <p className="empty">Save a group of tabs to review and reopen together.</p>
       ) : (
         <ul className="rows">
           {layouts.map((layout) => {
@@ -437,7 +671,12 @@ export function Layouts({ space, tabs }: WindowProps) {
             const missing = layout.itemIds.some((id) => !available.has(id));
             return (
               <ListRow key={layout.id}>
-                <Button variant="ghost" className="row-main" onClick={() => setAction({ kind: 'open', layout })}>
+                <Button
+                  ref={layout.name === saved ? result : undefined}
+                  variant="ghost"
+                  className="row-main"
+                  onClick={() => setAction({ kind: 'open', layout })}
+                >
                   <span className="tile">
                     <Icon />
                   </span>
@@ -476,6 +715,7 @@ export function Layouts({ space, tabs }: WindowProps) {
         </ul>
       )}
       {action?.kind === 'split' && <SplitDialog space={space} tabs={tabs} close={close} />}
+      {action?.kind === 'tabs' && <LayoutFromTabs space={space} tabs={tabs} close={close} saved={setSaved} />}
       {action?.kind === 'edit' && <LayoutEditor space={space} layout={action.layout} close={close} />}
       {action?.kind === 'open' && <RestoreLayout space={space} layout={action.layout} close={close} />}
       {action?.kind === 'remove' && (

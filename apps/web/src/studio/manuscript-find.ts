@@ -1,0 +1,118 @@
+import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
+import { readWithin } from '../kernel/read-deadline';
+import type { StudioResult } from './contract';
+import { sameHostedTarget } from './hosted-contract';
+import { manuscriptNative } from './manuscript-actions';
+import type { ManuscriptItem } from './manuscript-contract';
+import type { ManuscriptBinding } from './manuscript-editor-visit';
+
+type Address = {
+  cursor: string | null;
+  remaining: readonly ManuscriptItem[];
+  start: number;
+  checked: number;
+};
+
+export type DraftHit = { item: ManuscriptItem; passage: EditorPassage };
+export type DraftResults = {
+  query: string;
+  hits: DraftHit[];
+  previous: Address[];
+  origin: Address;
+  next: Address | null;
+  checked: number;
+  issue?: 'changed' | 'unavailable' | undefined;
+};
+export type DraftReturn = { query: string; selection?: { hit: DraftHit; results: DraftResults } };
+
+export function draftPage(
+  query: string,
+  previous: Address[] = [],
+  origin: Address = {
+    cursor: null,
+    remaining: [],
+    start: 0,
+    checked: 0,
+  },
+): DraftResults {
+  return { query, previous, origin, next: origin, checked: origin.checked, hits: [] };
+}
+
+class SearchStopped extends Error {
+  constructor(readonly issue: 'changed' | 'unavailable' | 'denied') {
+    super(issue);
+  }
+}
+
+/** Keep the first unread address on interruption, even inside a single long draft. */
+export async function findDraftText(
+  page: DraftResults,
+  catalogueId: string,
+  { viewer: expectedViewer, locale }: Pick<ManuscriptBinding, 'viewer' | 'locale'>,
+  signal: AbortSignal,
+  current: () => boolean,
+  denied: () => void,
+  update: (results: DraftResults) => void,
+) {
+  const address = { catalogueId, expectedViewer, locale };
+  const active = () => !signal.aborted && current();
+  async function read<T>(request: (signal: AbortSignal) => Promise<StudioResult<T>>) {
+    const result = await readWithin(request, signal, 20_000);
+    if (!active()) throw new SearchStopped('denied');
+    if (result.ok) return result.value;
+    const { kind } = result.error;
+    if (kind === 'denied' || kind === 'withdrawn') throw new SearchStopped('denied');
+    throw new SearchStopped(kind === 'stale' || kind === 'invalid' ? 'changed' : 'unavailable');
+  }
+
+  const limit = 12;
+  let remainingReads = 42;
+  let { next, checked, hits } = page;
+  const progress = (): DraftResults => ({
+    query: page.query,
+    origin: page.origin,
+    previous: page.previous,
+    next,
+    checked,
+    hits,
+  });
+  try {
+    while (active() && next && remainingReads-- && hits.length < limit) {
+      const { cursor, remaining, start }: Address = next;
+      const item = remaining[0];
+      if (!item) {
+        const { items, nextCursor } = await read((signal) =>
+          manuscriptNative.listDocuments({ ...address, cursor }, signal),
+        );
+        if (items.some((row) => row.catalogueId !== catalogueId || row.documentId === catalogueId)) return denied();
+        if (cursor && cursor === nextCursor) throw new SearchStopped('changed');
+        next = items.length || nextCursor ? { cursor: nextCursor, remaining: items, start: 0, checked } : null;
+      } else {
+        const view = await read((signal) =>
+          manuscriptNative.readDocument({ ...address, documentId: item.documentId }, signal),
+        );
+        if (
+          view.authorId !== expectedViewer.accountId ||
+          view.catalogueId !== catalogueId ||
+          view.documentId !== item.documentId
+        )
+          return denied();
+        if (!sameHostedTarget(view, item) || view.headRevisionId !== item.revisionId)
+          throw new SearchStopped('changed');
+        const found = findSnapshotPassages(view.body, page.query, start, limit - hits.length);
+        hits = [...hits, ...found.passages.map((passage) => ({ item, passage }))];
+        if (!start) checked++;
+        if (found.next !== null) next = { cursor, remaining, checked, start: found.next };
+        else {
+          next = remaining.length > 1 || cursor ? { cursor, remaining: remaining.slice(1), start: 0, checked } : null;
+        }
+      }
+      update(progress());
+    }
+  } catch (error) {
+    if (!active()) return;
+    const issue = error instanceof SearchStopped ? error.issue : 'unavailable';
+    if (issue === 'denied') return denied();
+    update({ ...progress(), issue });
+  }
+}

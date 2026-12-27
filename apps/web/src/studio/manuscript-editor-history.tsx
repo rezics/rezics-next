@@ -1,5 +1,5 @@
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -19,6 +19,9 @@ import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { useManuscriptImages } from './manuscript-editor-media';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
+import type { DraftReturn } from './manuscript-find';
+import { findCopy } from './manuscript-find-copy';
+import { ManuscriptFind } from './manuscript-find-view';
 import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import {
@@ -34,7 +37,13 @@ type Context = {
   current: () => boolean;
   denied: () => void;
 };
-export type ChapterReturn = { navigation: VersionNavigation; documentId: string; revisionId: string; filter?: string };
+export type ChapterReturn = {
+  navigation: VersionNavigation;
+  documentId: string;
+  revisionId: string;
+  filter?: string;
+  find?: DraftReturn;
+};
 type Listing = Context & { catalogueId: string } & (
     | {
         kind: 'chapters';
@@ -154,6 +163,8 @@ export function ManuscriptList(props: Listing) {
   const stale = props.kind === 'history' && props.stale;
   const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
   const [page, setPage] = useState<ManuscriptPage & { navigation: VersionNavigation }>();
+  const [find, setFind] = useState(props.kind === 'chapters' ? props.returnTo?.find : undefined);
+  const findButton = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState(props.kind === 'chapters' ? (props.returnTo?.filter ?? '') : '');
   const visible = matchingTitles(page?.items ?? [], filter, locale);
   const [exact, setExact] = useState<ManuscriptView>();
@@ -166,7 +177,8 @@ export function ManuscriptList(props: Listing) {
       ? { navigation: props.returnTo.navigation, focusChapter: props.returnTo.documentId }
       : { navigation: initialVersionNavigation() },
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!find);
+  const returningToList = useRef(false);
   const [error, setError] = useState<StudioFailure>();
   const chapterButton = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLDivElement>(null);
@@ -181,7 +193,7 @@ export function ManuscriptList(props: Listing) {
     if (documentId && current()) heading.current?.focus();
   }, [documentId, current]);
   useEffect(() => {
-    if (!current()) return;
+    if (!current() || find) return;
     const { target } = request;
     const controller = new AbortController();
     const { signal } = controller;
@@ -236,7 +248,20 @@ export function ManuscriptList(props: Listing) {
         if (active()) setLoading(false);
       });
     return () => controller.abort();
-  }, [request, navigation, cursor, catalogueId, documentId, viewer, locale, current, denied, head, observeHistoryHead]);
+  }, [
+    find,
+    request,
+    navigation,
+    cursor,
+    catalogueId,
+    documentId,
+    viewer,
+    locale,
+    current,
+    denied,
+    head,
+    observeHistoryHead,
+  ]);
   useEffect(() => {
     if (documentId) {
       if (exact) preview.current?.focus();
@@ -254,6 +279,11 @@ export function ManuscriptList(props: Listing) {
   const missing = page && request.focusChapter && !page.items.some((item) => item.documentId === request.focusChapter);
   useEffect(() => {
     if (loading || !current() || request.target) return;
+    if (returningToList.current) {
+      returningToList.current = false;
+      findButton.current?.focus();
+      return;
+    }
     if (!documentId && request.navigation.staged && !request.focusChapter && !expired) {
       const destination = notice.current ?? list.current;
       destination?.focus({ preventScroll: true });
@@ -298,6 +328,31 @@ export function ManuscriptList(props: Listing) {
     opener.current?.focus();
   }
   const listId = useId();
+  if (find && props.kind === 'chapters')
+    return (
+      <ManuscriptFind
+        binding={binding}
+        catalogueId={catalogueId}
+        current={current}
+        denied={denied}
+        resume={find}
+        close={() => {
+          setFind(undefined);
+          load({ navigation: page?.navigation ?? navigation });
+          returningToList.current = true;
+        }}
+        open={(selection) => {
+          const { documentId, revisionId } = selection.hit.item;
+          props.open({
+            documentId,
+            revisionId,
+            navigation: page?.navigation ?? navigation,
+            filter,
+            find: { query: selection.results.query, selection },
+          });
+        }}
+      />
+    );
   const ListHeading = props.kind === 'history' ? props.heading : 'h2';
   const versionPeers = identityPeers(
     page?.items ?? [],
@@ -319,7 +374,22 @@ export function ManuscriptList(props: Listing) {
         </ListHeading>
       )}
       {props.kind === 'chapters' && (
-        <p className="studio-help">{props.standalone ? m.studio_workspace_private_help({}, options) : copy.listHelp}</p>
+        <div className="studio-section-heading">
+          <p className="studio-help">
+            {props.standalone ? m.studio_workspace_private_help({}, options) : copy.listHelp}
+          </p>
+          <ToolbarButton
+            label={findCopy[locale].title}
+            icon={<Search />}
+            ref={findButton}
+            disabled={loading}
+            onClick={() => {
+              if (!current()) return;
+              setExact(undefined);
+              setFind({ query: '' });
+            }}
+          />
+        </div>
       )}
       {props.kind === 'history' && props.pinned ? (
         <Button

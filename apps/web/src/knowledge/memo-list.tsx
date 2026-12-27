@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Pin, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ChevronRight, PenLine, Pin, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
@@ -8,6 +8,8 @@ import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, type PageMove } from '../search/visited-pages';
 import { subjectHref } from '../subject/subject-href';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { day, journalDay } from './memo-days';
+import { MemoJournal } from './memo-journal';
 import { MemoFinder } from './memo-finder';
 import { firstMemos, type MemoPosition } from './memo-return';
 import {
@@ -86,6 +88,7 @@ type ListProps = {
   list: Exclude<MemoList, { kind: 'search' }>;
   select: (row: MemoSummary | MemoRevision) => void;
   toggle?: () => void;
+  writeToday?: (() => void) | undefined;
   disabled?: boolean;
   revision?: number;
   selected?: ReadonlySet<string>;
@@ -100,6 +103,7 @@ export function MemoRows({
   list,
   select,
   toggle,
+  writeToday,
   disabled,
   revision = 0,
   selected,
@@ -110,8 +114,11 @@ export function MemoRows({
   const [address, setAddress] = useState<MemoPosition>(() => initial ?? firstMemos());
   const searchable = list.kind === 'active' && operations.can('search');
   const filtering = searchable && Object.keys(address.filters).length > 0;
+  const timeline = !!toggle;
+  const journal = searchable && timeline && !!address.beforeJournal;
   const canRead = operations.can('read');
   const canRestore = list.kind === 'trashed' && operations.can('restore');
+  const heading = useRef<HTMLHeadingElement>(null);
   const change = (next: MemoPosition) => {
     if (!operations.current()) return;
     setAddress(next);
@@ -129,7 +136,11 @@ export function MemoRows({
     if (page && operations.current()) remember?.(address);
   }, [address, page, operations, remember]);
   const failure = typeof result === 'string' ? result : undefined;
-  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    // A short loading state can collapse the phone timeline. Leave the editor alone if focus moved on.
+    const target = heading.current;
+    if (timeline && page && target && document.activeElement === target) target.scrollIntoView({ block: 'start' });
+  }, [page, timeline]);
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const title =
@@ -137,9 +148,11 @@ export function MemoRows({
       ? m.knowledge_history_heading()
       : kind === 'trashed'
         ? m.knowledge_memo_trash()
-        : filtering
-          ? m.notes_workspace_results()
-          : m.knowledge_memo_recent();
+        : journal
+          ? m.notes_daily_journal()
+          : filtering
+            ? m.notes_workspace_results()
+            : m.knowledge_memo_recent();
 
   useEffect(() => {
     let active = true;
@@ -167,7 +180,15 @@ export function MemoRows({
   }, [address, operations, historyId, kind, revision, filtering]);
 
   function move(cursor: string | undefined, direction: PageMove) {
-    change({ filters: address.filters, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
+    change({ ...address, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
+  }
+  function emptyMessage(page: MemoPage) {
+    if (kind === 'history') return m.knowledge_history_empty();
+    if (kind === 'trashed') return m.knowledge_memo_trash_empty();
+    if (journal && !address.filters.q && !page.next)
+      return address.cursor ? m.knowledge_memo_page_empty() : m.notes_daily_empty();
+    if (filtering) return page.next ? m.notes_workspace_sparse() : m.notes_workspace_no_matches();
+    return address.cursor ? m.knowledge_memo_page_empty() : m.knowledge_memo_empty();
   }
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
   const formatted = (value: string) => dates.format(new Date(value));
@@ -182,10 +203,25 @@ export function MemoRows({
   return (
     <section className="min-w-0" aria-label={title}>
       <div className="flex flex-wrap items-center gap-x-1 pb-1">
-        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-24 text-base font-semibold">
+        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-32 text-base font-semibold lg:scroll-mt-44">
           {title}
         </h2>
-        {toggle && (
+        {journal && writeToday && (
+          <Button type="button" variant="outline" className={knowledgeControl} onClick={writeToday} disabled={disabled}>
+            <PenLine aria-hidden /> {m.notes_daily_write()}
+          </Button>
+        )}
+        {searchable && toggle && (
+          <Button
+            variant="ghost"
+            className={knowledgeControl}
+            onClick={() => change(address.beforeJournal ?? journalDay(address, day(new Date().toISOString())))}
+          >
+            {journal ? <ArrowLeft aria-hidden /> : <CalendarDays aria-hidden />}
+            {journal ? m.notes_daily_exit() : m.notes_daily_journal()}
+          </Button>
+        )}
+        {toggle && !journal && (
           <Button variant="ghost" className={knowledgeControl} onClick={toggle}>
             {kind === 'active' ? <Trash2 aria-hidden /> : <ArrowLeft aria-hidden />}
             {kind === 'active' ? m.knowledge_memo_trash() : m.knowledge_memo_recent()}
@@ -202,12 +238,27 @@ export function MemoRows({
           <RefreshCw aria-hidden />
         </Button>
       </div>
+      {journal && (
+        <MemoJournal
+          key={JSON.stringify([address.filters, address.cursor, revision])}
+          operations={operations}
+          locale={locale}
+          date={day(address.filters.from)}
+          choose={(date) => change(journalDay(address, date))}
+        />
+      )}
       {searchable && (
         <MemoFinder
+          key={journal ? 'journal' : 'archive'}
+          journal={journal}
           filters={address.filters}
           embedded={!toggle}
           current={operations.current}
-          apply={(filters) => change(firstMemos(filters))}
+          apply={(filters) => {
+            if (!journal) return change(firstMemos(filters));
+            const { q: _, ...range } = address.filters;
+            change({ ...address, ...firstMemos(filters.q ? { ...range, q: filters.q } : range) });
+          }}
         />
       )}
       {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
@@ -236,7 +287,7 @@ export function MemoRows({
         </p>
       ) : (
         <>
-          {page.examined !== undefined && (
+          {page.examined !== undefined && (!journal || address.filters.q) && (
             <p role="status" className="py-2 text-sm text-muted-foreground">
               <span className="block">{m.notes_workspace_examined({ count: page.examined })}</span>
               {page.next ? page.items.length > 0 && m.notes_workspace_continue() : m.notes_workspace_end()}
@@ -244,17 +295,7 @@ export function MemoRows({
           )}
           {!page.items.length && (
             <p className="py-4 text-sm text-muted-foreground" role="status">
-              {kind === 'history'
-                ? m.knowledge_history_empty()
-                : kind === 'trashed'
-                  ? m.knowledge_memo_trash_empty()
-                  : filtering
-                    ? page.next
-                      ? m.notes_workspace_sparse()
-                      : m.notes_workspace_no_matches()
-                    : address.cursor
-                      ? m.knowledge_memo_page_empty()
-                      : m.knowledge_memo_empty()}
+              {emptyMessage(page)}
             </p>
           )}
           <ul className="divide-y divide-border/80 border-y border-border">
