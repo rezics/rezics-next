@@ -41,9 +41,16 @@ Open **Journal** beside the memo list or go to `/knowledge?view=journal`.
 Sign in if asked. You start on today’s date in your device’s time zone.
 Tap a nearby day or enter a date and choose **Open day**.
 **Earlier entries** and **Later entries**
-skip days without memos. Imported entries use the original date if you kept it.
-**Search this day** looks only within the selected local day. Choosing a new day
-clears that search. **Exit journal** brings back your previous filters and page.
+skip days without memos. Imported entries use the original capture date when
+you keep it. A flomo export has no time zone, so look on the day you imported it.
+If you appended the original date as text, you can search for it there.
+
+**Search this day** looks only within the selected local day. When two entries
+start alike, choose **Show match** on each to compare passages while keeping
+your draft open. Save any writing you want to keep before choosing a passage
+to open that memo in the editor.
+Choosing a new day clears the search. **Exit journal** brings back your previous
+filters and page.
 
 Choose **Month** to see counts by capture date in your device’s time zone.
 Use the month arrows to look around, or **Earlier with notes** and **Later

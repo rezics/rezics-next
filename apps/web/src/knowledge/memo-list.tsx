@@ -148,6 +148,8 @@ export function MemoRows({
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const { q, tag, pinned } = address.filters;
   const scan = (timeline || !!picker) && !journal && filtering && !!(q || (tag && pinned));
+  // Journal pages advance one at a time. A reader can still inspect an individual match.
+  const matchQuery = timeline && searchable && canRead && !picker && !hideExcerpts ? q : undefined;
   const { active, pause } = useMemoWindow(address, revision, operations, filtering ? 'search' : kind, historyId, scan);
   const position = active?.position ?? address;
   const result = active?.result;
@@ -467,10 +469,10 @@ export function MemoRows({
                   ) : (
                     <div className="py-3">{content}</div>
                   )}
-                  {!picker && scan && q && saved && canRead && (
+                  {matchQuery && saved && (
                     <MemoMatch
                       row={saved}
-                      query={q}
+                      query={matchQuery}
                       operations={operations}
                       disabled={!!disabled}
                       refresh={refresh}
