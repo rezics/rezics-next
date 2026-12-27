@@ -1222,7 +1222,12 @@ async function mountModelFilter() {
     admitted: ['realm.discussion_classifications'],
   });
   const model = { id: id(115), type: 'rezics:AIModel', name: 'Translation model' };
-  const ready = { kind: 'ready' as const, page: { ...discussionForm(realmWithForm), subjects: [model] } };
+  const ready = {
+    kind: 'ready' as const,
+    page: { ...discussionForm(realmWithForm), subjects: [model], typeLabels: { [model.type]: 'AI model' } },
+    authors: {},
+    now: new Date().toISOString(),
+  };
   const directory = spyOn(transport, 'readManagedClassifications').mockResolvedValue(ready);
   const { page } = await preparePage(client, { placeId: realmWithForm, preparedSubject: ownerA.subject });
   const returnTo = `/en/realms/${realmWithForm}?view=classification&source=managed&filters=${optionId}&subject=${model.id}&questionsOnly=yes&cursor=private`;
@@ -1247,6 +1252,7 @@ test('only a confirmed opt-in adds the model to the opening, never the primary S
   try {
     await browser.render();
     await browser.settle(() => !!link());
+    expect(link()!.textContent).toContain('AI model');
     expect(directory.mock.calls.at(-1)![0].data).toEqual({
       realmId: realmWithForm,
       subject: ownerA.subject,
@@ -1291,7 +1297,7 @@ test('a different ID with the same label on recheck cannot replace the original 
   try {
     await browser.render();
     await browser.settle(() => !!link());
-    directory.mockResolvedValue({ kind: 'ready', page: { ...ready.page, subjects: [{ ...model, id: id(116) }] } });
+    directory.mockResolvedValue({ ...ready, page: { ...ready.page, subjects: [{ ...model, id: id(116) }] } });
     await act(async () => browser.user.click(link()!));
     await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_link_unavailable()));
     expect(browser.host.textContent).not.toContain(model.name);

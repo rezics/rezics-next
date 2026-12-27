@@ -2,9 +2,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { kernelClient } from '../../../kernel/client';
+import { kernelClient, requestLocale } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
+import { classificationTypeLabels } from '../../realm-community/linked-subject-type-labels';
 import { command, loadPolicy, savePolicy, target, type ReadResult, type WriteResult } from './transport';
 
 async function managerClient(request: Request, subject: string) {
@@ -19,7 +20,12 @@ export const readDiscussionFields = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<ReadResult> => {
     const request = getRequest();
     const client = await managerClient(request, data.subject);
-    return client ? loadPolicy(client, data.realmId, request.signal) : { kind: 'denied' };
+    if (!client) return { kind: 'denied' };
+    const read = await loadPolicy(client, data.realmId, request.signal);
+    if (read.kind !== 'ready') return read;
+    const locale = requestLocale(request) ?? 'en';
+    const typeLabels = await classificationTypeLabels(read.policy, locale, request.signal, 'editor');
+    return { kind: 'ready', policy: { ...read.policy, typeLabels } };
   });
 
 export const writeDiscussionFields = createServerFn({ method: 'POST' })

@@ -4,9 +4,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef, useState } from 'react';
+import { classificationLabels } from '../community/realm-community/classification-labels';
 import {
   DiscussionChoiceLabel,
   DiscussionChoicePicker,
+  type DiscussionChoiceDisplay,
   validDiscussionChoices,
 } from '../community/realm-community/discussion-choice-picker';
 import { initialDiscussionChoices, discussionChoices } from '../community/realm-community/discussion-choices';
@@ -196,14 +198,12 @@ export function useDiscussionForm({
   };
 }
 
-type Ready = Extract<FormResult, { kind: 'ready' }>;
-
-function ChoiceSummary({ page, typeLabels, choices }: Pick<Ready, 'page' | 'typeLabels'> & { choices: string[] }) {
+function ChoiceSummary({ page, labels, choices }: DiscussionChoiceDisplay) {
   const fields = page.fields.map((field) => ({
     field,
     selected: field.options.filter((option) => choices.includes(option.id)),
   }));
-  const preview = fields.flatMap(({ field, selected }) => selected.map((option) => ({ field, option }))).slice(0, 2);
+  const preview = [...labels.values()].filter((label) => choices.includes(label.id)).slice(0, 2);
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-0.5 py-1">
       <span>{m.rfm_title()}</span>
@@ -219,10 +219,9 @@ function ChoiceSummary({ page, typeLabels, choices }: Pick<Ready, 'page' | 'type
           </span>
         );
       })}
-      {preview.map(({ field, option }) => (
-        <span key={option.id} className="line-clamp-2 min-w-0 font-normal">
-          <bdi className="text-muted-foreground">{field.name}</bdi> ·{' '}
-          <DiscussionChoiceLabel page={page} option={option} typeLabels={typeLabels} />
+      {preview.map((label) => (
+        <span key={label.id} className="line-clamp-2 min-w-0 font-normal">
+          <bdi className="text-muted-foreground">{label.field.name}</bdi> · <DiscussionChoiceLabel label={label} />
         </span>
       ))}
       {choices.length > preview.length ? (
@@ -261,21 +260,18 @@ function DiscussionForm({
       {m.rfc_refresh()}
     </Button>
   );
-  const picker =
-    result.kind === 'ready' && result.page.fields.length ? (
-      <DiscussionChoicePicker
-        page={result.page}
-        typeLabels={result.typeLabels}
-        choices={choices}
-        onChange={onChange}
-        disabled={disabled}
-      />
-    ) : null;
-  if (!promotion && !review && result.kind === 'ready')
+  const display =
+    result.kind === 'ready'
+      ? { page: result.page, choices, labels: classificationLabels({ ...result.page, typeLabels: result.typeLabels }) }
+      : null;
+  const picker = display?.page.fields.length ? (
+    <DiscussionChoicePicker {...display} onChange={onChange} disabled={disabled} />
+  ) : null;
+  if (!promotion && !review && display)
     return (
       <NativeDisclosure
         className="border-t border-border [&_:focus]:scroll-mb-28"
-        label={<ChoiceSummary page={result.page} typeLabels={result.typeLabels} choices={choices} />}
+        label={<ChoiceSummary {...display} />}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 flex-[1_1_18rem] text-muted-foreground">{m.rfc_description()}</p>

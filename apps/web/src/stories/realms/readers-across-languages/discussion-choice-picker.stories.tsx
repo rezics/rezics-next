@@ -2,6 +2,7 @@ import type { DiscussionClassificationsPage } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { classificationLabels } from '../../../community/realm-community/classification-labels';
 import { DiscussionChoicePicker } from '../../../community/realm-community/discussion-choice-picker';
 import { m } from '../../../paraglide/messages.js';
 
@@ -68,14 +69,36 @@ function authorPage(long: boolean): DiscussionClassificationsPage {
   };
 }
 
-function Author({ long = false }: { long?: boolean }) {
-  const [page] = useState(() => authorPage(long));
+function editionsPage() {
+  const page = authorPage(false);
+  page.subjects = [id(81), id(82)].map((id) => ({ id, name: 'Snow Country', type: 'bf:Instance' }));
+  page.fields[0] = {
+    ...page.fields[0]!,
+    name: 'Edition',
+    options: [
+      { id: id(2), label: 'Translations', managerOnly: false },
+      { id: id(3), subjectId: id(81), parentId: id(2), managerOnly: false },
+      { id: id(4), subjectId: id(82), parentId: id(2), managerOnly: false },
+      { id: id(5), label: 'Original', managerOnly: true },
+    ],
+  };
+  page.fields[1] = {
+    ...page.fields[1]!,
+    name: 'Reading group selection',
+    options: [{ id: id(7), subjectId: id(81), managerOnly: false, restrictedWith: [id(2)] }],
+  };
+  return page;
+}
+
+function Author({ page = authorPage(false) }: { page?: DiscussionClassificationsPage }) {
   const [choices, change] = useState(selected);
+  const typeLabels = { 'bf:Instance': m.realm_reading_schedule_edition() };
+  const labels = classificationLabels({ ...page, typeLabels });
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-3 py-6">
       <h1 className="text-lg font-medium">{page.thread?.title}</h1>
       <h2 className="border-t pt-4 font-semibold">{m.rfm_title()}</h2>
-      <DiscussionChoicePicker page={page} choices={choices} onChange={change} />
+      <DiscussionChoicePicker page={page} labels={labels} choices={choices} onChange={change} />
     </main>
   );
 }
@@ -90,7 +113,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ParticipatingAuthor: Story = {};
-export const ManyBranches: Story = { render: () => <Author long /> };
+export const ManyBranches: Story = { render: () => <Author page={authorPage(true)} /> };
+export const SameTitle: Story = { render: () => <Author page={editionsPage()} /> };
 
 export const KeepCombination: Story = {
   tags: ['!dev', 'interaction'],

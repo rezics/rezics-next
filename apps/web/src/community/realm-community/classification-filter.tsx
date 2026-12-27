@@ -1,4 +1,4 @@
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker, entityPickerDistinctions, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Label } from '@rezics/ui/shadcn/label';
 import { searchContentSubjects } from '../../threads/content-subject-search';
 import type { CommunityVisitApplication } from '../contract/visit';
@@ -106,19 +106,35 @@ export function optionPath(option: ClassificationLabel, descriptionId?: string) 
   );
 }
 
+/** Restore the same distinction on the opening chip and when reopening its picker. */
+export function openingFilterSubject({ page, labels, query }: Pick<FilterProps, 'page' | 'labels' | 'query'>) {
+  if (!query.subjectId) return;
+  const ids = new Set([...labels.values()].map((item) => item.subject?.id));
+  ids.add(query.subjectId);
+  const subjects = page.subjects
+    .filter((subject) => ids.has(subject.id))
+    .map((subject) => ({
+      id: subject.id,
+      title: subject.name,
+      types: [subject.type],
+      typeLabel: page.typeLabels?.[subject.type] ?? subject.type,
+      cover: null,
+    }));
+  const chosen = subjects.find((subject) => subject.id === query.subjectId);
+  if (!chosen) return;
+  const distinction = entityPickerDistinctions(subjects).get(chosen.id);
+  const name = distinction
+    ? [chosen.title, chosen.typeLabel, distinction.preview?.text].filter(Boolean).join(' · ')
+    : chosen.title;
+  return { name, item: { ...chosen, ...(distinction ? { distinction } : {}) } };
+}
+
 function FilterDraft({ page, labels, query, path, coverSrc }: FilterProps) {
   const picker = useId();
-  const [linked, link] = useState<EntityPickerSubject[]>(() =>
-    page.subjects
-      .filter((subject) => subject.id === query.subjectId)
-      .map((subject) => ({
-        id: subject.id,
-        title: subject.name,
-        types: [subject.type],
-        typeLabel: subject.type,
-        cover: null,
-      })),
-  );
+  const [linked, link] = useState<EntityPickerSubject[]>(() => {
+    const selected = openingFilterSubject({ page, labels, query });
+    return selected ? [selected.item] : [];
+  });
   const [questionsOnly, questions] = useState(!!query.questionsOnly);
   const [answerStatus, status] = useState(query.answerStatus);
   const [selected, select] = useState(() => choiceIds(query.filters));

@@ -4,7 +4,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { ListTree } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { classificationLabels, fullLabel } from '../community/realm-community/classification-labels';
+import {
+  classificationLabels,
+  fullLabel,
+  publicClassificationLabels,
+} from '../community/realm-community/classification-labels';
 import { ClassificationName } from '../community/realm-community/classification-name';
 import { useClassificationVisit } from '../community/realm-community/classification-visit';
 import { DiscussionChoicePicker, validDiscussionChoices } from '../community/realm-community/discussion-choice-picker';
@@ -20,7 +24,10 @@ import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from './authoring-departure';
 
 type Context = { realmId: string; threadId: string; openingRevisionId: string; isCurrent: () => boolean };
-type Page = DiscussionClassificationsPage & { thread: NonNullable<DiscussionClassificationsPage['thread']> };
+type Page = DiscussionClassificationsPage & {
+  thread: NonNullable<DiscussionClassificationsPage['thread']>;
+  typeLabels: Record<string, string>;
+};
 
 export function ThreadClassification({ realmId, threadId, openingRevisionId, isCurrent }: Context) {
   const visit = useClassificationVisit(realmId, {
@@ -61,12 +68,12 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
       return null;
     return (
       <div data-slot="thread-classification" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        {page.labels.map((item) => (
+        {publicClassificationLabels(page).map((item) => (
           <ClassificationLink
             key={item.choiceId}
             href={managedHref('/' + visit.locale + '/realms/' + realmId, { filters: item.choiceId })}
             current={visit.resultCurrent}
-            label={item.fieldName + ' › ' + item.name}
+            label={item.label}
             approved={item.source === 'approval'}
           />
         ))}
@@ -366,6 +373,7 @@ function ClassificationEditor({
           {!conflict ? (
             <DiscussionChoicePicker
               page={page}
+              labels={labels}
               choices={choices}
               disabled={pendingSave}
               onChange={(next) => {

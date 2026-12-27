@@ -162,6 +162,12 @@ export const RefileAsAuthor: Story = {
     const edit = () => view.findByRole('button', { name: m.rcm_edit() });
     const save = () => view.getByRole('button', { name: m.rcm_save() });
     await userEvent.click(await edit());
+    const topic = await view.findByRole('checkbox', { name: /Translation/ });
+    const model = view.getByRole('checkbox', { name: /NLLB-200/ });
+    await expect(topic).toHaveAccessibleName(/Translation · .+/);
+    await expect(topic).not.toHaveAccessibleName(/skos:Concept/);
+    await expect(model).toHaveAccessibleName(/NLLB-200 · .+/);
+    await expect(model).not.toHaveAccessibleName(/rezics:AIModel/);
     await userEvent.click(await view.findByRole('checkbox', { name: /Featured/ }));
     await userEvent.click(save());
     await expect(await view.findByText(m.rcm_change_denied())).toBeVisible();

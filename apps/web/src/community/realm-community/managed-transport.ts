@@ -15,7 +15,7 @@ import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { discussionOpening, fields, id, revision, subjects, target } from './discussion-policy-schema';
-import { discussionStarters, type DiscussionStarters } from './discussion-starters';
+import { displayClassifications } from './discussion-starters';
 import {
   cursor,
   classificationSelection,
@@ -75,7 +75,7 @@ export type DiscussionDecision = v.InferOutput<typeof decision>;
 type Changed = { kind: 'saved'; revision: number } | { kind: 'conflict' | 'invalid' | 'unknown' | 'denied' };
 type ReadFailure = { kind: 'stale' | 'unavailable' } | { kind: 'denied'; refreshExposure?: true };
 type Ready = { kind: 'ready'; page: DiscussionClassificationsPage };
-type Read = (Ready & DiscussionStarters) | ReadFailure;
+type Read = Awaited<ReturnType<typeof displayClassifications<DiscussionClassificationsPage>>> | ReadFailure;
 
 function matches(page: DiscussionClassificationsPage, realmId: string, query: DiscussionClassificationsQuery) {
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
@@ -148,8 +148,7 @@ export const readManagedClassifications = createServerFn({ method: 'GET' })
         2500,
       );
       if (result.kind !== 'ready') return result;
-      const starters = await discussionStarters(result.client, result.page.discussions, request.signal);
-      return { kind: 'ready', page: result.page, ...starters };
+      return await displayClassifications(result.client, result.page, locale, request.signal, query.subjectId);
     } catch (error) {
       return isPlatformClosedError(error) ? { kind: 'denied', refreshExposure: true } : { kind: 'unavailable' };
     }
