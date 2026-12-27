@@ -148,6 +148,9 @@ export type PublicFilterConsumerStatus =
     }>
   | PublicFilterConsumerUnavailable;
 
+/** Internal identity from a verified cursor or a fresh page's confirmed invalidation. */
+export type FacetObservation = Readonly<{ kind: 'continuation' | 'retirement' | 'replacement'; observation: string }>;
+
 export type BookViewSettlement = Readonly<{ registration: string; releaseDigest: string; bootstrap: string }>;
 
 export type PublicFilterConsumerRepair =
@@ -178,6 +181,9 @@ export interface PublicFilterConsumerOperations {
       plan: PublicCanonicalCaptureInput;
       snapshot: 'pit' | 'prepared';
       predecessor?: PublicFilterConsumer;
+      /** Host has installed the durable preparation worker for statement facets. */
+      scheduleFacet?: true;
+      facetObservation?: FacetObservation;
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture>;

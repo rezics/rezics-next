@@ -100,7 +100,7 @@ import {
   searchFilterWithScope,
   type SearchResourceScope,
 } from './advanced-scope';
-import { applySearchFacetState, requestParams } from './search-application';
+import { applySearchFacetState, requestParams, searchFacetRetry, type SearchFacetRetry } from './search-application';
 import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
@@ -451,13 +451,29 @@ export function SearchPage({
     );
     return () => controller.abort();
   }, [sourceData, presentedData, standalone, locale]);
-  data = useMemo(
+  const initialPage = useMemo(
     () =>
       presentedData && initialOptions && initialOptions.owner === sourceData
         ? applySearchFacetState(presentedData, initialOptions.state, locale)
         : presentedData,
     [presentedData, sourceData, initialOptions, locale],
   );
+  // Never carry an option label to another page, reader or language, including a return to the same URL.
+  const visit = useMemo(
+    () => ({}),
+    [initialPage, locale, query, cursor, session, readerOwner, fixedResourceScope?.kind, fixedResourceScope?.id],
+  );
+  const currentVisit = useRef(visit);
+  currentVisit.current = visit;
+  const [retry, setRetry] = useState<{ owner: typeof visit; value: SearchFacetRetry }>();
+  const recovered = retry?.owner === visit ? retry.value : undefined;
+  const recoveredLabels = recovered && 'labels' in recovered ? recovered.labels : undefined;
+  data = useMemo(() => {
+    if (!initialPage || !recovered) return initialPage;
+    return 'initial' in recovered
+      ? applySearchFacetState(initialPage, recovered.initial, locale)
+      : { ...initialPage, selectedFacetLabels: { ...initialPage.selectedFacetLabels, ...recovered.labels } };
+  }, [initialPage, recovered, locale]);
   if (data)
     data = searchPageForRecovery(
       data,
@@ -869,9 +885,13 @@ export function SearchPage({
         ? selectedLanguage?.needsRepair
           ? m.search_resource_language_repair({ value }, options)
           : (selectedLanguage?.canonical ?? value)
-        : initialOptionsPending
+        : initialOptionsPending || data?.recovery?.status === 'loading'
           ? m.candidate_loading({}, options)
-          : m.search_constraint_identity_value_unavailable({}, options);
+          : data?.recovery?.status === 'index-not-ready' ||
+              data?.recovery?.status === 'source-not-ready' ||
+              (data?.refinement?.initial?.status === 'preparing' && !recoveredLabels?.[property])
+            ? m.search_constraint_identity_value_preparing({}, options)
+            : m.search_constraint_identity_value_unavailable({}, options);
     add(
       key,
       `${
@@ -1802,6 +1822,13 @@ export function SearchPage({
             ...refinement,
             properties,
           }}
+          selectedLabels={Object.fromEntries(
+            Object.entries(recoveredLabels ?? {}).flatMap(([property, labels]) => {
+              const first = facetValues[property]?.[0];
+              const name = first && labels[first]?.text;
+              return name ? [[property, name]] : [];
+            }),
+          )}
           showSummary={false}
           deferNavigation
           onConditionsChange={(next) =>
@@ -1859,20 +1886,24 @@ export function SearchPage({
               response,
               data.refinement?.deferred ? 'checked-book' : requiresCurrentReader ? 'personal' : 'public-anonymous',
             );
-            if (!signal.aborted && sourceData && currentData.current === sourceData && currentView.current()) {
+            if (!signal.aborted && sourceData && currentVisit.current === visit && currentView.current()) {
               if (state) setInvalidation({ owner: sourceData, state });
-              else if (
-                response.status === 'ready' &&
-                data.refinement?.initial?.status !== 'ready' &&
-                data.refinement?.deferred?.length === facets.length &&
-                data.refinement.deferred.every(
-                  ({ property, size }, index) =>
-                    property === facets[index]?.property &&
-                    size === facets[index]?.size &&
-                    facets[index]?.cursor === undefined,
-                )
+              if (
+                state ||
+                response.status === 'restart' ||
+                response.status === 'refused' ||
+                response.status === 'withheld'
               )
-                setInitialOptions({ owner: sourceData, state: response });
+                setRetry(undefined);
+              else if (response.status === 'ready') {
+                const update = searchFacetRetry(data, facets, response, locale);
+                if (update)
+                  setRetry((previous) => {
+                    if (previous?.owner !== visit || 'initial' in update) return { owner: visit, value: update };
+                    if ('initial' in previous.value) return previous;
+                    return { owner: visit, value: { labels: { ...previous.value.labels, ...update.labels } } };
+                  });
+              }
             }
             return response;
           }}

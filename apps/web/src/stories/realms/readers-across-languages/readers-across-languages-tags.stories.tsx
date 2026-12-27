@@ -84,7 +84,7 @@ export const BrowseTaggedDiscussions: Story = {
     await expect(canvas.getByRole('link', { name: translationTag.name })).toHaveAttribute('aria-current', 'true');
     await userEvent.click(canvas.getByRole('link', { name: m.rw_discovery_qa_next() }));
     await expect(await canvas.findByRole('link', { name: 'Annotated editions' })).toBeVisible();
-    await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.subject_tags() })).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.realm_tags_switch() })).toHaveFocus());
     await expect(canvas.getByRole('link', { name: m.rw_discovery_qa_back() })).toHaveAttribute(
       'href',
       expect.stringContaining('?view=tags&tagCursor=more_tags'),
@@ -195,6 +195,7 @@ export const DiscoverBeyondThisWindow: Story = {
         await waitFor(() => expect(empty).toHaveFocus());
         await expect(view.queryByRole('link', { name: m.rw_discover_concept() })).toBeNull();
         await expect(view.queryByRole('region', { name: translationTag.name })).toBeNull();
+        await expect(view.queryByRole('heading', { name: m.realm_tags_switch() })).toBeNull();
       }
       await expect(visit?.router.state.location.publicHref).toBe(selected);
       const back = view.getByRole('link', { name: m.rw_discovery_qa_back() });
@@ -234,7 +235,7 @@ export const PageTagsAndDiscussionsIndependently: Story = {
     const results = { 1: '', 2: '&threadCursor=more_topics', 3: '&threadCursor=last_topics' };
     type Page = 1 | 2 | 3;
     const href = (tagPage: Page, topicPage: Page) => base + tagWindows[tagPage].query + results[topicPage];
-    const tags = () => within(view.getByRole('region', { name: m.subject_tags() }));
+    const tags = () => within(view.getByRole('region', { name: m.realm_tags_switch() }));
     const discussions = () => within(view.getByRole('region', { name: pagingNotes.name }));
 
     async function open(link: HTMLElement, tagPage: Page, topicPage: Page, focus: 'tags' | 'results') {
@@ -242,7 +243,7 @@ export const PageTagsAndDiscussionsIndependently: Story = {
       await expect(link).toHaveAttribute('href', destination);
       await activate(link);
       await waitFor(() => expect(visit?.router.state.location.publicHref).toBe(destination));
-      const name = focus === 'tags' ? m.subject_tags() : pagingNotes.name;
+      const name = focus === 'tags' ? m.realm_tags_switch() : pagingNotes.name;
       await waitFor(() => expect(view.getByRole('heading', { level: 2, name })).toHaveFocus());
       const list = tags();
       const selected = discussions();
@@ -299,6 +300,61 @@ export const PageTagsAndDiscussionsIndependently: Story = {
     await open(tags().getByRole('link', { name: m.rw_discovery_qa_first() }), 1, 2, 'tags');
     await open(discussions().getByRole('link', { name: m.subject_discussion_first_page() }), 1, 1, 'results');
     await expect(tags().getByRole('link', { name: pagingNotes.name })).toHaveAttribute('aria-current', 'true');
+  },
+};
+
+const laterNotes = `${directoryPath}&tag=${pagingNotes.id}&tagCursor=more_tags&threadCursor=more_topics`;
+
+export const LaterTaggedDiscussions: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={laterNotes}
+      prepareFixture={prepareTagPaging}
+      onReady={capture}
+    />
+  ),
+};
+
+export const SwitchTagAndReturn: Story = {
+  ...LaterTaggedDiscussions,
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const locale = getLocale();
+    const search = () => view.getByRole('searchbox', { name: m.realm_tags_filter_titles() });
+    const switcher = () => within(view.getByRole('region', { name: m.realm_tags_switch() }));
+    const translation = () => switcher().getByRole('link', { name: translationTag.name });
+    const count = m.realm_tags_minimum_topic_count({ count: '2' });
+    const hint = m.realm_tags_switch_hint({ name: pagingNotes.name });
+    const target = `/${locale}${directoryPath}&tag=${translationTag.id}&tagCursor=more_tags`;
+
+    await view.findByRole('region', { name: pagingNotes.name });
+    await userEvent.type(search(), 'compare{Enter}');
+    await expect(await view.findByText('compare')).toBeVisible();
+    await expect(switcher().queryByRole('link', { name: pagingNotes.name })).toBeNull();
+    await expect(switcher().getByText(hint)).toBeVisible();
+    await expect(translation()).toHaveAccessibleDescription(`${count} ${hint}`);
+    await expect(translation()).toHaveAttribute('href', target);
+    await activate(translation());
+
+    await waitFor(() => expect(view.getByRole('heading', { name: translationTag.name })).toHaveFocus());
+    await expect(visit?.router.state.location.publicHref).toBe(target);
+    await expect(search()).toHaveValue('');
+    await expect(view.getByRole('link', { name: translationTag.discussions[0]!.title! })).toBeVisible();
+    await expect(translation()).toHaveAccessibleDescription(count);
+    await expect(view.getByRole('link', { name: m.rw_discovery_qa_back() })).toHaveAttribute(
+      'href',
+      `/${locale}${laterWindow}`,
+    );
+
+    visit!.router.history.back();
+    await waitFor(() => expect(translation()).toHaveFocus());
+    await expect(visit?.router.state.location.publicHref).toBe(`/${locale}${laterNotes}`);
+    await expect(search()).toHaveValue('compare');
+    await expect(switcher().getByText(hint)).toBeVisible();
   },
 };
 

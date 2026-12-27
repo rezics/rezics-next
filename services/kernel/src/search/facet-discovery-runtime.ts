@@ -323,7 +323,13 @@ export async function readFacetDiscovery(
       ...(input.kinds ? { kinds: input.kinds } : {}),
       ...(input.scope ? { scope: input.scope } : {}),
     };
-    const captured = await provider.operations.captureFacet({ plan }, context);
+    // A continuation may only reopen its own prepared population. Keep the
+    // authenticated position separate from the canonical registration.
+    const previous = positions[index];
+    const captured = await provider.operations.captureFacet(
+      { plan, ...(previous && { facetObservation: previous.observation }) },
+      context,
+    );
     charge(captured.cost, captured.preparation);
     if (captured.status !== 'captured') {
       if (
@@ -338,7 +344,6 @@ export async function readFacetDiscovery(
     const snapshot = captured.queried.snapshot;
     // Direct admission is deliberately closed until its independent native proof exists.
     if (snapshot.kind !== 'prepared') throw ready();
-    const previous = positions[index];
     if (
       previous &&
       (previous.searchGeneration !== provider.generation ||
@@ -360,7 +365,7 @@ export async function readFacetDiscovery(
   if (preparing || reads.length !== input.facets.length) throw ready();
   checkDeadline();
   const page = await provider.operations.pageFacets({ reads }, context);
-  charge(page.cost);
+  charge(page.cost, page.status === 'unready' ? page.preparation : undefined);
   if (page.status !== 'ready') {
     if (
       page.status === 'unready' &&
@@ -411,7 +416,7 @@ export async function readFacetDiscovery(
   }
   checkDeadline();
   const final = await page.finalize();
-  charge(final.cost);
+  charge(final.cost, final.status === 'changed' ? final.preparation : undefined);
   if (final.status !== 'current') {
     if (final.status === 'changed' && positions.some(Boolean)) throw restart();
     throw ready();

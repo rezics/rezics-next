@@ -1,6 +1,7 @@
 import realm from '../../../kernel/recorded/realm.json';
 import { receipt } from '../../realms/claims/claim-workflow/example';
 import { useMemo } from 'react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
@@ -15,6 +16,11 @@ import { reviewExample, reviewRequest } from './review-workflow/example';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 
+const namesake = {
+  realmId: '01a1a000-0000-7000-8000-000000000012',
+  requestId: '01a1a000-0000-7000-8000-000000000098',
+};
+
 function CurrentReview({
   count = 1,
   sharedClaim = false,
@@ -24,25 +30,12 @@ function CurrentReview({
   uncertain = false,
   inspectionUnavailable = false,
   readbackUnavailable = false,
+  otherRealm = false,
 }) {
-  const realmId = sharedClaim ? receipt.realmId : reviewRequest.realmId;
+  const target = otherRealm ? namesake : reviewRequest;
+  const realmId = sharedClaim ? receipt.realmId : target.realmId;
   const example = useMemo(() => {
     if (uncertain) return reviewExample('uncertain');
-    if (readbackUnavailable) {
-      const success = reviewExample('success');
-      let lostQueue = false;
-      return {
-        ...success,
-        adapter: {
-          ...success.adapter,
-          read: async (input: Parameters<RealmClaimReviewAdapter['read']>[0]) => {
-            if (input.inspectRequestId || lostQueue) return success.adapter.read(input);
-            lostQueue = true;
-            return { kind: 'unavailable' as const };
-          },
-        },
-      };
-    }
     const applicants = [
       ['River Chen', 'river'],
       ['Lucía Vidal', 'lucia'],
@@ -53,13 +46,20 @@ function CurrentReview({
     const rows = Array.from({ length: count }, (_, index) => {
       const [label, handle] = applicants[index % applicants.length]!;
       const requestId =
-        sharedClaim && !index ? receipt.requestId : `01a1a000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`;
+        !index && readbackUnavailable
+          ? target.requestId
+          : sharedClaim && !index
+            ? receipt.requestId
+            : `01a1a000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`;
       return {
         ...reviewRequest,
         realmId,
         requestId,
         requestedAt: new Date(Date.parse(reviewRequest.requestedAt) - index * 3600000).toISOString(),
-        claimantAccountId: `01a1a000-0000-7000-8000-${String(index + 101).padStart(12, '0')}`,
+        claimantAccountId:
+          !index && readbackUnavailable
+            ? reviewRequest.claimantAccountId
+            : `01a1a000-0000-7000-8000-${String(index + 101).padStart(12, '0')}`,
         claimant: concealed
           ? { label: 'Claimant', href: null }
           : {
@@ -93,11 +93,36 @@ function CurrentReview({
         : { state: 'unavailable' },
     };
     const initial: RealmClaimReviewRead = { kind: 'ready', page };
-    let applied = false;
+    let applied: (typeof rows)[number] | undefined;
+    let loseReadback = readbackUnavailable;
+    const approvedAt = '2026-10-31T10:05:00.000Z';
     const adapter: RealmClaimReviewAdapter = {
       read: async (input) => {
         if (input.realmId !== realmId) return { kind: 'denied' };
-        if (applied) return { kind: 'ready', page: { ...page, claimRequests: [], next: null } };
+        if (applied) {
+          if (input.cursor || input.inspectRequestId !== applied.requestId) return { kind: 'denied' };
+          if (loseReadback) {
+            loseReadback = false;
+            return { kind: 'unavailable' };
+          }
+          const { requestId, orphanedAt, requestedAt } = applied;
+          return {
+            kind: 'ready',
+            page: {
+              ...page,
+              claimRequests: [],
+              next: null,
+              selectedRequest: {
+                state: 'approved',
+                requestId,
+                orphanedAt,
+                requestedAt,
+                approvedAt,
+                currentEpisode: false,
+              },
+            },
+          };
+        }
         if (input.inspectRequestId) {
           const selected = rows.find((row) => row.requestId === input.inspectRequestId);
           if (!selected || input.cursor || inspectionUnavailable) return { kind: 'unavailable' };
@@ -110,8 +135,9 @@ function CurrentReview({
       },
       approve: async (input) => {
         const row = rows.find((item) => item.requestId === input.requestId);
-        if (!sharedClaim || applied || input.realmId !== realmId || !row) return { kind: 'conflict' };
-        applied = true;
+        if ((!sharedClaim && !readbackUnavailable) || applied || input.realmId !== realmId || !row)
+          return { kind: 'conflict' };
+        applied = row;
         return {
           kind: 'approved',
           claim: {
@@ -120,13 +146,24 @@ function CurrentReview({
             claimantAccountId: row.claimantAccountId,
             state: 'owned',
             orphanedAt: row.orphanedAt,
-            approvedAt: '2026-10-31T10:05:00.000Z',
+            approvedAt,
           },
         };
       },
     };
     return { initial, adapter };
-  }, [sharedClaim, realmId, count, concealed, context, long, uncertain, inspectionUnavailable, readbackUnavailable]);
+  }, [
+    sharedClaim,
+    realmId,
+    target,
+    count,
+    concealed,
+    context,
+    long,
+    uncertain,
+    inspectionUnavailable,
+    readbackUnavailable,
+  ]);
   return (
     <PatternStory visitor="Signed In" path={`/realms/${realmId}/claims`}>
       <AppShell>
@@ -158,7 +195,7 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   const queue = view.getByRole('list', { name: m.realm_review_queue() });
   const button = within(queue).getByRole('button', { name: m.realm_review_review() });
   await expect(button).toBeEnabled();
-  await expect(button).toHaveAccessibleDescription(/01a1…000101/);
+  await expect(button).toHaveAccessibleDescription(/@river/);
   await expect(view.getByRole('link', { name: /Readers across languages/ })).toHaveAttribute(
     'href',
     localizeHref(`/realms/${reviewRequest.realmId}`),
@@ -172,7 +209,10 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   await expect(confirmation).toHaveFocus();
   await expect(view.queryByRole('list', { name: m.realm_review_queue() })).toBeNull();
   await expect(confirmation.querySelectorAll('time')).toHaveLength(3);
-  await expect(confirmation).toHaveTextContent('01a1a000-0000-7000-8000-000000000101');
+  await expect(confirmation).toHaveTextContent('@river');
+  await expect(confirmation).toHaveTextContent(shortenIdentifier(reviewRequest.realmId));
+  await expect(confirmation).toHaveTextContent('01a1…000001');
+  await expect(confirmation).not.toHaveTextContent('01a1a000-0000-7000-8000-000000000101');
   await expect(confirmation.scrollWidth).toBeLessThanOrEqual(confirmation.clientWidth + 1);
   await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_review_cancel() }));
   await expect(view.queryByRole('region', { name: m.realm_review_confirm_heading() })).toBeNull();
@@ -191,7 +231,9 @@ export const TwentyRequests: Story = {
     await expect(openers()).toHaveLength(20);
     await userEvent.click(openers()[19]!);
     const confirmation = await page.findByRole('region', { name: m.realm_review_confirm_heading() });
-    await expect(confirmation).toHaveTextContent('01a1a000-0000-7000-8000-000000000120');
+    await expect(confirmation).toHaveTextContent('@river-reads19');
+    await expect(confirmation).toHaveTextContent('01a1…000020');
+    await expect(confirmation).not.toHaveTextContent('01a1a000-0000-7000-8000-000000000120');
     await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_review_cancel() }));
     await expect(openers()[19]).toHaveFocus();
   },
@@ -254,15 +296,33 @@ export const UnavailableCurrentInspection: Story = {
 
 export const AcceptedApprovalWithUnavailableQueue: Story = {
   args: { readbackUnavailable: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(await within(canvasElement).findByRole('main'));
+  play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: m.realm_review_review() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_review_confirm() }));
     const receipt = await canvas.findByRole('status', { name: m.realm_review_success() });
     await expect(receipt).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(reviewRequest.realmId))).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(reviewRequest.requestId))).toBeVisible();
     await expect(canvas.getByText(m.realm_review_refresh_after_approval())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.realm_review_refresh() })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: m.realm_review_restart() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.realm_review_retry() })).toBeNull();
+  },
+};
+
+/** Same title and claimant, different Realm and request. A recovered read keeps the accepted pair. */
+export const NamesakeQueueRecovery: Story = {
+  args: { readbackUnavailable: true, otherRealm: true },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_review_review() }));
+    await expect(await canvas.findByText(shortenIdentifier(namesake.realmId))).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(namesake.requestId))).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_review_confirm() }));
+    await expect(await canvas.findByText(m.realm_review_refresh_after_approval())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_review_refresh() }));
+    await expect(await canvas.findByRole('button', { name: m.realm_review_review_current() })).toBeEnabled();
+    await expect(canvas.getByText(shortenIdentifier(namesake.realmId))).toBeVisible();
+    await expect(canvas.getByText(shortenIdentifier(namesake.requestId))).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
   },
 };

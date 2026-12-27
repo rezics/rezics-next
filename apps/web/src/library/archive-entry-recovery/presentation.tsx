@@ -30,9 +30,10 @@ export function statusLabel(status: string): string {
     case 'create':
       return m.library_archive_present_create();
     case 'accepted':
-      return m.library_archive_compare_restored();
+    case 'acknowledged':
+      return m.library_archive_present_acknowledged();
     case 'unchanged':
-      return m.library_archive_compare_equal();
+      return m.library_bulk_status_no_change();
     case 'already_equal':
       return m.library_archive_present_equal();
     case 'current_conflict':
@@ -44,8 +45,6 @@ export function statusLabel(status: string): string {
       return m.library_archive_present_preserved();
     case 'applying':
       return m.library_archive_recovery_applying();
-    case 'acknowledged':
-      return m.library_archive_present_acknowledged();
     case 'complete':
       return m.rwimportsteps_complete();
     case 'failed':
@@ -245,6 +244,21 @@ export function ArchiveFieldComparison({
   );
 }
 
+export function receiptSummary(row: SelectedResult) {
+  const outcomes = Object.values(row.fields ?? {});
+  if (!outcomes.length) return statusLabel(row.status);
+  const counts = { accepted: 0, cleared: 0, preserved: 0, unchanged: 0 };
+  for (const outcome of outcomes) counts[outcome]++;
+  return [
+    counts.accepted && m.library_archive_receipt_restored({ count: counts.accepted }),
+    counts.cleared && m.library_archive_receipt_cleared({ count: counts.cleared }),
+    counts.preserved && m.library_archive_receipt_kept({ count: counts.preserved }),
+    counts.unchanged && m.library_archive_receipt_matched({ count: counts.unchanged }),
+  ]
+    .filter(Boolean)
+    .join('\u00a0· ');
+}
+
 export function ReceiptFields({ row }: { row: SelectedResult }) {
   if (!row.fields) return null;
   const labels = {
@@ -254,10 +268,10 @@ export function ReceiptFields({ row }: { row: SelectedResult }) {
     unchanged: m.library_archive_compare_equal(),
   };
   return (
-    <dl className="max-w-xl space-y-1 text-sm">
+    <dl className="grid w-fit max-w-full grid-cols-[minmax(0,max-content)_minmax(0,max-content)] gap-x-4 gap-y-1 text-sm">
       {Object.entries(row.fields).map(([field, status]) => (
-        <div key={field} className="flex flex-wrap justify-between gap-x-4">
-          <dt>{fieldLabel(field)}</dt>
+        <div key={field} className="col-span-2 grid grid-cols-subgrid">
+          <dt className="text-muted-foreground">{fieldLabel(field)}</dt>
           <dd className="font-medium">{labels[status]}</dd>
         </div>
       ))}

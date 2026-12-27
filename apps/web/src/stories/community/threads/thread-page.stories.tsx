@@ -33,7 +33,13 @@ import {
 import { threadHref, threadLocation } from '../../../threads/thread-href';
 import { websiteSignInHref } from '../../../session/return-target';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { placementCount, prepareFavoriteChoices, readingGroupTitle } from '../../../kernel/fake/favorite-defaults';
+import {
+  interruptFavoriteStatus,
+  placementCount,
+  prepareFavoriteChoices,
+  readingGroupTitle,
+  savedDiscussionEntries,
+} from '../../../kernel/fake/favorite-defaults';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import { PageStory } from '../../page';
 
@@ -226,6 +232,62 @@ export const SpoilerReferenceReturn: Story = {
   },
 };
 export const SavePost: Story = participantWithSaves;
+let checks: ReturnType<typeof interruptFavoriteStatus>;
+export const CheckSavedStatus: Story = {
+  name: 'Check a failed discussion bookmark read',
+  parameters: favoriteControls,
+  args: {
+    ...participant,
+    prepareFixture() {
+      const clear = participantWithSaves.args.prepareFixture();
+      checks = interruptFavoriteStatus();
+      return clear;
+    },
+  },
+};
+export const CheckThenSave: Story = {
+  ...CheckSavedStatus,
+  name: 'Retry a discussion read before saving the selected reply',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await within(canvasElement).findByRole(
+      'heading',
+      { level: 1, name: conversationDiscussion.title! },
+      { timeout: 15_000 },
+    );
+    const opening = await waitFor(async () => {
+      const opener = canvasElement.querySelector<HTMLElement>(
+        '[data-slot="conversation-opening"] [data-slot="thread-save"]',
+      );
+      await expect(opener).toHaveAccessibleName(m.favorites_check_saved());
+      return opener!;
+    });
+    await expect(opening).not.toHaveAttribute('aria-pressed');
+    const post = conversationDiscussionReplies[0]!;
+    const reply = canvasElement.querySelector<HTMLElement>('#post-' + post.id)!;
+    checks.failures = 1;
+    const more = await openConversationTool(reply, m.favorites_check_saved());
+    const menuLabel = { selector: '[data-slot="menu-entry-label"]' };
+    const retry = await page.findByText(m.favorites_check_saved_again(), menuLabel);
+    expect(checks).toMatchObject({ batches: 2, singles: 0, writes: 0 });
+    await userEvent.click(retry);
+    const action = await page.findByText(m.favorites_save(), menuLabel);
+    expect(checks).toMatchObject({ batches: 3, singles: 0, writes: 0 });
+    await expect(opening).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(action);
+    await waitFor(() =>
+      expect(savedDiscussionEntries(conversationDiscussion.id)?.map(([id]) => id)).toEqual([post.id]),
+    );
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelector('[data-slot="toast-title"] bdi')).toHaveTextContent(
+        'Jonas Lind',
+      ),
+    );
+    await waitFor(() => expect(more).toHaveFocus());
+    expect(checks).toMatchObject({ singles: 0, writes: 1 });
+  },
+};
 export const VoteAndRead: Story = {
   tags: ['interaction'],
   args: participant,

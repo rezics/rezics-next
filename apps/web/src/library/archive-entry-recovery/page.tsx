@@ -30,6 +30,7 @@ import {
   ArchiveRecordSummary,
   ArchiveFieldComparison,
   ReceiptFields,
+  receiptSummary,
   ArchiveChoiceSummary,
   ArchiveNativeReviewSummary,
   ArchiveCurrentFacts,
@@ -269,10 +270,11 @@ export function ArchiveEntryRecoveryView({
   // Browsing a different area never advances the received checkpoint or resolves a pending command.
   function checkpoint() {
     if (!state?.upload || terminal || locked || busy) return null;
-    if (phase === 'complete') return m.rwimportsteps_complete();
+    if (phase === 'complete') return area === 'results' ? null : m.rwimportsteps_complete();
     if (reviewCurrent) return m.rwimportsteps_reviewed();
     if (snapshot?.canReview) return m.rwimportsteps_checked();
-    if (phase === 'stale' || phase === 'failed') return m.rwimportsteps_recheck();
+    if (phase === 'stale' || phase === 'failed')
+      return area === 'results' ? m.library_archive_receipt_remaining() : m.rwimportsteps_recheck();
     return selectedCount && !snapshot?.preflight ? m.rwimportsteps_selected() : m.rwimportsteps_uploaded();
   }
   const operation = (
@@ -381,10 +383,12 @@ export function ArchiveEntryRecoveryView({
         {busy ? <p>{m.library_archive_entry_working()}</p> : null}
         {!busy && snapshot?.uploadUncertain ? <p>{m.rwimportsteps_upload_unknown()}</p> : null}
         {!busy && pageFailed ? <p>{m.rwimportsteps_read_failed({ step: 2 })}</p> : null}
-        {!busy && resultsFailed ? <p>{m.rwimportsteps_read_failed({ step: 4 })}</p> : null}
+        {!busy && resultsFailed ? (
+          <p>{area === 'results' ? m.library_import_page_read_failed() : m.rwimportsteps_read_failed({ step: 4 })}</p>
+        ) : null}
         {terminal && snapshot?.notice !== phase ? <p>{statusLabel(phase)}</p> : null}
         {snapshot?.notice &&
-        !(progress && snapshot.notice === 'ready') &&
+        !((progress || phase === 'complete') && snapshot.notice === 'ready') &&
         !snapshot.uploadUncertain &&
         !['file_read_failed', 'file_too_large'].includes(snapshot.notice) &&
         !(snapshot.notice === 'uncertain' && (locked || pageFailed || resultsFailed)) ? (
@@ -945,24 +949,24 @@ export function ArchiveEntryRecoveryView({
               const title =
                 locatedTitle(choice) ||
                 (original ? recordTitle(original) : m.library_archive_present_item({ number: row.ordinal }));
+              const heading = row.section === 'labels' && original ? title : sectionLabel(row.section) + ' · ' + title;
+              const headingId = 'archive-result-' + row.ordinal;
+              const evidence = m.library_archive_entry_evidence();
               const current = snapshot?.readback?.row === row ? snapshot.readback : null;
               return (
                 <li key={row.ordinal}>
-                  <article className="min-w-0 space-y-2 py-4 [overflow-wrap:anywhere]">
+                  <article aria-labelledby={headingId} className="min-w-0 space-y-2 py-4 [overflow-wrap:anywhere]">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-semibold">
-                          {row.section === 'labels' ? title : sectionLabel(row.section) + ' · ' + title}
+                      <div className="min-w-0">
+                        <h3 id={headingId} className="font-semibold">
+                          {heading}
                         </h3>
-                        <p className="text-sm font-medium">
-                          {row.status === 'unchanged' &&
-                          row.fields &&
-                          Object.values(row.fields).every((status) => status === 'preserved')
-                            ? m.library_archive_present_preserved()
-                            : statusLabel(row.status)}
-                        </p>
+                        <p className="text-sm font-medium text-balance break-keep">{receiptSummary(row)}</p>
                       </div>
-                      <EvidenceDetails value={row} />
+                      <EvidenceDetails
+                        value={row}
+                        title={row.fields || (choice && 'fields' in choice) ? evidence + ' · ' + heading : evidence}
+                      />
                     </div>
                     <ReceiptFields row={row} />
                     {row.status === 'stale' || row.status === 'current_conflict' ? (
@@ -975,6 +979,7 @@ export function ArchiveEntryRecoveryView({
                           variant="outline"
                           className={control}
                           disabled={busy || phase === 'expired'}
+                          aria-describedby={headingId}
                           onClick={() => act(journey!.readCurrent(row.ordinal))}
                         >
                           {m.library_archive_entry_read_current()}
@@ -984,6 +989,7 @@ export function ArchiveEntryRecoveryView({
                         <a
                           className={control + ' inline-flex items-center underline'}
                           href={localizeHref('/library/progress/' + row.sessionId)}
+                          aria-describedby={headingId}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -994,6 +1000,7 @@ export function ArchiveEntryRecoveryView({
                         <a
                           className={control + ' inline-flex items-center underline'}
                           href={localizeHref('/subjects/' + row.subjectId)}
+                          aria-describedby={headingId}
                           target="_blank"
                           rel="noopener noreferrer"
                         >

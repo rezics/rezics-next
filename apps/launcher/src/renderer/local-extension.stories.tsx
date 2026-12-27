@@ -271,7 +271,7 @@ export const ChangedAfterReview: Story = {
 export const DisabledUpdate: Story = {
   play: async (context) => {
     const { canvas, userEvent } = context;
-    await userEvent.click(await canvas.findByRole('button', { name: 'Disable' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Disable Library tools' }));
     await openUpdate(context);
     await expect(canvas.getByRole('region', { name: 'Review extension' })).toHaveTextContent('stay disabled');
     await userEvent.click(canvas.getByRole('button', { name: 'Replace extension' }));

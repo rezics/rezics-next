@@ -171,6 +171,21 @@ test('a pending terminal proof withholds a continuation without treating its cur
     facets: state.input.facets.map((facet, i) => ({ ...facet, cursor: first.facets[i]!.next! })),
   };
   const positions = await authenticateFacetCursors(ring, input);
+  // A cursor can reopen its own statement selection, but cannot start
+  // building a replacement on a sibling's or retired observation.
+  const retired = fixture('current');
+  const observations: (string | undefined)[] = [];
+  const capture = retired.provider.operations.captureFacet;
+  retired.provider.operations.captureFacet = async (request, context) => {
+    observations.push(request.facetObservation);
+    if (request.plan.property === 'schema:category') return { status: 'unready', reason: 'observation_lost', cost };
+    return capture(request, context);
+  };
+  await expect(readFacetDiscovery(ring, retired.provider, input, positions)).rejects.toMatchObject({
+    code: 'search_restart_required',
+  });
+  expect(observations).toEqual(['schema:version', 'schema:category']);
+  expect(retired.queries).toEqual([]);
   await expect(readFacetDiscovery(ring, fixture('preparing').provider, input, positions)).rejects.toMatchObject({
     code: 'index_not_ready',
   });
