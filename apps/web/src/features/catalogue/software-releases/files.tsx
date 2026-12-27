@@ -38,6 +38,7 @@ type Item = Reading & {
   peers?: readonly string[] | undefined;
 };
 type OpenedFile = { id: string; peers: Item['peers']; refreshed?: boolean };
+export type FileDecision = (target: ReleaseDestination, ambiguous: boolean, peers: Item['peers']) => ReactNode;
 type Editing = { opened?: OpenedFile | undefined; onEdit?: ((file: OpenedFile) => void) | undefined };
 
 export function Evidence({
@@ -161,7 +162,7 @@ export function FileRow({
   Editing & {
     scope: FileScope;
     onWithdraw?: (id: string) => void;
-    decision?: ((target: ReleaseDestination, ambiguous: boolean) => ReactNode) | undefined;
+    decision?: FileDecision | undefined;
   }) {
   const { locale, realm } = reading;
   const o = { locale: locale as never };
@@ -264,7 +265,7 @@ export function FileRow({
         {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
         {retry && <p role="status">{m.release_fidelity_related_unreadable({}, o)}</p>}
         {details && <Facts details={details} locale={locale} />}
-        {details && decision?.(target, details.ambiguous)}
+        {details && decision?.(target, details.ambiguous, peers)}
       </div>
     </>
   );

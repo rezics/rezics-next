@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ArrowLeft, ListChecks, Search } from 'lucide-react';
+import { ListChecks, Search } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { readWithin } from '../../../kernel/read-deadline';
 import { m } from '../../../paraglide/messages.js';
@@ -185,7 +185,7 @@ export default function Finder(props: Props) {
     }
     const target = restore.current && root.querySelector<HTMLElement>('[data-release="' + restore.current + '"]');
     restore.current = undefined;
-    const first = target || root.querySelector<HTMLElement>('input,button');
+    const first = target || root.querySelector<HTMLElement>(editing || !visit ? 'input' : 'button');
     first?.focus({ preventScroll: true });
     if (target) target.scrollIntoView({ block: 'center' });
     else root.scrollTop = 0;
@@ -329,23 +329,11 @@ export default function Finder(props: Props) {
   }
   return (
     <div ref={panel} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere">
-      {list && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant={review ? 'outline' : 'default'}
-            className="ui-control-sm"
-            onClick={() => show(!review)}
-          >
-            {review ? <ArrowLeft aria-hidden /> : <ListChecks aria-hidden />}
-            {review
-              ? visit
-                ? m.subject_connections_return({}, o)
-                : m.software_alt_find({}, o)
-              : m.software_choice_list({ count: list.ids.length }, o)}
-          </Button>
-          {temporary && <p role="alert">{m.software_choice_temporary({}, o)}</p>}
-        </div>
+      {list && temporary && <p role="alert">{m.software_choice_temporary({}, o)}</p>}
+      {list && !review && !selected && !editing && (
+        <Button type="button" className="ui-control-sm mb-3" onClick={() => show(true)}>
+          <ListChecks aria-hidden /> {m.software_choice_list({ count: list.ids.length }, o)}
+        </Button>
       )}
       {review && list ? (
         paused ? (
@@ -356,7 +344,18 @@ export default function Finder(props: Props) {
             locale={locale}
             licenseLabel={props.licenseLabel}
             viewer={props.viewer}
-            remove={shortlist.remove}
+            back={() => show(false)}
+            backLabel={
+              !visit
+                ? m.software_alt_find({}, o)
+                : selected
+                  ? m.subject_compare_return({}, o)
+                  : m.software_alt_back({}, o)
+            }
+            remove={(id) => {
+              if (list.ids.length === 1) show(false);
+              shortlist.remove(id);
+            }}
             save={shortlist.save}
           />
         )

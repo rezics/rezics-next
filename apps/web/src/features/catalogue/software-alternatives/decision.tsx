@@ -3,9 +3,10 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronDown } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { subjectHref } from '../../../subject/subject-href';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { Evidence } from '../software-releases/files';
 import { SubjectLink } from '../software-releases/links';
@@ -20,6 +21,8 @@ type Props = {
   viewer: string | undefined;
   save: Shortlist['save'];
   remove: Shortlist['remove'];
+  back: () => void;
+  backLabel: string;
 };
 type Row = Props & { id: string; active: boolean; toggle: () => void };
 const action = 'ui-control-sm max-w-full h-auto whitespace-normal';
@@ -38,6 +41,12 @@ function Files({
   const { application, version, licenses, scope } = candidate;
   const prior = list.chosen?.release === id ? list.chosen : undefined;
   const [file, select] = useState<Build | undefined>(() => prior && resume(prior));
+  const selected = useRef<HTMLParagraphElement>(null);
+  const confirming = useRef(false);
+  useLayoutEffect(() => {
+    if (confirming.current) selected.current?.focus();
+    confirming.current = false;
+  }, [prior]);
   const need = list.needs.license;
   const eligible = !need || licenses.some((item) => item.cited && item.text === need);
   return (
@@ -48,12 +57,12 @@ function Files({
         locale={locale}
         realm={undefined}
         viewer={viewer}
-        returnTo={window.location.pathname + '#subject-heading'}
+        returnTo={subjectHref({ id, label: candidate.title }, locale).href + '#subject-heading'}
         select={select}
         restore={false}
-        decision={(target, ambiguous) => {
+        decision={(target, ambiguous, peers) => {
           const position = file?.resume.history[file.resume.index];
-          const exact = prior && prior.id === target.id && prior.statement === file?.statement;
+          const exact = prior?.id === target.id && prior.statement === file?.statement;
           if (
             !file ||
             !position ||
@@ -79,16 +88,32 @@ function Files({
                 </p>
               ))}
               <p className={muted}>{m.software_choice_limits({}, o)}</p>
+              <div className="font-medium">
+                <bdi>{candidate.title}</bdi> · <bdi>{version.text}</bdi>
+                {need && (
+                  <>
+                    {' '}
+                    · <bdi>{need}</bdi>
+                  </>
+                )}
+              </div>
               {exact ? (
-                <p role="status" className="flex items-start gap-2 font-semibold">
+                <p
+                  role="status"
+                  tabIndex={-1}
+                  ref={selected}
+                  className="flex flex-wrap items-center gap-2 font-semibold"
+                >
                   <Check className="size-5 shrink-0" aria-hidden />
                   {m.software_choice_selected({}, o)} · <bdi>{target.label}</bdi>
+                  <bdi className="font-mono text-xs">{shortenIdentifier(target.id, peers)}</bdi>
                 </p>
               ) : (
                 <Button
                   type="button"
                   className={action}
-                  onClick={() =>
+                  onClick={() => {
+                    confirming.current = true;
                     save({
                       ...list,
                       chosen: {
@@ -101,8 +126,8 @@ function Files({
                         reading: position.reading,
                         page: position.page ?? 1,
                       },
-                    })
-                  }
+                    });
+                  }}
                 >
                   {prior || list.chosen ? m.software_choice_replace({}, o) : m.software_choice_pick({}, o)}
                 </Button>
@@ -138,14 +163,16 @@ function Candidate(props: Row) {
   return (
     <li className="min-w-0 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <h3 className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold">
+        <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 font-semibold">
           {item && (
             <>
               <SubjectLink destination={{ id, label: item.title }} locale={locale} />
               <bdi>{item.version?.text ?? unknown}</bdi>
             </>
           )}
-          <bdi className="font-mono text-xs text-muted-foreground">{suffix}</bdi>
+          {(!item || !item.version || active || list.ids.length > 1) && (
+            <bdi className="font-mono text-xs text-muted-foreground">{suffix}</bdi>
+          )}
         </h3>
         <Button type="button" variant="ghost" className={action} onClick={() => remove(id)}>
           {m.software_choice_remove({}, o)}
@@ -216,22 +243,17 @@ function Candidate(props: Row) {
             </div>
           </div>
           {item.files ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                className={action + ' mt-2'}
-                onClick={toggle}
-                aria-expanded={active}
-              >
+            active ? (
+              <Files {...props} candidate={item} />
+            ) : (
+              <Button type="button" variant="secondary" className={action + ' mt-2'} onClick={toggle} data-files={id}>
                 {m.software_pair_pick_file({}, o)}{' '}
                 <span className="sr-only">
                   {item.title} {suffix}
                 </span>
-                <ChevronDown className={active ? 'rotate-180' : ''} aria-hidden />
+                <ChevronRight aria-hidden />
               </Button>
-              {active && <Files {...props} candidate={item} />}
-            </>
+            )
           ) : (
             <p className="mt-2 text-muted-foreground">{m.software_choice_no_files({}, o)}</p>
           )}
@@ -247,6 +269,23 @@ export function Decision(props: Props) {
   const [active, expand] = useState(list.chosen?.release);
   const [draft, edit] = useState<List['needs']>();
   const name = useId();
+  const head = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const previous = useRef<string | undefined>(undefined);
+  const editing = !!draft;
+  useLayoutEffect(() => {
+    if (editing) return;
+    const control =
+      previous.current === 'edit'
+        ? editButton.current
+        : previous.current
+          ? head.current
+              ?.closest('[role=dialog]')
+              ?.querySelector<HTMLElement>('[data-files="' + previous.current + '"]')
+          : undefined;
+    previous.current = undefined;
+    (control ?? head.current)?.focus();
+  }, [active, editing, list.ids]);
   const labels = {
     text: m.software_alt_task({}, o),
     system: m.software_alt_system({}, o),
@@ -276,6 +315,7 @@ export function Decision(props: Props) {
           <Field key={field} className="gap-1.5">
             <FieldLabel htmlFor={name + field}>{labels[field]}</FieldLabel>
             <Input
+              autoFocus={field === 'text'}
               id={name + field}
               value={draft[field]}
               autoComplete="off"
@@ -296,28 +336,53 @@ export function Decision(props: Props) {
     );
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-36 flex-1">
-          <bdi className="font-semibold">
-            {fields
-              .map((key) => list.needs[key])
-              .filter(Boolean)
-              .join(' · ')}
-          </bdi>
-          <p className={muted}>{m.software_choice_limits({}, o)}</p>
-        </div>
-        <Button type="button" variant="outline" className={action} onClick={() => edit(list.needs)}>
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-popover pb-2">
+        <Button
+          ref={head}
+          aria-label={
+            active
+              ? m.subject_compare_need_back({ view: m.software_choice_list({ count: list.ids.length }, o) }, o)
+              : undefined
+          }
+          type="button"
+          variant="outline"
+          className={action}
+          onClick={() => {
+            if (active) {
+              previous.current = active;
+              expand(undefined);
+            } else props.back();
+          }}
+        >
+          <ArrowLeft aria-hidden />
+          {active ? m.subject_connections_return({}, o) : props.backLabel}
+        </Button>
+        <Button
+          ref={editButton}
+          type="button"
+          variant="outline"
+          className={action}
+          onClick={() => {
+            previous.current = 'edit';
+            edit(list.needs);
+          }}
+        >
           {m.subject_compare_need_edit({}, o)}
         </Button>
       </div>
+      {!active && <p className={muted}>{m.software_choice_limits({}, o)}</p>}
       <ul className="mt-2 divide-y border-t">
-        {list.ids.map((id) => (
+        {(active ? [active] : list.ids).map((id) => (
           <Candidate
             {...props}
+            remove={(id) => {
+              expand(undefined);
+              props.remove(id);
+            }}
             key={id}
             id={id}
             active={active === id}
-            toggle={() => expand(active === id ? undefined : id)}
+            toggle={() => expand(id)}
           />
         ))}
       </ul>
