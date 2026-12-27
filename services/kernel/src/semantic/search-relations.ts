@@ -258,7 +258,14 @@ async function readRelationOwner(client: CommandTransaction, partition: number, 
   return owner;
 }
 
-const relationHeadersOnSnapshot = (partitionParameter: number) => `WITH owners AS MATERIALIZED (
+// A projected card must not bypass a full reader's current-selection overflow.
+// Admit only small scalar prefixes, including properties outside the requested display.
+const smallScalarPrefix = `AND NOT EXISTS (
+    SELECT 1 FROM semantic.search_selected s
+    WHERE s.route=h.route AND s.subject_id=h.id::uuid AND s.active AND s.relation IS FALSE
+    ORDER BY s.property COLLATE "C", s.slot_id, s.candidate_id OFFSET 5 LIMIT 1
+  )`;
+const relationHeadersOnSnapshot = (partitionParameter: number, card = false) => `WITH owners AS MATERIALIZED (
   SELECT partition_no AS "partitionNo",node,write_state AS "writeState",moved_to AS "movedTo",epoch,
          position::text AS position
   FROM core.partition WHERE partition_no=ANY($${partitionParameter}::integer[])
@@ -267,7 +274,7 @@ const relationHeadersOnSnapshot = (partitionParameter: number) => `WITH owners A
 )
 SELECT coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM owners o),'[]'::jsonb) AS owners,
        coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM headers h JOIN owners o
-         ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'),'[]'::jsonb) AS subjects`;
+         ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'${card ? ' ' + smallScalarPrefix : ''}),'[]'::jsonb) AS subjects`;
 
 type RelationHeaderRows = {
   owners: (Omit<Partition, 'position'> & { position: string })[];
@@ -286,19 +293,21 @@ export async function readRelationHeadersOnSnapshot(
   tx: CommandTransaction,
   subjects: readonly { id: string; route: number }[],
   homes: readonly number[],
-  purpose: 'book-keyword' | 'source' | 'book-opening',
+  purpose: 'book-keyword' | 'source' | 'book-opening' | 'title-card',
 ) {
   const operands = relationHeaderOperands(subjects);
   const {
     rows: [observed],
   } = await tx.query<RelationHeaderRows>({
     name:
-      purpose === 'book-keyword'
-        ? 'semantic_search_book_keyword_closing_headers_v1'
-        : purpose === 'book-opening'
-          ? 'semantic_search_book_opening_headers_v1'
-          : 'semantic_search_source_relation_headers_v1',
-    text: `/* semantic:${purpose}:${purpose === 'book-opening' ? 'headers' : 'closing-headers'} */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
+      purpose === 'title-card'
+        ? 'semantic_search_title_card_headers_v1'
+        : purpose === 'book-keyword'
+          ? 'semantic_search_book_keyword_closing_headers_v1'
+          : purpose === 'book-opening'
+            ? 'semantic_search_book_opening_headers_v1'
+            : 'semantic_search_source_relation_headers_v1',
+    text: `/* semantic:${purpose}:${purpose === 'book-opening' ? 'headers' : 'closing-headers'} */\n${relationHeadersOnSnapshot(operands.length + 1, purpose === 'title-card')}`,
     values: [...operands, homes],
   });
   return observed;
@@ -667,15 +676,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     return new Set((await canonicalPublicSubjects(ids, expected, observations, reserveNative, snapshot)).keys());
   }
 
-  async function disclosed(
+  function prepareDisclosure(
     rows: readonly SelectedStatement[],
     releases: ReadonlyMap<string, Release | null>,
     expected: ReadonlyMap<string, SourceSubject>,
     runtime: Prepared['runtime'],
-    observations?: RelationObservations,
-    reserveNative?: (operations: number, keys: number) => void,
-    snapshot?: NativeRelationSnapshot,
-  ): Promise<{ subject: string; statement: IndexedStatement }[]> {
+  ) {
     if (!routeKey || !runtime) return [];
     const facets = new Map<string, Set<string>>();
     const prepared: {
@@ -797,6 +803,19 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       }
       prepared.push({ row, statement, dependencies, tuple });
     }
+    return prepared;
+  }
+
+  async function disclosed(
+    rows: readonly SelectedStatement[],
+    releases: ReadonlyMap<string, Release | null>,
+    expected: ReadonlyMap<string, SourceSubject>,
+    runtime: Prepared['runtime'],
+    observations?: RelationObservations,
+    reserveNative?: (operations: number, keys: number) => void,
+    snapshot?: NativeRelationSnapshot,
+  ): Promise<{ subject: string; statement: IndexedStatement }[]> {
+    const prepared = prepareDisclosure(rows, releases, expected, runtime);
     const tuples = new Map<number, ReturnType<typeof sourceTuple>[]>();
     for (const { tuple } of prepared)
       if (tuple) {
@@ -1838,6 +1857,65 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       });
     },
     readConceptStatements,
+    /** Complete active prefixes, including rejects. The caller must prove every dependency
+     * a current visible original in this transaction before using any prepared statement. */
+    async readTitleRelations(
+      tx: PoolClient,
+      headers: ReadonlyMap<string, SourceSubject>,
+      properties: readonly string[],
+      active: NonNullable<Prepared['runtime']>,
+      charge: CollectionCandidateCharge,
+    ) {
+      const requests = [...headers.values()].map(({ id, route }) => ({
+        route,
+        subject_id: id,
+        properties: [...properties],
+      }));
+      if (requests.length * properties.length > 1000 || !charge(requests.length * properties.length, requests))
+        return null;
+      const limit = Math.min(1000, 32 + 5 * requests.length);
+      const rows = (await readBatch.run(tx, {
+        partition_no: null,
+        requests,
+        property_limit: MAX_RELATION_FACET_VALUES,
+        input_limit: limit,
+      })) as SelectedStatement[];
+      if (!charge(rows.length, rows) || rows.length >= limit) return null;
+      const counts = new Map<string, number>();
+      for (const row of rows) {
+        const key = row.subject_id + '/' + row.property;
+        const count = (counts.get(key) ?? 0) + 1;
+        // Admission precedes eligibility. A full raw prefix cannot prove the next visible value.
+        if (
+          count >= MAX_RELATION_FACET_VALUES ||
+          headers.get(row.subject_id)?.route !== row.route ||
+          !properties.includes(row.property) ||
+          row.release !== active.digest ||
+          !object(row.body) ||
+          (row.body.qualifiers !== undefined && !Array.isArray(row.body.qualifiers)) ||
+          !row.relation
+        )
+          return null;
+        counts.set(key, count);
+      }
+      const ready = prepareDisclosure(rows, new Map([[active.digest, active.release]]), headers, active);
+      if (ready.length !== rows.filter((row) => row.eligible === true).length || ready.some(({ tuple }) => tuple))
+        return null;
+      const targets = new Set(ready.flatMap(({ dependencies }) => dependencies.slice(1)));
+      const selection = createHash('sha256');
+      // Different Books can reuse the same slot and candidate IDs. Break cross-holder ties
+      // without disturbing the selected order within each Book.
+      for (const row of rows.sort((a, b) => (a.subject_id < b.subject_id ? -1 : a.subject_id > b.subject_id ? 1 : 0))) {
+        selection.update(
+          JSON.stringify([row.subject_id, row.property, row.slot_id, row.candidate_id, row.revision, row.eligible]),
+        );
+      }
+      return {
+        targets: [...targets],
+        selection: selection.digest('hex'),
+        statements: ready.map(({ row, statement }) => ({ subject: row.subject_id, statement })),
+      };
+    },
     async projectSelectedRelationsInSnapshot(
       tx: CommandTransaction,
       subject: SourceSubject,

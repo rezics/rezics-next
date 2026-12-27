@@ -17,6 +17,7 @@ import { holdsCurrentStatements } from '../search/current-leaf.ts';
 import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
 import {
   BookAnchorSelectionPending,
+  titleCardFields,
   COLLECTION_CANDIDATE_BATCH,
   type CollectionCandidatePage,
   type CollectionCandidateProjection,
@@ -386,7 +387,9 @@ async function readCandidateContent(
     retainBookFingerprint,
     collection,
     orderedProperties,
+    card,
   }: {
+    card?: boolean;
     orderedProperties?: ReadonlySet<string>;
     collection?: CollectionCandidateCharge;
     one?: { route: number; id: string } | undefined;
@@ -457,6 +460,16 @@ async function readCandidateContent(
     return { ...row, route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count };
   });
   if (selected.some((row) => Number(row.candidate_count) >= maxStatements)) return false;
+  if (card) {
+    // Full Source preserves ordinal then slot within one descriptive property.
+    // Never break a remaining tie by choosing a different original language or date.
+    const seen = new Set<string>();
+    for (const row of selected) {
+      const key = JSON.stringify([row.subject_id, row.property, row.ordinal, row.slot_id]);
+      if (row.release !== active?.digest || seen.has(key)) return false;
+      seen.add(key);
+    }
+  }
   if (
     collection &&
     selected.some(
@@ -678,6 +691,65 @@ function retainedBookContent(subjects: ReadonlyMap<string, IndexedSubject>) {
   }));
 }
 
+function collectionCharge(count: number): CollectionCandidateCharge {
+  // SQL envelopes can each contain many native values. Charge the expanded projections
+  // once across all homes and both phases, in addition to the enclosing query meter.
+  let remainingRows = 64 + 16 * count;
+  let remainingBytes = 4 * 1024 * 1024;
+  return (rows, payload) => {
+    remainingRows -= rows;
+    remainingBytes -= taggedDataBytes(payload);
+    return remainingRows >= 0 && remainingBytes >= 0;
+  };
+}
+
+async function collectionHeaders(
+  client: PoolClient,
+  keys: readonly { route: number; id: string }[],
+  charge: CollectionCandidateCharge,
+  book: boolean,
+  card?: ReleaseActivation,
+) {
+  const homes = [...new Set(keys.map(({ route }) => partitionOf(route)))];
+  const rows = await readRelationHeadersOnSnapshot(client, keys, homes, card ? 'title-card' : 'source');
+  if (!rows || rows.owners.length !== homes.length || rows.subjects.length !== keys.length) return null;
+  if (!charge(rows.owners.length + rows.subjects.length, rows)) return null;
+  const owners = new Map(rows.owners.map((row) => [row.partitionNo, { ...row, position: BigInt(row.position) }]));
+  const headers = new Map(rows.subjects.map((row) => [row.id, row]));
+  const snapshots = new Map<number, SubjectSnapshot>();
+  const subjects = new Map<string, IndexedSubject>();
+  const revisions = new Map<string, number>();
+  for (const { id, route } of keys) {
+    const partition = partitionOf(route);
+    const owner = owners.get(partition);
+    if (!owner || owner.writeState !== 'active' || owner.movedTo !== null) return null;
+    const row = headers.get(id);
+    if (
+      !row ||
+      row.route !== route ||
+      !row.selection_ready ||
+      row.current_revision === null ||
+      row.visibility !== 'visible' ||
+      row.redirect !== null ||
+      (book && row.type !== 'schema:Book') ||
+      (card && row.currentRelease !== null && row.currentRelease !== card.digest)
+    )
+      return null;
+    const snapshot: SubjectSnapshot = snapshots.get(partition) ?? {
+      partition,
+      epoch: owner.epoch,
+      position: owner.position,
+      subjects: [],
+    };
+    const subject = candidateSubject(row);
+    snapshot.subjects.push(subject);
+    snapshots.set(partition, snapshot);
+    subjects.set(id, subject);
+    revisions.set(id, row.current_revision);
+  }
+  return { headers, owners, snapshots, subjects, revisions };
+}
+
 export function searchCandidatePage(
   pool: Pool,
   routeKey: Uint8Array | undefined,
@@ -876,17 +948,8 @@ export function searchCandidatePage(
       if (route === null) throw new TypeError('Invalid Collection terminal');
       return { route, id };
     });
-    const homes = [...new Set(keys.map(({ route }) => partitionOf(route)))];
     const fields = [...new Set([...textProperties, ...properties])];
-    // SQL envelopes can each contain many native values. Charge the expanded projections
-    // once across all homes and both phases, in addition to the enclosing query meter.
-    let remainingRows = 64 + 16 * ids.length;
-    let remainingBytes = 4 * 1024 * 1024;
-    const charge: CollectionCandidateCharge = (rows, payload) => {
-      remainingRows -= rows;
-      remainingBytes -= taggedDataBytes(payload);
-      return remainingRows >= 0 && remainingBytes >= 0;
-    };
+    const charge = collectionCharge(ids.length);
     return withReadTransaction(
       pool,
       async (client) => {
@@ -894,42 +957,11 @@ export function searchCandidatePage(
         if (!active || active.digest !== activation.digest || active.head !== activation.head)
           throw new CommandUnavailableError('contention', 0);
         if (fields.some((field) => relationFacetProperty(active.release, field))) return null;
-        const rows = await readRelationHeadersOnSnapshot(client, keys, homes, 'source');
-        if (!rows || rows.owners.length !== homes.length || rows.subjects.length !== keys.length) return null;
-        if (!charge(rows.owners.length + rows.subjects.length, rows)) return null;
-        const owners = new Map(rows.owners.map((row) => [row.partitionNo, { ...row, position: BigInt(row.position) }]));
-        const headers = new Map(rows.subjects.map((row) => [row.id, row]));
-        const snapshots = new Map<number, SubjectSnapshot>();
-        const subjects = new Map<string, IndexedSubject>();
-        const revisions = new Map<string, number>();
-        for (const { id, route } of keys) {
-          const partition = partitionOf(route);
-          const owner = owners.get(partition);
-          if (!owner || owner.writeState !== 'active' || owner.movedTo !== null) return null;
-          const row = headers.get(id);
-          if (
-            !row ||
-            row.route !== route ||
-            !row.selection_ready ||
-            row.current_revision === null ||
-            row.visibility !== 'visible' ||
-            row.redirect !== null ||
-            (keyword !== undefined && row.type !== 'schema:Book')
-          )
-            return null;
-          const snapshot: SubjectSnapshot = snapshots.get(partition) ?? {
-            partition,
-            epoch: owner.epoch,
-            position: owner.position,
-            subjects: [],
-          };
-          const subject = candidateSubject(row);
-          if (keyword !== undefined) subject.relationFacetOverflow = ['schema:keywords'];
-          snapshot.subjects.push(subject);
-          snapshots.set(partition, snapshot);
-          subjects.set(id, subject);
-          revisions.set(id, row.current_revision);
-        }
+        const records = await collectionHeaders(client, keys, charge, keyword !== undefined);
+        if (!records) return null;
+        const { headers, owners, snapshots, subjects, revisions } = records;
+        if (keyword !== undefined)
+          for (const subject of subjects.values()) subject.relationFacetOverflow = ['schema:keywords'];
         if (!(await readCandidateContent(client, keys, subjects, fields, routeKey, { active, collection: charge })))
           return null;
         const witness =
@@ -965,6 +997,90 @@ export function searchCandidatePage(
     );
   }
 
+  /** A title card has two populations. Every eligible dependency, including qualifier
+   * items and values beyond the display cap, must be direct and current on this same cut. */
+  const readTitleCards: NonNullable<SubjectSource['readTitleCards']> = async (
+    ids,
+    { activation, properties },
+    deadline,
+  ) => {
+    if (
+      !routeKey ||
+      currentReadSnapshot(pool) ||
+      !ids.length ||
+      ids.length > COLLECTION_CANDIDATE_BATCH ||
+      new Set(ids).size !== ids.length
+    )
+      return null;
+    const charge = collectionCharge(ids.length);
+    const page = await withReadTransaction(
+      pool,
+      async (client) => {
+        const active = await activeRelease(client);
+        if (!active || active.digest !== activation.digest || active.head !== activation.head)
+          throw new CommandUnavailableError('contention', 0);
+        const { release } = active;
+        const requested = titleCardFields(release, properties);
+        if (!requested || textProperties.some((field) => relationFacetProperty(release, field))) return null;
+        const fields = [...textProperties, ...requested.dates];
+
+        const readRecords = async (values: readonly string[], book: boolean) => {
+          const keys = [];
+          for (const id of values) {
+            const route = routeOf(id);
+            if (route === null) return null;
+            keys.push({ id, route });
+          }
+          const records = await collectionHeaders(client, keys, charge, book, activation);
+          if (!records) return null;
+          const complete = await readCandidateContent(
+            client,
+            keys,
+            records.subjects,
+            book ? fields : textProperties,
+            routeKey,
+            {
+              active,
+              collection: charge,
+              card: true,
+            },
+          );
+          return complete ? records : null;
+        };
+
+        const holders = await readRecords(ids, true);
+        if (!holders) return null;
+        const relations = await relationSource(pool, routeKey).readTitleRelations(
+          client,
+          holders.headers,
+          [...requested.items],
+          active,
+          charge,
+        );
+        if (!relations || relations.targets.length > COLLECTION_CANDIDATE_BATCH) return null;
+        const targets = relations.targets.length
+          ? await readRecords(relations.targets, false)
+          : { snapshots: new Map<number, SubjectSnapshot>(), revisions: new Map<string, number>() };
+        if (!targets) return null;
+        for (const { subject, statement } of relations.statements)
+          holders.subjects.get(subject)!.statements.push(statement);
+        return {
+          coverage: { activation: { digest: active.digest, head: active.head }, properties: [...properties] },
+          holders: { snapshots: holders.snapshots, revisions: holders.revisions },
+          targets: { snapshots: targets.snapshots, revisions: targets.revisions },
+          selection: relations.selection,
+        };
+      },
+      deadline,
+    );
+    if (page) {
+      const current = await activeRelease(pool, undefined, deadline);
+      if (current?.digest !== activation.digest || current.head !== activation.head)
+        throw new CommandUnavailableError('contention', 0);
+    }
+    return page;
+  };
+
   const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline, bookPositions) =>
     anchorsOnly((await read(ids, undefined, deadline, bookPositions))!);
   const readBookAnchorsOnSnapshot: NonNullable<SubjectSource['readBookAnchorsOnSnapshot']> = async (
@@ -984,5 +1100,6 @@ export function searchCandidatePage(
     readCandidateTerms,
     readBookFilterCandidates,
     readCollectionCandidates,
+    readTitleCards,
   };
 }

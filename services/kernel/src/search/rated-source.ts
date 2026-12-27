@@ -214,6 +214,19 @@ export function createRatedSubjectSource(
       readForIndex,
       forOrderedSelection,
       readCollectionCandidates,
+      async readTitleCards(ids, projection, deadline) {
+        if (
+          this.read !== rated.read ||
+          this.prepareRelationFacets !== rated.prepareRelationFacets ||
+          nativePorts.currentReadSnapshot(pool)
+        )
+          return null;
+        return semantic.readTitleCards?.(ids, projection, deadline) ?? null;
+      },
+      readTitleSubjects(partition, ids) {
+        // Same rated Source, with the existing split of saturated multi-holder relation windows.
+        return (this.read === rated.read ? indexBatch : this).read(partition, ids);
+      },
       ...(creditSearch?.confirmEmptyBookIndexCohort && { readBookIndexCohort }),
       canonicalNames: native.canonicalNames,
       readSubjectKeyPage: native.readSubjectKeyPage.bind(native),

@@ -171,20 +171,23 @@ export function pendingFacts(
 }
 
 /**
- * Facts of every hit of a page, in the order of `subjects`. The item targets of the whole page are read once through
- * disclosure; a target that is not visible is dropped without taking a later value's place.
+ * Facts of every hit in subject order. Title cards supply targets disclosed in the same cut
+ * and recheck them on close. Otherwise read the page's distinct item targets together.
+ * Dropping a withheld target never admits another value in its place.
  */
 export async function projectFacts(
   source: SubjectSource,
   subjects: readonly IndexedSubject[],
   properties: readonly string[],
   languages: readonly string[] | undefined,
+  cardTargets?: ReadonlyMap<string, IndexedSubject>,
 ): Promise<Record<string, Fact[]>[]> {
   const lists = subjects.map((subject) => pendingFacts(subject, properties));
   const targets = new Set<string>();
   for (const list of lists)
     for (const values of list.values()) for (const value of values) if (value.kind === 'item') targets.add(value.id);
-  const visible = targets.size ? await discloseFacetValues(source, [...targets]) : new Map<string, IndexedSubject>();
+  const visible =
+    cardTargets ?? (targets.size ? await discloseFacetValues(source, [...targets]) : new Map<string, IndexedSubject>());
   return lists.map((list) =>
     Object.fromEntries(
       [...list].map(([property, values]) => [

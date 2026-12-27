@@ -2,6 +2,35 @@
 
 [Kernel Search](../README.md)
 
+## Current Book cards in a shared title order
+
+For an authorized [title window](../collection-title-page.ts) of Books with at most a type condition,
+[one cut](../collection-title-cards.ts) can cover up to 100 displayed holders and one extra.
+Keep their admissions and order checks separate. Repeat the cut after summary hydration.
+The closing proof includes every selected and excluded holder, raw relation admission, item
+and qualifier targets, original language and display text. Keep published figure reads separate.
+
+On 101 Books with a date, one shared author and one shared keyword, asking for those three
+fields and illustrator probes 303 relation keys per phase. Reading every declared relation
+would ask for 1,100 keys on the first 100 Books alone. The ordinary 1,000-key window can then
+lose all credits for nine Books in one home. [The card reader](../../semantic/search-candidate-page.ts)
+reads exactly the requested relation properties. With a warm release, current editorial values
+and two direct targets, each phase needs three transaction controls, a release pointer,
+holder headers and content, one [selection](../../semantic/search-selected-batch.sql),
+target headers and content, and a fresh release pointer. That is 20 statements across the
+two phases. Six separate full rated reads and four date disclosures previously required at
+least 58. Count parent, membership, figures, analysis, summaries and delivery separately.
+
+Each cut shares 4 MiB and `64 + 16N` expanded result rows and requested relation keys for
+`N` holders. Each header probes up to six active scalar keys, including unrequested ones.
+The sixth declines the cut. Count raw relation rows before disclosure. Reaching 128 on a
+property or `min(1000, 32 + 5N)` in total declines the whole cut. At most 150 distinct
+direct dependencies join the snapshot. Historical meanings, imported relations, unavailable
+identities and wider inputs retain ordinary handling. Include the failed attempt and any
+scalar source fence or erasure reads. On full rated fallback for this shape, split a saturated
+multi-holder group within the original snapshot before disclosing relations. Existing
+single-holder limits, deadline and work meters still apply.
+
 ## Listing counts
 
 - Touches: `subjectListingSource(pool).read(partition, ids)` runs `listing-counts.sql` once, selecting `subject_id,
