@@ -220,6 +220,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
     'Two empty cups',
     'Crossing at dusk',
     'Crossing at dusk',
+    ...(scenario === 'backlinks' ? ['Crossing at dusk', 'Crossing at dusk'] : []),
     'Winter lights',
   ].map((title, index) => {
     const id = (offset: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(offset + index).padStart(12, '0')}`;
@@ -231,11 +232,15 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
         revisionId: id(200),
         title,
         body: knowledgeBody(
-          index === 20
-            ? 'From the ferry, Mara sees her sister light the lamp twice. She has kept her promise.'
-            : index === 19
-              ? 'At the quay, her sister watches the empty ferry pull in. The lamps are still dark.'
-              : `${title} — scene notes for the lighthouse manuscript.`,
+          scenario === 'backlinks' && index === 21
+            ? 'The harbour master leaves a second lamp burning for the pilot. The signal is easy to mistake.'
+            : scenario === 'backlinks' && index === 22
+              ? 'A later outline follows the crossing from the keeper’s point of view.'
+              : index === 20
+                ? 'From the ferry, Mara sees her sister light the lamp twice. She has kept her promise.'
+                : index === 19
+                  ? 'At the quay, her sister watches the empty ferry pull in. The lamps are still dark.'
+                  : `${title} — scene notes for the lighthouse manuscript.`,
         ),
       });
     }
