@@ -20,7 +20,7 @@ type ListProps = { dishes: Dish[]; locale: string };
 export function DishName({ item, locale, dishes }: ListProps & { item: Dish }) {
   const o = { locale: locale as never };
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 grow basis-64">
       <h4 className="font-semibold">
         <bdi>{dishLabel(item, locale)}</bdi>
       </h4>
@@ -128,7 +128,7 @@ export function ShoppingTotal({
 
 type ReviewProps = ListProps & { apply: (items: Dish[]) => void; cancel: () => void };
 
-export function CombineReview({ dishes, locale, apply, cancel }: ReviewProps) {
+export function CombineReview({ dishes, locale, apply, cancel, units }: ReviewProps & { units: Set<string> }) {
   const o = { locale: locale as never };
   const [selected, setSelected] = useState(new Set<ShoppingLine>());
   const step = useRef<HTMLHeadingElement>(null);
@@ -158,10 +158,10 @@ export function CombineReview({ dishes, locale, apply, cancel }: ReviewProps) {
               <ul className="divide-y border-y">
                 {rows.map((row) => {
                   const available = exactUnit(row);
-                  const disabled = !available || (!!unit && available !== unit);
+                  const disabled = !available || !units.has(available) || (!!unit && available !== unit);
                   return (
                     <li key={row.statement}>
-                      <label className="flex min-h-11 items-start gap-3 py-2 has-enabled:cursor-pointer">
+                      <label className="flex min-h-11 items-start gap-3 py-2 has-enabled:cursor-pointer has-disabled:text-muted-foreground">
                         <Checkbox
                           className="mt-1 size-5"
                           checked={selected.has(row)}
@@ -208,7 +208,7 @@ export function CombineReview({ dishes, locale, apply, cancel }: ReviewProps) {
               step.current?.focus();
             }}
           >
-            {m.recipe_total_choose({}, o)}
+            {m.subject_choice_edit({}, o)}
           </Button>
         )}
         <Button type="button" className="ui-control" variant="ghost" onClick={cancel}>
@@ -229,7 +229,7 @@ export function ServingReview({ dishes, locale, dish, apply, cancel }: ReviewPro
   const affected = new Set(dish.lines.map((row) => row.group).filter(Boolean));
   return (
     <div className="space-y-3">
-      <DishName item={dish} dishes={dishes} locale={locale} />
+      <DishName item={{ ...dish, servings: null }} dishes={dishes} locale={locale} />
       <label className="flex items-center gap-2 font-medium">
         {m.recipe_cook_servings({}, o)}
         <Input
