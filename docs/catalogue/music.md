@@ -12,8 +12,7 @@ In **Works and parts**, select **Music used**. Compare the supplied time, scene,
 role and credit on each occurrence. Two cuts can give different answers at the same time.
 Open **Citations** on the placement. Liner notes can identify a recording without
 confirming its use in a scene. A composition, album or edition leaves the specific recording unresolved.
-Open a recording to check its performers. The inverse **Music heard in** list returns to
-the works that used it. [Evidence and alternatives](../research/index/recordings-and-copies.md#from-an-episode-to-a-pressing)
+Open a recording to check its performers and [other uses](#find-another-scene). [Evidence and alternatives](../research/index/recordings-and-copies.md#from-an-episode-to-a-pressing)
 
 Under **Albums and releases**, album rows describe the work. On an edition row,
 **Check edition** rereads the chosen release. Display its identifiers only if the reader,
@@ -31,10 +30,33 @@ puts a composition and a live recording at 04:12 in different cuts. The closing 
 repeat the take on the second page. One download lists it at positions 1 and 21.
 A return to the episode addresses the original cue and window, subject to a fresh read.
 
+## Find another scene
+
+On a Recording overview, **Where this recording is used** shows the first three
+visible placements. Expand the page to see all its uses and reach the next page.
+Read the scene, cut and time together. **Citations** belongs to this placement.
+Only a link to this recording qualifies. A track with the same name or a link to
+the composition cannot supply a missing credit. [Comparison and counterexample](../research/product-visits/scenetrace.md)
+
+Open the work title to find **Selected cue** in **Music used**. Match the work,
+statement and recording on the current page. If the occurrence is later, choose
+the next page number. A hidden or changed cue can remain unavailable. Never reveal a
+spoiler to find a match. Return to the recording to compare another use. The
+original scene return survives when both visits fit the bounded Subject address.
+Retry an interrupted relation page at the same cursor. Start again for a changed
+reading. A successful empty window says only what is visible there.
+
 ### Lookup cost
 
-The cue layout uses the existing 12-row, 1 MiB connection window. Cue 13 requires an
-explicit next read. Each inverse listing uses a 20-row links window with eight previous
+Previously an inverse use opened the work without locating the occurrence. The
+[scene list](../../apps/web/src/features/catalogue/music-scenes.tsx) starts one existing
+connection read on a Recording overview with the admitted inverse. Each direction
+checks the Subject and definitions and reads a single 12-row, 1 MiB links or relations
+window. Cue 13 requires an explicit next read. Compare at most 12 rows per page and
+keep at most eight visited addresses. Opening a work starts its own forward stream.
+No scans by title, per-row reads or automatic page walks.
+
+Each inverse album or edition listing uses a 20-row links window with eight previous
 addresses. Checking a row adds one Subject overview read and keeps at most three checks
 open on this page. A fourth replaces the oldest. No sibling editions are prefetched.
 Each requested [release window](#music-edition-cost) checks a single holder and statement
