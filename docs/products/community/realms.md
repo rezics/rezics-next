@@ -40,9 +40,9 @@ Use **Search opening posts** or choose **Questions only** in the filters. To sea
 choose up to four discussions on the page. The general **Discussions** page outside the
 Realm lists threads published in Global.
 
-### Find a book in Categories
+### Find a book by catalogue type
 
-If the Realm has an encyclopedia, **Categories** groups its entries into **Characters**,
+If the Realm has an encyclopedia, **Catalogue types** groups entries into **Characters**,
 **Works** and **Concepts**. Choose **Works** and select a book to read discussions about
 it in this Realm. **Open entry** takes you to the encyclopedia page instead.
 **Latest in this Realm** still covers the whole group.
@@ -51,19 +51,113 @@ You can't create a forum section here or move a thread into **Works**. To discus
 a book the group hasn't added, [start a thread](posts.md#start-a-thread)
 in the Realm and select the book as a Subject.
 
-### Find a discussion by tag
+### Find a discussion by subject
 
-**Tags** is available to signed-in readers with separate platform permission in a public
-Realm. Joining alone doesn't unlock it. A Realm can have tags without an encyclopedia.
+In a public Realm, open **Discussion filters → Linked subjects**. Choose **AI model** and
+pick a model to see discussions whose opening links to it. Open the model to check its identity.
+The Realm can offer discussion filters without an encyclopedia. Some sites require sign-in
+and separate permission to browse. A shared address always uses your own access.
 
-Choose one Concept, such as *Translation*, to see public discussions that reference it
-in the opening Post. **Switch tags** replaces that choice. Choose **Follow** for
-[updates about the Concept](follows.md) across REZICS. To return from a thread to the
-selected tag, use your browser's **Back** button.
+Counts are minimums. Search and title order here apply to the current page. **Find subjects
+across REZICS** looks beyond it. A suggestion still needs a matching discussion in this Realm.
+Continue past empty pages when offered. If coverage is incomplete, retry later.
 
-Counts are minimums. Title search and ordering apply to the current page, and the directory
-can miss discussions. If a tag is missing, try **Find Concepts across REZICS** after searching
-the tag list. Choosing a suggestion checks this Realm for matches.
+### Browse sections and tags
+
+From **Linked subjects** or **Realm classifications**, open the field directory.
+Each field shows a few choices. To find **Translation**, search from the top of the
+directory. A match under **Section** can lead to a different set of discussions
+than a match under **Topic**. Open a field to search only its choices and instructions.
+
+Open **Bugs** to see reports filed there, or include its children to see reports
+filed under **Translation bugs** too. Copy the field link to explain the available
+choices. The words you searched for stay on your device.
+
+The directory can list choices nobody has used yet. To see which model a writer
+actually linked, use [Linked subjects](#find-a-discussion-by-subject).
+
+### Combine a section and a subject
+
+Choose **Filter by Realm choices** from the model, or open **Realm classifications** directly.
+Pick a section such as **Bugs**. Add **Translation** and choose whether a report must match
+both choices or either one. An opening link to the selected model remains required in both
+cases. **Include child options** also matches reports filed below a selected parent. Where
+available, **Show discussions missing a field** finds reports that still need a choice.
+
+Follow a linked label under a result to change just that field. An approval beside a
+label means a manager confirmed the link on this version of the opening.
+
+Where **Accepted answer** is available, both questions and ordinary discussions can
+show an accepted answer. The marker means the selected version of the reply is public
+and you can read it. A discussion without the marker may have many replies. Use
+**Questions only** to narrow either list. A selected answer doesn't tell you whether
+a fix shipped.
+
+To find an error message, use **Search titles and opening posts**. This keeps your other filters.
+**Search replies** lets you choose up to four discussions on the page. If the phrase
+matched no opening here, **Choose discussions** offers the phrase for a separate reply
+search. **Back** from a discussion returns to the list.
+**Copy link** shares the selection, including a submitted search. Recipients start at the
+first page they can read.
+
+With private classification access and notifications enabled, select a single direct
+option, open **Discussion notifications** and start watching. Public browsing alone
+does not enable option watches. Repeat with a second option and choose **Add this option**.
+A new discussion matching both qualifies once. Moving an existing discussion into the
+section sends no new alert.
+A search, approval or combination of filters cannot become a watch.
+
+### Set up sections and tags
+
+In a public Realm you manage, open **Manage Realm → Discussion classification**.
+This section requires access to both the private list and field settings.
+Create a **Section** field with **Direct selection**, make it required and allow one choice.
+Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
+managers only. Create an optional **Topics** field with several choices for tags. Pick an
+existing Subject for a shared book, person or model, or use a local label for a workflow
+such as **Needs review**. In **Public description**, you can give readers and writers
+a tip of up to 64 characters. For **Bugs**, try “Include what you expected and what happened.”
+
+A required field can depend entirely on shared entries. If all eligible entries disappear,
+writers must wait for a manager to repair the field. To keep filing open, add an unrestricted
+local choice such as **Other**, with no shared entry or restriction above it.
+
+To reserve just **Bugs + Confirmed**, create **Bugs** in **Section** and **Confirmed** in
+a separate **Status** field. Leave **Managers only** off for both. Edit **Confirmed**
+and choose **Bugs** under **Manager-only combination**. A writer can choose either one
+alone. Only a manager can put them together or break that pairing. Choose **Done**
+after each option and field, then **Review changes** and **Confirm and save**.
+
+Use **Manager approval** when you need to check what a writer actually linked. Editing the
+opening ends that approval. A direct selection survives.
+
+### Change a discussion's classification
+
+You can choose a section when posting even if you have no private directory access.
+Saving a private draft keeps the linked Subjects. Choose the classifications when you publish.
+After publication, editing requires private access and permission to classify.
+Open the discussion and choose **Edit classification** or **Classify discussion**.
+Authors who can still participate may change ordinary choices. If the change is
+reserved or the control is missing, ask a Realm manager. If a current choice is
+unavailable, even a manager must first restore access or retire that option in settings.
+
+Review the whole selection before saving. The conversation and its replies stay
+together. Restricting who may choose a label leaves the discussion's readership unchanged.
+
+### Endorse a book label for the group
+
+If available, open **Categories → Realm labels** on the book. Select a Realm and choose
+**Genre** or **Topic (keyword)**. Open a label to see the books that carry it. In both
+directions, the endorsements come from managers acting for that Realm. Two clubs can
+share a catalogue and choose different labels for the same book.
+
+When available, follow the link to discussions in the public Realm. It finds opening
+posts that link to that exact book. Writers may disagree with the label or never mention it.
+
+As a manager, find the Concept by name or ID. Check the book, group, label type and
+Concept before choosing **Endorse for this Realm**. You can withdraw that endorsement
+later. This leaves the book's catalogue tags and discussion sections alone.
+**Assess tags** records your own view of a catalogue tag.
 
 ## Start a Realm
 

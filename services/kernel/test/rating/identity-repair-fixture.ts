@@ -1,3 +1,4 @@
+import { bundledDigest } from '@rezics/definitions/bundled';
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { currentCommand, type CommandEvent, type CommandTransaction } from '../../src/command/command.ts';
@@ -38,7 +39,16 @@ export function ratingIdentityFixture(getDatabase: () => GrowthDatabase) {
       authnEpoch: 1,
     };
   }
+  async function seedTargets(ids: string[], type = 'schema:Book') {
+    await getDatabase().admin.query(
+      `INSERT INTO semantic.subject(route, subject_id, type, recorded_transaction_id, current_release)
+       SELECT $1, id, $3, id, $4 FROM unnest($2::uuid[]) AS t(id)
+       ON CONFLICT (route, subject_id) DO NOTHING`,
+      [route, ids, type, bundledDigest],
+    );
+  }
   async function seed(actor: AccountActor, targetId: string, units: number | null = 7) {
+    await seedTargets([targetId]);
     await getDatabase().admin.query(
       `INSERT INTO rating.vote
       (route, voter_id, question_id, target_id, units, revision, changed_at, transaction_id)
@@ -161,5 +171,18 @@ export function ratingIdentityFixture(getDatabase: () => GrowthDatabase) {
     ).rows.map((row) => row.data);
   }
 
-  return { key, voter, seed, seedMemberships, producer, admit, select, binding, rows, effects, continuations };
+  return {
+    key,
+    voter,
+    seed,
+    seedTargets,
+    seedMemberships,
+    producer,
+    admit,
+    select,
+    binding,
+    rows,
+    effects,
+    continuations,
+  };
 }

@@ -235,6 +235,141 @@ BEGIN
 END;
 $$;
 
+-- Native opening changes precede relay admission. One replaceable ticket on the
+-- Thread home covers all its original Subjects, including a transition to none.
+CREATE FUNCTION content.queue_realm_subject_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  item record;
+  opening record;
+  edited boolean;
+BEGIN
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  IF TG_TABLE_NAME = 'thread' THEN
+    IF TG_OP = 'UPDATE' AND ROW(OLD.visibility, OLD.availability, OLD.published_at)
+        IS NOT DISTINCT FROM ROW(NEW.visibility, NEW.availability, NEW.published_at) THEN
+      RETURN NULL;
+    END IF;
+    opening := item;
+    edited := TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.published_at IS NOT NULL);
+  ELSE
+    SELECT t.* INTO opening FROM content.thread t
+    WHERE t.route = item.route AND t.thread_id = item.thread_id AND t.first_post_id = item.post_id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    IF TG_TABLE_NAME = 'revision' THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM content.post p WHERE p.route = item.route AND p.thread_id = item.thread_id
+          AND p.post_id = item.post_id AND p.head_revision_id = item.revision_id
+      ) THEN RETURN NULL; END IF;
+    END IF;
+    edited := true;
+  END IF;
+  IF opening.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid
+     OR (opening.published_at IS NULL AND opening.visibility = 'draft') THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO content.realm_subject_pending AS work
+    (route, thread_id, realm_id, board_id, published_at, edited)
+  VALUES (opening.route, opening.thread_id, opening.publication_place_id, opening.board_id,
+          COALESCE(opening.published_at, '-infinity'), edited)
+  ON CONFLICT (route, thread_id) DO UPDATE SET ticket = EXCLUDED.ticket,
+    published_at = EXCLUDED.published_at, edited = work.edited OR EXCLUDED.edited;
+  RETURN NULL;
+END;
+$$;
+
+-- The authoritative write creates (or supersedes) exactly one native repair ticket.
+-- A delayed receiver can acknowledge only the ticket it actually observed.
+CREATE FUNCTION content.queue_classification_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  item record;
+BEGIN
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  IF item.kind <> 'discussion' OR item.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP = 'UPDATE' AND
+     ROW(OLD.classification_revision, OLD.classification_choices, OLD.visibility, OLD.availability, OLD.published_at)
+       IS NOT DISTINCT FROM
+     ROW(NEW.classification_revision, NEW.classification_choices, NEW.visibility, NEW.availability, NEW.published_at) THEN
+    RETURN NULL;
+  END IF;
+  IF NOT ((TG_OP <> 'INSERT' AND OLD.visibility = 'published' AND OLD.availability = 'available')
+       OR (TG_OP <> 'DELETE' AND NEW.visibility = 'published' AND NEW.availability = 'available')) THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO content.classification_pending(route, board_id, thread_id, source)
+  VALUES (item.route, item.board_id, item.thread_id, true)
+  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET ticket = EXCLUDED.ticket;
+  RETURN NULL;
+END;
+$$;
+
+-- This includes out-of-band damage at an unchanged Thread revision. Take the
+-- existing ticket lock even on conflict so a racing repair cannot lose a change.
+CREATE FUNCTION content.queue_classification_projection() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  item record;
+BEGIN
+  IF TG_OP = 'UPDATE' AND
+     ROW(NEW.route, NEW.board_id, NEW.thread_id) IS DISTINCT FROM ROW(OLD.route, OLD.board_id, OLD.thread_id) THEN
+    RAISE EXCEPTION 'Classification locator identity is immutable' USING ERRCODE = '23514';
+  END IF;
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  INSERT INTO content.classification_pending AS work(route, board_id, thread_id, source, dirty)
+  VALUES (item.route, item.board_id, item.thread_id, false, true)
+  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET dirty = true WHERE NOT work.dirty;
+  RETURN NULL;
+END;
+$$;
+
+-- The census revision also moves for unrelated openings. Track only changes
+-- to each ordered, active original-Subject discussion stream on its Realm home.
+CREATE FUNCTION content.track_classification_link() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  first_publication boolean;
+BEGIN
+  IF TG_OP = 'UPDATE' AND
+     ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id, OLD.thread_id, OLD.thread_published_at,
+         OLD.kind, OLD.active, OLD.opening_id, OLD.revision_id)
+       IS NOT DISTINCT FROM
+     ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_id, NEW.thread_published_at,
+         NEW.kind, NEW.active, NEW.opening_id, NEW.revision_id) THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP <> 'INSERT' AND OLD.active AND OLD.kind = 'discussion' AND OLD.thread_published_at IS NOT NULL AND
+     (TG_OP = 'DELETE' OR NOT NEW.active OR NEW.kind <> 'discussion' OR NEW.thread_published_at IS NULL OR
+      ROW(OLD.route, OLD.realm_id, OLD.board_id, OLD.original_id)
+        IS DISTINCT FROM ROW(NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id)) THEN
+    UPDATE content.classification_link_generation SET continuation = gen_random_uuid()
+    WHERE route = OLD.route AND realm_id = OLD.realm_id AND board_id = OLD.board_id AND original_id = OLD.original_id;
+  END IF;
+  IF TG_OP <> 'DELETE' AND NEW.active AND NEW.kind = 'discussion' AND NEW.thread_published_at IS NOT NULL THEN
+    -- A structural census can precede first publication of a draft.
+    first_publication := TG_OP = 'INSERT' OR OLD.thread_published_at IS NULL;
+    INSERT INTO content.classification_link_generation AS prior
+      (route, realm_id, board_id, original_id, high_published_at, high_thread_id)
+    VALUES (NEW.route, NEW.realm_id, NEW.board_id, NEW.original_id, NEW.thread_published_at, NEW.thread_id)
+    ON CONFLICT (route, realm_id, board_id, original_id) DO UPDATE SET
+      continuation = CASE WHEN first_publication AND
+        (EXCLUDED.high_published_at, EXCLUDED.high_thread_id) > (prior.high_published_at, prior.high_thread_id)
+        THEN prior.continuation ELSE gen_random_uuid() END,
+      high_published_at = greatest(prior.high_published_at, EXCLUDED.high_published_at),
+      high_thread_id = CASE WHEN
+        (EXCLUDED.high_published_at, EXCLUDED.high_thread_id) > (prior.high_published_at, prior.high_thread_id)
+        THEN EXCLUDED.high_thread_id ELSE prior.high_thread_id END;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
 CREATE FUNCTION content.guard_board_thread() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -4169,6 +4304,9 @@ CREATE TABLE content.publication_policy (
     realm_id uuid,
     purpose text DEFAULT 'discussion'::text CONSTRAINT board_purpose_not_null NOT NULL,
     pin_revision bigint DEFAULT 0 CONSTRAINT board_pin_revision_not_null NOT NULL,
+    classification_revision integer DEFAULT 0 NOT NULL,
+    classification_fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT board_classification_check CHECK (classification_revision >= 0 AND jsonb_typeof(classification_fields) = 'array' AND jsonb_array_length(classification_fields) <= 8 AND octet_length(classification_fields::text) <= 65536 AND ((realm_id IS NOT NULL AND purpose = 'discussion') OR (classification_revision = 0 AND classification_fields = '[]'::jsonb))),
     CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
     CONSTRAINT board_purpose_check CHECK ((purpose = ANY (ARRAY['discussion'::text, 'reviews'::text]))),
@@ -4211,6 +4349,75 @@ CREATE TABLE content.publication_policy_thread (
     CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0)),
     CONSTRAINT publication_policy_thread_publication_finite CHECK (isfinite(published_at)),
     CONSTRAINT board_thread_pkey PRIMARY KEY (route, board_id, thread_id)
+);
+
+-- Managed discussion locators have no activity watermark, rank or pin.
+CREATE TABLE content.publication_policy_classification (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    published_at timestamp with time zone NOT NULL CHECK (isfinite(published_at)),
+    classification_revision integer NOT NULL CHECK (classification_revision >= 0),
+    CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
+    PRIMARY KEY (route, board_id, thread_id)
+);
+
+-- Serialize completed directory changes at one board key. The high key never
+-- recedes, including after withdrawal, so an older insertion always invalidates.
+CREATE TABLE content.classification_generation (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    generation uuid NOT NULL DEFAULT gen_random_uuid(),
+    continuation uuid NOT NULL,
+    high_published_at timestamp with time zone NOT NULL,
+    high_thread_id uuid NOT NULL,
+    CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
+    PRIMARY KEY (route, board_id)
+);
+
+CREATE TABLE content.classification_link_generation (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    original_id uuid NOT NULL,
+    continuation uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    high_published_at timestamp with time zone NOT NULL,
+    high_thread_id uuid NOT NULL,
+    PRIMARY KEY (route, realm_id, board_id, original_id)
+);
+
+-- Source and destination can share a route. Their acknowledgements are independent.
+CREATE TABLE content.classification_pending (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    source boolean NOT NULL,
+    ticket uuid NOT NULL DEFAULT gen_random_uuid(),
+    dirty boolean NOT NULL DEFAULT false,
+    CHECK (route = ((get_byte(uuid_send(CASE WHEN source THEN thread_id ELSE board_id END), 10) * 256)
+                     + get_byte(uuid_send(CASE WHEN source THEN thread_id ELSE board_id END), 11))),
+    PRIMARY KEY (route, board_id, thread_id, source)
+);
+
+-- Local scheduler hints only. Losing a cursor repeats work without changing coverage.
+-- The nil scope walks the database. Operator walks advance independently per board.
+CREATE TABLE content.classification_sweep (
+    scope uuid PRIMARY KEY,
+    pass_id uuid NOT NULL DEFAULT gen_random_uuid(),
+    after_thread uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    after_board uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    through_thread uuid
+);
+
+CREATE TABLE content.publication_policy_choice (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    choice_id uuid NOT NULL,
+    published_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_policy_choice_route_check CHECK (route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))),
+    CONSTRAINT publication_policy_choice_time_check CHECK (isfinite(published_at)),
+    CONSTRAINT publication_policy_choice_pkey PRIMARY KEY (route, board_id, thread_id, choice_id)
 );
 
 CREATE TABLE content.publication_report_candidate (
@@ -4313,6 +4520,8 @@ CREATE TABLE content.publication_watch (
     board_id uuid CONSTRAINT board_watch_board_id_not_null NOT NULL,
     watch_id uuid CONSTRAINT board_watch_watch_id_not_null NOT NULL,
     watching boolean CONSTRAINT board_watch_watching_not_null NOT NULL,
+    choice_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT board_watch_choice_active CHECK ((watching OR cardinality(choice_ids) = 0) AND cardinality(choice_ids) <= 32 AND array_position(choice_ids, NULL::uuid) IS NULL),
     revision integer CONSTRAINT board_watch_revision_not_null NOT NULL,
     created_at timestamp with time zone CONSTRAINT board_watch_created_at_not_null NOT NULL,
     CONSTRAINT board_watch_check CHECK ((route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11)))),
@@ -4322,6 +4531,19 @@ CREATE TABLE content.publication_watch (
     CONSTRAINT board_watch_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT board_watch_pkey PRIMARY KEY (route, watcher_account_id, board_id),
     CONSTRAINT board_watch_route_watch_id_key UNIQUE (route, watch_id)
+);
+
+CREATE TABLE content.publication_watch_choice (
+    route integer NOT NULL,
+    watcher_account_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    choice_id uuid NOT NULL,
+    watch_id uuid NOT NULL,
+    enrolled_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_watch_choice_route_check CHECK (route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11))),
+    CONSTRAINT publication_watch_choice_watch_route_check CHECK (route = ((get_byte(uuid_send(watch_id), 10) * 256) + get_byte(uuid_send(watch_id), 11))),
+    CONSTRAINT publication_watch_choice_enrolled_at_check CHECK (isfinite(enrolled_at)),
+    CONSTRAINT publication_watch_choice_pkey PRIMARY KEY (route, watcher_account_id, board_id, choice_id)
 );
 
 CREATE TABLE content.publication_watch_notice_work (
@@ -4492,6 +4714,8 @@ CREATE TABLE content.realm_discovery_operation (
 
 CREATE TABLE content.realm_subject_candidate (
     route integer NOT NULL,
+    thread_created_at timestamp with time zone NOT NULL CHECK (isfinite(thread_created_at)),
+    thread_published_at timestamp with time zone CHECK (isfinite(thread_published_at)),
     realm_id uuid NOT NULL,
     original_id uuid NOT NULL,
     thread_id uuid NOT NULL,
@@ -4505,7 +4729,7 @@ CREATE TABLE content.realm_subject_candidate (
     live boolean NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
-    public_concept boolean DEFAULT false NOT NULL,
+    discussion_type text,
     CONSTRAINT realm_subject_candidate_check CHECK (((terminal_id IS NULL) = (identity_epoch IS NULL))),
     CONSTRAINT realm_subject_candidate_identity_epoch_check CHECK (((identity_epoch IS NULL) OR (identity_epoch >= 0))),
     CONSTRAINT realm_subject_candidate_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
@@ -4531,7 +4755,27 @@ CREATE TABLE content.realm_subject_census (
     CONSTRAINT realm_subject_census_pkey PRIMARY KEY (route)
 );
 
+CREATE TABLE content.realm_subject_pending (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    published_at timestamp with time zone NOT NULL,
+    edited boolean NOT NULL,
+    ticket uuid DEFAULT gen_random_uuid() NOT NULL,
+    CHECK (route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11))),
+    PRIMARY KEY (route, thread_id)
+);
+
+-- A local scheduling hint. Losing it repeats work but cannot retire a ticket.
+CREATE TABLE content.realm_subject_repair (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    after_thread uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    through_thread uuid
+);
+
 CREATE TABLE content.realm_subject_generation (
+    opening_changes uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     route integer NOT NULL,
     realm_id uuid NOT NULL,
     generation uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -5107,6 +5351,12 @@ CREATE TABLE content.thread (
     publication_place_id uuid NOT NULL,
     question boolean DEFAULT false NOT NULL,
     published_at timestamp with time zone,
+    classification_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    classification_revision integer DEFAULT 0 NOT NULL,
+    classification_opening uuid,
+    publication_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT thread_publication_choices_check CHECK (cardinality(publication_choices) <= 32 AND array_position(publication_choices, NULL) IS NULL AND publication_choices <@ classification_choices),
+    CONSTRAINT thread_classification_check CHECK (classification_revision >= 0 AND cardinality(classification_choices) <= 32 AND array_position(classification_choices, NULL) IS NULL AND ((kind = 'discussion' AND classification_revision > 0) OR (classification_revision = 0 AND classification_choices = '{}'::uuid[] AND classification_opening IS NULL))),
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -5231,15 +5481,25 @@ CREATE INDEX board_thread_active_page_idx ON content.publication_policy_thread (
 
 CREATE INDEX board_thread_hot_page_idx ON content.publication_policy_thread (route, board_id, hot_rank DESC, thread_id);
 
+CREATE INDEX publication_policy_classification_page_idx ON content.publication_policy_classification (route, board_id, published_at, thread_id);
+
+CREATE INDEX classification_pending_board_idx ON content.classification_pending (board_id, thread_id);
+
+CREATE INDEX classification_pending_due_idx ON content.classification_pending (thread_id, board_id);
+
+CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_choice (route, board_id, choice_id, published_at, thread_id);
+
 CREATE INDEX board_thread_page_idx ON content.publication_policy_thread (route, board_id, created_at, thread_id);
 
 CREATE UNIQUE INDEX board_thread_pin_position_idx ON content.publication_policy_thread (route, board_id, pin_slot) INCLUDE (thread_id) WHERE (pin_slot IS NOT NULL);
 
 CREATE INDEX board_thread_rank_refresh_idx ON content.publication_policy_thread (route, rank_refreshed_at, board_id, thread_id) WHERE (active_rank <> (0)::double precision);
 
-CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision) WHERE watching;
+CREATE INDEX board_watch_account_idx ON content.publication_watch (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision, choice_ids) WHERE watching;
 
-CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching;
+CREATE INDEX board_watch_fanout_idx ON content.publication_watch (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching AND cardinality(choice_ids) = 0;
+
+CREATE INDEX board_watch_choice_fanout_idx ON content.publication_watch_choice (board_id, choice_id, enrolled_at, watch_id) INCLUDE (route, watcher_account_id);
 
 CREATE INDEX board_watch_notice_retention_due ON content.publication_watch_notice_work (published_at, route);
 
@@ -5495,6 +5755,16 @@ CREATE INDEX reaction_likes_audience ON content.reaction (route, actor_account_i
 
 CREATE INDEX realm_discovery_operation_recovery ON content.realm_discovery_operation (route, intent, generation) WHERE ((NOT projected) AND (phase = ANY (ARRAY['applied'::text, 'aborted'::text])));
 
+CREATE INDEX realm_subject_pending_due ON content.realm_subject_pending (thread_id);
+
+CREATE INDEX realm_subject_pending_range ON content.realm_subject_pending (realm_id, board_id, published_at, thread_id);
+
+CREATE INDEX realm_subject_pending_edits ON content.realm_subject_pending (realm_id, board_id, published_at, thread_id) WHERE edited;
+
+CREATE INDEX realm_subject_candidate_active_thread ON content.realm_subject_candidate (route, realm_id, thread_id, original_id) WHERE active;
+
+CREATE INDEX realm_subject_discussion_published ON content.realm_subject_candidate (route, realm_id, board_id, original_id, thread_published_at, thread_id) WHERE (active AND kind = 'discussion' AND thread_published_at IS NOT NULL);
+
 CREATE INDEX realm_subject_candidate_original ON content.realm_subject_candidate (original_id, route, realm_id, thread_id);
 
 CREATE INDEX realm_subject_candidate_prefix ON content.realm_subject_candidate (route, realm_id, terminal_id, original_id, thread_id) WHERE (active AND (terminal_id IS NOT NULL));
@@ -5505,7 +5775,7 @@ CREATE INDEX realm_subject_candidate_unresolved ON content.realm_subject_candida
 
 CREATE INDEX realm_subject_identity_work_pending ON content.realm_subject_identity_work (route, source_partition, source_epoch, source_position, event_id) WHERE (NOT complete);
 
-CREATE INDEX realm_thread_tag_selection ON content.realm_subject_candidate (route, realm_id, terminal_id, thread_id) WHERE (active AND (kind = 'discussion'::text) AND public_concept AND (original_id = terminal_id));
+CREATE INDEX realm_subject_discussion_selection ON content.realm_subject_candidate (route, realm_id, discussion_type, terminal_id, thread_id) WHERE (active AND (kind = 'discussion'::text) AND (discussion_type IS NOT NULL) AND (original_id = terminal_id));
 
 CREATE INDEX report_assignment_page ON content.report_assignment (route, account_id, report_id) WHERE active;
 
@@ -5570,6 +5840,7 @@ INSERT INTO content.hosted_publication_retention_adoption_cursor DEFAULT VALUES;
 INSERT INTO content.own_draft_progress (singleton, after_route, after_thread, after_post)
 VALUES (0, 0, '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000');
 INSERT INTO content.realm_subject_sweep_state DEFAULT VALUES;
+INSERT INTO content.realm_subject_repair DEFAULT VALUES;
 
 INSERT INTO content.reaction_projection_baseline (source_partition, source_epoch, source_position)
 SELECT partition_no, epoch, position FROM core.partition;
@@ -5610,6 +5881,27 @@ CREATE TRIGGER board_identity BEFORE UPDATE ON content.publication_policy
 
 CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.publication_policy
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER realm_subject_thread_source AFTER INSERT OR DELETE OR UPDATE OF visibility, availability, published_at ON content.thread
+    FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
+
+CREATE TRIGGER realm_subject_opening_source AFTER DELETE OR UPDATE OF head_revision_id, visibility, availability, deleted_at, author_erased ON content.post
+    FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
+
+CREATE TRIGGER realm_subject_revision_source AFTER DELETE OR UPDATE OF availability, subject_ids ON content.revision
+    FOR EACH ROW EXECUTE FUNCTION content.queue_realm_subject_source();
+
+CREATE TRIGGER classification_link_projection AFTER INSERT OR UPDATE OR DELETE ON content.realm_subject_candidate
+    FOR EACH ROW EXECUTE FUNCTION content.track_classification_link();
+
+CREATE TRIGGER classification_source AFTER INSERT OR DELETE OR UPDATE OF classification_revision, classification_choices, visibility, availability, published_at ON content.thread
+    FOR EACH ROW EXECUTE FUNCTION content.queue_classification_source();
+
+CREATE TRIGGER classification_projection AFTER INSERT OR UPDATE OR DELETE ON content.publication_policy_classification
+    FOR EACH ROW EXECUTE FUNCTION content.queue_classification_projection();
+
+CREATE TRIGGER classification_choice_projection AFTER INSERT OR UPDATE OR DELETE ON content.publication_policy_choice
+    FOR EACH ROW EXECUTE FUNCTION content.queue_classification_projection();
 
 CREATE TRIGGER board_thread_identity BEFORE UPDATE ON content.publication_policy_thread
     FOR EACH ROW EXECUTE FUNCTION content.guard_board_thread();
@@ -5880,6 +6172,11 @@ CREATE TRIGGER thread_review_live BEFORE UPDATE ON content.thread
     FOR EACH ROW EXECUTE FUNCTION content.guard_review_thread();
 
 -- Foreign keys
+
+ALTER TABLE ONLY content.publication_watch_choice
+    ADD CONSTRAINT publication_watch_choice_watch_fkey
+    FOREIGN KEY (route, watcher_account_id, board_id)
+    REFERENCES content.publication_watch(route, watcher_account_id, board_id) ON DELETE CASCADE;
 ALTER TABLE content.authored_field_purge
     ADD CONSTRAINT authored_field_purge_route_document_id_fkey
     FOREIGN KEY (route, document_id)

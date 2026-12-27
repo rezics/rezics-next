@@ -3,6 +3,7 @@ import { postAuthorName, savedPostSource } from '../favorites/post';
 import { FollowSignIn } from '../library/follow-sign-in';
 import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
+import { ThreadClassification } from './thread-classification';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
@@ -162,9 +163,23 @@ function readingDestinations({
   publicationReturnCurrent = true,
 }: ReadingContextProps) {
   const publication = page.publicationPlace;
-  const origin =
+  const destination =
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
+      : undefined;
+  // A protected discussion can still return to its Board. Only a public opening can supply a classified list.
+  const classified =
+    destination && new URL(destination, 'https://rezics.invalid').searchParams.get('view') === 'classification';
+  const origin =
+    !classified ||
+    (page.realm?.visibility === 'public' &&
+      page.realm.id === publication?.id &&
+      page.thread.kind === 'discussion' &&
+      page.thread.visibility === 'published' &&
+      page.thread.availability === 'available' &&
+      page.thread.firstPost.visibility === 'published' &&
+      page.thread.firstPost.availability === 'available')
+      ? destination
       : undefined;
   const directoryReturn =
     publicationReturnCurrent && page.hasPoll
@@ -285,6 +300,20 @@ export function ThreadReadingHeader(
           locale={getLocale()}
         />
       </div>
+      {publicationReturnCurrent &&
+      isCurrent &&
+      publication?.kind === 'realm' &&
+      page.thread.kind === 'discussion' &&
+      page.thread.availability === 'available' &&
+      page.thread.firstPost.availability === 'available' &&
+      page.thread.firstPost.visibility === 'published' ? (
+        <ThreadClassification
+          realmId={publication.id}
+          threadId={page.thread.id}
+          openingRevisionId={page.thread.firstPost.revisionId}
+          isCurrent={isCurrent}
+        />
+      ) : null}
       {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
         <DiscussionPositionEntry
           heading

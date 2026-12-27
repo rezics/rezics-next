@@ -1,3 +1,4 @@
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { createContext, useContext, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { CoverRatingContext } from './book-rating-stars';
@@ -16,10 +17,12 @@ export const SubjectRatingContext = createContext<ReactNode>(null);
 /** The Subject owns one personal rating and its recovery across tab changes. */
 export function BookRatingProvider({
   subjectId,
+  subjectType,
   locale,
   children,
 }: {
   subjectId: string;
+  subjectType: string;
   locale: string;
   children: ReactNode;
 }) {
@@ -30,7 +33,8 @@ export function BookRatingProvider({
   const personal = control?.subjectId === subjectId && control.locale === locale ? control : undefined;
   const data = preview === undefined ? native : preview;
   // A host without a rating source has no request to wait for. Explicit failures still render.
-  if (data === undefined) return <SubjectRatingContext.Provider value={null}>{children}</SubjectRatingContext.Provider>;
+  if (data === undefined || ratingTargetGrain(subjectType) !== 'work')
+    return <SubjectRatingContext.Provider value={null}>{children}</SubjectRatingContext.Provider>;
   const question = data ? ('figures' in data ? suppliedRatingSources(data) : data).question : undefined;
   const render = (rating: ReactNode) => {
     const editor = rating ?? (
@@ -62,7 +66,7 @@ export function BookRatingProvider({
     <SubjectRatingControl
       inDialog
       hideQuestionLabel
-      question={question?.kind === 'ready' ? question.value : undefined}
+      question={question?.kind === 'ready' && question.value.grain === 'work' ? question.value : undefined}
       locale={locale}
       own={personal.own}
       ownRatingRetry={personal.ownRatingRetry}

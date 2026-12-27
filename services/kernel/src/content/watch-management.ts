@@ -1,5 +1,5 @@
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import { noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
+import { authoritativeTimeValue, noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -9,7 +9,10 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { Anchored, BoardRecord, RequestContext } from './model.ts';
 import { ContentNotFoundError, observeBoardRecords, readThread } from './reads.ts';
-import type { WatchManagementItem, WatchManagementPage } from './schemas.ts';
+import type { WatchScope, WatchManagementItem, WatchManagementPage } from './schemas.ts';
+import type { ContentCommandDependencies } from './commands.ts';
+import { storedWatchChoices, watchScope } from './board-watch-choice.ts';
+import writeWatch from './board-watch-write.sql';
 import {
   declareWatchHistory,
   requireWatchOwner,
@@ -26,7 +29,13 @@ export const WATCH_MANAGEMENT_RAW_BUDGET = 100;
 export const WATCH_MANAGEMENT_PRESENTATION_BUDGET = 20;
 const LIST_ROUTE = 'GET /v1/accounts/{accountId}/watches';
 
-type WatchRow = { watch_id: string; resource_id: string; created_at: string; revision: number };
+type WatchRow = {
+  choice_ids: string[];
+  watch_id: string;
+  resource_id: string;
+  created_at: string;
+  revision: number;
+};
 export type ManagedWatch = WatchManagementItem;
 
 type TargetObservation = Readonly<{
@@ -39,6 +48,7 @@ type TargetObservation = Readonly<{
       }>
     | Readonly<{
         kind: 'publication';
+        scope?: WatchScope;
         resourceId: string;
         title: string | null;
         place: Readonly<{ placeId: string; title: string | null }>;
@@ -49,15 +59,22 @@ type TargetObservation = Readonly<{
 }>;
 
 function selection(kind: WatchKind) {
-  if (kind === 'thread') return { table: 'content.thread_watch', resource: 'thread_id', active: '', revision: '1' };
+  if (kind === 'thread')
+    return { table: 'content.thread_watch', resource: 'thread_id', choices: "'{}'::uuid[]", active: '', revision: '1' };
   if (kind === 'publication')
-    return { table: 'content.publication_watch', resource: 'board_id', active: ' AND watching', revision: 'revision' };
+    return {
+      table: 'content.publication_watch',
+      resource: 'board_id',
+      choices: 'choice_ids',
+      active: ' AND watching',
+      revision: 'revision',
+    };
   throw new ProblemError('invalid_request');
 }
 
 /** A single mechanism over two explicit selections; never a manufactured mixed order. */
 export async function listWatches(
-  deps: WatchDependencies,
+  deps: WatchDependencies & ContentCommandDependencies,
   actor: Actor,
   accountId: string,
   input: { kind: WatchKind; limit?: number; cursor?: string },
@@ -111,15 +128,15 @@ export async function listWatches(
     async (connection) => {
       const statement =
         after === null
-          ? `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision
-             FROM ${source.table}
+          ? `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision,${source.choices} AS choice_ids
+             FROM ${source.table} AS w
              WHERE route=$1 AND watcher_account_id=$2${source.active}
-             ORDER BY created_at,watch_id LIMIT $3`
-          : `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision
-             FROM ${source.table}
+             ORDER BY w.created_at,w.watch_id LIMIT $3`
+          : `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision,${source.choices} AS choice_ids
+             FROM ${source.table} AS w
              WHERE route=$1 AND watcher_account_id=$2${source.active}
                AND (created_at,watch_id)>($3::timestamptz,$4::uuid)
-             ORDER BY created_at,watch_id LIMIT $5`;
+             ORDER BY w.created_at,w.watch_id LIMIT $5`;
       const values =
         after === null
           ? [owner.route, owner.id, WATCH_MANAGEMENT_RAW_BUDGET]
@@ -135,7 +152,7 @@ export async function listWatches(
   for (const row of rows) {
     scanned++;
     last = row;
-    const initial = await observeTarget(deps, input.kind, row.resource_id, actor, deadline);
+    const initial = await observeTarget(deps, input.kind, row, actor, deadline);
     const current = await readActiveWatch(deps, source, owner.route, owner.id, row.watch_id, deadline);
     if (!current) continue;
     if (!sameWatchEpisode(row, current)) throw new ProblemError('dependency_unavailable');
@@ -144,8 +161,7 @@ export async function listWatches(
   }
   // Finish every retained key's ordinary native disclosure after all first-pass hydrations.
   const finalTargets: TargetObservation[] = [];
-  for (const { row } of retained)
-    finalTargets.push(await observeTarget(deps, input.kind, row.resource_id, actor, deadline));
+  for (const { row } of retained) finalTargets.push(await observeTarget(deps, input.kind, row, actor, deadline));
   const finalItems: ManagedWatch[] = [];
   for (let index = 0; index < retained.length; index++) {
     const { row, initial } = retained[index]!;
@@ -250,12 +266,13 @@ async function watchGeneration(deps: WatchDependencies, route: number, deadline:
 }
 
 async function observeTarget(
-  deps: WatchDependencies,
+  deps: WatchDependencies & ContentCommandDependencies,
   kind: WatchKind,
-  resourceId: string,
+  row: WatchRow,
   actor: Actor,
   deadline: number,
 ): Promise<TargetObservation> {
+  const resourceId = row.resource_id;
   try {
     if (kind === 'thread') {
       let finishThread: (() => Promise<Awaited<ReturnType<typeof readThread>>>) | undefined;
@@ -283,6 +300,20 @@ async function observeTarget(
     const target = result.value;
     const realm = target.realmId === null ? null : await readRealm(deps, actor, target.realmId, { deadline });
     if (target.realmId !== null && !realm) return { presentation: null, witness: null };
+    const choiceIds = storedWatchChoices(row.choice_ids);
+    const scope = choiceIds.length
+      ? await watchScope(
+          deps,
+          { actor },
+          {
+            realmId: target.realmId,
+            boardId: target.id,
+            choiceIds,
+          },
+          deadline,
+        )
+      : null;
+    if (choiceIds.length && !scope) return { presentation: null, witness: null };
     const realmWitness = JSON.stringify(realm);
     // Realm disclosure runs outside the native checkout; keep the original Board across that await.
     if (!(await board.current())) return { presentation: null, witness: null };
@@ -291,16 +322,31 @@ async function observeTarget(
         kind,
         resourceId: target.id,
         title: target.title,
+        ...(scope ? { scope } : {}),
         place: { placeId: realm?.realmId ?? GLOBAL_CONTEXT, title: realm?.title ?? null },
       },
       // Both page rounds keep the disclosed Realm source and the Board's original partition/epoch.
-      witness: JSON.stringify([nativeTargetWitness(kind, result), realmWitness]),
+      witness: JSON.stringify([nativeTargetWitness(kind, result), realmWitness, scope]),
       async current() {
         try {
           const currentRealm =
             target.realmId === null ? null : await readRealm(deps, actor, target.realmId, { deadline });
           if (target.realmId !== null && !currentRealm) return false;
           if (JSON.stringify(currentRealm) !== realmWitness) throw new ProblemError('dependency_unavailable');
+          if (scope) {
+            const latest = await watchScope(
+              deps,
+              { actor },
+              {
+                realmId: target.realmId,
+                boardId: target.id,
+                choiceIds,
+              },
+              deadline,
+            );
+            if (!latest) return false;
+            if (JSON.stringify(latest) !== JSON.stringify(scope)) throw new ProblemError('dependency_unavailable');
+          }
           return await board.current();
         } catch (error) {
           if (!(error instanceof ContentNotFoundError)) throw error;
@@ -348,7 +394,7 @@ async function readActiveWatch(
     deadline,
     async (connection) => {
       const result = await connection.query<WatchRow>(
-        `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision
+        `SELECT watch_id::text,${source.resource}::text AS resource_id,created_at::text,${source.revision} AS revision,${source.choices} AS choice_ids
          FROM ${source.table}
          WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3${source.active}`,
         [route, accountId, watchId],
@@ -361,6 +407,8 @@ async function readActiveWatch(
 
 function sameWatchEpisode(original: WatchRow, current: WatchRow): boolean {
   return (
+    original.choice_ids.length === current.choice_ids.length &&
+    original.choice_ids.every((choice, index) => choice === current.choice_ids[index]) &&
     original.watch_id === current.watch_id &&
     original.resource_id === current.resource_id &&
     original.created_at === current.created_at &&
@@ -398,9 +446,9 @@ export async function removeWatch(
         input.expectedRevision,
       ]),
     },
-    async (tx) => {
-      const result = await tx.query<{ revision: number }>(
-        `SELECT ${source.revision} AS revision FROM ${source.table}
+    async (tx, command) => {
+      const result = await tx.query<{ revision: number; resource_id: string }>(
+        `SELECT ${source.revision} AS revision, ${source.resource} AS resource_id FROM ${source.table}
        WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3${source.active} FOR UPDATE`,
         [owner.route, owner.id, input.watchId],
       );
@@ -408,13 +456,24 @@ export async function removeWatch(
       if (current && current.revision !== input.expectedRevision) throw new ProblemError('conflict');
       await declareWatchHistory(tx, 'content.watch.remove', owner, !!current);
       if (!current) return noEffect({ removed: true });
-      if (current) {
-        await tx.query(
-          input.kind === 'thread'
-            ? 'DELETE FROM content.thread_watch WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3'
-            : 'UPDATE content.publication_watch SET watching=false,revision=revision+1 WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3',
-          [owner.route, owner.id, input.watchId],
-        );
+      if (input.kind === 'thread') {
+        await tx.query('DELETE FROM content.thread_watch WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3', [
+          owner.route,
+          owner.id,
+          input.watchId,
+        ]);
+      } else {
+        const stopped = await writeWatch.run(tx, {
+          route: owner.route,
+          owner: owner.id,
+          board: current.resource_id,
+          watch_id: input.watchId,
+          watching: false,
+          expected: input.expectedRevision,
+          created_at: authoritativeTimeValue(command.time),
+          choices: [],
+        });
+        if (!stopped) throw new ProblemError('conflict');
       }
       return {
         value: { removed: true },

@@ -28,7 +28,7 @@ export class QuestionDefinitionInvalidError extends Error {
   }
 }
 
-function boundedText(value: unknown, maximum: number): value is string {
+export function boundedText(value: unknown, maximum: number): value is string {
   return typeof value === 'string' && value.trim().length > 0 && [...value].length <= maximum && !value.includes('\0');
 }
 

@@ -1,3 +1,4 @@
+import { classificationDestination } from './realm-community/managed-address';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BellIcon, MessageSquareIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
@@ -20,6 +21,12 @@ import type { CommunityVisitApplication } from './contract/visit';
 export type RealmFollowSession = 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
 
 const emptyFollow = { following: false, entry: null };
+
+export function discussionStartReturn(returnTo: string, realmId: string, locale: string, privateVisit: boolean) {
+  const home = `/${locale}${realmHomePath(realmId)}`;
+  const { searchParams, hash } = new URL(returnTo, 'https://rezics.invalid');
+  return !hash ? (classificationDestination(home, searchParams, !privateVisit) ?? home) : home;
+}
 
 export function RealmHomeActions({
   targetId,
@@ -64,7 +71,7 @@ export function RealmHomeActions({
   function startDiscussion() {
     if (!discussion?.current()) return null;
     const { viewer, actions } = discussion.observation;
-    const home = `/${locale}${realmHomePath(targetId)}`;
+    const home = discussionStartReturn(returnTo, targetId, locale, session === 'signed-in');
     const label = (
       <>
         <PlusIcon aria-hidden="true" />

@@ -44,6 +44,7 @@ import {
   VOTE_SCOPE,
   VoteInvalidError,
 } from './votes.ts';
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import selectAudiencePage from './own-votes-audience-page.sql';
 import selectPage from './own-votes-page.sql';
 import selectCurrent from './own-votes-current.sql';
@@ -52,7 +53,7 @@ import selectQuestions from './own-votes-questions.sql';
 export const OWN_VOTES_PAGE_SIZE = 20;
 const first = '00000000-0000-0000-0000-000000000000';
 type Key = { questionId: string; targetId: string };
-type Dependencies = {
+export type VoteInventoryDependencies = {
   pool: Pool;
   access: Access;
   tokens: KeyRing;
@@ -60,10 +61,12 @@ type Dependencies = {
   capabilities?: RatingCapabilities;
   clock?: KernelClock;
 };
+type Dependencies = VoteInventoryDependencies;
 type CommandLinks = { clear: string; readback: string };
 export type OwnVoteActions =
   | (CommandLinks & { state: 'editable'; put: string })
   | (CommandLinks & { state: 'retired'; reason: 'question_retired' })
+  | (CommandLinks & { state: 'clear_only'; reason: 'target_changed' })
   | {
       state: 'unavailable';
       reason: 'merged_source' | 'identity_pending' | 'read_only';
@@ -86,13 +89,13 @@ export type OwnVotesPage = {
   next: string | null;
 };
 
-function ownerOf(actor: Actor): AccountActor {
+export function ownerOf(actor: Actor): AccountActor {
   if (actor.kind !== 'account' || !actor.scopes.includes(VOTE_SCOPE) || routeOf(actor.accountId) === null)
     throw new GrantDeniedError();
   return actor;
 }
 
-async function currentAccount(client: Pick<PoolClient, 'query'>, owner: AccountActor): Promise<void> {
+export async function currentAccount(client: Pick<PoolClient, 'query'>, owner: AccountActor): Promise<void> {
   const row = await readAccount(client, routeOf(owner.accountId)!, owner.accountId);
   if (
     !row ||
@@ -139,7 +142,7 @@ async function rawPage(
   };
 }
 
-function mappingKey(mapping: IdentityMapping): string | null {
+export function mappingKey(mapping: IdentityMapping): string | null {
   if (mapping.state === 'unavailable') throw new AccessUnavailableError('contention');
   return mapping.state === 'mapped' ? `${mapping.original}:${mapping.terminal}:${mapping.epoch}` : null;
 }
@@ -147,13 +150,54 @@ function key(row: Key) {
   return `${row.questionId}:${row.targetId}`;
 }
 
-async function visibleSources(deps: Dependencies, actor: Actor, sources: readonly string[]) {
+export async function visibleSources(deps: Dependencies, actor: Actor, sources: readonly string[]) {
   try {
     return new Set(await readableSubjects(deps, actor, sources));
   } catch (error) {
     if (error instanceof SubjectIdentityUnavailableError) throw new AccessUnavailableError('contention');
     throw error;
   }
+}
+
+export async function observeVoteSummaries(
+  deps: Dependencies,
+  actor: Actor,
+  mappings: readonly IdentityMapping[],
+  visible: ReadonlySet<string>,
+  deadline: number,
+) {
+  const terminals = [
+    ...new Set(
+      mappings.flatMap((mapping) =>
+        mapping.state === 'mapped' && visible.has(mapping.original) ? [mapping.terminal] : [],
+      ),
+    ),
+  ];
+  // Missing release authority is dependency failure, never a deliberately empty summary batch.
+  const requireRelease = () =>
+    withReadTransaction(
+      deps.pool,
+      async (client) => {
+        await partitionReadClient(client, 0);
+        if (!(await activeRelease(client))) throw new AccessUnavailableError('contention');
+      },
+      deadline,
+    );
+  await requireRelease();
+  const observation = await readSubjectSummaryObservation({ ...deps, actor, deadline }, terminals);
+  return {
+    summaries: observation.summaries,
+    async current() {
+      await requireRelease();
+      return observation.current();
+    },
+  };
+}
+
+export async function voteWritesOpen(client: PoolClient, state: Partition, accountId: string) {
+  // An absent Library gate is initialized on entry. An installed closed gate cannot execute.
+  const gate = await commandGate.run(client, { route: routeOf(accountId)!, account_id: accountId });
+  return state.writeState === 'active' && (!gate || gate.mode === 'open');
 }
 
 async function commandPreparation(deps: Dependencies, actor: Actor, slot: Key, deadline: number) {
@@ -322,25 +366,7 @@ export function createOwnVotesReader(deps: Dependencies) {
       )
         prepared.set(key(slot), await commandPreparation(deps, actor, slot, deadline));
     }
-    const terminals = [
-      ...new Set(
-        mappings.flatMap((mapping) =>
-          mapping.state === 'mapped' && visible.has(mapping.original) ? [mapping.terminal] : [],
-        ),
-      ),
-    ];
-    // Missing release authority is dependency failure, never a deliberately empty summary batch.
-    const requireRelease = () =>
-      withReadTransaction(
-        deps.pool,
-        async (client) => {
-          await partitionReadClient(client, 0);
-          if (!(await activeRelease(client))) throw new AccessUnavailableError('contention');
-        },
-        deadline,
-      );
-    await requireRelease();
-    const summaryObservation = await readSubjectSummaryObservation({ ...deps, actor, deadline }, terminals);
+    const summaryObservation = await observeVoteSummaries(deps, actor, mappings, visible, deadline);
     const finalQuestions = await questions(deps, actor, questionIds, deadline, !owner);
     const finalVisible = await visibleSources(deps, actor, sources);
     const finalMappings = await identityEpochStore().readMappings(deps.pool, sources);
@@ -362,10 +388,9 @@ export function createOwnVotesReader(deps: Dependencies) {
       )
         commandReady.add(key(slot));
     }
-    await requireRelease();
     if (!(await summaryObservation.current())) throw new AccessUnavailableError('contention');
     const { current, admitted, writable } = await accountRead(async (client, state) => {
-      const admitted = new Set<string>();
+      const admitted = new Map<string, string>();
       for (const id of sources) {
         const mapping = final.get(id)!;
         if (mapping.state !== 'mapped' || mapping.terminal !== id || !finalVisible.has(id)) continue;
@@ -373,7 +398,7 @@ export function createOwnVotesReader(deps: Dependencies) {
           requestedTargetId: id,
           resolvedTargetId: id,
         });
-        if (admission.status === 'admitted') admitted.add(id);
+        if (admission.status === 'admitted') admitted.set(id, admission.subjectType);
       }
       const current = await selectCurrent.run(client, {
         route,
@@ -384,17 +409,7 @@ export function createOwnVotesReader(deps: Dependencies) {
         })),
       });
       if (!owner) return { current, admitted, writable: false };
-      // This is the native gate shared by the existing command runner, not a copied maintenance rule.
-      // An absent gate is initialized by enterShelfWrite; an installed closed gate cannot execute.
-      const gate = await commandGate.run(client, {
-        route,
-        account_id: owner.accountId,
-      });
-      return {
-        current,
-        admitted,
-        writable: state.writeState === 'active' && (!gate || gate.mode === 'open'),
-      };
+      return { current, admitted, writable: await voteWritesOpen(client, state, accountId) };
     });
     const byKey = new Map(current.map((row) => [key(row), row]));
     const votes: OwnVoteEntry[] = [];
@@ -428,11 +443,19 @@ export function createOwnVotesReader(deps: Dependencies) {
       if (row.units === null) continue;
       if (row.changedAt === null) throw new Error('Rating vote has no change time');
       const path = `/v1/subjects/${row.targetId}/ratings/${row.questionId}/vote`;
+      const incompatible =
+        admitted.has(row.targetId) && ratingTargetGrain(admitted.get(row.targetId)!) !== question.grain;
+      if (!owner && incompatible) continue;
       let actions: OwnVoteActions;
       if (row.targetId !== latest.terminal) actions = { state: 'unavailable', reason: 'merged_source' };
       else if (!writable) actions = { state: 'unavailable', reason: 'read_only' };
-      else if (row.countedTarget !== row.targetId || !admitted.has(row.targetId) || !commandReady.has(key(row)))
+      else if (
+        (row.countedTarget !== row.targetId && !(incompatible && row.countedTarget === null)) ||
+        !admitted.has(row.targetId) ||
+        !commandReady.has(key(row))
+      )
         actions = { state: 'unavailable', reason: 'identity_pending' };
+      else if (incompatible) actions = { state: 'clear_only', reason: 'target_changed', clear: path, readback: path };
       else if (question.lifecycleState === 'retired')
         actions = {
           state: 'retired',

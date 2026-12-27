@@ -1,0 +1,172 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { projectDiscussionClassification } from '../../src/content/classification-maintenance.ts';
+import readiness from '../../src/content/classification-ready.sql';
+import { routeOf } from '../../src/route/route.ts';
+import { realmBoardWorld } from './realm-board-create-support.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { observeSql } from './support/sql-observer.ts';
+
+test('managed windows use first publication for both immediate and delayed openings', async () => {
+  const w = await realmBoardWorld({ acceptedAnswers: true });
+  const { admin, pool } = w.db;
+  try {
+    pool.options.max = 3;
+    const reader = await w.person();
+    const viewer = { bearer: reader.bearer };
+    const realmId = w.realm.realmId as string;
+    const base = '/v1/realms/' + realmId;
+    const directory = base + '/discussionClassifications';
+    const browse = base + '/publicDiscussionClassifications';
+    for (const account of [w.owner, reader])
+      await w.checked('POST', '/v1/grants', {
+        resource: PLATFORM_RESOURCE,
+        subject: { kind: 'account', id: account.accountId },
+        actions: ['gate:realm_discussion_classification'],
+        valid: '(,)',
+      });
+    await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
+    await w.checked(
+      'PUT',
+      base + '/discussionFields',
+      {
+        policyRevision: 0,
+        fields: [
+          {
+            id: crypto.randomUUID(),
+            name: 'Section',
+            source: 'assignment',
+            required: false,
+            maximum: 1,
+            options: ['Reports', 'Other'].map((label) => ({ id: crypto.randomUUID(), label, managerOnly: false })),
+          },
+        ],
+      },
+      200,
+    );
+    const get = (path: string) => w.checked('GET', path, undefined, 200, viewer);
+    const fields = (await get(directory + '?fieldsOnly=yes')).fields;
+    const [reports, other] = fields[0].options.map((option: { id: string }) => option.id);
+    const body = { placeId: realmId, licence: 'MIT', body: fromPlainText('Report') };
+    const { thread: draft } = await w.checked('POST', '/v1/threads', {
+      ...body,
+      title: 'Delayed publication',
+      visibility: 'draft',
+    });
+    const publish = async (title: string) =>
+      (
+        await w.checked('POST', '/v1/threads', {
+          ...body,
+          title,
+          visibility: 'published',
+          classification: { policyRevision: 1, choices: [reports] },
+        })
+      ).thread;
+    const initial: { id: string; boardId: string; firstPost: { id: string } }[] = [];
+    for (let i = 1; i <= 13; i++) initial.push(await publish('Report ' + i));
+    const boardId = initial[0]!.boardId;
+    const status = () => readiness.run(pool, { route: routeOf(boardId)!, board_id: boardId });
+    const before = await status();
+    expect(before?.ready).toBe(true);
+    const ids = (page: Record<string, unknown>) => (page.discussions as { id: string }[]).map((item) => item.id);
+    const oldest = directory + '?filters=' + reports + '&sort=oldest';
+    const newest = browse + '?filters=' + reports + '&sort=newest';
+    const more = (cursor: string) => '&cursor=' + encodeURIComponent(cursor);
+    const invalid = async (path: string) =>
+      expect((await w.call('GET', path, undefined, viewer)).value.code).toBe('invalid_cursor');
+
+    const first = await get(oldest);
+    expect(ids(first)).toEqual(initial.slice(0, 12).map((item) => item.id));
+    const trace = observeSql(pool);
+    const duringAppend = async () => {
+      await status();
+      const statement = trace.records.find((record) => record.statement.includes('content.classification_generation'))!;
+      const hold = trace.hold({ statement: statement.statement }, 'after');
+      const pending = get(newest);
+      try {
+        await Promise.race([
+          hold.entered,
+          pending.then(() => {
+            throw new Error('Expected initial board observation');
+          }),
+        ]);
+        await publish('Published during the first read');
+      } finally {
+        hold.release();
+      }
+      return pending;
+    };
+    const last = await duringAppend().finally(() => trace.close());
+    expect(last.coverage).toBe('current');
+    expect(ids(last)).toEqual(
+      initial
+        .slice(1)
+        .reverse()
+        .map((item) => item.id),
+    );
+    const appended = await publish('Published between reads');
+    const after = await status();
+    expect(after?.generation).not.toBe(before?.generation);
+    expect(after?.continuation).toBe(before?.continuation);
+    expect(after?.high_thread_id).toBe(appended.id);
+    expect(ids(await get(newest))[0]).toBe(appended.id);
+    for (const [path, cursor, expected] of [
+      [oldest, first.nextCursor, initial[12]!.id],
+      [newest, last.nextCursor, initial[0]!.id],
+    ] as const) {
+      const tail = await get(path + more(cursor));
+      expect(tail).toMatchObject({ coverage: 'current', nextCursor: null });
+      expect(ids(tail)).toEqual([expected]);
+    }
+    await invalid(oldest.replace(directory, browse) + more(first.nextCursor));
+    await invalid(oldest.replace(reports, other) + more(first.nextCursor));
+    await invalid(oldest + '&questionsOnly=yes' + more(first.nextCursor));
+    await invalid(oldest + '&answerStatus=no-accepted-answer' + more(first.nextCursor));
+
+    // An old position grants no authority over its next opening.
+    const hidden = initial[12]!.firstPost.id;
+    await seedResourceDenial(admin, routeOf(hidden)!, hidden, reader.accountId, ['post:read']);
+    expect(ids(await get(oldest + more(first.nextCursor)))).toEqual([]);
+    await w.checked(
+      'POST',
+      '/v1/posts/' + draft.firstPost.id + '/revisions',
+      {
+        body: fromPlainText('Now public'),
+        visibility: 'published',
+        licence: 'MIT',
+        classification: { policyRevision: 1, choices: [reports] },
+      },
+      200,
+      { headers: { 'if-match': JSON.stringify(draft.firstPost.revisionId) } },
+    );
+    await projectDiscussionClassification(pool, boardId, draft.id);
+    // The draft predates every report. Its first publication is the newest
+    // key in both the choice directory and the unfiltered directory.
+    const released = await status();
+    expect(released?.continuation).toBe(before?.continuation);
+    expect(released?.high_thread_id).toBe(draft.id);
+    expect(ids(await get(oldest + more(first.nextCursor)))).toEqual([]);
+    expect(ids(await get(newest + more(last.nextCursor)))).toEqual([initial[0]!.id]);
+    expect(ids(await get(newest))[0]).toBe(draft.id);
+    expect(ids(await get(directory + '?sort=newest'))[0]).toBe(draft.id);
+    expect(ids(await get(browse + '?sort=oldest'))[0]).toBe(initial[0]!.id);
+
+    // A source withdrawal blocks a complete continuation even before delivery.
+    const prior = await get(newest);
+    await admin.query(
+      "UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+      [routeOf(appended.id), appended.id],
+    );
+    await invalid(newest + more(prior.nextCursor));
+    const partial = await get(newest);
+    expect(partial.coverage).toBe('incomplete');
+    expect(ids(partial)).not.toContain(appended.id);
+    await projectDiscussionClassification(pool, boardId, appended.id);
+    await invalid(newest + more(prior.nextCursor));
+    expect((await status())?.ready).toBe(true);
+    await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:close', undefined, 200);
+  } finally {
+    await w.close();
+  }
+}, 120_000);

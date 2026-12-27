@@ -1,4 +1,6 @@
 import { hasQueryAccounting } from '../database/pool.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import readOpening from './reading-opening.sql';
 import { disclosedReviewSelection } from './review-tags.ts';
 import { discussionActionResources } from './viewer-actions.ts';
 import { readRealm } from '../community/realm-read.ts';
@@ -251,6 +253,15 @@ export function ReadingPageResponseSchema() {
         ),
         reactionsAsOf: ReactionFreshnessSchema,
         hasPoll: t.Optional(t.Literal(true)),
+        openingReferences: t.Optional(
+          t.Object(
+            {
+              revisionId: t.String({ format: 'uuid' }),
+              primarySubjectId: t.Union([t.String({ format: 'uuid' }), t.Null()]),
+            },
+            closed,
+          ),
+        ),
         answerSelectionEnabled: t.Optional(t.Literal(true)),
         reviewContext: t.Optional(ReadingPageReviewContextSchema()),
         acceptedAnswer: t.Optional(
@@ -1490,7 +1501,21 @@ export async function readContentReadingPage(
     guestCatalogueReady(actor, actionRuntime.bindings, actionRuntime.guestSecurity, actionRefs);
   const maxReferences =
     actionRuntime && catalogueReady ? maxReferenceProjection(actionRuntime.bindings, actionRefs) : [];
+  const openingAuthor =
+    actor.kind === 'account' &&
+    actor.requestedBy === null &&
+    thread.kind === 'discussion' &&
+    thread.visibility === 'published' &&
+    thread.firstPost.availability === 'available' &&
+    thread.firstPost.visibility === 'published' &&
+    thread.firstPost.authorId === actor.accountId &&
+    thread.authorId === actor.accountId
+      ? actor.accountId
+      : null;
   const boundedEnvelope = {
+    ...(openingAuthor
+      ? { openingReferences: { revisionId: threadId, primarySubjectId: threadId } }
+      : {}),
     target: {
       threadId,
       boardId: thread.boardId,
@@ -1690,15 +1715,11 @@ export async function readContentReadingPage(
     [thread.firstPost, ...replies],
     deadline,
   );
-  const pollMarker =
+  const openingState =
     thread.kind === 'discussion' && thread.firstPost.availability === 'available'
-      ? await snapshot(dependencies, thread.id, { deadline }, async (client) => {
-          const { rowCount } = await client.query(
-            'SELECT 1 FROM content.community_poll WHERE route=$1 AND thread_id=$2 AND question IS NOT NULL',
-            [thread.route, thread.id],
-          );
-          return rowCount === 1;
-        })
+      ? await snapshot(dependencies, thread.id, { deadline }, (client) =>
+          nativeSourceQuery(client, readOpening, { route: thread.route, thread_id: thread.id, author_id: openingAuthor }),
+        )
       : undefined;
   const finalThread = await open();
   if (finalThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
@@ -1778,6 +1799,17 @@ export async function readContentReadingPage(
     throw error;
   });
   const candidate = finalThread.value;
+  const binding = openingState?.value;
+  // Only the current author can distinguish a fixed primary from an ordinary first link.
+  // An omitted observation must never be interpreted as permission to replace every link.
+  const openingReferences =
+    openingAuthor &&
+    binding?.revision_id &&
+    candidate.firstPost.availability === 'available' &&
+    binding.revision_id === candidate.firstPost.revisionId &&
+    (binding.primary_subject_id === null || binding.primary_subject_id === candidate.subjectIds[0])
+      ? { revisionId: binding.revision_id, primarySubjectId: binding.primary_subject_id }
+      : undefined;
   const answerSelectionEnabled =
     actor.kind === 'account' &&
     dependencies.acceptedAnswerPlaceId !== undefined &&
@@ -1823,9 +1855,8 @@ export async function readContentReadingPage(
       slowMode: slowMode.state,
     },
     reactionsAsOf,
-    ...(pollMarker?.value && finalThread.value.firstPost.availability === 'available'
-      ? { hasPoll: true as const }
-      : {}),
+    ...(binding?.has_poll && candidate.firstPost.availability === 'available' ? { hasPoll: true as const } : {}),
+    ...(openingReferences ? { openingReferences } : {}),
     ...(answerSelectionEnabled ? { answerSelectionEnabled: true as const } : {}),
     ...(answer ? { acceptedAnswer: answer.value } : {}),
     ...(reviewContext
@@ -1847,7 +1878,7 @@ export async function readContentReadingPage(
       finalPolicy.anchor,
       ...replyPolicy.anchors,
       ...confirmedActivity.anchors,
-      ...(pollMarker?.value ? [pollMarker.anchor] : []),
+      ...(openingState && (binding?.has_poll || openingReferences) ? [openingState.anchor] : []),
       ...(answer ? [answer.anchor] : []),
       ...(watchAnchor ? [watchAnchor] : []),
     ],

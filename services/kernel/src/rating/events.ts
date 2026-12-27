@@ -102,6 +102,10 @@ export function RATING_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.rating.personal.changed.v1': Type.Object(
+          { voterId: Type.String({ pattern: UUID }) },
+          { additionalProperties: false },
+        ),
         'com.rezics.rating.question.label-changed.v1': Type.Object(
           {
             questionId: Type.String({ pattern: UUID }),

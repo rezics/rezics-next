@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { isWatchScope, watchScopeHref, watchOptionNames } from '../threads/board-watch/contract';
 import type { KernelClient } from '@rezics/client';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -29,6 +30,7 @@ export type ManagedWatch = Readonly<{
   target: Readonly<{
     title: string;
     href: string;
+    scope?: Readonly<{ names: readonly string[]; incomplete: boolean }>;
     /** Optional for existing local callers; native available rows always disclose it. */
     place?: Readonly<{ placeId: string; title: string | null }> | null;
   }> | null;
@@ -284,14 +286,38 @@ export function decodeWatchPage(
         throw new Error('Invalid native watch row');
       return { ...shared, target: null };
     }
+    const { scope } = item;
     if (
       item.state !== 'available' ||
-      !exactKeys(item, ['id', 'kind', 'revision', 'createdAt', 'state', 'resourceId', 'title', 'place', 'command']) ||
+      !exactKeys(item, [
+        'id',
+        'kind',
+        'revision',
+        'createdAt',
+        'state',
+        'resourceId',
+        'title',
+        'place',
+        'command',
+        ...(scope === undefined ? [] : ['scope']),
+      ]) ||
       !validId(item.resourceId) ||
       !validNullableTitle(item.title)
     )
       throw new Error('Invalid native watch row');
     const place = decodePlace(item.place);
+    if (scope !== undefined) {
+      if (kind !== 'publication' || place.placeId === PAGE_GLOBAL_CONTEXT || !isWatchScope(scope))
+        throw new Error('Invalid watched options');
+      const options = watchOptionNames(scope);
+      const title =
+        options.length === 1
+          ? m.board_watch_choice_current({ field: options[0]!.field, name: options[0]!.name })
+          : m.board_watch_scope_current({ count: options.length });
+      const names = options.map(({ field, name }) => [field, name].join(' · '));
+      const href = localizeHref(watchScopeHref(place.placeId, scope));
+      return { ...shared, target: { title, href, place, scope: { names, incomplete: scope.incomplete } } };
+    }
     const title = item.title?.trim() || m.threads_untitled();
     const href =
       kind === 'thread'

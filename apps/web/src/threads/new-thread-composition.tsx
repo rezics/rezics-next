@@ -1,3 +1,5 @@
+import { useDiscussionForm } from './discussion-form';
+import type { OpeningClassification } from './opening-classification';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { stepAt } from '../subject/step-locator';
 import { browserPublicOrigin } from '../shell/origin';
@@ -44,6 +46,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { canSubmitThread } from './review-policy';
 import { ReviewThemePicker, type ThemeChoice } from './review-theme-picker';
 import { DiscussionSubjects } from './discussion-subjects';
+import { FilteredDiscussionSubject, openingSubjectFilter } from './filtered-discussion-subject';
 import { CommunityPollFields } from './community-poll-fields';
 import { pollInputFromDraft, type CommunityPollDraft, type CommunityPollInput } from './community-poll-draft';
 import {
@@ -57,6 +60,7 @@ import {
   observeThreadCreationReader,
   threadCreationReaderObservationMatches,
   ThreadCreationLifetimeProvider,
+  classificationReturn,
   threadCreationEditorKey,
   threadCreationNavigationContext,
   useThreadCreationLifetime,
@@ -82,6 +86,7 @@ type NewThreadCompositionProps = {
   meeting?: DiscussionMeeting & { readId: string };
   presetSubject?: string;
   presetSubjectTitle?: string;
+  presetSubjectType?: string | undefined;
   reviewArtwork?: SubjectPublicationPageResult['subject']['artwork'];
   existingReview?: SubjectPublicationPageResult['existingReview'];
   publication: ThreadPublication;
@@ -98,6 +103,7 @@ export function NewThreadComposition(props: NewThreadCompositionProps) {
     subjectRoot,
     props.meeting?.id,
     stepAt(props.returnTo),
+    classificationReturn(props.returnTo),
   );
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
@@ -122,6 +128,7 @@ function NewThreadEditor({
   meeting,
   presetSubject,
   presetSubjectTitle,
+  presetSubjectType,
   reviewArtwork,
   existingReview,
   subjectRoot,
@@ -196,6 +203,8 @@ function NewThreadEditor({
   const subjectId = origin.publication.kind === 'review' ? origin.publication.subjectId : origin.presetSubject;
   const [reviewTags, setReviewTags] = useState<ThemeChoice[]>([]);
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
+  const [checkingSubject, setCheckingSubject] = useState(false);
+  const subjectsInputId = useId();
   const draftOptionId = useId();
   // Even an incomplete poll and a private save are mutually exclusive.
   const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(null);
@@ -220,6 +229,7 @@ function NewThreadEditor({
   const handleIntentLockChange = useCallback(
     (locked: boolean) => {
       if (!lifetime.isCurrent(ticket)) return;
+      if (locked && lockedSubmissionContext.current.active) return;
       lockedSubmissionContext.current = locked
         ? { active: true, value: cloneSubmissionContext(renderedSubmissionContext.current) }
         : { active: false, value: undefined };
@@ -228,6 +238,14 @@ function NewThreadEditor({
     [lifetime, ticket],
   );
   const { placeId, subjectId: primarySubject } = origin.publication;
+  const form = useDiscussionForm({
+    realmId: current && bound && !review && board.realmId === placeId ? placeId : null,
+    protectedRealm: board.visibility === 'protected',
+    accountId: lifetime.accountId,
+    current: () => lifetime.isCurrent(ticket, false),
+    disabled: !editable,
+    returnTo: origin.returnTo,
+  });
   const discussionSubjectIds = discussionSubjects.map(({ id }) => id);
   const discussionTargets = primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds;
   const publicationScope = { placeId, ...(primarySubject ? { subjectId: primarySubject } : {}) };
@@ -247,7 +265,11 @@ function NewThreadEditor({
       : {
           ...publicationScope,
           subjectIds: discussionSubjectIds,
-          ...(accountDraft ? { visibility: 'draft' as const } : {}),
+          ...(accountDraft
+            ? { visibility: 'draft' as const }
+            : form.classification
+              ? { classification: form.classification }
+              : {}),
           ...(question ? { question: true as const } : {}),
           ...(poll === null ? {} : { poll }),
         }
@@ -344,11 +366,47 @@ function NewThreadEditor({
       ? m.thread_review_publish()
       : m.own_drafts_publish();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
+  const subjectFilter =
+    bound &&
+    admitted &&
+    editable &&
+    !accountDraft &&
+    !review &&
+    !question &&
+    !subjectId &&
+    !primarySubject &&
+    !meeting &&
+    board.id === placeId &&
+    board.realmId === placeId &&
+    board.visibility === 'public'
+      ? openingSubjectFilter(origin.returnTo, placeId, getLocale())
+      : undefined;
+  const subjectSuggestion =
+    subjectFilter && form.observation?.result.kind === 'ready' ? (
+      <FilteredDiscussionSubject
+        realmId={placeId}
+        accountId={lifetime.accountId}
+        filter={subjectFilter}
+        inputId={subjectsInputId}
+        typeLabels={form.observation.result.typeLabels}
+        choices={form.observation.choices}
+        value={discussionSubjects}
+        checking={checkingSubject}
+        onChecking={setCheckingSubject}
+        onChange={(next) => {
+          if (lifetime.isEditable(ticket))
+            setDiscussionSubjects((previous) => (previous === discussionSubjects ? next : previous));
+        }}
+      />
+    ) : null;
   const draftChoice =
     bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
       <>
         <p id={`${draftOptionId}-help`} className="min-w-0 basis-full text-xs text-muted-foreground">
           {m.thread_new_private_help()}
+          {accountDraft && form.observation?.choices.length ? (
+            <span className="mt-1 block text-foreground">{m.thread_new_private_classification()}</span>
+          ) : null}
         </p>
         <Field orientation="horizontal" className="min-h-10 min-w-0 grow basis-40 gap-2" inert={!editable}>
           <Checkbox
@@ -383,6 +441,7 @@ function NewThreadEditor({
         />
       ) : (
         <DiscussionSubjects
+          inputId={subjectsInputId}
           key={searchScope}
           value={discussionSubjects}
           onValueChange={(items) => {
@@ -524,6 +583,7 @@ function NewThreadEditor({
                 standard={
                   <ReviewRating
                     subjectId={subjectId}
+                    subjectType={presetSubject === subjectId ? presetSubjectType : undefined}
                     disabled={!editable}
                     citation={standard}
                     onChange={setStandard}
@@ -591,6 +651,9 @@ function NewThreadEditor({
                 </div>
               ) : (
                 <SlowModePortProvider port={slowModePort}>
+                  {bound && !review && !accountDraft && !(board.visibility === 'protected' && !editable)
+                    ? form.control
+                    : null}
                   <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                     initialKey={origin.idempotencyKey}
                     {...(initialStep ? { initialBody: initialStep } : {})}
@@ -628,6 +691,7 @@ function NewThreadEditor({
                           ? { subjectId: discussionTargets[0]!, placeId }
                           : undefined,
                       options,
+                      subjectSuggestion,
                       draftChoice,
                       delivery,
                       retainedDraft: !bound,
@@ -647,10 +711,21 @@ function NewThreadEditor({
                       recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                       admitted,
                       hasPollDraft: pollDraft !== null,
+                      classificationChanged: !accountDraft && form.changed,
+                      ...(!accountDraft && !review && placeId !== PAGE_GLOBAL_CONTEXT
+                        ? { recheckClassification: form.recheck }
+                        : {}),
                       accountDraft,
                     }}
                     allowEmptyBody={!review && poll !== null}
-                    canSubmit={admitted && !choosingPlace && !ratingPending && (pollDraft === null || poll !== null)}
+                    canSubmit={
+                      admitted &&
+                      !choosingPlace &&
+                      !ratingPending &&
+                      !checkingSubject &&
+                      (review || accountDraft || form.ready || lockedSubmissionContext.current.active) &&
+                      (pollDraft === null || poll !== null)
+                    }
                     openingScope={publicationScope}
                     openingImages={!review}
                     slowModeScopeKey={JSON.stringify([
@@ -796,6 +871,8 @@ function CompositionReturn({ href, meeting, label }: { href: string; meeting: bo
         <bdi className="min-w-0 wrap-anywhere">{label}</bdi>
       ) : meeting ? (
         m.gapmeeting_return()
+      ) : classificationReturn(href) ? (
+        m.realm_view_classification()
       ) : realmReadingReturn(href) ? (
         m.realm_reading_return()
       ) : admittedPublicationReturn(href) ? (
@@ -820,6 +897,7 @@ type ThreadSubmissionContext =
       subjectIds: string[];
       question?: true;
       poll?: CommunityPollInput;
+      classification?: OpeningClassification;
       visibility?: 'draft';
     });
 
@@ -830,6 +908,9 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
     return {
       ...context,
       subjectIds: [...context.subjectIds],
+      ...(context.classification
+        ? { classification: { ...context.classification, choices: [...context.classification.choices] } }
+        : {}),
       ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
     };
   }

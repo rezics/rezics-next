@@ -39,6 +39,10 @@ export type { readPublicAccountReportSource } from './public-identity.ts';
 import { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 export type { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 import { accountStandingCheck } from './account-standing.ts';
+import { GLOBAL_CONTEXT, readExplicitExposureGrant, requireExposurePartition } from './gates/catalogue.ts';
+import { partitionOf } from '../route/route.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import type { Pool } from 'pg';
 export type { accountStandingCheck } from './account-standing.ts';
 import { verifiedBearerExpiry } from './approved-identity.ts';
 export type { verifiedBearerExpiry } from './approved-identity.ts';
@@ -74,8 +78,8 @@ export type {
   resolveLateErasureItem,
   resolveRetention,
 } from './erasure.ts';
-import { admitGroup } from './gates/admission.ts';
-export type { admitGroup } from './gates/admission.ts';
+import { admitAnonymousGroups, admitGroup } from './gates/admission.ts';
+export type { admitAnonymousGroups, admitGroup } from './gates/admission.ts';
 import { createAccess } from './index.ts';
 export type { createAccess } from './index.ts';
 import { creationDeclares, parentCreationAuthorization } from './parent-creation.ts';
@@ -138,6 +142,14 @@ export type { DurableOperationAnchor, InitiatorRestorer } from './durable-initia
 export type { ResourceCreationEntry, ResourceCreationPort } from './index.ts';
 export type { ViewerActionBindings } from './viewer-actions.ts';
 
+/** A pending classification notice uses standing authority. Never manufacture a client credential. */
+export async function classificationWatchAdmission(accountId: string, pool: Pool, at: Date, deadline: number) {
+  return withBoundedReadConnection(pool, deadline, async (client) => {
+    await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
+    return readExplicitExposureGrant(client, 'realm_discussion_classification', accountId, at.toISOString());
+  });
+}
+
 export function createNativeContentAccess(): ContentAccessPort {
   return {
     accessCheck,
@@ -148,7 +160,9 @@ export function createNativeContentAccess(): ContentAccessPort {
     prepareReadDecisions,
     accessCommandAttempt,
     accountStandingCheck,
+    classificationWatchAdmission,
     acknowledgeErasure,
+    admitAnonymousGroups,
     admitGroup,
     captureDurableInitiator,
     commandAccessContext,

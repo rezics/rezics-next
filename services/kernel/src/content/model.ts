@@ -174,6 +174,7 @@ export type ThreadInput = Readonly<{
   publishingAs?: PublishingAs;
   placeId: ContentId;
   kind?: 'discussion' | 'review';
+  classification?: import('./discussion-classification.ts').ClassificationSelection;
   question?: true;
   subjectId?: ContentId;
   subjectIds?: readonly ContentId[];
@@ -198,6 +199,7 @@ export type PostInput = Readonly<{
   mediaIds?: readonly MediaId[];
 }>;
 export type RevisionInput = Readonly<{
+  classification?: import('./discussion-classification.ts').ClassificationSelection;
   /** When supplied, body is the translation. The locked head supplies the original. */
   translation?: import('./post-languages.ts').TranslationInput;
   threadId: ThreadId;

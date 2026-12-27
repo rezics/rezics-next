@@ -48,6 +48,7 @@ import {
   type VoteReviewEpoch,
 } from './own-votes-review.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
+import { requireRatingTarget } from './question-target.ts';
 import { createQuestionVoteAdmission } from './question-vote-admission.ts';
 export { STANDARD_QUESTION_ID } from './standard-question.ts';
 export { VOTE_SCOPE, VoteInvalidError, VoteReviewStaleError, VoteReviewUnavailableError } from './own-votes-review.ts';
@@ -537,6 +538,7 @@ export function createVoteCommands(config: Dependencies) {
               throw new VoteReviewUnavailableError(
                 identity.reason === 'epoch-pending' ? 'identity_pending' : 'identity_observation_unavailable',
               );
+            requireRatingTarget(question.grain, identity.subjectType, input.units);
           }
           const previous = previousRow ? asVote(previousRow) : null;
           const isAlreadyCurrent = previousRow?.countedTarget === resolved.subjectId;
@@ -554,16 +556,14 @@ export function createVoteCommands(config: Dependencies) {
               (input.expectedRevision !== undefined && input.expectedRevision !== visibleRevision) ||
               (observation?.ownVoteRevision !== undefined && observation.ownVoteRevision !== visibleRevision) ||
               (countedRow && countedRow.targetId !== resolved.subjectId) ||
-              (previous && previous.units !== null && !isAlreadyCurrent)
+              // A withdrawn count can still be cleared by exact revision at its own current target.
+              (previous &&
+                previous.units !== null &&
+                !isAlreadyCurrent &&
+                !(input.units === null && previousRow?.countedTarget === null))
             )
               throw new VoteReviewStaleError('own_vote_changed');
           }
-          if (
-            (!previous && !countedRow && input.units === null) ||
-            (isAlreadyCurrent && previous !== null && previous.units === input.units && previous.audience === audience)
-          )
-            throw new VoteUnchanged(previous);
-
           if (!guard) {
             const admission = await semantic.admit(tx, {
               requestedTargetId: input.targetId,
@@ -571,7 +571,14 @@ export function createVoteCommands(config: Dependencies) {
             });
             if (admission.status === 'pending')
               throw new IdentityRatingAdmissionPendingError(input.targetId, admission.reason);
+            requireRatingTarget(question.grain, admission.subjectType, input.units);
           }
+
+          if (
+            (!previous && !countedRow && input.units === null) ||
+            (isAlreadyCurrent && previous !== null && previous.units === input.units && previous.audience === audience)
+          )
+            throw new VoteUnchanged(previous);
 
           const time = authoritativeTimeValue(command.time);
           let nextRow: Awaited<ReturnType<typeof voteRead.run>>;

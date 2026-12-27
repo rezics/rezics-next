@@ -50,7 +50,11 @@ export async function readRealmSubjectIdentityMappings(
   pool: Pool,
   originals: readonly string[],
 ): Promise<readonly RealmSubjectIdentityMapping[]> {
-  return projectRealmSubjectIdentityMappings(await readSemanticIdentityMappings(pool, originals));
+  // Native Content and Semantic share the physical worker pool. Semantic still
+  // verifies every routed source and control home in both observations.
+  return projectRealmSubjectIdentityMappings(
+    await readSemanticIdentityMappings(pool, originals, { coLocatedHomes: true }),
+  );
 }
 
 function nativeCommunity(): RealmCommunityPorts<

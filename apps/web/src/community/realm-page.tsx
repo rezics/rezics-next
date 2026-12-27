@@ -13,7 +13,7 @@ import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
-import { RealmCommunityTags } from './realm-community/tags';
+import { RealmClassification } from './realm-community/managed-discussions';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
 import { RealmApps } from './realm-apps';
@@ -605,9 +605,11 @@ function RealmHome({
   shelfGeneration: number;
   visit: ReturnType<typeof realmVisit> | undefined;
 }) {
+  const publicRealm = page.realm.visibility === 'public';
+  const protectedClassification = !publicRealm && visit?.view === 'classification';
   const { localizedHref, initialReturn, readingReturn, readingReturnRef, updateReadingReturn } = useRealmReadingReturn(
     page,
-    visit?.sourceHref ?? application.href,
+    protectedClassification ? visit.path : (visit?.sourceHref ?? application.href),
     application.locale,
   );
   const readingHeading = useRef<HTMLHeadingElement>(null);
@@ -730,7 +732,9 @@ function RealmHome({
   };
   const { Follow: FollowTargetControl } = application;
   const coverSrc = application.coverSrc;
-  const participationReturn = showViews ? localizedRealmHref(application.href, locale) : readingReturn;
+  const participationReturn = showViews
+    ? localizedRealmHref(protectedClassification ? visit.path : application.href, locale)
+    : readingReturn;
   // Membership refresh resets the shelf while keeping the completion and focus owners mounted.
   const shelfVisit = useMemo(() => Symbol(), [page, lifetime, currentView, initialReturn, shelfGeneration]);
   const [suppliedBy, setSuppliedBy] = useState<symbol>();
@@ -757,6 +761,7 @@ function RealmHome({
     showViews && visit
       ? {
           view: visit.view,
+          publicRealm,
           hasCatalogue,
           path: localizedRealmHref(visit.path, locale),
           polls: currentReader && pollAdmission === 'available',
@@ -821,9 +826,7 @@ function RealmHome({
                 : undefined
             }
             onCompleted={onRealmCompleted}
-            onCheckMembership={
-              page.realm.visibility === 'public' || !visit || currentView === 'home' ? onCheckMembership : undefined
-            }
+            onCheckMembership={publicRealm || !visit || currentView === 'home' ? onCheckMembership : undefined}
             admissionReader={
               !managementRestricted && (nativeObservation ? nativeReader : managementReader) ? viewer : null
             }
@@ -934,9 +937,11 @@ function RealmHome({
       </div>
       {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
-        {unconfiguredView ? (
+        {unconfiguredView || (showViews && protectedClassification) ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4">
-            <p role="status">{m.realm_catalogue_not_configured()}</p>
+            <p role="status">
+              {protectedClassification ? m.realm_classification_public_only() : m.realm_catalogue_not_configured()}
+            </p>
             {navigation && (
               <RealmPageLink
                 navigation={navigation}
@@ -948,7 +953,7 @@ function RealmHome({
             )}
           </div>
         ) : null}
-        {hasCatalogue && currentView !== 'tags' ? (
+        {hasCatalogue && currentView !== 'classification' ? (
           <RealmCatalogueCurrent
             page={page}
             headingId={catalogueId}
@@ -969,7 +974,7 @@ function RealmHome({
                 ...discussionControls,
                 reader: managementReader && page.realm.credentialMode === 'session' ? viewer : null,
                 signedIn: application.session.state === 'signed-in',
-                publicRealm: page.realm.visibility === 'public',
+                publicRealm,
               }}
               {...(verification ? { verification } : {})}
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
@@ -1011,7 +1016,9 @@ function RealmHome({
             ) : null}
           </section>
         ) : null}
-        {page.realm && showViews && currentView === 'tags' ? <RealmCommunityTags realm={page.realm} /> : null}
+        {publicRealm && showViews && currentView === 'classification' ? (
+          <RealmClassification realm={page.realm} coverSrc={coverSrc} />
+        ) : null}
         {page.realm && showViews && currentView === 'polls' ? (
           <RealmCommunityPolls
             realmId={page.realm.id}

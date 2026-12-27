@@ -8,7 +8,6 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
   try {
     const character = await world.subject('wd:Q95074');
     const create = {
-
       title: 'Character discussions',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
@@ -69,13 +68,39 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
       subjectIds: [world.conceptId, character],
     });
     expect(secondary.thread.subjectIds).toEqual([character, world.conceptId]);
-    const { post: revised } = await world.checked(
-      'POST',
-      `/v1/posts/${secondary.thread.firstPost.id}/revisions`,
-      { body: fromPlainText('Clarify the original question.'), subjectIds: [] },
-      200,
+    const page = (id: string) => world.checked('GET', `/v1/threads/${id}/reading-page`, undefined, 200);
+    const fixed = await page(secondary.thread.id);
+    expect(fixed.openingReferences).toEqual({
+      revisionId: secondary.thread.firstPost.revisionId,
+      primarySubjectId: character,
+    });
+    const optional = await world.checked('POST', '/v1/threads', {
+      ...opening,
+      placeId: realm.realmId,
+      subjectIds: [character, world.conceptId],
+    });
+    const editable = await page(optional.thread.id);
+    expect(editable.thread.subjectIds).toEqual(fixed.thread.subjectIds);
+    expect(editable.openingReferences).toEqual({
+      revisionId: optional.thread.firstPost.revisionId,
+      primarySubjectId: null,
+    });
+    const guest = await world.kernel.handle(
+      new Request(`http://kernel.test/v1/threads/${secondary.thread.id}/reading-page`),
     );
+    expect(guest.status).toBe(200);
+    expect(await guest.json()).not.toHaveProperty('openingReferences');
+    const change = { body: fromPlainText('Clarify the original question.'), subjectIds: [] };
+    const revisions = `/v1/posts/${secondary.thread.firstPost.id}/revisions`;
+    await world.checked('POST', revisions, change, 412);
+    const headers = { 'if-match': JSON.stringify(fixed.openingReferences.revisionId) };
+    const { post: revised } = await world.checked('POST', revisions, change, 200, { headers });
+    await world.checked('POST', revisions, change, 412, { headers });
     expect(revised.subjectIds).toEqual([character]);
+    expect((await page(secondary.thread.id)).openingReferences).toEqual({
+      revisionId: revised.revisionId,
+      primarySubjectId: character,
+    });
     await world.checked('POST', '/v1/threads', { ...opening, boardId: thread.boardId }, 400);
     await world.checked('POST', '/v1/threads', { ...command, audienceId: thread.boardId }, 400);
     await world.checked('GET', `${path}&board=${thread.boardId}`, undefined, 400);

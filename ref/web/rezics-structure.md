@@ -105,13 +105,11 @@ counts as an estimate of pending contributions across the encyclopedia.
    The [directory](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
    covers Characters, Works and Concepts. Keep Latest usable when the selected category is empty or unavailable.
    Leave the discussion list available in Realms that have yet to choose an encyclopedia Context.
-3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
-   A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
-   directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
-   A previous page is available only on a path the reader followed. Turning back one list preserves the other.
-   A reader can filter names on this page or look up another Concept. Check the chosen Concept against the
-   current Realm before displaying a tag or matching discussion. Keep group labels and directory-wide sorting
-   for a source that provides them. Never rank a six-tag window as the complete directory.
+3. **Browse linked Subjects.** Start with [types that have current opening links](../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects).
+   Choose a Subject to list its discussions here. A distinct link opens the Subject itself.
+   Retain independent directory and result cursors, restart expired selections explicitly and
+   label lower bounds as “at least”. A previous page is available only on a path the reader
+   followed. A global name suggestion needs a fresh Realm read before it can supply discussions.
 
 Keep Global, the Realm directory, [Zone filters](../../docs/zone-sections.md#discovery-sources) and private
 Library labels distinct. Cross-Realm tag rankings, a combined category and tag query, and category-specific

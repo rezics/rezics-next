@@ -5,8 +5,10 @@ import {
   settingsWatchesFixture,
   watchSettingsAccount,
   watchedPublication,
+  watchedChoice,
   watchedThread,
 } from '../../../kernel/fake/settings-watches';
+import { prepareManagedDiscussions } from '../../../kernel/fake/managed-classification';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -16,7 +18,9 @@ function loadWatches(loseRemovalResponse = false) {
   function prepare() {
     const releaseRequests = prepareStoryServerRequests();
     const releaseFixture = install();
+    const releaseDirectory = prepareManagedDiscussions('current');
     return () => {
+      releaseDirectory();
       releaseFixture();
       releaseRequests();
     };
@@ -52,6 +56,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Inventory: Story = {
   name: 'Switch between thread and discussion watches',
+  parameters: { admitted: ['realm.discussion_classifications'] },
   play: async ({ canvas, loaded, userEvent }) => {
     const fixture = loaded.fixture as WatchesFixture;
     const watches = within(await canvas.findByRole('region', { name: m.settings_watches_heading() }));
@@ -63,6 +68,18 @@ export const Inventory: Story = {
     await userEvent.click(publication);
     const link = await watches.findByRole('link', { name: (name) => name.startsWith(watchedPublication.title) });
     await expect(link).toHaveAttribute('href', localizeHref('/discussions'));
+    const { choices } = watchedChoice.scope;
+    const topic = watches.getByRole('link', {
+      name: (name) => name.includes(m.board_watch_scope_current({ count: choices.length })),
+    });
+    for (const choice of choices)
+      await expect(watches.getByText([choice.fieldName, choice.name].join(' · '))).toBeVisible();
+    await expect(topic).toHaveAttribute(
+      'href',
+      localizeHref(
+        `/realms/${watchedChoice.place.placeId}?view=classification&source=managed&filters=${encodeURIComponent(choices.map((item) => item.choiceId).join(','))}&match=any`,
+      ),
+    );
     await expect(watches.getByText(m.board_directory_global(), { exact: true })).toBeVisible();
     await expect(publication).toHaveAttribute('aria-pressed', 'true');
     await expect(watches.queryByRole('link', { name: watchedThread.title })).not.toBeInTheDocument();

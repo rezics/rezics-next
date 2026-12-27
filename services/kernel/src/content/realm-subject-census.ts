@@ -1,10 +1,13 @@
 import type { Pool, QueryResultRow } from 'pg';
-import { readConceptSubjectIds, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
+import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import {
   createRealmSubjectCandidates,
+  observeRealmSubjectIdentities,
+  projectRealmSubjectIdentity,
   realmSubjectHome,
   realmSubjectRoute,
   type CandidateVersion,
+  type IdentityReader,
   type RealmSubjectCandidate,
 } from './realm-subject-candidates.ts';
 
@@ -26,8 +29,11 @@ type Census = {
 const zero = '00000000-0000-0000-0000-000000000000';
 const fields = 'generation::text,cut_epoch,cut_position::text,upper_id,after_id,pending,ordinal,exhausted';
 
+const nativeMappings: IdentityReader = async (pool, originals) =>
+  (await readIdentityMappings(pool, originals)).map(projectRealmSubjectIdentity);
+
 /** Finite native source keys and durable cross-home handoff. Never marks a population ready. */
-export function createRealmSubjectCensus(pool: Pool) {
+export function createRealmSubjectCensus(pool: Pool, readMappings = nativeMappings) {
   const candidates = createRealmSubjectCandidates(pool);
   function point<T extends QueryResultRow>(route: number, deadline: number, sql: string, parameters: unknown[]) {
     return realmSubjectHome(
@@ -120,38 +126,43 @@ export function createRealmSubjectCensus(pool: Pool) {
           await advance(route, state, deadline, null, pending.thread, 0);
           return 'progress';
         }
-        // Semantic alone determines terminals. An unavailable mapping remains a structural
-        // original, with unresolved coverage; it is never silently treated as a self mapping.
-        const [mappings, concepts] = await Promise.all([
-          readIdentityMappings(pool, [original]),
-          pending.publicOpening
-            ? readConceptSubjectIds(pool, [original], deadline)
-            : Promise.resolve(new Set<string>()),
-        ]);
-        const mapping = mappings[0]!;
+        // Only a confirmed absence can leave an unresolved structural original.
+        // A pending or unavailable Semantic read must retain this ordinal.
+        const batch = await observeRealmSubjectIdentities(
+          pool,
+          [original],
+          readMappings,
+          pending.publicOpening,
+          deadline,
+          { realm: pending.realm, thread: pending.thread },
+        );
         await candidates.write(
           {
             realm: pending.realm,
             thread: pending.thread,
+            createdAt: pending.createdAt,
+            publishedAt: pending.publishedAt,
             opening: pending.opening,
             revision: pending.revision,
             board: pending.board,
             kind: pending.kind,
             original,
             active: true,
-            publicConcept: concepts.has(original),
-            terminal: mapping.state === 'mapped' ? mapping.terminal : null,
-            identityEpoch: mapping.state === 'mapped' ? mapping.epoch.toString() : null,
+            ...batch.identities[0]!,
           },
           { epoch: state.cut_epoch, position: state.cut_position },
           'baseline',
           deadline,
+          batch.prior.get(original),
         );
+        await batch.verify();
         await advance(route, state, deadline, pending, state.after_id, state.ordinal + 1);
         return 'progress';
       }
       const next = await point<{
         thread: string;
+        createdAt: string;
+        publishedAt: string | null;
         opening: string | null;
         revision: string | null;
         board: string;
@@ -162,9 +173,11 @@ export function createRealmSubjectCensus(pool: Pool) {
         route,
         deadline,
         `WITH next AS MATERIALIZED (
-          SELECT thread_id,first_post_id,board_id,kind,visibility,availability FROM content.thread
+          SELECT thread_id,created_at,published_at,first_post_id,board_id,kind,visibility,availability FROM content.thread
           WHERE route=$1 AND thread_id>$2::uuid AND thread_id<=$3::uuid ORDER BY thread_id LIMIT 1
         ) SELECT n.thread_id AS thread,n.first_post_id AS opening,p.head_revision_id AS revision,
+          to_char(n.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
+          to_char(n.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt",
           n.board_id AS board,n.kind,COALESCE(r.subject_ids,'{}'::uuid[]) AS subjects,
           n.kind='discussion' AND n.visibility='published' AND n.availability='available'
             AND p.visibility='published' AND p.availability='available' AND p.deleted_at IS NULL
@@ -199,6 +212,8 @@ export function createRealmSubjectCensus(pool: Pool) {
           deadline,
           {
             thread: next.thread,
+            createdAt: next.createdAt,
+            publishedAt: next.publishedAt,
             opening: next.opening,
             revision: next.revision,
             board: next.board,

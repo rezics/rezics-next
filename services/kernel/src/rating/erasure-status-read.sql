@@ -20,6 +20,9 @@ SELECT
     WHERE route = input.route AND voter_id = input.voter_id
   )
   AND NOT EXISTS (
+    SELECT 1 FROM rating.question WHERE personal AND owner_id = input.voter_id
+  )
+  AND NOT EXISTS (
     SELECT 1 FROM rating.voter_realm
     WHERE route = input.route AND voter_id = input.voter_id
   )

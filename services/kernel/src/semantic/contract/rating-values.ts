@@ -49,5 +49,5 @@ export type IdentityRatingCommitParticipant<Tx> = Readonly<{
 
 export type IdentityRatingAdmissionReason = 'redirect-chain' | 'epoch-pending' | 'source-pending';
 export type IdentityRatingAdmissionResult =
-  | Readonly<{ status: 'admitted'; subjectId: string }>
+  | Readonly<{ status: 'admitted'; subjectId: string; subjectType: string }>
   | Readonly<{ status: 'pending'; reason: IdentityRatingAdmissionReason }>;

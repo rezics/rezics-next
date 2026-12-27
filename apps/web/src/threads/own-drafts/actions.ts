@@ -1,3 +1,4 @@
+import { classifiedOpeningFailure, openingClassification } from '../opening-classification';
 import { checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -44,6 +45,7 @@ function publishInput(value: unknown) {
   )
     throw new Error('Invalid own-draft media');
   return {
+    ...openingClassification(value, true),
     postId: requiredId('postId' in value ? value.postId : undefined),
     body,
     revisionId: value.revisionId,
@@ -56,7 +58,7 @@ function failure(status: number): WriteFailure {
   if (status === 404) return { ok: false, reason: 'not-found' };
   if (status === 403 || status === 401) return { ok: false, reason: 'forbidden' };
   if (status === 409) return { ok: false, reason: 'conflict' };
-  if (status === 422) return { ok: false, reason: 'invalid' };
+  if (status === 400 || status === 422) return { ok: false, reason: 'invalid' };
   if (status === 429) return { ok: false, reason: 'rate-limited' };
   if (status === 410) return { ok: false, reason: 'closed' };
   return { ok: false, reason: 'unavailable' };
@@ -112,7 +114,12 @@ export const publishOwnDraft = createServerFn({ method: 'POST' })
       if (!credential) return { ok: false, reason: 'forbidden' };
       const client = kernelClient();
       const result = await client.posts({ id: data.postId }).revisions.post(
-        { body: data.body, mediaIds: data.mediaIds, visibility: 'published' },
+        {
+          body: data.body,
+          mediaIds: data.mediaIds,
+          visibility: 'published',
+          ...(data.classification ? { classification: data.classification } : {}),
+        },
         {
           headers: {
             authorization: credential,
@@ -122,6 +129,10 @@ export const publishOwnDraft = createServerFn({ method: 'POST' })
         },
       );
       if (!result.error) return { ok: true, post: result.data.post };
+      if (data.classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
       if (result.status === 409 && problemCode(result.error.value) === 'thread_locked')
         return { ok: false, reason: 'thread-locked' };
       if (result.status === 412) {

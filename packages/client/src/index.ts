@@ -88,9 +88,24 @@ export {
   type FavoriteSort,
   type FavoriteStates,
 } from './content-favorites.ts';
-type RealmThreadTagRead = Routes['realms'][':realmId']['threadTags']['get'];
-export type RealmThreadTagQuery = RealmThreadTagRead['query'];
-export type RealmThreadTagPage = RealmThreadTagRead['response'][200];
+type PublicDiscussionDirectory = Routes['realms'][':realmId'];
+export type PublicDiscussionClassificationsQuery =
+  PublicDiscussionDirectory['publicDiscussionClassifications']['get']['query'];
+export type PublicDiscussionClassificationsPage =
+  PublicDiscussionDirectory['publicDiscussionClassifications']['get']['response'][200];
+export type PublicDiscussionSubjectsQuery = PublicDiscussionDirectory['publicDiscussionSubjects']['get']['query'];
+export type PublicDiscussionSubjectsPage =
+  PublicDiscussionDirectory['publicDiscussionSubjects']['get']['response'][200];
+export type PublicDiscussionLabelsPage =
+  PublicDiscussionDirectory['publicDiscussionLabels'][':threadId']['get']['response'][200];
+type DiscussionClassificationRoutes = Routes['realms'][':realmId']['discussionClassifications'];
+export type DiscussionClassificationsQuery = DiscussionClassificationRoutes['get']['query'];
+export type DiscussionClassificationsPage = DiscussionClassificationRoutes['get']['response'][200];
+export type DiscussionFieldsInput = Routes['realms'][':realmId']['discussionFields']['put']['body'];
+export type DiscussionAssignmentInput = DiscussionClassificationRoutes[':threadId']['put']['body'];
+type RealmDiscussionSubjectsRead = Routes['realms'][':realmId']['discussionSubjects']['get'];
+export type RealmDiscussionSubjectsQuery = RealmDiscussionSubjectsRead['query'];
+export type RealmDiscussionSubjectsPage = RealmDiscussionSubjectsRead['response'][200];
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { ENABLED_CONTENT_VOTES, isEnabledContentVote } from './kernel/content/contract/bounds.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
@@ -396,6 +411,14 @@ export type SubjectIdentityOperation = SubjectIdentityOperationRead['operation']
 export type SubjectIdentityOperationAdmission = SubjectRoutes['$merge']['post']['response'][202];
 export type ZoneSubjectListRoutes = { ':id': Pick<Routes['zones'][':id'], 'subjects'> };
 
+type PersonalQuestions = Routes['me']['rating-questions'];
+export type PersonalQuestionPage = PersonalQuestions['get']['response'][200];
+export type PersonalDirectoryInput = PersonalQuestions['$directory']['post']['body'];
+export type PersonalDirectoryPage = PersonalQuestions['$directory']['post']['response'][200];
+export type PersonalDefinition = PersonalDirectoryPage['questions'][number];
+export type PersonalAnswersInput = PersonalQuestions['$answers']['post']['body'];
+export type PersonalAnswersPage = PersonalQuestions['$answers']['post']['response'][200];
+export type PersonalAnswer = PersonalAnswersPage['answers'][number];
 export type OwnVotesPage = Routes['me']['rating-votes']['get']['response'][200];
 export type OwnVoteEntry = OwnVotesPage['votes'][number];
 export type OwnVoteActions = OwnVoteEntry['actions'];

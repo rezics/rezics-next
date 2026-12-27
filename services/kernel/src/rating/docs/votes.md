@@ -15,14 +15,13 @@ by the identity each operation uses.
 | Change a vote | Voter account, question ID, original Subject ID | One current answer in the voter's partition. The standard 8/10 is 16 stored units. The club's 6 on its integer 1–10 scale is 6 units. |
 | Compare aggregates | Question ID, counted Subject ID, population ID | A separate [count, sum and histogram](figures.md#aggregates) for each population. Accounts under one controller count once, with the latest vote. |
 
-Check the question's grain against the actual Subject. The [Web command](../../../../../apps/web/src/features/pages/work-question-vote.ts)
-checks the configured work or selected release and the corresponding Subject type.
-[`prepareVoteTarget`](../votes.ts) validates units and resolves a readable Subject independently.
-That native check alone does not prove that a question applies to the supplied type.
+[Personal questions](personal-questions.md) belong to a single reader. Only answers to shared
+questions, including the standard question, participate in populations. Both use the
+[exact target type](#target-types) of the resolved Subject when admitting a new score.
 
 ### Audience and population
 
-The **audience** (`private` or `public`) controls attribution in the [public profile](my-ratings.md).
+For shared questions, the **audience** (`private` or `public`) controls attribution in the [public profile](my-ratings.md).
 Both audiences count equally in every eligible aggregate. When a PUT omits `audience`, it preserves the
 current counted answer's audience and defaults a new answer to private, including after a clear.
 The [interactive editor](../../../../../docs/library/visibility.md#defaults-and-later-edits) can send a
@@ -54,6 +53,30 @@ person has no survivor vote, the latest-changed merged vote counts. Equal change
 target id sorts first. A later vote on the survivor replaces the merged vote that counted there, while both vote rows
 keep their original targets. Unmerge does not exist in the kernel. Because targets stay on the votes, a later unmerge
 can recount them; one vote never becomes two.
+
+## Target types
+
+Web and Kernel use the same [exact type map](../../../../../packages/definitions/src/rating-target.ts).
+The [Kernel check](../question-target.ts) uses Semantic’s live terminal row during admission, including
+guarded writes, reapplying a value and changing visibility. No caller supplies the type.
+A non-null score on the wrong grain fails with an invalid target before any vote or counting effect.
+This includes zero. An exact receipt remains a replay of the original decision. A clear still requires
+the ordinary authority, target identity and applicable revision checks.
+
+| Grain | Catalogue evidence | Decision |
+| --- | --- | --- |
+| Work | [Book](../../../../../packages/definitions/catalogue/book.yaml), [games](../../../../../packages/definitions/catalogue/game.yaml), [visual novels](../../../../../packages/definitions/catalogue/visual-novel.yaml), [anime](../../../../../packages/definitions/catalogue/anime.yaml), [music](../../../../../packages/definitions/catalogue/works.yaml) | The book, game, independent add-on, visual novel, TV series, season, movie, album, composition or recording has its own work identity. |
+| Work | [Assets](../../../../../packages/definitions/catalogue/asset.yaml), [parts](../../../../../packages/definitions/catalogue/parts.yaml), [software](../../../../../packages/definitions/catalogue/software.yaml), [recipe](../../../../../packages/definitions/catalogue/recipe.yaml) | A creative asset, document work, video work, application or recipe can be judged independently. A package describes distribution. |
+| Release | [Book editions](../../../../../packages/definitions/catalogue/book.yaml) and [software versions](../../../../../packages/definitions/catalogue/software.yaml) match the [Web release picker](../../../../../apps/web/src/ratings/work-sources-config.ts). | Use the edition (`bf:Instance`) or version. The same distinction covers game releases and editions, anime releases, asset versions, package releases and music releases in the linked definitions. |
+| Episode | [Episode](../../../../../packages/definitions/catalogue/anime.yaml) | Only `schema:Episode`. A chapter, scene or season is a different unit. |
+| Character | [Fictional character](../../../../../packages/definitions/catalogue/character.yaml) | Only `wd:Q95074`. Characterization of a book answers a work question. A score for one named character answers a character question. |
+
+The [book series](../../../../../packages/definitions/catalogue/series.yaml) and
+[manga](../../../../../packages/definitions/catalogue/manga.yaml) readers share the book layout.
+`schema:BookSeries`, `schema:ComicSeries` and `schema:PublicationVolume` have no work rating grain.
+Broad CreativeWork inheritance, labels and URL shape cannot distinguish those grains. Other types are
+unsupported until their catalogue semantics warrant a decision. [Repair](identity-repair.md) checks the
+destination again before placing a count. A terminal clear can still win over an older redirected vote.
 
 ## Observe the current vote
 

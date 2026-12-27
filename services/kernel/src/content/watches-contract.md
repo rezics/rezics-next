@@ -6,10 +6,23 @@ state and a private Favorite. Reopening an item must still pass current access.
 ## Publication watches and private management
 
 `GET /v1/publication-places/{placeId}/watch?kind=discussion|review` is a private `no-store` read. It returns
-`placeId`, `accountId`, the current `viewer` state (`watching`, `revision`), current `actions.watch` and
-`actions.unwatch` advice, and a native source position. It checks actual account ownership, account read and
+`placeId`, `accountId`, the current `viewer` state (`watching`, `revision`), current `actions.watch`,
+`actions.unwatch` and `actions.replace` advice, and a native source position. It checks actual account ownership, account read and
 update authority and the selected policy's current disclosure twice. A changed observation returns 409.
 Concealed or unknown sources return 404. An admitted missing watch state returns revision zero.
+
+One account keeps one watch per place and publication kind. A watching viewer without `scope` watches
+the whole place. A Realm discussion watch can instead cover any of 1–32 direct assignment options.
+Its private `scope` contains `policyRevision`, `choices` (each with `choiceId`, `fieldName` and `name`)
+and `incomplete`. When some choices are unavailable, return only visible choices and set `incomplete`.
+A null scope means no choice can be disclosed. Keep the watch removable and suppress only its
+unavailable matches. Personal watch state stays out of public discussion lists and notification preferences.
+
+[Resolve an option](board-watch-choice.ts) using the current gated directory, public Realm and published
+discussion policy. The selected option and every Subject-backed ancestor must still be disclosed to
+the reader and publicly. Renames keep the same option ID. Removing and recreating a label creates a
+fresh ID. A parent selection only matches a direct assignment to that parent. Approval fields cannot
+be assigned at first publication and cannot be watched for new openings.
 
 ### Cost private publication watch
 
@@ -19,7 +32,11 @@ Concealed or unknown sources return 404. An admitted missing watch state returns
   preparation, indexed prefix, retained body, copy and serialization separately from command work.
 - **Bound:** two selected watch rows at most, no inventory or publication scan, two bounded native
   Board presentations and a constant-sized DTO (IDs, boolean, integer revision, three closed advice
-  values and source position). Existing native account and Board bounds apply to nested work.
+  values and source position). A scoped watch adds one bounded observation of up to 32 visible
+  choices between the account-home reads. Each observation checks the gate twice and the original Realm
+  and policy twice. At most 8 fields and 64 options supply all paths. Their union of up to 64 distinct
+  Subjects passes current summaries for the caller and the public plus their final verification. The visible label bounds are
+  80 characters for the field and 512 for the option. Existing native account, Board and Semantic costs apply.
 - **Growth check:** [`board-watch-page-journey.test.ts`](../../test/content/board-watch-page-journey.test.ts) independently grows unrelated account watches, Board
   subscribers, tombstones/rewatches, publications and Access/Accounts history at 256/1024/4096. It asserts the
   initial/final Board and selected-watch reads, nested Access preparations/evaluations, retained DTO, copy and
@@ -30,8 +47,21 @@ Concealed or unknown sources return 404. An admitted missing watch state returns
 
 ## Update a publication watch
 
-Publication watch PUT sets an explicit `watching` boolean with `expectedRevision`. Management requires
-`kind=thread|publication`, and an unavailable row retains only its personal removal identity and subscription metadata.
+Publication watch PUT sets `watching` with `expectedRevision`. For selected discussions send
+`selection: {choiceIds, policyRevision}` with `watching: true`. Supply the complete set of 1–32 distinct
+IDs and the observed policy revision. The command sorts the IDs before comparing the watch and binding
+the receipt. It checks the exact directory grant, Realm, policy and all referenced Subjects before
+accepting a set or replaying a receipt. Any change between active scopes requires `replace: true`.
+Switch to all discussions by omitting `selection` and setting both booleans true. Stop by sending
+`watching: false` and the watch revision alone. An empty selection is invalid.
+
+[Write the watch and its enrollment keys together](board-watch-write.sql). Adding Releases to Bugs
+preserves the watch ID, creation time and Bugs enrollment. Releases starts at the command time.
+Removing and adding Bugs again starts a fresh Bugs enrollment, even if Releases continued throughout.
+Disjoint replacements, including a switch to or from the whole place, start a new watch identity
+and cutoff. Every scope change advances the watch revision. A stopped row retains its revision and
+clears every enrollment. Management requires `kind=thread|publication`. An unavailable row retains
+only its personal removal identity and subscription metadata.
 Private watch methods refuse an operator acting as a different account, even with a cursor from that account.
 Inventory retains each active watch episode and native target observation through final disclosure. A missing or concealed target stays privately removable.
 Native watch receipts and private change events enroll their account owner in shared history erasure; the permanent
@@ -48,7 +78,7 @@ Opening fanout uses 20 recipients per durable page, matching the native Inbox's 
 | Consumer | Mounted operation | Result |
 | --- | --- | --- |
 | Publication watch | `GET /v1/publication-places/{placeId}/watch?kind=discussion\|review` | Current personal watch state and advice |
-| Publication watch | `PUT /v1/publication-places/{placeId}/watch?kind=discussion\|review`, `{watching,expectedRevision}` and `Idempotency-Key` | Confirmed state and revision, or 409 for a stale revision. Retry reauthorizes before receipt lookup. |
+| Publication watch | `PUT /v1/publication-places/{placeId}/watch?kind=discussion\|review`, `{watching,expectedRevision,selection?,replace?}` and `Idempotency-Key` | Confirmed state and revision, or 409 for a stale revision. Retry reauthorizes before receipt lookup. |
 | Watch settings | `GET /v1/accounts/{accountId}/watches?kind=thread\|publication&limit=&cursor=` | `{viewer,actions,items,next}`, limit 1–20, default 20, oldest first in the selected owner's range |
 | Watch settings | `DELETE /v1/accounts/{accountId}/watches/{watchId}?kind=thread\|publication`, `{expectedRevision}` and `Idempotency-Key` | `{removed:true}`, including an already absent own identity |
 | Inbox | `notifications.list` with `publication_activity` | Exact thread and post with current native disclosure |
@@ -64,7 +94,7 @@ command authorization; `removeWatch` still reauthorizes. Changed advice during t
 ## Read or remove a watch in Settings
 
 The native reader is
-`listWatches(deps: WatchDependencies, actor: Actor, accountId: string, input: {kind: WatchManagementKind; limit?: number; cursor?: string}, deadline: number): Promise<WatchManagementPage>`;
+`listWatches(deps: WatchDependencies & ContentCommandDependencies, actor: Actor, accountId: string, input: {kind: WatchManagementKind; limit?: number; cursor?: string}, deadline: number): Promise<WatchManagementPage>`;
 `WatchManagementItem` is the closed union of available thread items, available publication items and unavailable items,
 each with `command`; `WatchManagementPage` is `{viewer,actions,items,next}`.
 Web imports `createKernelClient(origin: string, options?: KernelClientOptions): KernelClient` from `@rezics/client`;
@@ -81,7 +111,9 @@ An available item has `id`, `kind` (`thread` or `publication`), `revision`, `cre
 `title`, `place: {placeId,title}` and `command`. The place identifies the Realm or Global Context. Global
 has a null place title. Preserve nullable titles and their 1,024-character bound.
 [Settings](../../../../apps/web/src/settings/watch-native.ts) links a thread by `resourceId` and a publication
-by `place.placeId`. The place supplies no removal authority.
+by `place.placeId`. An available scoped publication includes its private `scope`. Settings lists the
+visible choices and links to their exact IDs with `match=any` for multiple options. A partly visible
+watch still allows explicit replacement or removal. The place supplies no removal authority.
 
 [Watch management](watch-management.ts) observes a thread or the underlying Board for a publication,
 then discloses the current Realm if the place requires it. A thread uses its retained finalizer after that
@@ -99,6 +131,18 @@ retaining database microsecond keys. Native self-account authority precedes curs
 
 ## Deliver one opening notice
 
+The opening's `publication_choices` starts with the directly assigned IDs at immediate or delayed first
+publication. Each reclassification intersects that set with the new choices. The set can only shrink.
+Moving a discussion from Books to Music creates no Music notification. Moving it back cannot restore
+the old Books delivery. Editing a different field preserves the surviving Books assignment.
+
+[Delivery](board-watch-notices.ts) checks the recipient's exact directory grant, current public Realm and
+options, standing Subject access and current post access. At least one identical option must survive
+the original publication, the recipient's eligibility checks, the last source observation and the
+[active enrollment check](board-watch-active.sql). An enrollment must predate publication. Matching
+several options yields one recipient decision. Later changes leave finalized Inbox items intact.
+The generic notice discloses its current discussion through the ordinary Inbox checks and carries no historical field labels.
+
 `registerContent` mounts `content_board_watch_notice` through `contentNoticeEffects` with the default worker's native
 Access. It checks the exact original publication partition/epoch/position/event identity in the outbox and current
 first post, thread and publication revision. Delayed first publication counts. Historical imports, ordinary revisions
@@ -108,9 +152,9 @@ source/board/thread/Realm/place eligibility precedes the delivered preference/fi
 locks the live personal edge and suppresses an already sent reply/mention/thread notice from that source. All optional
 finalizers serialize on the same recipient/source advisory transaction key, and thread finalizers also check for an
 existing board notice; either worker order produces at most one notice. Refusals
-remain final across preference changes. Actor-home and inverse fanout indexes belong to the same original row and
-change atomically, so no asynchronous inverse can recreate an unwatched edge. Erasure includes board tombstones;
-retention includes board source progress.
+remain final across preference changes. The account-home watch and its inverse enrollment keys
+change atomically. Erasure includes board tombstones and cascades to every enrollment key.
+Retention includes board source progress.
 The finalizer's current native account point also fences suspension/authentication fencing committed after the
 released source Access checks. This is independent of the optional preference; required moderation remains on its
 existing mandatory path.
@@ -118,9 +162,16 @@ existing mandatory path.
 ### Cost board state and self-removal
 
 - Touches: shared current account authority, current board disclosure for read/set-true, an actor-home PK state read,
-  at most one row mutation, and the native `runCommand` envelope for writes. False set and removal omit board reads.
+  at most one watch mutation plus its bounded enrollment changes, and the native `runCommand` envelope
+  for writes. Stopping or removing a watch needs no fresh classification permission.
+  A choice enrollment or replay also checks the exact gate, prepares current Realm and Subject access,
+  reads the selected policy, and verifies the same policy revision, Realm and up to 64 Subject originals
+  in the write snapshot. Authority and receipt costs include these dependencies on each attempt.
 - Bound: read is `Q_self + Q_board + Q_point`; set is `Q_self + Q_board + C + 2*Q_point`; removal is
-  `Q_self + C + 2*Q_point`. Each domain point is one statement and at most one original row. `C` includes the actual
+  `Q_self + C + 2*Q_point`. Add the option observation to a scoped read and the enrollment
+  proof above to a scoped write. The write statement updates one watch, deletes up to 32 old
+  enrollment keys and tries up to 32 inserts. Conflicting retained keys keep their start time.
+  `C` includes the actual
   shared authorization, time, transaction controls, partition, receipt, outbox, history account guards/locators and write basis. Retry reauthorizes,
   reads its receipt and skips the body. No-op/retry has nonzero cost. Each mutation maintains a fixed set of indexes.
 - Growth check: [`board-watch-growth.test.ts`](../../test/content/board-watch-growth.test.ts) runs the real mounted read and same-key set retry at 256/1024/4096
@@ -142,7 +193,10 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
   A concealed place skips finalization. For a publication, charge the selected Board observation,
   non-Global Realm read and retained Board confirmation in each round. Include the extra final check
   (`Q_publication_final`) for each retained publication with a current presentation, including any
-  repeated Realm and Board observation.
+  repeated Realm and Board observation. For a scoped publication, each round and the retained final
+  confirmation also pay for [one scope observation](#cost-private-publication-watch), so at most
+  R+2P such observations contribute to the page. Each item carries at most 32 disclosed choices.
+  If every option is hidden, return a privately removable unavailable row.
 - Bound: `Q_self + Q_home + 2*Q_update + Q_range(R) + R*(Q_native_initial + Q_episode) + P*(Q_native_final + Q_episode) + (R+P)*(Q_place + Q_thread_recheck) + P*Q_publication_final + Q_self_final + Q_home_final`.
   R ≤ 100 examined keys and P ≤ 20 retained. For publication management `Q_thread_recheck` is zero and
   the ordinary Board confirmations belong in `Q_native`. For threads `Q_publication_final` is zero.
@@ -168,8 +222,8 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
 - Touches: `runCommand` → `boundedRead`/`mintTime`, `resourceAuthorization.prepare`, the process-local command
   gate, [`command/read-receipt.sql`](../command/read-receipt.sql), the owning body, `guardHistoryAccounts`, [`command/fence.sql`](../command/fence.sql) or [`command/no-effect-fence.sql`](../command/no-effect-fence.sql), and
   `recordCommandHistory`/[`history/adapters/record.sql`](../history/adapters/record.sql). The watch authority anchor's validation callback performs zero SQL;
-  shared Access preparation and its actual permission formula remain charged. No resource Access runs while the
-  command checkout is held. The native process gate performs no SQL and admits at most 64 waiting requests.
+  shared Access preparation and its actual permission formula remain charged. Prepare each external
+  observation before checkout and verify its original evidence in the transaction. The native process gate performs no SQL and admits at most 64 waiting requests.
 - Bound: per successful attempt, excluding the separately charged domain body and shared Access, data statements
   are `3 + 2*A + (1+E)`: one time mint, one receipt lookup, one commit fence, two seal statements for each distinct
   history account A≤64, and one history insert per receipt/event artifact (E≤1). History seal statements seek/upsert
@@ -177,7 +231,7 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
   mutating fence reads/updates one partition and writes one event, one write-basis row and one receipt; no-effect
   instead reads one partition and writes one receipt. Receipt lookup seeks only the native retained key-version
   candidates R, not a principal's historical receipts (the version codec is one byte, R≤256). The owning body adds
-  one subscription point plus at most one mutation, maintaining its fixed indexes. A matched receipt skips the
+  one subscription point plus one bounded write including the enrollment changes above. A matched receipt skips the
   body, history guards, commit fence and locator writes, but retains time mint, shared authorization and lookup.
   The current native executor emits BEGIN twice, three SET LOCAL controls and COMMIT for a successful write,
   in addition to the time mint's BEGIN/SET LOCAL/COMMIT; replay omits the final SET LOCAL. Charge failed attempts'
@@ -192,13 +246,28 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
 
 - Touches: `readOpening` runs one partition point and one exact envelope/thread/post/revision query. Its native
   envelope has at most `MAX_COMMAND_EVENTS=1000` events. `loadPage` runs BEGIN, partition fence, work INSERT, work lock,
-  B≤20 recipient range and COMMIT. Advancing runs BEGIN, partition fence, progress UPDATE and COMMIT.
+  a [bounded merge](board-watch-recipients.sql) of recipient ranges and COMMIT. Advancing runs BEGIN,
+  partition fence, progress UPDATE and COMMIT. A single board range can skip an arbitrary prefix of
+  unrelated selections. Seek the index for whole-place watches and one active choice index range for each
+  surviving ID. Each seek starts after the same timestamp and watch ID and ends before publication.
+  With B≤20 and S≤32 surviving options, at most (S+1)×B keys enter the merge, at most 660 overall.
+  Group by watch and keep its earliest key in the current window before applying B. Each range
+  has distinct watches, so an omitted key has at least B earlier watches in that range.
+  Recheck each returned watch's exact account and Board prefix of up to 32 enrollment keys
+  (at most 640 overall) for all surviving matches, including later ones beyond the seek limits.
+  A later key for the same watch still advances the cursor. Skip its recipient work when an earlier
+  matching enrollment survives. If that enrollment disappeared, the durable recipient/source
+  decision still prevents redelivery. At most S keys per scoped recipient can advance over all pages.
 - Bound: fixed work is eight data statements and four transaction controls, one bounded original-envelope range,
-  three original source points, three load progress/fence points, two advance/fence points and B recipient rows.
-  Per recipient add the exact source query/partition point, `postReadableByAccount`, and the delivered finalizer.
+  three original source points, up to two revision restriction probes, three load progress/fence points,
+  two advance/fence points and the bounded merge above. Per recipient charge the current source,
+  `postReadableByAccount` and the delivered finalizer. Scoped recipients additionally require one
+  scope observation as above. Worker checks use the exact account grant, one public summary read
+  with verification and at most 64 standing Subject decisions, without a synthetic client.
   Finalization uses BEGIN/COMMIT and at most nine data statements: partition fence, recipient/source advisory lock, previous decision, terminal
   account, account/preferences join, active edge, three-kind notice overlap, decision INSERT and notice INSERT.
-  Those statements touch at most eleven original rows; duplicates, unavailable and suppressed recipients retain all
+  Those statements touch at most eleven original rows plus one enrollment prefix of up to 32 keys.
+  Duplicates, unavailable and suppressed recipients retain all
   dispatched work. Native post disclosure expands to four released snapshots (each BEGIN/COMMIT plus partition),
   two chains (thread, at most H=33 posts, selected revision), two board points, and at most H+4 native
   `accountStandingCheck` invocations (board twice, thread, posts, optional Realm). Each post point joins its current
@@ -206,12 +275,15 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
   dependencies and query/control statements remain charged through those original callees.
   Thus each step is `Q_fixed + B*(Q_subscription + Q_current_authority + Q_delivery) + D*Q_dependency`, with the
   fixed/load/advance, raw candidate/active point, exact source/native disclosure and remaining finalization expansions
-  above. No suppressed path is charged zero or assigned a fitted allowance. Memory is O(B+D), with one fixed
+  above. No suppressed path is charged zero or assigned a fitted allowance. Memory is O((S+1+32)×B+D), with one fixed
   30-second deadline per page. Persisted exact raw keys keep progress monotone across unavailable/removed rows.
   A withdrawn source closes an existing work row with one additional point UPDATE in the load transaction and
   skips its recipient range and advance transaction; restoration cannot resume the old partially processed opening.
 - Growth check: the same journey executes two native pages per fresh original publication at 256/1024/4096 with
-  unchanged B/P/D, positive, preference-suppressed, self-suppressed and missing recipients. It captures physical
+  unchanged B/P/D, an unrelated choice prefix, positive, preference-suppressed, self-suppressed and missing
+  recipients. [The mounted Realm journey](../../test/content/publication-place-controls.test.ts) covers
+  overlapping edits, staggered cutoffs across a page boundary, moves, grant loss, retirement and
+  self-removal. Physical costs for 32 overlapping options remain unmeasured. The growth fixture captures physical
   rows/blocks/statements/bytes and transaction controls, rejects large watch-table sequential scans and checks sparse
   durable progress. Connected tests replay the default registered effect and preserve refusal after preference reset.
 
@@ -220,8 +292,10 @@ For each disclosed thread, charge the current Realm read for a non-Global place 
 - Touches: the durable account erasure's final stage selects/deletes at most 50 board rows including tombstones.
   Compatibility cleanup and source retention share the existing 1000-row total budget with other notice work.
 - Bound: one data statement plus the existing BEGIN, partition fence and COMMIT; at most 50 selected and 50 deleted
-  original rows with fixed index maintenance. Retention has the same shape at its remaining finite budget. Deleting
-  the original row atomically removes the inverse index. Each finite page releases its checkout before continuing.
+  original rows, with at most 32 indexed enrollment deletions per watch, 1,600 per durable page.
+  The larger shared cleanup budget allows up to 32,000 enrollment deletions if all 1,000 rows are
+  active scoped watches. Retention uses its separate work keys. Each finite page releases its checkout
+  before continuing.
 - Growth check: the same three-scale native journey erases 50 original board rows, including tombstones, per
   measured step using the actual erasure participant's page method. Connected outcomes exhaust cleanup and replay
   prior publication after removal.

@@ -11,7 +11,7 @@ export function identityRatingAdmissionQuery(row: IdentityRatingAdmissionRow | n
   const client = {
     async query(...args: unknown[]) {
       queries.push(args[0]);
-      return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+      return { rows: row ? [{ ...row, subjectType: 'schema:Book' }] : [], rowCount: row ? 1 : 0 };
     },
   };
   return { tx: client as unknown as CommandTransaction, queries };

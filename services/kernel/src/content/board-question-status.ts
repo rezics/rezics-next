@@ -28,6 +28,10 @@ type ReplyKey = {
   visibility: string;
 };
 type RetainedPost = Parameters<RetainContentRead<NativePostMetadata>>[0];
+type ManagedOpening = {
+  opening: Pick<NativePostMetadata, 'id' | 'threadId' | 'revisionId'>;
+  anchor: AnchoredPosition;
+};
 
 const replyPageSize = 24;
 const firstReplyKey = { createdAt: '-infinity', postId: '00000000-0000-0000-0000-000000000000' };
@@ -79,19 +83,20 @@ function readReplyKeys(
   );
 }
 
-/** Read one configured Board candidate using current anonymous disclosure. */
-export async function readBoardQuestionStatus(
+/** Both lists require the same public opening and exact selected revision. */
+async function observeAnswer(
   dependencies: ContentReadDependencies,
   boardId: string,
   threadId: string,
   deadline: number,
-): Promise<{ status: BoardQuestionStatus | undefined; answer?: BoardAnswer; anchor?: AnchoredPosition }> {
+  managed?: ManagedOpening & { viewer: ReadContext },
+) {
   const route = routeOf(threadId);
   if (route === null) return { status: undefined };
   const context: ReadContext = { actor: { kind: 'anonymous' }, deadline };
   const readSource = (client: AccessClient) => readQuestionSource(client, route, boardId, threadId);
   const source = await snapshot(dependencies, threadId, context, readSource);
-  requireSameSourcePosition(source.anchor);
+  requireSameSourcePosition(source.anchor, managed?.anchor);
   if (!source.value) return { status: undefined, anchor: source.anchor };
   const { openingPostId, selectionId, answerPostId, answerRevisionId } = source.value;
   const requireSameSelection = async (client: AccessClient) => {
@@ -111,13 +116,21 @@ export async function readBoardQuestionStatus(
   requireSameSourcePosition(source.anchor, opening.anchor);
   if (!publishedPost(opening.value, 'opening')) return { status: undefined, anchor: opening.anchor };
 
-  async function finish(status: BoardQuestionStatus, retainReply?: RetainedPost) {
+  async function finish<S extends BoardQuestionStatus | 'no-accepted-answer'>(status: S, ...replies: RetainedPost[]) {
     const finalOpening = await retainOpening(requireSameSelection);
     requireSameSourcePosition(source.anchor, finalOpening.anchor);
     if (!publishedPost(finalOpening.value, 'opening')) return { status: undefined, anchor: finalOpening.anchor };
-    if (retainReply) {
+    if (
+      managed &&
+      (finalOpening.value.id !== managed.opening.id || finalOpening.value.revisionId !== managed.opening.revisionId)
+    )
+      throw new ProblemError('dependency_unavailable', { detail: 'The classified opening changed during disclosure' });
+    let anchor = finalOpening.anchor;
+    let answer: BoardAnswer | undefined;
+    for (const retainReply of replies) {
       const finalReply = await retainReply(requireSameSelection);
       requireSameSourcePosition(source.anchor, finalReply.anchor);
+      anchor = finalReply.anchor;
       if (!publishedPost(finalReply.value, 'reply'))
         throw new ProblemError('dependency_unavailable', { detail: 'The reply changed during status disclosure' });
       const { id: postId, revisionId } = finalReply.value;
@@ -126,22 +139,64 @@ export async function readBoardQuestionStatus(
           throw new ProblemError('dependency_unavailable', {
             detail: 'The accepted version changed during disclosure',
           });
-        return { status, answer: { postId, revisionId }, anchor: finalReply.anchor };
+        answer = { postId, revisionId };
       }
-      return { status, anchor: finalReply.anchor };
     }
-    return { status, anchor: finalOpening.anchor };
+    return { status, anchor, ...(answer ? { answer } : {}) };
   }
 
   // A selected historical revision can remain public after the reply's head changes.
   if (answerPostId && answerRevisionId && answerPostId !== openingPostId) {
-    let retainAnswer!: RetainedPost;
-    const answer = await readPostMetadata(dependencies, threadId, answerPostId, context, answerRevisionId, (retain) => {
-      retainAnswer = retain;
-    });
-    requireSameSourcePosition(source.anchor, answer.anchor);
-    if (publishedPost(answer.value, 'reply')) return finish('answered', retainAnswer);
+    // A public reply may still be denied to this account. Never use an account grant to substitute for public access.
+    const readers = managed?.viewer.actor.kind === 'account' ? [context, managed.viewer] : [context];
+    const replies: RetainedPost[] = [];
+    for (const reader of readers) {
+      let retainAnswer!: RetainedPost;
+      const answer = await readPostMetadata(
+        dependencies,
+        threadId,
+        answerPostId,
+        reader,
+        answerRevisionId,
+        (retain) => {
+          retainAnswer = retain;
+        },
+      );
+      requireSameSourcePosition(source.anchor, answer.anchor);
+      if (!publishedPost(answer.value, 'reply')) break;
+      replies.push(retainAnswer);
+    }
+    if (replies.length === readers.length) return finish('answered', ...replies);
   }
+  return { status: 'pending' as const, context, route, openingPostId, anchor: source.anchor, finish };
+}
+
+/** A managed list needs only the selection. Never enumerate replies to distinguish two kinds of absence. */
+export async function readManagedAnswerStatus(
+  dependencies: ContentReadDependencies,
+  boardId: string,
+  { opening, anchor }: ManagedOpening,
+  viewer: ReadContext,
+) {
+  const observed = await observeAnswer(dependencies, boardId, opening.threadId, viewer.deadline, {
+    opening,
+    anchor,
+    viewer,
+  });
+  if (observed.status === 'pending') return (await observed.finish('no-accepted-answer')).status;
+  return observed.status === 'answered' ? 'accepted' : undefined;
+}
+
+/** Only the Board distinguishes a public reply without acceptance from no public replies. */
+export async function readBoardQuestionStatus(
+  dependencies: ContentReadDependencies,
+  boardId: string,
+  threadId: string,
+  deadline: number,
+): Promise<{ status: BoardQuestionStatus | undefined; answer?: BoardAnswer; anchor?: AnchoredPosition }> {
+  const observed = await observeAnswer(dependencies, boardId, threadId, deadline);
+  if (observed.status !== 'pending') return observed;
+  const { route, context, openingPostId, anchor, finish } = observed;
 
   // All source pages and proof reads must see the same current thread-home position.
   // This lets an exhausted prefix prove absence without retaining every examined reply.
@@ -150,7 +205,7 @@ export async function readBoardQuestionStatus(
     const page = await snapshot(dependencies, threadId, context, (client) =>
       readReplyKeys(client, route, threadId, openingPostId, after),
     );
-    requireSameSourcePosition(source.anchor, page.anchor);
+    requireSameSourcePosition(anchor, page.anchor);
     for (const candidate of page.value.rows) {
       if (!candidate.headRevisionId || candidate.availability !== 'available' || candidate.visibility !== 'published')
         continue;
@@ -158,7 +213,7 @@ export async function readBoardQuestionStatus(
       const reply = await readThreadReplyMetadata(dependencies, threadId, candidate.postId, context, (retain) => {
         retainReply = retain;
       });
-      requireSameSourcePosition(source.anchor, reply.anchor);
+      requireSameSourcePosition(anchor, reply.anchor);
       if (publishedPost(reply.value, 'reply') && reply.value.revisionId === candidate.headRevisionId)
         return finish('unaccepted', retainReply);
     }

@@ -18,6 +18,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { useWatchSelection } from './watch-selection';
+import { useWatchChoiceAdmission } from '../threads/board-watch/choice-admission';
 import {
   ContentSection,
   ContentSectionBody,
@@ -105,18 +106,28 @@ export function WatchesSection({
     return null;
   }
   if (!entry.controller) return null;
-  return <OwnedWatches controller={entry.controller} initialReturn={initialReturn} onVisitTarget={onVisitTarget} />;
+  return (
+    <OwnedWatches
+      accountId={owner.subject ?? ''}
+      controller={entry.controller}
+      initialReturn={initialReturn}
+      onVisitTarget={onVisitTarget}
+    />
+  );
 }
 
 function OwnedWatches({
+  accountId,
   controller,
   initialReturn,
   onVisitTarget,
 }: {
+  accountId: string;
   controller: WatchController;
   initialReturn: WatchReturnReceipt | null;
   onVisitTarget?: WatchesSectionProps['onVisitTarget'];
 }) {
+  useWatchChoiceAdmission(accountId, controller.observeChoices);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
   const rows = useRef<HTMLUListElement>(null);
@@ -129,11 +140,15 @@ function OwnedWatches({
   const title = fold(filter.title.trim());
   const filtered = filter.unavailable || !!title;
   const visible = state.rows.filter((row) => {
-    if (filter.unavailable) return row.target === null;
+    if (filter.unavailable) return row.target === null || !!row.target.scope?.incomplete;
     if (!title) return true;
     if (!row.target) return false;
     const place = row.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
-    return fold(row.target.title).includes(title) || (!!place && fold(boardPlaceLabel(place)).includes(title));
+    return (
+      fold(row.target.title).includes(title) ||
+      row.target.scope?.names.some((name) => fold(name).includes(title)) ||
+      (!!place && fold(boardPlaceLabel(place)).includes(title))
+    );
   });
   const selection = useWatchSelection(controller, state, heading, visible);
   const changeFilter = (title: string, unavailable: boolean) => {
@@ -455,7 +470,9 @@ function OwnedWatches({
                       );
                       const place = row?.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
                       boardConfirmation.current =
-                        row?.target && place !== undefined ? { title: row.target.title, place } : null;
+                        row?.target && !row.target.scope && place !== undefined
+                          ? { title: row.target.title, place }
+                          : null;
                     }
                     void controller.retryOriginal();
                   }}
@@ -712,7 +729,14 @@ function OwnedWatches({
                             <div className="space-y-1">
                               {onVisitTarget ? (
                                 <Link
-                                  to={target.href as never}
+                                  to={target.href.split('?', 1)[0] as never}
+                                  {...(target.href.includes('?')
+                                    ? {
+                                        search: Object.fromEntries(
+                                          new URLSearchParams(target.href.split('?')[1]),
+                                        ) as never,
+                                      }
+                                    : {})}
                                   aria-labelledby={placeLabel === null ? undefined : `${titleId} ${placeId}`}
                                   onClick={(event) => {
                                     if (
@@ -749,6 +773,32 @@ function OwnedWatches({
                                   {placeLabel}
                                 </p>
                               ) : null}
+                              {target.scope && target.scope.names.length > 1 ? (
+                                <ul className="space-y-0.5 text-sm wrap-anywhere">
+                                  {target.scope.names.slice(0, 2).map((name) => (
+                                    <li key={name}>
+                                      <bdi>{name}</bdi>
+                                    </li>
+                                  ))}
+                                  {target.scope.names.length > 2 ? (
+                                    <li>
+                                      <details>
+                                        <summary className="cursor-pointer py-2 text-muted-foreground">
+                                          {m.disclosure_show_more()}
+                                        </summary>
+                                        {target.scope.names.slice(2).map((name) => (
+                                          <bdi className="block" key={name}>
+                                            {name}
+                                          </bdi>
+                                        ))}
+                                      </details>
+                                    </li>
+                                  ) : null}
+                                </ul>
+                              ) : null}
+                              {target.scope?.incomplete ? (
+                                <p className="text-sm text-muted-foreground">{m.board_watch_scope_partial()}</p>
+                              ) : null}
                             </div>
                           ) : (
                             <>
@@ -784,6 +834,7 @@ function OwnedWatches({
                               command.kind === 'publication' &&
                               command.expectedRevision === row.revision &&
                               target &&
+                              !target.scope &&
                               place !== undefined
                                 ? { title: target.title, place }
                                 : null;

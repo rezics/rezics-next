@@ -7,6 +7,7 @@ import type { CloudEvent } from '../events/log.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import type { BoardId, ThreadId } from './model.ts';
 import activePage from './board-rank-page.sql';
@@ -15,6 +16,7 @@ import pinRevision from './board-pin-revision.sql';
 import page from './page-board-threads.sql';
 import readSourceActivity from './read-source-activity.sql';
 import upsert from './board-rank-upsert.sql';
+import { projectDiscussionClassification } from './classification-maintenance.ts';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 
 export type BoardCandidateKey = Readonly<{ createdAt: string; id: ThreadId }>;
@@ -48,12 +50,14 @@ export type BoardRankCandidatePage = Readonly<{
 
 const sourceTypes = [
   'com.rezics.content.thread.created.v1',
+  'com.rezics.content.thread.classified.v1',
   'com.rezics.content.post.created.v1',
   'com.rezics.content.revision.created.v1',
 ] as const;
 const projected = 'com.rezics.content.board-thread.projected.v1';
 const maxPosition = 9223372036854775807n;
 export const MAX_BOARD_PINS = 5;
+export const BOARD_THREAD_EFFECT = 'content_board_thread';
 
 function route(id: string): number {
   const value = routeOf(id);
@@ -113,7 +117,7 @@ async function snapshot<T>(
 
 export function createBoardEffect(pool: Pool): Effect {
   return {
-    name: 'content_board_thread',
+    name: BOARD_THREAD_EFFECT,
     types: [...sourceTypes],
     async run(event: CloudEvent) {
       if (!sourceTypes.includes(event.type as (typeof sourceTypes)[number]))
@@ -149,6 +153,18 @@ export function createBoardEffect(pool: Pool): Effect {
         });
       });
       if (!thread?.board_id || !thread.created_at) throw new Error('Source thread reference is missing');
+      const opening = thread.first_post_id === data.itemId;
+      if (type === 'com.rezics.content.thread.classified.v1') {
+        if (
+          !opening ||
+          thread.kind !== 'discussion' ||
+          !('realmId' in data) ||
+          thread.publication_place_id !== data.realmId
+        )
+          throw new TypeError('Invalid classification source');
+        await projectDiscussionClassification(pool, thread.board_id, data.threadId);
+        return;
+      }
       const activityAt = type === 'com.rezics.content.post.created.v1' ? thread.item_created_at : thread.created_at;
       if (!activityAt) throw new Error('Source post reference is missing');
       // The source snapshot and its checkout are released before the board command starts.
@@ -172,6 +188,10 @@ export function createBoardEffect(pool: Pool): Effect {
           receipt: { kind: 'content.board-thread.project', key: digest.toString('hex'), digest },
         },
       );
+      // First publication of a draft also emits an opening revision. A replayed activity
+      // receipt must not suppress repair after a later loss of classification keys.
+      if (opening && thread.kind === 'discussion' && thread.publication_place_id !== GLOBAL_CONTEXT)
+        await projectDiscussionClassification(pool, thread.board_id, data.threadId);
     },
   };
 }
@@ -330,7 +350,6 @@ async function updateCandidate(
         upsert.sql,
         upsert.params.map((name) => parameters[name as keyof typeof parameters]),
       );
-      // runCommand requires an event. Roll back a stale upsert instead of fencing an empty mutation.
       if (result.rows.length === 0) throw new UnchangedCandidate();
       return {
         value: null,

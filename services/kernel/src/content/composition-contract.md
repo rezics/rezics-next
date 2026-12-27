@@ -157,6 +157,15 @@ Ordinary site edits omit `licence`, allowing the native revision command to inhe
 New posts retain the site's default licence. This journey offers no relicensing control. Edits preserve the
 canonical document and its block IDs, and a 412 retains the author's draft for recovery.
 
+Changing the ordered Subject links on a published discussion opening requires the observed
+revision in `If-Match`. The [author's reading page](thread-reading-contract.md#compose-private-reader-choices)
+distinguishes a fixed primary from a list of optional links. Omit `subjectIds` on a prose-only
+edit. Send the full replacement when editing the links, retaining every unedited original
+including unavailable entries. An empty array clears the optional set. Content keeps the fixed
+primary, if any, first and counts it toward the 128-link limit. A stale replacement gets 412.
+Any new opening revision ends a [manager's approval](realm-discussions-contract.md#which-changes-are-valid).
+Independent Realm choices remain on the Thread.
+
 The post and history interfaces display each revision's own `subjectIds`, licence and eligible vote citations.
 The first eligible citation is also exposed as `voteCitation` for clients of the singular interface.
 Current thread references and later votes never replace these immutable values. Labels reuse the existing bounded

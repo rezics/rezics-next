@@ -30,6 +30,8 @@ const watch: BoardWatchNative = {
         viewerId: input.accountId,
         watching: input.watching,
         expectedRevision: input.expectedRevision,
+        ...(input.selection ? { selection: input.selection } : {}),
+        ...(input.replace ? { replace: input.replace } : {}),
         key: input.idempotencyKey,
       },
       headers: { 'X-CSRF-Token': input.csrfToken },
@@ -41,7 +43,7 @@ const watch: BoardWatchNative = {
 export function RealmDiscussionWatch({
   placeId,
   ...props
-}: Pick<BoardWatchControlProps, 'returnTo' | 'session' | 'authority' | 'placeTitle'> & { placeId: string }) {
+}: Pick<BoardWatchControlProps, 'returnTo' | 'session' | 'authority' | 'placeTitle' | 'choice'> & { placeId: string }) {
   return <BoardWatchControl {...props} boardId={placeId} native={watch} />;
 }
 

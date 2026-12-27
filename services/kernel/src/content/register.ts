@@ -179,6 +179,7 @@ export function contentDeclaredEffects(
   client: Parameters<typeof contentEffects>[1],
   access: Parameters<typeof contentNoticeEffects>[1],
   readIdentityMappings: ContentWorkAmbient['readIdentityMappings'],
+  routeKey: Uint8Array,
   receiveCanonicalGeneration?: ContentWorkAmbient['receiveCanonicalGeneration'],
 ) {
   return Object.freeze([
@@ -190,7 +191,7 @@ export function contentDeclaredEffects(
       receiveCanonicalGeneration,
     ),
     createKnowledgeLifecycleRestoreEffect(pool as Parameters<typeof contentEffects>[0], client),
-    ...contentNoticeEffects(pool as Parameters<typeof contentNoticeEffects>[0], access),
+    ...contentNoticeEffects(pool as Parameters<typeof contentNoticeEffects>[0], access, routeKey),
   ]);
 }
 
@@ -249,6 +250,7 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
           context.client,
           access,
           ambient.readIdentityMappings,
+          routeKey,
           ambient.receiveCanonicalGeneration,
         ),
       ]);

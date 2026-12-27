@@ -35,6 +35,11 @@ Open **Settings** and select **Notifications**. Replies and mentions are optiona
 by default. Save your choices or reset them to the defaults. Moderation decisions remain
 on so you can check the outcome and any appeal deadline.
 
+Where available, [watch new discussions in a Realm](realms.md#combine-a-section-and-a-subject)
+from its list or choose individual options such as **Bugs** and **Releases**. A new discussion
+filed under both can send one notice. Removing one option leaves the others in place. A watch
+on an individual discussion covers replies separately.
+
 The first public release targets in-app notices for replies, mentions and moderation
 outcomes. It does not include email delivery. Private conversations have their own
 [Messages](messaging.md) list and read positions.

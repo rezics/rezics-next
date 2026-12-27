@@ -61,7 +61,16 @@ test('native curator captions preserve measurement, exact wording, bounded histo
     const point = `/v1/rating-questions/${created.id}`;
     const history = `${point}/labels`;
     const command = `${point}/label`;
-    const votePath = `/v1/subjects/${fixture.subject.id}/ratings/${created.id}/vote`;
+    const edition = (
+      await json(
+        await call('POST', '/v1/subjects', fixture.subjectOwner, {
+          type: 'bf:Instance',
+          labels: { en: 'Translated edition' },
+        }),
+        201,
+      )
+    ).subject;
+    const votePath = `/v1/subjects/${edition.id}/ratings/${created.id}/vote`;
     const beforeVote = await json(await call('PUT', votePath, fixture.member, { units: 10 }));
     const measurement = () => system.database.pool.query('SELECT * FROM rating.question WHERE id=$1', [created.id]);
     const original = (await measurement()).rows[0];

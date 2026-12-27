@@ -119,6 +119,14 @@ import {
 } from './schemas.ts';
 import { PublicationBookHomeSchema, readPublicationBookHome } from './publication-book-home.ts';
 import { PublicationPreparationResponseSchema } from './publication-preparation.ts';
+import { decideRealmBookLabel } from './book-label-command.ts';
+import { READ_BOOK_LABELS_ACTION, readRealmBookLabels } from './book-label-read.ts';
+import {
+  RealmBookLabelChangeSchema,
+  RealmBookLabelPageSchema,
+  RealmBookLabelQuerySchema,
+  RealmBookLabelReceiptSchema,
+} from './contract/book-labels.ts';
 import { communityApplication } from './adapters/index.ts';
 import { languageRanges } from '../semantic/language.ts';
 import {
@@ -1923,6 +1931,83 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
             const settings = await readSubjectCommunityRealmConfiguration(current, id, context);
             if (settings.revision !== command.value.revision) throw new ProblemError('precondition_failed');
             return settings;
+          });
+        } catch (error) {
+          communityProblem(error);
+        }
+      },
+    )
+    .get(
+      '/v1/realms/:realmId/bookLabels',
+      {
+        params: realmParams,
+        query: RealmBookLabelQuerySchema,
+        response: {
+          200: strict(RealmBookLabelPageSchema),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+          409: problemSchema('stale_cursor'),
+        },
+        detail: {
+          operationId: 'realm.book_labels',
+          description:
+            'Read one Realm’s genre or topic endorsements. Pass bookId for Concepts, conceptId for Books, or both for one exact review without a cursor. Follow next even after an empty page.',
+          'x-exposure': 'gate:realm_book_labels',
+          'x-action': READ_BOOK_LABELS_ACTION,
+          'x-required-actions': [READ_BOOK_LABELS_ACTION, 'realm:read'],
+          'x-private-response': true,
+          'x-authority-resource-types': ['community.realm'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId }, query, actor, admission, job, set, request }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          readRealmBookLabels(realmDependencies(), actor, realmId, query, {
+            deadline: job.deadline,
+            languages: languageRanges(request.headers.get('accept-language')),
+          }),
+        );
+      },
+    )
+    .post(
+      '/v1/realms/:realmId/bookLabels',
+      {
+        params: realmParams,
+        headers: commandHeaders(),
+        body: strict(RealmBookLabelChangeSchema),
+        response: {
+          200: withHeaders(strict(RealmBookLabelReceiptSchema), sessionHeader()),
+          ...writeFailures(),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'realm.decide_book_label',
+          description:
+            'Endorse or withdraw one Book and Concept association on behalf of this Realm. Supply realm.head and the exact decisionId from the reviewed pair. On conflict read and review it again.',
+          'x-exposure': 'gate:realm_book_labels',
+          'x-action': 'realm:manage',
+          'x-required-actions': ['realm:manage', 'realm:read'],
+          'x-private-response': true,
+          'x-resource-types': ['community.realm'],
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId }, body, headers, actor, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const idempotencyKey = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        try {
+          return await admission.run('normal', job, async () => {
+            const result = await decideRealmBookLabel(realmDependencies(), actor, realmId, body, {
+              deadline: job.deadline,
+              idempotencyKey,
+            });
+            session.record(result);
+            return result.value;
           });
         } catch (error) {
           communityProblem(error);

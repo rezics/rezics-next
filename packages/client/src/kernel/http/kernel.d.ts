@@ -1694,7 +1694,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { accountId: string; };
             query: { kind: 'publication' | 'thread'; limit?: string | number; cursor?: string; };
             response: {
-              200: { viewer: { state: 'current'; accountId: string; }; actions: { remove: 'available' | 'denied'; }; items: ({ id: string; revision: number; createdAt: string; kind: 'thread'; state: 'available'; resourceId: string; title: string | null; place: { placeId: string; title: string | null; }; command: { watchId: string; kind: 'publication' | 'thread'; expectedRevision: number; }; } | { id: string; revision: number; createdAt: string; kind: 'publication'; state: 'available'; resourceId: string; title: string | null; place: { placeId: string; title: string | null; }; command: { watchId: string; kind: 'publication' | 'thread'; expectedRevision: number; }; } | { id: string; kind: 'publication' | 'thread'; revision: number; createdAt: string; state: 'unavailable'; command: { watchId: string; kind: 'publication' | 'thread'; expectedRevision: number; }; })[]; next: string | null; };
+              200: { viewer: { state: 'current'; accountId: string; }; actions: { remove: 'available' | 'denied'; }; items: ({ id: string; revision: number; createdAt: string; kind: 'thread'; state: 'available'; resourceId: string; title: string | null; place: { placeId: string; title: string | null; }; command: { watchId: string; kind: 'publication' | 'thread'; expectedRevision: number; }; } | { id: string; revision: number; createdAt: string; kind: 'publication'; state: 'available'; scope?: { choices: { choiceId: string; fieldName: string; name: string; }[]; policyRevision: number; incomplete: boolean; }; resourceId: string; title: string | null; place: { placeId: string; title: string | null; }; command: { watchId: string; kind: 'publication' | 'thread'; expectedRevision: number; }; } | { id: string; kind: 'publication' | 'thread'; revision: number; createdAt: string; state: 'unavailable'; command: { watchId: string; kind: 'publication' | 'thread'; expectedRevision: number; }; })[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -11486,6 +11486,130 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
       };
+      "rating-questions": {
+        "get": { // rating.personal_questions
+          body: unknown;
+          headers: unknown;
+          params: {};
+          query: { targetId: string; questionId?: string; state?: 'active' | 'retired'; cursor?: string; };
+          response: {
+            200: { targetId: string; questions: { label: string; meaning: string; id: string; lifecycle: { state: 'active' | 'retired'; revision: number; }; grain: 'work'; scale: { min: 0; max: 10; displayStep: 1; }; targetChanged: boolean; answer: { units: number | null; revision: number; } | null; }[]; next: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+            404: ProblemDocument<'not_found'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'>;
+          };
+          error: never;
+        };
+        "post": { // rating.personal_question_create
+          body: { label: string; meaning: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            201: { id: string; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'atomic_guard_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+        ":questionId": {
+          "answers": {
+            ":targetId": {
+              "put": { // rating.personal_answer_set
+                body: { units: number | null; expectedLifecycleRevision: number; expectedRevision: number | null; };
+                headers: { "idempotency-key": string; };
+                params: { questionId: string; targetId: string; };
+                query: unknown;
+                response: {
+                  200: { revision: number; };
+                  400: ProblemDocument<'invalid_request'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                  404: ProblemDocument<'not_found'>;
+                  409: ProblemDocument<'conflict'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                  429: ProblemDocument<'rate_limited'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'atomic_guard_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'rate_limit_unavailable'>;
+                };
+                error: never;
+              };
+            };
+          };
+          "lifecycle": {
+            "put": { // rating.personal_question_lifecycle
+              body: { state: 'active' | 'retired'; expectedLifecycleRevision: number; };
+              headers: { "idempotency-key": string; };
+              params: { questionId: string; };
+              query: unknown;
+              response: {
+                200: { questionId: string; lifecycle: { state: 'active' | 'retired'; revision: number; }; };
+                400: ProblemDocument<'invalid_request'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'conflict'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'atomic_guard_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
+          };
+        };
+        "$answers": {
+          "post": { // rating.personal_answers
+            body: { questionId: string; cursor?: string; };
+            headers: unknown;
+            params: {};
+            query: unknown;
+            response: {
+              200: { viewer: { accountId: string; }; next: string | null; question: { label: string; meaning: string; id: string; lifecycle: { state: 'active' | 'retired'; revision: number; }; grain: 'work'; scale: { min: 0; max: 10; displayStep: 1; }; }; canClear: boolean; answers: { targetId: string; subject: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; }; targetState: 'current' | 'merged' | 'retyped'; units: number; revision: number; at: string; }[]; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'>;
+            };
+            error: never;
+          };
+        };
+        "$directory": {
+          "post": { // rating.personal_directory
+            body: { state: 'active' | 'retired'; prefix?: string; cursor?: string; };
+            headers: unknown;
+            params: {};
+            query: unknown;
+            response: {
+              200: { viewer: { accountId: string; }; next: string | null; questions: { label: string; meaning: string; id: string; lifecycle: { state: 'active' | 'retired'; revision: number; }; grain: 'work'; scale: { min: 0; max: 10; displayStep: 1; }; }[]; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'>;
+            };
+            error: never;
+          };
+        };
+      };
       "rating-votes": {
         "get": { // rating.own_votes_page
           body: unknown;
@@ -11493,7 +11617,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: { cursor?: string; audience?: 'private' | 'public'; };
           response: {
-            200: { viewer: { accountId: string; }; votes: { targetId: string; questionId: string; subject: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; }; subjectHref: string; question: { id: string; revision: number; realmId?: string; canonicalLabel?: string; labelRevision?: number; meaning?: string; label: string; grain: 'character' | 'episode' | 'release' | 'work'; lifecycle?: { state: 'active' | 'retired'; revision: number; }; scale: { min: number; max: number; displayStep: number; }; }; realmTitle?: string; own: { audience: 'private' | 'public'; units: number; revision: number; at: string; }; actions: { state: 'editable'; put: string; clear: string; readback: string; } | { state: 'retired'; reason: 'question_retired'; clear: string; readback: string; } | { state: 'unavailable'; reason: 'identity_pending' | 'merged_source' | 'read_only'; }; }[]; next: string | null; };
+            200: { viewer: { accountId: string; }; votes: { targetId: string; questionId: string; subject: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; }; subjectHref: string; question: { id: string; revision: number; realmId?: string; canonicalLabel?: string; labelRevision?: number; meaning?: string; label: string; grain: 'character' | 'episode' | 'release' | 'work'; lifecycle?: { state: 'active' | 'retired'; revision: number; }; scale: { min: number; max: number; displayStep: number; }; }; realmTitle?: string; own: { audience: 'private' | 'public'; units: number; revision: number; at: string; }; actions: { state: 'editable'; put: string; clear: string; readback: string; } | { state: 'clear_only'; reason: 'target_changed'; clear: string; readback: string; } | { state: 'retired'; reason: 'question_retired'; clear: string; readback: string; } | { state: 'unavailable'; reason: 'identity_pending' | 'merged_source' | 'read_only'; }; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -13169,7 +13293,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             error: never;
           };
           "post": { // post.revise
-            body: { title?: string; translation?: { sourceLanguage: string; language: string; title?: string; }; visibility?: 'draft' | 'published'; body: import('@rezics/document').DocumentSnapshot; licence?: string; subjectIds?: string[]; boardId?: string; mediaIds?: string[]; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; };
+            body: { title?: string; classification?: { policyRevision: number; choices: string[]; }; translation?: { sourceLanguage: string; language: string; title?: string; }; visibility?: 'draft' | 'published'; body: import('@rezics/document').DocumentSnapshot; licence?: string; subjectIds?: string[]; boardId?: string; mediaIds?: string[]; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; };
             headers: { "idempotency-key": string; 'if-match'?: string; };
             params: { id: string; };
             query: unknown;
@@ -13179,7 +13303,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'>;
               404: ProblemDocument<'not_found'>;
-              409: ProblemDocument<'media_unavailable'> | ProblemDocument<'thread_locked'>;
+              409: ProblemDocument<'media_unavailable'> | ProblemDocument<'thread_locked'> | ProblemDocument<'conflict'>;
               412: ProblemDocument<'precondition_failed'>;
               413: ProblemDocument<'content_too_large'>;
               422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
@@ -14050,7 +14174,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { placeId: string; };
             query: { kind: 'discussion' | 'review'; };
             response: {
-              200: { placeId: string; accountId: string; viewer: { watching: boolean; revision: number; state: 'current'; }; actions: { watch: 'available' | 'denied' | 'not-applicable'; unwatch: 'available' | 'denied' | 'not-applicable'; }; source: { epoch: number; position: string; }; };
+              200: { placeId: string; accountId: string; viewer: { watching: boolean; revision: number; state: 'current'; scope?: { choices: { choiceId: string; fieldName: string; name: string; }[]; policyRevision: number; incomplete: boolean; } | null; }; actions: { watch: 'available' | 'denied' | 'not-applicable'; unwatch: 'available' | 'denied' | 'not-applicable'; replace: 'available' | 'denied' | 'not-applicable'; }; source: { epoch: number; position: string; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -14063,7 +14187,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             error: never;
           };
           "put": { // publication_place.set_watch
-            body: { watching: boolean; expectedRevision: number; };
+            body: { watching: boolean; expectedRevision: number; replace?: true; selection?: { choiceIds: string[]; policyRevision: number; }; };
             headers: { "idempotency-key": string; };
             params: { placeId: string; };
             query: { kind: 'discussion' | 'review'; };
@@ -14501,6 +14625,45 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
           };
         };
+        "bookLabels": {
+          "get": { // realm.book_labels
+            body: unknown;
+            headers: unknown;
+            params: { realmId: string; };
+            query: { property: 'schema:genre' | 'schema:keywords'; bookId?: string; conceptId?: string; cursor?: string; };
+            response: {
+              200: { realm: { id: string; title: string; address: string | null; visibility: 'protected' | 'public'; head: string; }; canManage: boolean; property: 'schema:genre' | 'schema:keywords'; anchor: { id: string; label: string | null; }; direction: 'books' | 'concepts'; items: { target: { id: string; label: string | null; }; endorsed: boolean; decisionId: string | null; }[]; next: string | null; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'stale_cursor'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+          "post": { // realm.decide_book_label
+            body: { bookId: string; property: 'schema:genre' | 'schema:keywords'; conceptId: string; expectedRealmHead: string; expectedDecisionId: string | null; action: 'endorse' | 'withdraw'; };
+            headers: { "idempotency-key": string; };
+            params: { realmId: string; };
+            query: unknown;
+            response: {
+              200: { decisionId: string; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
         "claimRequests": {
           "get": { // realm.claim_requests
             body: unknown;
@@ -14615,6 +14778,104 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 error: never;
               };
             };
+          };
+        };
+        "discussionClassifications": {
+          "get": { // realm.discussion_classifications
+            body: unknown;
+            headers: unknown;
+            params: { realmId: string; };
+            query: { fieldsOnly?: 'yes'; filters?: string; query?: string; questionsOnly?: 'yes'; answerStatus?: 'accepted' | 'no-accepted-answer'; descendants?: 'yes'; match?: 'any'; emptyFieldId?: string; subjectId?: string; sort?: 'newest' | 'oldest'; cursor?: string; threadId?: string; };
+            response: {
+              200: { realmId: string; canManage: boolean; supportsAnswerStatus: boolean; coverage: 'current' | 'incomplete'; policyRevision: number; fields: { id: string; name: string; source: 'approval' | 'assignment'; required: boolean; maximum: number; options: { id: string; label?: string; description?: string; subjectId?: string; parentId?: string; managerOnly: boolean; restrictedWith?: string[]; }[]; }[]; subjects: { id: string; type: string; name: string; }[]; thread: { id: string; title: string | null; choices: string[]; boardId: string; revision: number; openingRevisionId: string; canClassify: boolean; approvable: string[]; } | null; discussions: { id: string; title: string | null; choices: string[]; authorId: string; publishedByDelegate?: true; publishedAt: string; question: boolean; hasAcceptedAnswer?: true; boardId: string; }[]; nextCursor: string | null; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+          ":threadId": {
+            "put": { // realm.discussion_classifications_set
+              body: { policyRevision: number; revision: number; openingRevisionId: string; asManager: boolean; choices: string[]; };
+              headers: { "idempotency-key": string; };
+              params: { realmId: string; threadId: string; };
+              query: unknown;
+              response: {
+                200: { revision: number; };
+                400: ProblemDocument<'invalid_request'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'conflict'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
+          };
+        };
+        "discussionFields": {
+          "put": { // realm.discussion_fields_set
+            body: { policyRevision: number; fields: { id: string; name: string; source: 'approval' | 'assignment'; required: boolean; maximum: number; options: { id: string; label?: string; description?: string; subjectId?: string; parentId?: string; managerOnly: boolean; restrictedWith?: string[]; }[]; }[]; };
+            headers: { "idempotency-key": string; };
+            params: { realmId: string; };
+            query: unknown;
+            response: {
+              200: { revision: number; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "discussionForm": {
+          "get": { // realm.discussion_form
+            body: unknown;
+            headers: unknown;
+            params: { realmId: string; };
+            query: unknown;
+            response: {
+              200: { realmId: string; canManage: boolean; supportsAnswerStatus: boolean; coverage: 'current' | 'incomplete'; policyRevision: number; fields: { id: string; name: string; source: 'approval' | 'assignment'; required: boolean; maximum: number; options: { id: string; label?: string; description?: string; subjectId?: string; parentId?: string; managerOnly: boolean; restrictedWith?: string[]; }[]; }[]; subjects: { id: string; type: string; name: string; }[]; thread: { id: string; title: string | null; choices: string[]; boardId: string; revision: number; openingRevisionId: string; canClassify: boolean; approvable: string[]; } | null; discussions: { id: string; title: string | null; choices: string[]; authorId: string; publishedByDelegate?: true; publishedAt: string; question: boolean; hasAcceptedAnswer?: true; boardId: string; }[]; nextCursor: string | null; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "discussionSubjects": {
+          "get": { // realm.discussion_subjects
+            body: unknown;
+            headers: unknown;
+            params: { realmId: string; };
+            query: { subjectType?: string; subjectId?: string; directoryCursor?: string; threadCursor?: string; };
+            response: {
+              200: { realmId: string; coverage: 'current' | 'incomplete'; types: string[]; subjects: { id: string; type: string; name: string; minimumTopicCount: number; }[]; nextDirectoryCursor: string | null; selection: { id: string; type: string; name: string; } | null; nextThreadCursor: string | null; discussions: { id: string; title: string | null; boardId: string; }[]; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
           };
         };
         "home": {
@@ -14843,6 +15104,62 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               200: { community: { realmId: string; contextId: string | null; name: string; description: string; avatar: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; banner: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; members: { state: 'current'; count: number; version: string; } | { state: 'unknown'; count: null; version: null; }; rules: { state: 'available'; value: { postId: string; revisionId: string; body: unknown; licence: string; sha256: string; }; } | { state: 'none' | 'unavailable'; value: null; }; join: { membership: 'member' | 'nonmember' | 'unknown'; action: 'join' | 'leave' | 'sign-in' | null; }; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              404: ProblemDocument<'not_found'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "publicDiscussionClassifications": {
+          "get": { // realm.public_discussion_classifications
+            body: unknown;
+            headers: unknown;
+            params: { realmId: string; };
+            query: { fieldsOnly?: 'yes'; filters?: string; query?: string; questionsOnly?: 'yes'; answerStatus?: 'accepted' | 'no-accepted-answer'; descendants?: 'yes'; match?: 'any'; emptyFieldId?: string; subjectId?: string; sort?: 'newest' | 'oldest'; cursor?: string; };
+            response: {
+              200: { realmId: string; coverage: 'current' | 'incomplete'; supportsAnswerStatus: boolean; fields: { id: string; name: string; source: 'approval' | 'assignment'; canFilterEmpty: boolean; options: { id: string; parentId?: string; label?: string; description?: string; subjectId?: string; }[]; }[]; subjects: { id: string; type: string; name: string; }[]; discussions: { id: string; title: string | null; choices: string[]; authorId: string; publishedByDelegate?: true; publishedAt: string; question: boolean; hasAcceptedAnswer?: true; }[]; nextCursor: string | null; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "publicDiscussionLabels": {
+          ":threadId": {
+            "get": { // realm.public_discussion_labels
+              body: unknown;
+              headers: unknown;
+              params: { realmId: string; threadId: string; };
+              query: { openingRevisionId: string; };
+              response: {
+                200: { realmId: string; threadId: string; openingRevisionId: string; labels: { choiceId: string; fieldName: string; source: 'approval' | 'assignment'; name: string; }[]; };
+                400: ProblemDocument<'invalid_request'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+                404: ProblemDocument<'not_found'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+              };
+              error: never;
+            };
+          };
+        };
+        "publicDiscussionSubjects": {
+          "get": { // realm.public_discussion_subjects
+            body: unknown;
+            headers: unknown;
+            params: { realmId: string; };
+            query: { subjectType?: string; subjectId?: string; directoryCursor?: string; threadCursor?: string; };
+            response: {
+              200: { realmId: string; coverage: 'current' | 'incomplete'; types: string[]; subjects: { id: string; type: string; name: string; minimumTopicCount: number; }[]; nextDirectoryCursor: string | null; selection: { id: string; type: string; name: string; } | null; nextThreadCursor: string | null; discussions: { id: string; title: string | null; }[]; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
               404: ProblemDocument<'not_found'>;
               500: ProblemDocument<'internal_error'>;
               503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
@@ -15141,24 +15458,6 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               200: { snapshot: { realmId: string; head: string; address: string | null; title: string; summary: string; contextId: string | null; visibility: 'protected' | 'public'; state: 'active'; ownershipState: 'orphaned' | 'owned'; governanceReadOnly: boolean; canManage: boolean; votes: Record<string, -1 | 1>; presentation: { avatarMediaId: string | null; bannerMediaId: string | null; rules: { postId: string; revisionId: string; } | null; }; avatar: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; banner: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; rules: { state: 'available'; value: { postId: string; revisionId: string; title: string; summary: string; body: unknown; licence: string; sha256: string; }; } | { state: 'none' | 'unavailable'; value: null; }; }; operations: { update: { method: 'PATCH' | 'POST' | 'PUT'; path: string; available: boolean; reason: 'governance_read_only' | null; headers: string[]; ifMatch: string | null; requirements: string[]; }; changeAddress: { method: 'PATCH' | 'POST' | 'PUT'; path: string; available: boolean; reason: 'governance_read_only' | null; headers: string[]; ifMatch: string | null; requirements: string[]; }; reserveMedia: { method: 'PATCH' | 'POST' | 'PUT'; path: string; available: boolean; reason: 'governance_read_only' | null; headers: string[]; ifMatch: string | null; requirements: string[]; }; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
-              404: ProblemDocument<'not_found'>;
-              500: ProblemDocument<'internal_error'>;
-              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
-            };
-            error: never;
-          };
-        };
-        "threadTags": {
-          "get": { // realm.thread_tags
-            body: unknown;
-            headers: unknown;
-            params: { realmId: string; };
-            query: { tag?: string; tagCursor?: string; threadCursor?: string; };
-            response: {
-              200: { realmId: string; tags: { id: string; name: string; minimumTopicCount: number; }[]; nextTagCursor: string | null; selection: { id: string; name: string; discussions: { id: string; boardId: string; title: string | null; }[]; nextThreadCursor: string | null; } | null; };
-              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
-              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
-              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
               404: ProblemDocument<'not_found'>;
               500: ProblemDocument<'internal_error'>;
               503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
@@ -17205,7 +17504,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
     };
     "threads": {
       "post": { // thread.create
-        body: { placeId: string; publishingAs?: { accountId: string; grantId: string; }; kind?: 'discussion' | 'review'; question?: true; subjectId?: string; subjectIds?: string[]; title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; visibility: 'draft' | 'protected' | 'published'; mediaIds?: string[]; poll?: { question: string; options: ({ kind: 'text'; label: string; } | { kind: 'subject'; subjectId: string; })[]; closesAt?: string; }; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; };
+        body: { placeId: string; publishingAs?: { accountId: string; grantId: string; }; kind?: 'discussion' | 'review'; question?: true; classification?: { policyRevision: number; choices: string[]; }; subjectId?: string; subjectIds?: string[]; title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; visibility: 'draft' | 'protected' | 'published'; mediaIds?: string[]; poll?: { question: string; options: ({ kind: 'text'; label: string; } | { kind: 'subject'; subjectId: string; })[]; closesAt?: string; }; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; };
         headers: { "idempotency-key": string; };
         params: {};
         query: unknown;
@@ -17497,7 +17796,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { cursor?: string; sort?: 'new'; };
             response: {
-              200: { target: { threadId: string; boardId: string; boardSecurityRevision: string; }; viewer: { kind: 'anonymous'; } | { kind: 'account'; id: string; }; query: { cursor: string | null; limit: 20; }; thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; conversationActivity: { state: 'current'; cohort: 'public'; count: { kind: 'exact' | 'lower-bound'; value: number; }; lastActivityAt: string | null; } | { state: 'withheld'; } | { state: 'unavailable'; retryable: true; }; documentMedia: Readonly<{ state: 'available' | 'unavailable' | 'overflow'; documents: readonly import('../content/contract/index.ts').ReadingPageDocument<Readonly<{ id: string; containerId: string; digest: string; width: number; height: number; variants: readonly { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: import('@rezics/definitions/media-import').MediaImportRequest['credit'] | null; }>>[]; }>; replies: { items: ({ id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'withheld'; body: null; sha256: null; } | { id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'erased'; restorableUntil?: string; body: null; sha256: null; } | (import('../content/reads.ts').ItemView & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; }))[]; next: string | null; }; authors: { state: 'current' | 'unavailable'; retryable: boolean; items: { id: string; handle: string | null; displayName: string | null; avatar: import('../content/index.ts').AvatarSummary | null; }[]; }; mentions?: { state: 'current' | 'unavailable'; retryable: boolean; overflow: boolean; sources: { postId: string; threadId: string; revisionId: string; sha256: string; pageIndex: number; references: string[]; overflow: boolean; }[]; identities: ({ id: string; state: 'active'; handle: string | null; } | { id: string; state: 'concealed'; } | { id: string; state: 'erased'; })[]; }; actions: { state: 'current' | 'unavailable'; retryable: boolean; references: { type: 'content.post' | 'content.thread'; id: string; sourceRevisionId?: string; state: 'current' | 'withheld'; operations: { action: string; operationId: string; state: 'available' | 'denied' | 'not_applicable' | 'sign_in_required' | 'unavailable' | 'withheld'; }[]; }[]; reply: { state: 'available' | 'denied' | 'sign_in_required' | 'unavailable' | 'withheld'; }; }; watch: { state: 'current'; watching: boolean; } | { state: 'sign_in_required'; } | { state: 'unavailable'; retryable: true; }; slowMode: { state: 'current'; intervalSeconds: number; retryAt: string | null; nextEligibleAt: string | null; canChange: boolean; exempt: boolean; admissionState: 'interval' | 'pending' | 'ready'; retryAfterSeconds: number; } | { state: 'unavailable'; retryable: true; }; currentness: { source: 'current'; place: 'current'; reactions: 'current' | 'unavailable'; authors: 'current' | 'unavailable'; actions: 'current' | 'unavailable'; watch: 'current' | 'sign_in_required' | 'unavailable'; slowMode: 'current' | 'unavailable'; }; reactionsAsOf: { epoch: number; position: string; } | null; hasPoll?: true; answerSelectionEnabled?: true; reviewContext?: { themes?: { author: { id: string; name: string; }[]; automatic: { id: string; name: string; }[]; }; source: { threadId: string; postId: string; revisionId: string | null; }; target: { state: 'available'; subject: { id: string; kind: string; label: { value: string; language: string; } | null; }; } | { state: 'absent' | 'withheld'; } | { state: 'unavailable'; }; citations: { state: 'current'; items: { postId: string; sourceRevisionId: string | null; citation: { state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; }; citations?: ({ state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; })[]; }[]; }; }; acceptedAnswer?: { postId: string; revisionId: string; excerpt: string | null; }; authorErasure?: { authorId: string; mayErase: boolean; }; };
+              200: { target: { threadId: string; boardId: string; boardSecurityRevision: string; }; viewer: { kind: 'anonymous'; } | { kind: 'account'; id: string; }; query: { cursor: string | null; limit: 20; }; thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; conversationActivity: { state: 'current'; cohort: 'public'; count: { kind: 'exact' | 'lower-bound'; value: number; }; lastActivityAt: string | null; } | { state: 'withheld'; } | { state: 'unavailable'; retryable: true; }; documentMedia: Readonly<{ state: 'available' | 'unavailable' | 'overflow'; documents: readonly import('../content/contract/index.ts').ReadingPageDocument<Readonly<{ id: string; containerId: string; digest: string; width: number; height: number; variants: readonly { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: import('@rezics/definitions/media-import').MediaImportRequest['credit'] | null; }>>[]; }>; replies: { items: ({ id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'withheld'; body: null; sha256: null; } | { id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'erased'; restorableUntil?: string; body: null; sha256: null; } | (import('../content/reads.ts').ItemView & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; }))[]; next: string | null; }; authors: { state: 'current' | 'unavailable'; retryable: boolean; items: { id: string; handle: string | null; displayName: string | null; avatar: import('../content/index.ts').AvatarSummary | null; }[]; }; mentions?: { state: 'current' | 'unavailable'; retryable: boolean; overflow: boolean; sources: { postId: string; threadId: string; revisionId: string; sha256: string; pageIndex: number; references: string[]; overflow: boolean; }[]; identities: ({ id: string; state: 'active'; handle: string | null; } | { id: string; state: 'concealed'; } | { id: string; state: 'erased'; })[]; }; actions: { state: 'current' | 'unavailable'; retryable: boolean; references: { type: 'content.post' | 'content.thread'; id: string; sourceRevisionId?: string; state: 'current' | 'withheld'; operations: { action: string; operationId: string; state: 'available' | 'denied' | 'not_applicable' | 'sign_in_required' | 'unavailable' | 'withheld'; }[]; }[]; reply: { state: 'available' | 'denied' | 'sign_in_required' | 'unavailable' | 'withheld'; }; }; watch: { state: 'current'; watching: boolean; } | { state: 'sign_in_required'; } | { state: 'unavailable'; retryable: true; }; slowMode: { state: 'current'; intervalSeconds: number; retryAt: string | null; nextEligibleAt: string | null; canChange: boolean; exempt: boolean; admissionState: 'interval' | 'pending' | 'ready'; retryAfterSeconds: number; } | { state: 'unavailable'; retryable: true; }; currentness: { source: 'current'; place: 'current'; reactions: 'current' | 'unavailable'; authors: 'current' | 'unavailable'; actions: 'current' | 'unavailable'; watch: 'current' | 'sign_in_required' | 'unavailable'; slowMode: 'current' | 'unavailable'; }; reactionsAsOf: { epoch: number; position: string; } | null; hasPoll?: true; openingReferences?: { revisionId: string; primarySubjectId: string | null; }; answerSelectionEnabled?: true; reviewContext?: { themes?: { author: { id: string; name: string; }[]; automatic: { id: string; name: string; }[]; }; source: { threadId: string; postId: string; revisionId: string | null; }; target: { state: 'available'; subject: { id: string; kind: string; label: { value: string; language: string; } | null; }; } | { state: 'absent' | 'withheld'; } | { state: 'unavailable'; }; citations: { state: 'current'; items: { postId: string; sourceRevisionId: string | null; citation: { state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; }; citations?: ({ state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; })[]; }[]; }; }; acceptedAnswer?: { postId: string; revisionId: string; excerpt: string | null; }; authorErasure?: { authorId: string; mayErase: boolean; }; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;

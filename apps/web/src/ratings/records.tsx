@@ -1,3 +1,4 @@
+import { useOperation } from '../session/reader';
 import { voteReferences, VoteReference } from './vote-references';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -24,12 +25,14 @@ export function RatingRecords({ accountId, audience }: RecordsProps) {
 
 function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
   const [cursor, setCursor] = useState<string | null>(null);
+  const personal = useOperation('rating.personal_directory');
   const filter = audience === 'all' ? undefined : audience;
   const origin = useOwnVotesCurrentOrigin(null, cursor, false, false, 0, filter);
   const departure = useRef<OwnVotesDepartureControl | null>(null);
   return (
     <OwnVotesWorkspace
       embedded
+      personal={personal && !!origin.subject}
       key={origin.viewKey}
       audience={filter}
       state={origin.state}

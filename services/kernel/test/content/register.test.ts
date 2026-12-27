@@ -308,6 +308,14 @@ if (process.argv.includes('--content-registration')) {
         automaticBackfill: false,
       },
       {
+        scheduleName: 'content.discussion-classification.every-minute',
+        workflowName: 'content.discussion-classification.repair',
+        schedule: '* * * * *',
+        queueName: 'maintenance',
+        cronTimezone: 'UTC',
+        automaticBackfill: false,
+      },
+      {
         scheduleName: 'content.ownDrafts.every-minute',
         workflowName: OWN_DRAFT_REPAIR_WORKFLOW,
         schedule: '* * * * *',

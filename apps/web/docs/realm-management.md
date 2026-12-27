@@ -6,6 +6,12 @@ A saved Context, selected Subject or displayed image never grants publication or
 
 Use the [Web cost units](../README.md#cost) for outbound requests and size limits. Paths here start in `apps/web` unless they name another workspace.
 
+## Discussion classification
+
+[Manage discussion fields](../src/community/realm-management/discussion-fields/README.md) in the
+existing Realm workspace. One policy read covers the whole editor, including available Subject names.
+The same owner describes the request limits, retries and removal review.
+
 ## Realm app selection
 
 [App selection](../src/community/realm-management/README.md) uses the current Realm revision.

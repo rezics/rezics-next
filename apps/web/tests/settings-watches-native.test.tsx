@@ -67,6 +67,28 @@ const envelope = {
   actions: { remove: 'available' as const },
 };
 
+test('an option watch opens only its Realm selection and never widens an unavailable choice', () => {
+  const choice = { choiceId: 'e99fba3c-1177-4ee8-9835-767eef6fe627', fieldName: 'Shelf', name: 'Translations' };
+  const row = publicationRow(subscription, threadId, place);
+  const read = (item: unknown) => decodeWatchPage({ ...envelope, items: [item], next: null }, 'publication');
+  const scope = { choices: [choice], policyRevision: 3, incomplete: false };
+  const target = read({ ...row, scope }).watches[0]?.target;
+  expect(target?.title).toContain(choice.name);
+  expect(target?.title).toContain(choice.fieldName);
+  expect(target?.href).toBe(
+    `/${getLocale()}/realms/${place.placeId}?view=classification&source=managed&filters=${choice.choiceId}`,
+  );
+  const other = { choiceId: crypto.randomUUID(), fieldName: 'Status', name: 'Featured' };
+  const combined = read({ ...row, scope: { ...scope, choices: [choice, other], incomplete: true } }).watches[0]?.target;
+  const url = new URL(combined!.href, 'https://site.test');
+  expect(url.searchParams.get('filters')).toBe([choice.choiceId, other.choiceId].join(','));
+  expect(url.searchParams.get('match')).toBe('any');
+  expect(combined?.scope?.incomplete).toBe(true);
+  for (const invalid of [null, { ...scope, choices: [] }, { ...scope, choices: [choice, choice] }])
+    expect(() => read({ ...row, scope: invalid })).toThrow();
+  expect(() => read({ ...row, scope, place: { placeId: PAGE_GLOBAL_CONTEXT, title: null } })).toThrow();
+});
+
 test('watch pages strictly decode the installed kinds and conceal unavailable target identity', () => {
   const page = decodeWatchPage({ ...envelope, items: [threadRow, unavailableRow], next: null }, 'thread');
   expect(page.viewer).toEqual(envelope.viewer);
@@ -88,9 +110,7 @@ test('watch pages strictly decode the installed kinds and conceal unavailable ta
     remove: 'available',
     target: null,
   });
-  expect(() =>
-    decodeWatchPage({ ...envelope, items: [{ ...unavailableRow, place }], next: null }, 'thread'),
-  ).toThrow();
+  expect(() => decodeWatchPage({ ...envelope, items: [{ ...unavailableRow, place }], next: null }, 'thread')).toThrow();
   expect(() =>
     decodeWatchPage({ ...envelope, permissions: { remove: true }, items: [], next: null }, 'thread'),
   ).toThrow();

@@ -12,6 +12,8 @@ import {
   ratingTriggerClass,
   RatingTriggerLabel,
 } from './book-rating-stars';
+import { PersonalQuestions, type PersonalRetry } from './personal-questions';
+import type { SubjectPersonalLease } from './subject-personal-reader';
 import { OverviewContext } from './overview-context';
 import type { RatingControlState } from './rating-control';
 import { ReadingDomainContext } from './reading-overview';
@@ -20,6 +22,7 @@ import { displayRating, validRatingUnits, type RatingQuestion } from './subject-
 /** Open the personal score without placing an editable draft in the public review list. */
 export function CoverRating({
   saved,
+  binding,
   inDialog,
   state,
   question,
@@ -32,6 +35,7 @@ export function CoverRating({
   fallback,
 }: {
   saved: number;
+  binding?: SubjectPersonalLease;
   inDialog: boolean;
   state: RatingControlState;
   question: RatingQuestion;
@@ -48,9 +52,13 @@ export function CoverRating({
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const open = openedAt === saved;
   const trigger = useRef<HTMLButtonElement>(null);
+  const retry = useRef<PersonalRetry | null>(null);
   const cover = useContext(CoverRatingContext);
-  const subject = useContext(OverviewContext)?.subjectLabel;
+  const page = useContext(OverviewContext);
   const book = useContext(ReadingDomainContext) === 'book';
+  // Series and volumes share the book layout. Only the bound Book owns this private editor.
+  const personalBook =
+    book && page?.subjectType === 'schema:Book' && page.subject === binding?.subjectId && question.grain === 'work';
   const options = { locale: locale as never };
   const label = book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options);
   const edit = () => setOpenedAt(saved);
@@ -105,12 +113,22 @@ export function CoverRating({
           if (!next && document.activeElement === document.body) trigger.current?.focus({ preventScroll: true });
         }}
         title={m.subject_rating_control_label({}, options)}
-        description={subject ?? question.label}
+        description={page?.subjectLabel ?? question.label}
         closeLabel={m.library_entry_reading_close({}, options)}
         finalFocus={() => trigger.current ?? false}
         className="sm:max-w-sm"
       >
-        {open && <div className="min-w-0 pb-2">{children}</div>}
+        {open && (
+          <div className="min-w-0 pb-2">
+            {personalBook && binding && isStarRating(question) && !recovering ? (
+              <PersonalQuestions binding={binding} returnTo={returnTo} retry={retry} disabled={pending}>
+                {children}
+              </PersonalQuestions>
+            ) : (
+              children
+            )}
+          </div>
+        )}
       </ResponsiveDialog>
       {fallback}
     </div>

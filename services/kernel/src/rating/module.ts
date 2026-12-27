@@ -16,6 +16,8 @@ import { createRatingWorkModule, ratingWorkDeclarations } from './work-module.ts
 import { createRatingIdentityRepairCommands } from './identity-repair.ts';
 import { createIdentityRepairRead } from './identity-repair-read.ts';
 import type { RatingIdentityProducer } from './segment-identity-guard.ts';
+import { personalInventory } from './personal-inventory.ts';
+import { personalQuestions } from './personal-questions.ts';
 import { createVoteCommands } from './votes.ts';
 import { createClassificationBallotCommands } from './classification-ballot.ts';
 import { createRealmRatingQuestion } from './question-authoring.ts';
@@ -135,6 +137,8 @@ export function createRatingModule(options: {
         : createNativeIdentityRepairHost(supplied);
       return {
         votes: createVoteCommands(supplied),
+        personalQuestions: personalQuestions(supplied),
+        personalInventory: personalInventory(supplied),
         identityRepair: identity.commands,
         identityRepairRead: identity.read,
         classifications: createClassificationBallotCommands(supplied),

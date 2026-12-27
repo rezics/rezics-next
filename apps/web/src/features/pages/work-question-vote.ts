@@ -1,3 +1,4 @@
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { KernelClient } from '@rezics/client';
@@ -157,7 +158,11 @@ export async function resolveWorkQuestionVote(
 
 /** A work question never takes the identity of an edition or episode. */
 export function workQuestionTarget(type: string | undefined, types: readonly string[] = []) {
-  if (!type || [type, ...types].some((value) => value === 'bf:Instance' || value === 'schema:Episode')) return false;
+  if (
+    ratingTargetGrain(type) !== 'work' ||
+    types.some((value) => value === 'bf:Instance' || value === 'schema:Episode')
+  )
+    return false;
   const kind = showcaseWorkKind(type, types);
   return type === 'rezics:CreativeAsset' || (kind !== undefined && kind !== 'book-series');
 }

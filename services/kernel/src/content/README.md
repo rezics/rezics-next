@@ -18,7 +18,7 @@ grow the history of a single post as well as the number of posts.
 2. Inspect the source at selection and again after enrichment. A changed parent, opening Post, Board, Realm,
    Subject or viewer can invalidate the result. Check the operation's rule for concealment, omission or retry.
 3. For a short or empty page, trace the last examined candidate. Preserve a supplied continuation
-   even when all candidates were withheld. Check [tag lookahead](realm-discussions-contract.md#cost-for-realm-discussion-tags)
+   even when all candidates were withheld. Check [directory progress](realm-discussions-contract.md#cost-for-linked-discussion-subjects)
    before inferring completeness. Never refill by scanning unseen history.
 4. For a write, trace the native command and receipt before checking projection, notification or cleanup.
    Replay the original key after an uncertain response. Recheck authority before returning private data.
@@ -28,7 +28,7 @@ grow the history of a single post as well as the number of posts.
 | Journey | Owner contracts |
 | --- | --- |
 | Publish a thread or list it by Subject in one place | [Publication](discussions-contract.md#subject-publication-by-place), [Subject threads](discussions-contract.md#subject-threads) |
-| Find a discussion across places or by Concept in a Realm | [Subject community feed](discussions-contract.md#subject-community-feed), [Realm discussion tags](realm-discussions-contract.md#realm-discussion-tags) |
+| Find a discussion across places or by linked Subject in a Realm | [Subject community feed](discussions-contract.md#subject-community-feed), [linked Subjects](realm-discussions-contract.md#linked-discussion-subjects), [opening index and recovery](realm-subject-index.md) |
 | List one place's threads, inspect a pin or lock replies | [Publication policy and ordering](boards-contract.md), [slow mode](slow-mode-contract.md) |
 | Save a draft, read a thread or return to a reply | [Drafts](drafts-contract.md), [thread pages and locations](thread-reading-contract.md), [watches and positions](watches-contract.md) |
 | Open a contribution, translation or earlier revision | [Author pages](authors-contract.md), [Post history, disclosure and deletion](revisions-contract.md) |

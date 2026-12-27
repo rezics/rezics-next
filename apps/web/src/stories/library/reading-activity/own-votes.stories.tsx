@@ -15,12 +15,17 @@ import type { OwnVoteEntry, OwnVotesPage } from '../../../ratings/own-votes/type
 import type { OwnVotesReturnOutcome } from '../../../ratings/own-votes/return';
 import { getLocale, locales, setLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
+import { PersonalQuestionsPage, type PersonalPort } from '../../../ratings/personal-questions/page';
+import { personalViewer, personalDestination, privateRatingsFixture } from './personal-ratings';
 import { OwnVotesWorkspace } from '../../../ratings/own-votes/page';
 import type { OwnVoteIntent } from '../../../ratings/own-votes/intent';
 import type { OwnVoteReadback } from '../../../ratings/own-votes/readback';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type Mode =
+  | 'personal'
+  | 'personal-embedded'
+  | 'personal-uncertain'
   | 'release'
   | 'separate'
   | 'indistinguishable'
@@ -46,7 +51,7 @@ type Mode =
   | 'return-found'
   | 'return-missing'
   | 'previous';
-type Fixture = { mode: Mode; locale: (typeof locales)[number] };
+type Fixture = { personal?: PersonalPort; mode: Mode; locale: (typeof locales)[number] };
 const FixtureContext = createContext<Fixture>({ mode: 'ready', locale: 'en' });
 const Root = createRootRoute({ component: Outlet });
 const Ratings = createRoute({ getParentRoute: () => Root, path: '/library/ratings', component: StoryScreen });
@@ -55,7 +60,15 @@ const Subject = createRoute({
   path: '/subjects/$id/$slug',
   component: () => <p>Subject reader</p>,
 });
-const tree = Root.addChildren([Ratings, Subject]);
+const Questions = createRoute({
+  getParentRoute: () => Root,
+  path: '/library/ratings/questions',
+  component: function QuestionsScreen() {
+    const { personal, locale } = useContext(FixtureContext);
+    return <PersonalQuestionsPage port={personal!} locale={locale} />;
+  },
+});
+const tree = Root.addChildren([Ratings, Subject, Questions]);
 
 const subjectId = 'a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1';
 const targetA = 'b2b2b2b2-b2b2-42b2-82b2-b2b2b2b2b2b2';
@@ -208,6 +221,12 @@ function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
       votes,
       next: null,
     };
+  }
+  if (mode.startsWith('personal')) {
+    const overall = entry(personalDestination, QUESTION);
+    overall.question = { ...overall.question, label: 'Overall rating', scale: { min: 0, max: 20, displayStep: 1 } };
+    overall.own.units = 17;
+    return { viewer: personalViewer, votes: mode === 'personal-embedded' ? [] : [overall], next: null };
   }
   if (mode === 'rich') {
     const standard = entry(targetA, QUESTION);
@@ -362,6 +381,8 @@ function StoryScreen() {
         </Button>
       ) : null}
       <OwnVotesWorkspace
+        personal={mode.startsWith('personal')}
+        embedded={mode === 'personal-embedded'}
         state={
           mode === 'denied' ? 'denied' : failed ? 'unavailable' : mode === 'return-refreshing' ? 'preparing' : 'ready'
         }
@@ -403,7 +424,11 @@ function StoryScreen() {
 
 function Story({ mode, locale = getLocale() }: { mode: Mode; locale?: (typeof locales)[number] }) {
   setLocale(locale, { reload: false });
-  const fixtureValue = useMemo(() => ({ mode, locale }), [mode, locale]);
+  const fixtureValue = useMemo(() => ({
+    mode,
+    locale,
+    ...(mode.startsWith('personal') && { personal: privateRatingsFixture(mode === 'personal-uncertain') }),
+  }), [mode, locale]);
   const router = useMemo(
     () =>
       createRouter({
@@ -429,6 +454,37 @@ const meta = {
 export default meta;
 type StoryType = StoryObj<typeof meta>;
 
+export const MyQuestions: StoryType = { render: () => <Story mode="personal" /> };
+export const EmbeddedMyQuestions: StoryType = { render: () => <Story mode="personal-embedded" /> };
+export const RecoverPrivateClear: StoryType = { render: () => <Story mode="personal-uncertain" /> };
+export const RecoverOriginalAfterMerge: StoryType = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Story mode="personal-uncertain" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = m.rating_personal_title() + ' · ' + m.rating_personal_only();
+    await userEvent.click(await canvas.findByRole('link', { name }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Characterization.*believable/ }));
+    const original = (await canvas.findByText(m.rating_personal_merged())).closest('li')!;
+    const source = within(original);
+    await expect(canvas.getAllByRole('link', { name: 'Kokoro' })).toHaveLength(2);
+    await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_clear() }));
+    await userEvent.click(source.getByRole('button', { name: m.action_cancel() }));
+    await expect(source.getByRole('button', { name: m.library_my_ratings_clear() })).toHaveFocus();
+    await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_clear() }));
+    await expect(source.getByText(m.rating_personal_clear_merged())).toBeVisible();
+    await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await userEvent.click(await source.findByRole('button', { name: m.subject_rating_control_retry_clear() }));
+    await expect(original).toBeInTheDocument();
+    await userEvent.click(await source.findByRole('button', { name: m.library_my_ratings_review_original() }));
+    await waitFor(() => expect(original).not.toBeInTheDocument());
+    await expect(canvas.getByRole('link', { name: 'Kokoro' }).closest('li')).toHaveTextContent('8 / 10');
+    await userEvent.click(canvas.getByRole('button', { name: m.rating_personal_title() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.rating_personal_retired() }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Characterization.*choies/ }));
+    await expect(await canvas.findByText(m.rating_personal_merged())).toBeVisible();
+  },
+};
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
 export const EditionsAndRealms: StoryType = { render: () => <Story mode="release" /> };
 export const ChooseExactEditionAndRealm: StoryType = {

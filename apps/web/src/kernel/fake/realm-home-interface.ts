@@ -88,6 +88,7 @@ const thread = {
   securityRevision: '1',
   availability: 'available',
   createdAt,
+  publishedAt: createdAt,
   firstPost: {
     id: id(14),
     threadId: id(12),
@@ -251,16 +252,26 @@ function discussionEngagement(threadId: string, signedIn: boolean): Pick<Discuss
   };
 }
 
-function fixtureThread(suffix: number, title: string, text: string, date: string, sha256: string) {
+function fixtureThread(
+  suffix: number,
+  title: string,
+  text: string,
+  date: string,
+  sha256: string,
+  flags: Pick<ReadingPageResponse['thread'], 'question' | 'publishedByDelegate'> = {},
+) {
   const body = fromPlainText(text, 'blocks');
   const createdAt = `${date}T18:00:00.000Z`;
   return {
     ...thread,
+    ...flags,
     id: id(suffix),
     title,
     createdAt,
+    publishedAt: createdAt,
     firstPost: {
       ...thread.firstPost,
+      ...(flags.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
       id: id(suffix + 1),
       revisionId: id(suffix + 2),
       threadId: id(suffix),
@@ -272,7 +283,7 @@ function fixtureThread(suffix: number, title: string, text: string, date: string
 }
 
 export const interfaceRealmDiscussionThreads = [
-  thread,
+  { ...thread, question: true as const },
   fixtureThread(
     50,
     'What are you reading this month?',
@@ -300,6 +311,7 @@ export const interfaceRealmDiscussionThreads = [
     'Do you read the same chapter side by side, or finish each edition before checking how the translators handled a particular passage?',
     '2026-10-28',
     'cfc07c9e2b52245c2e4bdda5f24cc8ef06ccffa253bf2328bceb684200a96648',
+    { question: true, publishedByDelegate: true },
   ),
 ];
 
@@ -562,6 +574,7 @@ let participationFixture:
       join: JoinResponse | 'publishing';
       watching: boolean;
       watchRevision: number;
+      watchChoiceIds?: readonly string[];
       recovery?: { reader: string; outcome: HomeRecovery };
     }
   | undefined;
@@ -571,6 +584,7 @@ export function prepareRealmParticipationFixture(
   access: ParticipationAccess = 'allowed',
   following = member,
   join: JoinResponse = 'immediate',
+  watchChoiceIds?: readonly string[],
 ) {
   participationFixture = {
     member,
@@ -578,8 +592,9 @@ export function prepareRealmParticipationFixture(
     following,
     followReadsUntilJoined: 0,
     join,
-    watching: false,
-    watchRevision: 0,
+    watching: !!watchChoiceIds,
+    watchRevision: watchChoiceIds ? 1 : 0,
+    ...(watchChoiceIds ? { watchChoiceIds } : {}),
   };
   return () => {
     participationFixture = undefined;
@@ -819,7 +834,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/publication-places/${interfaceRealmId}/watch`,
-    story: ({ request }) => {
+    story: async ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
       const { watching, watchRevision } = fixture;
@@ -827,10 +842,18 @@ export const routes: FakeRoute[] = [
         status: 200,
         placeId: interfaceRealmId,
         accountId: storyAccountId(),
-        viewer: { state: 'current', watching, revision: watchRevision },
+        viewer: {
+          state: 'current',
+          watching,
+          revision: watchRevision,
+          ...(fixture.watchChoiceIds
+            ? { scope: (await import('./discussion-watch')).storyWatchScope(fixture.watchChoiceIds) }
+            : {}),
+        },
         actions: {
           watch: watching ? 'not-applicable' : 'available',
           unwatch: watching ? 'available' : 'not-applicable',
+          replace: watching ? 'available' : 'not-applicable',
         },
         source: { epoch: 1, position: String(watchRevision) },
       };
@@ -842,8 +865,23 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
-      const { watching, expectedRevision } = (await request.json()) as { watching: boolean; expectedRevision: number };
-      if (fixture.watchRevision !== expectedRevision) return { status: 409 };
+      const { watching, expectedRevision, selection, replace } = (await request.json()) as {
+        watching: boolean;
+        expectedRevision: number;
+        selection?: { choiceIds: string[]; policyRevision: number };
+        replace?: true;
+      };
+      const replacing =
+        fixture.watching &&
+        watching &&
+        selection?.choiceIds.toSorted().join(',') !== fixture.watchChoiceIds?.toSorted().join(',');
+      if (fixture.watchRevision !== expectedRevision || !!replace !== replacing) return { status: 409 };
+      if (selection) {
+        const scope = (await import('./discussion-watch')).storyWatchScope(selection.choiceIds);
+        if (!scope || scope.incomplete) return { status: 404 };
+        if (scope.policyRevision !== selection.policyRevision) return { status: 409 };
+        fixture.watchChoiceIds = selection.choiceIds;
+      } else delete fixture.watchChoiceIds;
       fixture.watching = watching;
       return { status: 200, watching, revision: ++fixture.watchRevision };
     },

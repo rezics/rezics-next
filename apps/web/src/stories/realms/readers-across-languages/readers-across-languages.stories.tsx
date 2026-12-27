@@ -222,9 +222,9 @@ export const Guest: Story = {
       'href',
       `${base}?view=categories`,
     );
-    await expect(discussionLinks.getByRole('link', { name: m.realm_view_tags() })).toHaveAttribute(
+    await expect(discussionLinks.getByRole('link', { name: m.realm_view_classification() })).toHaveAttribute(
       'href',
-      `${base}?view=tags`,
+      `${base}?view=classification`,
     );
     await expect(discussionLinks.queryByRole('link', { name: m.realm_view_polls() })).toBeNull();
     await expect(discussionLinks.queryByRole('link', { name: m.realm_view_catalogue() })).toBeNull();
@@ -573,7 +573,7 @@ export const OpenConceptDiscussion: Story = {
 };
 
 export const BrowseFromHome: Story = {
-  name: 'Categories and tags to publications and back to discussions',
+  name: 'Catalogue types and linked subjects to publications and back to discussions',
   tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={realmAddressPath} />,
   play: async (context) => {
@@ -585,10 +585,10 @@ export const BrowseFromHome: Story = {
     await expect(await view.findByRole('link', { name: 'The fox' })).toBeVisible();
     await userEvent.click(back);
     await categoryDirectory(view);
-    await userEvent.click(view.getByRole('link', { name: m.realm_view_tags() }));
-    const tags = within(await view.findByRole('region', { name: m.subject_tags() }));
-    await expect(await tags.findByRole('link', { name: m.rw_discover_sign_in() })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.realm_view_tags() })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(view.getByRole('link', { name: m.realm_view_classification() }));
+    const linked = within(await view.findByRole('region', { name: m.realm_linked_subjects() }));
+    await expect(await linked.findByRole('link', { name: m.realm_linked_sign_in() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realm_view_classification() })).toHaveAttribute('aria-current', 'page');
     await expect(view.getByRole('link', { name: m.realm_view_categories() })).not.toHaveAttribute('aria-current');
     await userEvent.click(view.getByRole('button', { name: m.rw_realm_public_reading() }));
     const portal = within(context.canvasElement.ownerDocument.body);

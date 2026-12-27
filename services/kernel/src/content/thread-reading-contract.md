@@ -36,6 +36,20 @@ and 20 replies). The opening's post reaction remains distinct from the thread re
 summary gives context. Reply eligibility comes only from the mounted parent-thread action, and the command remains
 authoritative for admission. Author review citation retains the existing disclosed `readThread` value.
 
+For the direct author of a published discussion, `openingReferences` identifies the observed
+opening revision and its immutable `primarySubjectId`. A null primary leaves every original
+link optional. An absent observation gives no permission to edit links. A hosted catalogue,
+review, delegated reader or different account receives no such observation. The [opening
+read](reading-opening.sql) shares the poll statement and Thread snapshot between the two
+disclosure rounds. It checks at most one Thread, opening and hosted catalogue for the author,
+in addition to the poll point. It reads no Subject metadata. Both rounds must agree on the
+opening and revision before emitting the binding.
+
+Two discussions can have identical ordered `subjectIds` with different primary bindings.
+Only the bound primary is fixed at the first position. Selection controls use the
+[complete observed set](composition-contract.md#post-revision-provenance). A missing
+preview, renamed label or redirect cannot replace or remove an original ID.
+
 The mounted signed page closes the first interval and checks envelope bounds before the first
 [Watch point](watch.ts). After hydration, probe the edge directly after fresh Thread disclosure,
 before the last interval closes. Keep the last successful point's Thread anchor. An edge failure

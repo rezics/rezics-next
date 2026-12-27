@@ -58,6 +58,7 @@ import { createErasureJob } from './erasure-job.ts';
 import { createReactionCountEffect } from './reaction-projection.ts';
 import { createPartyLocatorEffect } from './party-locator.ts';
 import { createAuthorItemEffect } from './author-item-index.ts';
+import { CLASSIFICATION_REPAIR_WORKFLOW, repairDiscussionClassificationPage } from './classification-maintenance.ts';
 import { OWN_DRAFT_REPAIR_WORKFLOW, repairOwnDraftPage } from './own-drafts-index.ts';
 import { createReportLocatorEffect } from './report-locator.ts';
 import { createCommunityPollBallotLocatorEffect } from './community-poll-erasure.ts';
@@ -194,6 +195,24 @@ async function registerWork(
   });
   if (options.registerErasureParticipant !== false) registerAccountErasureWork(context, storage, options.routeKey);
   const retry = contentStepRetryOptions(options.stepRetryDelaySeconds);
+  const repairClassifications = DBOS.registerStep(
+    (pass: string | null) => repairDiscussionClassificationPage(context.pool, now() + 30_000, undefined, pass),
+    { name: 'content.discussion-classification.repair.page', retriesAllowed: false },
+  );
+  DBOS.registerWorkflow(
+    async () => {
+      let pass: string | null = null;
+      let failures = 0;
+      for (let page = 0; page < 16; page++) {
+        const turn = await repairClassifications(pass);
+        failures += turn.failures;
+        pass = turn.continuation;
+        if (!pass) break;
+      }
+      return { failures };
+    },
+    { name: CLASSIFICATION_REPAIR_WORKFLOW },
+  );
   const repairDrafts = DBOS.registerStep(() => repairOwnDraftPage(context.pool), {
     name: 'content.ownDrafts.repair.page',
     ...retry,
@@ -231,6 +250,10 @@ async function registerWork(
     },
     { name: REALM_SUBJECT_IDENTITY_WORKFLOW },
   );
+  const repairRealmSubjects = DBOS.registerStep(() => realmSubject.repairPage(now() + 30_000), {
+    name: 'content.realmSubject.repair.page',
+    retriesAllowed: false,
+  });
   const realmSubjectCensusPage = DBOS.registerStep(
     async () => {
       const cursor = await realmSubject.sweepCursor(now() + 30_000);
@@ -241,6 +264,8 @@ async function registerWork(
   );
   DBOS.registerWorkflow(
     async () => {
+      // Native handoff can fail before relay admission, including after the initial census.
+      await repairRealmSubjects();
       // Sixteen route pages per invocation keep the scheduled source walk finite.
       for (let page = 0; page < 16; page++) {
         if ((await realmSubjectCensusPage()).state === 'complete') return;
@@ -628,6 +653,14 @@ async function registerWork(
       scheduleName: REVIEW_CENSUS_SCHEDULE,
       workflowName: REVIEW_CENSUS_WORKFLOW,
       schedule: '0 * * * *',
+      queueName: 'maintenance',
+      cronTimezone: 'UTC',
+      automaticBackfill: false,
+    },
+    {
+      scheduleName: 'content.discussion-classification.every-minute',
+      workflowName: CLASSIFICATION_REPAIR_WORKFLOW,
+      schedule: '* * * * *',
       queueName: 'maintenance',
       cronTimezone: 'UTC',
       automaticBackfill: false,

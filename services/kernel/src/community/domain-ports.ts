@@ -18,6 +18,7 @@ export type CommunityDomainPorts = Readonly<{
     claimant: { accountId: string; accountRoute: number },
   ) => Promise<void>;
   accessCommandAttempt: typeof import('../access/command-admission.ts').accessCommandAttempt;
+  admitGroup: typeof import('../access/gates/admission.ts').admitGroup;
   commandAccessContext: typeof import('../access/command-admission.ts').commandAccessContext;
   captureDurableInitiator: typeof import('../access/durable-initiator-capture.ts').captureDurableInitiator;
   durableInitiatorCommitment: typeof import('../access/durable-initiator-capture.ts').durableInitiatorCommitment;
@@ -91,6 +92,7 @@ export type CommunityDomainPorts = Readonly<{
   withReadTransaction: typeof import('../semantic/read.ts').withReadTransaction;
   readSubjectReference: typeof import('../semantic/references.ts').readSubjectReference;
   readItemTypes: typeof import('../semantic/subject.ts').readItemTypes;
+  loadRelatedIdentities: typeof import('../semantic/related-subject-read.ts').loadRelatedIdentities;
   readSubjectSummaryObservation: typeof import('../semantic/summaries.ts').readSubjectSummaryObservation;
 }>;
 
@@ -104,6 +106,7 @@ export let PLATFORM_RESOURCE: CommunityDomainPorts['PLATFORM_RESOURCE'];
 export let deriveAccess: CommunityDomainPorts['deriveAccess'];
 export let declareRealmClaimWithdrawalHistory: CommunityDomainPorts['declareRealmClaimWithdrawalHistory'];
 export let accessCommandAttempt: CommunityDomainPorts['accessCommandAttempt'];
+export let admitGroup: CommunityDomainPorts['admitGroup'];
 export let commandAccessContext: CommunityDomainPorts['commandAccessContext'];
 export let captureDurableInitiator: CommunityDomainPorts['captureDurableInitiator'];
 export let durableInitiatorCommitment: CommunityDomainPorts['durableInitiatorCommitment'];
@@ -177,6 +180,7 @@ export let SubjectRedirectError: CommunityDomainPorts['SubjectRedirectError'];
 export let withReadTransaction: CommunityDomainPorts['withReadTransaction'];
 export let readSubjectReference: CommunityDomainPorts['readSubjectReference'];
 export let readItemTypes: CommunityDomainPorts['readItemTypes'];
+export let loadRelatedIdentities: CommunityDomainPorts['loadRelatedIdentities'];
 export let readSubjectSummaryObservation: CommunityDomainPorts['readSubjectSummaryObservation'];
 
 /** Installed before HTTP handlers or workflows run; each binding is the owner's original value. */
@@ -192,6 +196,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     deriveAccess,
     declareRealmClaimWithdrawalHistory,
     accessCommandAttempt,
+    admitGroup,
     commandAccessContext,
     captureDurableInitiator,
     durableInitiatorCommitment,
@@ -265,6 +270,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     withReadTransaction,
     readSubjectReference,
     readItemTypes,
+    loadRelatedIdentities,
     readSubjectSummaryObservation,
   } = ports);
 }

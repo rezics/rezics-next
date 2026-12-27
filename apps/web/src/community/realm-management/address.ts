@@ -4,7 +4,7 @@ import type { RealmHome } from '../realm-page-model';
 import { parseRealmView, realmVisit } from '../realm-community/views';
 import { realmReadingReturn } from '../realm-reading-return';
 import { pollDirectoryCursor, pollDirectoryStatus } from '../realm-community/polls-address';
-import { realmTagAddress } from '../realm-community/tag-address';
+import { classificationDestination } from '../realm-community/managed-address';
 
 export const sections = [
   'overview',
@@ -12,6 +12,7 @@ export const sections = [
   'bans',
   'moderation',
   'publishing',
+  'classification',
   'schedule',
   'settings',
   'appearance',
@@ -56,10 +57,9 @@ export function managementOrigin(value: unknown, realm: Identity, locale: string
     }
     return url.hash ? undefined : value;
   }
-  if (visit.view === 'tags') {
-    if (realmTagAddress(params).expired) return;
-    for (const key of params.keys()) if (!['tag', 'threadCursor', 'tagCursor'].includes(key)) return;
-    return url.hash ? undefined : value;
+  if (visit.view === 'classification') {
+    params.set('view', 'classification');
+    return url.hash ? undefined : classificationDestination(path, params);
   }
   if (visit.view === 'catalogue') {
     if (!params.size && url.hash === '#realm-catalogue-works') return value;
@@ -75,6 +75,7 @@ export function permittedSections(
   permissions: RealmPermissions,
   hasSchedule: boolean,
   hasCatalogue: boolean,
+  hasClassification = false,
 ): Section[] {
   const { manage, bans, reports, discussions } = permissions;
   if (!manage && !bans && !reports && !discussions) return [];
@@ -86,6 +87,8 @@ export function permittedSections(
         return bans;
       case 'moderation':
         return reports || discussions;
+      case 'classification':
+        return manage && hasClassification;
       case 'publishing':
         return manage && hasCatalogue;
       case 'schedule':

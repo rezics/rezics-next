@@ -18,8 +18,20 @@ beforeAll(async () => {
 afterAll(async () => {
   await database?.close();
 });
-const { key, voter, seed, seedMemberships, producer, admit, select, binding, rows, effects, continuations } =
-  ratingIdentityFixture(() => database);
+const {
+  key,
+  voter,
+  seed,
+  seedTargets,
+  seedMemberships,
+  producer,
+  admit,
+  select,
+  binding,
+  rows,
+  effects,
+  continuations,
+} = ratingIdentityFixture(() => database);
 
 test('durable pages remain bounded and pending without a producer, then resume through an empty terminal receipt', async () => {
   const actor = await voter();
@@ -100,6 +112,7 @@ test('effects, receipt and checkpoint roll back together; lost responses replay 
   await seed(actor, original);
   await seed(actor, clearedOriginal, 9);
   await seed(actor, clearedTerminal, null);
+  await seedTargets([terminal]);
   const fixture = producer((id) => (id === original ? terminal : id === clearedOriginal ? clearedTerminal : id));
   const commands = createRatingIdentityRepairCommands({ pool: database.pool, producer: fixture.port });
   const ref = await admit(commands, actor);
@@ -138,6 +151,20 @@ test('effects, receipt and checkpoint roll back together; lost responses replay 
   await expect(commands.commit({ ...actor, authnEpoch: 0 }, binding(page), key())).rejects.toThrow();
   const stranger = await voter();
   expect((await commands.commit(stranger, binding(page), key())).value).toMatchObject({ reason: 'stale-work' });
+});
+
+test('repair withdraws a work count at an edition without rewriting the original score', async () => {
+  const actor = await voter();
+  const original = newId(route);
+  const edition = newId(route);
+  await seed(actor, original);
+  await seedTargets([edition], 'bf:Instance');
+  const commands = createRatingIdentityRepairCommands({ pool: database.pool, producer: producer(() => edition).port });
+  const ref = await admit(commands, actor);
+  const page = await select(commands, actor, ref);
+  expect((await commands.commit(actor, binding(page), key())).value.status).toBe('committed');
+  expect(await rows(actor)).toMatchObject([{ target_id: original, counted_target: null, units: 7, revision: 1 }]);
+  expect(await effects(actor)).toMatchObject([{ targetId: original, units: null }]);
 });
 
 test('changed vote admission is fenced; eligible cancellation preserves votes and ineligible cancellation withdraws resumably', async () => {

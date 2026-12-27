@@ -1,3 +1,4 @@
+import type { OpeningClassification } from '../threads/opening-classification';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { RichTextEditorProps } from '@rezics/editor';
 import type { ComponentProps } from 'react';
@@ -83,6 +84,7 @@ export type StudioFeedback =
   | 'article-published'
   | 'withdrawn';
 export type StudioFailure = Readonly<{
+  recheckClassification?: true;
   kind: 'denied' | 'unavailable' | 'stale' | 'block-stale' | 'withdrawn' | 'invalid' | 'uncertain';
   /** Confirmed absence on a read, distinct from an interrupted request. */
   notFound?: true;
@@ -158,6 +160,7 @@ export type PublicationRecord = Readonly<{
   readbackSelection?: StudioSelection;
 }>;
 export type ArticleReviewSnapshot = Readonly<{
+  realm?: {id:string; accountId:string};
   boardId: string;
   licence: string;
   subjectIds: readonly string[];
@@ -286,7 +289,7 @@ export interface StudioPort {
     signal: AbortSignal,
   ): Promise<StudioResult<PublicationReview>>;
   publish(
-    input: { projectId: string; review: PublicationReview; idempotencyKey: string },
+    input: { projectId: string; review: PublicationReview; idempotencyKey: string; classification?: OpeningClassification },
     signal: AbortSignal,
   ): Promise<StudioResult<PublicationRecord>>;
   publications(

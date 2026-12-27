@@ -34,6 +34,31 @@ Arrow keys move one quarter-star at a time. Select the number to type a score. E
 field accepts the nearest half point in range, rounding ties up. Escape or invalid input restores the
 previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
 
+Open the individual book to rate it. Book series, comic series, manga volumes and editions have
+their own pages. In the book’s rating dialog, open **My questions** and choose a saved criterion or
+**Add a question**.
+For example, give *Characterization* the meaning “Do the characters’ decisions make sense as they change?”
+Save a whole number from 0 to 10. The question is available across books and each book has its own answer.
+Open it again to change or clear just that score. **Back to overall rating** returns to the separate star draft.
+Only you see these questions and answers. They never count toward Global or Realm ratings or appear in
+reviews. A new meaning needs a new question.
+
+To remove a mistaken criterion from every book, open it and choose **Retire question**. Your saved
+answers stay with their original wording. Choose **Undo** immediately or return to **My questions**
+and open **Retired questions**. You can still clear an answer there. Choose **Restore question** to
+use that criterion again. See [personal questions](../../services/kernel/src/rating/docs/personal-questions.md).
+
+To compare scores across books, open **My ratings → My questions**. The same link is available
+under **Ratings** in your Library records. Pick active or retired questions and search by the start
+of the name. Read the meaning before choosing between two questions called *Characterization*.
+You see your highest scores first. The count covers the answers shown on this page. Keep going if
+a page is empty and offers **Next page**.
+
+If a book becomes a series or merges into another book, the original answer stays separate. For
+example, a merged book can still have your 0 while the destination has your 8. Check the date,
+score and original reference before you confirm **Clear answer**. The destination keeps its 8.
+You can see and clear only answers you still have permission to read.
+
 On a work, choose **Answer this question** beside a community's question to see your own answer.
 Following the community or answering a question does not establish that your vote counts among
 its members. An admitted question can have zero ratings.

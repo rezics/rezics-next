@@ -17,6 +17,8 @@ import {
 } from '../../threads/board-pins/contract';
 import {
   decodeBoardWatchPage,
+  isWatchSelection,
+  type BoardWatchSelection,
   type BoardWatchCommandResult,
   type BoardWatchReadResult,
 } from '../../threads/board-watch/contract';
@@ -31,7 +33,14 @@ type Target = { placeId: string; viewerId: string; kind?: 'discussion' | 'review
 type Request = Target &
   (
     | { operation: 'read-watch' | 'read-slow-mode' }
-    | { operation: 'set-watch'; watching: boolean; expectedRevision: number; key: string }
+    | {
+        operation: 'set-watch';
+        watching: boolean;
+        expectedRevision: number;
+        key: string;
+        selection?: BoardWatchSelection;
+        replace?: true;
+      }
     | { operation: 'set-slow-mode'; intervalSeconds: number; key: string }
     | { operation: 'pin-advice'; selection: BoardPinAdviceInput }
     | { operation: 'set-pin'; threadId: string; pinned: boolean; key: string }
@@ -69,13 +78,36 @@ function validateRequest(value: unknown): Request {
     const command = { ...target, key: value.key };
     if (
       operation === 'set-watch' &&
+      Object.keys(value).every((key) =>
+        [
+          'operation',
+          'placeId',
+          'viewerId',
+          'kind',
+          'watching',
+          'expectedRevision',
+          'key',
+          'replace',
+          'selection',
+        ].includes(key),
+      ) &&
       typeof value.watching === 'boolean' &&
+      (value.replace === undefined || (value.watching && value.replace === true)) &&
+      (value.selection === undefined ||
+        (value.watching && value.kind !== 'review' && isWatchSelection(value.selection))) &&
       typeof value.expectedRevision === 'number' &&
       Number.isInteger(value.expectedRevision) &&
       value.expectedRevision >= 0 &&
       value.expectedRevision < 2147483647
     )
-      return { ...command, operation, watching: value.watching, expectedRevision: value.expectedRevision };
+      return {
+        ...command,
+        operation,
+        watching: value.watching,
+        expectedRevision: value.expectedRevision,
+        ...(value.selection ? { selection: value.selection } : {}),
+        ...(value.replace ? { replace: value.replace } : {}),
+      };
     if (operation === 'set-slow-mode' && isSlowModeInterval(value.intervalSeconds))
       return { ...command, operation, intervalSeconds: value.intervalSeconds };
     if (operation === 'set-pin' && validBoardPinId(value.threadId) && typeof value.pinned === 'boolean')
@@ -135,7 +167,12 @@ async function receiveControl(data: Request, authorization: string): Promise<Res
     }
     case 'set-watch': {
       const result = await place.watch.put(
-        { watching: data.watching, expectedRevision: data.expectedRevision },
+        {
+          watching: data.watching,
+          expectedRevision: data.expectedRevision,
+          ...(data.selection ? { selection: { ...data.selection, choiceIds: [...data.selection.choiceIds] } } : {}),
+          ...(data.replace ? { replace: data.replace } : {}),
+        },
         commandOptions!,
       );
       const body = result.data;
@@ -207,7 +244,7 @@ export const realmPublicationControl = createServerFn({ method: 'POST' })
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     try {
-      await prepareSession(request, env as Partial<SessionEnv>);
+      if (await prepareSession(request, env as Partial<SessionEnv>)) return failure(data.operation, 401);
       const authorization = viewerCredential(request);
       if (!authorization || sessionSubject(request) !== data.viewerId) return failure(data.operation, 401);
       return await receiveControl(data, authorization);

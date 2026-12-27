@@ -21,9 +21,9 @@ Discussion returns discussion threads. Review openings belong to the separate
 Reviews view governed by its own public preference.
 
 Search checks at most 80 keyed candidates and reads one extra locator to detect possible continuation.
-It orders native results by creation time descending and item ID ascending. Literal terms match the current
-authored body using Content's text configuration, including the title for an opening. A marked revision uses
-the authorized spoiler-free document projection to match visible text. Ordinary result and lookahead checks
+It orders native results by creation time descending and item ID ascending. Content matches terms against
+the current revision's [visible text](../../content/managed-search.md#what-matches) and the title for an opening
+using its [token predicate](../../content/author-contribution-text.sql). Result and lookahead checks
 reuse retained Content metadata without loading document bodies. The response carries only the currently
 disclosed title, date and original thread, post, revision and place identifiers. It is
 private and never stored. No aggregate count, facet, or claim about the number of remaining matches is

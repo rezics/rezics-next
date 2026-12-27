@@ -37,7 +37,7 @@ const cover = Type.Union([
   ),
   Type.Null(),
 ]);
-const subject = Type.Object(
+export const voteSubjectSchema = Type.Object(
   {
     id: uuid,
     type: Type.String(),
@@ -78,6 +78,15 @@ const actions = Type.Union([
   ),
   Type.Object(
     {
+      state: Type.Literal('clear_only'),
+      reason: Type.Literal('target_changed'),
+      clear: Type.String(),
+      readback: Type.String(),
+    },
+    closed,
+  ),
+  Type.Object(
+    {
       state: Type.Literal('retired'),
       reason: Type.Literal('question_retired'),
       clear: Type.String(),
@@ -106,7 +115,7 @@ const entry = Type.Object(
   {
     targetId: uuid,
     questionId: uuid,
-    subject,
+    subject: voteSubjectSchema,
     subjectHref: Type.String(),
     question,
     realmTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 1024 })),

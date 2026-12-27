@@ -13,9 +13,12 @@ import { useSubjectPersonalReader } from '../features/pages/subject-personal-rea
 import { subjectRatingQuery } from '../features/pages/subject-queries';
 import { SubjectRatingControl } from '../features/pages/rating-control';
 import { isStarRating } from '../features/pages/book-rating-stars';
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
+import { citationScore } from './review-rating-display';
 
 export function ReviewRating({
   subjectId,
+  subjectType,
   citation,
   disabled,
   full,
@@ -23,6 +26,7 @@ export function ReviewRating({
   onPendingChange,
 }: {
   subjectId: string;
+  subjectType: string | undefined;
   citation: CurrentReviewVote | undefined;
   disabled: boolean;
   full: boolean;
@@ -72,7 +76,9 @@ export function ReviewRating({
   useLayoutEffect(() => {
     if (citation && !checked && !disabled) onChange(undefined);
   }, [citation, checked, disabled, onChange]);
-  if (!enabled) return null;
+  // Existing citations use their own vote read. Only a known work can open the score editor.
+  const work = ratingTargetGrain(subjectType) === 'work';
+  if (!enabled || (!work && !vote)) return null;
   if (!question)
     return query.isFetching ? null : (
       <Button type="button" variant="ghost" disabled={disabled} onClick={() => void query.refetch()}>
@@ -82,19 +88,23 @@ export function ReviewRating({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" inert={disabled}>
       <div id={`${id}-score`} className="min-w-0">
-        <SubjectRatingControl
-          subjectId={subjectId}
-          locale={locale}
-          returnTo=""
-          session={session.state}
-          question={question}
-          own={own}
-          ownRatingRetry={ownRatingRetry}
-          {...(binding ? { binding } : {})}
-          inDialog
-          hideQuestionLabel
-          reviewComposer={{ isEditable: visit.isEditable, onPendingChange }}
-        />
+        {work ? (
+          <SubjectRatingControl
+            subjectId={subjectId}
+            locale={locale}
+            returnTo=""
+            session={session.state}
+            question={question}
+            own={own}
+            ownRatingRetry={ownRatingRetry}
+            {...(binding ? { binding } : {})}
+            inDialog
+            hideQuestionLabel
+            reviewComposer={{ isEditable: visit.isEditable, onPendingChange }}
+          />
+        ) : (
+          vote && citationScore(vote, undefined, locale)
+        )}
       </div>
       {vote && (
         <>
