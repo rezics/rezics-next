@@ -4,6 +4,7 @@ import type { RealmHome } from '../realm-page-model';
 import { parseRealmView, realmVisit } from '../realm-community/views';
 import { realmReadingReturn } from '../realm-reading-return';
 import { pollDirectoryCursor, pollDirectoryStatus } from '../realm-community/polls-address';
+import { managedAddress } from '../realm-community/managed-address';
 import { linkedSubjectAddress } from '../realm-community/linked-subject-address';
 
 export const sections = [
@@ -57,6 +58,7 @@ export function managementOrigin(value: unknown, realm: Identity, locale: string
     return url.hash ? undefined : value;
   }
   if (visit.view === 'classification') {
+    if (params.has('source')) return !url.hash && managedAddress(params) ? value : undefined;
     if (linkedSubjectAddress(params).expired) return;
     for (const key of params.keys()) if (!['subject', 'type', 'threadCursor', 'directoryCursor'].includes(key)) return;
     return url.hash ? undefined : value;
