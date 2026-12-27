@@ -17,7 +17,7 @@ const excluded = [
 ].join(',');
 
 type Fragment = { node: Text; start: number };
-type TextRun = { block: HTMLElement; text: string; raw: string; fragments: Fragment[]; offsets?: Uint32Array };
+type TextRun = { block: HTMLElement; text: string; raw: string; fragments: Fragment[]; offsets?: Uint32Array | null };
 
 function fold(value: string) {
   return value.normalize('NFC').replace(/\s+/gu, ' ').toLowerCase();
@@ -93,8 +93,11 @@ export function isVisibleChapterBlock(body: HTMLElement, block: HTMLElement): bo
 // Map a folded UTF-16 offset back to the original text only for a displayed result.
 // A composed accent can span adjacent inline elements. A single space can stand for several nodes.
 function sourceOffsets(run: TextRun) {
-  if (run.offsets) return run.offsets;
-  if (run.raw.length === run.text.length && run.raw.normalize('NFC') === run.raw && !/\s{2}/u.test(run.raw)) return;
+  if (run.offsets !== undefined) return run.offsets;
+  if (run.raw.length === run.text.length && run.raw.normalize('NFC') === run.raw && !/\s{2}/u.test(run.raw)) {
+    run.offsets = null;
+    return null;
+  }
   const offsets = new Uint32Array(run.text.length + 1);
   let position = 0;
   let space = false;
