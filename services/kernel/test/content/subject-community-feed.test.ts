@@ -429,10 +429,16 @@ test('Board and Subject pages resume past denied replies in activity order and f
       await project(world.db.pool, thread.firstPost.id);
       return thread.id as string;
     }
+    type Reply = { id: string; revisionId: string };
+    async function append(threadId: string, visibility: 'draft' | 'published' = 'published'): Promise<Reply> {
+      const { post } = await world.checked('POST', '/v1/threads/' + threadId + '/posts', { ...content, visibility });
+      await project(world.db.pool, post.id, replyEvent);
+      return post;
+    }
+    const hide = (post: Reply) =>
+      seedResourceDenial(world.db.admin, routeOf(post.id)!, post.id, reader.accountId, ['post:read']);
     const older = await publish('First edition');
-    const replyPath = '/v1/threads/' + older + '/posts';
-    const { post: prior } = await world.checked('POST', replyPath, content);
-    await project(world.db.pool, prior.id, replyEvent);
+    const prior = await append(older);
     const newer = await publish('Second edition');
     const feed = `/v1/subjects/${subjectId}/community`;
     const paths = [
@@ -452,12 +458,11 @@ test('Board and Subject pages resume past denied replies in activity order and f
       continuations.push(path + '&cursor=' + encodeURIComponent(first.next!));
     }
 
-    const { post: draft } = await world.checked('POST', replyPath, { ...content, visibility: 'draft' });
-    await project(world.db.pool, draft.id, replyEvent);
-    async function revise(revisionId: string, visibility: 'draft' | 'published') {
+    const draft = await append(older, 'draft');
+    async function revise({ id, revisionId }: Reply, visibility: 'draft' | 'published'): Promise<Reply> {
       const { post } = await world.checked(
         'POST',
-        '/v1/posts/' + draft.id + '/revisions',
+        '/v1/posts/' + id + '/revisions',
         {
           licence: 'MIT',
           body: fromPlainText('A follow-up ' + visibility),
@@ -466,10 +471,10 @@ test('Board and Subject pages resume past denied replies in activity order and f
         200,
         { headers: { 'if-match': JSON.stringify(revisionId) } },
       );
-      await project(world.db.pool, draft.id, 'com.rezics.content.revision.created.v1');
+      await project(world.db.pool, id, 'com.rezics.content.revision.created.v1');
       return post;
     }
-    const edited = await revise(draft.revisionId, 'draft');
+    const edited = await revise(draft, 'draft');
     const expected = [{ activity: { latestReply: { postId: prior.id } } }];
     for (const continuation of continuations) {
       const page = await get(continuation);
@@ -480,8 +485,8 @@ test('Board and Subject pages resume past denied replies in activity order and f
 
     // Publication now moves the raw key across both saved seeks, but the
     // reader still sees the older reply. One bounded rewind crosses the gap.
-    await revise(edited.revisionId, 'published');
-    await seedResourceDenial(world.db.admin, routeOf(draft.id)!, draft.id, reader.accountId, ['post:read']);
+    await revise(edited, 'published');
+    await hide(draft);
     for (const [index, path] of paths.entries()) {
       const owner = await get(path, world.owner.bearer);
       expect(owner.rows).toMatchObject([{ activity: { latestReply: { postId: draft.id } } }]);
@@ -499,15 +504,7 @@ test('Board and Subject pages resume past denied replies in activity order and f
     // former draft, fill the first probe. Neither can infer that the older reply is absent.
     const empty = [newer];
     for (let index = 3; index <= 8; index++) empty.push(await publish('Edition ' + index));
-    async function append() {
-      const { post } = await world.checked('POST', replyPath, content);
-      await project(world.db.pool, post.id, replyEvent);
-      return post.id as string;
-    }
-    for (let index = 1; index < 12; index++) {
-      const id = await append();
-      await seedResourceDenial(world.db.admin, routeOf(id)!, id, reader.accountId, ['post:read']);
-    }
+    for (let index = 1; index < 12; index++) await hide(await append(older));
     const selection = { kind: 'discussion', sort: 'oldest', replyStatus: 'unaccepted' } as const;
     const filtered = feed + '?' + new URLSearchParams(selection) + '&limit=8';
     const sparse = await get(filtered);
@@ -535,9 +532,53 @@ test('Board and Subject pages resume past denied replies in activity order and f
     expect((await world.checked('GET', noReplies + suffix, undefined, 400, viewer)).code).toBe('invalid_cursor');
     expect((await world.checked('POST', search, changed, 400, viewer)).code).toBe('invalid_cursor');
     // A new readable reply invalidates the proof of the previously skipped prefix.
-    await append();
+    const fallback = await append(older);
     expect((await world.checked('GET', filtered + suffix, undefined, 400, viewer)).code).toBe('invalid_cursor');
     expect((await world.checked('POST', search, continuation, 400, viewer)).code).toBe('invalid_cursor');
+
+    // Save a cursor after each edition. The first edition leads on the strength
+    // of one reply, then loses that reply for this reader alone.
+    const middle = await append(newer);
+    const delayed = await append(newer, 'draft');
+    const leading = await append(older);
+    const active = feed + '?kind=discussion&sort=active&replyStatus=unaccepted&limit=1';
+    const resume = (cursor: string) => active + '&cursor=' + encodeURIComponent(cursor);
+    const row = (id: string, reply: Reply) => ({
+      thread: { id },
+      activity: { replyStatus: 'unaccepted', latestReply: { postId: reply.id } },
+    });
+    const first = await get(active);
+    expect(first.rows).toMatchObject([row(older, leading)]);
+    expect(first.next).toBeString();
+    const second = await get(resume(first.next!));
+    expect(second.rows).toMatchObject([row(newer, middle)]);
+    expect(second.next).toBeString();
+
+    // Publishing the draft moves the indexed position, but the reader still sees
+    // the same reply on the second edition. The first now belongs behind it.
+    await hide(leading);
+    await revise(delayed, 'published');
+    await hide(delayed);
+    expect((await get(active, world.owner.bearer)).rows).toMatchObject([row(newer, delayed)]);
+    async function expectRestart(cursor: string) {
+      for (let step = 0; step < 2 * (empty.length + 1); step++) {
+        const { response, value } = await world.call('GET', resume(cursor), undefined, viewer);
+        if (response.status === 400) {
+          expect(value.code).toBe('invalid_cursor');
+          return;
+        }
+        expect(response.status).toBe(200);
+        expect(value.entries).toEqual([]);
+        expect(value.next).toBeString();
+        cursor = value.next;
+      }
+      throw new Error('The changed discussion order never requested a fresh visit');
+    }
+    await expectRestart(first.next!);
+    await expectRestart(second.next!);
+    const fresh = await walk(world, active, reader.bearer);
+    expect(ids(fresh.entries)).toEqual([newer, older]);
+    expect(fresh.entries).toMatchObject([row(newer, middle), row(older, fallback)]);
   } finally {
     await world.close();
   }
