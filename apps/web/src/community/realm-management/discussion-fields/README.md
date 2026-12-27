@@ -48,6 +48,11 @@ All listed conditions must apply together. A child counts toward its parent. Two
 in the same field need two choices. If lowering a maximum makes a combination impossible,
 edit the named option to remove a condition or raise the limit before reviewing the change.
 
+A writer can change a branch while keeping the protected combination. For example, if “Bugs”
+together with “Confirmed” is protected and the Section field is full, choose **Replace** beside
+“Bugs › Title layout”, select “Bugs › Line wrapping”, then **Save classification**. This keeps
+“Confirmed” and the other selections. Manager-only choices and approvals still require a manager.
+
 If removing an option leaves a broken parent or condition, edit each affected choice before saving.
 An unavailable Subject keeps a removable slot. Reload to check access or explicitly remove it.
 Descriptions stay hidden along an unavailable path. If a child still has its own valid label or
@@ -75,4 +80,5 @@ that read. A revision conflict requires discarding the reviewed draft and reload
 
 [Classification contract](../../../../../../docs/realm-classification.md) ·
 [Management examples](../../../stories/realms/readers-across-languages/discussion-field-settings.stories.tsx) ·
+[Replacing one choice](../../../stories/realms/readers-across-languages/discussion-choice-picker.stories.tsx) ·
 [Repair and transport cases](../../../../tests/realm-discussion-fields.test.ts)

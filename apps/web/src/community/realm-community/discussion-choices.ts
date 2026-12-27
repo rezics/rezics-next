@@ -82,7 +82,34 @@ export function discussionChoices(page: Page) {
     const keep = field.maximum === 1 ? choices.filter((key) => fieldOf.get(key) !== field) : choices;
     return [...keep, id];
   }
-  return { paths, subjects, blocked, toggle };
+  /** A protected combination can survive a substitution even when neither single toggle is legal. */
+  function operations(choices: string[], field: Field) {
+    const rows = field.options.flatMap((option) => {
+      const path = paths.get(option.id);
+      if (!path) return [];
+      const next = toggle(choices, field, option.id);
+      return [{ option, path, checked: choices.includes(option.id), next, blocked: blocked(next, choices) }];
+    });
+    const targets = rows.filter((row) => !row.checked && row.blocked);
+    return rows.map((row) => {
+      const replacements: { id: string; next: string[] }[] = [];
+      if (
+        page.thread &&
+        field.maximum > 1 &&
+        field.source === 'assignment' &&
+        row.checked &&
+        row.blocked === 'manager' &&
+        !row.path.some((item) => item.managerOnly)
+      ) {
+        for (const { option } of targets) {
+          const next = choices.map((id) => (id === row.option.id ? option.id : id));
+          if (!blocked(next, choices)) replacements.push({ id: option.id, next });
+        }
+      }
+      return { ...row, replacements };
+    });
+  }
+  return { paths, subjects, blocked, toggle, operations };
 }
 
 export function validDiscussionChoices(page: Page, choices: string[]): boolean {
