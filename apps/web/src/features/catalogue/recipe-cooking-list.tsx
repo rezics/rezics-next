@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { RecipeCookMode } from './recipe-cook-mode';
 import { recipeMethod, type ReadMethod } from './recipe-guide';
@@ -43,7 +43,7 @@ export function RecipeCookingList({
   const o = { locale: locale as never };
   const help = useId();
   const [open, setOpen] = useState(false);
-  const [position, move] = useState<string>();
+  const [position, move] = useState<string | null>();
   const [target, setTarget] = useState<string>();
   const [checked, setChecked] = useState(() => new Set<string>());
   const [versions, setVersions] = useState(emptyVersions);
@@ -54,6 +54,11 @@ export function RecipeCookingList({
   const [active, setActive] = useState<Side>();
   const switcher = useRef<HTMLButtonElement>(null);
   const recipe = read.public;
+  const method = useMemo(
+    () =>
+      recipe && read.fields.includes('schema:recipeInstructions') ? recipeMethod(recipe.subject, locale) : undefined,
+    [recipe, read.fields, locale],
+  );
   const list = recipe && cookingList(read, recipe, locale);
   if (!recipe || !list) return null;
   const { rows, partial, base } = list;
@@ -62,7 +67,6 @@ export function RecipeCookingList({
   const input = { recipe, list, locale, versions, servings };
   const blocked =
     invalid || sides.some((side) => Object.values(versions[side].amounts).some((amount) => !validAmount(amount)));
-  const method = read.fields.includes('schema:recipeInstructions') ? recipeMethod(recipe.subject, locale) : undefined;
   const ingredients = (guided: boolean) => {
     const prefix = guided ? help + '-guide' : help;
     return (
@@ -242,7 +246,7 @@ export function RecipeCookingList({
                 disabled={!checked.size && servings === base && !active && !position}
                 onClick={() => {
                   setChecked(new Set());
-                  move(undefined);
+                  move(null);
                   setTarget(undefined);
                   setActive(undefined);
                 }}
@@ -260,26 +264,30 @@ export function RecipeCookingList({
               invalid={invalid}
               title={pickText(recipe.subject.labels, locale).text}
             >
-              <h3 className="flex flex-wrap items-center justify-between gap-2 font-semibold">
-                {m.recipe_ingredients_heading({}, o)}
-                {servings && (
-                  <span className="tabular-nums">
-                    {m.recipe_cook_servings({}, o)} {servings}
-                  </span>
-                )}
-              </h3>
-              {active && (
-                <div className="border-s-2 ps-3 text-sm">
-                  <p className="font-medium">
-                    {m.recipe_adapt_name({ side: active }, o)} <bdi>{versions[active].name}</bdi>
-                  </p>
-                  <p className="whitespace-pre-wrap" dir="auto">
-                    {versions[active].notes}
-                  </p>
-                </div>
+              {() => (
+                <>
+                  <h3 className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                    {m.recipe_ingredients_heading({}, o)}
+                    {servings && (
+                      <span className="tabular-nums">
+                        {m.recipe_cook_servings({}, o)} {servings}
+                      </span>
+                    )}
+                  </h3>
+                  {active && (
+                    <div className="border-s-2 ps-3 text-sm">
+                      <p className="font-medium">
+                        {m.recipe_adapt_name({ side: active }, o)} <bdi>{versions[active].name}</bdi>
+                      </p>
+                      <p className="whitespace-pre-wrap" dir="auto">
+                        {versions[active].notes}
+                      </p>
+                    </div>
+                  )}
+                  {partial && <p className="text-sm font-medium">{m.recipe_cook_partial({}, o)}</p>}
+                  {ingredients(true)}
+                </>
               )}
-              {partial && <p className="text-sm font-medium">{m.recipe_cook_partial({}, o)}</p>}
-              {ingredients(true)}
             </RecipeCookMode>
           )}
           <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
