@@ -1,5 +1,6 @@
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ChoiceField } from '@rezics/ui/choice-field';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, type MouseEvent } from 'react';
@@ -34,42 +35,50 @@ function KindLinks({ page, current }: { page: Observation; current: () => boolea
   const { kind, order } = page.selection;
   const router = useRouter();
   return (
-    <nav aria-label={m.rwcreatorreply_kind()} className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b">
-      {(['discussion', 'review'] as const).map((value) => {
-        const label = value === 'discussion' ? m.rwcreatorreply_discussions() : m.rwcreatorreply_reviews();
-        return kind === value ? (
-          <span
-            key={value}
-            aria-current="page"
-            className="ui-control inline-flex items-center border-b-2 border-foreground px-2 text-sm font-semibold"
-          >
-            {label}
-          </span>
-        ) : (
-          <Link
-            key={value}
-            to={path}
-            search={{ kind: value, order }}
-            preload={false}
-            className={quiet + ' text-muted-foreground'}
-          >
-            {label}
-          </Link>
-        );
-      })}
-      <ChoiceField<typeof order>
-        aria-label={m.collection_discovery_order_label()}
-        className="ms-auto w-fit"
-        value={order}
-        onValueChange={(order) => {
-          if (current()) void router.navigate({ to: path, search: { kind, order } });
-        }}
-        items={[
-          { value: 'newest', label: m.rwcreatorreply_created_new() },
-          { value: 'oldest', label: m.rwcreatorreply_created_old() },
-        ]}
-      />
-    </nav>
+    <ListToolbar
+      label={m.rwcreatorreply_kind()}
+      className="border-b"
+      scope={
+        <nav aria-label={m.rwcreatorreply_kind()} className="flex flex-wrap items-center gap-x-1 gap-y-2">
+          {(['discussion', 'review'] as const).map((value) => {
+            const label = value === 'discussion' ? m.rwcreatorreply_discussions() : m.rwcreatorreply_reviews();
+            return kind === value ? (
+              <span
+                key={value}
+                aria-current="page"
+                className="ui-control inline-flex items-center border-b-2 border-foreground px-2 text-sm font-semibold"
+              >
+                {label}
+              </span>
+            ) : (
+              <Link
+                key={value}
+                to={path}
+                search={{ kind: value, order }}
+                preload={false}
+                className={quiet + ' text-muted-foreground'}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+      }
+      sort={
+        <SortMenu
+          label={m.collection_discovery_order_label()}
+          value={order}
+          closeOnNavigation
+          onValueChange={(next) => {
+            if (current()) void router.navigate({ to: path, search: { kind, order: next } });
+          }}
+          options={[
+            { value: 'newest', label: m.rwcreatorreply_created_new() },
+            { value: 'oldest', label: m.rwcreatorreply_created_old() },
+          ]}
+        />
+      }
+    />
   );
 }
 

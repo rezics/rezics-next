@@ -1,5 +1,5 @@
 import { SortOption } from '@rezics/ui/sort-selector';
-import { DiscussionSort } from '../../threads/discussion-sort';
+import { DiscussionToolbar, DiscussionSort } from '../../threads/discussion-sort';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -234,36 +234,41 @@ function RealmWindow({ realmId, search }: RealmList) {
             />
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden [&:has(>details[open])>nav]:hidden [&>details[open]]:order-last [&>details[open]]:basis-full">
-          {page.state === 'ready' || page.state === 'expired' ? (
-            <DiscussionSort order={sort}>
-              {(option, label) => (
-                <SortOption
-                  key={option}
-                  selected={sort === option}
-                  link={
-                    <a
-                      href={href(option)}
-                      data-history-return-key={option}
-                      data-discovery-focus="discussions"
-                      onClick={page.state === 'ready' ? navigation.visit : undefined}
-                    />
-                  }
-                >
-                  {label}
-                </SortOption>
-              )}
-            </DiscussionSort>
-          ) : null}
-          {page.state === 'ready' ? (
-            <DiscussionFilters
-              origin={rowOrigin}
-              locale={locale}
-              value={filters}
-              questionsEnabled={page.questions !== undefined}
-              href={filterHref}
-            />
-          ) : null}
+        <DiscussionToolbar
+          filters={
+            page.state === 'ready' ? (
+              <DiscussionFilters
+                origin={rowOrigin}
+                locale={locale}
+                value={filters}
+                questionsEnabled={page.questions !== undefined}
+                href={filterHref}
+              />
+            ) : null
+          }
+          sort={
+            page.state === 'ready' || page.state === 'expired' ? (
+              <DiscussionSort order={sort}>
+                {(option, label) => (
+                  <SortOption
+                    key={option}
+                    selected={sort === option}
+                    link={
+                      <a
+                        href={href(option)}
+                        data-history-return-key={option}
+                        data-discovery-focus="discussions"
+                        onClick={page.state === 'ready' ? navigation.visit : undefined}
+                      />
+                    }
+                  >
+                    {label}
+                  </SortOption>
+                )}
+              </DiscussionSort>
+            ) : null
+          }
+        >
           {replyOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
             <DiscussionReplySearch
               label={m.thread_search_replies()}
@@ -277,7 +282,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             />
           ) : null}
           {pages && <DiscussionPages {...pages} top />}
-        </div>
+        </DiscussionToolbar>
       </header>
       {page.state === 'loading' ? <p role="status">{m.realm_shelf_loading()}</p> : null}
       {page.state === 'closed' ? <p role="status">{m.platform_closed_message()}</p> : null}

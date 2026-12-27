@@ -3,7 +3,7 @@ import { locateQuotationRange, quotationSha256 } from '../knowledge/quotation-lo
 /** Only a visible paragraph within this published message can supply a quote. */
 export async function selectedCitation(body: HTMLElement, address: string) {
   const selection = body.ownerDocument.getSelection();
-  if (!selection?.rangeCount || selection.isCollapsed) return address;
+  if (selection?.rangeCount !== 1 || selection.isCollapsed) return address;
   const range = selection.getRangeAt(0);
   const paragraph = range.startContainer.parentElement?.closest('p[data-block-id]');
   if (!(paragraph instanceof HTMLElement) || !body.contains(paragraph) || !paragraph.contains(range.endContainer))
@@ -27,24 +27,18 @@ export async function selectedCitation(body: HTMLElement, address: string) {
   );
 }
 
-export async function reopenCitation(body: HTMLElement, hash: string) {
-  const query = hash.split('?')[1];
-  if (!query) return true;
-  const params = new URLSearchParams(query);
+/** Return a verified range. Only the still-current visit may select it or move the viewport. */
+export async function citationRange(body: HTMLElement, hash: string) {
+  const params = new URLSearchParams(hash.slice(hash.indexOf('?') + 1));
   const block = params.get('block');
+  const offset = params.get('offset');
+  const length = params.get('length');
+  if (params.size !== 4 || !block || !offset || !/^\d+$/.test(offset) || !length || !/^\d+$/.test(length)) return null;
   const paragraph = Array.from(body.querySelectorAll<HTMLElement>('p[data-block-id]')).find(
     (p) => p.dataset.blockId === block,
   );
-  if (!paragraph || !params.has('offset') || !params.has('length')) return false;
-  const location = locateQuotationRange(paragraph, {
-    offset: Number(params.get('offset')),
-    length: Number(params.get('length')),
-  });
-  if (!location || (await quotationSha256(location.text)) !== params.get('sha256')) return false;
-  if (!body.isConnected || window.location.hash !== hash) return true;
-  const selection = body.ownerDocument.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(location.range);
-  paragraph.scrollIntoView({ block: 'center' });
-  return true;
+  if (!paragraph) return null;
+  const location = locateQuotationRange(paragraph, { offset: Number(offset), length: Number(length) });
+  if (!location || (await quotationSha256(location.text)) !== params.get('sha256')) return null;
+  return location.range.toString() === location.text ? location.range : null;
 }

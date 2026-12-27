@@ -6,7 +6,7 @@ import { workbenchCopy } from '../../../studio/workbench-copy';
 import { StudioWorkbenchReview } from './studio-workbench-review';
 
 const meta = {
-  title: 'Content/Studio/Workbench Interactions',
+  title: 'Studio/Editor/Workbench interactions',
   id: 'walks-studio-workbench',
   tags: ['interaction'],
   component: StudioWorkbenchReview,
@@ -70,7 +70,13 @@ export const UnavailablePreparationKeepsWritingAvailable: Story = {
     const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
     await expect(canvas.getByText(m.studio_release_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.studio_release_review() })).toBeNull();
-    await expect(title).toBeEnabled();
+    const save = canvas.getByRole('button', { name: m.studio_workspace_save() });
+    await expect(save).toBeDisabled();
+    await userEvent.type(title, '!');
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await waitFor(() => expect(canvas.getByText(m.studio_workspace_saved())).toBeVisible());
+    await expect(save).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview() }));
     await expect(canvas.getByRole('region', { name: m.studio_workspace_preview_region() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_write() }));

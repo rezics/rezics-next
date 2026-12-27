@@ -89,6 +89,27 @@ Use the same examples at 390 and 1280 with the locale and theme toolbars.
 
 Use `MetaLine` (or `metaText` for string props) for metadata separators; each separator stays with the following item so a wrapped line never ends with one, and separators are decorative to screen readers.
 
+## Order and view
+
+Use [ListToolbar](../src/components/toolbar.tsx) above the results it changes. Show the current
+field on its trigger. Use a short `triggerLabel` for a long field, keeping its full name and current
+direction in the accessible label. Keep active filter chips below the row. A view change preserves
+the order, current window and selection.
+
+| Operation | Control | Caller |
+| --- | --- | --- |
+| Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/entries-current.tsx) and [installed games](../../../apps/launcher/src/renderer/installed-games.tsx) |
+| Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/pages/home-feed.tsx) |
+| Commit order with dependent fields | Keep a labelled disclosure and a single form. Show the applied choice on the trigger until submission. | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
+| Reverse a visible column | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout. | [ShelfTable](../src/components/shelf-table.tsx) |
+
+Commit a field with its default direction in one change. A direction alone is useful for title lookup.
+Omit direction for a complete preset such as Popular and omit the trigger for a fixed sequence.
+Give route changes `closeOnNavigation` so the sheet does not consume a step in browser history.
+Order the whole matching set before taking a page. Label an explicitly page-local choice at its source.
+Offer Group by only where the owner can construct the whole groups.
+[Try field, direction and grouping](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--sort-and-group).
+
 ## Shelves
 
 The UI Library groups reusable shelf components under `Data Display / Shelves`. The Web catalogue owns complete
@@ -102,8 +123,9 @@ Library and Collection routes. Their owner document covers membership, route sta
   `selection.trigger = 'checkbox'` where titles still open their destinations during selection. On wide shelves
   that fit, headers stay above the rows. Supply `--shelf-header-top` for a sticky page header. Narrow shelves
   move labelled dates beneath the work. `ShelfColumnPicker` changes the caller's column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
-- `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes. The toolbar groups
-  sort, filter and display in the phone View sheet and keeps all three layout choices available. `LayoutSelect` can be used on its own for a bounded set of layouts.
+- `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes.
+  Filter, Sort and View open independently at both widths. View contains layout, density and table columns.
+  Use `LayoutSelect` alone for a bounded set of layouts.
   [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
 - `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
   `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.

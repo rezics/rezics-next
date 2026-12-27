@@ -1,5 +1,5 @@
+import './support/ensure-document.ts';
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { chooseSelect, selectValue } from './support/select';
 import { renderedDocument } from './support/rendered-document';
 import { within } from '@testing-library/dom';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
@@ -161,13 +161,13 @@ test('sort and display navigate complete queries; history restores the controls 
       await work();
       await new Promise((done) => setTimeout(done, 0));
     });
-  const sortForm = () => host.querySelector<HTMLFormElement>('[data-shelf-sort] form')!;
-  const openSort = async () => {
-    const details = sortForm().closest('details')!;
-    if (!details.open) await run(() => details.querySelector('summary')!.click());
+  const order = () => within(host).getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) });
+  const orderName = (field: string, direction: string) => [m.library_sort_by(), field, direction].join(' ');
+  const choose = async (name: string) => {
+    await run(() => order().click());
+    const choice = await within(document.body).findByRole('menuitemradio', { name });
+    await run(() => choice.click());
   };
-  const order = () => within(sortForm()).getByRole('combobox', { name: m.library_sort_by() });
-  const direction = () => within(sortForm()).getByRole('combobox', { name: m.library_sort_direction() });
   const chooseLayout = async (name: string) => {
     await run(() => within(host).getByRole('button', { name: m.library_shelf_tools() }).click());
     const view = within(document.body).getByRole('dialog', { name: m.library_shelf_tools() });
@@ -179,13 +179,11 @@ test('sort and display navigate complete queries; history restores the controls 
     await run(() => root.render(f.element));
     await chooseLayout(m.library_layout_list());
     expect(search()).toEqual({ ...initial, layout: 'list' });
-    await openSort();
-    await chooseSelect(order(), m.library_sort_finished());
-    await chooseSelect(direction(), m.library_sort_newest());
-    const form = sortForm();
-    expect(form.method).toBe('get');
-    expect(form.getAttribute('action')).toBe('/en/library');
-    const nativeQuery = validateShelfSearch(Object.fromEntries(new window.FormData(form as never)));
+    const native = renderedDocument(renderToStaticMarkup(f.element));
+    const finished = [...native.querySelectorAll('[data-shelf-sort] a')].find(
+      (link) => link.textContent === m.library_sort_finished(),
+    )!;
+    const nativeQuery = validateShelfSearch(query(finished.getAttribute('href')!));
     expect(nativeQuery).toEqual({
       type: initial.type,
       state: initial.state,
@@ -195,22 +193,27 @@ test('sort and display navigate complete queries; history restores the controls 
       size: initial.size,
       columns: initial.columns,
     });
-    await run(() => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+    await choose(m.library_sort_finished());
     expect(search()).toEqual(nativeQuery);
     expect(search()).not.toHaveProperty('cursor');
     await run(() => f.router.history.back());
     expect(search()).toEqual({ ...initial, layout: 'list' });
-    await openSort();
-    expect(selectValue(order())).toBe('createdAt');
-    expect(selectValue(direction())).toBe('asc');
+    expect(order().getAttribute('aria-label')).toBe(orderName(m.library_sort_created(), m.library_sort_oldest()));
     await run(() => f.router.history.forward());
-    await openSort();
-    expect(selectValue(order())).toBe('finishedAt');
+    expect(order().getAttribute('aria-label')).toBe(orderName(m.library_sort_finished(), m.library_sort_newest()));
     await run(() => f.router.navigate({ to: '/subjects/item' }));
     await run(() => f.router.history.back());
     expect(search()).toEqual(nativeQuery);
-    await openSort();
-    expect(selectValue(order())).toBe('finishedAt');
+    expect(order().getAttribute('aria-label')).toBe(orderName(m.library_sort_finished(), m.library_sort_newest()));
+    await choose(m.library_rich_entry_priority());
+    expect(search()).toMatchObject({ orderBy: 'priority', direction: 'asc' });
+    expect(order().getAttribute('aria-label')).toBe(
+      orderName(m.library_rich_entry_priority(), m.library_priority_ascending()),
+    );
+    await choose(m.library_priority_descending());
+    expect(search()).toMatchObject({ orderBy: 'priority', direction: 'desc' });
+    await run(() => f.router.history.back());
+    await run(() => f.router.history.back());
     await run(() => f.router.history.back());
     await run(() => f.respond({ cursorReset: true }));
     await chooseLayout(m.library_layout_grid());

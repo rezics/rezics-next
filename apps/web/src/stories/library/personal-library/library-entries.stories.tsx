@@ -1,5 +1,6 @@
 import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
+import { chooseSortOption } from '../../support/sort-option';
 import { chooseShelfView, openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
@@ -32,7 +33,7 @@ import { largeShelfCount, shelfVolumeTitle } from '../../../kernel/fake/library-
 import { PERSONAL_SHELF_PAGE_LIMIT } from '../../../library/entries-read';
 
 const meta = {
-  title: 'Library/Personal Library/Books and reading progress',
+  title: 'Library/Shelf/Books and reading progress',
   id: 'pages-library-entries',
   parameters: { layout: 'fullscreen' },
   beforeEach: () => {
@@ -72,7 +73,7 @@ function prepareMixedShelf() {
 }
 
 export const MixedShelf: Story = {
-  name: 'Library · Saved books and reading progress',
+  name: 'My library',
   parameters: ownerParameters,
   beforeEach: () => memberShelf('populated'),
   render: () => (
@@ -87,7 +88,7 @@ export const MixedShelf: Story = {
 };
 
 export const SignedIn: Story = {
-  name: 'Owner',
+  name: 'Saved chapter on the shelf',
   parameters: ownerParameters,
   beforeEach: () => memberShelf('populated'),
   play: async (context) => {
@@ -113,7 +114,7 @@ function prepareChapterOutage() {
 }
 
 export const ChapterUnavailable: Story = {
-  name: 'Owner, saved chapters unavailable',
+  name: 'Saved chapters unavailable',
   parameters: ownerParameters,
   beforeEach: () => memberShelf('populated'),
   render: () => (
@@ -264,7 +265,7 @@ export const UndoRestored: Story = {
 };
 
 export const SelectedLoadedPage: Story = {
-  name: 'Owner, loaded page selected',
+  name: 'Select the current page',
   parameters: {
     admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
   },
@@ -323,7 +324,7 @@ export const SelectionRefused: Story = {
 };
 
 export const ChosenColumns: Story = {
-  name: 'Owner, chosen table columns',
+  name: 'Choose table columns',
   render: () => (
     <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?layout=table&columns=title,status`} />
   ),
@@ -343,7 +344,7 @@ export const ChosenColumns: Story = {
 };
 
 export const SelectedLabelChoice: Story = {
-  name: 'Owner, existing label chosen for selected entries',
+  name: 'Review a label for selected entries',
   beforeEach: () => memberShelf('populated'),
   parameters: {
     admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
@@ -373,7 +374,7 @@ function movieLabel() {
 }
 
 export const TypeSelected: Story = {
-  name: 'Owner, Type selected',
+  name: 'Filter to movies',
   beforeEach: () => setLibraryEntriesStoryMode('type-filter'),
   render: () => <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?layout=list&size=l`} />,
   play: async (context) => {
@@ -396,7 +397,7 @@ export const TypeSelected: Story = {
 };
 
 export const TypeNoMatch: Story = {
-  name: 'Owner, no entries match Type',
+  name: 'No movies on the shelf',
   beforeEach: () => setLibraryEntriesStoryMode('type-empty'),
   render: () => (
     <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?type=schema%3AMovie&layout=list&size=l`} />
@@ -416,7 +417,7 @@ export const TypeNoMatch: Story = {
 };
 
 export const TypePickerUnavailable: Story = {
-  name: 'Owner, Type picker failed with shelf retained',
+  name: 'Keep the shelf when types fail to load',
   beforeEach: () => {
     setLibraryEntriesStoryMode('type-filter');
     setLibraryTypesStoryState('unavailable');
@@ -466,7 +467,7 @@ async function openLibraryDestinations(canvasElement: HTMLElement) {
 }
 
 export const OwnerProgressRoundTrip: Story = {
-  name: 'Open a reading record from Library and return',
+  name: 'Open a reading record and return',
   parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
   render: () => (
     <PageStory
@@ -606,7 +607,7 @@ export const StateSelector: Story = {
 };
 
 export const MemberSparse: Story = {
-  name: 'Owner, 3 entries',
+  name: 'Three entries',
   beforeEach: () => memberShelf('sparse'),
   render: () => (
     <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=table" />
@@ -622,7 +623,7 @@ export const MemberSparse: Story = {
 
 export const MemberLarge: Story = {
   parameters: ownerParameters,
-  name: `Owner, ${largeShelfCount} entries`,
+  name: 'Browse a large shelf',
   beforeEach: () => memberShelf('large'),
   render: () => (
     <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=table" />
@@ -698,7 +699,7 @@ export const MemberLargeFinalPage: Story = {
 };
 
 export const MemberInvalidatedPage: Story = {
-  name: 'Owner, saved page no longer available',
+  name: 'Saved page no longer available',
   beforeEach: () => memberShelf('large'),
   render: () => (
     <PageStory
@@ -711,7 +712,7 @@ export const MemberInvalidatedPage: Story = {
 };
 
 export const MemberExtended: Story = {
-  name: 'Owner, beyond direct page range',
+  name: 'Beyond the numbered pages',
   beforeEach: () => memberShelf('extended'),
   render: () => (
     <PageStory
@@ -724,7 +725,7 @@ export const MemberExtended: Story = {
 };
 
 export const MemberTitlePages: Story = {
-  name: 'Owner, title fragment across pages',
+  name: 'Find matching titles across pages',
   beforeEach: () => memberShelf('large'),
   render: () => (
     <PageStory
@@ -759,7 +760,7 @@ export const MemberTitleMatching: Story = {
 };
 
 export const MemberFiltered: Story = {
-  name: 'Owner, status and type selected',
+  name: 'Filter by status and type',
   beforeEach: () => memberShelf('populated'),
   render: () => (
     <PageStory
@@ -772,7 +773,7 @@ export const MemberFiltered: Story = {
 };
 
 export const MemberSelected: Story = {
-  name: 'Owner, selected page across layouts',
+  name: 'Keep selection across layouts',
   parameters: {
     admitted: [
       'personal_library',
@@ -819,7 +820,7 @@ export const MemberSelected: Story = {
 };
 
 export const SelectedOnTwoShelfPages: Story = {
-  name: 'Owner, review status on the current shelf page',
+  name: 'Review status on the current page',
   parameters: ownerParameters,
   beforeEach: () => memberShelf('large'),
   render: () => (
@@ -845,13 +846,13 @@ export const SelectedOnTwoShelfPages: Story = {
 };
 
 export const FirstUse: Story = {
-  name: 'Owner, empty first use',
+  name: 'First visit to an empty shelf',
   beforeEach: () => memberShelf('first-use'),
   render: () => <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library" />,
 };
 
 export const MemberLabel: Story = {
-  name: 'Owner, independent label selected',
+  name: 'Filter by label',
   beforeEach: () => memberShelf('populated'),
   render: () => (
     <PageStory visitor="Signed In" path="/library?label=0192f3a0-6c1e-7b2a-9d4e-000000000801&layout=list" />
@@ -859,7 +860,7 @@ export const MemberLabel: Story = {
 };
 
 export const RestartTitleLookup: Story = {
-  name: 'Owner, resume a title search after a page expires',
+  name: 'Resume an expired title search',
   beforeEach: () => memberShelf('populated'),
   render: () => (
     <PageStory
@@ -870,15 +871,27 @@ export const RestartTitleLookup: Story = {
 };
 
 export const MemberPreparing: Story = {
-  name: 'Owner, prepare titles for a private prefix',
+  name: 'Prepare a title prefix search',
   beforeEach: () => memberShelf('preparing'),
   render: () => (
     <PageStory visitor="Signed In" path="/library?orderBy=title&direction=asc&layout=list&titlePrefix=The" />
   ),
 };
 
+export const PreparingOrderFocus: Story = {
+  ...MemberPreparing,
+  name: 'Keep focus on the title order while the shelf is preparing',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas }) => {
+    const title = (direction: string) => [m.library_sort_by(), m.library_column_title(), direction].join(' ');
+    await chooseSortOption(await canvas.findByRole('button', { name: title('A–Z') }), 'Z–A');
+    const reversed = await canvas.findByRole('button', { name: title('Z–A') });
+    await waitFor(() => expect(reversed).toHaveFocus());
+  },
+};
+
 export const MemberUnavailable: Story = {
-  name: 'Owner, source-local retry',
+  name: 'Retry loading the shelf',
   beforeEach: () => memberShelf('unavailable'),
   render: () => <PageStory visitor="Signed In" path="/library?state=in_progress&layout=list" />,
 };

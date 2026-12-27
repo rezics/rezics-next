@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -217,18 +218,26 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
           restart: () => move(firstPosition()),
           toolbar: (coverage, sort) => (
             <>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b py-1 text-sm">
-                <Button
-                  variant="link"
-                  className="ui-control px-0"
-                  onClick={() => edit(discoverySearchHref(locale, state))}
-                >
-                  {m.search_edit_criteria()}
-                </Button>
-                {ready && <span className="ms-auto text-muted-foreground">{sort}</span>}
-                {coverage}
-                {reading.refresh}
-              </div>
+              <ListToolbar
+                label={m.search_results()}
+                className="gap-x-3 border-b py-1 text-sm"
+                scope={
+                  <Button
+                    variant="link"
+                    className="ui-control px-0"
+                    onClick={() => edit(discoverySearchHref(locale, state))}
+                  >
+                    {m.search_edit_criteria()}
+                  </Button>
+                }
+                sort={ready && <span className="text-muted-foreground">{sort}</span>}
+                actions={
+                  <>
+                    {coverage}
+                    {reading.refresh}
+                  </>
+                }
+              />
               {ready && pages()}
               {reading.notice}
             </>

@@ -74,7 +74,7 @@ qualified Web artifact with the [hosted release tool](../../tools/release/README
 ## Storybook and page recordings
 
 Run `bun run --cwd apps/web storybook` for the interactive Web catalogue on port 6006. Use
-[the review guide](docs/storybook.md) to find the Book, Anime, Game, Home and Library entries and
+[the review guide](docs/storybook.md) to find the Book, Library, Studio, Anime, Game and Home entries and
 [the recording workflow](docs/storybook.md#fixture-and-recording-workflow) to choose recorded data or a fake.
 For [screenshots](docs/storybook.md#screenshots), select a narrow set explicitly. The default covers every story,
 all eight locales and both themes.

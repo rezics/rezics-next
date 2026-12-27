@@ -9,7 +9,48 @@ Use the [Web cost units](../README.md#cost) for outbound requests and size limit
 
 - **Touches:** URL, locale cookie, then weighted `Accept-Language`, then English; redirect before page loaders
 - **Bound:** K/D/R/A = 0; no body buffered; header parsing/sorting depends on header length, not database size
-- **Growth check:** `tests/request-cost.test.ts`: `locale resolution stays within its bound as s grows`
+- **Growth check:** [Locale redirect and Search shell](../tests/request-cost.test.ts) counts page and Auth reads.
+
+## Product addresses
+
+Link straight to `/knowledge`, `/studio/conversations` or [any published Zone](../../../docs/zones.md#routes-and-native-declarations)
+on the main site. The usual locale redirect skips Home. A [Path](../../../docs/paths.md) can give a Zone a public name.
+
+For a dedicated first-party address, set the optional Web Worker text binding `PRODUCT_ENTRIES` to a JSON array.
+For example, these two addresses open Notes and an authored Zone home.
+
+```json
+[
+  { "origin": "https://notes.example.test", "product": "notes" },
+  { "origin": "https://club.example.test", "zoneId": "0193ca00-0000-7000-8000-000000000029" }
+]
+```
+
+Use one exact HTTPS origin per entry, with a lowercase DNS name and no trailing slash, wildcard, credentials,
+path or query. Give it either a native lowercase Zone UUID or a key from the [product routes](../src/product-entry.server.ts).
+The keys are `notes`, `studio`, `conversations`, `library`, `discussions`, `search`, `catalogue`, `realms` and `zones`.
+The list accepts up to 32 entries and 8,192 characters. A duplicate, invalid entry or collision with the
+Website, Auth, native sign-in or Kernel origins disables the list. Omit the binding to disable all aliases.
+
+Only GET and HEAD at `/` or an exact locale root such as `/ja` or `/ja/` select an entry. A private, uncached 302
+opens the fixed route on the configured HTTPS `PUBLIC_ORIGIN`. The request query and fragment stay behind.
+A bare address lets the main site apply its own language cookie. An explicit locale goes straight to that
+language. For example, `conversations` at `/ja` opens `/ja/studio/conversations`. The destination checks
+[sign-in and return](auth.md#session-and-credential-boundaries), disclosure and platform gates as usual.
+Canonical links, deep links, other origins and other requests keep their existing routing.
+
+A named entry costs zero K/D/R/A before the destination. An explicit Zone ID costs two IP rate-limit calls
+and at most one [anonymous metadata read](../src/zones/public-zone-read.ts) with a three-second deadline.
+Only the exact public Zone with Home in navigation can supply a redirect. A missing confirmation returns
+an uncached 404 with no location. A missing Kernel binding returns 503. [Entry coverage](../tests/product-entry.test.ts)
+checks withdrawal between requests and refusal before the read.
+
+[Worker configuration](../cloudflare.config.ts) also passes through the optional [Zone home settings](../../../docs/zones.md#public-directory)
+and `GUEST_SIDEBAR_ZONE_IDS`. Omit unused Zone IDs entirely. A blank value counts as an explicit selection.
+
+The [hosted release](../../../tools/release/README.md#adding-main) currently binds the main site only.
+Activation requires separate release support for the optional bindings, verified ownership and HTTPS routing
+of just the dedicated roots to Web. Keep these origins out of `SITE_ORIGINS` and Account registration.
 
 ## Signed-in routes
 

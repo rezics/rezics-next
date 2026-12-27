@@ -81,7 +81,8 @@ function InsightsExample({ scope, page }: { scope: Scope; page: Result }) {
 }
 
 const meta = {
-  title: 'Studio/Insights/Operational activity',
+  title: 'Studio/Insights',
+  id: 'studio-insights-operational-activity',
   component: InsightsExample,
   parameters: {
     layout: 'fullscreen',
@@ -167,6 +168,7 @@ export const ReviewerAccessLost: Story = {
   play: async ({ canvasElement }) => checkDenied(await within(canvasElement).findByRole('article')),
 };
 export const AuthorChoosingABook: Story = {
+  name: 'Choose a book',
   args: {
     scope: { kind: 'inventory', page: null },
     page: {
@@ -197,6 +199,7 @@ export const AuthorChoosingABook: Story = {
   },
 };
 export const ReleaseAndWithdrawal: Story = {
+  name: 'Releases and withdrawals',
   args: { scope: author, page: book },
   tags: ['interaction'],
   play: async ({ canvasElement }) => {

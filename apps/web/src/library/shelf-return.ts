@@ -15,7 +15,7 @@ import type { ShelfRow } from './shelf-rows';
 import type { ShelfSort } from './shelf-params';
 
 const entries = new WeakMap<AnyRouter, { viewer: string; key: string }>();
-const sortFocus = new WeakMap<AnyRouter, { viewer: string; key: string; field: ShelfColumnId }>();
+const sortFocus = new WeakMap<AnyRouter, { viewer: string; key: string; field: ShelfColumnId | 'menu' }>();
 
 // The same author can appear under several titles or as a work in their own right.
 function workLink(region: HTMLElement, key: string) {
@@ -29,6 +29,44 @@ export type OpenShelfChapter = (event: MouseEvent<HTMLAnchorElement>, entry: Per
 // Only an in-memory focus key. A fresh entry for the same edition cannot inherit this return.
 function chapterKey(entry: PersonalLibraryEntry) {
   return 'chapter:' + entry.subjectId + ':' + entry.incarnationId + ':' + browserSessionOwner.getSnapshot().revision;
+}
+
+// The toolbar survives a preparing or unavailable read, even when the result rows do not.
+export function useShelfSortReturn(region: RefObject<HTMLElement | null>, current?: () => boolean) {
+  const router = useRouter({ warn: false });
+  const session = useSession();
+  const viewer = session.state === 'signed-in' ? session.subject : undefined;
+  useLayoutEffect(() => {
+    const page = region.current;
+    if (!router || !viewer || !page || (current && !current())) return;
+    const sorted = sortFocus.get(router);
+    if (!sorted) return;
+    sortFocus.delete(router);
+    if (
+      sorted.viewer !== viewer ||
+      sorted.key !== router.history.location.state.__TSR_key ||
+      page.ownerDocument.activeElement !== page.ownerDocument.body
+    )
+      return;
+    const header =
+      sorted.field !== 'menu'
+        ? page.querySelector<HTMLButtonElement>(`th[data-shelf-column="${sorted.field}"][aria-sort] button`)
+        : null;
+    const control = header ?? page.querySelector<HTMLButtonElement>('[data-shelf-sort] button');
+    const collapsed = control?.closest('details:not([open])');
+    if (collapsed) collapsed.querySelector('summary')?.focus();
+    else control?.focus();
+  });
+
+  return (field: ShelfColumnId | 'menu') => {
+    if (!router || !viewer || (current && !current())) return;
+    if (field !== 'menu' && !region.current?.querySelector(`th[data-shelf-column="${field}"] button:focus`)) return;
+    const stop = router.history.subscribe(({ action, location }) => {
+      stop();
+      const key = location.state.__TSR_key;
+      if (action.type === 'PUSH' && key) sortFocus.set(router, { viewer, key, field });
+    });
+  };
 }
 
 export function useShelfReturn(
@@ -45,20 +83,6 @@ export function useShelfReturn(
   useLayoutEffect(() => {
     const page = region.current;
     if (!router || !viewer || !page || typeof requestAnimationFrame === 'undefined') return;
-    // Sorting replaces the entire window. Only the exact next visit may take focus
-    // back to the activated header, and only if the reader hasn't moved on.
-    const sorted = sortFocus.get(router);
-    if (sorted) {
-      sortFocus.delete(router);
-      if (
-        sorted.viewer === viewer &&
-        sorted.key === router.history.location.state.__TSR_key &&
-        page.ownerDocument.activeElement === page.ownerDocument.body &&
-        (!current || current())
-      ) {
-        page.querySelector<HTMLButtonElement>(`th[data-shelf-column="${sorted.field}"][aria-sort] button`)?.focus();
-      }
-    }
     // Let the shelf settle after the phone navigation measures its clearance.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
@@ -93,14 +117,6 @@ export function useShelfReturn(
   }
 
   return {
-    rememberSort(field: ShelfColumnId) {
-      if (!router || !viewer || !region.current?.querySelector(`th[data-shelf-column="${field}"] button:focus`)) return;
-      const stop = router.history.subscribe(({ action, location }) => {
-        stop();
-        const key = location.state.__TSR_key;
-        if (action.type === 'PUSH' && key) sortFocus.set(router, { viewer, key, field });
-      });
-    },
     openChapter(event: MouseEvent<HTMLAnchorElement>, entry: PersonalLibraryEntry) {
       if (
         event.defaultPrevented ||

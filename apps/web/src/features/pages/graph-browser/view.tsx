@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { IdentifierDetail } from '../../../resource-identifier';
 import { ChevronRight } from 'lucide-react';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
@@ -1663,41 +1664,45 @@ export function GraphBrowserPage({
           )}
           {!!(read.graph.nodes.length || read.graph.edges.length) && (
             <>
-              <div
-                className="max-lg:sticky max-lg:top-[var(--shell-rail-top,0px)] z-10 flex min-w-0 flex-wrap items-center gap-x-1 border-b bg-background py-1"
-                role="group"
-                aria-label={m.graph_explore_view({}, o)}
-              >
-                <Button
-                  type="button"
-                  variant={viewMode === 'list' ? 'default' : 'outline'}
-                  className={actionClass}
-                  aria-pressed={viewMode === 'list'}
-                  aria-controls={workspaceId}
-                  onClick={() => setViewMode('list')}
-                >
-                  {m.graph_explore_list({}, o)}
-                </Button>
-                <Button
-                  type="button"
-                  variant={viewMode === 'diagram' ? 'default' : 'outline'}
-                  className={actionClass}
-                  aria-pressed={viewMode === 'diagram'}
-                  aria-controls={workspaceId}
-                  onClick={() => setViewMode('diagram')}
-                >
-                  {m.graph_explore_diagram({}, o)}
-                </Button>
-                <Button
-                  type="button"
-                  variant="link"
-                  className={`${actionClass} ms-auto`}
-                  aria-controls={inspectorId}
-                  onClick={() => detailHeadingRef.current?.focus()}
-                >
-                  {preview ? m.graph_explore_preview({}, o) : m.graph_explore_inspect({}, o)}
-                </Button>
-              </div>
+              <ListToolbar
+                className="max-lg:sticky max-lg:top-[var(--shell-rail-top,0px)] z-10 border-b bg-background py-1"
+                label={m.graph_explore_view({}, o)}
+                view={
+                  <>
+                    <Button
+                      type="button"
+                      variant={viewMode === 'list' ? 'default' : 'outline'}
+                      className={actionClass}
+                      aria-pressed={viewMode === 'list'}
+                      aria-controls={workspaceId}
+                      onClick={() => setViewMode('list')}
+                    >
+                      {m.graph_explore_list({}, o)}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={viewMode === 'diagram' ? 'default' : 'outline'}
+                      className={actionClass}
+                      aria-pressed={viewMode === 'diagram'}
+                      aria-controls={workspaceId}
+                      onClick={() => setViewMode('diagram')}
+                    >
+                      {m.graph_explore_diagram({}, o)}
+                    </Button>
+                  </>
+                }
+                actions={
+                  <Button
+                    type="button"
+                    variant="link"
+                    className={`${actionClass} ms-auto`}
+                    aria-controls={inspectorId}
+                    onClick={() => detailHeadingRef.current?.focus()}
+                  >
+                    {preview ? m.graph_explore_preview({}, o) : m.graph_explore_inspect({}, o)}
+                  </Button>
+                }
+              />
               <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
                 <div inert={!!applying} id={workspaceId} className="min-w-0 space-y-4">
                   <div hidden={viewMode !== 'list'}>

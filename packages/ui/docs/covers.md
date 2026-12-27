@@ -49,7 +49,9 @@ unless the selected crop specifies its own focus.
 ### Typographic placeholder
 
 The Subject ID fixes the background color across surfaces and themes. Light text has at least
-5.5:1 contrast. Below 64 px show one centered image icon. From 64 px show the title in the Work
+5.5:1 contrast. Portrait frames use a narrow binding, a subtle line pattern below the title and
+centered type. Below 64 px show one centered open book for a Book, or an image icon for other types.
+From 64 px show the title in the Work
 typeface, even beside a visible title, and the available creator or Type byline in the interface face.
 Wrap at word boundaries or between CJK characters. Shrink long words to fit and clamp excess lines.
 

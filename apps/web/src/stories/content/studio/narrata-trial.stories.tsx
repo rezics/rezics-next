@@ -12,7 +12,7 @@ import { bookPath, manuscriptPreview, placedChapterPath, prepareManuscript } fro
 
 const ready = { timeout: 20_000 };
 const meta = {
-  title: 'Content/Studio/Play a draft',
+  title: 'Studio/Gamebooks/Play a draft',
   id: 'connected-studio-narrata-trial',
   parameters: { layout: 'fullscreen' },
   play: async ({ canvasElement }) => {

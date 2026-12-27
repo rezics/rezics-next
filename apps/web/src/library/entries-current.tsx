@@ -1,13 +1,12 @@
 import { Menu } from '@rezics/ui/menu';
 import { LibraryDisclosureSummary } from './disclosure-summary';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useId, useState } from 'react';
-import { LayoutGridIcon, ListIcon, Table2Icon, SlidersHorizontalIcon } from 'lucide-react';
-import { useNavigate } from '@tanstack/react-router';
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { ToolbarButton } from '@rezics/ui/toolbar';
+import { LayoutGridIcon, ListIcon, Table2Icon } from 'lucide-react';
+import { useHydrated, useNavigate } from '@tanstack/react-router';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import type { LibraryEntryStateWrite } from './entries-read';
@@ -18,7 +17,6 @@ import {
   shelfLayouts,
   shelfSizes,
   explicitShelfDisplay,
-  validateShelfSearch,
   type ShelfSort,
   type ShelfLayout,
   type ShelfSize,
@@ -28,7 +26,6 @@ import {
 } from './shelf-params';
 import { replaceShelfAddress, shelfIntentWith, type ShelfPresentationResolution } from './shelf-preferences';
 import { ShelfColumnsControl } from './shelf-columns';
-import { useHydrated } from './shelf-rows';
 
 type Display = ShelfDisplay;
 const layoutIcons = { grid: LayoutGridIcon, list: ListIcon, table: Table2Icon };
@@ -262,208 +259,128 @@ export function DisplayControls({
     </div>
   );
   if (inline) return choices;
+  const LayoutIcon = layoutIcons[display.layout];
   return (
     <Menu
       closeOnNavigation
       title={m.library_shelf_tools()}
       trigger={
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="ui-touch-target"
-          aria-label={m.library_shelf_tools()}
-          title={m.library_shelf_tools()}
+        <ToolbarButton
+          label={m.library_shelf_tools()}
+          title={`${m.library_shelf_tools()} · ${layoutLabel(display.layout)}`}
+          icon={<LayoutIcon />}
+          disclosure
+          compact
           data-shelf-view={display.layout}
-        >
-          <SlidersHorizontalIcon aria-hidden />
-        </Button>
+        />
       }
       content={choices}
     />
   );
 }
 
-/** Ordinary URL form works before hydration and resets the keyset when the selected predicate changes. */
-export function SortControls({
-  compact = false,
-  locale,
-  state,
-  type,
-  display,
-  sort,
-  presentation,
-  isCurrent,
-}: {
-  compact?: boolean;
-  locale: string;
-  state?: string;
-  type?: string;
-  display: Display;
-  sort: ShelfSort;
-  presentation?: ShelfPresentationResolution;
-  isCurrent?: () => boolean;
-}) {
-  const orderSelectId = useId();
-  const directionSelectId = useId();
-  const navigate = useNavigate();
-  const entries = useOperation('library_entry.list');
-  const progress = useOperation('progress_session.list');
-  const address = JSON.stringify([
-    locale,
-    state,
-    type,
-    display.layout,
-    display.size,
-    display.columns,
-    sort.orderBy,
-    sort.direction,
-  ]);
-  const [selection, setSelection] = useState({ address, ...sort });
-  // Replace pending edits with a newly supplied address without remounting focused controls.
-  if (selection.address !== address) setSelection({ address, ...sort });
-  const scoreOrder = selection.orderBy === 'personalScore';
-  const priorityOrder = selection.orderBy === 'priority';
-  if (!entries || !progress) return null;
-  const orderOptions = [
+function shelfOrderOptions() {
+  return [
     { value: 'lastActivity', label: m.library_sort_activity() },
     { value: 'createdAt', label: m.library_sort_created() },
     { value: 'finishedAt', label: m.library_sort_finished() },
     { value: 'priority', label: m.library_rich_entry_priority() },
     { value: 'title', label: m.library_column_title() },
     { value: 'personalScore', label: m.library_score_order() },
-  ];
-  const directionOptions = [
-    {
-      value: 'desc',
-      label: priorityOrder
-        ? m.library_priority_descending()
-        : scoreOrder
-          ? m.library_score_highest()
-          : selection.orderBy === 'title'
-            ? 'Z–A'
-            : m.library_sort_newest(),
-    },
-    {
-      value: 'asc',
-      label: priorityOrder
-        ? m.library_priority_ascending()
-        : scoreOrder
-          ? m.library_score_lowest()
-          : selection.orderBy === 'title'
-            ? 'A–Z'
-            : m.library_sort_oldest(),
-    },
-  ];
-  const form = (
-    <form
-      method="get"
-      action={`/${locale}/library`}
-      className="flex flex-wrap items-end gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!(isCurrent?.() ?? true)) return;
-        const changed = selection.orderBy !== sort.orderBy || selection.direction !== sort.direction;
-        const next: ShelfPresentationIntent = presentation
-          ? shelfIntentWith(
-              presentation,
-              {
-                ...(selection.orderBy !== sort.orderBy ? { orderBy: selection.orderBy } : {}),
-                ...(selection.direction !== sort.direction ? { direction: selection.direction } : {}),
-              },
-              { clearCursor: changed },
-            )
-          : validateShelfSearch(Object.fromEntries(new FormData(event.currentTarget)));
-        void navigate({ to: '/library', search: (previous) => replaceShelfAddress(previous, next) });
-      }}
-    >
-      {state ? <input type="hidden" name="state" value={state} /> : null}
-      {type ? <input type="hidden" name="type" value={type} /> : null}
-      {display.layoutExplicit ? <input type="hidden" name="layout" value={display.layout} /> : null}
-      {display.sizeExplicit ? <input type="hidden" name="size" value={display.size} /> : null}
-      {display.columnsExplicit && display.columns ? (
-        <input type="hidden" name="columns" value={display.columns} />
-      ) : null}
-      <Field className="grid min-w-0 max-w-full gap-1 text-sm">
-        <FieldLabel id={`${orderSelectId}-label`} htmlFor={orderSelectId}>
-          {m.library_sort_by()}
-        </FieldLabel>
-        <Select<string, false>
-          items={orderOptions}
-          name="orderBy"
-          value={selection.orderBy}
-          onValueChange={(value) => {
-            if (value === null || !(isCurrent?.() ?? true)) return;
-            const orderBy = validateShelfSearch({ orderBy: value }).orderBy;
-            if (orderBy) setSelection({ ...selection, orderBy });
-          }}
-        >
-          <SelectTrigger
-            id={orderSelectId}
-            aria-labelledby={`${orderSelectId}-label`}
-            className="ui-touch-target w-full max-w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {orderOptions.map(({ value, label, ...itemProps }) => (
-                <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field className="grid min-w-0 max-w-full gap-1 text-sm">
-        <FieldLabel id={`${directionSelectId}-label`} htmlFor={directionSelectId}>
-          {m.library_sort_direction()}
-        </FieldLabel>
-        <Select<string, false>
-          items={directionOptions}
-          name="direction"
-          value={selection.direction}
-          onValueChange={(value) => {
-            if (value === null || !(isCurrent?.() ?? true)) return;
-            const direction = validateShelfSearch({ direction: value }).direction;
-            if (direction) setSelection({ ...selection, direction });
-          }}
-        >
-          <SelectTrigger
-            id={directionSelectId}
-            aria-labelledby={`${directionSelectId}-label`}
-            className="ui-touch-target w-full max-w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            <SelectGroup>
-              {directionOptions.map(({ value, label, ...itemProps }) => (
-                <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      <Button type="submit" variant="outline" className="ui-control">
-        {m.library_sort_apply()}
-      </Button>
-    </form>
-  );
-  if (!compact) return form;
+  ] as const;
+}
+
+function directionLabels(order: ShelfSort['orderBy']) {
+  switch (order) {
+    case 'priority':
+      return { asc: m.library_priority_ascending(), desc: m.library_priority_descending() };
+    case 'personalScore':
+      return { asc: m.library_score_lowest(), desc: m.library_score_highest() };
+    case 'title':
+      return { asc: 'A–Z', desc: 'Z–A' };
+    default:
+      return { asc: m.library_sort_oldest(), desc: m.library_sort_newest() };
+  }
+}
+
+/** A new field starts in its natural order. Pin both values so a saved default cannot reverse it. */
+export function SortControls({
+  locale,
+  first,
+  sort,
+  onSort,
+  isCurrent,
+}: {
+  locale: string;
+  first: ShelfPresentationIntent;
+  sort: ShelfSort;
+  onSort?: (() => void) | undefined;
+  isCurrent?: () => boolean;
+}) {
+  const navigate = useNavigate();
+  const hydrated = useHydrated();
+  const entries = useOperation('library_entry.list');
+  const progress = useOperation('progress_session.list');
+  if (!entries || !progress) return null;
+  const titleLookup = !!(first.titleContains || first.titlePrefix);
+  const options = shelfOrderOptions().filter(({ value }) => !titleLookup || value === 'title');
+  const shortLabels: Partial<Record<ShelfSort['orderBy'], string>> = {
+    priority: m.library_sort_priority(),
+    personalScore: m.library_sort_score(),
+  };
+  const labels = directionLabels(sort.orderBy);
+  const byField = (orderBy: ShelfSort['orderBy']): ShelfSort =>
+    orderBy === sort.orderBy
+      ? sort
+      : { orderBy, direction: orderBy === 'priority' || orderBy === 'title' ? 'asc' : 'desc' };
+  const select = (next: ShelfSort) => {
+    if (!(isCurrent?.() ?? true) || (next.orderBy === sort.orderBy && next.direction === sort.direction)) return;
+    onSort?.();
+    void navigate({ to: '/library', search: (previous) => replaceShelfAddress(previous, { ...first, ...next }) });
+  };
+  if (!hydrated) {
+    const link = (next: ShelfSort, label: string) => (
+      <a
+        key={next.orderBy + next.direction}
+        className="ui-menu-row aria-[current=page]:font-semibold"
+        aria-current={next.orderBy === sort.orderBy && next.direction === sort.direction ? 'page' : undefined}
+        href={shelfHref(locale, { ...first, ...next })}
+      >
+        {label}
+      </a>
+    );
+    return (
+      <details className="min-w-0 max-w-full" data-shelf-sort>
+        <LibraryDisclosureSummary className="text-sm">{m.library_sort_by()}</LibraryDisclosureSummary>
+        {!titleLookup && (
+          <nav aria-label={m.library_sort_by()}>{options.map(({ value, label }) => link(byField(value), label))}</nav>
+        )}
+        <nav aria-label={m.library_sort_direction()} className="border-t">
+          {link({ ...sort, direction: 'asc' }, labels.asc)}
+          {link({ ...sort, direction: 'desc' }, labels.desc)}
+        </nav>
+      </details>
+    );
+  }
   return (
-    <details className="min-w-0 max-w-full" data-shelf-sort>
-      <LibraryDisclosureSummary className="text-sm">
-        <span className="max-md:sr-only">{m.library_sort_by()} · </span>
-        <span className="max-[23rem]:text-[13px]">
-          {orderOptions.find(({ value }) => value === sort.orderBy)?.label}
-          {sort.direction === 'asc' ? ' ↑' : ' ↓'}
-        </span>
-      </LibraryDisclosureSummary>
-      {form}
-    </details>
+    <div data-shelf-sort className="min-w-0 max-w-full">
+      <SortMenu
+        label={m.library_sort_by()}
+        value={sort.orderBy}
+        options={options}
+        onValueChange={(field) => select(byField(field))}
+        direction={{
+          label: m.library_sort_direction(),
+          value: sort.direction,
+          ascending: labels.asc,
+          descending: labels.desc,
+          onValueChange: (direction) => select({ ...sort, direction }),
+        }}
+        triggerLabel={shortLabels[sort.orderBy]}
+        className="@max-sm/toolbar:gap-1 @max-sm/toolbar:px-1 @max-sm/toolbar:[&>svg]:hidden @max-[22rem]/toolbar:text-[13px] @max-sm/toolbar:max-w-[clamp(5rem,100cqw-14rem,7.5rem)] @max-sm/toolbar:text-balance @max-sm/toolbar:whitespace-normal @max-sm/toolbar:leading-tight @max-[20rem]/toolbar:px-0.5"
+        closeOnNavigation
+      />
+    </div>
   );
 }
 

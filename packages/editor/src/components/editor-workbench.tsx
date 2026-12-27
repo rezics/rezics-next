@@ -1,6 +1,7 @@
 'use client';
 
 import type { DocumentProfile } from '@rezics/document';
+import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import type { Editor } from '@tiptap/core';
@@ -71,6 +72,8 @@ export type EditorWorkbenchHandle = {
 
 type Props = {
   editor: Editor;
+  primaryToolbar: ReactNode;
+  docked: boolean;
   profile: DocumentProfile;
   labels: RichTextEditorLabels;
   workbenchLabels?: Partial<EditorWorkbenchLabels>;
@@ -101,6 +104,8 @@ const selectionCommandIds = new Set(['ruby', 'footnote', 'language', 'textStyle'
 /** Tools subscribe locally; the editor root never renders on ordinary document transactions. */
 export function EditorWorkbench({
   editor,
+  primaryToolbar,
+  docked,
   profile,
   labels,
   workbenchLabels,
@@ -131,7 +136,9 @@ export function EditorWorkbench({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
   const moreButton = useRef<HTMLButtonElement>(null);
+  const utilities = useRef<HTMLDivElement>(null);
   const showMore = !toolbarHidden && preset !== 'compact';
+  const foldUtilities = Boolean(primaryToolbar) && showMore && !moreOpen && !docked;
   const moreLabel = labels.moreTools ?? productControlLabels.moreTools;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [outlineOverride, setOutlineOverride] = useState<boolean>();
@@ -350,9 +357,25 @@ export function EditorWorkbench({
         role="group"
         aria-label={text.commandPalette}
       >
+        {primaryToolbar ? (
+          <div
+            className={cn(
+              'min-w-0 basis-full',
+              foldUtilities && '@max-[30rem]/utilities:flex-1',
+              docked && '@max-[30rem]/utilities:h-0 @max-[30rem]/utilities:basis-0',
+            )}
+          >
+            {primaryToolbar}
+          </div>
+        ) : null}
         <div
+          ref={utilities}
+          id={moreId + '-utilities'}
           data-slot="editor-utility-actions"
-          className="@container/editor-actions flex min-w-0 flex-1 flex-wrap items-center gap-0.5 px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11"
+          className={cn(
+            '@container/editor-actions flex min-w-0 flex-1 flex-wrap items-center gap-0.5 px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11',
+            foldUtilities && '@max-[30rem]/utilities:hidden focus-within:flex',
+          )}
         >
           {preset !== 'compact' ? (
             <Button
@@ -440,15 +463,23 @@ export function EditorWorkbench({
             aria-label={moreLabel}
             title={moreLabel}
             aria-expanded={moreOpen}
-            aria-controls={moreId}
-            className="size-9 px-0 text-muted-foreground @min-[32rem]/utilities:w-auto @min-[32rem]/utilities:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-controls={primaryToolbar ? moreId + '-utilities ' + moreId : moreId}
+            className="size-9 px-0 text-muted-foreground @min-[48rem]/utilities:w-auto @min-[48rem]/utilities:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              if (isCurrent()) setMoreOpen((open) => !open);
+            onClick={(event) => {
+              if (!isCurrent()) return;
+              // At small widths More also reveals the utility buttons before this trigger in tab order.
+              if (!moreOpen && event.detail === 0 && !utilities.current?.getClientRects().length) {
+                requestAnimationFrame(() => {
+                  if (isCurrent() && moreButton.current?.ownerDocument.activeElement === moreButton.current)
+                    utilities.current?.querySelector('button')?.focus();
+                });
+              }
+              setMoreOpen((open) => !open);
             }}
           >
             <Ellipsis aria-hidden="true" />
-            <span className="hidden @min-[32rem]/utilities:inline">{moreLabel}</span>
+            <span className="hidden @min-[48rem]/utilities:inline">{moreLabel}</span>
           </Button>
         ) : null}
         {!readOnly ? (
@@ -494,9 +525,23 @@ export function EditorWorkbench({
       {pinned.length && !toolsCollapsed && !toolbarHidden && !readOnly ? (
         <TooltipProvider>
           <div
-            role="toolbar"
+            role="group"
             aria-label={text.pinnedCommands}
-            className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain md:flex-wrap"
+            className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain md:flex-wrap pointer-coarse:[&>button]:min-h-11"
+            onKeyDownCapture={(event) => {
+              if (
+                event.key === 'Escape' &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229 &&
+                event.currentTarget.contains(event.target as Node) &&
+                isCurrent() &&
+                !editor.view.composing
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                editor.view.focus();
+              }
+            }}
           >
             {pinned.map((command) => (
               <ActionButton

@@ -109,7 +109,7 @@ test('cursor search is validated and passed to an anonymous collection loader', 
           filters?: Record<string, string | string[]>;
         };
         loaderDeps: (input: { search: { cursor?: string; filters?: Record<string, string | string[]> } }) => unknown;
-        loader: (input: unknown) => Promise<unknown>;
+        loader: { handler: (input: unknown) => Promise<unknown> };
       };
     }
   ).options;
@@ -121,7 +121,7 @@ test('cursor search is validated and passed to an anonymous collection loader', 
 
   const reads: { queryKey: readonly unknown[] }[] = [];
   const page = { id: 'collection-1' };
-  const loaded = await options.loader({
+  const loaded = await options.loader.handler({
     params: { id: 'collection-1' },
     deps,
     context: {

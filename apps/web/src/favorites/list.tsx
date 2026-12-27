@@ -1,3 +1,5 @@
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { postAuthorName } from './post';
 import {
@@ -28,13 +30,7 @@ import { PageHeading } from '../shell/page-heading';
 import { AddToCollection } from './save-dialog';
 import { LinkVisibility } from './link-visibility';
 import { SavedItem, savedIdentity } from './saved-item';
-import {
-  favoriteNoteLimit,
-  parseFavoriteSort,
-  type FavoriteCommand,
-  type FavoriteEntry,
-  type FavoriteSort,
-} from './contract';
+import { favoriteNoteLimit, type FavoriteCommand, type FavoriteEntry, type FavoriteSort } from './contract';
 import type { FavoriteMoveBatch } from './current';
 import { SelectedFavoriteLinks } from './selected-links';
 
@@ -195,7 +191,6 @@ export function FavoritesList({
   useLayoutEffect(() => {
     setActions(undefined);
   }, [filters, sort, selecting]);
-  const sortId = useId();
   const textId = useId();
   const kindId = useId();
   const returning = useRef(returnEntry);
@@ -316,57 +311,72 @@ export function FavoritesList({
       {showControls ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
           <legend className={inHeader ? 'sr-only' : 'font-medium'}>{m.favorites_filter_loaded()}</legend>
-          <div className="flex flex-wrap items-center gap-2">
-            {!inHeader && (
-              <div className="min-w-0 grow basis-full sm:basis-44">
-                <label className="sr-only" htmlFor={textId}>
-                  {m.favorites_filter_note()}
-                </label>
-                <Input
-                  id={textId}
-                  placeholder={m.favorites_filter_note()}
-                  type="search"
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={favoriteNoteLimit}
-                  value={filters.text}
-                  onChange={(event) => setFilters({ ...filters, text: event.currentTarget.value })}
-                />
-              </div>
-            )}
-            <div className="min-w-0 max-w-full max-sm:grow">
-              <label className="sr-only" htmlFor={kindId}>
-                {m.favorites_filter_kind()}
-              </label>
-              <ChoiceField<FavoriteFilters['kind']>
-                id={kindId}
-                value={filters.kind}
-                onValueChange={(kind) => setFilters({ ...filters, kind })}
-                items={[
-                  { value: 'all', label: m.favorites_filter_all() },
-                  { value: 'resource', label: m.favorites_pages() },
-                  { value: 'discussion', label: m.favorites_filter_discussions() },
-                  { value: 'post', label: m.favorites_filter_posts() },
-                  { value: 'unavailable', label: m.favorites_content_unavailable() },
-                ]}
-              />
-            </div>
-            <div className="min-w-0 max-w-full max-sm:grow">
-              <label className="sr-only" htmlFor={sortId}>
-                {m.favorites_sort()}
-              </label>
-              <ChoiceField
-                id={sortId}
-                value={sort}
-                onValueChange={(value) => onSort(parseFavoriteSort(value))}
-                items={[
+          <ListToolbar
+            label={m.favorites_heading()}
+            className="gap-2"
+            filters={
+              <>
+                {!inHeader && (
+                  <div className="min-w-0 grow basis-full sm:basis-44">
+                    <label className="sr-only" htmlFor={textId}>
+                      {m.favorites_filter_note()}
+                    </label>
+                    <Input
+                      id={textId}
+                      placeholder={m.favorites_filter_note()}
+                      type="search"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={favoriteNoteLimit}
+                      value={filters.text}
+                      onChange={(event) => setFilters({ ...filters, text: event.currentTarget.value })}
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 max-w-full max-sm:grow">
+                  <label className="sr-only" htmlFor={kindId}>
+                    {m.favorites_filter_kind()}
+                  </label>
+                  <ChoiceField<FavoriteFilters['kind']>
+                    id={kindId}
+                    value={filters.kind}
+                    onValueChange={(kind) => setFilters({ ...filters, kind })}
+                    items={[
+                      { value: 'all', label: m.favorites_filter_all() },
+                      { value: 'resource', label: m.favorites_pages() },
+                      { value: 'discussion', label: m.favorites_filter_discussions() },
+                      { value: 'post', label: m.favorites_filter_posts() },
+                      { value: 'unavailable', label: m.favorites_content_unavailable() },
+                    ]}
+                  />
+                </div>
+              </>
+            }
+            sort={
+              <SortMenu
+                label={m.favorites_sort()}
+                value={sort === 'manual' ? 'manual' : 'date'}
+                options={[
                   { value: 'manual', label: m.favorites_order_manual() },
-                  { value: 'newest', label: m.favorites_order_newest() },
-                  { value: 'oldest', label: m.favorites_order_oldest() },
+                  { value: 'date', label: m.library_sort_created() },
                 ]}
+                onValueChange={(value) => onSort(value === 'manual' ? 'manual' : 'newest')}
+                disabled={editing || updating || loading}
+                closeOnNavigation
+                direction={
+                  sort === 'manual'
+                    ? undefined
+                    : {
+                        label: m.library_sort_direction(),
+                        value: sort === 'newest' ? 'desc' : 'asc',
+                        ascending: m.favorites_order_oldest(),
+                        descending: m.favorites_order_newest(),
+                        onValueChange: (direction) => onSort(direction === 'asc' ? 'oldest' : 'newest'),
+                      }
+                }
               />
-            </div>
-          </div>
+            }
+          />
           <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
             {filtered && (
               <Button

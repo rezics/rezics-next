@@ -93,6 +93,13 @@ behavior without replaying the chain.
 
 ### Personal shelf ordering
 
+The tracked shelf has one order menu. Choosing a different field starts with newest dates, highest
+personal scores, titles A–Z or priority rank 1 first. Use the direction choices to reverse that field.
+Each change writes both `orderBy` and `direction` to the address and starts on the first page, retaining
+State, Type and display choices. The same three date orders are available from wide table headers.
+Changing the order leaves saved defaults intact. [Shelf presentation](../../apps/web/src/library/shelves.md#resolve-saved-preferences)
+owns the per-state defaults.
+
 In the private shelf header, **Title contains** finds a remembered fragment anywhere in the selected
 title across all pages of tracked entries. For example, `Cat` finds *I Am a Cat*. Choose **Title starts
 with** for a prefix. Both use the current language selection. A miss keeps the term, matching rule and
@@ -114,7 +121,7 @@ retain their existing recovery, while an explicit supported URL sort is preserve
 
 The reader starts each title preparation step. A retry keeps the same idempotency key. Only the
 next deliberately started step gets a new key. [Priority](records.md#private-rich-personal-entries)
-keeps Unranked last in either direction.
+shows the supplied rank beside each work only in priority order. Unranked stays last in either direction.
 
 ### Web personal-score availability
 
@@ -126,8 +133,8 @@ or a local sort.
 A `503 dependency_unavailable` naming preparation offers the bounded `libraryShelfScorePreparation`
 step. An identity repair or ineligible voter standing instead offers date ordering. Keep empty,
 final and expired-cursor outcomes distinct. Preserve the selected direction, state, Type, display
-and opaque cursor. A new predicate retires the old results. Reset pending form edits in place when
-the address or filters change and preserve focus.
+and opaque cursor when retrying. A new predicate retires the old results. The sort menu follows the
+current address and returns focus only for the same viewer and the resulting visit.
 
 Private rating readers decode the published `OwnVotesPage` before rendering. Content owns writes.
 Uncertain saves retain optimistic units and the original command key. A stale review rolls back and

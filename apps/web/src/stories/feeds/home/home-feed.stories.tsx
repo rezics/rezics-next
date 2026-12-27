@@ -1,3 +1,4 @@
+import { chooseSortOption } from '../../support/sort-option';
 import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
@@ -337,14 +338,14 @@ export const OutlineInteraction: Story = {
     await waitFor(() => expect(context.canvasElement.querySelector('[data-home-outline]')).not.toBeNull());
     const rows = () => Array.from(context.canvasElement.querySelectorAll('[data-feed-id]'));
     const original = rows();
-    const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_default()}` });
-    const menu = within(context.canvasElement.ownerDocument.body);
-    await userEvent.click(sort);
-    await userEvent.click(await menu.findByRole('menuitem', { name: m.rw_collections_title() }));
-    await expect(sort).toHaveTextContent(m.rw_collections_title());
+    const sort = () => canvas.getByRole('button', { name: (name) => name.startsWith(m.sort_page()) });
+    await chooseSortOption(sort(), m.correction_date());
+    await chooseSortOption(sort(), m.board_sort_oldest());
+    await expect(sort()).toHaveAccessibleName(`${m.sort_page()} ${m.correction_date()} ${m.board_sort_oldest()}`);
+    await chooseSortOption(sort(), m.rw_collections_title());
+    await expect(sort()).toHaveTextContent(m.rw_collections_title());
     await expect(rows()).toHaveLength(original.length);
-    await userEvent.click(sort);
-    await userEvent.click(await menu.findByRole('menuitem', { name: m.sort_default() }));
+    await chooseSortOption(sort(), m.sort_default());
     await expect(rows()).toEqual(original);
     const outline = canvas.queryByRole('navigation', { name: m.rw_home_further_down() });
     if (context.globals.viewport?.value === 'desktop1280') await expect(outline).toBeVisible();

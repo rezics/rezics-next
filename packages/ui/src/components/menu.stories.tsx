@@ -348,13 +348,13 @@ const toolbarLabels = {
   grid: 'Cover grid presentation',
   list: 'Detailed list presentation',
   table: 'Tabular collection presentation',
-  display: 'Display density and presentation preferences',
+  controls: 'Shelf controls',
   density: 'Choose the amount of information shown for each item',
   small: 'Small amount of detail',
   medium: 'Medium amount of detail',
   large: 'Large amount of detail',
   select: 'Select items in this collection',
-  view: 'View sorting, filtering, and display controls',
+  view: 'View layout and display options',
   items: 'items in this collection',
 };
 
@@ -425,8 +425,8 @@ function ShelfToolbarFormStory() {
         <ShelfToolbar
           labels={toolbarLabels}
           sorts={[
-            { value: 'recent', label: 'Most recently updated item in the full collection' },
-            { value: 'title', label: 'Alphabetical title order for every collection item' },
+            { value: 'recent', defaultDirection: 'desc', label: 'Most recently updated item in the full collection' },
+            { value: 'title', defaultDirection: 'asc', label: 'Alphabetical title order for every collection item' },
           ]}
           sort={sort}
           direction={direction}
@@ -485,18 +485,8 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   const document = canvasElement.ownerDocument;
   const browser = document.defaultView!;
-  if (within(canvasElement).queryByRole('button', { name: new RegExp(toolbarLabels.view) })) {
-    await viewForms(canvasElement);
-    return;
-  }
   if (browser.matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
-    const trigger = canvas.getByRole('button', { name: toolbarLabels.sort });
-    await userEvent.click(trigger);
-    const sheet = await settled(await screen.findByRole('dialog', { name: toolbarLabels.sort }));
-    await expect(within(sheet).getByRole('combobox', { name: toolbarLabels.sort })).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(sheet).not.toBeInTheDocument());
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await filterRecovery(canvasElement);
     return;
   }
   const originalHref = browser.location.href;
@@ -512,38 +502,6 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     expect(originalMatchMedia('(max-width: 767px)').matches).toBe(false);
     expect(originalMatchMedia('(pointer: coarse)').matches).toBe(false);
 
-    const sortTrigger = canvas.getByRole('button', { name: new RegExp(toolbarLabels.sort) });
-    setTriggerRect(
-      sortTrigger,
-      { left: browser.innerWidth - 120, top: browser.innerHeight - 52, width: 104, height: 36 },
-      triggerRects,
-    );
-    await userEvent.click(sortTrigger);
-    const sortPanel = await screen.findByRole('dialog', { name: toolbarLabels.sort });
-    const sortControl = within(sortPanel).getByRole('combobox', { name: toolbarLabels.sort });
-    await expect(sortControl).toHaveFocus();
-    await expectPanelInViewport(sortPanel);
-    await userEvent.keyboard('{Enter}');
-    await screen.findByRole('listbox');
-    await userEvent.keyboard('{End}{Enter}');
-    await expect(sortControl).toHaveTextContent('Alphabetical title order for every collection item');
-    await waitFor(() => expect(sortControl).toHaveFocus());
-    await userEvent.tab();
-    await expect(within(sortPanel).getByRole('combobox', { name: toolbarLabels.direction })).toHaveFocus();
-
-    const initialSortRect = sortPanel.getBoundingClientRect();
-    setTriggerRect(sortTrigger, { left: 36, top: 52, width: 104, height: 36 }, triggerRects);
-    browser.dispatchEvent(new Event('resize'));
-    browser.dispatchEvent(new Event('scroll'));
-    await waitFor(() => {
-      const next = sortPanel.getBoundingClientRect();
-      expect(Math.abs(next.left - initialSortRect.left) + Math.abs(next.top - initialSortRect.top)).toBeGreaterThan(12);
-    });
-    await expectPanelInViewport(sortPanel);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: toolbarLabels.sort })).not.toBeInTheDocument());
-    await expect(sortTrigger).toHaveFocus();
-
     const filterTrigger = canvas.getByRole('button', { name: new RegExp(toolbarLabels.filter) });
     setTriggerRect(
       filterTrigger,
@@ -557,7 +515,12 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
       name: 'Filter by language and translated publication status',
     });
     const notes = within(filterPanel).getByRole('textbox', { name: 'Notes for this filter' });
-    await expect(filterSelect).toHaveFocus();
+    await waitFor(() => expect(filterSelect).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('listbox');
+    await userEvent.keyboard('{End}{Enter}');
+    await expect(filterSelect).toHaveTextContent('Localized status with a very long translated name');
+    await waitFor(() => expect(filterSelect).toHaveFocus());
     await userEvent.tab();
     await expect(notes).toHaveFocus();
     await userEvent.type(notes, 'Keep this native textarea focused during layout changes.');
@@ -595,17 +558,6 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: toolbarLabels.filter })).not.toBeInTheDocument());
     await waitFor(() => expect(filterTrigger).toHaveFocus());
 
-    const displayTrigger = canvas.getByRole('button', { name: new RegExp(toolbarLabels.display) });
-    await userEvent.click(displayTrigger);
-    const displayPanel = await settled(await screen.findByRole('dialog', { name: toolbarLabels.display }));
-    const largeDensity = within(displayPanel).getByRole('button', { name: toolbarLabels.large });
-    await userEvent.click(largeDensity);
-    await expect(largeDensity).toHaveAttribute('aria-pressed', 'true');
-    await expect(displayPanel).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: toolbarLabels.display })).not.toBeInTheDocument());
-    await waitFor(() => expect(displayTrigger).toHaveFocus());
-
     const coarseMatchMedia = (query: string) => {
       if (query === '(pointer: coarse)') {
         return {
@@ -624,15 +576,15 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
       return originalMatchMedia(query);
     };
     Object.defineProperty(browser, 'matchMedia', { configurable: true, writable: true, value: coarseMatchMedia });
-    await userEvent.click(sortTrigger);
-    const phoneSheet = await settled(await screen.findByRole('dialog', { name: toolbarLabels.sort }));
-    await expect(within(phoneSheet).getByRole('combobox', { name: toolbarLabels.sort })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(toolbarLabels.view) }));
+    const phoneSheet = await settled(await screen.findByRole('dialog', { name: toolbarLabels.view }));
+    await expect(within(phoneSheet).getByRole('group', { name: toolbarLabels.layout })).toBeVisible();
     // Let the sheet finish ignoring the pointer that opened it.
     await new Promise<void>((resolve) =>
       browser.requestAnimationFrame(() => browser.requestAnimationFrame(() => resolve())),
     );
     await userEvent.click(within(phoneSheet).getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: toolbarLabels.sort })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: toolbarLabels.view })).not.toBeInTheDocument());
     restoreMatchMedia();
 
     await userEvent.click(filterTrigger);
@@ -644,13 +596,6 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     await expect(escapeAfterUnmount.defaultPrevented).toBe(false);
 
     await userEvent.click(canvas.getByRole('button', { name: 'Mount ShelfToolbar' }));
-    const freshSortTrigger = canvas.getByRole('button', { name: new RegExp(toolbarLabels.sort) });
-    await userEvent.click(freshSortTrigger);
-    const freshPanel = await settled(await screen.findByRole('dialog', { name: toolbarLabels.sort }));
-    await expect(within(freshPanel).getByRole('combobox', { name: toolbarLabels.sort })).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: toolbarLabels.sort })).not.toBeInTheDocument());
-
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(toolbarLabels.filter) }));
     const reopenedFilter = await screen.findByRole('dialog', { name: toolbarLabels.filter });
     const outsideControl = canvas.getByRole('button', { name: 'Outside control' });
@@ -675,64 +620,51 @@ export const ShelfToolbarFormRecovery: Story = {
   play: customFormRegression,
 };
 
-async function viewForms(canvasElement: HTMLElement) {
+async function filterRecovery(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const openView = async () => {
-    await userEvent.click(canvas.getByRole('button', { name: new RegExp(toolbarLabels.view) }));
-    return screen.findByRole('dialog', { name: toolbarLabels.view });
+  const open = async () => {
+    await userEvent.click(canvas.getByRole('button', { name: toolbarLabels.filter }));
+    return settled(await screen.findByRole('dialog', { name: toolbarLabels.filter }));
   };
-  const view = await openView();
+  const view = await open();
   const controls = within(view);
-  const sort = controls.getByRole('combobox', { name: toolbarLabels.sort });
-  await userEvent.click(sort);
-  const title = 'Alphabetical title order for every collection item';
-  await userEvent.click(await screen.findByRole('option', { name: title }));
-  await expect(sort).toHaveTextContent(title);
-
-  const showFilter = async (panel: HTMLElement) =>
-    userEvent.click(within(panel).getByRole('tab', { name: new RegExp(toolbarLabels.filter) }));
-  await showFilter(view);
-  await expect(
-    controls.getByRole('combobox', { name: 'Filter by language and translated publication status' }),
-  ).toBeVisible();
   const notes = controls.getByRole('textbox', { name: 'Notes for this filter' });
   const note = 'Retain the filter while opening additional criteria.';
   await userEvent.type(notes, note);
   await userEvent.click(controls.getByRole('button', { name: 'Load additional filter criteria' }));
   await expect(notes).toHaveValue(note);
   await expectPanelInViewport(view);
-
-  await userEvent.click(controls.getByRole('tab', { name: toolbarLabels.display }));
-  const density = controls.getByRole('group', { name: toolbarLabels.density });
-  const large = within(density).getByRole('button', { name: toolbarLabels.large });
-  await userEvent.click(large);
-  await expect(large).toHaveAttribute('aria-pressed', 'true');
-  const layout = controls.getByRole('combobox', { name: toolbarLabels.layout });
-  await userEvent.click(layout);
-  await userEvent.click(await screen.findByRole('option', { name: toolbarLabels.list }));
-  await expect(layout).toHaveTextContent(toolbarLabels.list);
-  await userEvent.keyboard('{Escape}');
+  await userEvent.click(controls.getByRole('button', { name: 'Unmount ShelfToolbar' }));
   await waitFor(() => expect(view).not.toBeInTheDocument());
-
-  const reopened = await openView();
-  await showFilter(reopened);
-  await userEvent.click(within(reopened).getByRole('button', { name: 'Unmount ShelfToolbar' }));
-  await waitFor(() => expect(reopened).not.toBeInTheDocument());
   await userEvent.click(canvas.getByRole('button', { name: 'Mount ShelfToolbar' }));
-  await expect(await openView()).toBeVisible();
+  const fresh = await open();
+  await expect(within(fresh).getByRole('textbox', { name: 'Notes for this filter' })).toHaveValue('');
   await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(fresh).not.toBeInTheDocument());
+  await waitFor(() => expect(canvas.getByRole('button', { name: toolbarLabels.filter })).toHaveFocus());
 }
 
 export const ShelfToolbarViewForms: Story = {
   args: { entries: [] },
   render: () => <ShelfToolbarFormStory />,
   async play({ canvasElement }) {
-    if (window.matchMedia('(width < 40rem)').matches) {
-      await viewForms(canvasElement);
-      return;
-    }
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('combobox', { name: toolbarLabels.layout })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: new RegExp(toolbarLabels.view) })).not.toBeInTheDocument();
+    const open = async () => {
+      await userEvent.click(canvas.getByRole('button', { name: new RegExp(toolbarLabels.view) }));
+      return settled(await screen.findByRole('dialog', { name: toolbarLabels.view }));
+    };
+    const view = await open();
+    const layout = within(view).getByRole('group', { name: toolbarLabels.layout });
+    const density = within(view).getByRole('group', { name: toolbarLabels.density });
+    await userEvent.click(within(layout).getByRole('button', { name: toolbarLabels.list }));
+    await userEvent.click(within(density).getByRole('button', { name: toolbarLabels.large }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(view).not.toBeInTheDocument());
+    await waitFor(() => expect(canvas.getByRole('button', { name: new RegExp(toolbarLabels.list) })).toHaveFocus());
+    const reopened = await open();
+    for (const name of [toolbarLabels.list, toolbarLabels.large]) {
+      await expect(within(reopened).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    }
+    await userEvent.keyboard('{Escape}');
   },
 };

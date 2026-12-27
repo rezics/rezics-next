@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import type { Labels } from '../../subject/public-labels';
 import { SearchCoverage, searchSortLabel } from '../search-context/coverage';
@@ -29,7 +30,7 @@ import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowDownUp } from 'lucide-react';
 import type { ReactNode, MouseEventHandler } from 'react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
@@ -248,39 +249,47 @@ export function SearchResultsRegion({
       {fixedSearch ? (
         fixedSearch.toolbar(coverage && <SearchCoverage savedSearch {...coverage} locale={locale} />, sortLabel)
       ) : (
-        <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
-          {criteriaToolbar?.filters}
-          {originalTitle ? (
-            <OriginalOpeningDialog
-              key={JSON.stringify([locale, originalTitle])}
-              title={originalTitle}
-              locale={options.locale}
-            />
-          ) : null}
-          {!coverage && criteriaToolbar?.edit}
-          {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
-          {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
-            <ResultKindNavigation
-              kinds={discoveryPage?.kinds}
-              state={data.queryState}
-              locale={locale}
-              disabled={invalid}
-              {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
-            />
-          )}
-          <div
-            className={cn(
-              'flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end',
-              criteriaToolbar && 'sm:justify-end',
-            )}
-          >
+        <ListToolbar
+          label={m.search_results({}, options)}
+          className="gap-x-2 gap-y-1 border-b pb-2 sm:gap-x-4 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0"
+          filters={
+            <>
+              {criteriaToolbar?.filters}
+              {originalTitle ? (
+                <OriginalOpeningDialog
+                  key={JSON.stringify([locale, originalTitle])}
+                  title={originalTitle}
+                  locale={options.locale}
+                />
+              ) : null}
+              {!coverage && criteriaToolbar?.edit}
+              {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
+              {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
+                <ResultKindNavigation
+                  kinds={discoveryPage?.kinds}
+                  state={data.queryState}
+                  locale={locale}
+                  disabled={invalid}
+                  {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
+                />
+              )}
+            </>
+          }
+          sort={
             <NativeDisclosure
               data-search-order
-              className={subjectRestricted ? 'open:w-full sm:me-auto' : 'open:w-full'}
+              className={cn('open:basis-full', subjectRestricted ? 'me-auto' : 'sm:ms-auto')}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return;
+                if (event.currentTarget.querySelector('[role="combobox"][aria-expanded="true"]')) return;
+                event.preventDefault();
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary')?.focus();
+              }}
               open={Boolean(retryState?.ratingPopulation)}
               label={
                 <span className="inline-flex max-w-full items-center gap-1.5">
-                  <ArrowUpDown aria-hidden className="size-4 shrink-0" />
+                  <ArrowDownUp aria-hidden className="size-4 shrink-0" />
                   <span className="sr-only">{m.search_sort_label({}, options)} </span>
                   {sortLabel}
                 </span>
@@ -304,43 +313,47 @@ export function SearchResultsRegion({
                 {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
               />
             </NativeDisclosure>
-            {coverage && standalone && !criteriaToolbar && share}
-            {coverage ? (
-              <SearchCoverage
-                bookTagNames={criteriaToolbar?.bookTagNames}
-                actions={
-                  <>
-                    {criteriaToolbar?.edit}
-                    {(!standalone || criteriaToolbar) && share}
-                    {save}
-                    {criteriaToolbar?.feed}
-                  </>
-                }
-                analysis={
-                  analysis &&
-                  analyzeInOptions && (
-                    <div onClick={onResultLink} className="empty:hidden">
-                      <ResultAnalysis
-                        {...(discoveryPage
-                          ? discoverySubjects(discoveryPage)
-                          : { hits: result?.subjects ?? [], hitTypes: data?.hitTypes ?? {} })}
-                        locale={locale}
-                        yearProperties={data?.yearProperties ?? []}
-                        factDefinitions={data?.conditionMetadata?.properties}
-                        subjectHrefFor={subjectHrefFor}
-                      />
-                    </div>
-                  )
-                }
-                {...coverage}
-                locale={locale}
-                refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
-                onRefresh={retryWithoutWaiting}
-                onFocus={retryFocus?.captureRetryFocus}
-              />
-            ) : null}
-          </div>
-        </div>
+          }
+          actions={
+            <>
+              {coverage && standalone && !criteriaToolbar && share}
+              {coverage ? (
+                <SearchCoverage
+                  bookTagNames={criteriaToolbar?.bookTagNames}
+                  actions={
+                    <>
+                      {criteriaToolbar?.edit}
+                      {(!standalone || criteriaToolbar) && share}
+                      {save}
+                      {criteriaToolbar?.feed}
+                    </>
+                  }
+                  analysis={
+                    analysis &&
+                    analyzeInOptions && (
+                      <div onClick={onResultLink} className="empty:hidden">
+                        <ResultAnalysis
+                          {...(discoveryPage
+                            ? discoverySubjects(discoveryPage)
+                            : { hits: result?.subjects ?? [], hitTypes: data?.hitTypes ?? {} })}
+                          locale={locale}
+                          yearProperties={data?.yearProperties ?? []}
+                          factDefinitions={data?.conditionMetadata?.properties}
+                          subjectHrefFor={subjectHrefFor}
+                        />
+                      </div>
+                    )
+                  }
+                  {...coverage}
+                  locale={locale}
+                  refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
+                  onRefresh={retryWithoutWaiting}
+                  onFocus={retryFocus?.captureRetryFocus}
+                />
+              ) : null}
+            </>
+          }
+        />
       )}
       {data?.staleCursorRestarted && (
         <p role="status" className="text-sm text-muted-foreground">

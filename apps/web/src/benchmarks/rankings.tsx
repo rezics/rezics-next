@@ -1,3 +1,5 @@
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   benchmarkPriceFrontier,
@@ -122,41 +124,49 @@ export function Rankings({
     <section className="grid min-w-0 gap-2 @2xl:gap-3" aria-label={m.benchmark_rankings()}>
       {detail.rankings.length > 0 && (
         <>
-          <div className="grid min-w-0 grid-cols-2 items-end gap-3 @2xl:grid-cols-[1fr_1fr_auto]">
-            <Select
-              label={m.library_sort_by()}
-              value={sort}
-              onValueChange={(value) => {
-                order(value as typeof sort);
-                locate(anchor && selected.includes(anchor) ? anchor : selected[0]);
-              }}
-              options={{
-                score,
-                costUsd: m.benchmark_cost(),
-                durationMs: m.benchmark_duration(),
-                tokensPerSecond: m.benchmark_speed(),
-                tasks: m.benchmark_coverage(),
-              }}
-            />
-            <Select
-              label={m.candidate_source()}
-              value={source}
-              onValueChange={(source) => apply({ source })}
-              options={{
-                '': m.favorites_filter_all(),
-                platform: m.benchmark_platform(),
-                external: m.benchmark_external(),
-                declared: m.benchmark_declared(),
-              }}
-            />
-            <div className={row + ' empty:hidden col-span-full @2xl:col-auto'}>
-              {active && (
+          <ListToolbar
+            label={m.benchmark_rankings()}
+            className="items-end gap-3"
+            filters={
+              <div className="min-w-36 flex-1">
+                <Select
+                  label={m.candidate_source()}
+                  value={source}
+                  onValueChange={(source) => apply({ source })}
+                  options={{
+                    '': m.favorites_filter_all(),
+                    platform: m.benchmark_platform(),
+                    external: m.benchmark_external(),
+                    declared: m.benchmark_declared(),
+                  }}
+                />
+              </div>
+            }
+            sort={
+              <SortMenu<RankingOrder>
+                label={m.library_sort_by()}
+                value={sort}
+                onValueChange={(value) => {
+                  order(value);
+                  locate(anchor && selected.includes(anchor) ? anchor : selected[0]);
+                }}
+                options={[
+                  { value: 'score', label: score },
+                  { value: 'costUsd', label: m.benchmark_cost() },
+                  { value: 'durationMs', label: m.benchmark_duration() },
+                  { value: 'tokensPerSecond', label: m.benchmark_speed() },
+                  { value: 'tasks', label: m.benchmark_coverage() },
+                ]}
+              />
+            }
+            actions={
+              active && (
                 <Button variant="ghost" size="sm" onClick={() => apply(defaults)}>
                   {m.refinement_clear()}
                 </Button>
-              )}
-            </div>
-          </div>
+              )
+            }
+          />
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <div className={row + ' grow gap-x-3'}>
               {detail.rankings.some((item) => item.costUsd !== null) && (

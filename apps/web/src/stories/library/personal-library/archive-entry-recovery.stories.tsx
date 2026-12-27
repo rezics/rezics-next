@@ -18,7 +18,7 @@ import { m } from '../../../paraglide/messages.js';
 import { PageStory, PatternStory } from '../../page';
 
 const meta = {
-  title: 'Library/Personal Library/Archive Recovery',
+  title: 'Library/Shelf/Archive recovery',
   id: 'pages-library-archive-recovery',
   parameters: {
     layout: 'fullscreen',

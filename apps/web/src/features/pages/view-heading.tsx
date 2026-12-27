@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { createContext, useContext, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { cn } from '@rezics/ui/utils';
 
@@ -70,20 +71,18 @@ export function ViewHeadingActions({
 }) {
   const heading = <ViewHeading label={label} {...(headingClassName ? { headingClassName } : {})} />;
   return (
-    <div className={cn('flex min-w-0 flex-wrap items-center justify-between gap-3', order && 'gap-y-1')}>
-      {order ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          {heading}
-          {order}
-        </div>
-      ) : (
-        heading
-      )}
-      {actions ? (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere">
-          {actions}
-        </div>
-      ) : null}
-    </div>
+    <ListToolbar
+      label={label}
+      className="gap-x-3"
+      scope={heading}
+      sort={order}
+      actions={
+        actions ? (
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere">
+            {actions}
+          </div>
+        ) : null
+      }
+    />
   );
 }

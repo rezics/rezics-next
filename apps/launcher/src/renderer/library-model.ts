@@ -14,7 +14,12 @@ import {
 } from '@rezics/launcher-contract';
 
 export const kinds = { local: 'Local games', 'visual-novel': 'Visual novels', minecraft: 'Minecraft' };
-export type GameSort = 'title' | 'recent' | 'kind';
+export type GameSort = {
+  field: 'title' | 'recent' | 'kind';
+  direction: 'asc' | 'desc';
+  group: 'none' | 'kind';
+};
+export const defaultGameSort: GameSort = { field: 'title', direction: 'asc', group: 'none' };
 export const libraryPageSize = 60;
 
 // A return from details should never have to mount every preceding game to restore keyboard focus.
@@ -58,6 +63,20 @@ export type RailGroup = {
 export const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 export const byName = (a: Instance, b: Instance) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id);
 export const byKind = (a: Instance, b: Instance) => collator.compare(kinds[a.kind], kinds[b.kind]) || byName(a, b);
+
+export function gameOrder({ field, direction, group }: GameSort, played: GameLibrary['lastPlayed']) {
+  const sign = direction === 'asc' ? 1 : -1;
+  return (a: Instance, b: Instance) => {
+    if (field === 'kind') return sign * byKind(a, b);
+    if (group === 'kind' && a.kind !== b.kind) return collator.compare(kinds[a.kind], kinds[b.kind]);
+    if (field === 'title') return sign * byName(a, b);
+    // Unplayed games have no date. They stay after played games in either direction.
+    const first = played[a.id];
+    const second = played[b.id];
+    if (!first || !second) return Number(!!second) - Number(!!first) || byName(a, b);
+    return sign * (first - second) || byName(a, b);
+  };
+}
 
 /** A filter follows a Platform ID even when two services have the same display name. */
 export function installationLabels(instances: readonly Instance[], selected: readonly InstallPlatform[] = []) {

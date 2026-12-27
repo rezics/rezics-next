@@ -56,6 +56,12 @@ and keyboard focus after the layout settles. Distinguish what worked in a fixtur
 
 ## Controls and placement
 
+Use the [shared bars](../../../packages/ui/README.md#toolbars) for results, a document or a selected set.
+Mixed forms, links and menus remain separate Tab stops in a labelled group. Reserve the
+[toolbar keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) for composites such as the
+[editor](../../../packages/editor/src/components/editor-workbench.tsx) with managed focus and arrow keys.
+Keep formatting with the editor, independent of document history, preview and save.
+
 Use the installed control in routes and Storybook.
 Choose a [control role and size](../../../packages/ui/README.md#control-sizes) before composing a new interaction.
 Use [Design Foundations](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--foundations)

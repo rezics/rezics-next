@@ -7,7 +7,7 @@ import { PageStory } from '../../page';
 import { manuscriptPreview, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const meta = {
-  title: 'Content/Studio/Interactive Choices',
+  title: 'Studio/Gamebooks/Reader choices',
   id: 'connected-studio-narrata-choices',
   component: NarrataStudioReview,
   play: async ({ canvasElement }) => {

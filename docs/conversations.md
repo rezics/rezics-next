@@ -76,10 +76,16 @@ the current accessible publication. A citation binds the public ID, revision and
 A replaced or withdrawn revision becomes unavailable. Public disclosure rechecks the account and
 referenced Subjects, including when resolving a favorite or a Knowledge citation.
 
-Use `/conversations/{id}?revisionId={revisionId}#message-{messageId}` with the site's locale prefix.
-[Knowledge](knowledge-workspaces.md) accepts a complete pinned message link. In the reader, selecting
-up to 240 UTF-16 units within one visible paragraph also produces a passage link. Reopening the passage
-checks the block, offsets and text digest. An unsupported selection falls back to the whole message.
+Open `/conversations/{id}?revisionId={revisionId}#message-{messageId}` with the site's locale prefix.
+At the linked turn, **Previous in branch** previews the published parent even across a page boundary.
+**Reply to** identifies the turn being addressed. An excerpt can omit either relationship. Follow a
+turn to read it in full, then use **Back** with the linked message number to return to the original
+turn and passage. The shared address stays in place.
+
+**Copy citation** copies the pinned message link that [Knowledge](knowledge-workspaces.md) accepts.
+Selecting up to 240 UTF-16 units within one visible paragraph also produces a passage link. Reopening
+checks the block, offsets and text digest before selecting the words. If the passage cannot be verified,
+the reader reports that beside the message. An unsupported new selection links to the whole message.
 
 Forking copies only the visible parent chain into a new working copy with the public origin pinned.
 The [context selector](../packages/document/src/conversation-context.ts) gives an agent the requested

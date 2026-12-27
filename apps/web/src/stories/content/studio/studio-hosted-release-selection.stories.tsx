@@ -190,7 +190,8 @@ function StoryFrame({ scenario }: { scenario: Scenario }) {
 }
 
 const meta = {
-  title: 'Content/Studio/Private Selected Book Release',
+  title: 'Studio/Books/Book release/Select chapters',
+  id: 'content-studio-private-selected-book-release',
   tags: ['interaction'],
   component: StoryFrame,
   parameters: {
@@ -206,10 +207,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const GamebookAcrossPages: Story = {
+  name: 'Gamebook across two pages',
   args: { scenario: 'two-pages' },
   tags: ['!interaction'],
 };
 export const TwoPagesThenFreeze: Story = {
+  name: 'Confirm chapters across pages',
   parameters: { __id: 'content-studio-private-selected-book-release--two-pages-then-freeze-desktop' },
   args: { scenario: 'two-pages' },
   play: async ({ canvasElement }) => {
@@ -231,6 +234,7 @@ export const TwoPagesThenFreeze: Story = {
   },
 };
 export const LostBatchThenFreeze: Story = {
+  name: 'Retry an interrupted selection',
   parameters: { __id: 'content-studio-private-selected-book-release--lost-batch-then-freeze-phone' },
   args: { scenario: 'lost-batch' },
   play: async ({ canvasElement }) => {
@@ -251,6 +255,7 @@ export const LostBatchThenFreeze: Story = {
 };
 
 export const ResumeSameDraftAfterReload: Story = {
+  name: 'Resume selection after reload',
   args: { scenario: 'resume' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

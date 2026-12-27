@@ -56,17 +56,23 @@ A different profile state keeps its supplied label and never receives an invente
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
-Keep sorting and **View options** beside the tracked heading. The same popover or phone sheet holds
-layout, grid size or table columns, links to defaults and details about how the current view was chosen.
-Keep the current filters and their clear actions visible beside selection and paging when space permits.
+Keep the heading, count and pager together. Follow with State, Type, the current order, **View options**
+and **Select entries**. On phones keep the order visible and let the controls wrap after the heading.
+The sort menu has separate checked choices for field and direction. Each change navigates immediately
+and returns focus to the same control on the next visit. The menu remains available while the order is
+being prepared, including when the sortable table has been replaced by a recovery action.
+Before hydration the same choices are ordinary links. See [personal shelf ordering](../../../../docs/library/visits.md#personal-shelf-ordering).
+**View options** opens a popover or phone sheet with layout, grid size or table columns, links to defaults
+and details about how the current view was chosen. Keep the current filters and their clear actions visible.
 An unsupported filter explains its save limit on request. **Select entries** reveals individual checks and
 the page selection action. Entering this mode alone selects nothing. Retained cross-page targets keep
 their checks and review actions available. Clearing the selection also ends selection mode.
 
 The phone grid shows four, three or two covers across for small, medium or large. Fit wider grids to
 the available shelf width, including when a sidebar changes it. Allow two lines for titles and preserve
-the full name on the link. Put the entry menu at the bottom corner of the image and selection at the
-opposite corner. Keep the primary link independent of both controls. The grid and list offer **Shelf
+the full name on the link. Put the entry menu and selection in opposite bottom corners of the image.
+On covers narrower than 88px, move selection to the top corner so the two 44px targets stay separate.
+Keep the primary link independent of both controls. The grid and list offer **Shelf
 record** from the entry menu. On a phone the list leaves dates to that record.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
@@ -198,7 +204,8 @@ Library presentation resolves explicit valid URL choices first, then the current
 the existing application defaults. Layouts use an exact absolute-IRI type scope when the address type is an IRI and
 otherwise use `all`. Settings edits `all` and individual admitted types. Grid sizes map `small`/`medium`/`large` to the current `s`/`m`/`l`
 controls. `last_activity`, `added` and `finished` map to the currently admitted native Library date orders. Saved
-`title` maps to native localized title order and uses its explicit bounded preparation step. An acknowledged
+`title` is available in Settings in both directions and uses the native localized title order and its
+explicit bounded preparation step. An acknowledged
 step triggers the current native page read. If the page still needs preparation, the owner can start a new step
 or retry the page. Priority order is selectable for a visit but is not a saved preference.
 Saved `rating` maps losslessly to the `personalScore` address and direction for each state, including `all`, and is an

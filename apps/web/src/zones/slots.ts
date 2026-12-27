@@ -1,4 +1,4 @@
-import type { CompositionDocument } from '@rezics/composition';
+import type { CompositionDocument, PageReadPlan } from '@rezics/composition';
 import { planReads, platformRegistry } from '@rezics/composition';
 import { slug } from '@rezics/definitions/slug';
 import type { ReceivedRead, ReceivedZonePage } from './receive.ts';
@@ -7,6 +7,7 @@ import { catalogueStatistic } from './catalogue-statistic.ts';
 import { zoneListHref, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit.ts';
 
 export type ZoneSlotProjection = {
+  plan: PageReadPlan;
   currentHref: string;
   statistic: ReturnType<typeof catalogueStatistic>;
   readableLists: ReadonlySet<string>;
@@ -96,6 +97,7 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
     visit.target.kind === 'route' ? visit : { ...visit, target: { kind: 'route' as const, route: '' } };
   const currentHref = zoneVisitHref(visit);
   return {
+    plan,
     currentHref,
     statistic: catalogueStatistic(page, visit, plan),
     readableLists,

@@ -6,7 +6,7 @@ import { PageStory, pageReady } from '../../page';
 
 const prepareMany = () => prepareCollectionDirectory('many');
 const meta = {
-  title: 'Discover/Collections',
+  title: 'Discover/Collections/Directory',
   id: 'discover-directories-browse-collections',
   parameters: {
     layout: 'fullscreen',

@@ -55,6 +55,7 @@ import { submitNotificationForm } from './settings/actions.server.ts';
 import { createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 import { paraglideMiddleware } from './paraglide/server.js';
 import { isPublicCacheRequest } from './router.tsx';
+import { productEntryResponse, type ProductEntryEnv } from './product-entry.server';
 import {
   cachePublicPage,
   consumeDehydratedPageData,
@@ -739,6 +740,8 @@ export default {
 };
 
 async function pageRedirect(request: Request, url: URL): Promise<Response | undefined> {
+  const entry = await productEntryResponse(request, url, env as typeof env & ProductEntryEnv, kernelClient);
+  if (entry) return entry;
   if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
     url.pathname = url.pathname.replace(/\/+$/, '');
     return new Response(null, { status: 301, headers: { Location: url.href } });

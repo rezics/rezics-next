@@ -6,6 +6,7 @@ import { useLocation } from '@tanstack/react-router';
 import { ArrowLeft, X } from 'lucide-react';
 import { useContext, useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
+import { DiscussionToolbar } from '../../threads/discussion-sort';
 import { m } from '../../paraglide/messages.js';
 import { browserSessionOwner } from '../../reader/lifetime';
 import { websiteSignInHref } from '../../session/return-target';
@@ -298,24 +299,29 @@ function Results({
         </p>
       ) : null}
       {page.fields.length ? (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-2">
-          <nav aria-label={m.board_sort_label()} className="me-auto flex flex-wrap items-center gap-3">
-            {(['newest', 'oldest'] as const).map((value) => (
-              <a
-                key={value}
-                className={cn(
-                  textLink,
-                  (sort ?? 'newest') === value ? 'underline decoration-2' : 'text-muted-foreground',
-                )}
-                aria-current={(sort ?? 'newest') === value ? 'true' : undefined}
-                data-history-return-key={value}
-                data-discovery-focus="results"
-                href={managedHref(path, value === 'oldest' ? { ...selection, sort: value } : selection)}
-              >
-                {value === 'oldest' ? m.library_sort_oldest() : m.library_sort_newest()}
-              </a>
-            ))}
-          </nav>
+        <DiscussionToolbar
+          className="gap-2 border-b border-border pb-2"
+          filters={<ClassificationFilter page={page} labels={labels} path={path} query={query} coverSrc={coverSrc} />}
+          sort={
+            <nav aria-label={m.board_sort_label()} className="me-auto flex flex-wrap items-center gap-3">
+              {(['newest', 'oldest'] as const).map((value) => (
+                <a
+                  key={value}
+                  className={cn(
+                    textLink,
+                    (sort ?? 'newest') === value ? 'underline decoration-2' : 'text-muted-foreground',
+                  )}
+                  aria-current={(sort ?? 'newest') === value ? 'true' : undefined}
+                  data-history-return-key={value}
+                  data-discovery-focus="results"
+                  href={managedHref(path, value === 'oldest' ? { ...selection, sort: value } : selection)}
+                >
+                  {value === 'oldest' ? m.library_sort_oldest() : m.library_sort_newest()}
+                </a>
+              ))}
+            </nav>
+          }
+        >
           {only?.field.source === 'assignment' && 'policyRevision' in page ? (
             <ClassificationWatchEntry
               realmId={realmId}
@@ -325,14 +331,13 @@ function Results({
               returnTo={origin}
             />
           ) : null}
-          <ClassificationFilter page={page} labels={labels} path={path} query={query} coverSrc={coverSrc} />
           <CopyRealmLink
             compact
             current={current}
             label={m.realm_linked_copy_label()}
             href={sharedManagedHref(path, query)}
           />
-        </div>
+        </DiscussionToolbar>
       ) : null}
       {replySearch && page.discussions.length > 0 ? (
         <DiscussionReplySearch

@@ -48,6 +48,22 @@ Use [ResponsiveDialog](docs/overlays.md#dialogs-and-sheets) to keep one draft ac
 dialog to phone sheet. Check [a long translated form](https://storybook.rezics.com/ui/?path=/story/overlays-responsive-dialog--long-copy-form).
 Use Dialog when the editor needs a centered overlay at both widths.
 
+### Toolbars
+
+Choose the bar by what a command affects. Run `bun run guide toolbar` for imports and working examples.
+
+| Scope | Component | Example |
+| --- | --- | --- |
+| A result set | [ListToolbar](src/components/toolbar.tsx) places the heading or range, filters, order, view and actions in that order. | [Reorder a reading list](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--organize-books) |
+| One work or document | [ActionBar](src/components/toolbar.tsx) keeps the identity and current state beside secondary actions and one primary command. | [Preview and save a chapter](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--chapter-actions) |
+| Selected records | [SelectionBar](src/components/selection-bar.tsx) keeps the count, primary command and exit mounted. More holds secondary commands on phones. | [Review selected entries](https://storybook.rezics.com/?path=/story/pages-library-entries--member-selected) |
+
+Use `ToolbarButton` from `@rezics/ui/toolbar` for a labelled command or disclosure. Pass an icon and
+`compact` to hide the text and chevron when the viewport or the bar is under 40 rem. Keep the active
+order legible first. Use `scopeClassName` to wrap a list heading as a unit before a command is stranded.
+The bars supply grouping and spacing. The caller owns links, forms, permissions and persistence.
+See [order and view](docs/lists.md#order-and-view) and [placement](../../docs/development/design/components.md#controls-and-placement).
+
 ### List presentation
 
 [LayoutSelect](src/components/layout-select.tsx) switches between supported views.

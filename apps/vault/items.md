@@ -12,6 +12,9 @@ Search all readable vaults together by title, username, host, vault or folder. C
 a host and a team name. A login groups its visible sign-in methods. Passwords, passkeys and websites can also appear
 separately.
 It uses local summaries and excludes secrets, notes, URL paths and query parameters.
+The sort button starts at **Title**. Choose **Vault** to keep results from each vault together, or
+switch between **A to Z** and **Z to A**. Changing the order returns to the first page and keeps
+your search and filters.
 
 Use **Incomplete logins** to look for missing details. A passwordless login with a visible
 passkey needs no password. Check the username and HTTPS address on the account and on its

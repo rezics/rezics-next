@@ -32,6 +32,10 @@ Apply order before pagination, with a stable tie-breaker. Keep the order on retu
 open the full feed with the selected order. Preserve a fixed sequence when reordering would change its
 meaning, such as a reply chain or a curated reading order.
 
+Use the [order and view controls](../../../packages/ui/docs/lists.md#order-and-view) for immediate choices,
+links, sortable columns and forms with an Apply step. Compare [other products](../../../ref/web/toolbars.md)
+when deciding whether an order can be reversed, a group is complete or an action includes later pages.
+
 ## Moving through a list
 
 Choose how people move by what they came to do. Keep a standalone **Next page** out of ordinary reading

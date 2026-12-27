@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
@@ -782,36 +783,45 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const count = sources ? directory.length : entries.length;
   return (
     <Tabs ref={list} onClick={open} value={tab} onValueChange={changeTab} className="mt-4 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-x-1 border-b">
-        <TabsList variant="line" aria-label={feed.title}>
-          <TabsTrigger value="activity">{m.feeds_activity()}</TabsTrigger>
-          <TabsTrigger value="sources">{m.feeds_sources()}</TabsTrigger>
-        </TabsList>
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {tuning.button}
-          {!sources && (entries.length > 1 || order !== 'default') && (
+      <ListToolbar
+        label={feed.title}
+        className="border-b"
+        scope={
+          <TabsList variant="line" aria-label={feed.title}>
+            <TabsTrigger value="activity">{m.feeds_activity()}</TabsTrigger>
+            <TabsTrigger value="sources">{m.feeds_sources()}</TabsTrigger>
+          </TabsList>
+        }
+        sort={
+          !sources &&
+          (entries.length > 1 || order !== 'default') && (
             <PageSort<ActivityOrder | 'default'>
               scope={continuous ? m.home_feed_batch_sort() : m.sort_page()}
               order={displayOrder}
               orders={tuning.active ? ['default', 'new', 'oldest', 'title'] : ['new', 'oldest', 'title']}
               onChange={(order) => setSelection({ scope, order })}
             />
-          )}
-          {sources ? (
-            <Button
-              disabled={!enabled || busy}
-              variant="ghost"
-              size="icon"
-              aria-label={m.library_progress_index_refresh()}
-              onClick={() => load()}
-            >
-              <RefreshCw aria-hidden className={busy ? 'motion-safe:animate-spin' : ''} />
-            </Button>
-          ) : (
-            reading.refresh
-          )}
-        </div>
-      </div>
+          )
+        }
+        actions={
+          <>
+            {tuning.button}
+            {sources ? (
+              <Button
+                disabled={!enabled || busy}
+                variant="ghost"
+                size="icon"
+                aria-label={m.library_progress_index_refresh()}
+                onClick={() => load()}
+              >
+                <RefreshCw aria-hidden className={busy ? 'motion-safe:animate-spin' : ''} />
+              </Button>
+            ) : (
+              reading.refresh
+            )}
+          </>
+        }
+      />
       {entries.length > 0 && (batch?.note || showChapterLimit) && (
         <p className="text-sm text-muted-foreground">
           {batch?.note} {showChapterLimit && m.feeds_book_scope()}

@@ -10,7 +10,7 @@ import { stormLedgerChapter, type StormLedgerLanguage } from './narrata-studio-f
 import { NarrataStudioReview } from './narrata-studio-review';
 
 const meta = {
-  title: 'Content/Studio/Interactive Choices Interactions',
+  title: 'Studio/Gamebooks/Choice interactions',
   id: 'walks-studio-narrata-choices',
   tags: ['interaction'],
   component: NarrataStudioReview,

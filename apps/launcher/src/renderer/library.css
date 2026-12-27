@@ -507,7 +507,6 @@
 }
 .shelf-heading,
 .game-nav,
-.installed-tools,
 .active-filter {
   display: flex;
   align-items: center;
@@ -532,9 +531,6 @@
   scroll-margin-block-start: 1.5rem;
   font-size: 18px;
   font-weight: 680;
-}
-.installed-tools:has(h2) .library-tools-line {
-  display: none;
 }
 @media (width < 860px) {
   .shelf-archive span {
@@ -575,27 +571,14 @@
   color: var(--tint);
   box-shadow: 0 1px 4px #0001;
 }
+@media (pointer: coarse), (width < 40rem) {
+  .grid-switch button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .installed-tools {
-  margin: 0 0 19px;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-}
-.library-tools-line {
-  flex: 1;
-}
-.installed-tools .sort-trigger,
-.installed-tools .library-layout-trigger {
-  font-size: 12px;
-  border-radius: 7px;
-  height: 31px;
-  padding-block: 4px;
-  max-width: 100%;
-}
-.installed-tools .sort-trigger {
-  background: none;
-  border-color: transparent;
-  gap: 8px;
-  padding-left: 0;
+  margin-bottom: 16px;
 }
 .installed-tools .library-layout-trigger {
   max-width: min(100%, 260px);

@@ -520,7 +520,9 @@ export const ReleaseCredits: Story = {
     const canvas = scope(context);
     await expect(await canvas.findByRole('link', { name: 'Lin Wu' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Rin Park' })).toBeNull();
-    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) }),
+    ).toBeNull();
   },
 };
 

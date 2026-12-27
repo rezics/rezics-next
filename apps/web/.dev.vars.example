@@ -1,7 +1,9 @@
 AUTH_ISSUER=http://127.0.0.1:3100
 PUBLIC_ORIGIN=http://127.0.0.1:3000
+# Optional dedicated HTTPS origins for product entry (see docs/public-pages.md).
+# PRODUCT_ENTRIES=[{"origin":"https://notes.example.test","product":"notes"}]
 # Optional ordered comma-separated UUIDs of saved public Zones for the guest sidebar.
-GUEST_SIDEBAR_ZONE_IDS=
+# GUEST_SIDEBAR_ZONE_IDS=
 SITE_ORIGINS=http://127.0.0.1:3000
 API_RESOURCE=https://api.rezics.test
 # Run the local stack setup to generate WEBSITE_SCOPES from mounted operations.
@@ -9,9 +11,11 @@ API_RESOURCE=https://api.rezics.test
 WEBSITE_CLIENT_ID=rezics-web-test
 WEBSITE_CLIENT_KEY={"crv":"P-256","d":"uuV9eSZglraDYFZDqdtJ2X1AeiKAYfXS3FRcYs37uws","ext":true,"key_ops":["sign"],"kty":"EC","x":"Dx2ucB5iT8oOcS7HswXZxXWP0DAL5kElLsh0AN-joq0","y":"yGdxw8ztJNCNUpFP1ZKewYgh3Qzw4cuxBNorz65bXso","kid":"rezics-web-test-p256","alg":"ES256","use":"sig"}
 KERNEL_ORIGIN=http://127.0.0.1:3200
-# Optional IDs of two existing public Zones that host the native directories.
-ZONES_DIRECTORY_ZONE_ID=
-REALMS_DIRECTORY_ZONE_ID=
+# To select an existing public Zone, supply its distinct UUID. Omit unused keys entirely.
+# BOOKS_ZONE_ID=
+# CATALOGUE_ZONE_ID=
+# ZONES_DIRECTORY_ZONE_ID=
+# REALMS_DIRECTORY_ZONE_ID=
 # Optional featured press Realm and primary question assignments (see the Subject page README).
 WORK_RATING_SOURCES={"press":{},"questions":{}}
 TURNSTILE_SITE_KEY=

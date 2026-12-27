@@ -20,7 +20,7 @@ const labels: ToolbarProps['labels'] = {
   grid: 'Grid',
   list: 'List',
   table: 'Table',
-  display: 'Display',
+  controls: 'Shelf controls',
   density: 'Density',
   small: 'Small',
   medium: 'Medium',
@@ -91,11 +91,13 @@ const meta = {
   component: ShelfToolbar,
   decorators: [withSurface],
   parameters: {
+    layout: 'fullscreen',
+    padded: false,
     controls: { include: ['count', 'labels', 'sorts'] },
     docs: {
       description: {
         component:
-          'Controlled sorting, filters, layout, display density, and selection. The phone View button opens the same actions in a sheet.',
+          'One Sort menu changes the field and direction. View controls layout, density and table columns. The same commands open in sheets on touch screens.',
       },
     },
   },
@@ -103,8 +105,8 @@ const meta = {
   args: {
     labels,
     sorts: [
-      { value: 'recent', label: 'Recently updated' },
-      { value: 'title', label: 'Title' },
+      { value: 'recent', defaultDirection: 'desc', label: 'Last activity' },
+      { value: 'title', defaultDirection: 'asc', label: 'Title' },
     ],
     sort: 'recent',
     direction: 'desc',
@@ -120,7 +122,11 @@ const meta = {
     onSelect: fn(),
     count: 12,
   },
-  render: (args) => <ToolbarExample {...args} />,
+  render: (args) => (
+    <div className="p-3 sm:p-6">
+      <ToolbarExample {...args} />
+    </div>
+  ),
 } satisfies Meta<typeof ShelfToolbar>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -129,7 +135,7 @@ export const Configurable: Story = {};
 
 export const LongLabels: Story = {
   args: {
-    labels: { ...labels, view: 'Sort, filter and change the shelf layout', select: 'Select multiple shelf entries' },
+    labels: { ...labels, view: 'Change the shelf layout and density', select: 'Select multiple shelf entries' },
     active: [{ key: 'series', label: 'TheUnabridgedChroniclesOfTheCityBeyondTheNorthernMountains' }],
   },
   decorators: [
@@ -145,14 +151,13 @@ export const MenuOpen: Story = {
   name: 'Sort controls open',
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
-    const { sort, view, direction } = args.labels;
-    const viewButton = canvas.queryByRole('button', {
-      name: (name) => name === view || name.startsWith(`${view} `),
-    });
-    await userEvent.click(viewButton ?? canvas.getByRole('button', { name: sort }));
-    const dialog = await settled(await screen.findByRole('dialog', { name: viewButton ? view : sort }));
-    const sortControls = within(viewButton ? within(dialog).getByRole('tabpanel', { name: sort }) : dialog);
-    await expect(sortControls.getByRole('combobox', { name: sort })).toBeVisible();
-    await expect(sortControls.getByRole('combobox', { name: direction })).toBeVisible();
+    const { sort, descending } = args.labels;
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(sort) }));
+    const touch = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const panel = await settled(await screen.findByRole(touch ? 'dialog' : 'menu', { name: new RegExp(sort) }));
+    const role = touch ? 'radio' : 'menuitemradio';
+    const current = args.sorts.find((option) => option.value === args.sort)!;
+    await expect(within(panel).getByRole(role, { name: current.label })).toBeChecked();
+    await expect(within(panel).getByRole(role, { name: descending })).toBeChecked();
   },
 };

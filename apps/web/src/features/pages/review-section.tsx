@@ -205,8 +205,8 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         publicRegion.request?.reviewQuery));
   const controls = (
     <>
-      {hasList && <CommunityOrder visit={visit} title={title} />}
       {hasList && <FollowedReviewFilter filter={following} locale={locale} />}
+      {hasList && <CommunityOrder visit={visit} title={title} />}
       {paged &&
         primary &&
         signedIn &&

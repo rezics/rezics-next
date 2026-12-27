@@ -6,7 +6,7 @@ import { PageStory } from '../../page';
 import { bookPath, manuscriptPreview, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const meta = {
-  title: 'Content/Studio/Write a Gamebook',
+  title: 'Studio/Gamebooks/Write a gamebook',
   id: 'connected-studio-narrata-author',
   parameters: { layout: 'fullscreen' },
   play: async ({ canvasElement }) => {

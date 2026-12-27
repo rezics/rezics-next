@@ -85,7 +85,11 @@ run, message or private record into a public Subject.
 
 ## Applications and services
 
-The [main website](../apps/web/README.md) hosts many products. [Desktop](../apps/desktop/README.md)
+The [website](../apps/web/README.md) hosts many products. A reader can start with one shared
+guide, a researcher with a private note and a writer with a manuscript. The [product entry plan](product-entries.md)
+explains when to use a direct link, a dedicated workspace or a configured Zone.
+
+[Desktop](../apps/desktop/README.md)
 and [Mobile](../apps/mobile/README.md) add device behavior. Reader and the shared editor are embedded
 experiences. [Local Editor](products/applications/local-editor.md) has its own file workflow.
 [Launcher](launcher.md) can start an installation offline. An optional Subject link helps it combine

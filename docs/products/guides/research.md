@@ -14,8 +14,18 @@ Use [REZICS Browser](../applications/browser.md) for work across sites, or start
 a [Knowledge workspace](../personal/knowledge.md) from the Subject itself.
 
 Keep one document for the source extracts and another for your interpretation.
-When you quote the work, record the edition, page and language. A link to a particular
-revision lets another reader check the exact words you saw.
+When you quote a printed work, record the edition, page and language. For hosted text,
+a link to the particular published revision lets another reader check the words you saw.
+
+### Copy a citation to your notes
+
+On the public Global entry, open **Subject views and actions** and choose **Cite this entry**.
+For a translation, check the edition and ISBN before adding a location such as “pp. 38–39”.
+For a recording, you could enter “01:43”. The preview identifies the location as yours.
+
+Choose **Copy citation** and paste the text into your notes. If clipboard access fails,
+select the preview and copy it manually. The link opens the current catalogue entry.
+Your location stays in the text, so keep the pasted copy before leaving the page.
 
 ## Compare answers
 

@@ -28,7 +28,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, libraryHeadingReady, pagePaths, pageReady } from '../../page';
 
 const meta = {
-  title: 'Library/Personal Library/Shelf States',
+  title: 'Library/Shelf/Bookmarks and availability',
   id: 'pages-library-personal-library',
   parameters: {
     layout: 'fullscreen',
@@ -47,13 +47,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function render(mode: Parameters<typeof setLibraryEntriesStoryMode>[0], continueSize = 6) {
-  if (mode === 'empty') setLibraryMemberStoryState('first-use');
-  else setLibraryEntriesStoryMode(mode);
+  if (mode !== 'empty') setLibraryEntriesStoryMode(mode);
   setContinueStorySize(continueSize);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return (
     <PageStory
-      {...(mode === 'empty' ? { previewNewTabs: true, prepareFixture: prepareFirstLibrary } : {})}
+      {...(mode === 'empty' ? { prepareFixture: prepareFirstLibrary } : {})}
       visitor="Signed In"
       accountId={chapterReaderId}
       credentialMode="session"
@@ -99,7 +98,7 @@ export const FirstSave: Story = {
       if (!link) throw new globalThis.Error('The catalogue did not expose the selected book');
       return link;
     });
-    await expect(work).toHaveAttribute('target', '_blank');
+    await expect(work).toHaveAccessibleName(title);
     work.focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('heading', { level: 1, name: title });
@@ -108,19 +107,77 @@ export const FirstSave: Story = {
     const planned = recordedBookState('planned')!;
     await chooseSelectValue(trigger, planned);
     const open = await canvas.findByRole('link', { name: m.library_history_open_library() });
+    const receipt = within(open.closest<HTMLElement>('[data-slot="book-library-save-result"]')!).getByRole('status');
+    const status = canvas
+      .getByRole('combobox', { name: m.library_subject_entry() })
+      .querySelector('[data-library-entry-state]')!.textContent!;
+    await expect(receipt).toHaveTextContent(m.library_subject_state_saved({ state: status }));
+    await expect(receipt).toHaveTextContent(m.library_visibility_private());
     await expect(open).toHaveAttribute('href', `/${locale}/library`);
     open.focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('heading', { name: m.library_heading(), level: 1 });
     await waitFor(() => {
       const shelf = canvas.getByRole('main');
-      expect(shelf.querySelector(`a[href="${href}"]`)).toHaveTextContent(title);
-      expect(shelf.querySelector(`[data-shelf-entry-status="${planned}"]`)).toBeVisible();
+      expect(within(shelf).getByRole('link', { name: title })).toHaveAttribute('href', `${href}?open=read`);
+      expect(shelf.querySelector(`[data-shelf-entry-status="${planned}"]`)).toHaveTextContent(
+        m.library_visibility_private(),
+      );
     });
     await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     await expect(main().queryByRole('heading', { name: m.library_progress_index_list_heading() })).toBeNull();
+    const tools = () => main().getByText(m.library_shelf_tools(), { selector: 'summary' });
+    await userEvent.click(tools());
+    await userEvent.click(main().getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) }));
+    const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
+    await userEvent.click(await within(document.body).findByRole(role, { name: m.library_sort_created() }));
+    await waitFor(() => expect(tools()).toHaveFocus());
+    await userEvent.click(tools());
+    const committed = await main().findByRole('button', {
+      name: [m.library_sort_by(), m.library_sort_created(), m.library_sort_newest()].join(' '),
+    });
+    await waitFor(() => expect(committed).toBeVisible());
+    await userEvent.click(tools());
   },
 };
+
+export const SingleWork: Story = {
+  name: 'Return to one tracked work',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareSingleWork}
+    />
+  ),
+};
+
+function prepareSingleWork() {
+  setLibraryMemberStoryState('first-use');
+  setContinueStorySize(0);
+  setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+  const { id } = classicBooks.find((work) => work.key === 'war-and-peace')!;
+  const date = '2026-10-20T12:00:00Z';
+  memberShelfFixture.acceptFirstSave(id, {
+    subjectId: id,
+    subject: classicSummary(id, getLocale()),
+    incarnationId: crypto.randomUUID(),
+    audience: 'private',
+    state: recordedBookState('planned')!,
+    revision: 1,
+    createdAt: date,
+    updatedAt: date,
+    lastActivityAt: date,
+    finishedAt: null,
+    activeProgressSession: null,
+  });
+  return () => {
+    setContinueStorySize(6);
+    memberShelfFixture.select(null);
+  };
+}
 
 export const EmptyWithCollectionRetry: Story = {
   name: 'Empty shelf, recover Collections independently',
@@ -159,7 +216,6 @@ export const EmptyWithCollectionRetry: Story = {
 };
 
 export const AccountBookmarks: Story = {
-  name: 'Account bookmarks without tracked books or saved chapters',
   render: () => {
     setLibraryMemberStoryState('first-use');
     setContinueStorySize(0);
@@ -456,12 +512,14 @@ export const PersonalScoreOrder: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(context.canvasElement.querySelector('[data-shelf-sort] summary')!);
-    const order = await main.findByRole('combobox', { name: m.library_sort_by() });
-    await expect(order).toHaveTextContent(m.library_score_order());
+    const order = await main.findByRole('button', {
+      name: [m.library_sort_by(), m.library_score_order(), m.library_score_lowest()].join(' '),
+    });
     await userEvent.click(order);
-    await expect(
-      await within(document.body).findByRole('option', { name: m.library_score_order() }),
-    ).not.toBeDisabled();
+    const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
+    const selected = await within(document.body).findByRole(role, { name: m.library_score_order() });
+    await expect(selected).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(order).toHaveFocus());
   },
 };

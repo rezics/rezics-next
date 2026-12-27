@@ -40,8 +40,13 @@ Canonical entries for published Book examples
 - The series return opens at `catalogue-series-reading-visit--contents`.
 - Open a saved rating in `book-works-ratings-and-reviews--member-readback` or inspect the limits in `--permission-limited`.
 - The Books Zone index is `zones-books--index`. Global Book results are under
-  **Discover → Search → Book Results** at `discover-search-book-results--complete-book-list`. The Book Library visit
-  opens under **Library → Reading**. [Book catalogue owner](../src/books/catalogue/README.md)
+  **Discover → Search → Book Results** at `discover-search-book-results--complete-book-list`. The public catalogue
+  opens under **Book → Catalogue**. [Book catalogue owner](../src/books/catalogue/README.md)
+- Start a signed-in shelf visit at `pages-library-entries--mixed-shelf`. Use `--member-large` for a longer
+  table and `--member-filtered` to inspect the applied filters.
+- For writing, start at [Studio home or the chapter editor](../.storybook/README.md#product-areas).
+  The [coverage map](../.storybook/coverage/discovery.md#book-editions-and-studio) distinguishes private
+  edits from the chapter and opening visible to readers.
 - Start an editable reading room at `pages-zones-create--reading-room`. Enter a name and create the
   private Zone, save a change and open the saved page. The visit carries the submitted pages into the
   routed editor with fictional Books source data. For a member, `zones-candidates-books--member` opens

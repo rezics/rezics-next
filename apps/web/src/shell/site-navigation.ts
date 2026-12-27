@@ -1,7 +1,8 @@
 import { createNavigation } from './navigation';
 import { m } from '../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { BookOpen, Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
+import { BookOpen, BookPlus, Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
+import { creatorEntryCopy } from '../studio/creator-entry-copy';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { myLogsNavigation } from '../library/my-logs';
 import { zonesNavigation } from '../features/zones/manage/navigation';
@@ -30,12 +31,24 @@ export const siteNavigation = createNavigation([
     label: ({ locale }) => m.shell_global_discussion({}, { locale }),
   },
   {
-    id: 'shell.studio-draft',
+    id: 'shell.studio-book',
     kind: 'creation',
     group: 'create',
     signedIn: true,
     guestSignIn: true,
     order: 1,
+    href: '/studio?books=new',
+    match: 'query',
+    icon: BookPlus,
+    label: ({ locale }) => creatorEntryCopy[locale].newBook,
+  },
+  {
+    id: 'shell.studio-draft',
+    kind: 'creation',
+    group: 'create',
+    signedIn: true,
+    guestSignIn: true,
+    order: 2,
     href: '/studio?section=create',
     match: 'query',
     icon: FilePenLine,
@@ -47,7 +60,7 @@ export const siteNavigation = createNavigation([
     group: 'create',
     signedIn: true,
     guestSignIn: true,
-    order: 2,
+    order: 3,
     href: '/studio',
     icon: BookOpen,
     label: ({ locale }) => m.studio_title({}, { locale }),

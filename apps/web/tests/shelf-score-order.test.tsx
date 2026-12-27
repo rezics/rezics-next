@@ -1,5 +1,7 @@
+import './support/ensure-document.ts';
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { selectTrigger, selectValue, selectOptions, chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
+import { m } from '../src/paraglide/messages.js';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -59,7 +61,7 @@ test('saved score intent survives both directions, per-state defaults and explic
   }
 });
 
-test('mounted sort form retains score addresses until date selection and replaces pending edits with its address', async () => {
+test('reversing saved score order preserves the exact visit and stale viewer choices cannot navigate', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library?cursor=obsolete' });
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -67,7 +69,11 @@ test('mounted sort form retains score addresses until date selection and replace
     ShadowRoot: window.ShadowRoot,
     NodeFilter: window.NodeFilter,
     HTMLInputElement: window.HTMLInputElement,
-    FormData: window.FormData,
+    PointerEvent: window.PointerEvent,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    Event: window.Event,
+    FocusEvent: window.FocusEvent,
   });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -95,20 +101,18 @@ test('mounted sort form retains score addresses until date selection and replace
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host);
-  const render = async (direction: 'asc' | 'desc', field: 'added' | 'rating' = 'rating') => {
+  const retained = {
+    state: 'completed',
+    type: 'schema:Book',
+    layout: 'table',
+    size: 'l',
+    columns: 'title,status',
+  } as const;
+  const render = async (direction: 'asc' | 'desc') => {
     const props: ComponentProps<typeof SortControls> = {
       locale: 'en',
-      state: 'completed',
-      type: 'schema:Book',
-      display: {
-        layout: 'table',
-        size: 'l',
-        columns: 'title,status',
-        layoutExplicit: true,
-        sizeExplicit: true,
-        columnsExplicit: true,
-      },
-      sort: resolveShelfPresentation({}, { sorts: { all: { field, direction } } }).sort,
+      first: retained,
+      sort: resolveShelfPresentation({}, { sorts: { all: { field: 'rating', direction } } }).sort,
       isCurrent: () => client.getQueryData<{ subject: string }>(['session'])?.subject === 'A',
     };
     await act(async () =>
@@ -120,89 +124,41 @@ test('mounted sort form retains score addresses until date selection and replace
       ),
     );
   };
-  const form = () => host.querySelector('form')!;
-  const submitted = () => Object.fromEntries(new window.FormData(form()));
-  const select = (name: string) => selectTrigger(host, name === 'orderBy' ? 0 : 1);
-  const choose = async (name: string, value: string) => {
-    await chooseSelect(select(name), value);
-  };
-  const submit = async () => {
-    await act(async () => form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  const choose = async (name: string) => {
+    const body = within(document.body);
+    const order = body.getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) });
+    await act(async () => order.click());
+    const item = await body.findByRole('menuitemradio', { name });
+    await act(async () => item.click());
   };
   const navigation = () => {
     const target = navigate.mock.calls.at(-1)?.[0];
     if (!target || typeof target.search !== 'function') throw new Error('Expected a shelf address replacement');
     return { to: target.to, search: target.search({ cursor: 'obsolete' }) };
   };
-  const retained = { state: 'completed', type: 'schema:Book', layout: 'table', size: 'l', columns: 'title,status' };
   try {
     for (const direction of ['asc', 'desc'] as const) {
       await render(direction);
-      const order = select('orderBy');
-      order.focus();
-      expect(selectValue(order)).toBe('personalScore');
-      expect(
-        (await selectOptions(order))
-          .find((item) => item.dataset.value === 'personalScore')
-          ?.hasAttribute('data-disabled'),
-      ).toBe(false);
-      expect(select('direction').disabled).toBe(false);
-      expect(submitted()).toEqual({ ...retained, orderBy: 'personalScore', direction });
-      expect(new window.FormData(form()).getAll('orderBy')).toEqual(['personalScore']);
-      await submit();
-      expect(navigation()).toEqual({
-        to: '/library',
-        search: { ...retained, orderBy: 'personalScore', direction },
-      });
-      await choose('orderBy', 'createdAt');
-      expect(window.document.activeElement).toBe(order);
-      expect(select('direction').disabled).toBe(false);
       const changedDirection = direction === 'asc' ? 'desc' : 'asc';
-      await choose('direction', changedDirection);
-      expect(submitted()).toEqual({ ...retained, orderBy: 'createdAt', direction: changedDirection });
-      await submit();
+      await choose(changedDirection === 'asc' ? m.library_score_lowest() : m.library_score_highest());
       expect(navigation()).toEqual({
         to: '/library',
-        search: { ...retained, orderBy: 'createdAt', direction: changedDirection },
+        search: { ...retained, orderBy: 'personalScore', direction: changedDirection },
       });
-      // Back/Forward replaces the address without remounting the form or losing its focused control.
       await render(changedDirection);
-      expect(window.document.activeElement).toBe(order);
-      expect(selectValue(order)).toBe('personalScore');
-      expect(selectValue(select('direction'))).toBe(changedDirection);
-      expect(submitted()).toEqual({ ...retained, orderBy: 'personalScore', direction: changedDirection });
-      await act(async () => {
-        client.setQueryData(['session'], { state: 'signed-in', subject: 'B', csrfToken: 'csrf-B' });
-        admitViewer('B');
+      await choose(m.library_sort_created());
+      expect(navigation()).toEqual({
+        to: '/library',
+        search: { ...retained, orderBy: 'createdAt', direction: 'desc' },
       });
-      const before = submitted();
-      const calls = navigate.mock.calls.length;
-      await choose('orderBy', 'finishedAt');
-      await submit();
-      expect(navigate).toHaveBeenCalledTimes(calls);
-      expect(submitted()).toEqual(before);
-      await act(async () => {
-        client.setQueryData(['session'], { state: 'signed-in', subject: 'A', csrfToken: 'csrf-A' });
-        admitViewer('A');
-      });
-      // Leave a pending edit for the next address replacement.
-      await render(direction);
-      await choose('orderBy', 'lastActivity');
     }
-    await render('asc', 'added');
-    const order = select('orderBy');
-    expect(selectValue(order)).toBe('createdAt');
-    await choose('orderBy', 'priority');
-    expect(
-      (await selectOptions(order)).find((item) => item.dataset.value === 'priority')?.hasAttribute('data-disabled'),
-    ).toBe(false);
-    await choose('direction', 'desc');
-    expect(submitted()).toEqual({ ...retained, orderBy: 'priority', direction: 'desc' });
-    await submit();
-    expect(navigation()).toEqual({
-      to: '/library',
-      search: { ...retained, orderBy: 'priority', direction: 'desc' },
+    await act(async () => {
+      client.setQueryData(['session'], { state: 'signed-in', subject: 'B', csrfToken: 'csrf-B' });
+      admitViewer('B');
     });
+    const calls = navigate.mock.calls.length;
+    await choose(m.library_sort_finished());
+    expect(navigate).toHaveBeenCalledTimes(calls);
   } finally {
     await act(async () => root.unmount());
     navigate.mockRestore();

@@ -3,7 +3,9 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { ArrowDownWideNarrow, BookOpen, Box, Heart, LayoutGrid, List, Search } from 'lucide-react';
+import { ListToolbar } from '@rezics/ui/toolbar';
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { BookOpen, Box, Heart, LayoutGrid, List, Search } from 'lucide-react';
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -15,6 +17,8 @@ import { GameArt } from './library-covers';
 import {
   byKind,
   byName,
+  defaultGameSort,
+  gameOrder,
   gameTerms,
   readingMetadata,
   libraryWindow,
@@ -120,7 +124,7 @@ export function InstalledGames({
   open: (instance: Instance) => void;
 }) {
   const search = useRef<HTMLInputElement>(null);
-  const [defaultSort, setDefaultSort] = useState<GameSort>('title');
+  const [defaultSort, setDefaultSort] = useState(defaultGameSort);
   const sort = library?.sort ?? defaultSort;
   const [anchor, setAnchor] = useState(returnId);
   const [earlier, setEarlier] = useState(0);
@@ -155,99 +159,126 @@ export function InstalledGames({
 
   const needle = query.trim().normalize('NFKC').toLowerCase();
   const games = instances.filter((game) => !needle || gameTerms(game).includes(needle));
-  const lastPlayed = library?.index.lastPlayed ?? {};
-  const sortOptions = [
-    { value: 'title', label: 'Title' },
-    { value: 'recent', label: 'Recently played' },
-    { value: 'kind', label: 'Game type' },
-  ];
+  const mixed = games.some((game) => game.kind !== games[0]?.kind);
+  const sortOptions: { value: GameSort['field']; label: string }[] = [{ value: 'title', label: 'Title' }];
+  if (library && (sort.field === 'recent' || games.some((game) => library.index.lastPlayed[game.id])))
+    sortOptions.push({ value: 'recent', label: 'Last played' });
+  if (mixed || sort.field === 'kind') sortOptions.push({ value: 'kind', label: 'Game type' });
+
+  function changeOrder(change: Partial<GameSort>) {
+    startOver();
+    (library?.setSort ?? setDefaultSort)({ ...sort, ...change });
+  }
+
   if (layout) {
     const kindsFirst = layout.groupBy === 'kind' || layout.sort === 'kind';
     const direction = layout.descending ? -1 : 1;
     games.sort((a, b) => direction * (kindsFirst ? byKind(a, b) : byName(a, b)));
-  } else if (sort === 'recent') games.sort((a, b) => (lastPlayed[b.id] ?? 0) - (lastPlayed[a.id] ?? 0) || byName(a, b));
-  else if (sort === 'kind') games.sort(byKind);
+  } else if (!library || sort.field !== 'title' || sort.group !== 'none') {
+    games.sort(gameOrder(sort, library?.index.lastPlayed ?? {}));
+  } else if (sort.direction === 'desc') {
+    // The workspace index already supplies title order before filtering.
+    games.reverse();
+  }
   const mode = layout?.layout ?? workspaceLayout;
-  const grouped = layout?.groupBy === 'kind' || (!layout && sort === 'kind');
+  const grouped = layout ? layout.groupBy === 'kind' : sort.group === 'kind' && mixed;
   const { from, to } = libraryWindow(games, anchor, earlier, later);
   return (
     <div className="installed-games">
       {!embedded && (
-        <div className="installed-tools">
-          {withTools && (
-            <h2 id="app-games" tabIndex={-1}>
-              Games
-            </h2>
-          )}
-          {!library && (
-            <label className="installed-search">
-              <Search aria-hidden="true" />
-              <span className="sr-only">Search installed games</span>
-              <Input
-                ref={search}
-                name="installedQuery"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search games"
-              />
-            </label>
-          )}
-          {!layout && (
-            <Select
-              items={sortOptions}
-              value={sort}
-              onValueChange={(value) => {
-                if (value === 'title' || value === 'recent' || value === 'kind') {
-                  startOver();
-                  (library?.setSort ?? setDefaultSort)(value);
+        <ListToolbar
+          className="installed-tools"
+          label="Installed game controls"
+          scope={
+            withTools && (
+              <h2 id="app-games" tabIndex={-1}>
+                Games
+              </h2>
+            )
+          }
+          filters={
+            !library && (
+              <label className="installed-search">
+                <Search aria-hidden="true" />
+                <span className="sr-only">Search installed games</span>
+                <Input
+                  ref={search}
+                  name="installedQuery"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search games"
+                />
+              </label>
+            )
+          }
+          sort={
+            !layout &&
+            games.length > 1 && (
+              <SortMenu<GameSort['field'], GameSort['group']>
+                label="Sort games"
+                options={sortOptions}
+                value={sort.field}
+                onValueChange={(field) => changeOrder({ field, direction: field === 'recent' ? 'desc' : 'asc' })}
+                direction={{
+                  label: 'Direction',
+                  value: sort.direction,
+                  ascending: sort.field === 'recent' ? 'Oldest first' : 'A to Z',
+                  descending: sort.field === 'recent' ? 'Newest first' : 'Z to A',
+                  onValueChange: (direction) => changeOrder({ direction }),
+                }}
+                group={
+                  mixed || sort.group !== 'none'
+                    ? {
+                        label: 'Group by',
+                        value: sort.group,
+                        options: [
+                          { value: 'none', label: 'No grouping' },
+                          { value: 'kind', label: 'Game type' },
+                        ],
+                        onValueChange: (group) => changeOrder({ group }),
+                      }
+                    : undefined
                 }
-              }}
-            >
-              <SelectTrigger className="sort-trigger" aria-label="Sort games">
-                <ArrowDownWideNarrow />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {sortOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          )}
-          <span className="library-tools-line" />
-          {libraries.length > 0 && (
-            <Select
-              name="libraryLayout"
-              items={layouts}
-              value={layout?.id ?? builtIn}
-              onValueChange={(value) => changeLayout(value)}
-            >
-              <SelectTrigger aria-label="Library layout" title={layout?.extension} className="library-layout-trigger">
-                <SelectValue className="min-w-0 truncate">{layout?.title ?? 'Default layout'}</SelectValue>
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {layouts.map(({ value, label }) => (
-                    <SelectItem key={value} value={value} className="max-w-80 whitespace-normal wrap-anywhere">
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          )}
-          {!withTools && (
-            <LibraryLayoutSwitch
-              layout={layout ? undefined : workspaceLayout}
-              onLayoutChange={(mode) => changeLayout(builtIn, mode)}
-            />
-          )}
-        </div>
+              />
+            )
+          }
+          view={
+            <>
+              {libraries.length > 0 && (
+                <Select
+                  name="libraryLayout"
+                  items={layouts}
+                  value={layout?.id ?? builtIn}
+                  onValueChange={(value) => changeLayout(value)}
+                >
+                  <SelectTrigger
+                    aria-label="Library layout"
+                    title={layout?.extension}
+                    className="library-layout-trigger"
+                  >
+                    <SelectValue className="min-w-0 truncate">{layout?.title ?? 'Default layout'}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {layouts.map(({ value, label }) => (
+                        <SelectItem key={value} value={value} className="max-w-80 whitespace-normal wrap-anywhere">
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+              {!withTools && (
+                <LibraryLayoutSwitch
+                  layout={layout ? undefined : workspaceLayout}
+                  onLayoutChange={(mode) => changeLayout(builtIn, mode)}
+                />
+              )}
+            </>
+          }
+        />
       )}
       {temporary && (
         <p className="muted" role="alert">

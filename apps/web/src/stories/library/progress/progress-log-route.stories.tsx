@@ -19,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual `/library/progress/$id` PageStory and readProgressDetail composition for published-log reader states. Bounded `/v1/publishedLogs` pages reuse recorded public snapshot fields for this story account and cursor; they are constructed presentation examples. Viewer logs stay account-scoped, not session-filtered. Restart uses the installed newest-page retry while the URL keeps the stale logs cursor and unrelated changes/units; the list adds no restart banner. Supplemental Patterns/Library/Progress Log Reader Recovery exports stay. Canonical capture IDs remain unresolved.',
+          'Actual `/library/progress/$id` PageStory and readProgressDetail composition for published-log reader states. Bounded `/v1/publishedLogs` pages reuse recorded public snapshot fields for this story account and cursor; they are constructed presentation examples. Viewer logs stay account-scoped, not session-filtered. Restart uses the installed newest-page retry while the URL keeps the stale logs cursor and unrelated changes/units; the list adds no restart banner. See Library → Progress → Progress Log Reader Recovery for additional cases. Canonical capture IDs remain unresolved.',
       },
     },
     viewport: {

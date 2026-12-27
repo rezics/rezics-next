@@ -78,13 +78,21 @@ async function publicFigure(stack: NativeWebStack, subjectId: string) {
   return stack.kernel(`/v1/subjects/${subjectId}/figure`);
 }
 
+async function shelfOrderButton(page: Page) {
+  const order = page.locator('[data-shelf-sort] button');
+  await order.waitFor({ state: 'attached' });
+  const tools = page.locator('details:not([open]):has([data-shelf-sort] button) > summary');
+  if (await tools.isVisible()) await tools.click();
+  await order.waitFor({ state: 'visible' });
+  return order;
+}
+
 async function openScoreOrder(page: Page, stack: NativeWebStack) {
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   await page.getByRole('heading', { name: 'Library' }).waitFor({ state: 'visible' });
-  await page.locator('[data-shelf-sort] summary').click();
-  await page.getByRole('combobox', { name: 'Sort by', exact: true }).click();
-  await page.getByRole('option', { name: 'Personal score', exact: true }).click();
-  await page.getByRole('button', { name: 'Apply sort', exact: true }).click();
+  await (await shelfOrderButton(page)).click();
+  const choice = { name: 'Personal score', exact: true };
+  await page.getByRole('menuitemradio', choice).or(page.getByRole('radio', choice)).click();
   await page.waitForURL((url) => url.searchParams.get('orderBy') === 'personalScore');
   const prepare = page.getByRole('button', {
     name: /prepare personal score order|continue preparation|retry this step/i,
@@ -307,7 +315,7 @@ test('signed-in voters rate a work and read the same current score in Library, L
     await page.goto(`${stack.web}/${locale}/library?orderBy=personalScore&direction=desc`, {
       waitUntil: 'domcontentloaded',
     });
-    await browserExpect(page.locator('[data-shelf-sort] summary')).toContainText(scoreLabel);
+    await browserExpect(await shelfOrderButton(page)).toHaveAccessibleName(new RegExp(scoreLabel));
     await capture(page, shot);
   }
   await page.setViewportSize({ width: 1440, height: 900 });

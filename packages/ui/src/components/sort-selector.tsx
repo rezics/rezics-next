@@ -1,19 +1,123 @@
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { ArrowDownUpIcon, ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon, CheckIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../shadcn/dropdown-menu.tsx';
+import { Menu, type MenuEntry } from './menu.tsx';
+import { ToolbarButton } from './toolbar.tsx';
 
-export function SortSelector({ label, current, children }: { label: string; current: string; children: ReactNode }) {
+type Choice<T extends string> = {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onValueChange: (value: T) => void;
+};
+
+type Direction = 'asc' | 'desc';
+type SortMenuProps<T extends string, G extends string> = Choice<T> & {
+  triggerLabel?: string | undefined;
+  direction?:
+    | {
+        label: string;
+        value: Direction;
+        ascending: string;
+        descending: string;
+        onValueChange: (value: Direction) => void;
+      }
+    | undefined;
+  group?: Choice<G> | undefined;
+  backLabel?: string;
+  compact?: boolean;
+  disabled?: boolean;
+  closeOnNavigation?: boolean;
+  className?: string;
+};
+
+function radio<T extends string>({ label, value, options, onValueChange }: Choice<T>): MenuEntry {
+  return {
+    type: 'radio',
+    label,
+    value,
+    options: [...options],
+    onValueChange(next) {
+      const option = options.find((item) => item.value === next);
+      if (option && option.value !== value) onValueChange(option.value);
+    },
+  };
+}
+
+/** The owner supplies only the dimensions the current result can actually change. */
+export function SortMenu<T extends string, G extends string = string>(props: SortMenuProps<T, G>) {
+  const { label, direction, group, disabled, backLabel, closeOnNavigation = false } = props;
+  const current = props.options.find((option) => option.value === props.value);
+  if (!current) return null;
+  const order = direction?.value;
+  const Icon = !order ? ArrowDownUpIcon : order === 'asc' ? ArrowUpNarrowWideIcon : ArrowDownWideNarrowIcon;
+  const name = [label, current.label, direction && (order === 'asc' ? direction.ascending : direction.descending)]
+    .filter(Boolean)
+    .join(' ');
+  const trigger = (
+    <ToolbarButton
+      data-slot="sort-selector"
+      aria-label={name}
+      title={name}
+      icon={<Icon />}
+      label={props.triggerLabel ?? current.label}
+      disclosure
+      compact={props.compact ?? false}
+      disabled={disabled ?? false}
+      className={props.className}
+    />
+  );
+  // Retire an open menu as soon as its commands become unavailable.
+  if (disabled) return trigger;
+  const entries: MenuEntry[] = [];
+  if (props.options.length > 1) entries.push(radio(props));
+  if (direction) {
+    if (entries.length) entries.push({ type: 'separator' });
+    entries.push(
+      radio<Direction>({
+        ...direction,
+        options: [
+          { value: 'asc', label: direction.ascending },
+          { value: 'desc', label: direction.descending },
+        ],
+      }),
+    );
+  }
+  if (group && group.options.length > 1) {
+    if (entries.length) entries.push({ type: 'separator' });
+    entries.push({ type: 'submenu', label: group.label, entries: [radio(group)] });
+  }
+  if (!entries.length) return null;
+  return (
+    <Menu
+      title={label}
+      trigger={trigger}
+      entries={entries}
+      closeOnNavigation={closeOnNavigation}
+      {...(backLabel ? { backLabel } : {})}
+    />
+  );
+}
+
+/** Allow real route links or a group of orders with a visible scope heading. */
+export function SortSelector({
+  label,
+  current,
+  children,
+  icon = <ArrowDownUpIcon />,
+}: {
+  label: string;
+  current: string;
+  children: ReactNode;
+  icon?: ReactNode;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         data-slot="sort-selector"
-        aria-label={`${label} ${current}`}
-        className="ui-touch-target inline-flex min-h-9 min-w-0 items-center gap-1 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {current}
-        <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent aria-label={label} className="w-max min-w-36">
+        render={<ToolbarButton label={current} icon={icon} disclosure aria-label={`${label} ${current}`} />}
+      />
+      <DropdownMenuContent aria-label={label} className="w-max min-w-36 max-w-[min(24rem,var(--available-width))]">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -35,7 +139,7 @@ export function SortOption({
       {...(link
         ? { render: link, 'aria-current': selected ? ('page' as const) : undefined }
         : { onClick: onSelect, 'aria-current': selected })}
-      className="ui-touch-target justify-between"
+      className="ui-touch-target min-w-0 justify-between wrap-anywhere"
     >
       {children}
       {selected && <CheckIcon aria-hidden className="size-4" />}

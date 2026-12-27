@@ -203,7 +203,7 @@ test('bounded chapter review retains exact anchors; acknowledged edits explicitl
     await inventory.load();
     root.render(<HostedBookInventory visit={inventory} locale="en" />);
   });
-  expect((getByRole(host, 'link', { name: 'Edit outline' }) as HTMLAnchorElement).href).toContain(
+  expect((getByRole(host, 'link', { name: 'Edit outline — Owned Book' }) as HTMLAnchorElement).href).toContain(
     'points=1',
   );
   expect(f.readDocument).not.toHaveBeenCalled();

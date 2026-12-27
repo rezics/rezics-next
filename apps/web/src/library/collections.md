@@ -38,8 +38,8 @@ Back to collection link above the work, including on companion views. On return 
 focused item for touch and keyboard.
 
 On mixed pages, show the available media and counts directly for up to four types. Use a selector for
-larger sets. Count occurrences on this page after hiding finished works. Narrowing and title order affect
-only the reader's view. Keep both through List/Grid and an in-tab return to the same available occurrence
+larger sets. Count occurrences on this page after hiding finished works. The page order menu offers
+Original and Title. Only Title has a direction choice. Narrowing and title order affect only this page. Keep both through List/Grid and an in-tab return to the same available occurrence
 with the same viewer, locale, page address, revision and ordered identities. A new cursor starts in the
 curator's order with all types. Never encode a local narrowing in public links or native membership reads.
 

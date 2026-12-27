@@ -31,7 +31,8 @@ Collection, membership or grants.
 Use the locale-prefixed `/my/zones` for My Zones, `/my/zones/new` to create and
 `/my/zones/{id}/edit` to edit. Open My Zones from Account tools. Start a site from the
 Create menu or owner directory. The create and edit pages return to My Zones under the
-same unsaved-change guard.
+same unsaved-change guard. **Write a guide** in My Zones selects Simple page directly.
+It opens the private naming step. **Create Zone** still offers every starter.
 
 - **Active** and **Trash** each show one native owner window. Web sends `limit=20` and
   `deleted=false` or `true`. Kernel accepts 1–100, default 20. Keep the opaque `next`
@@ -43,8 +44,8 @@ same unsaved-change guard.
   three paths. Include the Zone ID for missing or ambiguous names and paths. The title opens
   the editor. **View site** checks independent reader authority. Carry the source ID and
   version into duplication and Trash confirmation.
-- **Trash** omits editor and reader links. A successful restore links to the recovered
-  editor. Keep row actions after the name on narrow displays. Keyboard retry returns to
+- **Trash** omits editor and reader links. Show the visibility that restoration will reinstate
+  alongside the original deadline. A successful restore links to the recovered editor. Keep row actions after the name on narrow displays. Keyboard retry returns to
   the first available action on that page.
 - On a later Active page, preserve `listCursor` when opening the original or copied editor.
   Return under fresh owner admission. Omit the private position from reader and preview links.
@@ -63,8 +64,12 @@ and an independent reader check. Changing starters keeps authored names and tran
 owned layout keeps its source revision and starts with empty names, without a starter choice.
 
 Simple page starts with an empty Home, no mounts and no saved scopes. Owners can write a plain title
-and text directly on an empty or simple page. These fields edit ordinary Heading and Text blocks. Other
-layouts and multilingual blocks use the composition editor.
+and text directly on an empty or simple page. These fields edit ordinary Heading and Text blocks.
+Check every page of the admitted configuration, up to 16, when deciding whether to start with writing.
+When all pages fit these fields and the site has no mounts or saved scopes, read just the configuration
+and viewer actions. **More site settings** opens paths, names, appearance, blocks and source choices.
+Keep the selected page and unsaved text across that same-revision read. Other layouts and multilingual
+blocks start with the full editor. Choosing a starter supplies no persistent editing mode.
 
 Catalogue starters copy `packages/definitions/presentation/*/zone.json` into an ordinary
 private create with saved pages, saved scopes and empty mounts. Later releases leave the
@@ -123,9 +128,11 @@ If the action read fails, disable writes and show its status and problem code. P
 actual distinction between session loss, denial, absence and temporary failure. A readable
 configuration cannot establish configure or publish permission.
 
-Show the saved name and visibility above the draft. Provide direct keyboard jumps to the page selector,
-sources, save and visibility controls, and saved preview. Images and header settings open together under Pages.
-Keep deletion and its consequences at the end, with Restore directly available after deletion.
+Show the saved name and visibility above the draft. In the full editor, provide direct keyboard jumps
+to the page selector, sources, save and visibility controls, and saved preview. Images and header
+settings open together under Pages. Keep deletion at the end. After deletion, replace all reader links
+and editing actions with the Trash state, including the audience after restoration, deadline and Restore.
+Read current configuration and authority again after restoration.
 
 The common Puck editor applies the shared composition registry and appearance tokens.
 Order pages by primary route. Offer released saved filters and the reader’s paged Collection
@@ -183,7 +190,9 @@ and key. After current actor and action admission, replay returns the original r
 revision even if a new mutation would be stale. A changed request with that key returns
 `422 idempotency_conflict`. A denied request cannot read back an old receipt.
 
-Show the saved Zone name, revision and current visibility with Save and its result. A selection
+Show the saved Zone name, revision and current visibility with Save and its result. When there
+are several saved pages, identify them at the audience decision. Visibility applies to the entire
+site even when the author is preparing a link to one page. A selection
 alone changes no access. For a narrower selection, block Save until a publisher applies it or
 the editor explicitly returns to the current audience. Public to unlisted removes discovery
 but still allows visits by link. Either can become private. Apply the change only to the
@@ -219,8 +228,11 @@ Collections. Keep other available filters in the expandable list until the new v
 Show the saved visibility alongside the link even while a different visibility is selected. A private
 link still requires access. For public and unlisted pages, a successful preview also checks that route
 once without credentials. Report whether the page opened, was inaccessible or could not be confirmed.
-The preview itself uses the editor’s access. Other readers can see different content. An inaccessible
-guest read withholds the copy action. A different revision withholds the outdated destination across
+The preview itself uses the editor’s access. Other readers can see different content. Offer public or
+unlisted link copying only after a successful guest check for that saved page in this visit. Private
+links are labelled separately and still require access. Editing text and switching pages clear the
+displayed preview but preserve the individual guest results. Recheck after a write or reload. A
+different revision withholds the outdated destination across
 page selections and edits until the editor can reconcile the saved version.
 
 Preview sends the saved route and languages to the ordinary reader. Under current credentials,

@@ -1,14 +1,15 @@
+import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { fromPlainText } from '@rezics/document';
 import type { TemplateCard, TemplateDetail, TemplateQuery, TemplateSource } from '@rezics/document/template-library';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
+import { SortMenu, SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react';
+import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -62,6 +63,7 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
   const [draft, set] = useState<TemplateQuery>(address);
+  const filtersId = useId();
   const [opened, open] = useState(!!(address.language || address.tag || address.subjectId));
   const invalid = draft.language?.trim() && !languageCode.test(draft.language.trim());
   const orders = {
@@ -126,99 +128,104 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
           </Button>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SortSelector
-          label={m.tpl_gallery_kind()}
-          current={address.kind ? kindNames()[address.kind] : m.home_kind_all()}
-        >
-          {(['all', 'board', 'document'] as const).map((kind) => (
-            <SortOption
-              key={kind}
-              selected={(address.kind ?? 'all') === kind}
-              onSelect={() => {
-                if (invalid) return;
-                const next = { ...draft };
-                if (kind === 'all') delete next.kind;
-                else next.kind = kind;
-                apply(next);
-              }}
-            >
-              {kind === 'all' ? m.home_kind_all() : kindNames()[kind]}
-            </SortOption>
-          ))}
-        </SortSelector>
-        <SortSelector label={m.tpl_gallery_sort()} current={orders[address.sort ?? 'recent']}>
-          {(['recent', 'popular', 'recommended'] as const).map((sort) => (
-            <SortOption
-              key={sort}
-              selected={(address.sort ?? 'recent') === sort}
-              onSelect={() => {
-                if (!invalid) apply({ ...draft, sort });
-              }}
-            >
-              {orders[sort]}
-            </SortOption>
-          ))}
-        </SortSelector>
-      </div>
-      <details open={opened} onToggle={(e) => open(e.currentTarget.open)}>
-        <NativeDisclosureSummary className="w-fit cursor-pointer text-sm font-medium">
-          <SlidersHorizontal aria-hidden className="me-1 inline size-4" />
-          {m.tpl_gallery_filters()}
-        </NativeDisclosureSummary>
-        <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">
-            {m.tpl_gallery_tag()}
-            <Input
-              maxLength={48}
-              value={draft.tag ?? ''}
-              onChange={(e) => set({ ...draft, tag: e.currentTarget.value })}
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            {m.catalogue_file_language()}
-            <Input
-              maxLength={35}
-              placeholder={getLocale()}
-              value={draft.language ?? ''}
-              onChange={(e) => set({ ...draft, language: e.currentTarget.value })}
-            />
-            {invalid ? <span role="alert">{m.catalogue_create_validation_language()}</span> : null}
-          </label>
-          <div className="min-w-0">
-            {draft.subjectId ? (
-              <div className="flex items-center gap-1">
-                <SubjectName id={draft.subjectId} />
-                <Button
-                  className="ui-touch-target"
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                  aria-label={m.library_remove()}
-                  onClick={() => {
-                    const next = { ...draft };
-                    delete next.subjectId;
-                    set(next);
-                  }}
-                >
-                  <X aria-hidden />
-                </Button>
-              </div>
-            ) : (
-              <PickSubject choose={(subjectId) => set({ ...draft, subjectId })} />
-            )}
-          </div>
-          <Button
-            type="button"
-            className={actionClass + ' self-end justify-self-start'}
-            variant="outline"
-            disabled={!!invalid}
-            onClick={() => apply(draft)}
+      <ListToolbar
+        label={m.tpl_gallery_title()}
+        scope={
+          <SortSelector
+            icon={<Shapes />}
+            label={m.tpl_gallery_kind()}
+            current={address.kind ? kindNames()[address.kind] : m.home_kind_all()}
           >
-            {m.footprint_filter()}
-          </Button>
+            {(['all', 'board', 'document'] as const).map((kind) => (
+              <SortOption
+                key={kind}
+                selected={(address.kind ?? 'all') === kind}
+                onSelect={() => {
+                  if (invalid) return;
+                  const next = { ...draft };
+                  if (kind === 'all') delete next.kind;
+                  else next.kind = kind;
+                  apply(next);
+                }}
+              >
+                {kind === 'all' ? m.home_kind_all() : kindNames()[kind]}
+              </SortOption>
+            ))}
+          </SortSelector>
+        }
+        filters={
+          <ToolbarButton
+            label={m.tpl_gallery_filters()}
+            icon={<SlidersHorizontal />}
+            aria-expanded={opened}
+            aria-controls={filtersId}
+            compact
+            onClick={() => open(!opened)}
+          />
+        }
+        sort={
+          <SortMenu
+            label={m.tpl_gallery_sort()}
+            options={(['recent', 'popular', 'recommended'] as const).map((value) => ({ value, label: orders[value] }))}
+            value={address.sort ?? 'recent'}
+            onValueChange={(sort) => apply({ ...draft, sort })}
+            disabled={!!invalid}
+            closeOnNavigation
+          />
+        }
+      />
+      <div id={filtersId} hidden={!opened} className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">
+          {m.tpl_gallery_tag()}
+          <Input
+            maxLength={48}
+            value={draft.tag ?? ''}
+            onChange={(e) => set({ ...draft, tag: e.currentTarget.value })}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          {m.catalogue_file_language()}
+          <Input
+            maxLength={35}
+            placeholder={getLocale()}
+            value={draft.language ?? ''}
+            onChange={(e) => set({ ...draft, language: e.currentTarget.value })}
+          />
+          {invalid ? <span role="alert">{m.catalogue_create_validation_language()}</span> : null}
+        </label>
+        <div className="min-w-0">
+          {draft.subjectId ? (
+            <div className="flex items-center gap-1">
+              <SubjectName id={draft.subjectId} />
+              <Button
+                className="ui-touch-target"
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+                aria-label={m.library_remove()}
+                onClick={() => {
+                  const next = { ...draft };
+                  delete next.subjectId;
+                  set(next);
+                }}
+              >
+                <X aria-hidden />
+              </Button>
+            </div>
+          ) : (
+            <PickSubject choose={(subjectId) => set({ ...draft, subjectId })} />
+          )}
         </div>
-      </details>
+        <Button
+          type="button"
+          className={actionClass + ' self-end justify-self-start'}
+          variant="outline"
+          disabled={!!invalid}
+          onClick={() => apply(draft)}
+        >
+          {m.footprint_filter()}
+        </Button>
+      </div>
       {address.ownerId ? <p className="text-sm text-muted-foreground">{m.tpl_gallery_author_only()}</p> : null}
     </div>
   );

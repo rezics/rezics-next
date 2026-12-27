@@ -1,14 +1,17 @@
 ---
 title: "REZICS website"
-description: "Find your way from Home to a work, a discussion, your Library or a draft."
+description: "Open a workspace, follow a shared link or find a work to read."
 ---
 
-The website is the main way into REZICS. It brings the shared knowledge index,
-published works, personal tools and communities together in a browser. The first
-public release focuses on books and hosted novels.
+A link can take you straight to a discussion, a [reading guide](../personal/collections.md)
+or a page in a [Zone](../knowledge/zones.md). Bookmark the page you return to most often.
+The first public release focuses on books and hosted novels.
 
 ## Choose a starting point
 
+- For your own work, open [Knowledge](../personal/knowledge.md) at `/knowledge`,
+  [Studio](../creation/studio.md) at `/studio` or [Conversations](../personal/conversations.md)
+  at `/studio/conversations`. Sign in to reach your private work.
 - **Home** brings together discoveries, updates from people and works you follow
   and items you can continue. [Tune your feeds](../personal/feeds.md) after signing in.
 - Use [Search](../knowledge/search.md) for a title or ISBN, or **Browse by type**
@@ -16,7 +19,6 @@ public release focuses on books and hosted novels.
 - **Discussions** opens the general forum. A [Realm](../community/realms.md) has its
   own community rules. A link from a public page leaves those rules in place.
 - [Library](../personal/library.md) keeps your copies and reading history.
-  [Studio](../creation/studio.md) is where you write and publish.
 
 ## Follow a question from Home
 

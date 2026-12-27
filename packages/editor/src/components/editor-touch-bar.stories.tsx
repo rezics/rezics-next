@@ -441,7 +441,8 @@ export const ToolbarKeyboard: Story = {
     await waitFor(() => expect(enabled.at(-1)).toHaveFocus());
     await userEvent.keyboard('{Home}');
     await waitFor(() => expect(enabled[0]).toHaveFocus());
-    expect(textbox).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowRight}{Escape}');
+    await waitFor(() => expect(textbox).toHaveFocus());
   },
 };
 

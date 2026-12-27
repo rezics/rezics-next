@@ -1,8 +1,9 @@
 import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
+import { ContentActionMenu } from '@rezics/ui/content-actions';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, Copy, History, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -38,6 +39,7 @@ function AtlasMetadata({
   const home = atlasHome(atlas);
   const origin = useGalleryReturn(atlas);
   const from = origin ? origin.scope : home.scope;
+  const versionTrigger = useRef<HTMLButtonElement>(null);
 
   const { edit, copy } = atlasActions(atlas, writable);
   return (
@@ -74,7 +76,23 @@ function AtlasMetadata({
               {m.tpl_gallery_fork()}
             </a>
           ) : null}
-          <CopyDiscussionLink copyOnly href={atlasHref({ id: atlas.id, revision: atlas.revision })} />
+          <CopyDiscussionLink
+            copyOnly
+            href={atlasHref({ id: atlas.id, revision: atlas.revision })}
+            triggerRef={versionTrigger}
+            renderMenu={([entry]) =>
+              entry?.type === 'item' ? (
+                <ContentActionMenu
+                  title={m.thread_content_more_actions()}
+                  contentTitle={versionLabel(atlas.revision)}
+                  triggerRef={versionTrigger}
+                  triggerSize="icon"
+                  closeOnNavigation
+                  entries={[{ ...entry, label: m.atlas_reader_copy_version() }]}
+                />
+              ) : null
+            }
+          />
         </div>
       </div>
       <PageHeading>{atlas.title}</PageHeading>

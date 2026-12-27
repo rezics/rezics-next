@@ -3,7 +3,7 @@ import { visualNovelPlugin } from '@rezics/launcher-contract';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { useAction, useRemote } from './actions';
-import { emptyLibrary, indexLibrary, predicate, scopeLibrary, type GameSort } from './library-model';
+import { defaultGameSort, emptyLibrary, indexLibrary, predicate, scopeLibrary, type GameSort } from './library-model';
 
 export type LibraryDialogState =
   | { type: 'new'; filter?: LibraryFilter; game?: Instance }
@@ -11,7 +11,7 @@ export type LibraryDialogState =
   | { type: 'rename' | 'delete' | 'add' | 'cover' | 'rules'; id: string };
 
 type GameView = { filter: LibraryFilter; sort: GameSort; groupId: string | undefined };
-const initialView: GameView = { filter: {}, sort: 'title', groupId: undefined };
+const initialView: GameView = { filter: {}, sort: defaultGameSort, groupId: undefined };
 
 export function useLibraryState(
   api: DesktopApi,
@@ -54,7 +54,7 @@ export function useLibraryState(
     () => (gameControls ? view.filter : { query: view.filter.query }),
     [gameControls, view.filter],
   );
-  const sort: GameSort = gameControls ? view.sort : 'title';
+  const sort: GameSort = gameControls ? view.sort : defaultGameSort;
   const matched = useMemo(
     () => scope.all.filter(predicate(filter, index.favorites, index.lastPlayed, index.journals)),
     [index, scope, filter],

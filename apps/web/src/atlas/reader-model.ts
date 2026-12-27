@@ -141,7 +141,13 @@ export function viewReference(id: string, revision: number, visit: Visit, map: S
   };
 }
 
-export function atlasIndex(definition: AtlasDefinition, time: Time, context: ReadingContext) {
+/** Only a pinned place with an explicit date opens partway through the timeline. */
+export function sharedDate(definition: AtlasDefinition, view?: AtlasReference) {
+  if (!view?.revision || !view.sheet || view.at === undefined) return;
+  if (view.at >= definition.start && view.at <= definition.end) return view.at;
+}
+
+export function atlasIndex(definition: AtlasDefinition, time: Time, context: ReadingContext, through?: number) {
   const sheets = new Map(definition.sheets.map((sheet) => [sheet.key, sheet]));
   const paths = new Map(definition.sheets.map((sheet) => [sheet.key, sheetPath(sheets, sheet.key)]));
   const gates = new Map(
@@ -151,6 +157,8 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
   const visible = available.filter((sheet) => !gates.get(sheet.key));
   const events = definition.events
     .filter((event) => {
+      // Apply the shared date before search, related events, navigation and even numbered reveal prompts.
+      if (through !== undefined && (event.at === null || event.at > through)) return false;
       if (!inWindow(event, time) || gates.get(event.sheet)) return false;
       const sheet = sheets.get(event.sheet);
       const then = { at: event.at ?? time.at, branch: time.branch };
@@ -160,6 +168,7 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
     })
     .sort(compareAtlasEvents);
   return {
+    through,
     sheets,
     paths,
     gates,
@@ -201,6 +210,18 @@ export function sheetMap(sheet: AtlasSheet, map: SubjectMap, visit: Visit, conte
     prompt,
     missing: !!view.selection && !selected,
   };
+}
+
+/** Reconstruct the opening labels without a sender's reveals, chapter, choices or playthrough. */
+export function sharedPlace(definition: AtlasDefinition, view: AtlasReference, map: SubjectMap) {
+  const visit = firstVisit(definition, view);
+  const context: ReadingContext = { revealed: new Set() };
+  const index = atlasIndex(definition, visit, context, sharedDate(definition, view));
+  const sheet = index.visible.find((item) => item.key === visit.sheet);
+  if (!sheet) return {};
+  const drawing = sheetMap(sheet, map, visit, context);
+  const marker = visibleMarkers(drawing.map, drawing.view.layers).find((item) => item.key === visit.selection);
+  return { sheet, marker };
 }
 
 /** A manual reveal in the map does not count as a choice on the current path. */

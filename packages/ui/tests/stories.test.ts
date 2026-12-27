@@ -47,6 +47,7 @@ const compositions = [
   'show',
   'spoiler-blur',
   'tombstone',
+  'toolbar',
   'undo-toast',
   'withheld',
 ].map((name) => `src/components/${name}.stories.tsx`);

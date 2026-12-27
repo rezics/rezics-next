@@ -22,7 +22,7 @@ const meta = {
     setContinueStorySize(0);
     setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   },
-  title: 'Library/Personal Library/Shelf Layouts',
+  title: 'Library/Shelf/Layouts',
   id: 'patterns-library-entry-layouts',
   parameters: {
     layout: 'fullscreen',

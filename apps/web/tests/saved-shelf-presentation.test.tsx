@@ -415,8 +415,12 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       await render();
       expect(host.querySelectorAll('[data-slot="select-trigger"]')).toHaveLength(9);
       expect(host.textContent).toContain(m.settings_shelf_columns_unavailable({ columns: 'creator, rating, started' }));
-      expect(host.textContent).not.toContain(
-        m.settings_shelf_order_unavailable({ tab: m.library_state_planned(), field: 'title' }),
+      const planned = Array.from(host.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')).find(
+        (control) => selectValue(control) === 'title:desc',
+      )!;
+      expect(planned.textContent).toContain(m.rw_collections_title_desc());
+      expect((await selectOptions(planned)).some((option) => option.textContent === m.rw_collections_title())).toBe(
+        true,
       );
 
       for (const [index, direction] of [

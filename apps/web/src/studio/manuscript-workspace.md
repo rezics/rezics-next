@@ -1,19 +1,17 @@
 # Writing an original Book in Studio
 
-Choose **New book** in **Works**. When the inventory confirms you have no books, Studio also offers this
-action on the overview. Enter a title and opening text and save the private Book. The metadata panel lets you change the
-default licence and choose optional Subject references. Choose **New chapter** to begin writing immediately after creation.
+Choose **Create** → **New book** to go straight to the editor. Writers can also start a Book on the
+Studio overview or in **Works**. Enter a title and opening text. Open **Licence and optional references**
+below the text to change the licence or link a Subject. Choose **Create private book**, then
+**New chapter** to begin writing.
 **Open book** leads to the confirmed owner entry and empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
 creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
-On the Studio overview, choose **Chapter drafts** beside an original Book to resume writing.
-The chapter list and **New chapter** addresses use the admitted Book owner and load only the requested
-writing task. The Studio menu returns to the Table of contents for outline changes and publication,
-or to Works for the selected inventory page.
-In **Works**, open a Book by title or go straight to **Chapter drafts** or **New chapter**.
-**Organize** contains the outline tools and the separate option to reuse a discussion opening.
+On the Studio overview or in **Works**, open an original Book by title or choose **Chapter drafts**
+or **New chapter** beside it. The two shortcuts check ownership and load only the requested writing task.
+In **Works**, open **Organize** (…) for editor handoff, outline tools and the option to reuse a discussion opening.
 Returning to **Works** from a Book opened in that list reloads the same page. Studio focuses
 the Book if it is still listed there. If the page has expired, reopen the list from the beginning.
 
@@ -40,6 +38,16 @@ author account and use the receipt ID to find the existing entry.
 
 ## Chapter drafts and the outline
 
+When writing a placed chapter, use the Book sidebar to switch chapters. On a phone, tap the Book title
+to open the same menu. The highlighted number identifies the current placement. For longer outlines,
+search by chapter number, title or part, or choose a page. The numbers stay in reading order even when
+the search narrows the list. **Table of contents** returns to the Book for organization, reused Posts
+and publication. **Edit outline** opens one page at a time, including for Books beyond the full outline limit.
+
+After you replace a chapter version or add a destination, Studio checks the saved outline before showing
+chapter links again. If the links stay hidden, choose **Table of contents** to reopen the current outline.
+The receipt confirms which revision you saved.
+
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
 of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
 offer a continuation. Choose **Preview** beside a draft to read the saved version listed on this page.
@@ -48,7 +56,7 @@ to open the current working text, which can be newer. Unique titles open the cur
 Opening another preview closes the first. Escape returns to the same row. Returning from the editor
 focuses and marks the document by identity. After a save, look for it on the refreshed first page.
 Saving from a private preview keeps the confirmed text in view. Escape returns to writing.
-Choose **Chapter drafts** in the editor to return to the same page and document, even if another
+Use the back arrow to return to **Chapter drafts** at the same page and document, even if another
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 

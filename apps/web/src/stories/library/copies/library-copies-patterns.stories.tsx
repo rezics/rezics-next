@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Connected CopiesPage forms in AppShell. Source and state mapping stay with Pages/Library/Copies. Plays are authored unrun; native, keyboard and visual proof remain with integration. Review these IDs at phone390 and desktop1280 with locale and theme globals.',
+          'Connected CopiesPage forms in AppShell. See Library → Copies → Copies for the page examples. Plays are authored unrun; native, keyboard and visual proof remain with integration. Review these IDs at phone390 and desktop1280 with locale and theme globals.',
       },
     },
     viewport: {

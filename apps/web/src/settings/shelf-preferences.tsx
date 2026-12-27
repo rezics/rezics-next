@@ -392,7 +392,7 @@ function shelfReadSummary(shelf: ShelfPreferences) {
 }
 
 function executableSorts(supported: ShelfAdvice['supported'] | undefined) {
-  return (['last_activity', 'added', 'finished', 'rating'] as const).filter((field) =>
+  return (['last_activity', 'added', 'finished', 'rating', 'title'] as const).filter((field) =>
     supported?.sortFields.includes(field),
   );
 }
@@ -939,6 +939,7 @@ function tabLabel(tab: ShelfPreferenceTab): string {
 }
 
 function sortLabel(field: string, direction: 'asc' | 'desc') {
+  if (field === 'title') return direction === 'asc' ? m.rw_collections_title() : m.rw_collections_title_desc();
   if (field === 'rating')
     return `${m.library_score_order()} · ${direction === 'desc' ? m.library_score_highest() : m.library_score_lowest()}`;
   const fieldLabel =

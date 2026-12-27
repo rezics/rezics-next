@@ -1,56 +1,51 @@
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { cn } from '@rezics/ui/utils';
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { m } from '../paraglide/messages.js';
+import { getLocale, type Locale } from '../paraglide/runtime.js';
 import type { PageOrder } from './page-order';
 
+/** This page keeps its supplied order or sorts the disclosed names and titles. */
 export function PageOrderSelect({
-  label,
   value,
-  orders,
-  compact = false,
   onChange,
+  locale = getLocale(),
+  originalLabel,
+  fieldLabel,
+  reversible = true,
 }: {
-  label: string;
-  compact?: boolean;
   value: PageOrder;
-  orders: readonly { value: PageOrder; label: string }[];
   onChange: (next: PageOrder) => void;
+  locale?: Locale;
+  originalLabel?: string;
+  fieldLabel?: string;
+  reversible?: boolean;
 }) {
+  const options = { locale };
   return (
-    <div className="ms-auto flex min-w-0 max-w-full items-center gap-2">
-      {!compact && (
-        <span
-          className={cn(
-            'min-w-0 text-sm text-muted-foreground wrap-anywhere',
-            value === 'original' && 'hidden md:block',
-          )}
-        >
-          {label}
-        </span>
-      )}
-      <Select
-        value={value}
-        items={orders}
-        onValueChange={(value) => {
-          const next = orders.find((item) => item.value === value);
-          if (next) onChange(next.value);
-        }}
-      >
-        <SelectTrigger
-          aria-label={label}
-          className="min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-9"
-        >
-          <SelectValue className="min-w-0 wrap-anywhere" />
-        </SelectTrigger>
-        <SelectContent align="end" alignItemWithTrigger={false}>
-          <SelectGroup>
-            {orders.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
+    <div className="ms-auto flex min-w-0 max-w-full">
+      <SortMenu<'original' | 'title'>
+        label={m.rw_collections_page_order({}, options)}
+        options={[
+          { value: 'original', label: originalLabel ?? m.rw_collections_original({}, options) },
+          {
+            value: 'title',
+            label:
+              fieldLabel ?? (reversible ? m.library_column_title({}, options) : m.rw_collections_title({}, options)),
+          },
+        ]}
+        value={value === 'original' ? 'original' : 'title'}
+        onValueChange={onChange}
+        direction={
+          reversible && value !== 'original'
+            ? {
+                label: m.library_sort_direction({}, options),
+                value: value === 'title-desc' ? 'desc' : 'asc',
+                ascending: m.sort_ascending({}, options),
+                descending: m.sort_descending({}, options),
+                onValueChange: (direction) => onChange(direction === 'asc' ? 'title' : 'title-desc'),
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

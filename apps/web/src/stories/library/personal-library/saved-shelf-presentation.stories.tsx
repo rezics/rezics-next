@@ -40,7 +40,7 @@ const meta = {
       </PatternStory>
     ),
   ],
-  title: 'Library/Personal Library/Shelf Preferences',
+  title: 'Library/Shelf/Preferences',
   id: 'patterns-library-saved-shelf-presentation',
   parameters: { layout: 'fullscreen', admitted: ['personal_library', 'reading_progress'] },
 } satisfies Meta;

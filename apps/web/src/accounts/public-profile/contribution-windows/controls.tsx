@@ -1,3 +1,5 @@
+import { ArrowDownUp } from 'lucide-react';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { keepSearch } from '../../../subject/subject-href';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -183,22 +185,31 @@ export function AuthorOrder({
   const options = { locale: isLocale(locale) ? locale : 'en' };
   const label = m.profile_activity_created({}, options);
   return (
-    <nav aria-label={label} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      {[false, true].map((value) => (
-        <ContributionLink
-          key={String(value)}
-          href={destination(value)}
-          aria-current={value === oldest ? 'page' : undefined}
-          className={buttonVariants({
-            variant: value === oldest ? 'secondary' : 'ghost',
-            size: 'sm',
-            className: 'ui-control-sm',
-          })}
-        >
-          {value ? m.library_sort_oldest({}, options) : m.library_sort_newest({}, options)}
-        </ContributionLink>
-      ))}
-    </nav>
+    <ListToolbar
+      label={m.search_sort_label({}, options)}
+      className="gap-x-2 text-sm"
+      sort={
+        <nav aria-label={label} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <ArrowDownUp aria-hidden className="size-4" />
+            {label}
+          </span>
+          {[false, true].map((value) => (
+            <ContributionLink
+              key={String(value)}
+              href={destination(value)}
+              aria-current={value === oldest ? 'page' : undefined}
+              className={buttonVariants({
+                variant: value === oldest ? 'secondary' : 'ghost',
+                size: 'sm',
+                className: 'ui-control-sm',
+              })}
+            >
+              {value ? m.library_sort_oldest({}, options) : m.library_sort_newest({}, options)}
+            </ContributionLink>
+          ))}
+        </nav>
+      }
+    />
   );
 }

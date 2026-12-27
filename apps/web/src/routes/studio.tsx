@@ -29,7 +29,7 @@ const searchSchema = v.pipe(
     catalogueId: v.optional(hostedId),
     postId: v.optional(hostedId),
     section: v.optional(v.picklist(['drafts', 'history', 'create'])),
-    books: v.optional(v.literal('1')),
+    books: v.optional(v.picklist(['1', 'new'])),
     chapter: v.optional(v.union([v.picklist(['new', 'drafts']), hostedId])),
     outlineRevision: v.optional(hostedId),
     append: v.optional(v.literal('1')),
@@ -50,6 +50,8 @@ const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
+  // Starting a book has no existing document, viewer comparison or page continuation.
+  v.check(({ books, ...other }) => books !== 'new' || Object.values(other).every((value) => value === undefined)),
   // A handoff link must never enter the full Book loader or carry an owner observation.
   v.check(
     ({ title, titleEditor, order, orderEditor, ...other }) => {

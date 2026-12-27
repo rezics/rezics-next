@@ -1,6 +1,6 @@
 import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronRight, FileText, MoreHorizontal, Plus } from 'lucide-react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,6 +22,7 @@ import { HostedHistoryDisclosure } from './hosted-history-view';
 import type { HostedHistoryBinding } from './hosted-history';
 import type { StudioController, StudioState } from './controller';
 import { TranslationHandoff } from './translation-handoff';
+import { ManuscriptBookHome, useRevealChapter } from './manuscript-navigation';
 import './studio-navigation.css';
 
 export function BookOrganizer({
@@ -49,33 +50,25 @@ export function BookOrganizer({
     }
   }, [structure]);
   const locale = getLocale();
-  const contents = useRef<HTMLElement>(null);
-  const selectedPost = state.selected?.source.revision.exact.postId;
-  useLayoutEffect(() => {
-    // A reused Post has no unique location. Do not guess which occurrence the author meant.
-    const rows = contents.current?.querySelectorAll<HTMLElement>('[aria-current="true"]');
-    if (rows?.length !== 1 || !selectedPost) return;
-    const row = rows[0]!;
-    const frame = window.requestAnimationFrame?.(() => {
-      if (!row.isConnected || !row.getClientRects().length) return;
-      // Scroll the rail or sheet only, leaving the editor and keyboard focus in place.
-      for (let host = row.parentElement; host && host !== document.body; host = host.parentElement) {
-        if (host.scrollHeight <= host.clientHeight || !/auto|scroll/.test(getComputedStyle(host).overflowY)) continue;
-        const bounds = host.getBoundingClientRect();
-        const active = row.getBoundingClientRect();
-        if (active.top < bounds.top || active.bottom > bounds.bottom - active.height)
-          host.scrollTop += active.top - bounds.top - host.clientHeight / 3;
-        break;
-      }
-    });
-    return () => window.cancelAnimationFrame?.(frame);
-  }, [selectedPost, structure]);
+  const contents = useRevealChapter(state.selected?.source.revision.exact.postId, structure);
   if (!structure) return null;
   if (adapter.error) return <p role="alert">{m.studio_book_outline_unavailable({}, { locale })}</p>;
   const outline = adapter.outline!;
   const editable = controller.canOrganize() && !state.busy && !controller.hasUnresolvedCommand();
   return (
-    <section ref={contents} aria-label={m.studio_book_outline_label({}, { locale })} className="studio-toc studio-navigation">
+    <section
+      ref={contents}
+      aria-label={m.studio_book_outline_label({}, { locale })}
+      className="studio-toc studio-navigation"
+    >
+      {manuscriptHref && (
+        <ManuscriptBookHome
+          bookHref={manuscriptHref}
+          catalogueId={structure.catalogueId}
+          title={controller.input.title}
+          locale={locale}
+        />
+      )}
       <div className="studio-section-heading">
         <h2>{m.studio_book_outline_heading({}, { locale })}</h2>
       </div>
@@ -298,7 +291,11 @@ function TocEntry({
             <FileText aria-hidden="true" />
             <span>{placement.title}</span>
           </Button>
-        ) : target.kind === 'chapter' && manuscriptHref && state.structure && !state.busy && !controller.hasUnresolvedCommand() ? (
+        ) : target.kind === 'chapter' &&
+          manuscriptHref &&
+          state.structure &&
+          !state.busy &&
+          !controller.hasUnresolvedCommand() ? (
           <ShellPathLink
             className="ui-control-lg studio-navigation-row px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
             {...manuscriptPlacementLink(manuscriptHref, placement.occurrenceId, state.structure.revision)}

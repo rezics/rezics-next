@@ -1,3 +1,5 @@
+import { SortMenu } from '@rezics/ui/sort-selector';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { workSectionTarget, workSelectClass } from '../work-sections';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -208,7 +210,7 @@ function ConceptWorksVisit({
   const sorts = [
     { value: 'name', label: m.release_search_sort_name({}, options) },
     { value: 'rating', label: m.release_search_sort_rating({}, options) },
-  ];
+  ] as const;
   const thresholds = [
     { value: '0', label: m.character_person_threshold_0({}, options) },
     { value: '1', label: m.character_person_threshold_1({}, options) },
@@ -293,7 +295,7 @@ function ConceptWorksVisit({
                 </SelectContent>
               </Select>
             </Field>
-            <Field className="min-w-0 @3xl:col-span-2">
+            <Field className="min-w-0 @3xl:col-span-3">
               <FieldLabel htmlFor="concept-work-type">{m.concept_tagged_works_type({}, options)}</FieldLabel>
               <Select
                 items={[{ value: null, label: m.search_all_subject_types({}, options) }, ...types]}
@@ -318,31 +320,7 @@ function ConceptWorksVisit({
                 </SelectContent>
               </Select>
             </Field>
-            <Field className="min-w-0 @3xl:col-span-2">
-              <FieldLabel htmlFor="concept-work-sort">{m.search_sort_label({}, options)}</FieldLabel>
-              <Select
-                items={sorts}
-                value={route.sort ?? 'name'}
-                onValueChange={(nextSelectValue) => {
-                  const value = nextSelectValue ?? '';
-                  if (value === 'name' || value === 'rating') onChange?.({ sort: value, cursor: undefined });
-                }}
-              >
-                <SelectTrigger id="concept-work-sort" className={workSelectClass}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {sorts.map(({ value, label }) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className="min-w-0 @3xl:col-span-2">
+            <Field className="min-w-0 @3xl:col-span-3">
               <FieldLabel htmlFor="concept-work-spoiler">{m.concept_tagged_works_spoiler({}, options)}</FieldLabel>
               <Select
                 items={thresholds}
@@ -367,16 +345,32 @@ function ConceptWorksVisit({
               </Select>
             </Field>
           </div>
-          <Field orientation="horizontal" className="w-auto">
-            <Checkbox
-              id="concept-work-descendants"
-              checked={route.includeChildren ?? false}
-              onCheckedChange={(checked) => onChange?.({ includeChildren: checked === true, cursor: undefined })}
-            />
-            <FieldLabel htmlFor="concept-work-descendants">
-              {m.concept_tagged_works_descendants({}, options)}
-            </FieldLabel>
-          </Field>
+          <ListToolbar
+            label={m.rw_works_search({}, options)}
+            className="justify-between gap-3"
+            filters={
+              <Field orientation="horizontal" className="w-auto">
+                <Checkbox
+                  id="concept-work-descendants"
+                  checked={route.includeChildren ?? false}
+                  onCheckedChange={(checked) => onChange?.({ includeChildren: checked === true, cursor: undefined })}
+                />
+                <FieldLabel htmlFor="concept-work-descendants">
+                  {m.concept_tagged_works_descendants({}, options)}
+                </FieldLabel>
+              </Field>
+            }
+            sort={
+              <SortMenu
+                label={m.search_sort_label({}, options)}
+                options={sorts}
+                value={route.sort ?? 'name'}
+                disabled={editing || !onChange}
+                closeOnNavigation
+                onValueChange={(sort) => onChange?.({ sort, cursor: undefined })}
+              />
+            }
+          />
 
           {selectedProperty && (
             <ConceptWeightRange

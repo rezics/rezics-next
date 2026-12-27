@@ -2,7 +2,7 @@
 
 Check discovery, authoring, search results, Home and curation. [Coverage map](README.md)
 
-## Book Library visit
+## Book catalogue
 
 The built-in catalogue opens at `/books?view=catalogue`. The [Books loader](../../src/routes/books.tsx)
 redirects ordinary visits to a configured Books Zone when present. A direct ISBN lookup stays on the
@@ -37,6 +37,10 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Quote a print chapter with no linked text. Go to the previous chapter for a reading link. | contributor | apps/web/src/stories/book/works/dream-of-the-red-chamber.stories.tsx#PrintChapter |
 | Confirm which occurrence needs a reading link. Switching to a different occurrence blocks submission. | contributor | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#ProposeReading (interaction) |
 | Copy the opening excerpt link, propose it for No. 1, check the pending proposal and return to compare the unchanged No. 6. | guest source → contributor | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#OpeningExcerpt, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#LinkOpening, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#PendingOpening (interaction) |
+| Choose a book or a discussion draft on Studio home. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Overview |
+| Browse My books. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Works |
+| Write a chapter from the outline of The Last Ferry. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter |
+| Check a saved draft before adding it to the outline. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#AppendReview |
 | Check the published title before sharing an opening with a private rename pending. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareOpening |
 | Recover when the opening is withdrawn before copying. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareWithdrawn |
 | Review or withdraw a chapter release separately from the opening. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ChapterRelease |

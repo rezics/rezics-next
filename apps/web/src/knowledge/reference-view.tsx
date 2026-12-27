@@ -18,6 +18,7 @@ import {
 import { focusPassage } from './scroll-to-passage';
 import { ArrowUp, ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../document-body';
@@ -205,7 +206,38 @@ type ReadingPlaces = {
   prefix: string;
   markers: Map<string, number[]>;
   componentIds: Map<string, string>;
+  labels: Map<string, string>;
 };
+
+type PublicReferenceReading = {
+  onRecheckReference?: ((id: string) => void) | undefined;
+  copyLocked?: boolean;
+  onInspecting?: ((pending: boolean) => void) | undefined;
+};
+
+/** Only compare the names, roles and scopes the reader sees together. */
+function sourceChoices(labels: Map<string, string>, references: readonly KnowledgeReference[], open: string) {
+  const exact = references.flatMap(({ id, role, target }) =>
+    target?.kind === 'revision' ? [{ ...target, role, label: labels.get(id) || open }] : [],
+  );
+  const revisions = identityPeers(
+    exact,
+    (row) => row.revisionId,
+    (row) => [row.label, row.role, row.blockId !== undefined],
+  );
+  const blocks = identityPeers(
+    exact.filter((row) => row.blockId !== undefined),
+    (row) => row.blockId!,
+    (row) => [row.label, row.role, row.revisionId],
+  );
+  return ({ revisionId, blockId }: Extract<KnowledgeReferenceTarget, { kind: 'revision' }>) =>
+    [
+      revisions.has(revisionId) && shortenIdentifier(revisionId, revisions.get(revisionId)),
+      blockId && blocks.has(blockId) && shortenIdentifier(blockId, blocks.get(blockId)),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+}
 
 /** One selected target at a time. Body rendering intentionally has no reference expansion controls. */
 export function KnowledgeReferenceList({
@@ -220,6 +252,9 @@ export function KnowledgeReferenceList({
   linkToPublicFact = false,
   embedded = false,
   places,
+  onRecheckReference,
+  copyLocked = false,
+  onInspecting,
   factPassage,
   actions,
 }: {
@@ -238,7 +273,7 @@ export function KnowledgeReferenceList({
   places?: ReadingPlaces;
   factPassage?: (reference: KnowledgeReference) => string | undefined;
   actions?: (reference: KnowledgeReference, passage?: string) => ReactNode;
-}) {
+} & PublicReferenceReading) {
   const copy = referenceCopy(locale);
   const heading = useId();
   const notebookField = useId();
@@ -287,6 +322,13 @@ export function KnowledgeReferenceList({
   const activeWorkspace = workspace?.sourceKey === key ? workspace : null;
   const reference = activeWorkspace?.context.reference;
   const result = activeWorkspace?.result ?? null;
+  const checkingDocument =
+    result?.state === 'loading' && (reference?.target?.kind === 'revision' || reference?.target?.kind === 'document');
+  useLayoutEffect(() => {
+    if (!onInspecting || !checkingDocument) return;
+    onInspecting(true);
+    return () => onInspecting(false);
+  }, [onInspecting, checkingDocument]);
   useLayoutEffect(() => {
     const origin = opening.current;
     if (!origin) return;
@@ -331,6 +373,16 @@ export function KnowledgeReferenceList({
     try {
       const next = await inspect({ target: context.target, locale, notebookId: context.notebookId });
       if (!currentInspection(generation, context)) return;
+      if (
+        onRecheckReference &&
+        privateNotebook === null &&
+        (target.kind === 'revision' || target.kind === 'document') &&
+        (next.state === 'denied' || next.state === 'not-found')
+      ) {
+        // Only the citing publication can supply a new projection, including any withdrawn labels.
+        onRecheckReference(item.id);
+        return;
+      }
       const matches =
         target.kind === 'fact'
           ? (next.state === 'fact' || next.state === 'changed') && factCitation(next.target) === factCitation(target)
@@ -370,6 +422,7 @@ export function KnowledgeReferenceList({
     else origin.control.scrollIntoView?.({ block: 'center' });
   }
   if (!references.length) return null;
+  const distinguish = onRecheckReference && places && sourceChoices(places.labels, references, copy.open);
   const evidenceHref =
     linkToPublicFact && openInNewTab && result?.state === 'fact'
       ? valueExplanationHref(
@@ -401,8 +454,18 @@ export function KnowledgeReferenceList({
         {references.map((item, index) => {
           const href = referenceHref(item, locale);
           const isFact = item.target?.kind === 'fact';
-          const label = isFact ? copy.fact : item.target ? referenceLabel(body, item.id) : '';
+          const label = isFact
+            ? copy.fact
+            : !item.target
+              ? ''
+              : places
+                ? places.labels.get(item.id)
+                : referenceLabel(body, item.id);
           const number = index + 1;
+          const distinction = item.target?.kind === 'revision' && distinguish?.(item.target);
+          const summary = onRecheckReference ? `${heading}-citation-${number}` : undefined;
+          const description = summary && `${summary}-number ${summary}`;
+          const documentTarget = item.target?.kind === 'revision' || item.target?.kind === 'document';
           const passage = isFact && factPassage ? `${heading}-passage-${number}` : undefined;
           const marker =
             places && item.sourceBlockId && places.markers.has(item.sourceBlockId)
@@ -420,13 +483,21 @@ export function KnowledgeReferenceList({
               <div id={passage} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                 <div id={marker && `${marker}-label`} className="flex items-baseline gap-2">
                   {(places || privateTargets) && (
-                    <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                    <span
+                      id={summary && `${summary}-number`}
+                      className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground"
+                    >
                       [{number}]
                     </span>
                   )}
                   {!href && label && <bdi className="font-medium">{label}</bdi>}
                   {href && (
-                    <a href={href} {...linkProps} className={`${knowledgeLink} min-w-0 min-h-11 font-medium`}>
+                    <a
+                      href={href}
+                      {...linkProps}
+                      aria-describedby={description}
+                      className={`${knowledgeLink} min-w-0 min-h-11 font-medium`}
+                    >
                       <bdi>
                         {label || copy.open}
                         {privateTargets && ` · ${m.library_publication_view({}, { locale: locale as never })}`}
@@ -435,10 +506,14 @@ export function KnowledgeReferenceList({
                     </a>
                   )}
                 </div>
-                <p className="text-sm text-muted-foreground">
+                <p id={summary} className="text-sm text-muted-foreground">
                   {copy.roles[item.role]} ·{' '}
                   {item.target === null ? (
-                    <span>{copy.unavailable}</span>
+                    <span>
+                      {onRecheckReference
+                        ? m.knowledge_history_reference_unavailable({}, { locale: locale as never })
+                        : copy.unavailable}
+                    </span>
                   ) : item.target.kind === 'fact' ? (
                     m.ctxw_global({}, { locale: locale as never })
                   ) : item.target.kind === 'subject' ? (
@@ -450,8 +525,17 @@ export function KnowledgeReferenceList({
                   ) : (
                     copy.exact
                   )}
-                  {actions && item.target?.kind === 'revision' && (
+                  {(actions || onRecheckReference) && item.target?.kind === 'revision' && (
                     <> · {item.target.blockId === undefined ? copy.whole : copy.passage}</>
+                  )}
+                  {distinction && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <bdi dir="ltr" className="font-mono text-xs">
+                        {distinction}
+                      </bdi>
+                    </>
                   )}
                 </p>
                 {passage && <PassagePreview text={factPassage?.(item)} />}
@@ -468,6 +552,18 @@ export function KnowledgeReferenceList({
                     {m.knowledge_reference_return_passage({}, { locale: locale as never })}
                   </Button>
                 )}
+                {onRecheckReference && !item.target && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={referenceControl}
+                    aria-describedby={description}
+                    disabled={copyLocked}
+                    onClick={() => onRecheckReference(item.id)}
+                  >
+                    {m.knowledge_retry({}, { locale: locale as never })}
+                  </Button>
+                )}
                 {(inspectable === true || (inspectable === 'facts' && isFact)) &&
                 item.target &&
                 item.target.kind !== 'subject' ? (
@@ -475,7 +571,8 @@ export function KnowledgeReferenceList({
                     type="button"
                     variant="outline"
                     className={referenceControl}
-                    aria-describedby={passage}
+                    disabled={documentTarget && copyLocked}
+                    aria-describedby={description ?? passage}
                     onClick={(event) => {
                       const control = event.currentTarget;
                       opening.current = {
@@ -672,6 +769,9 @@ export function KnowledgeReferenceList({
                   type="button"
                   variant="outline"
                   className={referenceControl}
+                  disabled={
+                    copyLocked && (reference.target?.kind === 'revision' || reference.target?.kind === 'document')
+                  }
                   onClick={() => {
                     inspectionRegion.current?.focus({ preventScroll: true });
                     void read(reference, null);
@@ -690,14 +790,19 @@ export function KnowledgeReferenceList({
 
 function readingPlaces(document: DocumentSnapshot, references?: readonly KnowledgeReference[]) {
   const markers = new Map<string, number[]>();
+  const labels = new Map<string, string>();
   const textBlocks = new Set<string>();
   if (references?.length)
     visitReferenceNodes(document.doc, (node) => {
+      const id = componentReferenceId(node);
+      if (id) labels.set(id, node.attrs!.fallback as string);
       if ((node.type === 'paragraph' || node.type === 'heading') && typeof node.attrs?.id === 'string')
         textBlocks.add(node.attrs.id);
     });
+  const attached = new Set<string>();
   references?.forEach((item, index) => {
     if (!item.sourceBlockId || !textBlocks.has(item.sourceBlockId)) return;
+    attached.add(item.id);
     const group = markers.get(item.sourceBlockId) ?? [];
     group.push(index + 1);
     markers.set(item.sourceBlockId, group);
@@ -712,8 +817,7 @@ function readingPlaces(document: DocumentSnapshot, references?: readonly Knowled
     const node = content[end - 1]!;
     const id = componentReferenceId(node);
     if (!id || node.type !== 'extensionBlock' || typeof node.attrs?.id !== 'string') break;
-    const item = references.find((entry) => entry.id === id);
-    if (!item?.sourceBlockId || !markers.has(item.sourceBlockId)) break;
+    if (!attached.has(id)) break;
     componentIds.set(id, node.attrs.id);
     end--;
   }
@@ -724,7 +828,7 @@ function readingPlaces(document: DocumentSnapshot, references?: readonly Knowled
           ...document,
           doc: { ...doc, content: content.slice(0, end) },
         };
-  return { markers, componentIds, reading };
+  return { markers, componentIds, labels, reading };
 }
 
 export function KnowledgeReferenceBody({
@@ -736,6 +840,9 @@ export function KnowledgeReferenceBody({
   mediaSelection = null,
   visitKey,
   bodyRef,
+  onRecheckReference,
+  copyLocked = false,
+  onInspecting,
   children,
   ...props
 }: {
@@ -750,10 +857,10 @@ export function KnowledgeReferenceBody({
   visitKey?: string;
   bodyRef?: RefObject<HTMLDivElement | null>;
   children?: ReactNode;
-}) {
+} & PublicReferenceReading) {
   const { renderImage, sources } = useKnowledgeImageRenderer(props.document, mediaSelection, props.locale);
   const prefix = useId();
-  const { markers, componentIds, reading } = readingPlaces(props.document, references);
+  const { markers, componentIds, labels, reading } = readingPlaces(props.document, references);
   const copy = referenceCopy(props.locale);
   const body = (
     <>
@@ -779,7 +886,10 @@ export function KnowledgeReferenceBody({
         }
       />
       <KnowledgeReferenceList
-        places={{ prefix, markers, componentIds }}
+        places={{ prefix, markers, componentIds, labels }}
+        onRecheckReference={onRecheckReference}
+        copyLocked={copyLocked}
+        onInspecting={onInspecting}
         inspect={inspect}
         body={props.document}
         references={references}

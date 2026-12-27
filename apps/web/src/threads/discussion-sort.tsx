@@ -1,3 +1,5 @@
+import { cn } from '@rezics/ui/utils';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { SortSelector } from '@rezics/ui/sort-selector';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -22,5 +24,31 @@ export function DiscussionSort({
     <SortSelector label={m.board_sort_label()} current={labels[order]}>
       {orders.map((option) => children(option, labels[option]))}
     </SortSelector>
+  );
+}
+
+/** Both boards keep the route links and the disclosure forms in the same reading order. */
+export function DiscussionToolbar({
+  filters,
+  sort,
+  children,
+  className,
+}: {
+  filters: ReactNode;
+  sort: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <ListToolbar
+      label={m.board_directory_discussion()}
+      className={cn(
+        'gap-x-3 empty:hidden [&:has(>details[open])>nav]:hidden [&>details[open]]:order-last [&>details[open]]:basis-full',
+        className,
+      )}
+      filters={filters}
+      sort={sort}
+      actions={children}
+    />
   );
 }

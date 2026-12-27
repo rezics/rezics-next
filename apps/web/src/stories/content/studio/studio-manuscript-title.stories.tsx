@@ -9,7 +9,7 @@ import { chooseSelectOptionByName } from '../../support/select-option';
 import { opening } from './studio-manuscript-fixture';
 
 const meta = {
-  title: 'Content/Studio/Manuscript title',
+  title: 'Studio/Books/Share editing/Book title',
   id: 'pages-studio-manuscript-title',
   parameters: {
     layout: 'fullscreen',

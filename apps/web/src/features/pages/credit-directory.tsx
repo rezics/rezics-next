@@ -1,5 +1,6 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import { pagePositions, type PageOrder } from '../page-order';
 import { PageOrderSelect } from '../page-order-select';
 import { CoverList } from './cover-list';
@@ -18,18 +19,14 @@ export function CreditOrderSelect({
   order: PageOrder;
   change: (next: PageOrder) => void;
 }) {
-  const o = { locale: locale as never };
+  const o = { locale: locale as Locale };
   return (
     <PageOrderSelect
-      label={m.rw_collections_page_order({}, o)}
-      compact
+      originalLabel={m.work_cast_original_order({}, o)}
+      locale={o.locale}
+      fieldLabel={m.people_names_label({}, o)}
       value={order}
       onChange={change}
-      orders={[
-        { value: 'original', label: m.work_cast_original_order({}, o) },
-        { value: 'title', label: m.subject_credit_name_asc({}, o) },
-        { value: 'title-desc', label: m.subject_credit_name_desc({}, o) },
-      ]}
     />
   );
 }

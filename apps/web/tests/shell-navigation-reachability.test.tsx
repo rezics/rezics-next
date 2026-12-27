@@ -98,6 +98,7 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
     const guest = renderToString(ui('signed-out', true));
     expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio"');
     expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio%3Fsection%3Dcreate"');
+    expect(guest).toContain('href="/auth/sign-in?return_to=%2Fen%2Fstudio%3Fbooks%3Dnew"');
     expect(guest).not.toContain('href="/en/studio');
     expect(access).not.toHaveBeenCalled();
     expect(operation).not.toHaveBeenCalled();
@@ -131,7 +132,9 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
     expect(menu(listing)).toContain(discussion + encodeURIComponent(listing));
     expect(menu('/en/realms/example')).toContain(discussion + '%2Fen%2Fdiscussions');
     expect(menu(listing)).not.toContain('/en/studio?section=create');
+    expect(menu(listing)).not.toContain('/en/studio?books=new');
     access.mockReturnValue({ state: 'signed-in', subject: 'reader', csrfToken: 'current' });
+    expect(menu('/en/studio?books=new')).toContain('href="/en/studio?books=new" aria-current="page"');
     expect(menu('/en/studio?section=create')).toContain('href="/en/studio?section=create" aria-current="page"');
   } finally {
     access.mockRestore();

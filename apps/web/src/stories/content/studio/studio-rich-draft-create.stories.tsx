@@ -148,7 +148,8 @@ function RichDraftCreateIllustration({ scenario }: { scenario: Scenario }) {
 }
 
 const meta = {
-  title: 'Content/Studio/Structured Initial Draft',
+  title: 'Studio/Drafts and articles/New draft',
+  id: 'content-studio-structured-initial-draft',
   component: RichDraftCreateIllustration,
   args: { scenario: 'structured' },
   argTypes: { scenario: { control: false } },

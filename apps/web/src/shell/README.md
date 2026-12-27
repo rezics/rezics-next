@@ -79,11 +79,9 @@ feeds and their pins. If the layout or feeds change elsewhere, cancel and reopen
 Collapsing section options preserves unfinished shortcut fields until the dialog closes or the section is removed.
 The desktop panel and phone menu share the current disclosure state.
 
-The [site selection](guest-zone-navigation.ts) uses the Zone directory, Realm directory and Books
-Zone roles in order. Set `GUEST_SIDEBAR_ZONE_IDS` to append distinct public Zone UUIDs in the given
-order. The whole group has twelve places. Unbound roles use their built-in routes. Configured
-identities require anonymous public disclosure with a three-second deadline per read. A withheld
-identity contributes no shortcut. Signing in retires this list even when the reader has no follows.
+The [guest selection](guest-zone-navigation.ts) uses the [Web site entries](../../../../docs/zones.md#public-directory).
+Show a configured Zone only with a current anonymous public Home and a readable localized name.
+Use its own name, avatar and UUID address. Signing in retires this list even when the reader has no follows.
 
 [Browse by type](../discovery/browse.tsx) opens a [catalogue Zone](../../../../docs/zones.md#public-directory)
 when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `writers`, `video`,
@@ -271,7 +269,8 @@ header while the server-rendered session is unknown.
 The header and phone Create menus use the same site navigation entries. The Library contribution
 supplies Create collection once. Global discussion always opens the Global composer with a verified Global
 list return, even inside a Realm. The local Realm composer stays with that Realm. A write session also offers
-the private discussion draft form alongside Studio for returning to books and drafts. These links never preload the composer or submit a command.
+[New book](../studio/works.md#hosted-author-inventory) and the private discussion draft form.
+Choose Studio to return to existing books and drafts. These links never preload a composer or submit a command.
 Guests choose a creation destination before sign-in. The localized form address, including its query,
 is the return target. The menu skips member-only actions and private operation checks for guests.
 The phone menu shows progress during session preparation and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.

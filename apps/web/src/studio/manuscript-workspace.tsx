@@ -1,9 +1,20 @@
 import { ShareOpening } from './manuscript-opening-share';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ShellPathLink } from '../shell/path-link';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
+import { BookOpen, Files, Plus } from 'lucide-react';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
 import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
@@ -15,6 +26,7 @@ import { readHostedDraftLanguages } from './hosted-actions';
 import { useManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { ManuscriptNavigation } from './manuscript-navigation';
 import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
 import { initialVersionNavigation } from './version-navigation';
@@ -24,7 +36,7 @@ import './studio.css';
 type BookProps = Omit<ManuscriptBinding, 'viewer'> & { owner: HostedOwnedBook };
 type PointProps = BookProps & { chapter: EditableHostedChapter; outline: HostedDraftPointVisit; onBack: () => void };
 
-export function ManuscriptCreateBook(props: ManuscriptBinding) {
+export function ManuscriptCreateBook(props: ManuscriptBinding & { startCreating?: boolean }) {
   return <ManuscriptWorkspace {...props} />;
 }
 
@@ -241,6 +253,7 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
 
 type WorkspaceProps = ManuscriptBinding &
   BookEntry & {
+    startCreating?: boolean;
     owner?: HostedOwnedBook;
     point?: {
       selection: ManuscriptSelection;
@@ -252,23 +265,37 @@ type WorkspaceProps = ManuscriptBinding &
 
 function ManuscriptWorkspace(props: WorkspaceProps) {
   const { owner, viewer, source, locale, point } = props;
+  const workspace = useRef<HTMLElement>(null);
   const key = JSON.stringify([
     owner?.item.catalogueId,
     viewer.accountId,
     viewer.authnEpoch,
     source.id,
     locale,
+    props.startCreating,
+    props.initial,
     point?.selection,
   ]);
   return (
-    <AuthoringDepartureBoundary key={key} sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
-      <ManuscriptTools {...props} />
+    <AuthoringDepartureBoundary
+      key={key}
+      sessionBound={false}
+      navigationMessages={workbenchCopy[locale].departure}
+      fallbackFocus={() => {
+        const title = workspace.current?.querySelector<HTMLElement>('.studio-manuscript-heading');
+        const menu = title?.querySelector('button');
+        return menu?.getClientRects().length ? menu : (title ?? null);
+      }}
+    >
+      <ManuscriptTools {...props} ref={workspace} />
     </AuthoringDepartureBoundary>
   );
 }
 
 /** Only open a private chapter list or a document when the author chooses that task. */
 function ManuscriptTools({
+  ref,
+  startCreating,
   owner,
   point,
   initial,
@@ -277,7 +304,8 @@ function ManuscriptTools({
   onOpening,
   onPlaced,
   ...props
-}: WorkspaceProps) {
+}: WorkspaceProps & { ref: Ref<HTMLElement> }) {
+  const router = useRouter({ warn: false });
   const [binding] = useState<ManuscriptBinding>(props);
   const { locale, source } = binding;
   const copy = manuscriptCopy[locale];
@@ -286,8 +314,14 @@ function ManuscriptTools({
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
   const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
+  // Refresh chapter links independently of the editor's original selection, history and undo state.
+  const [navigation, setNavigation] = useState(point?.structure);
   const [selection, setSelection] = useState<ManuscriptSelection | undefined>(() =>
-    initial === 'new' && owner ? { kind: 'chapter', catalogueId: owner.item.catalogueId } : undefined,
+    startCreating
+      ? { kind: 'create' }
+      : initial === 'new' && owner
+        ? { kind: 'chapter', catalogueId: owner.item.catalogueId }
+        : undefined,
   );
   const start = useRef<HTMLButtonElement>(null);
   const opening = useRef<HTMLButtonElement>(null);
@@ -312,13 +346,29 @@ function ManuscriptTools({
   const active = point?.selection ?? selection;
   const options = { locale };
   return (
-    <section className="studio-workspace studio-stack border-b py-4" aria-label={copy.manuscript}>
+    <section
+      ref={ref}
+      className={!owner && !active ? 'studio-create-trigger' : 'studio-workspace studio-stack studio-manuscript'}
+      aria-label={copy.manuscript}
+    >
+      {owner && bookHref && (initial || point) && (
+        <ManuscriptNavigation
+          bookHref={bookHref}
+          catalogueId={owner.item.catalogueId}
+          title={owner.item.title?.trim() || copy.opening}
+          locale={locale}
+          structure={navigation}
+          occurrenceId={active?.kind === 'chapter' ? active.placement?.occurrenceId : undefined}
+        />
+      )}
       {active ? (
         <ManuscriptEditor
+          directCreation={Boolean(startCreating)}
           binding={binding}
           owner={owner}
           selection={active}
           structure={point?.structure}
+          onNavigationChange={bookHref && point?.structure ? setNavigation : undefined}
           creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}
@@ -335,6 +385,16 @@ function ManuscriptTools({
             point?.back ??
             ((refresh: boolean, revisionId?: string, documentId?: string) => {
               if (!current()) return;
+              if (startCreating && router) {
+                void router.navigate({
+                  to: '/studio',
+                  search: { books: '1' },
+                  hash: 'studio-new-book',
+                  hashScrollIntoView: false,
+                  replace: true,
+                });
+                return;
+              }
               const row = listing?.returnTo;
               if (active.kind === 'chapter' && revisionId && documentId && row?.documentId !== documentId) {
                 setListing({ returnTo: { documentId, revisionId, navigation: initialVersionNavigation() } });
@@ -348,58 +408,69 @@ function ManuscriptTools({
         />
       ) : owner ? (
         <>
-          <div className="studio-section-heading">
-            <h1>{summary?.title.trim() || copy.opening}</h1>
-            {initial ? (
-              <WorkspaceSectionButton label={m.studio_title()} current={copy.chapters} compact />
-            ) : !summary ? (
-              <span>{m.studio_document_stale({}, options)}</span>
-            ) : (
-              <span>
-                {copy.opening} ·{' '}
-                {summary.visibility === 'published'
-                  ? m.studio_books_published({}, options)
-                  : m.studio_books_draft({}, options)}
-                {summary.openingChanged ? ' · ' + copy.pendingOpening : null}
-              </span>
-            )}
-          </div>
-          <div className="studio-action-row">
-            {initial ? <h2 className="me-auto">{copy.chapters}</h2> : null}
-            <Button
-              className="ui-control"
-              type="button"
-              ref={start}
-              onClick={() => {
-                if (!initial) setListing(undefined);
-                setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId });
-              }}
-            >
-              {copy.newChapter}
-            </Button>
+          <ActionBar
+            label={copy.manuscript}
+            context={
+              <div className="min-w-0">
+                {initial && (
+                  <WorkspaceSectionButton
+                    label={summary?.title.trim() || copy.opening}
+                    current={copy.chapters}
+                    compact
+                  />
+                )}
+                <h1 className={initial ? undefined : 'work-title'}>
+                  {initial ? copy.chapters : summary?.title.trim() || copy.opening}
+                </h1>
+                {!initial && (
+                  <p className="studio-help">
+                    {!summary ? (
+                      m.studio_document_stale({}, options)
+                    ) : (
+                      <>
+                        {copy.opening} ·{' '}
+                        {summary.visibility === 'published'
+                          ? m.studio_books_published({}, options)
+                          : m.studio_books_draft({}, options)}
+                        {summary.openingChanged ? ' · ' + copy.pendingOpening : null}
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            }
+            primary={
+              <Button
+                className="ui-control"
+                type="button"
+                ref={start}
+                onClick={() => {
+                  if (!initial) setListing(undefined);
+                  setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId });
+                }}
+              >
+                <Plus aria-hidden />
+                {copy.newChapter}
+              </Button>
+            }
+          >
             {!initial ? (
               <>
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
+                <ToolbarButton
+                  label={copy.chapters}
+                  icon={<Files />}
                   aria-expanded={Boolean(listing)}
                   onClick={() => setListing(listing ? undefined : {})}
-                >
-                  {copy.chapters}
-                </Button>
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
+                />
+                <ToolbarButton
+                  label={copy.opening}
+                  icon={<BookOpen />}
                   ref={opening}
                   onClick={() => {
                     setListing(undefined);
                     setSelection({ kind: 'opening', catalogueId: owner.item.catalogueId });
                   }}
-                >
-                  {copy.opening}
-                </Button>
+                />
                 {summary?.visibility === 'published' && summary.publishedRevisionId ? (
                   <ShareOpening
                     catalogueId={owner.item.catalogueId}
@@ -411,7 +482,7 @@ function ManuscriptTools({
                 ) : null}
               </>
             ) : null}
-          </div>
+          </ActionBar>
           {listing ? (
             <ManuscriptList
               kind="chapters"
@@ -430,12 +501,16 @@ function ManuscriptTools({
           ) : null}
         </>
       ) : (
-        <div className="studio-action-row">
-          <Button className="ui-control" type="button" ref={start} onClick={() => setSelection({ kind: 'create' })}>
-            {copy.newBook}
-          </Button>
-          <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
-        </div>
+        <Button
+          id="studio-new-book"
+          className="ui-control studio-new-book"
+          type="button"
+          ref={start}
+          onClick={() => setSelection({ kind: 'create' })}
+        >
+          <Plus aria-hidden />
+          {copy.newBook}
+        </Button>
       )}
     </section>
   );

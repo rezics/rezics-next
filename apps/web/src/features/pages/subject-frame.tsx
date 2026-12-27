@@ -698,17 +698,13 @@ function CreditsPage({
   children: ReactNode;
 }) {
   const [order, change] = useState<PageOrder>('original');
-  const controls = showOrder ? (
-    <>
-      {actions}
-      <CreditOrderSelect locale={locale} order={order} change={change} />
-    </>
-  ) : (
-    actions
-  );
   return (
     <CreditOrder value={order}>
-      <ViewHeadingActions label={label} actions={controls} />
+      <ViewHeadingActions
+        label={label}
+        order={showOrder && <CreditOrderSelect locale={locale} order={order} change={change} />}
+        actions={actions}
+      />
       {children}
     </CreditOrder>
   );

@@ -1,5 +1,5 @@
 import { BookInterests } from '../../feeds/book-discovery';
-import type { BooksZone } from '../../zones/directory/role';
+import type { SiteZone } from '../../zones/site-entry';
 import { BooksZoneBar } from './zone-bar';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -233,7 +233,7 @@ export function BookCataloguePage({
 }: {
   locale: string;
   choices: readonly BookCatalogueChoice[];
-  host?: BooksZone;
+  host?: SiteZone;
   catalogue?: boolean;
 } & BookLookup) {
   const options = { locale: locale as never };
@@ -254,7 +254,7 @@ export function BookCataloguePage({
       {host?.kind === 'unavailable' && (
         <div role="status" className="space-y-2">
           <p>{m.zone_unavailable_message({}, options)}</p>
-          <a href={`/${locale}/books`} className={bookLinkClass}>
+          <a href={lookup.router?.state.location.publicHref ?? `/${locale}/books`} className={bookLinkClass}>
             {m.library_follow_retry({}, options)}
           </a>
         </div>

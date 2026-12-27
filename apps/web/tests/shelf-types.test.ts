@@ -1,5 +1,5 @@
+import './support/ensure-document.ts';
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { chooseSelect } from './support/select';
 import { within } from '@testing-library/dom';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, StrictMode } from 'react';
@@ -160,8 +160,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     reads.filter((r) => r.path === '/v1/libraryShelfTypes').length,
   ];
   const latest = () => reads.filter((r) => r.path === '/v1/libraryEntries').at(-1)!.query;
-  const button = (name: string) =>
-    Array.from(window.document.querySelectorAll('button')).find((node) => node.textContent === name)!;
+  const button = (name: string) => within(document.body).getByRole('button', { name });
   const link = (name: string) =>
     Array.from(window.document.querySelectorAll('a')).find((node) => node.textContent === name)!;
   const click = async (name: string) => {
@@ -177,13 +176,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
   try {
     await router.load();
     await act(async () =>
-      root.render(
-        createElement(
-          StrictMode,
-          null,
-          application.render(createElement(RouterProvider, { router })),
-        ),
-      ),
+      root.render(createElement(StrictMode, null, application.render(createElement(RouterProvider, { router })))),
     );
     expect(host.textContent).toContain('Work 1');
     expect(host.textContent).not.toContain('Work 2');
@@ -223,20 +216,16 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     );
     expect(new URL(address, 'https://site.test').searchParams.get('cursor')).toBe('entry-movies');
     expect(counts()).toEqual([3, 2]);
-    // Submit the actual ordinary GET form: it contains the Type but no old cursor.
-    const form = host.querySelector<HTMLFormElement>('[data-shelf-sort] form')!;
-    await act(async () => form.closest('details')!.querySelector('summary')!.click());
-    await chooseSelect(within(form).getByRole('combobox', { name: m.library_sort_by() }), m.library_sort_finished());
-    await chooseSelect(
-      within(form).getByRole('combobox', { name: m.library_sort_direction() }),
-      m.library_sort_oldest(),
-    );
-    const formSearch = new URLSearchParams();
-    for (const [name, value] of new window.FormData(form as never)) formSearch.set(name, String(value));
-    expect(formSearch.get('type')).toBe('schema:Movie');
-    expect(formSearch.has('cursor')).toBe(false);
-    await go(`${form.getAttribute('action')}?${formSearch}`);
-    expect(latest()).toMatchObject({ type: 'schema:Movie', state: 'planned', orderBy: 'finishedAt', direction: 'asc' });
+    // Changing order keeps the Type but retires the previous keyset in one native read.
+    await click([m.library_sort_by(), m.library_sort_created(), m.library_sort_newest()].join(' '));
+    const finished = await within(document.body).findByRole('menuitemradio', { name: m.library_sort_finished() });
+    await act(async () => finished.click());
+    expect(latest()).toMatchObject({
+      type: 'schema:Movie',
+      state: 'planned',
+      orderBy: 'finishedAt',
+      direction: 'desc',
+    });
     expect(latest().cursor).toBeUndefined();
     expect(counts()).toEqual([4, 2]);
     await act(async () => {

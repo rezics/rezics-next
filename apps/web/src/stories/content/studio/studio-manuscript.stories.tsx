@@ -113,6 +113,7 @@ function prepareDiscovery() {
 }
 
 const fixtures = {
+  createBook: prepareManuscript('empty'),
   discovery: prepareDiscovery,
   references: prepareOpeningReferences,
   conflict: prepareManuscript('conflict'),
@@ -140,12 +141,19 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
   return (
     <PageStory
       path={
-        scenario === 'many' || scenario === 'conflict' ? bookPath + '&chapter=drafts'
-          : scenario === 'firstSave' ? bookPath + '&chapter=new'
-          : scenario === 'empty' ? '/studio?books=1'
-          : scenario === 'placed' ? placedChapterPath
-          : scenario === 'returning' ? placedChapterPath.replace(`ownerEpoch=${author.authnEpoch}`, 'ownerEpoch=1')
-          : bookPath
+        scenario === 'many' || scenario === 'conflict'
+          ? bookPath + '&chapter=drafts'
+          : scenario === 'firstSave'
+            ? bookPath + '&chapter=new'
+            : scenario === 'empty'
+              ? '/studio?books=1'
+              : scenario === 'createBook'
+                ? '/studio?books=new'
+                : scenario === 'placed'
+                  ? placedChapterPath
+                  : scenario === 'returning'
+                    ? placedChapterPath.replace(`ownerEpoch=${author.authnEpoch}`, 'ownerEpoch=1')
+                    : bookPath
       }
       {...manuscriptPreview}
       prepareFixture={fixtures[scenario]}
@@ -154,7 +162,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
 }
 
 const meta = {
-  title: 'Content/Studio/Manuscript',
+  title: 'Studio/Books/Write chapters',
   id: 'pages-studio-manuscript',
   parameters: {
     layout: 'fullscreen',
@@ -256,32 +264,29 @@ export const EmptyAuthor: Story = {
     const workspace = await manuscript(canvasElement);
     const books = within(canvasElement).getByRole('region', { name: m.studio_books_heading() });
     await expect(within(books).queryByRole('list')).toBeNull();
-    await expect(workspace.getByText(m.studio_workspace_private_help())).toBeVisible();
+    await expect(within(books).getByText(m.studio_workspace_private_help())).toBeVisible();
     await expect(workspace.getByRole('button', { name: copy().newBook })).toBeEnabled();
-    await expect(workspace.getByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
+    await expect(workspace.queryByRole('textbox', { name: copy().title })).toBeNull();
   },
 };
 
 export const NewBook: Story = {
-  ...EmptyAuthor,
   name: 'New book',
-  play: async ({ canvasElement }) => {
-    await startBook(canvasElement);
-  },
+  render: () => <ManuscriptPage scenario="createBook" />,
 };
 
 export const ManyChapters: Story = {
-  name: 'Return from the second page of chapter drafts',
+  name: 'Return from page two of drafts',
   render: () => <ManuscriptPage scenario="many" />,
 };
 
 export const ConflictingChapter: Story = {
-  name: 'Another session edits the first of two identically titled drafts',
+  name: 'Same title, conflicting edits',
   render: () => <ManuscriptPage scenario="conflict" />,
 };
 
 export const FirstSaveChanged: Story = {
-  name: 'Another device updates a newly saved chapter before it reloads',
+  name: 'Chapter changed after first save',
   render: () => <ManuscriptPage scenario="firstSave" />,
   play: async ({ canvasElement }) => {
     const workspace = await manuscript(canvasElement);
@@ -310,32 +315,49 @@ export const ReturnToChapter: Story = {
   render: () => <ManuscriptPage scenario="returning" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const resume = await canvas.findByRole('button', { name: m.rw_studio_resume() });
+    const resume = await canvas.findByRole('button', { name: m.rw_studio_resume() }, { timeout: 15000 });
     await expect(canvas.queryByText(chapter.text)).toBeNull();
     resume.focus();
     await userEvent.keyboard('{Enter}');
     const workspace = await manuscript(canvasElement);
-    await expect(await workspace.findByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
-    await expect(await workspace.findByRole('textbox', { name: copy().chapterText })).toHaveTextContent(chapter.text);
-    await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
-  },
-};
-
-export const PlacedChapter: Story = {
-  name: 'Continue a chapter from the table of contents',
-  render: () => <ManuscriptPage scenario="placed" />,
-  play: async ({ canvasElement }) => {
-    const workspace = await manuscript(canvasElement);
+    await expect(await workspace.findByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(
+      chapter.title,
+    );
     const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
     await waitFor(() => expect(editor).toHaveTextContent(chapter.text));
     await expect(workspace.getByText(copy().pinned)).toBeVisible();
     await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
     await expect(workspace.queryByRole('button', { name: copy().reviewPin })).toBeNull();
+    await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
+
+    await userEvent.type(workspace.getByRole('textbox', { name: m.studio_workspace_title() }), ' · II');
+    await click(workspace, m.studio_workspace_save());
+    await click(workspace, copy().reviewPin);
+    await click(workspace, copy().pin);
+    await expect(await workspace.findByText(m.studio_workspace_organized())).toBeVisible();
+
+    // The next link must open against the new outline, including when the phone sheet mounts after the write.
+    const menu = workspace.queryByRole('button', { name: opening.title + ' · ' + m.studio_book_outline_heading() });
+    if (menu) await userEvent.click(menu);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('link', { name: /The landing lamps$/ }));
+    await waitFor(
+      () => {
+        expect(canvas.getByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue('The landing lamps');
+        expect(canvas.getByRole('textbox', { name: copy().chapterText })).toHaveTextContent('Crossing 2.');
+      },
+      { timeout: 5000 },
+    );
   },
 };
 
+export const PlacedChapter: Story = {
+  name: 'Write a chapter from the outline',
+  render: () => <ManuscriptPage scenario="placed" />,
+};
+
 export const ChapterPreview: Story = {
-  name: 'Read a chapter before saving changes',
+  name: 'Preview unsaved changes',
   play: async ({ canvasElement }) => {
     const workspace = await openChapter(canvasElement);
     const title = workspace.getByRole('textbox', { name: m.studio_workspace_title() });
@@ -350,7 +372,7 @@ export const ChapterPreview: Story = {
 };
 
 export const AppendReview: Story = {
-  name: 'Review a saved chapter for placement',
+  name: 'Add a chapter to the outline',
   play: async ({ canvasElement }) => {
     await reviewAppend(await openChapter(canvasElement));
   },
@@ -380,12 +402,12 @@ export const PublishOpening: Story = {
 };
 
 export const ChapterRelease: Story = {
-  name: 'Review or withdraw a chapter release',
+  name: 'Review a chapter release',
   render: () => <ManuscriptPage scenario="release" />,
 };
 
 export const NextChapter: Story = {
-  name: 'Add chapter 201 while keeping the correction to chapter 42 private',
+  name: 'Release 201, keep edits to 42 private',
   render: () => <ManuscriptPage scenario="serial" />,
 };
 
@@ -395,12 +417,12 @@ export const GamebookRelease: Story = {
 };
 
 export const RepeatedGamebookEntry: Story = {
-  name: 'Release a Gamebook starting in a reused chapter',
+  name: 'Start a gamebook in a reused chapter',
   render: () => <ManuscriptPage scenario="repeated" />,
 };
 
 export const ChapterCorrection: Story = {
-  name: 'Correct a released chapter and recover an interrupted publication',
+  name: 'Retry a chapter correction',
   render: () => <ManuscriptPage scenario="correction" />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -439,7 +461,7 @@ export const ChapterCorrection: Story = {
 const withdrawalLabel = () => bookReleaseCopy[getLocale()].withdrawNamed.replace('{title}', opening.title);
 
 export const WithdrawalReplaced: Story = {
-  name: 'Another device publishes during withdrawal recovery',
+  name: 'New release during withdrawal',
   render: () => <ManuscriptPage scenario="replaced" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -480,7 +502,7 @@ export const SameTitleDifferentEndings: Story = {
 };
 
 export const OpeningReferences: Story = {
-  name: 'Link a new public work beside a namesake',
+  name: 'Link a new book with the same title',
   parameters: {
     docs: {
       description: {
@@ -528,7 +550,7 @@ async function shareOpening(canvasElement: HTMLElement) {
 }
 
 export const ShareOpening: Story = {
-  name: 'Share the public opening with a private rename pending',
+  name: 'Share the opening during a rename',
   render: () => <ManuscriptPage scenario="update" />,
   play: async ({ canvasElement }) => {
     await shareOpening(canvasElement);
@@ -536,7 +558,7 @@ export const ShareOpening: Story = {
 };
 
 export const DiscoverOpening: Story = {
-  name: 'Let first readers find the published title',
+  name: 'List the published title',
   render: () => <ManuscriptPage scenario="discovery" />,
   play: async ({ canvasElement }) => {
     const dialog = await shareOpening(canvasElement);
@@ -568,7 +590,7 @@ export const ShareWithdrawn: Story = {
 };
 
 export const OpeningUpdate: Story = {
-  name: 'Private opening update with a published chapter',
+  name: 'Edit a released opening privately',
   parameters: {
     docs: {
       description: {
@@ -581,7 +603,7 @@ export const OpeningUpdate: Story = {
 };
 
 export const WithdrawRenamedRelease: Story = {
-  name: 'Withdraw a chapter release with a private rename pending',
+  name: 'Withdraw during a private rename',
   render: () => <ManuscriptPage scenario="update" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -35,7 +35,7 @@ export type Options = {
 export type Loaded = {
   resource: Result<ZoneConfigurationResponse>;
   permissions: Permissions;
-  options: Options;
+  options: { [K in keyof Options]: Options[K] | { kind: 'deferred' } };
   ownerObservation?: OwnerReadObservation;
 };
 export type Mutation = {
@@ -56,7 +56,7 @@ export type Preview =
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
   | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
 export type Transport = {
-  load(): Promise<Loaded>;
+  load(advanced?: boolean): Promise<Loaded>;
   mutate(input: Mutation): Promise<Result<ZoneOwned>>;
   lifecycle(input: LifecycleMutation): Promise<Result<LifecycleReading>>;
   preview(route: string): Promise<Preview>;
@@ -83,6 +83,7 @@ export function readerHref(id: string, route: string, locale: string): string {
 }
 
 export function savedReaderHref(saved: ZoneConfigurationResponse, route: string, locale: string) {
+  if (saved.zone.deletedAt) return undefined;
   const page = saved.configuration.pages.find((item) => item.route === route);
   return page && saved.zone.navigation.some((entry) => entry.route === route)
     ? readerHref(saved.zone.id, page.route, locale)
@@ -99,7 +100,9 @@ export type EditorState = {
   violations: CompositionViolation[];
   conflict?: Loaded | undefined;
   preview?: Preview | undefined;
-  notice?: 'saved' | 'published' | 'refreshed' | undefined;
+  /** Saved page checks belong to this visit and revision, independently of the displayed draft. */
+  guestChecks: ReadonlyMap<string, 'open' | 'missing' | 'unconfirmed'>;
+  notice?: 'saved' | 'published' | 'refreshed' | 'restored' | undefined;
   generation: number;
 };
 
@@ -136,6 +139,7 @@ export class ZoneEditorSession {
       ...(saved ? { saved, draft: structuredClone({ configuration: saved.configuration, mounts: saved.mounts }) } : {}),
       busy: false,
       violations: [],
+      guestChecks: new Map(),
       generation: 0,
     };
   }
@@ -185,7 +189,7 @@ export class ZoneEditorSession {
   }
   selectVisibility(visibility: Visibility) {
     const { saved, busy, conflict, loaded } = this.state;
-    if (!this.current() || !saved || busy || conflict) return;
+    if (!this.current() || !saved || saved.zone.deletedAt || busy || conflict) return;
     const pendingVisibility = visibility === saved.zone.visibility ? undefined : visibility;
     if (pendingVisibility && (!this.ownerCanWrite() || !loaded.permissions.publish)) return;
     this.update({
@@ -195,7 +199,14 @@ export class ZoneEditorSession {
     });
   }
   edit(draft: ZoneConfigureInput) {
-    if (!this.current() || this.state.busy || this.state.conflict || !this.state.loaded.permissions.configure) return;
+    if (
+      !this.current() ||
+      this.state.busy ||
+      this.state.conflict ||
+      this.state.saved?.zone.deletedAt ||
+      !this.state.loaded.permissions.configure
+    )
+      return;
     this.update({
       draft: structuredClone(draft),
       failure: undefined,
@@ -218,12 +229,16 @@ export class ZoneEditorSession {
     else delete configuration.introductions;
     this.edit({ ...draft, configuration });
   }
-  async refresh() {
+  private load(advanced = false) {
+    // A refresh must preserve the full editor once the author has opened it.
+    return this.transport.load(advanced || this.state.loaded.options.scopes.kind !== 'deferred');
+  }
+  async refresh(advanced = false) {
     if (!this.current() || this.state.busy) return;
     this.update({ busy: true });
     try {
       if (!this.current()) return;
-      const loaded = await this.transport.load();
+      const loaded = await this.load(advanced);
       if (!this.current() || !this.matchesOwner(loaded)) return;
       const checkingPublication =
         this.state.conflict?.resource.kind === 'failure' &&
@@ -237,6 +252,7 @@ export class ZoneEditorSession {
         this.update({
           loaded,
           saved: loaded.resource.value,
+          guestChecks: new Map(),
           conflict: undefined,
           failure: undefined,
           preview: this.state.preview?.kind === 'changed' ? this.state.preview : undefined,
@@ -251,7 +267,7 @@ export class ZoneEditorSession {
       this.update({ busy: false, failure: this.localFailure() });
     }
   }
-  private accept(loaded: Loaded) {
+  private accept(loaded: Loaded, restored = false) {
     if (!this.current() || !this.matchesOwner(loaded)) return;
     const saved = loaded.resource.kind === 'ready' ? loaded.resource.value : undefined;
     this.attempt = undefined;
@@ -264,8 +280,9 @@ export class ZoneEditorSession {
       failure: undefined,
       violations: [],
       preview: undefined,
-      notice: undefined,
+      notice: saved && restored && !saved.zone.deletedAt ? 'restored' : undefined,
       busy: false,
+      guestChecks: new Map(),
       generation: this.state.generation + 1,
     });
   }
@@ -275,6 +292,7 @@ export class ZoneEditorSession {
     if (!loaded || loaded.resource.kind !== 'ready') return;
     if (choice === 'reload') this.accept(loaded);
     else {
+      if (loaded.resource.value.zone.deletedAt) return;
       this.attempt = undefined;
       const current = loaded.resource.value.zone.visibility;
       // Keeping a draft across a concurrent change must not silently widen its audience.
@@ -284,6 +302,7 @@ export class ZoneEditorSession {
       this.update({
         loaded,
         saved: loaded.resource.value,
+        guestChecks: new Map(),
         pendingVisibility: narrowsVisibility(current, intended) ? intended : undefined,
         conflict: undefined,
         failure: undefined,
@@ -308,6 +327,7 @@ export class ZoneEditorSession {
     if (!this.current() || !this.ownerCanWrite()) return;
     const { saved, draft, loaded, busy, conflict, pendingVisibility } = this.state;
     if (!saved || !draft || busy || conflict) return;
+    if (saved.zone.deletedAt ? operation !== 'restore' : operation === 'restore') return;
     const lifecycle = this.lifecycleCommand(operation);
     if (lifecycle) {
       if (operation === 'delete' && this.dirty()) return;
@@ -347,7 +367,14 @@ export class ZoneEditorSession {
         signature,
         input: { ...request, id: saved.zone.id, revision: saved.zone.revision, key: this.key() },
       };
-    this.update({ busy: true, failure: undefined, preview: undefined, notice: undefined, violations: [] });
+    this.update({
+      busy: true,
+      failure: undefined,
+      preview: undefined,
+      guestChecks: new Map(),
+      notice: undefined,
+      violations: [],
+    });
     let result: Result<ZoneOwned | LifecycleReading>;
     let received = true;
     try {
@@ -368,12 +395,28 @@ export class ZoneEditorSession {
       result = unavailable;
     if (result.kind === 'ready') {
       this.attempt = undefined;
+      if (operation === 'restore') {
+        // The lifecycle receipt has no configuration or current editor permissions.
+        try {
+          const restored = await this.transport.load();
+          if (this.current()) this.accept(restored, true);
+        } catch {
+          this.update({
+            saved: undefined,
+            draft: undefined,
+            busy: false,
+            failure: unavailable,
+            pendingVisibility: undefined,
+          });
+        }
+        return;
+      }
       const zone = lifecycle
         ? {
             ...saved.zone,
             revision: result.value.revision,
-            deletedAt: operation === 'restore' ? null : (result.value.deletedAt ?? saved.zone.deletedAt),
-            restoreUntil: operation === 'restore' ? null : (result.value.restoreUntil ?? saved.zone.restoreUntil),
+            deletedAt: result.value.deletedAt,
+            restoreUntil: result.value.restoreUntil,
           }
         : (result.value as ZoneOwned);
       // A visibility receipt covers only the saved configuration, even with a dirty draft.
@@ -381,7 +424,7 @@ export class ZoneEditorSession {
       this.update({
         saved: next,
         ...(operation === 'save' ? { draft: body } : {}),
-        ...(operation === 'publish' ? { pendingVisibility: undefined } : {}),
+        ...(operation !== 'save' ? { pendingVisibility: undefined } : {}),
         loaded: { ...loaded, resource: { kind: 'ready', value: next } },
         busy: false,
         notice: operation === 'save' ? 'saved' : operation === 'publish' ? 'published' : undefined,
@@ -391,7 +434,7 @@ export class ZoneEditorSession {
       let current: Loaded | undefined;
       try {
         if (!this.current()) return;
-        current = await this.transport.load();
+        current = await this.load();
       } catch {
         /* Keep the draft and the original retry request. */
       }
@@ -412,15 +455,20 @@ export class ZoneEditorSession {
   async preview(route: string) {
     if (!this.current()) return;
     const { saved } = this.state;
+    const page = saved?.configuration.pages.find((item) => item.route === route);
     if (
       this.state.busy ||
       this.state.conflict ||
       this.dirty() ||
       this.state.preview?.kind === 'changed' ||
-      !saved?.configuration.pages.some((page) => page.route === route)
+      !saved ||
+      saved.zone.deletedAt ||
+      !page
     )
       return;
-    this.update({ busy: true, preview: undefined, notice: undefined });
+    const guestChecks = new Map(this.state.guestChecks);
+    guestChecks.delete(page.id);
+    this.update({ busy: true, preview: undefined, guestChecks, notice: undefined });
     try {
       if (!this.current()) return;
       const preview = await this.transport.preview(route);
@@ -430,13 +478,19 @@ export class ZoneEditorSession {
         preview.kind === 'ready' &&
         (preview.value.zone.id !== saved.zone.id ||
           preview.value.zone.revision !== saved.zone.revision ||
+          preview.value.zone.visibility !== saved.zone.visibility ||
           preview.value.template.scope !== 'route' ||
           preview.value.template.key !== route)
       ) {
         this.update({ preview: { kind: 'changed' }, busy: false });
         return;
       }
-      this.update({ preview, busy: false });
+      this.update({
+        preview,
+        guestChecks:
+          preview.kind === 'ready' && preview.guest ? new Map(guestChecks).set(page.id, preview.guest) : guestChecks,
+        busy: false,
+      });
     } catch {
       if (!this.current()) return;
       this.update({ preview: this.localFailure(), busy: false });

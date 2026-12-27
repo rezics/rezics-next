@@ -257,7 +257,8 @@ function VersionBrowsingStory({ scenario, profile }: { scenario: Scenario; profi
 }
 
 const meta = {
-  title: 'Content/Studio/Version Browsing',
+  title: 'Studio/Editor/Saved versions',
+  id: 'content-studio-version-browsing',
   component: VersionBrowsingStory,
   parameters: {
     layout: 'fullscreen',

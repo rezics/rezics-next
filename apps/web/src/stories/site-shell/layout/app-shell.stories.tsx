@@ -17,6 +17,7 @@ import { siteNavigation } from '../../../shell/site-navigation';
 import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { subjectHref } from '../../../subject/subject-href';
 import { BookCard } from '../../../books/book-card';
+import { creatorEntryCopy } from '../../../studio/creator-entry-copy';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pageReady } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -372,6 +373,10 @@ export const CreationActions: Story = {
   render: () => <ShellPreview session="signed-in" />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
+    await expect(await menu.findByRole('link', { name: creatorEntryCopy[getLocale()].newBook })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/studio?books=new`,
+    );
     await expect(await menu.findByRole('link', { name: m.studio_account_create() })).toHaveAttribute(
       'href',
       `/${getLocale()}/studio?section=create`,
@@ -425,6 +430,10 @@ export const CreationMenuSignedOut: Story = {
   render: () => <ShellPreview visitor="Signed Out" />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
+    await expect(menu.getByRole('link', { name: creatorEntryCopy[getLocale()].newBook })).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/studio?books=new`)}`,
+    );
     await expect(menu.getByRole('link', { name: m.studio_account_create() })).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/studio?section=create`)}`,

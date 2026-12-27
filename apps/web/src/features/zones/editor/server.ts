@@ -75,14 +75,17 @@ function noResource(resource = unavailable): Loaded {
   };
 }
 export const readConfiguration = createServerFn({ method: 'GET', strict: false })
-  .validator(requestInput)
+  .validator((value: { id: string; locale: string; advanced?: boolean } & OwnerRequest) => ({
+    ...requestInput(value),
+    advanced: value.advanced === true,
+  }))
   .handler(async ({ data }): Promise<Loaded> => {
     let prepared: Awaited<ReturnType<typeof preparedReader>> | null = null;
     try {
       prepared = await preparedReader(data);
       if (!prepared) return noResource(denied);
       return observed(
-        await loadConfiguration(kernelClient(data.locale), data.id, prepared.authorization, readRelease),
+        await loadConfiguration(kernelClient(data.locale), data.id, prepared.authorization, readRelease, data.advanced),
         prepared.ownerObservation,
       );
     } catch (error) {

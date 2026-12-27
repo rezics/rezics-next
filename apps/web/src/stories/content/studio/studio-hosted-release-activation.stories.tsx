@@ -189,7 +189,7 @@ function StoryFrame({ scenario }: { scenario: Scenario }) {
   );
 }
 const meta = {
-  title: 'Content/Studio/Prepared Book Activation',
+  title: 'Studio/Books/Book release/Activate a release',
   id: 'content-studio-prepared-book-activation-illustrative',
   tags: ['illustrative', 'interaction'],
   component: StoryFrame,
@@ -216,6 +216,7 @@ async function checkToReady(canvasElement: HTMLElement) {
   return { canvas, copy };
 }
 export const CheckThenActivate: Story = {
+  name: 'Check and activate a release',
   parameters: {
     __id: 'content-studio-prepared-book-activation-illustrative--author-desktop-checking-then-explicit-activation',
   },
@@ -233,6 +234,7 @@ export const CheckThenActivate: Story = {
   },
 };
 export const AuthorityRestartRetainsCandidate: Story = {
+  name: 'Restart checks on the same release',
   parameters: {
     __id: 'content-studio-prepared-book-activation-illustrative--narrow-authority-restart-retains-candidate',
   },
@@ -255,6 +257,7 @@ export const AuthorityRestartRetainsCandidate: Story = {
   },
 };
 export const LostReplySameIntentRecovery: Story = {
+  name: 'Retry after a lost reply',
   args: { scenario: 'lost-reply' },
   play: async ({ canvasElement }) => {
     const { canvas, copy } = await checkToReady(canvasElement);

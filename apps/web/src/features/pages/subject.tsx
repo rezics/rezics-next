@@ -63,7 +63,7 @@ import { StoryArcProfileEntry } from '../catalogue/story-arc-profile-entry';
 import { MangaProfileEntry } from '../catalogue/manga-profile-entry';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { LiteraryReaderEntry } from '../catalogue/literary-reader/entry';
-import { EditionCitationExport } from '../catalogue/literary-reader/edition-citation-export';
+import { SubjectCitations } from '../catalogue/subject-citation';
 import { literaryGrain, literaryReaderType } from '../catalogue/literary-reader/model';
 import { isSeriesReturn, literaryAddress } from '../catalogue/literary-reader/navigation';
 import { recipePublicationReading } from './recipe-publication/model';
@@ -1373,28 +1373,46 @@ export function SubjectPage({
         }}
       />
     ) : null;
+  // Global overviews use the anonymous projection even for signed-in readers.
+  const publicOverview = !realm && !page.requestedBoard && page.requestedReader == null;
   const citationExport =
     overview &&
     read &&
-    literarySubject &&
+    !page.account &&
     page.catalogue?.state === 'released' &&
-    page.catalogue.type === literarySubject.type &&
+    page.catalogue.type === read.subject.type &&
     page.catalogue.definitions &&
     page.catalogue.digest ? (
-      <EditionCitationExport
+      <SubjectCitations
         key={JSON.stringify([
-          literarySubject.id,
-          literarySubject.revision,
-          literarySubject.context,
+          read.subject.id,
+          read.subject.revision,
+          read.subject.context,
           page.catalogue.digest,
           locale,
         ])}
-        subject={literarySubject}
+        admission={readingAdmission}
+        publicSource={
+          publicOverview &&
+          !framed &&
+          !read.account &&
+          !page.board &&
+          (!page.viewer ||
+            ('state' in page.viewer &&
+              page.viewer.state === 'anonymous' &&
+              page.viewer.context === candidateContext)) &&
+          read.subject.context === candidateContext &&
+          (!page.context || page.context.population.kind === 'global') &&
+          page.catalogue.digest === read.subject.release
+            ? page
+            : undefined
+        }
+        subject={read.subject}
         related={read.related}
         definitions={page.catalogue.definitions}
         directions={page.catalogue.directions}
         digest={page.catalogue.digest}
-        reader={reader ?? defaultReader}
+        reader={publicationReader}
         locale={locale}
         routeLabel={subjectPageTitle(page, locale)}
         context={page.context}
@@ -2263,9 +2281,6 @@ export function SubjectPage({
       )}
     </>
   );
-  // Global overview data is shared even for signed-in visitors. Its anonymous read cannot
-  // identify the browser viewer or supply that viewer's Terms advice.
-  const publicTitles = !realm && !page.requestedBoard && page.requestedReader == null;
   const workTitles =
     overview && read && !page.account && workAddress ? (
       <WorkNamesEntry
@@ -2276,8 +2291,8 @@ export function SubjectPage({
         context={page.context?.id ?? null}
         release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
         releaseDigest={page.catalogue?.digest}
-        termsAuthority={publicTitles ? undefined : page.termsAuthority}
-        expectedReader={publicTitles ? undefined : page.requestedReader}
+        termsAuthority={publicOverview ? undefined : page.termsAuthority}
+        expectedReader={publicOverview ? undefined : page.requestedReader}
         link={ContextLink}
         sourcesHref={contextHref(`${workAddress.href}/sources`, realm)}
       />
@@ -2519,6 +2534,7 @@ export function SubjectPage({
           )}
         >
           <Fragment key={panelScope}>
+            {detailTop && citationExport}
             {!software && !peopleFamily && !readingOverview && (
               <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
             )}
@@ -2535,7 +2551,6 @@ export function SubjectPage({
                 root={PageRoot}
               />
             )}
-            {detailTop && citationExport}
             {detailTop && read && (
               <SubjectPurchaseSlot
                 context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}

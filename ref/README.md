@@ -31,6 +31,7 @@ This library is research and design evidence; production behavior remains in the
 
 - [Account access review](web/account-access.md) (Apple, Google and GitHub).
 - [Title navigation and review scores](web/title-reviews.md) (IMDb, with the Games Zone comparison).
+- [Sort, View and actions on a selection](web/toolbars.md) (Library, Search and Studio).
 
 - Web Library: [Recognizing a private upload](web/media-inventory.md).
 

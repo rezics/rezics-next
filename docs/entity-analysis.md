@@ -54,6 +54,12 @@ can share performers without sharing a date, location or release. The [Subject c
 reads both entries under the current reader and editorial Context. It keeps each statement,
 credit and source attached to its own side. A name match cannot establish identity.
 
+A [direct comparison](products/knowledge/analytics.md#compare-two-entries) opens the current anonymous
+Global readings. The ordered pair and the selected view survive sharing. A recipient can replace
+either entry or inspect an exact statement and return. Both entries must still be admitted on
+return. A one-sided value describes the displayed readings only. Realm comparisons retain their
+own Context on the overview.
+
 The [alignment operation](../packages/composition/src/analysis.ts) groups disclosed occurrences
 by a caller-supplied identity. It keeps repeated occurrences in input order. Unknown identities
 do not match one another. A shared linked target can retain two different properties. For

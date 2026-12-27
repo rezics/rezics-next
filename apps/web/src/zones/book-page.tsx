@@ -1,3 +1,5 @@
+import { BooksZoneBar } from '../books/catalogue/zone-bar';
+import type { ZoneSlotProjection } from './slots';
 import { TermIdentity } from './term-identity';
 import {
   bookFeedFilter,
@@ -52,11 +54,16 @@ type BookContext = {
   visit: ZoneVisit;
   page: ReceivedZonePage;
   nodes: Map<string, CompositionNode>;
+  showNavigation: boolean;
 };
 
 const Books = createContext<BookContext | undefined>(undefined);
 
-export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookContext | undefined {
+export function bookPageContext(
+  page: ReceivedZonePage,
+  visit: ZoneVisit,
+  home?: ZoneSlotProjection,
+): BookContext | undefined {
   if (
     visit.target.kind !== 'route' ||
     page.zone.id !== visit.zoneId ||
@@ -88,7 +95,27 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
       !Array.isArray(focused.props.types) ||
       focused.props.types.some((type) => type === 'schema:Book' || type === 'bf:Instance');
   }
-  return enabled ? { visit, page, nodes } : undefined;
+  // A site entrance alone says nothing about the subject of this page. Require a visible,
+  // active Work list with a matching native read before mounting personal reading controls.
+  let showNavigation = false;
+  if (home && visit.target.route === '' && !visit.cursor && !visit.selection?.filters?.length) {
+    const hidden = new Set<string>();
+    for (const { type, props } of nodes.values()) {
+      if (hidden.has(props.id)) continue;
+      if (type === 'Slot' && props.name === 'personal') {
+        for (const child of walkStructuralContent(platformRegistry, props.children)) hidden.add(child.props.id);
+      }
+      if (type !== 'TypeList' || !supportsBookFilters(props)) continue;
+      const key = home.plan.nodes[props.id];
+      if (!key) continue;
+      const slot = home.reads[key];
+      if (slot?.status === 200 && nativeTypeListPage(home.plan.reads[key], slot.body, props)) {
+        showNavigation = true;
+        break;
+      }
+    }
+  }
+  return enabled || showNavigation ? { visit, page, nodes, showNavigation } : undefined;
 }
 
 function workHref({ visit, page }: BookContext, node: string, id: string, row?: string) {
@@ -180,6 +207,7 @@ export function BookPage({ context, children }: { context: BookContext; children
   if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={address} />;
   return (
     <Books.Provider value={context}>
+      {context.showNavigation && <BooksZoneBar />}
       {index}
       <div
         ref={root}

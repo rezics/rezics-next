@@ -288,7 +288,7 @@ const load =
   (mode: Mode, route = path) =>
   () => ({ source: fixture(mode), route });
 const meta = {
-  title: 'Creator Center/Replies to my writing',
+  title: 'Studio/Replies to my writing',
   id: 'creator-center-replies-to-my-writing',
   parameters: { layout: 'fullscreen' },
   loaders: [load('ordinary')],

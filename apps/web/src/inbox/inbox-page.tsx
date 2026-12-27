@@ -1,3 +1,4 @@
+import { ListToolbar } from '@rezics/ui/toolbar';
 import {
   useCallback,
   useEffect,
@@ -1785,113 +1786,123 @@ export function ViewerInboxPage({
         <>
           {readable || pageQuery.isPending ? (
             <section aria-label={m.inbox_triage_scope()} className="mt-3 min-w-0 space-y-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:me-auto">
-                  <ToggleGroup
-                    aria-label={m.inbox_triage_filter_group()}
-                    variant="outline"
-                    spacing={0}
-                    className={choiceGroupClass}
-                    value={[appliedSelection]}
-                    onValueChange={([next]) => {
-                      if (next === 'all' || next === 'unread') chooseFilters(next, appliedKind);
-                    }}
-                  >
-                    <ToggleGroupItem
-                      value="all"
-                      aria-label={m.inbox_triage_filter_all()}
-                      aria-disabled={pageQuery.isFetching}
-                      className={`${choiceItemClass} min-w-15`}
+              <ListToolbar
+                label={m.inbox_triage_scope()}
+                className="gap-x-2 gap-y-1"
+                filters={
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 sm:me-auto">
+                    <ToggleGroup
+                      aria-label={m.inbox_triage_filter_group()}
+                      variant="outline"
+                      spacing={0}
+                      className={choiceGroupClass}
+                      value={[appliedSelection]}
+                      onValueChange={([next]) => {
+                        if (next === 'all' || next === 'unread') chooseFilters(next, appliedKind);
+                      }}
                     >
-                      {m.rw_messages_all()}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                      value="unread"
-                      aria-label={m.inbox_triage_filter_unread()}
-                      aria-disabled={pageQuery.isFetching}
-                      className={`${choiceItemClass} min-w-20`}
+                      <ToggleGroupItem
+                        value="all"
+                        aria-label={m.inbox_triage_filter_all()}
+                        aria-disabled={pageQuery.isFetching}
+                        className={`${choiceItemClass} min-w-15`}
+                      >
+                        {m.rw_messages_all()}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="unread"
+                        aria-label={m.inbox_triage_filter_unread()}
+                        aria-disabled={pageQuery.isFetching}
+                        className={`${choiceItemClass} min-w-20`}
+                      >
+                        {m.rw_messages_unread()}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    <ToggleGroup
+                      aria-label={m.inbox_triage_filter_kind()}
+                      variant="outline"
+                      className={`${choiceGroupClass} flex-wrap gap-1.5`}
+                      value={appliedKind ? [appliedKind] : []}
+                      onValueChange={([next]) => {
+                        if (next === undefined || isInboxKindFilter(next)) chooseFilters(appliedSelection, next);
+                      }}
                     >
-                      {m.rw_messages_unread()}
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <ToggleGroup
-                    aria-label={m.inbox_triage_filter_kind()}
-                    variant="outline"
-                    className={`${choiceGroupClass} flex-wrap gap-1.5`}
-                    value={appliedKind ? [appliedKind] : []}
-                    onValueChange={([next]) => {
-                      if (next === undefined || isInboxKindFilter(next)) chooseFilters(appliedSelection, next);
-                    }}
-                  >
-                    <ToggleGroupItem value="reply" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
-                      {appliedKind === 'reply' ? <X aria-hidden="true" /> : <Reply aria-hidden="true" />}
-                      {m.inbox_kind_reply()}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="mention" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
-                      {appliedKind === 'mention' ? <X aria-hidden="true" /> : <AtSign aria-hidden="true" />}
-                      {m.inbox_kind_mention()}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                      value="moderation_decision"
-                      title={m.settings_notification_moderation_decision()}
-                      aria-description={m.settings_notification_moderation_decision()}
-                      aria-disabled={pageQuery.isFetching}
-                      className={choiceItemClass}
-                    >
-                      {appliedKind === 'moderation_decision' ? <X aria-hidden="true" /> : <Gavel aria-hidden="true" />}
-                      {m.inbox_triage_filter_moderation()}
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  {triagePage && selection === 'all' && hasUnread ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="ui-control px-2"
-                      disabled={pageQuery.isFetching}
-                      onClick={() => jumpUnread()}
-                    >
-                      <ArrowDown aria-hidden="true" />
-                      {m.rwtriage_first()}
-                    </Button>
-                  ) : null}
-                  {markingPending ? (
-                    <p role="status" className="px-2 text-sm text-muted-foreground wrap-anywhere">
-                      {m.inbox_notice_marking_seen()}
-                    </p>
-                  ) : admittedMarkSeen &&
-                    hasUnread &&
-                    !seenFailure &&
-                    admittedMarkSeen.through !== markedThrough.current ? (
-                    <>
+                      <ToggleGroupItem value="reply" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
+                        {appliedKind === 'reply' ? <X aria-hidden="true" /> : <Reply aria-hidden="true" />}
+                        {m.inbox_kind_reply()}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="mention" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
+                        {appliedKind === 'mention' ? <X aria-hidden="true" /> : <AtSign aria-hidden="true" />}
+                        {m.inbox_kind_mention()}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="moderation_decision"
+                        title={m.settings_notification_moderation_decision()}
+                        aria-description={m.settings_notification_moderation_decision()}
+                        aria-disabled={pageQuery.isFetching}
+                        className={choiceItemClass}
+                      >
+                        {appliedKind === 'moderation_decision' ? (
+                          <X aria-hidden="true" />
+                        ) : (
+                          <Gavel aria-hidden="true" />
+                        )}
+                        {m.inbox_triage_filter_moderation()}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                }
+                actions={
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    {triagePage && selection === 'all' && hasUnread ? (
                       <Button
                         type="button"
-                        variant="outline"
-                        aria-describedby={`${boundaryId}-cutoff`}
-                        className="h-auto min-h-11 min-w-11 max-w-full px-3 whitespace-normal wrap-anywhere"
-                        disabled={
-                          noticeAttempt.current !== null ||
-                          checkingAccess ||
-                          pageQueryFetching(pageIntent) ||
-                          !csrfToken ||
-                          !episodeOwnerCurrent() ||
-                          seenIntent.current !== null
-                        }
-                        onClick={markLoadedThroughLatest}
+                        variant="ghost"
+                        className="ui-control px-2"
+                        disabled={pageQuery.isFetching}
+                        onClick={() => jumpUnread()}
                       >
-                        {markLabel}
+                        <ArrowDown aria-hidden="true" />
+                        {m.rwtriage_first()}
                       </Button>
-                      <span
-                        id={`${boundaryId}-cutoff`}
-                        className="w-full text-sm text-muted-foreground wrap-anywhere sm:w-auto sm:max-w-sm"
-                      >
-                        {cursor === undefined ? m.inbox_triage_mark_help() : m.inbox_triage_mark_older_help()}
-                      </span>
-                    </>
-                  ) : null}
-                </div>
-              </div>
+                    ) : null}
+                    {markingPending ? (
+                      <p role="status" className="px-2 text-sm text-muted-foreground wrap-anywhere">
+                        {m.inbox_notice_marking_seen()}
+                      </p>
+                    ) : admittedMarkSeen &&
+                      hasUnread &&
+                      !seenFailure &&
+                      admittedMarkSeen.through !== markedThrough.current ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-describedby={`${boundaryId}-cutoff`}
+                          className="h-auto min-h-11 min-w-11 max-w-full px-3 whitespace-normal wrap-anywhere"
+                          disabled={
+                            noticeAttempt.current !== null ||
+                            checkingAccess ||
+                            pageQueryFetching(pageIntent) ||
+                            !csrfToken ||
+                            !episodeOwnerCurrent() ||
+                            seenIntent.current !== null
+                          }
+                          onClick={markLoadedThroughLatest}
+                        >
+                          {markLabel}
+                        </Button>
+                        <span
+                          id={`${boundaryId}-cutoff`}
+                          className="w-full text-sm text-muted-foreground wrap-anywhere sm:w-auto sm:max-w-sm"
+                        >
+                          {cursor === undefined ? m.inbox_triage_mark_help() : m.inbox_triage_mark_older_help()}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                }
+              />
               {received.history.length > 0 || showLatest ? (
                 <div
                   role="group"

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import type { GameLibrary, Instance, VisualNovelJournalSummary } from '@rezics/launcher-contract';
 import {
   emptyLibrary,
+  gameOrder,
   hasFilter,
   indexLibrary,
   installationLabels,
@@ -34,6 +35,17 @@ const minecraft: Instance = {
   id: 'game-mc',
   minecraft: { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14', prepared: false },
 };
+test('shelf order applies within types and keeps missing play dates last in either direction', () => {
+  const unplayed = { ...game, id: 'new', name: 'A new game' };
+  const games = [unplayed, novel, second, minecraft, game];
+  const played = { [game.id]: 4, [novel.id]: 2, [second.id]: 7 };
+  const ordered = (direction: 'asc' | 'desc', group: 'kind' | 'none') =>
+    games.toSorted(gameOrder({ field: 'recent', direction, group }, played));
+  expect(ordered('desc', 'kind')).toEqual([game, unplayed, minecraft, second, novel]);
+  expect(ordered('asc', 'kind')).toEqual([game, unplayed, minecraft, novel, second]);
+  expect(ordered('asc', 'none')).toEqual([novel, game, second, unplayed, minecraft]);
+});
+
 const journals = new Map<string, VisualNovelJournalSummary>([
   [
     novel.id,

@@ -178,7 +178,8 @@ The [native feed contract](../../../../../services/kernel/src/content/feed-publi
 ## Card and filter composition
 
 Home's Default keeps the [mixed source order](../../../../../services/kernel/src/content/feed-delivery.md#page-positions-and-cost).
-Newest and Oldest compare occurrence times within each response, with undated discoveries last in either direction.
+Date starts with Newest. Readers can switch to Oldest from the same menu. Both directions compare
+occurrence times within each response and keep undated discoveries last.
 Omit time choices when all mounted items are undated. The native mix can put older items first.
 
 Following starts with Newest first. Keep the supplied order across pages, including ties. Older activity

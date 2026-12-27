@@ -1,3 +1,5 @@
+import { ReportOrder } from './report-order';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -167,91 +169,88 @@ function ReportsView({
             {m.moderation_filter_label()}
           </NativeDisclosureSummary>
           <fieldset
-            className="flex min-w-0 flex-wrap items-end gap-3 py-3"
+            className="min-w-0 py-3"
             aria-describedby={`${controlsId}-summary`}
             disabled={!onSelection || retired}
           >
             <legend className="sr-only">{m.moderation_filter_label()}</legend>
-            <Field className="min-w-0 flex-1 basis-48 space-y-1 text-sm">
-              <FieldLabel htmlFor={`${controlsId}-status`}>{m.moderation_filter_status()}</FieldLabel>
-              <Select
-                disabled={!onSelection || retired}
-                items={[
-                  { value: 'all', label: m.moderation_filter_all_status() },
-                  { value: 'pending', label: m.moderation_filter_pending() },
-                  { value: 'resolved', label: m.moderation_filter_resolved() },
-                ]}
-                value={selection.status}
-                onValueChange={(value) => select({ ...selection, status: value! as ReportSelection['status'] })}
-              >
-                <SelectTrigger id={`${controlsId}-status`} className="w-full min-w-0 max-w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="all">{m.moderation_filter_all_status()}</SelectItem>
-                    <SelectItem value="pending">{m.moderation_filter_pending()}</SelectItem>
-                    <SelectItem value="resolved">{m.moderation_filter_resolved()}</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className="min-w-0 flex-1 basis-48 space-y-1 text-sm">
-              <FieldLabel htmlFor={`${controlsId}-kind`}>{m.moderation_filter_kind()}</FieldLabel>
-              <Select
-                disabled={!onSelection || retired}
-                items={[
-                  { value: 'all', label: m.moderation_filter_all_kinds() },
-                  { value: 'board', label: m.moderation_queue_board() },
-                  { value: 'thread', label: m.moderation_queue_thread() },
-                  { value: 'post', label: m.moderation_queue_post() },
-                ]}
-                value={selection.targetKind}
-                onValueChange={(value) => select({ ...selection, targetKind: value! as ReportSelection['targetKind'] })}
-              >
-                <SelectTrigger id={`${controlsId}-kind`} className="w-full min-w-0 max-w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="all">{m.moderation_filter_all_kinds()}</SelectItem>
-                    <SelectItem value="board">{m.moderation_queue_board()}</SelectItem>
-                    <SelectItem value="thread">{m.moderation_queue_thread()}</SelectItem>
-                    <SelectItem value="post">{m.moderation_queue_post()}</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className="min-w-0 flex-1 basis-48 space-y-1 text-sm">
-              <FieldLabel htmlFor={`${controlsId}-order`}>{m.moderation_filter_order()}</FieldLabel>
-              <Select
-                disabled={!onSelection || retired}
-                items={[
-                  { value: 'newest', label: m.moderation_filter_newest() },
-                  { value: 'oldest', label: m.moderation_filter_oldest() },
-                ]}
-                value={selection.order}
-                onValueChange={(value) => select({ ...selection, order: value! as ReportSelection['order'] })}
-              >
-                <SelectTrigger id={`${controlsId}-order`} className="w-full min-w-0 max-w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="newest">{m.moderation_filter_newest()}</SelectItem>
-                    <SelectItem value="oldest">{m.moderation_filter_oldest()}</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              onClick={() => select(DEFAULT_REPORT_SELECTION)}
-            >
-              {m.moderation_filter_reset()}
-            </Button>
+            <ListToolbar
+              label={m.moderation_filter_label()}
+              className="items-end gap-3"
+              filters={
+                <>
+                  <Field className="min-w-0 flex-1 basis-48 space-y-1 text-sm">
+                    <FieldLabel htmlFor={`${controlsId}-status`}>{m.moderation_filter_status()}</FieldLabel>
+                    <Select
+                      disabled={!onSelection || retired}
+                      items={[
+                        { value: 'all', label: m.moderation_filter_all_status() },
+                        { value: 'pending', label: m.moderation_filter_pending() },
+                        { value: 'resolved', label: m.moderation_filter_resolved() },
+                      ]}
+                      value={selection.status}
+                      onValueChange={(value) => select({ ...selection, status: value! as ReportSelection['status'] })}
+                    >
+                      <SelectTrigger id={`${controlsId}-status`} className="w-full min-w-0 max-w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="all">{m.moderation_filter_all_status()}</SelectItem>
+                          <SelectItem value="pending">{m.moderation_filter_pending()}</SelectItem>
+                          <SelectItem value="resolved">{m.moderation_filter_resolved()}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field className="min-w-0 flex-1 basis-48 space-y-1 text-sm">
+                    <FieldLabel htmlFor={`${controlsId}-kind`}>{m.moderation_filter_kind()}</FieldLabel>
+                    <Select
+                      disabled={!onSelection || retired}
+                      items={[
+                        { value: 'all', label: m.moderation_filter_all_kinds() },
+                        { value: 'board', label: m.moderation_queue_board() },
+                        { value: 'thread', label: m.moderation_queue_thread() },
+                        { value: 'post', label: m.moderation_queue_post() },
+                      ]}
+                      value={selection.targetKind}
+                      onValueChange={(value) =>
+                        select({ ...selection, targetKind: value! as ReportSelection['targetKind'] })
+                      }
+                    >
+                      <SelectTrigger id={`${controlsId}-kind`} className="w-full min-w-0 max-w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="all">{m.moderation_filter_all_kinds()}</SelectItem>
+                          <SelectItem value="board">{m.moderation_queue_board()}</SelectItem>
+                          <SelectItem value="thread">{m.moderation_queue_thread()}</SelectItem>
+                          <SelectItem value="post">{m.moderation_queue_post()}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </>
+              }
+              sort={
+                <ReportOrder
+                  value={selection.order}
+                  disabled={!onSelection || retired}
+                  onChange={(order) => select({ ...selection, order })}
+                />
+              }
+              actions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  onClick={() => select(DEFAULT_REPORT_SELECTION)}
+                >
+                  {m.moderation_filter_reset()}
+                </Button>
+              }
+            />
           </fieldset>
         </details>
       </section>

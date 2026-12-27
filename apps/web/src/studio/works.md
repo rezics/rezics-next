@@ -10,11 +10,18 @@ Identify the exact Book and source before editing the [outline](book-structure.m
 
 ## Hosted author inventory
 
-The **Works** section at `/studio?books=1` offers [New book](manuscript-workspace.md) as soon as the current
-author inventory confirms the viewer. This works on empty, sparse and populated pages. A continuation or
-temporary paging failure keeps the creation form mounted. The form uses the current session, CSRF token
-and confirmed account and authentication epoch. Overview and Publication history show the same catalogue
-links without mounting creation tools.
+**Overview** and **Works** (`/studio?books=1`) offer [New book](manuscript-workspace.md) on empty, sparse
+and populated pages. Both require a write session and a viewer confirmed by the author inventory.
+A continuation or temporary paging failure keeps the creation form mounted. Closing the editor returns
+focus to its button. **Create → New book** (`/studio?books=new`) opens the same editor on its own after
+the same check. This address accepts no cursor, document or viewer. Closing it returns to Works.
+The form uses the current session, CSRF token and confirmed account and authentication epoch.
+Publication history keeps creation tools out of its inventory.
+
+On either list, **Chapter drafts** and **New chapter** apply only to original Books. A discussion-backed
+Book in Works offers **Edit outline**. The **Organize** menu beside the title brings together the saved
+discussion picker, Insights and, for original Books, outline editing and the separate title and order
+handoffs. Opening a menu reads no document. Each destination rechecks access.
 
 The inventory title opens the confirmed catalogue with the viewer comparison.
 For an original, the workspace starts with an empty Post list. The author can work on the opening and
