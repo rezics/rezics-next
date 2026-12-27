@@ -2,12 +2,11 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDownIcon, LayersIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PracticeChoices, PracticeHeading, PracticeStart, type Practice, type PracticeReturn } from './study-practice';
 import { StudyNavigation } from './study-navigation';
-import { StudySource, StudyRatings } from './study-content';
+import { StudyQuestion, StudySource, StudyRatings } from './study-content';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
 import { cardLimit, newCard, passageId, promptLimit, studyDeck, type Deck, type StudyCard } from './study-deck';
 
@@ -69,7 +68,6 @@ export function useStudyCards({
     : (cards.find((card) => idOf(card) === selected) ?? cards[0]);
   const due = cards.filter((card) => card.due <= now).length;
   const busy = saving || opening;
-  const tied = current && cards.some((item) => item !== current && item.prompt === current.prompt);
 
   function hideSource() {
     pending.current?.abort();
@@ -115,7 +113,9 @@ export function useStudyCards({
       setStorage(undefined);
       const saved = continuation.current;
       continuation.current = undefined;
-      if (saved && saved.version === result.deck.version) setPractice(saved.round);
+      // A stale practice return must never silently switch to a graded question.
+      if (saved && saved.version !== result.deck.version) return setStorage('conflict');
+      if (saved) setPractice(saved.round);
       setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
       setNow(Date.now());
     });
@@ -200,7 +200,7 @@ export function useStudyCards({
   }
 
   const studyAction: StudyAction = (target) => {
-    if (!deck || !ready || (practice && mode !== 'replace')) return null;
+    if (!deck || !ready || (practice && expanded && mode !== 'replace')) return null;
     const existing = cards.find((card) => idOf(card) === passageId(target));
     const replacing = mode === 'replace';
     return (
@@ -210,6 +210,7 @@ export function useStudyCards({
         disabled={busy || !!draft || (replacing && !!existing)}
         onClick={() => {
           dismissBookmark();
+          if (!expanded && practice) move();
           if (existing) review(target);
           else edit(target, replacing ? current : undefined);
         }}
@@ -327,33 +328,7 @@ export function useStudyCards({
                   <span>{m.study_history({ reviews: current.reviews, misses: current.misses })}</span>
                   <span>{current.due <= now ? m.study_due() : m.study_next({ date: date(current.due) })}</span>
                 </div>
-                <h3 className="text-xl leading-snug font-semibold" dir="auto">
-                  {current.prompt}
-                </h3>
-                {(practice || tied) && !answer && (
-                  <p className="text-muted-foreground">
-                    {m.library_passage_release({
-                      ref: shortenIdentifier(
-                        current.target.publicationRevisionId,
-                        cards.map((item) => item.target.publicationRevisionId),
-                      ),
-                    })}
-                    {tied &&
-                      cards.some(
-                        (item) =>
-                          item !== current &&
-                          item.prompt === current.prompt &&
-                          item.target.publicationRevisionId === current.target.publicationRevisionId,
-                      ) && (
-                        <bdi className="ms-2 text-sm font-normal text-muted-foreground">
-                          {shortenIdentifier(
-                            current.target.id,
-                            cards.map((item) => item.target.id),
-                          )}
-                        </bdi>
-                      )}
-                  </p>
-                )}
+                <StudyQuestion current={current} cards={cards} practice={!!practice} revealed={!!answer} />
                 {mode !== 'review' ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <p>{mode === 'remove' ? m.study_confirm() : m.study_choose()}</p>

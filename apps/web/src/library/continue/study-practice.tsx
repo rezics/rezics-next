@@ -50,7 +50,11 @@ export function PracticeHeading({ practice, busy, move }: Controls & { practice:
       </div>
       <p className="text-muted-foreground">{m.study_practice_scope()}</p>
       {!remaining.length && !!revisit.length && (
-        <Button className="mt-2" disabled={busy} onClick={() => move(round(revisit))}>
+        <Button
+          className="mt-2 h-auto min-h-9 max-w-full py-1 whitespace-normal"
+          disabled={busy}
+          onClick={() => move(round(revisit))}
+        >
           {m.study_practice_repeat({ count: revisit.length })}
         </Button>
       )}
