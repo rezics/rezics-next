@@ -661,7 +661,7 @@ export function SearchPage({
     conditionTreeCanSubmit(draft.condition) &&
     !conditionEditorHasRawEdits(conditionDraftState.current);
   const compactBooks = !!(fields?.tags || counts.length);
-  const compact = compactBooks || !!assets;
+  const compact = compactBooks || !!assets?.choices;
   const [advancedOwner, setAdvancedOwner] = useState<string>();
   const advancedNeeded =
     !compact || advancedOwner === conditionDraftOwner || conditionEditorHasRawEdits(conditionDraftState.current);
@@ -1783,7 +1783,7 @@ export function SearchPage({
                   ))) && { help: m.asset_search_terms({}, options) }),
           }))
       : filterRefinementProperties;
-    const facetValues = assets
+    const facetValues = assets?.choices
       ? Object.fromEntries(
           Object.entries(draftFacets).filter(([key]) => featured === (key === assetFormat || key === assetLicence)),
         )
@@ -1791,7 +1791,7 @@ export function SearchPage({
     return (
       <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
         <Refinement
-          key={`${surface}-${featured}-${!!assets}-${!featured && !!grid}-${refinement.key}`}
+          key={`${surface}-${featured}-${!!assets?.choices}-${!featured && !!grid}-${refinement.key}`}
           fixedProperties={featured}
           rangeDraftKey={stateKey}
           rangeDraftState={rangeDraftState}
@@ -1807,7 +1807,7 @@ export function SearchPage({
           onConditionsChange={(next) =>
             setDraft((previous) => ({
               ...previous,
-              facets: assets ? { ...previous.facets, ...next.facetValues } : next.facetValues,
+              facets: assets?.choices ? { ...previous.facets, ...next.facetValues } : next.facetValues,
             }))
           }
           onNavigate={navigate}
@@ -2122,7 +2122,7 @@ export function SearchPage({
       {committedState.ratingPopulation && (
         <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
       )}
-      {!editor && compact && composer ? (
+      {!editor && (compactBooks || assets) && composer ? (
         <Button
           type="button"
           variant="link"
@@ -2180,7 +2180,7 @@ export function SearchPage({
               onChange={(grid) => setDraft((previous) => ({ ...previous, grid }))}
             />
           )}
-          {refinementFields(surface, true)}
+          {assets.choices && refinementFields(surface, true)}
         </>
       )}
       {compactBooks && (
@@ -2247,6 +2247,7 @@ export function SearchPage({
         aria-label={submitLabel}
         className={cn(
           'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
+          (surface === 'mobile' || editor) && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
           !standalone && !editor && !compact && 'lg:static',
         )}
       >
@@ -2282,16 +2283,18 @@ export function SearchPage({
             {m.search_filter_revert_action({}, options)}
           </Button>
         )}
+        <p
+          ref={revertStatus}
+          role="status"
+          aria-live="polite"
+          tabIndex={-1}
+          className="basis-full rounded-sm text-sm text-muted-foreground empty:sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {!editing && (!editor || editor.query === query) && revertedKey === stateKey
+            ? m.search_filter_revert_status({}, options)
+            : ''}
+        </p>
       </div>
-      <p
-        ref={revertStatus}
-        role="status"
-        aria-live="polite"
-        tabIndex={-1}
-        className="rounded-sm text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {!editing && revertedKey === stateKey ? m.search_filter_revert_status({}, options) : ''}
-      </p>
     </div>
   );
 
@@ -2371,6 +2374,7 @@ export function SearchPage({
       {!editor && filterSurface === 'mobile' && (
         <BottomSheet
           open
+          className="scroll-pb-20 pb-0!"
           onOpenChange={(open) => {
             if (!open) closeFilters();
           }}
