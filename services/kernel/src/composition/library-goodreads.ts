@@ -5,7 +5,7 @@ import { readCurrentSubjectSummaries } from '../semantic/current-subject-summari
 import { isNormalizedEditionIsbn, readIsbnEditions } from '../semantic/isbn-editions.ts';
 
 type IsbnFields = { isbn: string | null; isbn13: string | null };
-type CatalogueResult = { complete: boolean; editions: { id: string; label: string }[] };
+type CatalogueResult = { basis: 'isbn' | 'title'; complete: boolean; editions: { id: string; label: string }[] };
 type CatalogueDependencies = {
   pool: Pool;
   access: Access;
@@ -52,15 +52,15 @@ export function createGoodreadsCatalogueReader({ pool, access, routeKey, search 
     const isbn = goodreadsRowIsbn(row);
     if (isbn) {
       const result = await readIsbnEditions({ pool, access, routeKey }, { isbn, languages, deadline });
-      if (!result.complete || result.editions.length > 0) return result;
+      if (!result.complete || result.editions.length > 0) return { ...result, basis: 'isbn' };
     }
 
     const title = titleKey(row.title);
-    if (!title) return { complete: true, editions: [] };
-    if (!search?.readEditionTitleCandidates) return { complete: false, editions: [] };
+    if (!title) return { basis: 'title', complete: true, editions: [] };
+    if (!search?.readEditionTitleCandidates) return { basis: 'title', complete: false, editions: [] };
     try {
       const { complete, ids } = await search.readEditionTitleCandidates(title, deadline);
-      if (!ids.length) return { complete, editions: [] };
+      if (!ids.length) return { basis: 'title', complete, editions: [] };
       const { summaries, verify } = await readCurrentSubjectSummaries({ pool, access, routeKey, actor, deadline }, ids);
       const editions = ids.flatMap((id) => {
         const summary = summaries.get(id);
@@ -69,10 +69,10 @@ export function createGoodreadsCatalogueReader({ pool, access, routeKey, search 
         return label && titleKey(label) === title ? [{ id, label }] : [];
       });
       await verify();
-      return { complete, editions };
+      return { basis: 'title', complete, editions };
     } catch {
       // Search failures remain private and distinguishable from a complete window with no matching labels.
-      return { complete: false, editions: [] };
+      return { basis: 'title', complete: false, editions: [] };
     }
   };
 }

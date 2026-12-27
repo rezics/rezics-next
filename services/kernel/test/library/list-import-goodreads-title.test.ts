@@ -77,7 +77,7 @@ test('reads a literal uploaded title through live Search and offers only the equ
   const before = await snapshot();
 
   const payload = {
-    csv: `Title,Author,ISBN,ISBN13,Exclusive Shelf\r\n${label},Avery Ray,,,to-read`,
+    csv: `Title,Author,ISBN,ISBN13,Exclusive Shelf\r\n${label},Avery Ray,080442957X,9780374602642,to-read`,
   };
   const path = '/v1/libraryImports/goodreads:preview';
   const deadline = Date.now() + 15_000;
@@ -92,6 +92,8 @@ test('reads a literal uploaded title through live Search and offers only the equ
   expect(response.body.rows).toEqual([
     expect.objectContaining({
       ordinal: 0,
+      basis: 'title',
+      duplicateOf: null,
       match: expect.stringMatching(/^(exact|incomplete)$/u),
       rowToken: expect.any(String),
       candidates: [expect.objectContaining({ id: edition.id, label, existingState: null })],

@@ -13,7 +13,8 @@ const csv = [
   'Title,Author,ISBN,ISBN13,Exclusive Shelf,My Rating,My Review,Private Notes',
   `${title},Avery Lake,"=""0306406152""",${isbn},read,5,REVIEW_SENTINEL,PRIVATE_NOTE_SENTINEL`,
   `${title},Avery Lake,"=""0306406152""",${isbn},to-read,0,,`,
-  ...Array.from({ length: 22 }, (_, index) => `Unlisted title ${index},,,,to-read,0,,`),
+  ...Array.from({ length: 21 }, (_, index) => `Unlisted title ${index},,,,to-read,0,,`),
+  `Another title,Another author,,${isbn},currently-reading,0,,`,
 ].join('\r\n');
 
 type Preview = {
@@ -106,6 +107,8 @@ test('previews and reviews a private source without writing, then applies only t
   expect(page.next).not.toBeNull();
   const nextPage = await json<Preview>(await call('preview', { csv, after: page.next }));
   expect(nextPage.rows[0]?.ordinal).toBe(page.rows.at(-1)!.ordinal + 1);
+  const lastPage = await json<Preview>(await call('preview', { csv, after: 15 }));
+  expect(lastPage.rows.at(-1)).toMatchObject({ ordinal: 23, duplicateOf: 0, basis: 'duplicate', rowToken: null });
   expect(page.rows[1]).toMatchObject({ ordinal: 1, match: 'duplicate', candidates: [], rowToken: null });
   expect(page.rows[2]?.candidates).toEqual([]);
   expect(JSON.stringify(page)).not.toMatch(/REVIEW_SENTINEL|PRIVATE_NOTE_SENTINEL/);
@@ -118,6 +121,8 @@ test('previews and reviews a private source without writing, then applies only t
     isbn13: isbn,
     exclusiveShelf: 'read',
     match: 'multiple',
+    basis: 'isbn',
+    duplicateOf: null,
   });
   expect(row.candidates.map(({ id }) => id).sort()).toEqual([firstEdition, secondEdition].sort());
   expect(row.candidates.find(({ id }) => id === firstEdition)?.existingState).toBe('planned');
