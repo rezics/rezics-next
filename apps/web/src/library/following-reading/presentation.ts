@@ -83,8 +83,9 @@ export function prepareFollowing(page: MineFollowingPage, locale: string, filter
   );
   const named = rows.map((row, index) => {
     const reference = references[index];
-    const actionTitle = reference ? [row.kind, row.name, reference].join(' · ') : row.name;
-    return { ...row, reference, actionTitle };
+    const linkTitle = reference ? row.name + ' · ' + reference : row.name;
+    const actionTitle = reference ? row.kind + ' · ' + linkTitle : linkTitle;
+    return { ...row, reference, linkTitle, actionTitle };
   });
   return { rows: named, byId: new Map(named.map((row) => [row.follow.targetId, row])) };
 }

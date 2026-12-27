@@ -60,7 +60,7 @@ test('an unavailable save is identified by its own minute and a reference only w
   const rows = html.match(/<li\b[\s\S]*?<\/li>/g)!;
   for (const [index, id] of ['save-a', 'save-b'].entries()) {
     const row = rows[index]!;
-    expect(row.replace(/<[^>]*>/g, '')).toContain('UTC · ' + id);
+    expect(row.replace(/<[^>]*>/g, '')).toContain(id);
     expect(row.match(/aria-label="[^"]+"/g)?.some((label) => label.includes('UTC · ' + id))).toBe(true);
     expect(row).not.toContain('href=');
   }

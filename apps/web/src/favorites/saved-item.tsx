@@ -15,6 +15,7 @@ export type SavedIdentity = {
   title: string;
   label: string;
   saved?: string;
+  reference?: string;
   lastSave?: string;
   post?: { thread: string; time: string; createdAt: string };
 };
@@ -71,7 +72,7 @@ export function savedIdentities(rows: readonly Entry[], lastSavedId?: string) {
   const unavailable = rows.flatMap((entry) =>
     !entry.target && entry.id ? [{ id: entry.id, time: savedTime(entry) }] : [],
   );
-  const details = new Map<string, string>();
+  const details = new Map<string, { saved: string; reference?: string }>();
   if (unavailable.length > 1) {
     const peers = identityPeers(
       unavailable,
@@ -80,16 +81,22 @@ export function savedIdentities(rows: readonly Entry[], lastSavedId?: string) {
     );
     for (const { id, time } of unavailable) {
       const matches = peers.get(id);
-      const reference = matches || !time ? shortenIdentifier(id, matches) : null;
-      details.set(id, [time, reference].filter(Boolean).join(' · '));
+      details.set(id, {
+        saved: time ?? shortenIdentifier(id, matches),
+        ...(time && matches ? { reference: shortenIdentifier(id, matches) } : {}),
+      });
     }
   }
   return (entry: Entry): SavedIdentity => {
     const identity = sourceIdentity(entry, rows, lastSavedId);
     const detail = !entry.target && entry.id ? details.get(entry.id) : undefined;
     if (detail) {
-      identity.saved = detail;
-      identity.label += ' · ' + detail;
+      identity.saved = detail.saved;
+      identity.label += ' · ' + detail.saved;
+      if (detail.reference) {
+        identity.reference = detail.reference;
+        identity.label += ' · ' + detail.reference;
+      }
     }
     if (lastSavedId && entry.id === lastSavedId) {
       identity.lastSave = m.favorites_last_save();
@@ -150,6 +157,15 @@ function sourceIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: stri
   return { title: distinct, label: distinct };
 }
 
+export function SaveDetails({ identity }: { identity: SavedIdentity }) {
+  return (
+    <>
+      <span>{identity.saved}</span>
+      {identity.reference && <bdi className="font-mono tabular-nums">{identity.reference}</bdi>}
+    </>
+  );
+}
+
 export function SavedItem({
   target,
   identity,
@@ -198,7 +214,7 @@ export function SavedItem({
           <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
             {lastSave && <span className="font-medium text-foreground">{lastSave}</span>}
             {label && <span>{label}</span>}
-            {saved && <span>{saved}</span>}
+            {saved && <SaveDetails identity={identity} />}
             {detail}
           </div>
         )}

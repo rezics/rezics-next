@@ -30,7 +30,7 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
 import { AddToCollection } from './save-dialog';
 import { LinkVisibility } from './link-visibility';
-import { SavedItem, savedIdentities, type SavedIdentity } from './saved-item';
+import { SaveDetails, SavedItem, savedIdentities, type SavedIdentity } from './saved-item';
 import { favoriteNoteLimit, type FavoriteCommand, type FavoriteEntry, type FavoriteSort } from './contract';
 import type { FavoriteMoveBatch } from './current';
 import { SelectedFavoriteLinks } from './selected-links';
@@ -848,7 +848,11 @@ function FavoriteRow({
           {removing && canRemove && (
             <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
               <p role="status" id={removalId}>
-                {!target && identity.saved && <bdi className="block font-medium">{identity.saved}</bdi>}
+                {!target && identity.saved && (
+                  <span className="flex flex-wrap gap-x-2 font-medium">
+                    <SaveDetails identity={identity} />
+                  </span>
+                )}
                 {m.rw_personal_remove_note()}
               </p>
               <Button

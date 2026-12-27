@@ -54,7 +54,7 @@ export function FollowingReadingRow({
       data-following-selected={selected || undefined}
       className={`scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center px-1 sm:px-3 focus-within:bg-muted/50 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
-      {...(actionTitle !== title.text ? { primaryLinkLabel: actionTitle } : {})}
+      {...(row.linkTitle !== title.text ? { primaryLinkLabel: row.linkTitle } : {})}
       {...(title.lang ? { titleLang: title.lang } : {})}
       {...(href ? { href } : {})}
       onClickCapture={(event) => {

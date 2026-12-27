@@ -275,7 +275,7 @@ export function FollowingInspection({
             >
               {destination.kind === 'realm'
                 ? m.following_reading_open_realm()
-                : m.following_reading_open({ title: ready?.title ?? selection.row.actionTitle })}
+                : m.following_reading_open({ title: ready?.title ?? selection.row.linkTitle })}
             </a>
             {follow.target && follow.target.id === follow.targetId && follow.targetType !== 'realm_category' && (
               <SidebarItemActions kind={follow.target.accountKind ?? follow.targetType} id={follow.targetId} />
