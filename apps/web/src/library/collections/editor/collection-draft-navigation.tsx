@@ -15,6 +15,7 @@ import { m } from '../../../paraglide/messages.js';
 
 type CollectionDraftNavigationOptions = {
   dirty: boolean;
+  labels?: { title: string; description: string; unsaved: string };
   /** The workspace return stays on this address and needs the same review as leaving the route. */
   confirmDeparture?: Ref<() => Promise<boolean>>;
   locked: boolean;
@@ -163,7 +164,7 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
       <RouterDraftBoundary protectedNow={protectedNow} confirm={confirm} />
       {options.dirty && options.isCurrent() ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.library_collection_draft_navigation_unsaved()}
+          {options.labels?.unsaved ?? m.library_collection_draft_navigation_unsaved()}
         </p>
       ) : null}
       <AlertDialog open={open && options.isCurrent()} onOpenChange={(value) => !value && choose(false)}>
@@ -177,7 +178,9 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
             }
           >
             <AlertDialogHeader>
-              <AlertDialogTitle>{m.library_collection_draft_navigation_title()}</AlertDialogTitle>
+              <AlertDialogTitle>
+                {options.labels?.title ?? m.library_collection_draft_navigation_title()}
+              </AlertDialogTitle>
               <AlertDialogDescription>
                 {options.creation
                   ? options.creation.commandMayHaveApplied
@@ -185,7 +188,7 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
                     : m.library_collection_create_departure_description()
                   : options.locked
                     ? m.library_collection_draft_navigation_pending()
-                    : m.library_collection_draft_navigation_description()}
+                    : (options.labels?.description ?? m.library_collection_draft_navigation_description())}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
