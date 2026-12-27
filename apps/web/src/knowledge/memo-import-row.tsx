@@ -1,0 +1,343 @@
+import { useId, useLayoutEffect, useRef } from 'react';
+import { Check, ChevronDown, ChevronUp, Pin } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { DocumentBody } from '../document-body';
+import { m } from '../paraglide/messages.js';
+import { memoCapturedAt } from './memo';
+import { memoDate } from './memo-list';
+import { MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
+import { sourceLine, type ImportIssue, type ImportRow } from './memo-import-preview';
+import type { MemoImportVisit } from './memo-import-visit';
+import { knowledgeControl } from './workspace';
+
+export function issueText(issue: ImportIssue) {
+  switch (issue) {
+    case 'invalid':
+      return m.notes_import_invalid();
+    case 'limit':
+      return m.notes_import_limit();
+    case 'pair':
+      return m.notes_import_pair();
+    case 'empty':
+      return m.notes_import_empty();
+  }
+}
+
+export function ReviewedRow({
+  row,
+  visit,
+  locale,
+  locked,
+  canRead,
+  open,
+  toggle,
+}: {
+  row: ImportRow;
+  visit: MemoImportVisit;
+  locale: string;
+  locked: boolean;
+  canRead: boolean;
+  open: boolean;
+  toggle: () => void;
+}) {
+  const id = useId();
+  const item = useRef<HTMLLIElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) item.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
+  const state = visit.snapshot();
+  const result = state.results.get(row.number);
+  const saved = state.saved.get(row.number);
+  const skipped = state.skipped.has(row.number);
+  const copy = visit.copy(row);
+  const edit = state.edits.get(row.number);
+  const labels = saved
+    ? copy.organization
+    : copy.organization === null
+      ? edit?.draft
+      : (copy.organization ?? row.organization);
+  const date = saved ? copy.originalCapturedAt : row.created;
+  const match = row.duplicate ?? row.repeatedBy;
+  const matches = !saved ? state.comparison?.matches.get(row.number) : undefined;
+  const candidate = matches?.current;
+  const check = candidate?.check;
+  const verdict =
+    check &&
+    {
+      same: m.notes_import_same(),
+      appended: m.notes_import_appended(),
+      different: m.notes_import_different(),
+      changed: m.notes_import_changed(),
+      unavailable: m.notes_import_compare_failed(),
+    }[check];
+  useLayoutEffect(() => {
+    if (check || saved?.verified) comparison.current?.scrollIntoView({ block: 'nearest' });
+  }, [check, matches?.position, matches?.resume, saved?.verified]);
+  const warnings = [
+    row.issue && issueText(row.issue),
+    match && m.notes_import_duplicate({ number: match }),
+    matches &&
+      !open &&
+      (verdict || m.notes_import_possible()) +
+        (matches.total > 1 ? ' (' + matches.position + '/' + matches.total + ')' : ''),
+    row.archived && m.notes_import_archived(),
+    row.reply && m.notes_import_comment(),
+    row.attachment && m.notes_import_attachment(),
+    row.literal && m.notes_import_literal(),
+    !saved && row.invalidDate && m.notes_import_bad_date(),
+    !saved && row.invalidPin && m.notes_import_bad_pin(),
+    !saved && !open && row.omittedTags && m.notes_import_tag_skips({ count: row.omittedTags.count }),
+    !open && copy.organization === null && m.notes_workspace_tag_error(),
+  ].filter(Boolean);
+  const Icon = open ? ChevronUp : ChevronDown;
+  const choice = (
+    <span className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
+      {row.preview && (
+        <bdi className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">
+          {row.preview.excerpt || m.knowledge_memo_body()}
+        </bdi>
+      )}
+      <span className="block text-xs font-normal text-muted-foreground">
+        {row.number}. <bdi>{row.name}</bdi>
+        {date && (
+          <>
+            {' '}
+            ·{' '}
+            <time className={copy.originalCapturedAt ? 'font-medium text-foreground' : undefined} dateTime={date}>
+              {m.notes_original_date({ date: memoDate(date, locale) })}
+            </time>
+          </>
+        )}
+      </span>
+      {!open && labels && (labels.pinned || labels.tags.length > 0) && (
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {labels.pinned && (
+            <Pin
+              aria-label={m.notes_workspace_pinned()}
+              className={copy.organization ? 'size-3.5 fill-current text-primary' : 'size-3.5'}
+            />
+          )}
+          {labels.tags.slice(0, 2).map((label) => (
+            <bdi
+              className={
+                copy.organization
+                  ? 'max-w-32 truncate rounded-md bg-muted px-1.5 py-0.5 text-foreground'
+                  : 'max-w-32 truncate'
+              }
+              key={label}
+            >
+              {label}
+            </bdi>
+          ))}
+          {labels.tags.length > 2 && <span>+{labels.tags.length - 2}</span>}
+        </span>
+      )}
+      {warnings.length > 0 && <span className="block text-xs font-normal leading-relaxed">{warnings.join(' · ')}</span>}
+    </span>
+  );
+  return (
+    <li ref={item} className="min-w-0 scroll-mb-40 py-1">
+      <div className="flex min-w-0 items-center gap-1">
+        {row.preview && !saved && !skipped ? (
+          <Field orientation="horizontal" className="min-w-0 flex-1 items-center gap-3 pl-1">
+            <Checkbox
+              id={id}
+              checked={state.selected.has(row.number)}
+              disabled={locked}
+              onCheckedChange={(value) => visit.select([row], value)}
+            />
+            <FieldLabel className="min-h-11 min-w-0 flex-1 cursor-pointer py-2" htmlFor={id}>
+              {choice}
+            </FieldLabel>
+          </Field>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-1">
+            {saved && <Check aria-hidden className="size-4 shrink-0" />}
+            {choice}
+          </div>
+        )}
+        {row.preview && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="ui-touch-target"
+            aria-expanded={open}
+            aria-label={m.notes_import_preview({ number: row.number })}
+            onClick={toggle}
+          >
+            <Icon aria-hidden />
+          </Button>
+        )}
+      </div>
+      {state.current === row.number && state.working !== 'checking' ? (
+        <p className="pb-2 font-medium">{m.knowledge_private_saving()}</p>
+      ) : (
+        (result || skipped) && (
+          <p className="pb-2 pl-8 text-xs font-medium">
+            {skipped
+              ? m.notes_import_skipped()
+              : saved
+                ? m.notes_import_saved()
+                : result === 'unavailable'
+                  ? m.notes_import_unavailable()
+                  : result === 'uncertain'
+                    ? m.knowledge_private_uncertain()
+                    : result === 'limit'
+                      ? m.notes_import_limit()
+                      : m.knowledge_memo_rejected()}
+          </p>
+        )
+      )}
+      {open && row.preview && (
+        <div
+          className="mb-2 min-w-0 space-y-3 rounded-lg bg-muted/50 p-3"
+          onFocus={(event) => {
+            // Removing a tag can move the newly enabled field underneath the sticky save bar.
+            const field = event.target;
+            if (field instanceof HTMLInputElement)
+              requestAnimationFrame(() => {
+                if (field === document.activeElement) field.scrollIntoView({ block: 'nearest' });
+              });
+          }}
+        >
+          {!saved && (
+            <Button
+              type="button"
+              variant="outline"
+              className={knowledgeControl}
+              disabled={locked}
+              onClick={() => visit.skip(row)}
+            >
+              {skipped ? m.notes_import_undo_skip() : m.notes_import_skip()}
+            </Button>
+          )}
+          {saved && canRead && (
+            <div ref={comparison} className="flex scroll-mb-40 flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className={knowledgeControl}
+                disabled={locked}
+                onClick={() => void visit.check(row)}
+              >
+                {state.current === row.number ? m.knowledge_navigation_preparing() : m.notes_import_verify()}
+              </Button>
+              <p role="status">
+                {saved.verified &&
+                  {
+                    same: m.notes_import_verified(),
+                    changed: m.notes_import_saved_changed(),
+                    unavailable: m.notes_import_compare_failed(),
+                  }[saved.verified]}
+              </p>
+            </div>
+          )}
+          {matches && candidate && (
+            <div
+              ref={comparison}
+              className="flex scroll-mb-40 flex-wrap items-center justify-between gap-x-2 border-b border-border pb-2"
+            >
+              <div className="min-w-0 text-sm">
+                <p>
+                  {m.notes_import_example({
+                    position: matches.position,
+                    total: matches.total,
+                    date: memoDate(memoCapturedAt(candidate.memo), locale),
+                  })}
+                </p>
+                <MemoLabels value={candidate.memo} />
+              </div>
+              {canRead && (
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => void visit.check(row, check === 'different' && matches.position < matches.total)}
+                >
+                  {state.current === row.number && state.working === 'checking'
+                    ? m.knowledge_navigation_preparing()
+                    : check === 'different' && matches.position < matches.total
+                      ? m.notes_import_next_match()
+                      : m.notes_import_check_text()}
+                </Button>
+              )}
+              <p role="status" className="w-full text-sm font-medium empty:hidden">
+                {verdict}
+                {matches.interrupted && <span className="block">{m.notes_import_compare_failed()}</span>}
+                {check === 'different' && matches.position === matches.total && state.comparison?.next && (
+                  <span className="block">{m.notes_import_older()}</span>
+                )}
+              </p>
+              {candidate.difference && (
+                <dl className="mt-2 grid w-full min-w-0 gap-2 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{m.notes_import_in_notes()}</dt>
+                    <dd dir="auto" className="whitespace-pre-wrap">
+                      {candidate.difference.saved}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      <bdi>{row.name}</bdi>
+                    </dt>
+                    <dd dir="auto" className="whitespace-pre-wrap">
+                      {candidate.difference.file}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </div>
+          )}
+          {!saved && (row.recorded || (row.updated && row.updated !== row.created)) && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {[
+                row.recorded && m.notes_export_created({ date: memoDate(row.recorded, locale) }),
+                row.updated &&
+                  row.updated !== row.created &&
+                  m.notes_import_updated({ date: memoDate(row.updated, locale) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+          {!saved && !skipped && row.organization && state.options.organization ? (
+            <MemoOrganizationEditor
+              value={edit?.draft ?? organize(row.organization)}
+              changed={!!edit}
+              disabled={locked}
+              update={(draft) => visit.edit(row, draft, pendingTag(draft))}
+            />
+          ) : labels ? (
+            <MemoLabels value={labels} />
+          ) : null}
+          {!saved && (row.omittedTags || row.invalidPin) && (
+            <div className="space-y-1 text-xs text-muted-foreground">
+              {row.omittedTags && (
+                <p>
+                  {m.notes_import_tag_skips({ count: row.omittedTags.count })}
+                  {row.omittedTags.examples.map((tag, index) => (
+                    <bdi key={index}> · {tag}</bdi>
+                  ))}
+                </p>
+              )}
+              {!state.options.organization && <p>{m.notes_import_repair()}</p>}
+            </div>
+          )}
+          <div className="max-h-[40dvh] min-w-0 overflow-auto" tabIndex={0}>
+            <DocumentBody document={row.preview.body} locale={locale} />
+            {copy.source && (
+              <p className="mt-3">
+                <bdi>{sourceLine(row)}</bdi>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}

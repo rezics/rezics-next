@@ -5,7 +5,7 @@ Preview runs on this device. Expand a row to inspect the text, date and warnings
 
 | Local source | What to choose |
 | --- | --- |
-| [Memos export](https://usememos.com/docs/usage/export-import) | One account ZIP up to 32 MiB. If the archive is too large or unsupported, select smaller groups of matching `.md` and `.json` files from its extracted `memos` directory. |
+| [Memos export](https://usememos.com/docs/usage/export-import) | One account ZIP up to 32 MiB and 4,096 names, including attachments. If the archive is too large or unsupported, select smaller groups of matching `.md` and `.json` files from its extracted `memos` directory. |
 | Markdown or text | Each UTF-8 `.md`, `.markdown` or `.txt` file makes one memo. A combined reading export is also one memo. |
 | [Notes JSON](memo-portability.md) | One file up to 8 MiB with up to ten separate saved bodies. |
 
@@ -37,41 +37,60 @@ choices for the next group. Saved entries show what went into each copy.
 
 [Review](memo-import.tsx) starts with nothing selected. For a Memos ZIP, check the reported
 account and export time. They describe the source only. Open **All** to narrow the
-list to possible repeats, issues, entries still to save or saved copies. Numbers refer to
-the original file order across views. **Issues** includes unreadable entries and unresolved
-save attempts. A missing attachment alone leaves the text available.
+list to possible repeats, issues, unresolved items, skips or saved copies. Numbers refer
+to the original file order across views. **Unresolved** includes unreadable entries and
+unsent selections. **Issues** isolates unreadable entries and outstanding save problems.
+A missing attachment alone leaves the text available.
 
 Matching text within the files is flagged even when names or formatting differ. Choose
 **Compare with recent memos** for up to 20 private excerpts. **Compare older memos** reads
-one more page at a time. This matters when you preserved the dates on earlier imports.
-A failed read preserves the previous results. Retry that page or restart to refresh the
-comparison. Reaching the end of the active list says nothing about edited or trashed copies.
+one more page at a time. A failed read preserves previous results. Retry that page or
+restart to refresh the comparison. Even the end of the active list cannot rule out edited
+or trashed copies.
 
-Expand a possible match to inspect one saved example. **Check full text** compares its
-current writing with the file, allowing for the optional source line. Formatting and filing
-can still differ. If the example changed, restart the comparison. A different ending can
-make the capture worth keeping even when its opening matches another memo.
-[Switching examples](../../../../docs/research/product-visits/transfernotes.md)
+Expand a possible match. **Check full text** compares that example with the file, allowing
+for an optional source line. If the first ending differs, use **Check next match** until
+the words agree or you reach the last candidate. If older memos remain, compare the next
+page too. Restart if an example changed. Formatting, dates and filing can differ even
+when the words agree. [The second sighting](../../../../docs/research/product-visits/importreview.md)
+shows why a time and an opening alone cannot settle the choice.
 
 **Select unmatched** checks the first occurrence of each text on this page unless an earlier
 occurrence exists elsewhere in the review, a copy in the group was saved or a saved excerpt
-matched. A comparison leaves existing selections alone. Use **Deselect matches** to drop
-flagged selections on the displayed page or select entries individually to keep more copies.
-A previous import is never overwritten.
+matched. A comparison leaves existing selections alone. **Deselect matches** drops flagged
+selections on the displayed page. Select an item individually to keep a distinct capture.
+Deselecting leaves it unresolved. **Skip this item** removes it from the selection and
+records the decision. **Undo skip** returns it to review unchecked.
 
-**Save page** sends only checked rows visible on this page. The progress report covers the
-whole review. Stop leaves unsent rows selected. A save already sent can finish. If its result
-is unknown, retry the same save before continuing. The retry acts only on that row.
-After a reload or sign-in change, compare again before choosing what to save.
+## Finish an interrupted import
+
+**Save page** sends only checked rows visible on this page. For more than ten items, clear
+the selection and finish the active comparison to enable **Review next group** in All or
+Unresolved. This stages up to 100 entries in file order. Inspect them ten at a time. It
+leaves out repeated text, possible matches, warnings, individual edits, prior attempts,
+skips and saved items. A manifest count mismatch prevents grouping. **Save group** sends
+checked rows across all pages of that group. **Leave group** drops the group selection.
+Neither staging nor leaving sends writing.
+
+Stop leaves unsent choices selected. A save already sent can finish. If its result is
+unknown, retry the exact request. Only that row is sent. Resume the rest separately.
+Expand a saved item and choose **Verify saved copy** to check that the acknowledged
+version is still current. A later edit or removal leaves the original save recorded.
+Verification and full-text checks require read access. Comparing excerpts needs list
+access. Every write creates a private copy. A previous import is never overwritten.
+
+Keep this review open until you have checked the results. Clearing, reloading or
+changing readers loses the retry and the record of decisions. Compare again before
+selecting files in a new review. Use Journal on the local capture day to revisit copies.
 
 ## Reading untrusted sources
 
 The [local reader](memo-import-preview.ts) follows the
 [Memos 1.x format](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/docs/design/memos-export-format.md)
 for account manifests and same-UID Markdown and metadata pairs. The
-[ZIP index](../studio/hosted-import-archive.ts) accepts stored and deflated entries, up to 2,048
-names. Only the manifest and memo pairs are read. Attachment paths and external URLs never supply
-input. A count mismatch warns about missing entries. An invalid pair can be revisited as Markdown
+[ZIP index](../studio/hosted-import-archive.ts) accepts stored and deflated entries. Only the Memos reader
+allows 4,096 names. The EPUB reader keeps its 2,048-name limit. Only the manifest and
+memo pairs are read. Attachment paths and external URLs never supply input. A count mismatch warns about missing entries. An invalid pair can be revisited as Markdown
 alone, without a claimed source date.
 
 Choose up to 128 loose files. Text and individual archive records allow 1 MiB each. Text allows
@@ -87,17 +106,22 @@ the optional capture field.
 The first missed prior copy can be item 21. [Comparison](memo-import-overlap.ts) indexes
 the local plain-text openings once, with and without the optional source line. Each requested
 [active page](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
-adds at most 20 lookups plus processing for matching rows. Even if all openings coincide,
-only one example per review row survives, preferring an equal capture instant. No account-wide
-cache grows with the page count. A separate admitted read checks one requested example with
-link resolution off and verifies its IDs before comparing trimmed plain text. Only the result and bounded excerpts
-around the first visible difference are retained. The list reflects concurrent changes. A restart replaces the results on success.
+adds at most 20 lookups plus processing for matching rows. Keep up to 20 summary
+references per local row in active order. When a whole page no longer fits, retain its
+cursor and count later matches. Advancing beyond the window rereads at most one deferred
+page per action. A sparse page can advance the cursor without changing the example.
+Each check reads at most one body with link resolution off and compares the memo,
+version and revision IDs. Only the verdict and bounded excerpts around the first visible
+difference survive. No account-wide cache grows with the page count. These reads see
+current writing and can race with later changes.
 
-Only one ten-row page and one expanded body are mounted. [Saving](memo-import-visit.ts) uses the admitted owner's ordinary private
+Only one ten-row page and one expanded body are mounted. [Saving](memo-import-visit.ts)
+uses the admitted owner's ordinary private
 [create operation](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
-with a 2 MiB canonical limit per memo. Each request has its own key. The exact pending intent,
-tag drafts, choices and results live only in the current visit. The
+with a 2 MiB canonical limit per memo. Each request has its own key. A group issues
+at most 100 sequential creates. A stop prevents the next request. The exact pending
+intent, tag drafts, choices and results live only in the current visit. The
 [mounted examples](../stories/content/knowledge/knowledge-memo-import.stories.tsx) cover a
 duplicate, an attachment, a second page and a Notes file with an invalid pin, malformed date
 and excess tags. The repeat visit covers same-day Memos pairs, a lost first response, an
-unavailable comparison and identical openings with different endings.
+unavailable comparison and two same-instant matches with different endings.
