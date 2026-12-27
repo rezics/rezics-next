@@ -14,9 +14,11 @@ export async function minimizeSemanticRecordPayload(
     retraction: '"references"=\'[]\'',
     moderation: "body='{}',actor=NULL",
   };
+  // Account erasure supplies a whole home. Fragment retention supplies one exact route.
+  const home = store === 'revision' ? ' AND route / 16 = $1::integer / 16' : '';
   await tx.query(
     `UPDATE semantic.${store} SET ${assignments[store]}
-    WHERE route BETWEEN $1 AND $2 AND erasure_key=$3`,
+    WHERE route BETWEEN $1 AND $2 AND erasure_key=$3${home}`,
     [key.low, key.high, key.recordKey],
   );
 }

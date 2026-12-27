@@ -17,7 +17,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
 import { minimizeAccountErasureZone } from '../zones/account-erasure-zone.ts';
 import {
-  FACT_ERASURE_KEY_SQL,
+  erasureRecordPredicate,
   SEMANTIC_ERASURE_STORES,
   SEMANTIC_RECEIVING_ERASURE_STORES,
 } from './account-erasure-stores.ts';
@@ -407,13 +407,13 @@ async function minimizePayload(
   } else if (store === 'fact') {
     // Historical values are removed; a private latest slot keeps an empty retract marker so older values cannot reappear.
     const removed = await tx.query(
-      `DELETE FROM semantic.fact f WHERE ${FACT_ERASURE_KEY_SQL} AND EXISTS
+      `DELETE FROM semantic.fact f WHERE ${erasureRecordPredicate('fact')} AND EXISTS
       (SELECT 1 FROM semantic.fact newer WHERE newer.route=f.route AND newer.subject_id=f.subject_id AND newer.slot_id=f.slot_id AND newer.log_seq>f.log_seq)`,
       [partition, key],
     );
     const retracted = await tx.query(
       `WITH changed AS (
-      UPDATE semantic.fact f SET body='{}',operation='retract',release=NULL WHERE ${FACT_ERASURE_KEY_SQL} AND f.operation='assert' AND (
+      UPDATE semantic.fact f SET body='{}',operation='retract',release=NULL WHERE ${erasureRecordPredicate('fact')} AND f.operation='assert' AND (
        NOT EXISTS(SELECT 1 FROM semantic.subject s WHERE s.route=f.route AND s.subject_id=f.subject_id AND s.visibility='visible')
        OR EXISTS(SELECT 1 FROM semantic.statement_disclosure d WHERE d.route=f.route AND d.subject_id=f.subject_id AND d.candidate_id=f.statement_id AND NOT d.disclosed)
        OR EXISTS(SELECT 1 FROM semantic.retraction r WHERE r.route=f.route AND r.subject_id=f.subject_id AND r.candidate_id=f.statement_id)
@@ -634,14 +634,7 @@ async function minimize(
     return { defer: true, rawKeys: 1, bytes: 0 };
   const table =
     store === 'zone' ? 'zones.zone' : store === 'write_basis' ? 'semantic.erasure_provenance' : `semantic.${store}`;
-  const keyColumn = store === 'write_basis' ? 'record_key' : 'erasure_key';
-  const partitioned =
-    store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store);
-  const nativeHome =
-    partitioned || store === 'write_basis'
-      ? 'partition_no=$1'
-      : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
-  const nativeKey = store === 'fact' ? FACT_ERASURE_KEY_SQL : `${nativeHome} AND ${keyColumn}=$2`;
+  const nativeKey = erasureRecordPredicate(store);
   const exists = async () => {
     if (store === 'record_source_set_member')
       return (await readSourceMemberVersion(tx, key, locator.source_transaction_id)) !== null;

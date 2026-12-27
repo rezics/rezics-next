@@ -86,8 +86,20 @@ ranges. A key from another home yields an absent native record.
 Fact erasure and ordinary record retention use the logical store `fact` in their exact
 mutation authority. The deferred removal trigger receives that store as an argument and
 records the same store, source home, erasure key and native transaction in the disposition.
-The Fact Source lookup and local minimizer seek `(route / 16, erasure_key)` and carry the
-same home's raw half-open route range for partition pruning.
+
+Subject, revision and Fact each have one unique erasure index on
+`(route / 16, erasure_key, route)`. The route determines the home, so this preserves uniqueness
+per route. Capture and [local lookup and Source readback](../account-erasure-stores.ts) use the home
+and erasure key as an equality prefix and retain the raw route bounds for pruning. Even if the
+same key occurs on different routes, the prefix spans at most sixteen rows, including on a hot
+home. A miss never proves removal. [Revision minimization](../retention-payload.ts) keeps the
+exact supplied route interval, one home for account cleanup or one route for record retention.
+
+[Ordinary retention](../retention-fragments.ts) seeks the next Fact after its erasure key under
+`(route, subject_id, statement_id)`. Only non-null statement IDs enter `record_retention_fact`,
+including retractions. One ordered seek yields the next key or establishes that the prefix is
+exhausted. Terms and expansion markers keep their independent account erasure entries. A future
+walk over rows with null statement IDs would need a separate access path.
 
 Fact writes enter through `semantic.fact`. Its statement transition tables process term
 heads and canonical name changes for the whole write statement. Physical route leaves
