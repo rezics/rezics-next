@@ -18,6 +18,8 @@ import {
   type Versions,
 } from './recipe-versions';
 import { RecipeVersionAmounts, RecipeVersionNames, RecipeVersionNotes } from './recipe-version-comparison';
+import { RecipeShopping } from './recipe-shopping-view';
+import type { Dish } from './recipe-shopping';
 import { RecipeVersionFiles } from './recipe-version-files';
 
 function IngredientName({ children, lang }: LinkProps) {
@@ -39,6 +41,9 @@ export function RecipeCookingList({
   const [target, setTarget] = useState<string>();
   const [checked, setChecked] = useState(() => new Set<string>());
   const [versions, setVersions] = useState(emptyVersions);
+  const [shopping, setShopping] = useState(false);
+  const [dishes, setDishes] = useState<Dish[]>([]);
+  const shop = useRef<HTMLButtonElement>(null);
   const [comparing, setComparing] = useState(false);
   const [active, setActive] = useState<Side>();
   const switcher = useRef<HTMLButtonElement>(null);
@@ -68,7 +73,19 @@ export function RecipeCookingList({
       label={m.recipe_cook_title({}, o)}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      {open && (
+      {shopping && (
+        <RecipeShopping
+          input={input}
+          active={active}
+          dishes={dishes}
+          change={setDishes}
+          back={() => {
+            setShopping(false);
+            requestAnimationFrame(() => shop.current?.focus());
+          }}
+        />
+      )}
+      {open && !shopping && (
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-5">
             {base && (
@@ -104,6 +121,19 @@ export function RecipeCookingList({
             >
               {comparing ? m.recipe_adapt_original({}, o) : m.recipe_adapt_compare({}, o)}
             </Button>
+            {!comparing && (
+              <Button
+                ref={shop}
+                type="button"
+                variant="outline"
+                className="ui-control"
+                disabled={invalid}
+                onClick={() => setShopping(true)}
+              >
+                {m.recipe_shop_title({}, o)}
+                {dishes.length > 0 && <span className="tabular-nums">({dishes.length})</span>}
+              </Button>
+            )}
             {!comparing && (
               <Button
                 type="button"
