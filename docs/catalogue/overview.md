@@ -219,7 +219,8 @@ Global fallback, and private results cannot supply this export.
 
 Copy the entry’s title, Type, observed revision and absolute Subject ID link. For a Work or Edition
 reuse its own [disclosed bibliography](../../apps/web/src/features/catalogue/literary-reader/README.md#edition-citation-language).
-Keep recorded language tags, date precision, distinct credit roles and supplied order. A reader can
+Keep recorded language tags, date precision, distinct credit roles and supplied order. For a Recording,
+use only its own admitted artist credits and publication date. A reader can
 add one location, labelled as their own in the preview and copied text. Keep it out of the URL and
 existing machine exports. A page count or a fact’s reference cannot supply that location.
 
@@ -236,6 +237,31 @@ announce its omission and keep the complete identity, location and link. If thes
 the public origin is unavailable, withhold copy. Each activation makes one clipboard attempt.
 A refusal leaves the same text selectable for manual copying. No extra page reads, persistence,
 per-credit requests or work proportional to other entries are needed.
+
+### Assemble a bibliography in Cite
+
+The record action links to [Cite](../products/knowledge/cite.md) with one public Subject ID.
+The [route](../../apps/web/src/routes/cite.tsx) also accepts an empty visit. The shared picker
+uses the existing title suggestions, exact ISBN lookup or a locally parsed entry address.
+Only an exact [anonymous Global reading](../../apps/web/src/features/catalogue/cite/query.ts)
+supplies exportable text. Do not follow a redirect to a replacement automatically. Confirm the
+observed ISBN on a selected ISBN match. The same selection and formatter serve the entry action
+and the tool. Evidence counts use the displayed facts and their presentable references. They
+do not verify the statements. Keep absent details out of the citation.
+
+One visit has at most 12 ordered citations. A reader may use one record at different locations.
+Opening, undoing removal and preparing output each require at most 12 fresh overview reads,
+one per distinct ID, with at most two in flight. Each follows normal descriptor admission,
+skips editing advice and returns at most 32 KiB of projected data. No related-item fan-out.
+The first extra citation requires another list. Copy and text download use the same checked
+preview, which expires after two minutes. A changed revision or disclosure requires review.
+Withhold the combined output on a missing record. Retain the ID and reader’s location for repair.
+
+The [local project](../../apps/web/src/features/catalogue/cite/project.ts) stores order, IDs,
+observed revisions, pending review flags, locations and numbering in an explicitly downloaded
+file. Its strict 32 KiB input limit applies before reading bytes. Reject duplicate locations on
+one ID and extraneous fields. Opening reads only those IDs from the network. Keep the list out
+of browser storage, query strings and session handoffs. A new reader starts a separate visit.
 
 ## Details and editions
 

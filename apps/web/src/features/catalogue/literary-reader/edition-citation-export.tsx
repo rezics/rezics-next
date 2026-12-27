@@ -3,16 +3,11 @@ import { useState } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
-import { baseLocale } from '../../../paraglide/runtime.js';
+import { citationPath } from '../cite/format';
 import { browserPublicOrigin } from '../../../shell/origin';
 import { languageName } from '../../../subject/language';
 import type { editionCitation } from './edition-citation';
 import { literaryAddress } from './navigation';
-
-/** Edition exports always use the same locale, independent of the reader's interface. */
-export function citationPath(id: string, locale: string = baseLocale) {
-  return `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}`;
-}
 
 export function EditionCitationExport({
   routeLabel,
