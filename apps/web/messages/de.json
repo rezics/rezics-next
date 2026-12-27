@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "{shown} von {total} auf dieser Seite",
   "realm_tags_minimum_topic_count": "Mindestens {count} Themen",
   "realm_tags_no_discussions": "Keine sichtbare Diskussion in diesem Realm verlinkt im ersten Beitrag auf diesen Begriff.",
+  "realm_tags_switch": "Tag wechseln",
+  "realm_tags_switch_hint": "Ein anderes Tag ersetzt „{name}“. Die Diskussionen beginnen auf Seite eins. Die Tag-Liste bleibt auf dieser Seite.",
   "realm_tags_unavailable": "Für dieses Realm sind keine Tags verfügbar.",
   "realm_view_about": "Überblick",
   "realm_view_catalogue": "Katalog",

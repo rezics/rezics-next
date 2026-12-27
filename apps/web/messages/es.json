@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "{shown} de {total} en esta página",
   "realm_tags_minimum_topic_count": "Al menos {count} temas",
   "realm_tags_no_discussions": "Ningún debate visible en este Realm enlaza a ese concepto en el primer mensaje.",
+  "realm_tags_switch": "Cambiar de etiqueta",
+  "realm_tags_switch_hint": "La etiqueta que elijas sustituirá a «{name}». Los debates empiezan en la primera página. La lista de etiquetas se queda en esta página.",
   "realm_tags_unavailable": "Las etiquetas de este Reino no están disponibles.",
   "realm_view_about": "Acerca de",
   "realm_view_catalogue": "Catálogo",

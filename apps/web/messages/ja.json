@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "このページの {total} 件中 {shown} 件",
   "realm_tags_minimum_topic_count": "{count} 件以上のトピック",
   "realm_tags_no_discussions": "このレルムで閲覧できる議論のうち、最初の投稿でこの概念にリンクしているものはありません。",
+  "realm_tags_switch": "タグを切り替える",
+  "realm_tags_switch_hint": "「{name}」から別のタグに切り替えると、そのタグの議論を最初のページから表示します。タグ一覧のページは変わりません。",
   "realm_tags_unavailable": "このレルムのタグは利用できません。",
   "realm_view_about": "概要",
   "realm_view_catalogue": "カタログ",

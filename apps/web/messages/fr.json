@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "{shown} sur {total} sur cette page",
   "realm_tags_minimum_topic_count": "Au moins {count} sujets",
   "realm_tags_no_discussions": "Aucune discussion visible dans ce Royaume ne renvoie à ce concept dans son premier message.",
+  "realm_tags_switch": "Changer d’étiquette",
+  "realm_tags_switch_hint": "L’étiquette choisie remplace « {name} ». Les discussions reprennent à la première page. La liste des étiquettes reste sur cette page.",
   "realm_tags_unavailable": "Les étiquettes de ce Royaume sont indisponibles.",
   "realm_view_about": "À propos",
   "realm_view_catalogue": "Catalogue",

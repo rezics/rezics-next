@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "이 페이지의 {total}개 중 {shown}개",
   "realm_tags_minimum_topic_count": "주제 {count}개 이상",
   "realm_tags_no_discussions": "이 렐름에서 볼 수 있는 토론 중 첫 게시물에 해당 개념을 연결한 토론이 없습니다.",
+  "realm_tags_switch": "태그 전환",
+  "realm_tags_switch_hint": "다른 태그를 선택하면 ‘{name}’ 대신 새 태그의 토론이 첫 페이지부터 표시됩니다. 태그 목록은 현재 페이지에 그대로 남습니다.",
   "realm_tags_unavailable": "이 렐름의 태그를 불러올 수 없습니다.",
   "realm_view_about": "소개",
   "realm_view_catalogue": "카탈로그",

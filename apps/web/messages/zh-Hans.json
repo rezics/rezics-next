@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "本页共 {total} 项，显示 {shown} 项",
   "realm_tags_minimum_topic_count": "至少 {count} 个主题",
   "realm_tags_no_discussions": "这个领域中，没有可见的讨论在首帖中链接到该概念。",
+  "realm_tags_switch": "切换标签",
+  "realm_tags_switch_hint": "当前标签是「{name}」。切换后从新标签的第一页看讨论，标签目录页不变。",
   "realm_tags_unavailable": "暂时无法获取此领域的标签。",
   "realm_view_about": "关于",
   "realm_view_catalogue": "目录",

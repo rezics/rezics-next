@@ -13173,6 +13173,8 @@
   "realm_tags_filtered": "{shown} of {total} on this page",
   "realm_tags_minimum_topic_count": "At least {count} topics",
   "realm_tags_no_discussions": "No visible discussion in this Realm links to that Concept in its opening post.",
+  "realm_tags_switch": "Switch tags",
+  "realm_tags_switch_hint": "Switching replaces “{name}”. Discussions start on page one. The tag list stays on this page.",
   "realm_tags_unavailable": "Tags are unavailable for this Realm.",
   "realm_view_about": "About",
   "realm_view_catalogue": "Catalogue",
