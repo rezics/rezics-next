@@ -247,7 +247,7 @@ Only an exact [anonymous Global reading](../../apps/web/src/features/catalogue/c
 supplies exportable source data. Do not follow a redirect to a replacement automatically. Confirm the
 observed ISBN on a selected ISBN match. The same selection and formatter serve the entry action
 and the tool. Evidence counts use the displayed facts and their presentable references. They
-do not verify the statements. Keep absent details out of the citation.
+do not verify the statements. Keep absent details out of the public projection.
 
 One visit has at most 12 ordered citations. A reader may use one record at different locations.
 Opening, undoing removal and preparing output each require at most 12 fresh overview reads,
@@ -256,13 +256,33 @@ skips editing advice and returns at most 32 KiB of projected data. No related-it
 The first extra citation requires another list. All exports use the same checked preview,
 which expires after two minutes. A changed revision or disclosure, including a change to fields
 used only in CSL-JSON, requires review. Withhold all exports on a missing record. Retain the
-ID and reader’s location for repair.
+ID, location and any reader-supplied authors for repair.
 
 The [local project](../../apps/web/src/features/catalogue/cite/project.ts) stores order, IDs,
-observed revisions, pending review flags, locations and numbering in an explicitly downloaded
-file. Its strict 32 KiB input limit applies before reading bytes. Reject duplicate locations on
+observed revisions, pending review flags, locations, numbering and reader-supplied authors in an
+explicitly downloaded file. Its strict 32 KiB input limit applies before reading bytes. Reject duplicate locations on
 one ID and extraneous fields. Opening reads only those IDs from the network. Keep the list out
 of browser storage, query strings and session handoffs. A new reader starts a separate visit.
+
+#### Missing book authors
+
+A [comparison of book editors](../research/product-visits/bibliography.md) motivates one
+ordered author list per exact public ID. Offer it only for a checked book without authors.
+Use separate family and given names or one literal name. Apply a saved list to every
+location for that ID. Changing editions uses the destination’s own list. Removing the
+last citation removes the list with it. Undo restores both subject to a fresh read.
+
+Keep these names separate from public metadata and evidence. Label them in text, and
+identify the supplied CSL `author` field in `custom.rezics.readerFields`. Other roles
+stay intact. A new public author or a change away from a supported book blocks export.
+Show the names during review and require their removal before using the current record.
+
+The [project](../../apps/web/src/features/catalogue/cite/project.ts) carries at most one
+list per cited ID. Reject duplicate and unrelated lists. Each holds up to eight names
+and 1 KiB of compact JSON. Twelve lists and twelve 256-code-point locations together
+use at most 24 KiB before IDs and framing, leaving room in the same 32 KiB file. A ninth
+author or larger list requires a citation manager. Editing needs no extra lookup. Returning
+to CSL-JSON from correction repeats the bounded preview check.
 
 #### In-text references
 
