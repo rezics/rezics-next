@@ -31,7 +31,6 @@ import {
 } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { gameShelfType } from './playlog';
-import { shelfHref } from './shelf/shelf-params';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
