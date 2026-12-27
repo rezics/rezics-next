@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,6 +11,7 @@ import { downloadLocalBlob } from '../../shell/local-download';
 import { reviewCopyLabels } from './review-copy-labels';
 import {
   changedChoices,
+  staleChoices,
   copyLimit,
   copyText,
   type Choice,
@@ -104,6 +105,7 @@ function Picker({
     setVisit(request);
     let address = request.source;
     let skipped = false;
+    let kept = choices;
     try {
       for (let n = 1; n <= 4; n++) {
         if (signal.aborted || !current()) return;
@@ -112,6 +114,12 @@ function Picker({
         if (result === 'denied') return changeStep(undefined);
         if (result === 'unavailable' || (result.next && result.next === address.cursor)) throw new Error();
         skipped ||= result.skipped;
+        const stale = staleChoices(kept, address, result);
+        if (stale.size) {
+          kept = kept.filter(({ item }) => !stale.has(item.key));
+          setChoices(kept);
+          setNotice(labels.changed);
+        }
         if (!request.seek || !result.next || n === 4 || result.rows.some(matches)) {
           setVisit({ ...request, source: address, seek: false });
           setPage({ ...result, skipped });
@@ -126,7 +134,7 @@ function Picker({
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     void move({ source: first, previous: [], seek: false });
     return () => pending.current?.abort();
   }, []);
@@ -143,8 +151,13 @@ function Picker({
   function toggle(item: Item) {
     if (!current() || busy) return;
     setNotice('');
-    if (selected.has(item.key)) setChoices(choices.filter((choice) => choice.item.key !== item.key));
-    else if (choices.length < copyLimit) setChoices([...choices, { source, item }]);
+    if (selected.has(item.key)) {
+      setChoices(choices.filter((choice) => choice.item.key !== item.key));
+      if (preview && choices.length === 1) {
+        changeStep('choose');
+        if (!page) void move(visit);
+      }
+    } else if (choices.length < copyLimit) setChoices([...choices, { source, item }]);
   }
 
   async function download() {
@@ -193,7 +206,7 @@ function Picker({
           </div>
           {source.target && (
             <p>
-              {labels.here} · {source.target}
+              {labels.here} · {shortenIdentifier(source.target)}
             </p>
           )}
           <Input
@@ -212,10 +225,16 @@ function Picker({
           <ol className="divide-y">
             {choices.map((choice) => (
               <li key={choice.item.key} className="space-y-1 py-3">
-                <p dir="auto" className="whitespace-pre-wrap">
+                <p id={choice.item.key} dir="auto" className="whitespace-pre-wrap">
                   {copyText(choice)}
                 </p>
-                <Button variant="outline" className={control} disabled={busy} onClick={() => toggle(choice.item)}>
+                <Button
+                  variant="outline"
+                  className={control}
+                  aria-describedby={choice.item.key}
+                  disabled={busy}
+                  onClick={() => toggle(choice.item)}
+                >
                   {m.library_remove()}
                 </Button>
               </li>
@@ -236,7 +255,7 @@ function Picker({
             <ul className="divide-y">
               {options.map((item) => (
                 <li key={item.key} className="py-2">
-                  <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
+                  <label id={item.key} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
                     <Checkbox
                       className="mt-1"
                       checked={selected.has(item.key)}
@@ -248,7 +267,7 @@ function Picker({
                         <bdi>{item.heading}</bdi>
                       </strong>
                       <span className="block font-medium">{item.detail}</span>
-                      <span className="block line-clamp-5 whitespace-pre-line" dir="auto">
+                      <span className="line-clamp-6 whitespace-pre-line" dir="auto">
                         {item.description}
                       </span>
                       <span className="block text-xs text-muted-foreground">
@@ -258,8 +277,8 @@ function Picker({
                   </label>
                   <div className="ms-7 flex flex-wrap items-start gap-x-3">
                     <details className="min-w-0 open:basis-full">
-                      <summary className="inline-flex min-h-10 cursor-pointer items-center underline">
-                        {labels.preview}
+                      <summary aria-describedby={item.key} className="min-h-11 cursor-pointer py-3 underline">
+                        {m.library_shelf_view_details()}
                       </summary>
                       <p className="whitespace-pre-wrap" dir="auto">
                         {copyText({ source, item })}
@@ -268,6 +287,7 @@ function Picker({
                     {source.kind === 'ratings' && (
                       <Button
                         variant="link"
+                        aria-describedby={item.key}
                         className={control + ' px-0'}
                         disabled={busy}
                         onClick={() => scope('reviews', item.target)}
@@ -331,7 +351,7 @@ function Picker({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        {preview ? (
+        {preview && (
           <Button
             className={control}
             variant="outline"
@@ -344,9 +364,8 @@ function Picker({
           >
             {m.contribute_back()}
           </Button>
-        ) : (
-          <span role="status">{m.library_collection_selection_count({ count: String(choices.length) })}</span>
         )}
+        <span role="status">{m.library_collection_selection_count({ count: String(choices.length) })}</span>
         <Button
           className={control}
           disabled={!choices.length || busy}

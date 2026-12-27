@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import { audienceLabel, type RecordAudience } from '../../library/record-audience';
 import { citationScore, recordedUnits } from '../../threads/review-rating-display';
@@ -40,9 +41,9 @@ export function ratingItem(row: OwnVoteEntry, locale: string): Item {
       question.label,
       question.meaning !== question.label ? question.meaning : undefined,
       row.realmTitle,
-      own.at,
     ),
     references: lines(
+      own.at,
       m.home_card_kind_subject() + ' ' + targetId,
       m.rating_population_source_question() + ' ' + questionId,
       question.realmId && m.realm_resource_label() + ' ' + question.realmId,
@@ -53,15 +54,17 @@ export function ratingItem(row: OwnVoteEntry, locale: string): Item {
 
 export function reviewItem(row: Opening, locale: string): Item {
   const place =
-    row.place === PAGE_GLOBAL_CONTEXT ? m.review_rating_global() : m.realm_resource_label() + ' ' + row.place;
+    row.place === PAGE_GLOBAL_CONTEXT
+      ? m.review_rating_global()
+      : m.realm_resource_label() + ' ' + shortenIdentifier(row.place);
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(row.at));
   return {
     key: row.id,
     target: row.target,
     heading: row.name || row.title || m.subject_value_unlabelled(),
-    detail: [row.protected ? m.realm_setup_protected() : m.library_logs_published(), place, row.at].join(' · '),
-    description: lines(
-      row.edition,
-      row.name ? row.title : undefined,
+    detail: [row.protected ? m.realm_setup_protected() : m.library_logs_published(), place, date].join(' · '),
+    description: lines(row.edition, row.name ? row.title : undefined, row.prose),
+    references: lines(
       ...row.citations.map((vote) =>
         [
           m.review_rating_published(),
@@ -70,9 +73,11 @@ export function reviewItem(row: Opening, locale: string): Item {
           m.rating_question_revision({ revision: String(vote.revision) }),
         ].join(' · '),
       ),
-      row.prose,
+      row.at,
+      row.place === PAGE_GLOBAL_CONTEXT ? undefined : m.realm_resource_label() + ' ' + row.place,
+      m.home_card_kind_subject() + ' ' + row.target,
+      m.board_directory_reviews() + ' ' + row.id,
     ),
-    references: lines(m.home_card_kind_subject() + ' ' + row.target, m.board_directory_reviews() + ' ' + row.id),
     version: row.revision,
   };
 }
@@ -105,6 +110,21 @@ export function copyText({ source, item }: Choice) {
   return lines(kind + ' · ' + item.heading, item.detail, item.description, item.references);
 }
 
+// Missing from its original window, or visibly different even through another scope.
+export function staleChoices(choices: Choice[], source: Source, page: Window) {
+  const stale = new Set<string>();
+  for (const choice of choices) {
+    const { item } = choice;
+    const current = page.rows.find((other) => item.key === other.key);
+    const original =
+      choice.source.kind === source.kind &&
+      choice.source.cursor === source.cursor &&
+      choice.source.target === source.target;
+    if (current ? JSON.stringify(current) !== JSON.stringify(item) : original) stale.add(item.key);
+  }
+  return stale;
+}
+
 // Reopen only the contributing windows. A moved row also needs a fresh selection.
 export async function changedChoices(choices: Choice[], read: CopyReader, signal: AbortSignal) {
   const groups = new Map<string, Choice[]>();
@@ -119,10 +139,7 @@ export async function changedChoices(choices: Choice[], read: CopyReader, signal
     signal.throwIfAborted();
     const page = await read(group[0]!.source, signal);
     if (typeof page === 'string') return page;
-    for (const { item } of group) {
-      const current = page.rows.find((other) => item.key === other.key);
-      if (!current || JSON.stringify(current) !== JSON.stringify(item)) changed.add(item.key);
-    }
+    for (const key of staleChoices(choices, group[0]!.source, page)) changed.add(key);
   }
   return changed;
 }
