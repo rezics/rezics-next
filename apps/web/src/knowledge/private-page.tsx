@@ -228,6 +228,12 @@ type DocumentDraft = Readonly<{
   licence: string;
   subjectIds: readonly string[];
 }>;
+export type KnowledgeInitialDraft = Readonly<{
+  viewer: string;
+  csrfToken: string;
+  subjectId: string;
+  draft: Pick<DocumentDraft, 'title' | 'body' | 'references'>;
+}>;
 type DocumentIntent = Readonly<
   DocumentDraft & {
     notebookId: string;
@@ -745,6 +751,7 @@ function admitVisitRead(
 
 function PrivateKnowledgeEditor({
   address,
+  initialDraft,
   locale,
   returnPath,
   access,
@@ -752,6 +759,7 @@ function PrivateKnowledgeEditor({
   notebookReturn,
 }: {
   address: KnowledgePrivatePageAddress;
+  initialDraft?: KnowledgeInitialDraft | undefined;
   locale: string;
   returnPath: string;
   access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }>;
@@ -797,6 +805,14 @@ function PrivateKnowledgeEditor({
   const [notebookIntent, setNotebookIntent] = useState<NotebookIntent | null>(null);
   const [notebookState, setNotebookState] = useState('idle');
   const [notebookReceipt, setNotebookReceipt] = useState<KnowledgeNotebookReceipt | null>(null);
+  const initialWriting =
+    initialDraft &&
+    address.kind === 'create' &&
+    address.subjectId === initialDraft.subjectId &&
+    access.viewer === initialDraft.viewer &&
+    access.csrfToken === initialDraft.csrfToken
+      ? initialDraft.draft
+      : undefined;
   const [documentDraft, renderDocumentDraft] = useState<DocumentDraft>(() => ({
     title: copy.documentTitle,
     language: locale,
@@ -804,6 +820,7 @@ function PrivateKnowledgeEditor({
     references: [],
     licence: defaultLicence,
     subjectIds: [],
+    ...initialWriting,
   }));
   const documentDraftRef = useRef(documentDraft);
   const setDocumentDraft = (next: DocumentDraft) => {
@@ -3308,10 +3325,12 @@ function ReviewMetadata({
 /** Session, exposure, locale and exact address are one mount key; late responses belong only to that visit. */
 export function KnowledgePrivatePage({
   address,
+  initialDraft,
   locale = getLocale(),
   operations = nativeOperations,
 }: {
   address: KnowledgePrivatePageAddress;
+  initialDraft?: KnowledgeInitialDraft | undefined;
   locale?: string;
   operations?: KnowledgePrivateOperations;
 }) {
@@ -3414,6 +3433,11 @@ export function KnowledgePrivatePage({
     access.state === 'ready'
       ? access.owner
       : JSON.stringify([sessionRevision, exposureRevision, locale, address, access.state]);
+  // A replacement editor after retirement must never replay a previous visit's writing.
+  const initialized = useRef(false);
+  useLayoutEffect(() => {
+    if (access.state === 'ready') initialized.current = true;
+  }, [access.state]);
   const retrySession = () => {
     void queryClient.invalidateQueries({ queryKey: ['session'], exact: true });
   };
@@ -3421,6 +3445,7 @@ export function KnowledgePrivatePage({
     <KnowledgePrivateVisitBoundary>
       {access.state === 'ready' ? (
         <PrivateKnowledgeEditorOwner
+          initialDraft={initialized.current ? undefined : initialDraft}
           owner={owner}
           address={address}
           locale={locale}
@@ -3523,6 +3548,7 @@ function KnowledgePrivateVisitBoundary({ children }: { children: React.ReactNode
 function PrivateKnowledgeEditorOwner({
   owner,
   address,
+  initialDraft,
   locale,
   returnPath,
   access,
@@ -3531,6 +3557,7 @@ function PrivateKnowledgeEditorOwner({
 }: {
   owner: string;
   address: KnowledgePrivatePageAddress;
+  initialDraft?: KnowledgeInitialDraft | undefined;
   locale: string;
   returnPath: string;
   access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }>;
@@ -3540,6 +3567,7 @@ function PrivateKnowledgeEditorOwner({
   return (
     <PrivateKnowledgeEditor
       key={owner}
+      initialDraft={initialDraft}
       address={address}
       locale={locale}
       returnPath={returnPath}

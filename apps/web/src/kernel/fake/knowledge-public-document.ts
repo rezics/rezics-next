@@ -23,11 +23,20 @@ const reports = [
     blockId: 'errata',
   },
 ];
-type ReportVisit = { reads: string[]; withheld: boolean; restored: boolean };
+type ReportVisit = {
+  reads: string[];
+  withheld: boolean;
+  restored: boolean;
+  research?: 'steady' | 'withdrawn' | 'interrupt';
+};
+export const researchReports = reports.map((row, i) => ({
+  ...row,
+  publicationId: i ? '0192f3a0-6c1e-7b2a-9d4e-000000000086' : '0192f3a0-6c1e-7b2a-9d4e-000000000085',
+}));
 let active: { reads: PublicRead[]; withdrawn: boolean; reports?: ReportVisit } | undefined;
 
-export function conflictingSourcesFixture() {
-  const visit: ReportVisit = { reads: [], withheld: false, restored: false };
+export function conflictingSourcesFixture(research?: ReportVisit['research']) {
+  const visit: ReportVisit = { reads: [], withheld: false, restored: false, ...(research ? { research } : {}) };
   return { ...knowledgePublicDocumentFixture(false, visit), reports: visit.reads };
 }
 
@@ -136,9 +145,12 @@ export const routes: FakeRoute[] = [
       const requested = new URL(request.url).searchParams.get('revisionId');
       if (request.headers.has('authorization') || requested !== revisionId)
         return { status: 404, code: 'not_found', headers };
-      if (index === 1 && !visit.restored && visit.reads.includes(documentId)) visit.withheld = true;
+      if (index === 1 && !visit.research && !visit.restored && visit.reads.includes(documentId)) visit.withheld = true;
       visit.reads.push(documentId);
-      if (index === 1 && visit.withheld) return { status: 404, code: 'not_found', headers };
+      if (index === 1 && (visit.withheld || visit.research === 'withdrawn'))
+        return { status: 404, code: 'not_found', headers };
+      if (index === 1 && visit.research === 'interrupt' && visit.reads.filter((x) => x === documentId).length === 2)
+        return { status: 503, code: 'unavailable', headers };
       const document = await publishedDocument({
         title: 'Translation notes',
         documentId,
@@ -146,9 +158,7 @@ export const routes: FakeRoute[] = [
         publicationId:
           visit.restored && index === 1
             ? '0192f3a0-6c1e-7b2a-9d4e-000000000087'
-            : index
-              ? '0192f3a0-6c1e-7b2a-9d4e-000000000086'
-              : '0192f3a0-6c1e-7b2a-9d4e-000000000085',
+            : researchReports[index]!.publicationId,
         sourceSha256: sha256,
         canonicalBytes: encoded(
           index
