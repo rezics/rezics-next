@@ -177,7 +177,34 @@ invalidation, membership withdrawal after inspection, Episode and parent conceal
 reopening and retirement. Intent checks reject old tokens and ambiguous batches. This attempt derives costs but does not run the
 controller-owned frozen acceptance, 64/512/4096 native growth, full-Kernel or browser checks.
 
+## Return to an unmarked episode
+
+Open the active episode session for the parent that lists the episodes directly.
+In **Episode checklist**, open the first unmarked entry on the page or choose another
+row. The [episode link](../../apps/web/src/library/episode-checklist/episode-return.tsx)
+opens the localized Subject in a separate tab without a private return address or
+referrer. **Show in list** focuses the checkbox. Only a reviewed change and a
+fresh inspection move the suggestion after an edit. A new visit reads the marks again.
+
+Keep native catalogue order. Use an exact current member with a false mark, including
+a special with its own identity. Missing evidence, scalar progress and bookmarks say
+nothing about viewing. A title's language describes the selected label. Use the
+inspection's literal position, never a row number. Carry distinguishing references
+for identical displayed choices through confirmation. The
+[tracker comparison](../research/product-visits/episodeplan.md) explains why a gap
+can be useful even when the viewer wants to open a later entry.
+
+On a fully marked page, **Find an unmarked episode** advances up to four native
+windows. Stop at an unmarked entry, uncertainty, an empty page, a changed revision,
+a failed read or the end. Keep ordinary Next and Previous available under their
+existing rules. An all-marked page makes no claim about earlier or hidden episodes.
+
 ## Cost
+
+The first gap beyond twenty marked rows previously required manual paging and a
+visual comparison. A deliberate search uses up to four successive page reads as
+bounded below (at most 80 inspected IDs), retaining the same current page and eight
+addresses. Repeat from the last page if needed. No background reads or new index.
 
 - Each requested page uses one subject read, one work-parts inverse page (`L≤20`) and at most one exact
   inspection (`I≤20`). Pages without candidates skip the inspection. A deliberate retained continuation
