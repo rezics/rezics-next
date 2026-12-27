@@ -115,8 +115,9 @@ Keep forty reasons to visit, each with one owner. A writer can use a public note
 a scheduled reading list and an author feed for the same book. Reordering the notebook
 must leave the list and every reader's saved place alone.
 
-Start at [Products](../apps/web/src/routes/products.tsx) for the nine workspaces,
-**Reading**, **Community** or **Topic guides**. With a file in hand, open
+At [Products](../apps/web/src/routes/products.tsx), [find the task](research/product-visits/findtool.md)
+by name or browse the nine workspaces, **Writing**, **Reading**, **Community**
+and **Topic guides**. With a file in hand, open
 **Imports** and filter by source or format. The receiving tool reads the file
 and checks access. The directory builds its menu without reading shelves, drafts
 or subscriptions. [How to evaluate a visit](research/index/product-visits.md)
@@ -131,20 +132,21 @@ A working example gives no estimate of catalogue coverage, demand or release rea
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
 | [Topic notes](products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook) | Resume a folder import in the same unshared notebook using the source and private transfer record. [Find saved text](knowledge/outline.md#find-text-in-saved-pages), [move a task](editor.md#move-one-step-in-a-notebook-page) or [recover a paragraph](../apps/web/src/knowledge/history-recovery.md#recover-one-paragraph) | Each batch creates up to 32 pages including folders and links. Verify earlier pages before reuse. Ambiguous links stay as text |
-| [Quick capture](products/personal/knowledge.md) | Keep a visitor note as JSON. Import it after sign-in, [find a tag by prefix](knowledge/objects.md#private-memos) and use **Show match** to locate a phrase | Sign-in clears the draft. Anyone with the file can read it. Filters match exact tags on current private memos |
-| [Journal](../apps/web/src/knowledge/writing.md#journal-in-notes) | Sign in to [repeat a field report](products/personal/knowledge.md#repeat-a-field-report) with blank answers. Skip empty months and choose up to ten memos from the week ending on a given day | The report heading records observation time. Daily counts use local capture dates and stop at **20+** |
+| [Quick capture](products/personal/knowledge.md#try-notes-before-signing-in) | Save visitor JSON before sign-in clears the draft. Import that file or [flomo HTML](../apps/web/src/knowledge/memo-import.md#bring-flomo-entries-across). [Find a tag by prefix](knowledge/objects.md#private-memos) and [retag up to 20 memos](products/personal/knowledge.md#tag-several-memos) | flomo copies use the import date and omit media. Each exact tag change saves separately. Keep visitor files private |
+| [Journal](../apps/web/src/knowledge/writing.md#journal-in-notes) | Sign in at `/knowledge?view=journal` to browse local dates and [review a week](products/personal/knowledge.md#write-a-weekly-note). Open `/knowledge?view=templates` to [repeat a field report](products/personal/knowledge.md#repeat-a-field-report) with blank answers | Journal requires list and search access. Weekly notes also need read and create access. Templates opens with create access |
 | [Web clipping](products/applications/connect.md#start-a-notebook-note) | Copy selected highlights in Connect. Choose **New notebook note**, confirm the Subject and paste into a blank note in an unshared notebook | Opening Notes sends no text. Check private annotations and addresses before saving. The saved clip stays separate |
-| [Highlight review](../apps/web/src/library/continue/parallel-reading.md) | Compare two account bookmarks. Step through each chapter independently. [Save both places](../apps/web/src/library/continue/parallel-reading.md#keep-an-observation) and search by reference or note | Up to 128 ordered pairs stay in this browser for this account. Neither bookmark moves. Library rechecks both passages |
+| [Highlight review](../apps/web/src/library/continue/parallel-reading.md) | Compare account bookmarks, step through each translation and [save a pair](../apps/web/src/library/continue/parallel-reading.md#keep-an-observation). Order up to ten single or paired entries in a [reading report](library/passage-notebook.md#reading-report) for Notes | Up to 128 pairs stay in this browser for this account. The private text file carries references and chosen comments. Source prose stays in Reader |
 | [Read later](products/applications/connect.md#resume-an-article-offline) | In Connect, save your place at an exact word. Visit a highlight and return. [Back up one set](products/applications/connect.md#move-saved-clips) to restore its order in another browser | The unencrypted set file carries exact places, addresses and saved notes for up to 32 clips. Finish highlight drafts first. [Passage files](../apps/browser-extension/README.md#read-later) carry the part number and full address |
 | [Research](../apps/web/src/knowledge/public-reading.md#research-a-claim) | Compare a cited revision with the current publication. After changing a passage selection, recheck and copy the full source link | The same passage ID can hold different words. The link keeps only selected sources. Save private assessments separately |
 | [Conversation archive](conversations.md#find-an-exchange-across-branches) | Search visible text across branches. As a guest, [compare replies](conversations.md#compare-separate-exports) from two conversations in one import. Check the prompts and export each reviewed JSON separately | Reopen both files together. Earlier prompts can expose private details. Omitted history and attachments need the originals |
-| [Study cards](../apps/web/src/library/continue/study.md#transfer-cards) | Transfer your deck to another browser, choose which version of each card to keep and practice missed questions | Use the same account. The schedule travels with each question. Answers still require source access |
+| [Study cards](../apps/web/src/library/continue/study.md#choose-cards) | Choose questions across releases. Grade due cards, practice the whole selection or revisit just the misses. [Transfer the deck](../apps/web/src/library/continue/study.md#transfer-cards) between browsers on the same account | Practice leaves the schedule intact. The selection is temporary. Answers still require source access |
 | [Team knowledge](knowledge/access.md#before-the-notebook-owner-leaves) | Before leaving, give one approved manual to a direct editor. Ask them to save and reopen an update in their own notebook | Both accounts need access in this test-only pilot. Child pages, history and grants stay with the original |
 
-While writing in Notes, [inspect backlinks to a saved revision](knowledge/references.md#check-and-repair-a-passage)
-in a notebook you own. Filters cover up to 20 sources on the current page.
-Step through each use. Check the private and public versions separately.
-**Return to draft** keeps the unfinished sentence in the open editor.
+In an unshared notebook you own, [copy a saved section to a child page](knowledge/objects.md#copy-a-saved-passage-to-a-child-page).
+The original stays intact. Save it separately to add a link to the new page.
+[Inspect backlinks to a saved revision](knowledge/references.md#check-and-repair-a-passage)
+across up to 20 sources on the current page. Check each use in the private and
+public versions. **Return to draft** keeps the unfinished sentence in the open editor.
 
 ### Find, read and discuss a work
 
@@ -152,7 +154,7 @@ Step through each use. Check the private and public versions separately.
 | --- | --- | --- |
 | [Books](book-discovery.md) | Choose a printing from Books. In a Zone with mixed lists enabled, follow a printing to its chapters and return to the same occurrence | Each record still opens on its Subject. The theme grants no source access |
 | [Edition comparison](products/knowledge/analytics.md) | Compare editions and inspect chapter order. For a chapter with a reading link, open the online reader and try another edition from Contents | Neither a title match nor the same chapter number proves that passages correspond |
-| [Citations](products/knowledge/cite.md#bring-books-back-from-zotero) | Check a Zotero CSL-JSON entry by ISBN. Choose the printing and page. [Copy a Pandoc citation](products/knowledge/cite.md#write-with-pandoc-and-biblatex) and download the bibliography | Two pages of one edition share a key. Another printing has its own. Recheck pasted locations and numbers yourself |
+| [Citations](products/knowledge/cite.md#choose-the-printing-and-passage) | Check a book from [Zotero CSL-JSON](products/knowledge/cite.md#bring-books-back-from-zotero) or [library RIS](products/knowledge/cite.md#check-a-library-ris-export) by ISBN. Choose the printing and page. [Copy a Pandoc citation](products/knowledge/cite.md#write-with-pandoc-and-biblatex) | One ISBN can match several printings. Keep chapter credits in the citation manager. Pages of one edition share a key |
 | [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | [Check an ISBN](library/copies.md#check-a-book-by-isbn) before adding a copy. Export up to 100 loan dates. Where enabled, [resume Goodreads review](library/import-goodreads.md#save-and-resume) with the CSV and private JSON | Goodreads is [planned for later](library/README.md#ownership-and-behavior-contracts). Reconfirm up to eight private statuses per batch on the same account. An ISBN cannot identify a copy. Update calendar events yourself |
 | [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | Try another edition or a newer release without moving your saved passage. [Catch up](../apps/web/src/library/continue/chapter-queue.md) on skipped chapters before or after it | A follow can include several editions. Choose the matching chapter yourself. Read marks stay in this browser for each exact text |
 | [Reading guides](products/personal/collections.md) | Adapt up to ten readings, including repeats. [Review guide changes](library/collections.md#select-from-another-public-collection) from the private copy and save a new list | The source must still be public. Notes follow the original occurrences. Recreated readings start blank |
@@ -165,14 +167,14 @@ Step through each use. Check the private and public versions separately.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Long-form writing](../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter) | [Reopen a chapter selection](../apps/web/src/studio/manuscript-contract.md#reuse-a-selection) in your original Book. Reorder an [EPUB proof](../apps/web/src/studio/manuscript-contract.md#read-an-epub-proof) or review corrections to a numbered text copy | Changed versions start unchecked. Custom order drops part headings. The selection file omits prose. The Book keeps its order |
+| [Long-form writing](products/creation/studio.md#check-another-chapter-while-writing) | Check a saved chapter in **Reference** while writing another. [Reuse a chapter selection](../apps/web/src/studio/manuscript-contract.md#reuse-a-selection) for an [EPUB proof](../apps/web/src/studio/manuscript-contract.md#read-an-epub-proof) or [review returned edits](../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter) | The reference is read-only and can differ from the release. Changed chapters start unchecked. Custom proof order drops part headings and leaves the Book intact |
 | [Branching stories](../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection) | Save a private playtest report. Reopen it after an edit, replay to the first difference and try the repair | Reports cover up to 128 moves. Matching choices and endings can hide a change to the prose |
 | [Worlds](../apps/web/src/atlas/studio.md#follow-one-subject) | Follow one Subject across draft sheets, compare places on the same date and return to the scene to correct it | An event can mention an absent person. A display window cannot supply a missing date |
 | [Public notebooks](knowledge/public-notebooks.md#choose-the-reading-order) | Order two to four publications. [Cite a repeated passage](knowledge/public-notebooks.md#read-and-cite-one-note) separately. Recheck and copy a new notebook link after a correction | A citation opens the note without the order. After **Leave**, Back opens the original selection. Withdrawn text stays unavailable |
 | [Guide sites](zones/configuration.md#rename-or-remove-a-path) | Review incoming links before removing a page. Repair a heading link, save and [check the main paths as a guest](zones/configuration.md#check-a-whole-guide) | Each check covers one saved main path. Old aliases, printed links and exact headings need separate review |
 | [Author letters](feeds.md#author-updates) | Save a place in one author’s letters. Read a later issue out of order and return to the saved opening | Only saving a place moves it. The subscription sends no email |
 | [Author pages](../apps/web/src/accounts/public-profile/README.md) | Reopen a [file of up to five proposed links](../apps/web/src/settings/profile.md#keep-a-private-alternative) with the same account. [Replace a notebook link](../apps/web/src/settings/profile.md#recommend-a-public-notebook), confirm the profile and visit as a guest | The file includes saved links too. Old notebook links keep their order. A credit cannot establish authorship |
-| [Tables and boards](knowledge/research-table.md) | [Map CSV columns](knowledge/research-table.md#bring-in-a-spreadsheet), check a cited passage and [export selected columns](knowledge/research-table.md#send-selected-columns) across all matching pages | Imports append rows, including duplicates, up to 200 per table. CSV omits notebook references and views. Save JSON before leaving |
+| [Tables and boards](knowledge/research-table.md) | [Map CSV columns](knowledge/research-table.md#bring-in-a-spreadsheet), [change selected statuses](knowledge/research-table.md#change-several-statuses) across pages and [export columns](knowledge/research-table.md#send-selected-columns) for matching rows | Imports append rows, including duplicates, up to 200 per table. CSV exports use separate selections and omit notebook links. Save the editable table as JSON |
 | [Forums](research/communities/forum-replacement.md) | In a Realm with [classification filters](realm-classification.md#change-a-classification), choose a section and topic, read a reply and return to that list | Public filters need an enabled directory. Protected filters require separate access even for members |
 | [Feeds](feeds.md#reading-queue) | In Reading queue, [star an issue](feeds.md#starred-posts) to revisit after reading. Review up to 15 unread posts per page from as many as 16 subscribed authors | Stars and read marks stay in this browser for this account. Neither moves the saved place. An unavailable author can leave gaps |
 
@@ -189,7 +191,7 @@ Step through each use. Check the private and public versions separately.
 | [Model reports](research/index/model-reports.md) | Compare two releases against [up to five requirements](benchmarks.md#decision-sheet). Reopen your targets in this browser and check each report’s method and conditions | Changed scores need review. Missing or incompatible evidence leaves gaps. The sheet runs no model. Public release of reports remains undecided |
 | [Visual novels](catalogue/games.md#choose-a-release-for-a-language-or-patch) | Compare two translation packages for the same release, including a choice from another page | The publisher still has to confirm the exact build and region. A listed language says nothing about translation quality |
 | [Paper trails](products/personal/knowledge.md#follow-the-evidence) | Check a DOI or versioned arXiv link externally. Paste a public note link or, with Search access, find a publication by Subject. Trace two papers to a shared passage | An external ID cannot select a REZICS revision. A later version alone cannot establish a retraction |
-| [Recipes](catalogue/recipes.md#shop-for-several-dishes) | Scale a dish, choose ingredients and reopen the shopping file to add another recipe. Check off the garnish separately | One file holds up to eight recipes. Repeated ingredients stay separate and purchases never sync |
+| [Recipes](catalogue/recipes.md#shop-for-several-dishes) | Reopen a shopping file and add another dish. [Combine unchecked amounts](catalogue/recipes.md#review-a-shopping-total) in one unit and keep the garnish separate | Up to eight dishes per file. Only exact amounts qualify. Rescaling clears affected checks. Purchases stay local |
 
 ### Choose a client
 
@@ -204,6 +206,10 @@ words when titles repeat. Each scene takes its subheadings with it.
 across up to 1,000 selected matches. Undo either edit in one step and save to disk
 separately. The [Mira example](research/product-visits/replacepass.md) shows which
 matches to skip.
+
+If another editor saves first, [compare both drafts with the last save](products/applications/local-editor.md#when-another-program-changed-the-file).
+Review overlaps one by one. Applying the choices changes the draft. Choose
+**Save a Copy** to keep the result under a new name.
 
 On Android, [Mobile](products/applications/mobile.md#if-a-chapter-fails-to-load)
 can open an exact download after a chapter fails to load. If only other chapters

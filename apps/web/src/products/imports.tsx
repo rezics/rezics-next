@@ -35,7 +35,7 @@ function sources(locale: Locale): Source[] {
   const table = tableFileActions[locale];
   const memo = {
     path: productPaths.notes,
-    next: notes + ' · ' + m.notes_transfer_title({}, o),
+    next: [notes, m.notes_transfer_title({}, o), m.notes_transfer_import({}, o)].join(' → '),
     privateAction: true,
   } as const;
   return [
@@ -110,6 +110,13 @@ function sources(locale: Locale): Source[] {
       next: [m.book_reader_bookmarks({}, o), m.study_title({}, o), m.study_transfer_title({}, o)].join(' → '),
       format: 'JSON',
       terms: 'Study cards REZICS',
+    },
+    {
+      ...memo,
+      id: 'report',
+      name: m.library_report_title({}, o),
+      format: 'TXT',
+      terms: 'rezics-reading-report.txt',
     },
     {
       id: 'letterboxd',

@@ -208,7 +208,8 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
             source,
             ...(pair && { comparison: pair }),
             ...(report.rows.length && { report: report.rows }),
-            ...(source === 'study' && practice && { practice }),
+            // The source controls focus on return. A paused round survives any bookmark jump.
+            ...(practice && { practice }),
           },
           response.address,
         ).catch(() => false);

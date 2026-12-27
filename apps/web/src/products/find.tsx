@@ -67,11 +67,13 @@ export function DirectoryFind({
   query,
   find,
   found,
+  showAll,
 }: {
   locale: Locale;
   query: string;
   find: (query: string) => void;
   found: boolean;
+  showAll: () => void;
 }) {
   const copy = directoryCopy[locale];
   const inHeader = usePageFind({ label: copy.find, query, maxLength: limit, onSubmit: find });
@@ -109,7 +111,7 @@ export function DirectoryFind({
             <bdi className="font-semibold">{query}</bdi>
             {!found && <span className="mt-1 block text-muted-foreground">{copy.noMatch}</span>}
           </div>
-          <Button type="button" className="ui-control" variant="outline" onClick={() => find('')}>
+          <Button type="button" className="ui-control" variant="outline" onClick={showAll}>
             {copy.showAll}
           </Button>
         </div>

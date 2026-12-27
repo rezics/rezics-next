@@ -1,14 +1,31 @@
 # Choose a product
 
-Open [Products](../routes/products.tsx) at `/products`. Pick a task to go straight to that
-product. Writing tools come first, followed by tools for checking sources and then for
-organizing and exploring. On a phone the same choices appear in a single column.
-Use Tab to move through them and Enter to open one. Back returns to the choice you made.
+Open [Products](../routes/products.tsx) at `/products`. Tab moves through the
+choices. Enter opens one. Use a section shortcut to move the focus without
+adding a stop to Back. A lock marks a choice that requires sign-in.
 
-Use **Reading** to find a book, resume a session, review a bookmarked passage or
-check a loan. **Community** includes public discussions and Realms, personal feeds,
-follows, drafts and published logs. The shortcuts move focus to the section without an
-extra stop in Back history. A lock marks a destination that needs sign-in.
+## Find a tool
+
+Choose the search field at the top or press **Ctrl+K** (**Command+K** on Mac).
+With **This page** selected, enter a product, task, source or format and press
+Enter. Try **study cards**, **research table** or **CSV**. To look up published
+content, switch to the wider search.
+
+- **Writing** includes Journal, Templates, notebooks, tables and drafts.
+- **Reading** takes you to books, saved passages and loans. For study cards,
+  open **Account bookmarks**, then choose **Study cards**.
+- **Community** includes discussions, Realms and personal feeds. Open
+  **Author updates** for the reading queue.
+
+Choose **Show all products** to start again. Back from a tool restores the
+last filter and choice in the same directory visit. Reloading, changing
+language or changing session starts fresh. A copied link omits the filter.
+
+[Find](find.tsx) matches the displayed and English names, action hints and
+file types on the page. It keeps at most 80 characters for one history entry
+in the current router. It never searches a person's notes or library. The
+[comparison](../../../../docs/research/product-visits/findtool.md) illustrates
+why two links to one tool can still describe different tasks.
 
 ## Open an export
 

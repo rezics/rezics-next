@@ -10885,7 +10885,7 @@
   "library_report_access": "Links open the recorded chapter if you have access. § marks the block. No chapter text is included.",
   "library_report_missing": "Bookmark removed.",
   "library_report_changed": "The passage changed. Check the original position.",
-  "library_report_recheck": "A source changed. Review the updated report before downloading.",
+  "library_report_recheck": "A source changed. Review the updated report.",
   "library_report_limit": "The report is full ({count}). Remove an item before adding another.",
   "library_passage_back": "Back to account bookmarks",
   "library_passage_current": "Current book title",

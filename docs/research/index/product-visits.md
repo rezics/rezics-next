@@ -35,14 +35,33 @@ For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research tabl
 and choose **Import CSV**. In Notes you can start there directly. Repeating the
 import adds rows. **Open table file** replaces the table from a JSON backup.
 
-Try finding the same field observation in three places. A [memo tag](../product-visits/tagdesk.md)
-can identify the survey even if the label never appears in the text. Use
-[Templates](../product-visits/memoform.md) to take tomorrow’s questions from
-that report. Which fields should start blank? In your
-[own notebook](../product-visits/pagebody.md), find the saved instruction and
-[move the checked task](../product-visits/blockwrite.md) with its steps.
-While revising the report, inspect [two uses of the same citation](../product-visits/notepath.md)
-in one source. Does the second use still support the claim? Check the pinned
+## Follow a field report through Notes
+
+Choose [flomo HTML](../product-visits/flomo.md) in **Imports**. Sign in and
+open the extracted HTML file in Notes. Two sightings have the same wording
+and different clock times. Keep each clock as text. Which day will they
+appear under in [Journal](../product-visits/datemap.md)? Without a time zone
+the import gives both copies today’s date. Keep the photos separately.
+
+A [memo tag](../product-visits/tagdesk.md) can identify a survey even if
+the label never appears in the text. [Replace an exact tag](../product-visits/tagbatch.md)
+on selected reports across pages. If a reply goes missing, retry that save.
+If someone edited the report, review its latest version first. What happens
+to the reports already saved?
+
+Try both signed-in starts in **Products**. A fresh visit to Journal at
+`/knowledge?view=journal` opens today. Choose a day and [review up to ten memos](../product-visits/journal.md)
+from the week ending there. Open [Templates](../product-visits/memoform.md)
+at `/knowledge?view=templates` to reuse questions from a report. Choose which
+labels and tags to carry over. Yesterday’s gauge reading should never fill
+today’s blank.
+
+In an unshared [notebook you own](../product-visits/pagebody.md), find the saved instruction.
+[Move a checked task](../product-visits/blockwrite.md) with its steps or
+[copy a timetable](../product-visits/extractpage.md) from the second *Crossing*
+to its own page. Close the survey before adding the link. Can the writer
+still open the new page? While revising the survey, inspect
+[two uses of one citation](../product-visits/notepath.md). Check the pinned
 passage as a reader and return to the unfinished draft.
 
 In a [public notebook](../product-visits/sitenav.md), bookmark the passage to keep
@@ -55,12 +74,14 @@ As a guest, add a third passage and copy just two sources. **Stay** keeps the
 omitted passage available. As a member, copy all three and try leaving with
 a private comment. What still needs saving?
 
-Now send the field observations to a colleague. Two rows have the same title
-and the thirteenth lies on another page. [Export the matching rows](../product-visits/tableout.md)
-with their source codes. Import them as text to keep the zeros in `00017`.
-The CSV omits private notebook references. Check for personal details typed
-into the chosen columns. Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table)
-in a separate JSON file.
+Send the observations to a colleague. In **Research table** choose one record,
+switch to **Board** and choose another on page two. [Mark both Cited](../product-visits/boardbatch.md).
+Which filter will still find both? [Export the matching rows](../product-visits/tableout.md)
+with their source codes. Import the codes as text to keep the zeros in `00017`.
+CSV omits notebook references. Check the exported columns for private details.
+Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table) as JSON.
+
+## Check the destination and the reader
 
 | Existing product | Evidence to inspect | What could go wrong on the next visit? |
 | --- | --- | --- |
@@ -106,13 +127,20 @@ in a separate JSON file.
 ## Keep local work intact
 
 Start with the [task comparisons](../product-visits/replacement.md) to decide
-what needs to survive. A student switching browsers may want three different
-things from the same reading session. A [Study file](../product-visits/deckmove.md)
-can move questions and due dates to the same account.
-In Library, [move one translation ahead](../product-visits/dictionary.md) while
-the other stays at its last paragraph. Save both positions with an optional
-[translation note](../product-visits/readingnotes.md). The pair stays in that
-browser even though the original bookmarks belong to the account.
+what needs to survive. In **Library → Continue → Account bookmarks**, try
+three ways of returning to one passage.
+
+- In **Study cards**, [choose two translations](../product-visits/studyscope.md)
+  with the same chapter title. Only one is due. Grade it, then practice both.
+  Which date travels with each question in a [Study file](../product-visits/deckmove.md)
+  opened in a second browser on the same account?
+- [Move one translation ahead](../product-visits/dictionary.md) while the other
+  stays put. Save both positions with a [translation note](../product-visits/readingnotes.md).
+  The pair stays in this browser even though the bookmarks belong to the account.
+- Add the same passage twice to a [reading report](../product-visits/shelfnotes.md).
+  Put the pair between the two entries. Ask a different question in each
+  comment. Include both comments and import the text file in Notes as one
+  private memo. Which words still require access to the original chapter?
 
 In [Author updates](../product-visits/issuequeue.md), choose **Reading queue**,
 star a letter and try **Select page** in Unread. Which posts start checked?
@@ -131,10 +159,11 @@ Before sending a file, ask what the recipient can reopen.
 - A [folder transfer record](../product-visits/vaultreturn.md) can help find a page
   saved just before an interruption. It exposes even unselected paths. Keep the
   Markdown too. Try continuing with a link to that page after moving its parent.
-- A [Studio selection](../product-visits/outlineproof.md) can help the author rebuild
-  an excerpt after a chapter moves. Send the [EPUB proof](../product-visits/proofbook.md)
-  to the editor for reading. If the author changes the export order, what happens
-  to part headings?
+- While drafting *Night 19* in Studio, [open *Night 1* in Reference](../product-visits/studioindex.md).
+  Find the thirteenth occurrence of “bell”. If a newer save appears, which
+  version are you reading? Use a [saved selection](../product-visits/outlineproof.md) to rebuild
+  the excerpt after a chapter moves. Send the [EPUB proof](../product-visits/proofbook.md)
+  for reading. Which order does the editor see?
 - A [profile draft](../product-visits/showdraft.md) includes saved and proposed
   links. Replace just the middle report in a [recommended notebook](../product-visits/seriesprofile.md)
   and publish the revised link on the profile. Which report does an old bookmark
@@ -142,7 +171,7 @@ Before sending a file, ask what the recipient can reopen.
 
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
-| [Local Editor](../../products/applications/local-editor.md#move-a-section) | Compare [moving a section](../product-visits/chaptermove.md) with [replacing a name](../product-visits/replacepass.md) and [checking edits on disk](../product-visits/markupmove.md). | Both scenes are called *The crossing*. Move dusk ahead of noon. Can the writer keep the selected line inside the signed letter, undo the move and review an outside edit before saving? |
+| [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | Compare [moving a section](../product-visits/chaptermove.md), [replacing a name](../product-visits/replacepass.md) and [checking edits on disk](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Two consecutive lines say the bells rang. Change the first on disk and the second in the draft. Does the saved copy still have two lines? What if both writers changed the second? |
 | [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines and stop at the second. Reorder the set. Does a fresh browser recover the order, annotation and exact place while leaving an unrelated clip behind? |
 | [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md) with [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Only an older release with the same chapter title is on the device. Dismiss the list and retry the citation online. If you choose the older copy instead, where should Back take you? |
 | [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
@@ -170,10 +199,17 @@ to each result and check the year in its question. Export each reviewed JSON
 separately. After reopening them together, can a student still explain the
 difference if both questions were omitted?
 
-Move a hardback ahead of the paperback in a bibliography. Try the old
-page 10 citation with [first-use numbers](../product-visits/citehistory.md)
-and a [Pandoc key](../product-visits/citekeys.md). Then correct the cited page
-to 45. Which part of the citation still needs a manual edit in both drafts?
+Open a [library RIS file](../product-visits/risintake.md) in Cite. The hardback
+and paperback share an ISBN. Check the binding and publication date. Move
+the hardback ahead of the paperback in the bibliography. Try the old page 10
+citation with [first-use numbers](../product-visits/citehistory.md) and a
+[Pandoc key](../product-visits/citekeys.md). Then correct the page to 45.
+Which part still needs a manual edit in both drafts?
+
+Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and
+two versions of a tart. Combine the weighed carrots for four uses and check
+the shaved garnish separately. Increase the soup from five servings to six.
+Which purchase needs checking again? Split the total to see each contribution.
 
 Compare two releases again after a change. [Track lists](../product-visits/trackorder.md)
 can show another occurrence of one recording beyond the first page. A

@@ -89,6 +89,11 @@ export const WithoutSearch: Story = {
   parameters: { admitted: admitted.filter((name) => name !== 'knowledge_memo.search') },
   render: screen('recent'),
 };
+// Visit both private starts and use Back to return to the same filtered directory.
+export const FromProducts: Story = {
+  parameters: { ...Recent.parameters },
+  render: screen('forms', '/products'),
+};
 export const JournalStart: Story = {
   parameters: { ...Recent.parameters },
   render: screen('daily', '/knowledge?view=journal'),
