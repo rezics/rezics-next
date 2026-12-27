@@ -48,7 +48,8 @@ function Review({ audit, jump, replay }: Props) {
       <div role="status" className="grid gap-1">
         {incomplete && <p className="font-medium">{copy.partial}</p>}
         <p>
-          {copy.finished} · {finished}/{sampled} · {copy.coverage} · {tried}/{options}
+          {copy.finished} · {finished}/{sampled}
+          {options > 0 && ' · ' + copy.coverage + ' · ' + tried + '/' + options}
         </p>
         {truncated && <p className="font-medium">{copy.incomplete}</p>}
         <p className="text-muted-foreground">{copy.limits}</p>
@@ -92,21 +93,24 @@ function Review({ audit, jump, replay }: Props) {
           </Button>
           {reveal && (
             <div className="grid min-w-0 gap-2">
-              <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
-                {copy[active]} · {start + 1}–{Math.min(start + pageSize, rows.length)} / {rows.length}
-              </h3>
+              {rows.length > pageSize && (
+                <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">
+                  {copy[active]} · {start + 1}–{Math.min(start + pageSize, rows.length)} / {rows.length}
+                </h3>
+              )}
               {rows
                 .slice(start, start + pageSize)
                 .some((item) => item.route && item.address.occurrenceId === book.local.occurrenceId) && (
                 <p className="text-muted-foreground">{copy.keep}</p>
               )}
-              <ol className="grid min-w-0 divide-y" start={start + 1}>
+              <ol aria-label={copy[active]} className="grid min-w-0 divide-y" start={start + 1}>
                 {rows.slice(start, start + pageSize).map(({ address, reason, kind, route, condition }, i) => {
                   const { occurrenceId: id, optionId, choicePointId } = address;
                   const row = book.directory.get(id);
                   const point = audit.graph.get(id)?.findIndex((item) => item.address.choicePointId === choicePointId);
                   const title = (row ? row.number + '. ' : '') + book.title(id);
                   const label = optionId ? book.option(id, optionId) : '';
+                  const canOpen = !!address.markerId || audit.graph.has(id);
                   const description =
                     condition &&
                     (condition.rule.key.startsWith('picked:')
@@ -135,23 +139,30 @@ function Review({ audit, jump, replay }: Props) {
                           </p>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                        {route && (
-                          <Button type="button" variant="outline" className="ui-control" onClick={() => replay(route)}>
-                            <Play aria-hidden />
-                            {copy.replayTo}
+                      {canOpen && (
+                        <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                          {route && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="ui-control"
+                              onClick={() => replay(route)}
+                            >
+                              <Play aria-hidden />
+                              {copy.replayTo}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="ui-control"
+                            onClick={() => jump({ ...address, ...(reason && { reason }) }, route)}
+                          >
+                            {local && choicePointId ? choiceCopy[locale].edit : copy.source}
+                            <ChevronRight aria-hidden />
                           </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="ui-control"
-                          onClick={() => jump({ ...address, ...(reason && { reason }) }, route)}
-                        >
-                          {local && choicePointId ? choiceCopy[locale].edit : copy.source}
-                          <ChevronRight aria-hidden />
-                        </Button>
-                      </div>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -162,8 +173,8 @@ function Review({ audit, jump, replay }: Props) {
                 onPageChange={goTo}
                 labels={{
                   navigation: copy[active],
-                  previous: m.prq_previous({}, { locale }),
-                  next: m.prq_next({}, { locale }),
+                  previous: m.search_window_previous({}, { locale }),
+                  next: m.search_window_next({}, { locale }),
                   page: (n) => m.library_window_number({ page: n }, { locale }),
                 }}
               />
