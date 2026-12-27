@@ -5,6 +5,7 @@ import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
 import {
   captureCollection,
+  captureTitlePackets,
   collectionPredicate,
   collectionWindow,
   openCollectionPage,
@@ -306,6 +307,26 @@ test('a shared title cursor resumes at the unconsumed support under the same vis
   expect(() => identify(page, 'cd'.repeat(32))).toThrow();
   expect(() => identify(page, nonce, 'renamed')).toThrow();
   expect(() => visitorCollectionIdentity(page, nonce, tag, 'title-order', 7)).toThrow();
+});
+
+test('shared title presentation keeps a promoted match in its own packet and rechecks exclusions', async () => {
+  const { input, population, subjects } = fixture();
+  input.order = { kind: 'name' };
+  const views = input.views;
+  const observed: string[][] = [];
+  input.views = async (ids) => {
+    observed.push([...ids]);
+    return views(ids);
+  };
+  // Both labels are Twins. A global sort would move a ahead of b and hide the inverted boundary.
+  const cut = await captureTitlePackets(input, collectionPredicate(filter, release), {
+    ...population,
+    batches: [[b, excluded], [a]],
+  });
+  expect(cut.packets.map(({ rows }) => rows.map(({ point }) => point.subject.id))).toEqual([[b], [a]]);
+  subjects.get(excluded)!.securityRevision++;
+  await expect(cut.finalize()).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(observed).toEqual([[b, a], [b, a]]);
 });
 
 test('sealed order preserves zero, missing names and equal scores across an exact page boundary', async () => {

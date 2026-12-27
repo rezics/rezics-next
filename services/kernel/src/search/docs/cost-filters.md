@@ -2,6 +2,22 @@
 
 [Kernel Search](../README.md)
 
+## Shared Collection title pages
+
+A [title seek](../collection-title-page.ts) with 100 matches and one extra keeps the two
+Source packets separate. [Selection](../collection-order.ts) still checks 100 then 1,
+both before and after projection. Each phase reads [public figures](../../rating/public-figure-http.ts)
+once for the selected IDs and [normalizes](../bounded-sort-keys.ts) the distinct labels together.
+It splits the result at the number of **passing** rows in the first packet before sorting
+and comparing each packet with its original witnesses.
+
+For 101 identical nonempty titles on First or Next this reduces four figure statements
+and four analyzer requests to two of each. Both phases still request 101 figure keys.
+Distinct labels can require multiple native batches. A failed predicate can move the extra
+onto the page. Retain both packets' negatives and reprove all witnesses, including the extra.
+Count [all other visit work](../../../../../docs/search/filtered-list-cost.md#complete-collection-visits)
+separately.
+
 ## Visitor relevance readers
 
 [Search visitor orders](../collection-visit-store.ts) have a separate

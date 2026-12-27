@@ -23,6 +23,7 @@ import { collectionProjection } from './collection-candidates.ts';
 import { CollectionCoverageProgress, openCollectionCoverage } from './collection-coverage.ts';
 import {
   captureCollection,
+  captureTitlePackets,
   collectionPredicate,
   collectionWindow,
   openCollectionPage,
@@ -449,8 +450,8 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
           checkCatalogue,
           settleFailure,
           project: (points, next) => project(options, points, next),
-          capture: (witnesses, display) =>
-            captureCollection(
+          capture: (batches, display) =>
+            captureTitlePackets(
               {
                 ...common,
                 prepared,
@@ -459,7 +460,11 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
                 ...(display && hitOptions.properties && { displayProperties: hitOptions.properties }),
               },
               predicate,
-              { ...physical, digest: index.digest, subjectIds: witnesses.map((w) => w.terminal) },
+              {
+                ...physical,
+                digest: index.digest,
+                batches: batches.map((batch) => batch.map(({ terminal }) => terminal)),
+              },
             ),
         });
       }

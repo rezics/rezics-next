@@ -65,6 +65,7 @@ export type CollectionOrderInput = {
   source: SubjectSource;
   termsDeadline?: number;
   displayProperties?: readonly string[];
+  lookahead?: boolean;
   requirePacket?: boolean;
   prepared?: ReturnType<typeof orderedSelectionInputs>;
   filter?: FilterDocument;
@@ -265,7 +266,7 @@ function byRating(a: Point, b: Point) {
   return b.score - a.score;
 }
 
-async function orderAll(input: CollectionOrderInput, subjects: readonly IndexedSubject[]) {
+async function present(input: CollectionOrderInput, subjects: readonly IndexedSubject[]) {
   const ids = subjects.map(({ id }) => id);
   const { order } = input;
   const views = (await input.views(ids)) ?? unready();
@@ -329,6 +330,10 @@ async function orderAll(input: CollectionOrderInput, subjects: readonly IndexedS
     }
     return { subject, name, score, figure: view.figure };
   });
+  return { points, rating: realm?.basis ?? global ?? null };
+}
+
+async function orderPoints(order: Order, points: Point[]) {
   const rows: CollectionSelection[] = [];
   if (order.kind === 'sealed-relevance') {
     if (points.length !== order.scores.size) changed();
@@ -375,7 +380,7 @@ async function orderAll(input: CollectionOrderInput, subjects: readonly IndexedS
       });
     }
   }
-  return { rows, rating: realm?.basis ?? global ?? null };
+  return rows;
 }
 
 type Population = {
@@ -385,42 +390,92 @@ type Population = {
   indexUuid: string | null;
 };
 
-/** Re-read every selected and excluded input after projection. The digest also
- * covers current negatives, so a changed exclusion cannot silently shift a page. */
+type TitlePopulation = Omit<Population, 'subjectIds'> & {
+  batches: readonly (readonly string[])[];
+};
+
+/** A title lookahead has its own Source limits and outcomes. Share only the
+ * selected subjects' presentation, once on either side of projection. */
+export function captureTitlePackets(
+  input: CollectionOrderInput,
+  predicate: ReturnType<typeof collectionPredicate>,
+  population: TitlePopulation,
+) {
+  const { batches } = population;
+  if (
+    input.order.kind !== 'name' ||
+    !batches.length ||
+    batches.length > 2 ||
+    batches[0]!.length > ORDINARY_COLLECTION_PAGE_LIMIT ||
+    (batches[1]?.length ?? 0) > 1
+  )
+    unready();
+  return capturePackets(input, predicate, population);
+}
+
 export async function captureCollection(
   input: CollectionOrderInput,
   predicate: ReturnType<typeof collectionPredicate>,
   population: Population,
 ) {
-  const ids = [...population.subjectIds].sort();
-  if (!population.digest || new Set(ids).size !== ids.length) unready();
-  let opening: [string, number][] | undefined;
+  const { packets, finalize } = await capturePackets(input, predicate, population);
+  return { ...packets[0]!, finalize };
+}
+
+/** Re-read every selected and excluded input after projection. Each digest
+ * covers current negatives, so a changed exclusion cannot silently shift a page. */
+async function capturePackets(
+  originalInput: CollectionOrderInput,
+  predicate: ReturnType<typeof collectionPredicate>,
+  population: Population | TitlePopulation,
+) {
+  const batches = 'batches' in population ? population.batches : [population.subjectIds];
+  const ids = batches.map((batch) => [...batch].sort());
+  const all = ids.flat();
+  if (!population.digest || new Set(all).size !== all.length) unready();
+  const opening: [string, number][][] = [];
   async function capture() {
-    const { anchors, outcomes, selected } = await select(input, ids, predicate);
-    const keys = selected.map(({ id, securityRevision }): [string, number] => [id, securityRevision]);
-    if (opening && !isDeepStrictEqual(opening, keys)) changed();
-    opening = keys;
-    const { rows, rating } = await orderAll(input, selected);
-    const state = canonicalize([
-      population.digest,
-      input.release.digest,
-      input.release.head,
-      population.generation,
-      population.indexUuid,
-      anchors,
-      outcomes,
-      rating,
-      rows.map(({ key, point }) => [key, point.figure]),
-    ]);
-    if (!state) unready();
-    return { rows, digest: createHash('sha256').update(state).digest('hex') };
+    const input = originalInput;
+    const selections = [];
+    for (const [i, batch] of ids.entries()) {
+      // A predicate rejection in the first packet can promote the next match onto the page.
+      const lookahead = i === 1 && batch.length === 1 && opening[0]!.length === ids[0]!.length;
+      const selection = await select(lookahead ? { ...input, lookahead } : input, batch, predicate);
+      const keys = selection.selected.map(({ id, securityRevision }): [string, number] => [id, securityRevision]);
+      if (opening[i] && !isDeepStrictEqual(opening[i], keys)) changed();
+      opening[i] = keys;
+      selections.push(selection);
+    }
+    const { points, rating } = await present(input, selections.flatMap(({ selected }) => selected));
+    const packets = [];
+    let start = 0;
+    for (const { anchors, outcomes, selected } of selections) {
+      // Split before sorting. A global sort could move the lookahead into the displayed packet.
+      const end = start + selected.length;
+      const rows = await orderPoints(input.order, points.slice(start, end));
+      start = end;
+      const state = canonicalize([
+        population.digest,
+        input.release.digest,
+        input.release.head,
+        population.generation,
+        population.indexUuid,
+        anchors,
+        outcomes,
+        rating,
+        rows.map(({ key, point }) => [key, point.figure]),
+      ]);
+      if (!state) unready();
+      packets.push({ rows, digest: createHash('sha256').update(state).digest('hex') });
+    }
+    return packets;
   }
-  const { rows, digest } = await capture();
+  const packets = await capture();
   return {
-    rows,
-    digest,
+    packets,
     async finalize() {
-      if ((await capture()).digest !== digest) changed();
+      const current = await capture();
+      if (packets.some((packet, i) => current[i]!.digest !== packet.digest)) changed();
     },
   };
 }
