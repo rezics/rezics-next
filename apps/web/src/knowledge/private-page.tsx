@@ -780,7 +780,7 @@ function PrivateKnowledgeEditor({
     ...initialWriting,
   }));
   const documentDraftRef = useRef(documentDraft);
-  const [requireUnshared, setRequireUnshared] = useState(false);
+  const [requireUnshared, setRequireUnshared] = useState(!!initialWriting);
   const [reviewedLocation, setReviewedLocation] = useState<KnowledgeAuthoringDestination | null>(null);
   const [alternateSubject, setAlternateSubject] = useState<string>();
   const fixedLocation = !!fixedNotebookId && !alternateSubject;
