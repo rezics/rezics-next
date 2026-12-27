@@ -1,5 +1,45 @@
 # Members preparation reservation
 
+## Request-driven Collection order
+
+[Ordered Collection reads](ordered-collection.ts) and queued reservations share the same [owner lock, live
+count and LRU](members-preparation-quota.ts). Each owner can retain 32 live episodes across both modes.
+Admission can retire an expired or superseded header, or the least recently read header when full.
+Retiring a header clears its lease and reader. Only queued victims of a queued reservation enter its
+History binding and cleanup intent. Each mode's maintenance can drain retired victims independently.
+
+An ordered turn runs exclusively within the authorized request. Claim, settlement, coverage catch-up,
+touch and retirement each use Core request mode with a verified principal, active partition, current
+account fence, Collection read authorization and the native Source guard. An ordered header has no SDK
+workflow, original or selected work step. Its digest locates the exact owner, Collection and canonical
+basis. Compare the actual bytes, observation, source cut, generation, incarnation and 24-hour idle lifetime
+before use. A continuation can only open its own completed episode.
+
+One claim leases an unfinished header until the earlier of five seconds and the request deadline.
+A failed request leaves no durable lock. The next claim after expiry rotates the nonce. Each
+[settlement](ordered-collection-apply.sql) checks the locked version, lease and prior frontier, writes
+up to 100 distinct terminal witnesses and replaces the checkpoint and coverage watermark atomically.
+Every terminal must be newly inserted. Exhaustion seals the exact count and clears any physical reader.
+A [coverage-only step](ordered-collection-validate.sql) requires an existing changed watermark, releases
+the lease and preserves the reader, source position, sealed identity, result rows and LRU time.
+
+Each witness retains the routed occurrence, original and terminal UUIDs plus 1–1546 private order bytes.
+Only the occurrence shares the Collection's route. The [page seek](ordered-collection-seek.sql) recovers
+the prior key by terminal UUID and uses the ordered index on key bytes and terminal UUID. Fail closed on
+missing anchors. The caller revalidates witnesses and coverage before a successful finish can advance the
+watermark and touch LRU. No stored permission, response fields or raw search phrase are needed.
+
+The caller's ledger pays for each dispatched Members branch including the transaction source guard.
+A turn comprises one claim, up to one seek and one final command. The largest settlement reserves
+one statement, `8 + 3n` rows, `12 + 7n` points and empty seeks, `n` candidate and witness keys each
+and `96 KiB + 4096n` bytes for `n <= 100`. A seek reserves its requested limit even for a short page.
+All Members work in one turn fits 16 statements, 512 rows, 800 points and empty seeks, 100 candidate
+and witness keys each and 4 MiB. These are plan bounds. They exclude Core, Access and Search work.
+
+## Queued reservations
+
+The workflow, selected execution, History and registration rules below apply to queued episodes only.
+
 [The interface](members-preparation.ts) now implements private episode reservation, read touch and exact step
 admission over the native header and owner-control tables. Reservation rechecks the current active curated owner,
 deduplicates exact canonical bytes, applies the 32-live-result quota and 24-hour idle expiry, and commits one
@@ -148,7 +188,7 @@ An owner with unrelated retired history must have the same examined neighbourhoo
 Use the live-result quota and idle expiry from [Preparation cost](../../../../docs/search/filtered-list-cost.md#cost).
 At equality with the idle deadline an episode is expired. Expiry/touch serialize against the same owner control;
 a stale touch never extends or replaces an expired episode. The request retires only the required least-recently-read
-HEADERS, deleting no result row and performing no arbitrary result/history cascade. Needed cleanup locators belong
+HEADERS, deleting no result row and performing no arbitrary result/history cascade. Queued cleanup locators belong
 to the SAME bounded batch intent as new admissions, with durable cleanup continuation if a page cannot drain them.
 No permanent abandoned-history exception is created. Idle maintenance must eventually retire and drain untouched
 expired episodes through the bounded producer, even without another request. The ten-minute sweep fixes its

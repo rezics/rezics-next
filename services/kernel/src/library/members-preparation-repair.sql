@@ -5,5 +5,5 @@ SET progress_version = progress_version + 1, checkpoint = '{"repair":true}', obs
     failure_code = NULL
 WHERE route = :route::integer AND owner_account_id = :owner_account_id::uuid
   AND collection_id = :collection_id::uuid AND episode_id = :episode_id::uuid
-  AND state = 'live' AND progress_version = :version::bigint
+  AND mode = 'queued' AND state = 'live' AND progress_version = :version::bigint
 RETURNING progress_version::text AS version;

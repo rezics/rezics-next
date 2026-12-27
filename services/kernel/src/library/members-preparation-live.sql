@@ -5,5 +5,5 @@ SELECT collection_id AS "collectionId", episode_id AS "episodeId", canonical_bas
          AND h.reserved_incarnation = c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text
          AND h.reserved_generation = c.source_generation::text)) AS expired
 FROM library.members_preparation h
-WHERE route = :route::integer AND owner_account_id = :owner_account_id::uuid AND state = 'live'
+WHERE route = :route::integer AND owner_account_id = :owner_account_id::uuid AND mode = 'queued' AND state = 'live'
   AND basis_digest = ANY(:digests::bytea[]);

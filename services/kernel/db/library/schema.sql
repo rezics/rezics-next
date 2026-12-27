@@ -6297,7 +6297,13 @@ CREATE TABLE library.members_preparation (
     basis_digest bytea NOT NULL,
     state text NOT NULL,
     last_read_at timestamp with time zone NOT NULL,
-    workflow_id text NOT NULL,
+    workflow_id text,
+    mode text DEFAULT 'queued'::text NOT NULL,
+    ordered_source text,
+    ordered_watermark text,
+    ordered_reader text,
+    lease_id uuid,
+    lease_until timestamp with time zone,
     progress_version bigint DEFAULT 0 NOT NULL,
     checkpoint text,
     observation text,
@@ -6323,6 +6329,12 @@ CREATE TABLE library.members_preparation (
     CONSTRAINT members_preparation_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT members_preparation_check2 CHECK ((route = ((get_byte(uuid_send(episode_id), 10) * 256) + get_byte(uuid_send(episode_id), 11)))),
     CONSTRAINT members_preparation_check3 CHECK (((complete = false) OR (failure_code IS NULL))),
+    CONSTRAINT members_preparation_lease_check CHECK (((lease_id IS NULL) = (lease_until IS NULL))),
+    CONSTRAINT members_preparation_mode_check CHECK ((((mode = 'queued'::text) AND (workflow_id IS NOT NULL) AND (ordered_source IS NULL) AND (ordered_watermark IS NULL) AND (ordered_reader IS NULL) AND (lease_id IS NULL)) OR ((mode = 'ordered'::text) AND (workflow_id IS NULL) AND (original_custody_id IS NULL) AND (selected_workflow_id IS NULL) AND (ordered_source IS NOT NULL) AND (observation IS NOT NULL) AND (complete = source_exhausted) AND (failure_code IS NULL) AND ((progress_version = 0) = (ordered_watermark IS NULL)) AND ((progress_version = 0) OR (complete = (checkpoint IS NULL)))))),
+    CONSTRAINT members_preparation_ordered_live_check CHECK ((((state = 'live'::text) AND (NOT complete)) OR ((ordered_reader IS NULL) AND (lease_id IS NULL)))),
+    CONSTRAINT members_preparation_ordered_reader_check CHECK ((octet_length(ordered_reader) <= 65536)),
+    CONSTRAINT members_preparation_ordered_source_check CHECK ((octet_length(ordered_source) <= 256)),
+    CONSTRAINT members_preparation_ordered_watermark_check CHECK ((octet_length(ordered_watermark) <= 2048)),
     CONSTRAINT members_preparation_progress_version_check CHECK ((progress_version >= 0)),
     CONSTRAINT members_preparation_reserved_generation_check CHECK ((octet_length(reserved_generation) <= 256)),
     CONSTRAINT members_preparation_reserved_generation_check1 CHECK ((octet_length(reserved_generation) <= 256)),
@@ -6382,12 +6394,15 @@ CREATE TABLE library.members_preparation_result (
     collection_id uuid NOT NULL,
     episode_id uuid NOT NULL,
     subject_id uuid NOT NULL,
-    sort_key text NOT NULL,
+    sort_key text,
     "position" bigint,
+    order_key bytea,
+    original_id uuid,
+    occurrence_id uuid,
     CONSTRAINT members_preparation_result_check CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
     CONSTRAINT members_preparation_result_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT members_preparation_result_check2 CHECK ((route = ((get_byte(uuid_send(episode_id), 10) * 256) + get_byte(uuid_send(episode_id), 11)))),
-    CONSTRAINT members_preparation_result_check3 CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT members_preparation_result_check3 CHECK ((((sort_key IS NOT NULL) AND (order_key IS NULL) AND (original_id IS NULL) AND (occurrence_id IS NULL) AND (route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))) OR ((sort_key IS NULL) AND ("position" IS NULL) AND (order_key IS NOT NULL) AND (octet_length(order_key) > 0) AND (octet_length(order_key) <= 1546) AND (original_id IS NOT NULL) AND (occurrence_id IS NOT NULL) AND (route = ((get_byte(uuid_send(occurrence_id), 10) * 256) + get_byte(uuid_send(occurrence_id), 11)))))),
     CONSTRAINT members_preparation_result_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT members_preparation_result_runtime_position_check CHECK (("position" > 0))
 );
@@ -11303,7 +11318,7 @@ CREATE INDEX list_import_mal_expiry ON library.list_import_mal USING btree (expi
 -- Name: members_preparation_due; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX members_preparation_due ON library.members_preparation USING btree (state, last_read_at, route, owner_account_id, collection_id, episode_id);
+CREATE INDEX members_preparation_due ON library.members_preparation USING btree (mode, state, last_read_at, route, owner_account_id, collection_id, episode_id);
 
 
 --
@@ -11342,10 +11357,17 @@ CREATE INDEX members_preparation_live_lru ON library.members_preparation USING b
 
 
 --
+-- Name: members_preparation_ordered_rotation; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX members_preparation_ordered_rotation ON library.members_preparation USING btree (md5((episode_id)::text) COLLATE "C") WHERE (mode = 'ordered'::text);
+
+
+--
 -- Name: members_preparation_result_page; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX members_preparation_result_page ON library.members_preparation_result USING btree (route, owner_account_id, collection_id, episode_id, sort_key, subject_id);
+CREATE INDEX members_preparation_result_page ON library.members_preparation_result USING btree (route, owner_account_id, collection_id, episode_id, order_key, subject_id) WHERE (order_key IS NOT NULL);
 
 
 --
