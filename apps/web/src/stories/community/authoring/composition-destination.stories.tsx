@@ -7,7 +7,7 @@ import { managedHref } from '../../../community/realm-community/managed-address'
 import type { Meta } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { interfaceRealmId, interfaceRealmTitle } from '../../../kernel/fake/realm-home-interface';
+import { interfaceRealmId, interfaceRealmTitle, participationAccountId } from '../../../kernel/fake/realm-home-interface';
 import myRealms from '../../../kernel/recorded/my-realms.json';
 import { communitySubject } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
@@ -290,6 +290,7 @@ export const ModelReference = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
+      accountId={participationAccountId}
       path={modelFilter('/realms/' + interfaceRealmId)}
       prepareFixture={prepareStoryServerRequests}
     />
@@ -343,6 +344,7 @@ export const LinkedModelReference = {
       <PageStory
         visitor="Signed In"
         credentialMode="session"
+        accountId={participationAccountId}
         path={`/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(home)}`}
         prepareFixture={prepareStoryServerRequests}
       />

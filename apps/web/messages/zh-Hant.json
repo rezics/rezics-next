@@ -13932,7 +13932,7 @@
   "revision_return_to_history": "返回修訂歷史",
   "revision_return_unavailable": "此修訂在此分頁沒有歷史選擇。先前的選擇無法還原。只有在可用時，才會出現目前討論串的連結。",
   "revision_return_unsupported": "無法從這裡在同一分頁返回此修訂。請先從目前討論串重新開始歷史，再在這裡開啟該修訂。",
-  "rfc_approval": "需要在已發布的首篇貼文中引用此條目",
+  "rfc_approval": "首篇貼文發布並關聯此條目後，社群管理員才能確認。",
   "rfc_changed": "Realm 的分類設定已變更。再次發佈前，請檢查目前的設定。",
   "rfc_confirm": "我已檢查目前的發佈設定。",
   "rfc_count": "已選 {count} 項 · 最多 {maximum} 項",

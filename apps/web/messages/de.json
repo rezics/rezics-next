@@ -13932,7 +13932,7 @@
   "revision_return_to_history": "Zurück zum Versionsverlauf",
   "revision_return_unavailable": "Diese Revision hat in diesem Tab keine Verlaufsauswahl. Die vorherige Auswahl kann nicht wiederhergestellt werden. Ein Link zum aktuellen Thema erscheint nur, wenn er verfügbar ist.",
   "revision_return_unsupported": "Du kannst von hier nicht im selben Tab zu dieser Revision zurückkehren. Starte den Verlauf beim aktuellen Thema neu und öffne die Revision dann hier.",
-  "rfc_approval": "Erfordert einen Verweis im veröffentlichten Eröffnungsbeitrag",
+  "rfc_approval": "Ein Verweis im veröffentlichten Startbeitrag kann von der Verwaltung bestätigt werden.",
   "rfc_changed": "Die Einstellungen zur Einordnung im Realm haben sich geändert. Prüfe sie vor dem erneuten Veröffentlichen.",
   "rfc_confirm": "Ich habe die aktuellen Veröffentlichungseinstellungen geprüft.",
   "rfc_count": "{count} ausgewählt · Höchstens {maximum}",

@@ -13932,7 +13932,7 @@
   "revision_return_to_history": "返回修订历史",
   "revision_return_unavailable": "此修订在此标签页中没有历史选择。先前的选择无法恢复。当前讨论串的链接只在可用时显示。",
   "revision_return_unsupported": "不能从此处在同一标签页返回此修订。请从当前讨论串重新开始历史记录，然后在此打开该修订。",
-  "rfc_approval": "需要在已发布的首帖中引用此条目",
+  "rfc_approval": "首帖发布并关联此条目后，社群管理员才能确认。",
   "rfc_changed": "Realm 的分类设置已更改。再次发布前，请检查当前设置。",
   "rfc_confirm": "我已检查当前发布设置。",
   "rfc_count": "已选 {count} 项 · 最多 {maximum} 项",

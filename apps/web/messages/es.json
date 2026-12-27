@@ -13932,7 +13932,7 @@
   "revision_return_to_history": "Volver al historial de revisiones",
   "revision_return_unavailable": "Esta revisión no tiene una selección de historial en esta pestaña. No se puede restaurar la selección anterior. El enlace al hilo actual solo aparece cuando está disponible.",
   "revision_return_unsupported": "No puedes volver a esta revisión en la misma pestaña desde aquí. Reinicia el historial desde el hilo actual y, después, abre aquí la revisión.",
-  "rfc_approval": "Requiere una referencia en el mensaje inicial publicado",
+  "rfc_approval": "La administración puede confirmar este enlace cuando aparezca en la publicación inicial.",
   "rfc_changed": "La configuración de clasificación del Realm ha cambiado. Revísala antes de volver a publicar.",
   "rfc_confirm": "He revisado la configuración de publicación actual.",
   "rfc_count": "{count} opciones elegidas · Máximo de {maximum}",

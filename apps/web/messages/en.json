@@ -13932,7 +13932,7 @@
   "revision_return_to_history": "Return to revision history",
   "revision_return_unavailable": "This revision has no history selection in this tab. The previous selection can't be restored. A link to the current thread appears only when it is available.",
   "revision_return_unsupported": "You cannot return to this revision in the same tab from here. Restart history from the current thread, then open the revision here.",
-  "rfc_approval": "Requires a reference in the published opening post",
+  "rfc_approval": "A manager can confirm this link once it appears in the published opening post.",
   "rfc_changed": "The Realm’s classification settings changed. Review them before publishing again.",
   "rfc_confirm": "I’ve reviewed the current publication settings.",
   "rfc_count": "{count} selected · Maximum {maximum}",
