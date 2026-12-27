@@ -18,6 +18,8 @@ proportional thumbnail, title and at most two supplied fact values in a bounded 
 retain the same supplied context. A single visible member uses the reading width even in Grid. Details
 opens below the row of covers and contains the full note, comparison evidence and copy actions. The
 [exact shared visit](README.md) shows the full note before Details instead.
+For [reading club schedules](collections.md#reading-club-schedules), both views show the stopping point
+and date directly on the row. Reveal just that occurrence's prompt separately from Details.
 Essential permission, unavailable and uncertain outcomes remain beside their actions outside the
 CoverCard action row. Shared reading surfaces use whitespace and section dividers, without outlined content cards.
 

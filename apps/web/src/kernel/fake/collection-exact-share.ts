@@ -48,6 +48,7 @@ type PointRead = {
 
 type Disposition = 'public' | 'withdrawn' | 'private';
 type ShareState = {
+  readings: readonly [string, string] | undefined;
   reads: PointRead[];
   contextReads: PointRead[];
   listCursors: (string | null)[];
@@ -60,8 +61,15 @@ type ShareState = {
 };
 let active: ShareState | undefined;
 
-export function exactCollectionShareFixture({ paginated = false }: { paginated?: boolean | 'sparse' } = {}) {
+export function exactCollectionShareFixture({
+  paginated = false,
+  readings,
+}: {
+  paginated?: boolean | 'sparse';
+  readings?: readonly [string, string];
+} = {}) {
   const state: ShareState = {
+    readings,
     reads: [],
     contextReads: [],
     listCursors: [],
@@ -113,14 +121,19 @@ const publicCollection = {
 const headers = { 'cache-control': 'private, no-store' };
 const missing = { status: 404, code: 'not_found', headers };
 
-function admittedMembers({ disposition, reordered }: ShareState) {
+function admittedMembers({ disposition, reordered, readings }: ShareState) {
   if (disposition === 'private') return null;
-  if (disposition === 'withdrawn') return [original];
-  return reordered ? [duplicate, original] : publicMembers;
+  const rows = readings ? publicMembers.map((row, index) => ({ ...row, note: readings[index]! })) : publicMembers;
+  if (disposition === 'withdrawn') return rows.slice(0, 1);
+  return reordered ? rows.toReversed() : rows;
 }
 
-function collectionRevision({ reordered, moved }: ShareState) {
-  return reordered || moved ? revision + 1 : revision;
+function sharedSummary({ reordered, moved, readings }: ShareState) {
+  return {
+    ...collection,
+    title: readings ? 'Winter reading club' : title,
+    revision: reordered || moved ? revision + 1 : revision,
+  };
 }
 
 function occurrenceRead(request: Request, collectionId: string, memberId: string, status: number): PointRead {
@@ -161,7 +174,14 @@ export const routes: FakeRoute[] = [
       return members
         ? {
             status: 200,
-            collection: { ...publicCollection, revision: collectionRevision(active), memberCount: members.length },
+            collection: {
+              ...publicCollection,
+              ...sharedSummary(active),
+              ...(active.readings
+                ? { description: 'We’re reading The Little Prince together, one chapter at a time.' }
+                : {}),
+              memberCount: members.length,
+            },
           }
         : missing;
     },
@@ -211,7 +231,7 @@ export const routes: FakeRoute[] = [
         await active.pendingDenial;
         return missing;
       }
-      return { status: 200, collection: { ...collection, revision: collectionRevision(active) }, member, headers };
+      return { status: 200, collection: sharedSummary(active), member, headers };
     },
   },
   {
@@ -230,7 +250,7 @@ export const routes: FakeRoute[] = [
       }
       return {
         status: 200,
-        collection: { ...collection, revision: collectionRevision(active) },
+        collection: sharedSummary(active),
         anchorMemberId: memberId,
         // More than four undisclosed positions separate the occurrences.
         members: active.paginated === 'sparse' ? members.filter((member) => member.id === memberId) : members,

@@ -1,30 +1,57 @@
 import { defaultKeymap, historyKeymap, isolateHistory } from '@codemirror/commands';
-import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView, keymap, placeholder } from '@codemirror/view';
-import { lazy, Suspense, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
+import { EditorView, highlightActiveLineGutter, keymap, lineNumbers, placeholder } from '@codemirror/view';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type Ref,
+} from 'react';
 import type { LocalSession } from './local-session.ts';
 import { ManuscriptOutline, type OutlineControls } from './manuscript-outline.tsx';
 import type { PreviewTarget } from './manuscript-preview.tsx';
 import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
+import { FindDialog } from './find-dialog.tsx';
+import type { ManuscriptNavigation, Place, PreviewPosition } from './manuscript-navigation.ts';
 
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
+
+function keepNavigationLocal(event: MouseEvent<HTMLElement>) {
+  if (!(event.target instanceof Element)) return;
+  const link = event.target.closest('a');
+  if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault();
+}
 
 export type ManuscriptControls = {
   focusOutline: () => void;
   focusView: () => void;
   covered: () => boolean;
   revealLine: (line: number) => void;
+  go: (direction: 'back' | 'forward') => void;
 };
 
 export function SourceEditor({
   ref,
   session,
+  navigation,
+  present,
+  finding,
+  cancelFind,
   open,
   onClose,
   render,
 }: {
   ref: Ref<ManuscriptControls>;
   session: LocalSession;
+  navigation: ManuscriptNavigation;
+  present: (mode: 'source' | 'preview') => void;
+  finding: boolean;
+  cancelFind: () => void;
   open: boolean;
   onClose: () => void;
   render: () => void;
@@ -32,6 +59,7 @@ export function SourceEditor({
   const container = useRef<HTMLDivElement>(null);
   const sheets = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const reading = useRef<PreviewPosition | null>(null);
   const outline = useRef<OutlineControls>(null);
   const [view, setView] = useState<EditorView>();
   const [target, setTarget] = useState<PreviewTarget | null>(null);
@@ -51,6 +79,8 @@ export function SourceEditor({
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Markdown source' }),
           EditorView.lineWrapping,
+          lineNumbers(),
+          highlightActiveLineGutter(),
           placeholder('Start writing Markdown…'),
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.selectionSet) {
@@ -59,6 +89,7 @@ export function SourceEditor({
               setMissing(false);
               outline.current?.follow(state.doc.lineAt(state.selection.main.head).number);
               if (update.docChanged) {
+                navigation.map(update.changes);
                 session.edit({ length: state.doc.length, read: () => markdownSource(state) });
                 render();
               }
@@ -70,7 +101,7 @@ export function SourceEditor({
     setView(editor);
     editor.focus();
     return () => editor.destroy();
-  }, [session, render]);
+  }, [session, render, navigation]);
 
   useLayoutEffect(() => {
     view?.dispatch({
@@ -95,20 +126,70 @@ export function SourceEditor({
     return sheets.current?.getClientRects().length === 0;
   }
 
-  function revealLine(number: number) {
+  function here(view: EditorView): Place {
+    const position = reading.current;
+    const { clientWidth: width, clientHeight: height } = view.scrollDOM;
+    const caret = height && view.coordsAtPos(view.state.selection.main.head);
+    const bounds = view.scrollDOM.getBoundingClientRect();
+    const visible = caret && caret.top >= bounds.top && caret.bottom <= bounds.bottom;
+    return {
+      selection: view.state.selection,
+      scroll: visible ? { snapshot: view.scrollSnapshot(), width, height } : undefined,
+      preview: preview
+        ? {
+            at: position?.at ?? view.state.doc.lineAt(view.state.selection.main.head).from,
+            previous: position?.previous ?? false,
+            scrollTop: panel.current?.clientHeight ? panel.current.scrollTop : (position?.scrollTop ?? 0),
+          }
+        : undefined,
+    };
+  }
+
+  function visit(view: EditorView, place: Place, heading?: PreviewTarget) {
+    const { selection, scroll } = place;
+    const showPreview = place.preview || (heading && preview);
+    present(showPreview ? 'preview' : 'source');
+    const sameSize =
+      scroll && scroll.width === view.scrollDOM.clientWidth && scroll.height === view.scrollDOM.clientHeight;
+    view.dispatch({
+      selection,
+      effects: sameSize
+        ? scroll.snapshot
+        : EditorView.scrollIntoView(selection.main, { y: selection.main.empty ? 'start' : 'center', yMargin: 24 }),
+      annotations: isolateHistory.of('full'),
+    });
+    if (heading) setTarget(heading);
+    else if (place.preview) setTarget({ doc: view.state.doc, position: place.preview });
+    if (!showPreview) view.focus();
+  }
+
+  function jump(selection: EditorSelection, heading?: PreviewTarget) {
     if (!view || view.state.readOnly || view.composing) return;
+    if (preview || !selection.eq(view.state.selection)) navigation.leave(here(view));
+    visit(view, { selection }, heading);
+  }
+
+  function revealLine(number: number, heading?: PreviewTarget) {
+    if (!view) return;
     const doc = view.state.doc;
     const line = doc.line(Math.min(number, doc.lines));
     const anchor = number > doc.lines ? doc.length : line.from + Number(number === 1 && line.text.startsWith('\uFEFF'));
-    view.dispatch({
-      selection: { anchor },
-      effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 24 }),
-      annotations: isolateHistory.of('full'),
-    });
-    if (!preview) view.focus();
+    jump(EditorSelection.single(anchor), heading);
   }
 
-  useImperativeHandle(ref, () => ({ focusOutline: () => outline.current?.focus(), focusView, covered, revealLine }));
+  function go(direction: 'back' | 'forward') {
+    if (!view || view.state.readOnly || view.composing) return;
+    const destination = navigation.go(direction, here(view));
+    if (destination) visit(view, destination);
+  }
+
+  useImperativeHandle(ref, () => ({
+    focusOutline: () => outline.current?.focus(),
+    focusView,
+    covered,
+    revealLine,
+    go,
+  }));
 
   const fallback = useCallback(() => {
     session.show('source');
@@ -122,14 +203,13 @@ export function SourceEditor({
     else if (missing) focusView();
   }, [preview, missing, focusView]);
 
-  useLayoutEffect(() => {
-    if (session.conflict) setTarget(null);
-  }, [session.conflict]);
-
   return (
     <>
+      {finding && view && (
+        <FindDialog view={view} onCancel={cancelFind} onJump={(from, to) => jump(EditorSelection.single(from, to))} />
+      )}
       {missing ? (
-        <p role="status" className="notice">
+        <p role="status" className="border-b bg-muted px-4 py-2">
           This heading looks different in Live Preview. Showing its source.
         </p>
       ) : null}
@@ -141,31 +221,38 @@ export function SourceEditor({
             open={open}
             onClose={onClose}
             onJump={(heading, levels) => {
-              if (covered()) onClose();
-              revealLine(heading.line);
-              setTarget({ doc: view.state.doc, heading, levels });
+              revealLine(heading.line, { doc: view.state.doc, heading, levels });
             }}
           />
         )}
         <div ref={sheets} className="sheets">
           <div ref={container} className="source-editor" />
           {preview && view ? (
-            <Suspense
-              fallback={
-                <p className="preview" role="status">
-                  Preparing preview…
-                </p>
-              }
+            <section
+              ref={panel}
+              className="preview"
+              tabIndex={0}
+              aria-label="Markdown preview"
+              onScroll={({ currentTarget }) => {
+                // The compact outline hides this panel and reports zero for scrollTop.
+                if (reading.current && currentTarget.clientHeight) reading.current.scrollTop = currentTarget.scrollTop;
+              }}
+              onClick={keepNavigationLocal}
+              onAuxClick={keepNavigationLocal}
+              onContextMenu={keepNavigationLocal}
             >
-              <ManuscriptPreview
-                panel={panel}
-                doc={view.state.doc}
-                visit={session.visit}
-                caret={view.state.selection.main.head}
-                target={target?.doc === view.state.doc ? target : null}
-                onMissing={fallback}
-              />
-            </Suspense>
+              <Suspense fallback={<p role="status">Preparing preview…</p>}>
+                <ManuscriptPreview
+                  panel={panel}
+                  position={reading}
+                  doc={view.state.doc}
+                  visit={session.visit}
+                  caret={view.state.selection.main.head}
+                  target={target?.doc === view.state.doc ? target : null}
+                  onMissing={fallback}
+                />
+              </Suspense>
+            </section>
           ) : null}
         </div>
       </div>

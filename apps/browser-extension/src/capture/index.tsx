@@ -36,6 +36,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
   const [preferred, prefer] = useState(initialAction);
   const [tabId, target] = useState<number>();
   const [current, open] = useState(initialClip);
+  const [fromQueue, setFromQueue] = useState(false);
   const [fromReview, setFromReview] = useState(false);
   const [returnId, setReturnId] = useState(initialClip?.id);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -196,7 +197,10 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           active={view === 'saved'}
           editing={!!current}
           returnId={returnId}
-          open={open}
+          open={(item, later) => {
+            setFromQueue(later);
+            open(item);
+          }}
           openReviewClip={(clip) => {
             setFromReview(true);
             open(clip);
@@ -210,14 +214,16 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           key={current.id}
           initial={current}
           fromReview={fromReview}
+          fromQueue={fromQueue}
           libraryOnly={libraryOnly}
           openSaved={open}
           webOrigin={webOrigin}
           close={(saved, deleted) => {
             open(undefined);
             setFromReview(false);
+            setFromQueue(false);
             if (saved) {
-              setReturnId(deleted ? undefined : saved.id);
+              setReturnId(deleted || (fromQueue && !saved.reading) ? undefined : saved.id);
               show('saved');
             } else if (!request) {
               requestAnimationFrame(() => opener.current?.focus());

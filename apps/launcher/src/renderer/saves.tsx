@@ -157,10 +157,12 @@ async function readRestorePreview(
 
 export function Saves({
   instance,
+  edition,
   running,
   automatic,
 }: {
   instance: Instance;
+  edition?: string | undefined;
   running: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
@@ -426,7 +428,14 @@ export function Saves({
               <>
                 <strong className="text-foreground">Backup restored.</strong>
                 <p>
-                  {instanceName} · {status.snapshot.selection?.id ?? (minecraft ? 'All worlds' : 'Selected saves')}
+                  <bdi>{instanceName}</bdi>
+                  {edition && (
+                    <>
+                      {' '}
+                      · <bdi>{edition}</bdi>
+                    </>
+                  )}{' '}
+                  · {status.snapshot.selection?.id ?? (minecraft ? 'All worlds' : 'Selected saves')}
                 </p>
                 <p>
                   Restored from {status.snapshot.label && <strong>{status.snapshot.label} · </strong>}
@@ -512,6 +521,7 @@ export function Saves({
         <RestoreReview
           api={api}
           instance={instance}
+          edition={edition}
           preview={preview}
           savesBusy={savesBusy || history.pending || !!history.error || !!previewMissing}
           action={action}
@@ -650,6 +660,7 @@ function focusResult(node: HTMLElement | null) {
 export function RestoreReview({
   api,
   instance,
+  edition,
   preview,
   savesBusy,
   action,
@@ -658,6 +669,7 @@ export function RestoreReview({
 }: {
   api: Pick<DesktopApi, 'previewRestore'>;
   instance: Instance;
+  edition?: string | undefined;
   preview: LocalPreview;
   savesBusy: boolean;
   action: ReturnType<typeof useAction>;
@@ -700,9 +712,15 @@ export function RestoreReview({
         <strong>
           <bdi>{instanceName}</bdi>
         </strong>
+        {edition && !peers.has(instanceId) && (
+          <>
+            {' '}
+            · <bdi>{edition}</bdi>
+          </>
+        )}
         {(shared || moved) && (
           <>
-            {instance.installSource && (
+            {(!edition || peers.has(instanceId)) && instance.installSource && (
               <>
                 {' '}
                 · <bdi>{installSourceLabel(instance.installSource)}</bdi>

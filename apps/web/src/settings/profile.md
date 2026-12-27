@@ -40,6 +40,18 @@ clean, confirmed current profile as saved and retains its draft label while comm
 Show the publishing guidance on draft previews only. During recovery put Reload with the affected panel's
 alert, keeping the other panel independently usable when Settings shows one section at a time.
 
+## Order public links
+
+Move a link up or down to change its position in the [public profile](../accounts/public-profile/README.md#find-an-authors-work).
+The shared [link editor](profile-links.tsx) keeps the label, URL and focus with that row, even when two labels
+or addresses match. The numbered row announces its new position. Preview the local order, then save the profile.
+The managed account review reads the same ordered draft. Removing a link changes its listing only.
+A signed-out visitor preview still reads the published account.
+
+The second link is the first case where placement matters. Retyping two fields risks mismatching them.
+A move now rearranges at most five rows in memory, with no extra reads or writes. The existing links
+patch carries the ordered pairs through advice, acknowledgement and readback.
+
 ## Return from Watches
 
 Encode the original command key as a Structured Field. A Save Retry-After applies

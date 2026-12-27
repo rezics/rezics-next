@@ -48,6 +48,52 @@ tab and underlying follows intact. [Shell](../apps/web/src/shell/README.md#globa
 renders the layout. [My Library](../apps/web/src/library/following-kind-navigation/README.md)
 handles the complete follow directories and the reader's own shelves.
 
+## Author updates
+
+A reader wants to revisit a weekly letter without subscribing to every reply by its writer.
+Open [Author updates](../apps/web/src/feeds/author-updates.tsx) from Feeds. Preview an exact
+handle, check the name and handle together, then subscribe to that account’s original discussion
+posts. Reviews and replies stay in Channels. This is a private, in-app reading choice. It creates
+no Follow, delivery job, mailing list or notification. The subscription stays with the account
+when its handle changes. Another account using the old name cannot inherit it.
+
+Keep one explicit place per author. The marker identifies the opening, including after it leaves
+the current page. Show posts created after that place in the author’s native order. A later edit
+or reply cannot move the boundary. Never infer unread totals, completion or a new place from
+scrolling. Recheck the selected author and opening before showing a saved title. If access is
+lost, offer removal without restoring text from earlier visits. Unsubscribing clears only this
+account’s place and subscription. [Account preferences](../services/kernel/src/access/preferences-contract.md#viewer-preferences)
+own the versioned write. [Reader instructions](products/personal/feeds.md#read-author-updates)
+
+### Reading choices from other products
+
+These are observations from published documentation and source. The last column records
+the choice for REZICS.
+
+| Reference | Observed operation | Decision here |
+| --- | --- | --- |
+| [Ghost newsletters](https://ghost.org/help/setup-email-newsletters/#using-multiple-newsletters) | Members can choose individual newsletters at signup or change them later. Publishers can enroll existing members. | Keep subscriptions independent. Require a deliberate choice for each author, including authors already followed. No email. |
+| [Feedly reading preferences](https://docs.feedly.com/docs/personalization-reading-experience) | Readers can reverse time order and include read articles. Old articles can lose unread status after 30 days. | Start with the latest, offer earliest first across pages, and leave older visible letters available regardless of marker age. |
+| [FreshRSS views](https://freshrss.github.io/FreshRSS/en/users/03_Main_view.html) and [entry controller, 1.26.3](https://github.com/FreshRSS/FreshRSS/blob/1.26.3/app/Controllers/entryController.php) | A feed can be read on its own. The controller distinguishes feed, category and broader read operations and passes an upper ID bound. | Keep actions within one author. Use the exact opening and native creation order. A UUID alone cannot establish chronology. |
+| [Inoreader progress](https://www.inoreader.com/blog/2026/12/inoreader-q4-highlights-new-ways-to-discover-and-manage-content.html) | Saved items can show reading progress across browsers, with optional automatic archiving. | Sync a chosen return point. A short excerpt gives no evidence that the reader finished an issue, so leave archiving and automatic progress out. |
+
+### Cost of catching up
+
+The [Channels preview](../apps/web/src/feeds/README.md) reads five recent rows per list.
+Its next page advances sources, so a sixth letter from a single author could disappear from
+that journey. The [author reader](../apps/web/src/feeds/social.ts) advances the selected
+[author cursor](../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
+instead. One batch resolves up to 16 subscriptions and one preview from Channels or Back.
+A handle preview adds one exact lookup.
+Read at most five openings from one author per move, plus one exact thread when the saved place
+is outside the page. Never fetch an author’s history to find a place or refill an empty page.
+The reader can continue through sparse pages and restart an expired cursor. Keep at most one
+return visit per router with the [bounded trail](../apps/web/src/feeds/feed-trail.ts).
+
+Each additional page costs one user request at the same native limit, independent of subscription
+history. Writes replace at most 16 ID pairs within the existing 48 KiB preference budget. An
+unavailable author remains removable. No background work grows with publication frequency.
+
 ## Choosing a feed on Home
 
 **For You** combines new discoveries and activity from follows. Signed-in Home uses the

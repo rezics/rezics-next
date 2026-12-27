@@ -1,0 +1,115 @@
+import type { SubjectRead } from '@rezics/client';
+import { pickText } from '@rezics/composition';
+import { quantityPresentation } from '../../subject/quantity-presentation';
+import { defaultReader } from '../../subject/reader';
+import { spoilerLevel, type Snak, type Stmt } from '../pages/shared';
+import type { RecipeRead } from './recipe-editor';
+
+type Read = Extract<RecipeRead, { ok: true }>;
+type Quantity = { amount: string; unit: string; lowerBound?: string; upperBound?: string };
+
+function quantity(part: Snak, related: SubjectRead['related'], locale: string) {
+  if (part.property.data_type !== 'quantity' || part.value.type !== 'value') return;
+  const value = part.value.content;
+  const presentation = quantityPresentation(value, related, locale);
+  if (!presentation) return;
+  return { unitLabel: presentation.unitLabel, value: value as Quantity };
+}
+
+function visible(row: Stmt) {
+  return row.rank !== 'deprecated' && spoilerLevel(row) <= defaultReader.spoilerLevel;
+}
+
+function baseServings(read: Read, recipe: SubjectRead, locale: string) {
+  if (!read.fields.includes('schema:recipeYield')) return;
+  const rows = recipe.subject.statements['schema:recipeYield'] ?? [];
+  const row = rows[0];
+  if (rows.length !== 1 || !row || !visible(row)) return;
+  const value = quantity(row, recipe.related, locale)?.value;
+  if (value?.unit !== '1' || value.lowerBound || value.upperBound || !/^\+[1-9]\d*$/.test(value.amount)) return;
+  return value.amount.slice(1);
+}
+
+// Reduce the exact decimal times the serving ratio. Show recurring results as mixed fractions.
+function portion(decimal: string, servings: bigint, base: bigint): string {
+  const [whole = '0', digits = ''] = decimal.slice(1).split('.');
+  const numerator = BigInt(whole + digits) * servings;
+  const denominator = 10n ** BigInt(digits.length) * base;
+  let divisor = numerator;
+  let remainder = denominator;
+  while (remainder) [divisor, remainder] = [remainder, divisor % remainder];
+  const bottom = denominator / divisor;
+  const top = numerator / divisor;
+  if (bottom === 1n) return String(top);
+  let factor = bottom;
+  while (factor % 2n === 0n) factor /= 2n;
+  while (factor % 5n === 0n) factor /= 5n;
+  const integer = top / bottom;
+  remainder = top % bottom;
+  if (factor !== 1n) return (integer ? integer + ' ' : '') + remainder + '/' + bottom;
+  let fraction = '';
+  while (remainder) {
+    remainder *= 10n;
+    fraction += String(remainder / bottom);
+    remainder %= bottom;
+  }
+  return integer + '.' + fraction;
+}
+
+export function portionText(value: Quantity, unit: string, servings: string, base: string) {
+  const scale = (amount: string) => portion(amount, BigInt(servings), BigInt(base));
+  const bounds = [];
+  if (value.lowerBound) bounds.push('≥ ' + scale(value.lowerBound));
+  if (value.upperBound) bounds.push('≤ ' + scale(value.upperBound));
+  return scale(value.amount) + (bounds.length ? ' (' + bounds.join('; ') + ')' : '') + (unit ? ' ' + unit : '');
+}
+
+// Limit proportional previews to explicit counts and known mass units. Never infer units from wording or labels.
+const proportionalUnits = new Set([
+  '1',
+  'http://www.wikidata.org/entity/Q41803',
+  'http://www.wikidata.org/entity/Q11570',
+  'http://www.wikidata.org/entity/Q3241121',
+]);
+
+export function cookingList(read: Read, recipe: SubjectRead, locale: string) {
+  const { statements, relationCounts } = recipe.subject;
+  const materials = statements['wdt:P186'] ?? [];
+  const total = relationCounts['wdt:P186'] ?? 0;
+  const structured = materials.length > 0 || total > 0;
+  const property = structured ? 'wdt:P186' : 'schema:recipeIngredient';
+  if (!read.fields.includes(property)) return;
+  const source = statements[property] ?? [];
+  const supportsQuantity =
+    read.release.properties[property]?.qualifiers?.includes('wdt:P1114') &&
+    read.release.properties['wdt:P1114']?.datatype === 'quantity';
+  const rows = source.filter(visible).map((row) => {
+    const amounts = row.qualifiers.filter((part) => part.property.id === 'wdt:P1114');
+    const amount = amounts.length === 1 ? quantity(amounts[0]!, recipe.related, locale) : undefined;
+    const id = row.value.type === 'value' ? row.value.content : undefined;
+    const identified =
+      typeof id === 'string' &&
+      Object.hasOwn(recipe.related, id) &&
+      pickText(recipe.related[id]?.labels ?? {}, locale).text;
+    const scalable =
+      structured &&
+      supportsQuantity &&
+      identified &&
+      amount &&
+      amount.unitLabel !== null &&
+      proportionalUnits.has(amount.value.unit) &&
+      ![amount.value.amount, amount.value.lowerBound, amount.value.upperBound].some((n) => n?.startsWith('-'))
+        ? { value: amount.value, unit: amount.unitLabel }
+        : undefined;
+    return { row, scalable };
+  });
+  if (!rows.length) return;
+  return {
+    rows,
+    partial:
+      total > materials.length ||
+      rows.length < source.length ||
+      (structured && !!statements['schema:recipeIngredient']?.length),
+    base: rows.some(({ scalable }) => scalable) ? baseServings(read, recipe, locale) : undefined,
+  };
+}

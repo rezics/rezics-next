@@ -41,7 +41,6 @@ export function useManuscriptProgress(
         if (identity) editPosition.record(position);
         else pending.current = { visit, position };
       },
-      editPositionRef: editPosition.restoreRef,
       outlineWordTarget: identity ? editorWordTarget(wordTarget, locale, true) : undefined,
     },
   };

@@ -119,6 +119,7 @@ function AgentRoute() {
       )}
       <PublicProfilePage
         profile={publicAccountProfileBinding}
+        overviewSearch
         page={data.page}
         verification={data.verification}
         locale={locale}

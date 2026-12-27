@@ -19,6 +19,31 @@ can still require its own downloads, licence or sign-in.
 - In **Work**, use **Add → Add tool** to save a shortcut to an installed application.
   You can put games and tools in a workspace of your own.
 
+## Recover a moved local game
+
+1. In **Games → Library**, search for the title, platform, Steam AppID or installation ID.
+   Try `Steam 12345` to narrow a numeric search. Two copies can share a title, a Subject
+   and even an AppID. Compare their short IDs and last played dates, then check the old
+   paths in **Overview**. If you archived the copy, restore it from **Archived instances**
+   first. Importing a second copy gives it a separate history.
+2. Close the game. Choose **Locate game** in **Overview** or the failed launch log. If the
+   old program still works, use **Edit settings**. Choose the replacement `.exe`. By default,
+   the working folder follows the program and the save folder is `saves` inside that folder.
+   Custom folders stay where they were. Choose their new locations if you moved them too.
+   The save folder tells Launcher where to back up files. The game controls where it writes them.
+3. Choose **Review locations**. Check the installation ID and all three paths. If another
+   installation owns the program, open that copy or pick a different file. If Launcher cannot
+   check archived copies, verify them before continuing. **Back to settings → Discard draft**
+   leaves the original paths in place. **Save settings** keeps the installation and its
+   history. It leaves all game files and saves on disk where they are.
+4. Choose **Open save history**. If progress is missing, choose **Preview restore** for a
+   backup from this installation. Match the original default or custom folder setting. Check
+   the destination and any other games sharing it. **Cancel** leaves current progress intact.
+   **Restore this backup** keeps replaced saves in a **Before restore** backup.
+
+If neither the old save files nor a backup survived, locating the game cannot recreate
+progress. Visual novels have their own folder review. For a managed release use **Repair game**.
+
 ## Compare time across installations
 
 Suppose you play two translations of one visual novel. Link each installation to

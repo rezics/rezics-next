@@ -16,6 +16,7 @@ import type {
   LauncherReleaseActivation,
   LauncherReleaseActivationResult,
   LocalInstanceInput,
+  LocalGameSettingsPatch,
   MinecraftCustomJava,
   MinecraftSelection,
   MinecraftJavaPolicy,
@@ -41,6 +42,12 @@ import type {
 } from '@rezics/launcher-contract';
 
 export type Picker = 'executable' | 'workingDirectory' | 'saveDirectory';
+
+export type LocationReview = Record<Picker, string> & {
+  revision: string;
+  saveAvailable: boolean;
+  archiveUnchecked: boolean;
+};
 
 type VisualNovelDirectory = VisualNovelDiscovery['installations'][number];
 export type DesktopVisualNovelCandidate = VisualNovelDirectory['candidates'][number] & {
@@ -127,6 +134,7 @@ export type DesktopApi = CreativeToolsApi &
     | 'previewModInstall'
     | 'repairMod'
     | 'importInstance'
+    | 'updateLocalGameSettings'
     | 'discoverVisualNovels'
     | 'searchVisualNovelSubjects'
     | 'setVisualNovelAssociation'
@@ -174,6 +182,13 @@ export type DesktopApi = CreativeToolsApi &
     repairOverlayExtension(packageId: string, revision: string): Promise<void>;
     exportFootprints(): Promise<boolean>;
     importInstance(input: LocalInstanceInput): Promise<Awaited<ReturnType<LauncherApi['importInstance']>>>;
+    reviewLocalGameLocations(id: string, patch: LocalGameSettingsPatch, revision: string): Promise<LocationReview>;
+    updateLocalGameSettings(
+      id: string,
+      patch: LocalGameSettingsPatch,
+      revision: string,
+      locations?: string,
+    ): Promise<Instance>;
     scanVisualNovelFolder(requestId: string): Promise<DesktopVisualNovelScan | null>;
     discardVisualNovelScan(requestId: string): Promise<void>;
     importScannedVisualNovels(token: string, candidateIds: number[]): Promise<VisualNovelBatchResult[]>;

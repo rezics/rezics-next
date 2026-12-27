@@ -53,6 +53,42 @@ and allows the other rows to finish. Close a running game before archiving it.
 Restoring keeps the same instance ID, REZICS link, and save history. The executable and actual saves
 stay in their current folders. These commands apply to imported games.
 
+## Desktop recovery and installation identity
+
+Follow [Recover a moved local game](../../docs/products/applications/launcher.md#recover-a-moved-local-game)
+for the player steps. The local instance ID owns the launch and backup history. A Subject
+can group several translations. Even a Steam AppID can describe both a current installation
+and a separate test copy. Compute distinguishing labels across the library before filtering.
+Keep the ID through the edit and use the existing [backup review](backups.md) to restore files.
+
+- [Playnite’s manual](https://api.playnite.link/docs/manual/library/games/addingGames.html)
+  describes Play actions with their own working directory. Its [library plugin guide](https://github.com/Playnite/Docs/blob/main/docs/tutorials/extensions/libraryPlugins.md)
+  and [official SDK model](https://github.com/JosefNemec/Playnite/blob/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/source/PlayniteSDK/Models/Game.cs#L359-L433)
+  distinguish plugin and game IDs from the installation directory. The generic controller
+  [checks both action paths](https://github.com/JosefNemec/Playnite/blob/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/source/Playnite/Controllers/GenericGameController.cs#L497-L498)
+  and [can try another drive](https://github.com/JosefNemec/Playnite/blob/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/source/Playnite/Controllers/GenericGameController.cs#L791-L820).
+  Here, two drives can have the same relative program path and different saves. Ask the player
+  to pick a program and review the resulting working and save folders together.
+- [Heroic’s FAQ](https://www.heroicgameslauncher.com/faq) covers adding custom games.
+  Its [desktop handlers](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/blob/d26d71887bd3425605fd7ff4b5ea6c315b3c806d/src/backend/main.ts#L1145-L1322)
+  separate moving files, importing by platform and changing a path by runner and app name.
+  The [GOG manager](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/blob/d26d71887bd3425605fd7ff4b5ea6c315b3c806d/src/backend/storeManagers/gog/library.ts#L907-L935)
+  updates the selected app’s installation records. Its [sideload counterpart](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/blob/d26d71887bd3425605fd7ff4b5ea6c315b3c806d/src/backend/storeManagers/sideload/library.ts#L139-L144)
+  explicitly leaves that operation unimplemented. Launcher edits imported games in place.
+  Managed releases and visual novels retain their own repair operations.
+
+These are source observations about the two open clients. Neither establishes how proprietary
+store clients match installations, validate licences or sync saves.
+
+The [desktop host](src/main/plugins/local-game.ts) checks the picked program against the
+bounded folder import preview at review and again at save. It never confirms an import.
+For a file omitted by discovery, it checks active local games one at a time and checks visual
+novel registrations. The archive list omits local executable paths, so this case needs a
+player check if archived local games exist. File identity, size and timestamps can reveal
+a replacement during review. They cannot establish the edition or detect every content change.
+The core checks the edited instance revision under its lock. Other installations can still
+change between the desktop check and the write. Avoid concurrent imports during repair.
+
 ## Game Footprints
 
 Use `footprint-status` to read whether local capture is enabled and whether capture failed. To opt in or

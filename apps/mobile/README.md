@@ -39,8 +39,8 @@ Online chapters expose Downloaded chapters in Tools. The packaged reader opens i
 Use a localized Web Book address with its explicit published release, and an occurrence and body pin for an exact
 chapter. Android forwards the path and search to the existing Web router. A warm link enters WebView history. Android
 Back returns to the prior Web history entry, or backgrounds the app when no earlier entry exists.
-Back skips internal sign-in and error pages. If a hosted load fails, Try again reopens the validated
-reader or shared address, or the Web home page when no supported address is available.
+Back skips internal sign-in and error pages. If a hosted load fails, [retry](#recover-a-failed-chapter-load)
+reopens the validated reader or shared address, or the Web home page when no supported address is available.
 
 An exact chapter pins its release and occurrence with either `bodyDocument` for an original chapter
 in the path catalogue or `bodyPost` for a reused Post. The pin includes `bodyRevision`, `bodySha256`
@@ -53,6 +53,43 @@ For private testing, the app also accepts `com.rezics.mobile://open/<locale>/boo
 unverified canonical HTTPS link can be sent directly to the test app with a package-qualified Android intent. An
 ordinary HTTPS link needs the `rezics.com` Digital Asset Links association for the installed signing certificate.
 Verify that association separately with `adb shell pm get-app-links com.rezics.mobile`.
+
+## Recover a failed chapter load
+
+A hosted request can start online and fail after the network drops. The packaged error page keeps one
+retry link. For an exact chapter while offline, Android checks the packaged reader and looks for that
+specific download. The page receives the route locale and an availability flag. It gets no chapter
+address, text, title, position or new bridge access. If the reader is unavailable, the ordinary error
+page still works.
+
+**Open chapter** and **Try again** use the same gesture. Android checks connectivity again. Offline,
+the packaged reader admits the exact copy through its ordinary request interception. Online, Android
+retries the full Web address with its return coordinates. The canonical download address can stand in
+for that address only until the reader moves to another target. Never substitute the most recently
+updated download for an explicit request. Sign-in completion keeps its own navigation.
+
+The failure-page lookup runs off the UI thread and checks at most eight existing slots for the site.
+The hint can go stale, so opening still validates the retained bytes. Neither operation saves a position.
+To exercise the boundary, download a chapter, start a hosted load with a return cursor and disconnect
+before it completes. Open the chapter from the failure page. Repeat with a different release of the
+same chapter that has no download. Reconnect and retry that release with its original return cursor.
+
+### Reference decisions
+
+The [product visit](../../docs/research/index/product-visits.md) asks what happens to a cited passage
+when a release changes. These reader behaviors informed the recovery design.
+
+- [Readest sync](https://readest.com/docs/sync) distinguishes a shelf entry from a file on this
+  device. Tapping a cloud-only book can fetch it. We show whether the requested version can open
+  offline and leave retention to the explicit download action.
+- [Librera’s recent reads](https://librera.mobi/faq/sort-library-by-last-read-date/) puts the current
+  book first and leaves unopened books out. [KOReader’s previous document gesture](https://koreader.rocks/user_guide/#tip-switchdocuments)
+  lets the reader switch between documents. Both support returning by recency. Here a download’s
+  update time can reflect another reader’s position, so it cannot identify a failed link.
+- [KOReader’s history selection](https://github.com/koreader/koreader/blob/master/frontend/apps/filemanager/filemanagerhistory.lua)
+  reports a missing file when the selected entry is unavailable. We keep the requested version in
+  place and offer retry after reconnection. A matching title alone cannot establish that the saved
+  text, language and release match.
 
 ## Shared Subject and Collection links
 

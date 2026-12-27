@@ -1,6 +1,6 @@
 import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Users } from 'lucide-react';
+import { ExternalLink, Users } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -15,10 +15,12 @@ import {
   type KnowledgeCollaboratorChangeResult,
   type KnowledgeCollaboratorLookup,
   type KnowledgeCollaboratorRole,
+  type KnowledgeCollaboratorTarget,
+  type KnowledgeRealmCollaborator,
   type KnowledgeCollaboratorsRead,
   type KnowledgeCollaborationIdentity,
 } from './notebook-collaboration';
-import { knowledgeControl } from './workspace';
+import { knowledgeActionLink, knowledgeControl } from './workspace';
 
 export type KnowledgeNotebookCollaborationOperations = {
   read: (cursor: string | null) => Promise<KnowledgeCollaboratorsRead>;
@@ -28,7 +30,11 @@ export type KnowledgeNotebookCollaborationOperations = {
   subscribeRetirement: (retire: () => void) => () => void;
 };
 
-type Review = { accountId: string; label: string | null; role: KnowledgeCollaboratorRole | null };
+type Review = {
+  target: KnowledgeCollaboratorTarget;
+  label: string | null;
+  previous?: KnowledgeCollaboratorRole;
+};
 
 function label(account: KnowledgeCollaborator | KnowledgeCollaborationIdentity) {
   const identity = 'handle' in account ? account : account.identity;
@@ -64,6 +70,15 @@ export function KnowledgeNotebookCollaborationPanel({
   const [role, setRole] = useState<KnowledgeCollaboratorRole>('reader');
   const [lookup, setLookup] = useState<KnowledgeCollaboratorLookup | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const returnTo = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (review) reviewHeading.current?.focus();
+    else if (returnTo.current) {
+      returnTo.current.focus();
+      returnTo.current = null;
+    }
+  }, [review]);
   const [retry, setRetry] = useState<KnowledgeCollaboratorChange | null>(null);
   const [result, setResult] = useState<KnowledgeCollaboratorChangeResult['state'] | null>(null);
   const [busy, setBusy] = useState<'read' | 'lookup' | 'change' | null>(null);
@@ -116,6 +131,7 @@ export function KnowledgeNotebookCollaborationPanel({
   }
 
   async function read(nextCursor: string | null, owns: () => boolean) {
+    heading.current?.focus();
     setCursor(nextCursor);
     setListing(null);
     const next = await operations.read(nextCursor).catch(() => ({ state: 'unavailable' as const }));
@@ -133,9 +149,18 @@ export function KnowledgeNotebookCollaborationPanel({
     });
   }
 
-  function startReview(account: KnowledgeCollaborator | KnowledgeCollaborationIdentity, nextRole: Review['role']) {
+  function startReview(
+    button: HTMLButtonElement,
+    row: KnowledgeCollaborator | KnowledgeCollaborationIdentity | KnowledgeRealmCollaborator,
+    role: KnowledgeCollaboratorRole | null,
+  ) {
     if (locked || inFlight.current || retired || !operations.current()) return;
-    setReview({ accountId: account.accountId, label: label(account), role: nextRole });
+    returnTo.current = button;
+    setReview({
+      ...('role' in row ? { previous: row.role } : {}),
+      target: 'realmId' in row ? { realmId: row.realmId, role: null } : { accountId: row.accountId, role },
+      label: 'realmId' in row ? null : label(row),
+    });
     setResult(null);
   }
 
@@ -143,8 +168,7 @@ export function KnowledgeNotebookCollaborationPanel({
     if (!review || !roster) return;
     void run('change', async (owns) => {
       const intent = retry ?? {
-        accountId: review.accountId,
-        role: review.role,
+        ...review.target,
         credential: roster.credential,
         idempotencyKey: crypto.randomUUID(),
       };
@@ -154,6 +178,8 @@ export function KnowledgeNotebookCollaborationPanel({
       setResult(changed.state);
       if (changed.state === 'uncertain') return;
       setRetry(null);
+      returnTo.current = null;
+      heading.current?.focus();
       setReview(null);
       if (changed.state !== 'acknowledged') return;
       setHandle('');
@@ -245,7 +271,7 @@ export function KnowledgeNotebookCollaborationPanel({
       )}
       {roster && (
         <>
-          <div className="min-w-0 space-y-2">
+          <div hidden={!!review} className="min-w-0 space-y-2">
             <Button type="button" variant="outline" onClick={() => void copyLink()} className={knowledgeControl}>
               {m.knowledge_collaboration_copy_link({}, options)}
             </Button>
@@ -257,7 +283,7 @@ export function KnowledgeNotebookCollaborationPanel({
               </Field>
             )}
           </div>
-          <form className="min-w-0 space-y-3" onSubmit={findAccount}>
+          <form hidden={!!review} className="min-w-0 space-y-3" onSubmit={findAccount}>
             <Field>
               <FieldLabel htmlFor={`${id}-handle`}>{m.knowledge_collaboration_account_handle({}, options)}</FieldLabel>
               <Input
@@ -300,7 +326,7 @@ export function KnowledgeNotebookCollaborationPanel({
                   className="ui-control"
                   type="button"
                   disabled={locked}
-                  onClick={() => startReview(lookup.identity, role)}
+                  onClick={(event) => startReview(event.currentTarget, lookup.identity, role)}
                 >
                   {m.knowledge_collaboration_review_invite({}, options)}
                 </Button>
@@ -308,28 +334,53 @@ export function KnowledgeNotebookCollaborationPanel({
             )}
           </form>
           {review && (
-            <section className="space-y-3 rounded-md border border-border p-4" aria-labelledby={`${id}-review`}>
-              <h3 id={`${id}-review`} className="font-medium">
+            <section className="min-w-0 space-y-3 [overflow-wrap:anywhere]" aria-labelledby={`${id}-review`}>
+              <h3 ref={reviewHeading} tabIndex={-1} id={`${id}-review`} className="font-medium">
                 {m.knowledge_collaboration_review({}, options)}
               </h3>
-              <p>
-                {review.label ? (
-                  <bdi>{review.label}</bdi>
-                ) : (
-                  <ResourceIdentifier value={review.accountId} locale={locale} full />
-                )}{' '}
-                · {review.role ? roleLabel(review.role) : m.knowledge_collaboration_revoke({}, options)}
+              <div>
+                {review.label && (
+                  <p>
+                    <bdi>{review.label}</bdi>
+                  </p>
+                )}
+                <ResourceIdentifier
+                  value={'realmId' in review.target ? review.target.realmId : review.target.accountId}
+                  locale={locale}
+                  full
+                />
+              </div>
+              <p className="font-medium">
+                {review.previous && <>{roleLabel(review.previous)} → </>}
+                {'realmId' in review.target
+                  ? m.knowledge_collaboration_realm_remove({}, options)
+                  : review.target.role
+                    ? roleLabel(review.target.role)
+                    : m.knowledge_collaboration_revoke({}, options)}
               </p>
+              {'realmId' in review.target ? (
+                <p>{m.knowledge_collaboration_realm_effect({}, options)}</p>
+              ) : (
+                review.previous && <p>{m.knowledge_collaboration_direct_effect({}, options)}</p>
+              )}
               {result === 'uncertain' && <p role="alert">{m.knowledge_private_uncertain({}, options)}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button className="ui-control" type="button" disabled={!!busy} onClick={submit}>
+                <Button
+                  className={knowledgeControl}
+                  type="button"
+                  disabled={!!busy}
+                  onClick={submit}
+                  variant={review.target.role ? 'default' : 'destructive'}
+                >
                   {busy === 'change'
                     ? m.knowledge_collaboration_saving({}, options)
                     : retry
                       ? m.knowledge_private_retry_exact({}, options)
-                      : review.role
-                        ? m.knowledge_collaboration_confirm_role({}, options)
-                        : m.knowledge_collaboration_confirm_revoke({}, options)}
+                      : 'realmId' in review.target
+                        ? m.knowledge_collaboration_realm_confirm({}, options)
+                        : review.target.role
+                          ? m.knowledge_collaboration_confirm_role({}, options)
+                          : m.knowledge_collaboration_confirm_revoke({}, options)}
                 </Button>
                 {!retry && (
                   <Button className="ui-control" type="button" variant="outline" onClick={() => setReview(null)}>
@@ -339,70 +390,127 @@ export function KnowledgeNotebookCollaborationPanel({
               </div>
             </section>
           )}
-          <ul className="min-w-0 divide-y divide-border" aria-label={m.knowledge_collaboration_members({}, options)}>
-            {roster.page.collaborators.map((row) => (
-              <li key={row.accountId} className="space-y-2 py-3 [overflow-wrap:anywhere]">
-                <p>
-                  {row.identity ? (
-                    <bdi>{label(row)}</bdi>
-                  ) : (
-                    <ResourceIdentifier
-                      value={row.accountId}
-                      locale={locale}
-                      peers={roster.page.collaborators.map((entry) => entry.accountId)}
-                    />
-                  )}{' '}
-                  · {roleLabel(row.role)}
+          <div hidden={!!review} className="min-w-0 space-y-4">
+            {roster.page.realms.length > 0 && (
+              <div className="space-y-1">
+                <h3 id={`${id}-realms`} className="font-medium">
+                  {m.knowledge_collaboration_realms({}, options)}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {m.knowledge_collaboration_realm_membership({}, options)}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    className="ui-control-sm"
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={locked}
-                    onClick={() => startReview(row, row.role === 'reader' ? 'editor' : 'reader')}
-                  >
-                    {m.knowledge_collaboration_change_role({}, options)}
-                  </Button>
-                  <Button
-                    className="ui-control-sm"
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={locked}
-                    onClick={() => startReview(row, null)}
-                  >
-                    {m.knowledge_collaboration_revoke({}, options)}
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {roster.page.collaborators.length === 0 && <p>{m.knowledge_collaboration_empty({}, options)}</p>}
-          <div className="flex flex-wrap gap-2">
-            {cursor !== null && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked}
-                onClick={() => void run('read', (owns) => read(null, owns))}
-              >
-                {m.knowledge_collaboration_first_page({}, options)}
-              </Button>
+                <ul className="divide-y divide-border" aria-labelledby={`${id}-realms`}>
+                  {roster.page.realms.map((row) => (
+                    <li key={row.realmId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <div className="min-w-0">
+                        <p>{roleLabel(row.role)}</p>
+                        <ResourceIdentifier value={row.realmId} locale={locale} full />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <a
+                          className={`${knowledgeActionLink} gap-1 text-sm`}
+                          href={localizeHref(`/realms/${row.realmId}/members`, options)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {m.access_realm_members({}, options)}
+                          <ExternalLink aria-hidden className="size-3.5" />
+                        </a>
+                        <Button
+                          className="ui-control-sm"
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={(event) => startReview(event.currentTarget, row, null)}
+                        >
+                          {m.knowledge_collaboration_realm_remove({}, options)}
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
-            {roster.page.next && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked}
-                onClick={() => void run('read', (owns) => read(roster.page.next, owns))}
-              >
-                {m.knowledge_navigation_more({}, options)}
-              </Button>
+            {roster.page.collaborators.length > 0 && (
+              <div>
+                <h3 id={`${id}-accounts`} className="font-medium">
+                  {m.knowledge_collaboration_members({}, options)}
+                </h3>
+                <ul className="min-w-0 divide-y divide-border" aria-labelledby={`${id}-accounts`}>
+                  {roster.page.collaborators.map((row) => (
+                    <li
+                      key={row.accountId}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 [overflow-wrap:anywhere]"
+                    >
+                      <p>
+                        {row.identity ? (
+                          <bdi>{label(row)}</bdi>
+                        ) : (
+                          <ResourceIdentifier
+                            value={row.accountId}
+                            locale={locale}
+                            peers={roster.page.collaborators.map((entry) => entry.accountId)}
+                          />
+                        )}{' '}
+                        · {roleLabel(row.role)}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          className="ui-control-sm"
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={(event) =>
+                            startReview(event.currentTarget, row, row.role === 'reader' ? 'editor' : 'reader')
+                          }
+                        >
+                          {m.knowledge_collaboration_change_role({}, options)}
+                        </Button>
+                        <Button
+                          className="ui-control-sm"
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={(event) => startReview(event.currentTarget, row, null)}
+                        >
+                          {m.knowledge_collaboration_revoke({}, options)}
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
+            {roster.page.collaborators.length === 0 && roster.page.realms.length === 0 && (
+              <p>{m.knowledge_collaboration_empty({}, options)}</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {cursor !== null && (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => void run('read', (owns) => read(null, owns))}
+                >
+                  {m.knowledge_collaboration_first_page({}, options)}
+                </Button>
+              )}
+              {roster.page.next && (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => void run('read', (owns) => read(roster.page.next, owns))}
+                >
+                  {m.knowledge_navigation_more({}, options)}
+                </Button>
+              )}
+            </div>
           </div>
         </>
       )}

@@ -43,6 +43,60 @@ reads discussion data. Reader access goes through Book release membership and so
   mismatched receipt leaves the outcome uncertain. Retry that exact command under the current author's
   session. A confirmed save returns only the catalogue, document, revision and digest.
 
+## Find a passage in saved chapters
+
+A writer remembers “brass lantern” but two chapters have the same title and the phrase first
+appears in draft 21. A title filter cannot locate it. The editor’s **Find and replace** needs
+the right draft open first. [Find in drafts](manuscript-find-view.tsx) searches the private
+chapter list from the beginning, regardless of the current page or title filter. It reads the
+latest saved chapter text, including unplaced chapters and translations. It skips the opening,
+reused discussions, outline pins, prior versions and unsaved edits.
+
+Search uses the [editor matcher](../../../../packages/editor/src/components/editor-find.tsx).
+A literal phrase of up to 256 UTF-16 units ignores case and can cross formatting changes.
+A block edge, embedded object or ruby boundary breaks a match. Excerpts can reveal spoilers.
+Only the active visit holds the query, search position and excerpts. Nothing enters a search
+index, URL, device preference or publication.
+
+Selecting a match opens a new read of that document. The editor checks the saved revision and
+digest, then checks the text at the exact range before selecting it. If the draft changed,
+show the new text without selecting a guessed location. Keep the ordinary departure guard
+and conditional save. The back arrow restores the selected result. A save or conflict retires
+the results and keeps the query for a fresh search because an edit can reorder the list.
+
+### Cost and authority
+
+The [scan](manuscript-find.ts) issues one admitted read at a time with a 20-second deadline,
+up to 42 reads or 12 excerpts per step. Two full pages of 20 chapters fit in that read budget.
+An empty page can still have a continuation. A failed read retains its address for retry.
+**Continue search** resumes at the next unread header, page or first omitted match. Going
+back can revisit up to eight previous result windows. The scan keeps their starting addresses
+with up to one page of headers each. It retains no chapter bodies between reads.
+
+For a stable list, a pass costs one request per header page and one per chapter, plus another
+read of a chapter each time its matches span windows. Each read processes at most one admitted
+body. This trades latency on long books for bounded memory and no second private text store.
+The list is live. Concurrent changes can move a draft ahead of a cursor. A changed header
+detected during a body read requires a new search. Access loss ends the visit. The
+[long draft example](../stories/content/studio/studio-manuscript-fixture.ts) places a marked
+phrase and a thirteenth match beyond the first page.
+
+### Why search belongs with chapter drafts
+
+- [Reedsy Studio’s FAQ](https://reedsy.com/studio/resources/book-writing-software-faq/) describes
+  arranging chapters in the manuscript panel. Keep our book navigation in reach while searching.
+  A REZICS outline can omit a saved chapter or reuse it, so searching placements alone would
+  miss work or repeat it.
+- [Scrivener’s search guide](https://www.literatureandlatte.com/blog/find-and-replace-text-in-your-scrivener-projects)
+  distinguishes finding a project item, selecting text and replacing across the project.
+  Adopt the jump to the matching words. Leave edits to the individual draft so the author
+  can review concurrent changes and decide separately which occurrence to update.
+- The [novelWriter search view](https://github.com/saga-soft/novelWriter/blob/main/novelwriter/gui/search.py)
+  highlights matches and passes a document handle, offset and length to the editor. Its
+  [project search](https://github.com/saga-soft/novelWriter/blob/main/novelwriter/core/projectsearch.py)
+  bounds the context around a match. Borrow short excerpts. A local offset alone cannot identify
+  a passage across hosted revisions, so bind each result to its exact saved version.
+
 ## Export a private manuscript
 
 In Studio (`/studio`), open your original Book. Save the opening and any chapter edits, then update the draft

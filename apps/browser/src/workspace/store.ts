@@ -29,10 +29,10 @@ export async function readLibrary(): Promise<Library> {
 }
 
 // Every new tab can edit the same profile. Apply changes to the latest copy under one lock.
-export function edit(change: (data: Library) => void | false) {
+export function edit(change: (data: Library) => void | false | Promise<void>) {
   return navigator.locks.request(key, async () => {
     const data = await readLibrary();
-    if (change(data) === false) return;
+    if ((await change(data)) === false) return;
     await chrome.storage.local.set({ [key]: data });
   });
 }

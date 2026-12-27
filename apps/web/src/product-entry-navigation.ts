@@ -13,6 +13,7 @@ import { valueCitations, valueEvidenceFragment, valueField, valueRequest } from 
 import { validatePageNode, validatePageRealm } from './features/pages/view-cursor';
 import { knowledgeDocumentRequest, knowledgeExactHref } from './knowledge/public-address';
 import { publicNoteStart, sharedPublicationSources } from './knowledge/public-reference';
+import { seriesEntries, seriesSearch } from './knowledge/series/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
@@ -146,7 +147,7 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       target.searchParams.set('q', q);
     }
   } else if (path === '/catalogue/compare') {
-    const comparison = comparisonSearch(select(url, 'left', 'right', 'view'));
+    const comparison = comparisonSearch(select(url, 'left', 'right', 'view', 'needs'));
     if (!comparison) return;
     target.search = new URLSearchParams(comparison).toString();
   } else if (path === '/cite') {
@@ -190,11 +191,16 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
     const selection = exactChapter(book.search)?.search ?? book.search;
     return new URL(hostedBookHref(book.catalogueId, book.locale, selection), localOrigin);
   } else if (path === '/knowledge') {
-    if (select(url, 'view').view === 'notebooks') target.searchParams.set('view', 'notebooks');
+    const { view } = select(url, 'view');
+    if (view === 'notebooks' || view === 'table') target.searchParams.set('view', view);
   } else if (path === '/knowledge/new') {
     const start = publicNoteStart(select(url, 'subjectId', 'citation', 'chapter', 'destination'));
     if (!start) return;
     target.search = new URLSearchParams(start).toString();
+  } else if (path === '/knowledge/series') {
+    const series = seriesSearch(select(url, 'start', 'notes'));
+    if (!seriesEntries(series, locale)) return;
+    target.search = new URLSearchParams(series).toString();
   } else if (path === '/knowledge/research') {
     const { evidence } = select(url, 'evidence');
     if (evidence !== undefined) {

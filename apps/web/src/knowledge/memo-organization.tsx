@@ -55,6 +55,7 @@ export function MemoHelp({
             <div>
               <h3 className="font-semibold">{m.notes_workspace_search()}</h3>
               <p>{m.notes_workspace_help_search()}</p>
+              {writable && <p>{m.notes_daily_hint()}</p>}
             </div>
           )}
           {canDevelop && (

@@ -1,4 +1,5 @@
 import {
+  installSourceLabel,
   localGameArgumentLimits,
   localGameArguments,
   type LocalGameSettings,
@@ -6,12 +7,128 @@ import {
   type ProviderSaveReview,
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useState, type FormEvent } from 'react';
-import { Failure, useAction } from '../renderer/actions';
+import { Failure, Pending, useAction } from '../renderer/actions';
+import { Identifier } from '../renderer/identifier';
 import { InstallSourceField, InstanceNameField, InstanceSubjectField, PathField } from '../renderer/instance-fields';
-import type { DesktopApi, Picker } from '../shared/desktop';
+import type { DesktopApi, LocationReview, Picker } from '../shared/desktop';
+
+function reveal(element: HTMLElement | null) {
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView?.({ block: 'nearest' });
+}
+
+function LocationChanges({
+  original,
+  locations,
+  patch,
+  instanceId,
+}: {
+  original: LocalGameSettings;
+  locations: LocationReview;
+  patch: LocalGameSettingsPatch;
+  instanceId: string;
+}) {
+  const labels = { executable: 'Game executable', workingDirectory: 'Working folder', saveDirectory: 'Save folder' };
+  const source = original.installSource;
+  const custom = patch.saveDirectory === undefined ? !original.defaultSaveDirectory : !!patch.saveDirectory;
+  return (
+    <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+      <h3 ref={reveal} tabIndex={-1}>
+        Confirm game locations
+      </h3>
+      <p>
+        <strong>
+          <bdi>{original.name}</bdi>
+        </strong>{' '}
+        · <bdi>{installSourceLabel(source)}</bdi>
+        {source?.platform === 'steam' && source.steamAppId && <> · AppID {source.steamAppId}</>}
+        {source?.platform === 'custom' && (
+          <>
+            {' '}
+            · <Identifier value={source.platformId} label="Platform" />
+          </>
+        )}{' '}
+        · <Identifier value={instanceId} full label="Installation" />
+      </p>
+      <dl className="min-w-0 divide-y">
+        {(['executable', 'workingDirectory', 'saveDirectory'] as const).map((field) => (
+          <div key={field} className="grid min-w-0 gap-1 py-3 lg:grid-cols-[9rem_minmax(0,1fr)]">
+            <dt className="font-medium">{labels[field]}</dt>
+            <dd className="grid min-w-0 select-text gap-1">
+              {locations[field] !== original[field] ? (
+                <>
+                  <span className="muted">
+                    From <bdi>{original[field]}</bdi>
+                  </span>
+                  <span>
+                    To <bdi>{locations[field]}</bdi>
+                  </span>
+                </>
+              ) : (
+                <span>
+                  <bdi>{locations[field]}</bdi> · Unchanged
+                </span>
+              )}
+              {field === 'saveDirectory' && (
+                <span className="muted">
+                  {custom ? 'Custom folder' : 'Default folder'} ·{' '}
+                  {locations.saveAvailable ? 'Folder found' : 'Folder missing'}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {!locations.saveAvailable && (
+        <p role="status">
+          No saves are available here yet. Check the folder or preview an earlier backup in Saves before playing.
+        </p>
+      )}
+      {custom === original.defaultSaveDirectory && (
+        <p>
+          To restore a backup made with the {custom ? 'default' : 'custom'} folder setting, switch back to that setting
+          first.
+        </p>
+      )}
+      {patch.name && (
+        <p>
+          New name · <bdi>{patch.name}</bdi>
+        </p>
+      )}
+      {patch.installSource !== undefined && (
+        <p>
+          New source · <bdi>{installSourceLabel(patch.installSource ?? undefined)}</bdi>
+          {patch.installSource?.platform === 'steam' && patch.installSource.steamAppId && (
+            <> · AppID {patch.installSource.steamAppId}</>
+          )}
+          {patch.installSource?.platform === 'custom' && (
+            <>
+              {' '}
+              · <Identifier value={patch.installSource.platformId} label="New platform" />
+            </>
+          )}
+        </p>
+      )}
+      {patch.subjectId !== undefined &&
+        (patch.subjectId ? (
+          <p>
+            Link to <Identifier value={patch.subjectId} full label="Catalogue game" />
+          </p>
+        ) : (
+          <p>Remove the catalogue link.</p>
+        ))}
+      {patch.launchArguments && <p>Launch arguments after saving · {patch.launchArguments.length}</p>}
+      <p>
+        Check that these locations belong to this copy. It keeps its play and backup history. Saving won’t move or
+        restore files.
+      </p>
+    </div>
+  );
+}
 
 type Draft = {
   original: LocalGameSettings;
@@ -38,10 +155,12 @@ export function LocalGameForm({
   loading,
   reload,
   refresh,
+  openSaves,
 }: {
   api: Pick<
     DesktopApi,
     | 'pickPath'
+    | 'reviewLocalGameLocations'
     | 'updateLocalGameSettings'
     | 'previewProviderSave'
     | 'applyProviderSave'
@@ -53,12 +172,15 @@ export function LocalGameForm({
   running: boolean;
   loading: boolean;
   reload: () => void;
+  openSaves: () => void;
   refresh: (launchChanged: boolean) => void;
 }) {
   const id = useId();
   const action = useAction();
   const [draft, setDraft] = useState<Draft>();
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<'settings' | 'locations'>();
+  const [locations, setLocations] = useState<LocationReview>();
+  const [archiveChecked, setArchiveChecked] = useState<LocationReview>();
   const [ignored, setIgnored] = useState<string>();
   const [review, setReview] = useState<ProviderSaveReview>();
   const original = draft?.original ?? settings;
@@ -67,6 +189,7 @@ export function LocalGameForm({
   const reviewed = review && review.evidenceRevision === evidence ? review : undefined;
   const stale = original.revision !== settings.revision;
   const locked = running || action.pending || stale;
+  const checkArchive = !!locations?.archiveUnchecked && archiveChecked !== locations;
   const patch = draft?.patch ?? {};
   const name = patch.name ?? original.name;
   const work =
@@ -89,7 +212,8 @@ export function LocalGameForm({
     patch.executable !== undefined || patch.workingDirectory !== undefined || patch.saveDirectory !== undefined;
 
   function update(change: LocalGameSettingsPatch, text?: string) {
-    setSaved(false);
+    setSaved(undefined);
+    setLocations(undefined);
     setReview(undefined);
     setDraft((previous) => ({
       ...previous,
@@ -108,7 +232,7 @@ export function LocalGameForm({
 
   function reviewFolder() {
     if (!suggestion || locked || loading) return;
-    setSaved(false);
+    setSaved(undefined);
     void action.run(async () => {
       try {
         setReview(await api.previewProviderSave(suggestion.selection));
@@ -124,7 +248,7 @@ export function LocalGameForm({
     void action.run(async () => {
       try {
         await api.applyProviderSave(reviewed.revision);
-        setSaved(true);
+        setSaved('settings');
         refresh(false);
       } finally {
         setReview(undefined);
@@ -133,56 +257,122 @@ export function LocalGameForm({
     });
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!draft || locked || loading || invalid || !args.value) return;
+  function submit(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (!draft || locked || loading || invalid || checkArchive || !args.value) return;
     const change = draft.argumentsText === undefined ? patch : { ...patch, launchArguments: args.value };
     void action.run(async () => {
       try {
-        await api.updateLocalGameSettings(instanceId, change, original.revision);
+        if (pathsChanged && !locations) {
+          setLocations(await api.reviewLocalGameLocations(instanceId, change, original.revision));
+          return;
+        }
+        if (locations) await api.updateLocalGameSettings(instanceId, change, original.revision, locations.revision);
+        else await api.updateLocalGameSettings(instanceId, change, original.revision);
         setDraft(undefined);
-        setSaved(true);
+        setSaved(locations ? 'locations' : 'settings');
         refresh(
           change.executable !== undefined ||
             change.workingDirectory !== undefined ||
             change.launchArguments !== undefined,
         );
       } finally {
+        if (locations) setLocations(undefined);
         reload();
       }
     });
   }
 
+  const failure = stale
+    ? 'Settings changed while you were editing. Discard this draft to review the latest settings.'
+    : action.error;
+
+  const controls = (
+    <div className="grid min-w-0 gap-2">
+      {patch.executable && (
+        <p className="muted">
+          Launcher will scan this folder to check whether another installation already uses the program.
+        </p>
+      )}
+      {pathsChanged && action.pending && <Pending>Checking game locations…</Pending>}
+      <Failure error={failure} reveal />
+      {saved === 'settings' && !loading && <p role="status">Settings saved.</p>}
+      <div className="actions">
+        <Button id={id + '-review'} type="submit" disabled={locked || loading || !draft || invalid}>
+          {pathsChanged ? 'Review locations' : 'Save settings'}
+        </Button>
+        {draft && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={action.pending}
+            onClick={() => void action.run(async () => setDraft(undefined))}
+          >
+            Discard draft
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  if (locations)
+    return (
+      <div className="grid min-w-0 max-w-3xl gap-4">
+        <LocationChanges original={original} patch={patch} locations={locations} instanceId={instanceId} />
+        {locations.archiveUnchecked && (
+          <FieldGroup className="gap-2">
+            <p role="alert">
+              Folder discovery skipped this program. Launcher couldn’t check whether an archived game uses it.
+            </p>
+            <Field orientation="horizontal">
+              <Checkbox
+                id={id + '-archive'}
+                checked={!checkArchive}
+                disabled={locked || loading}
+                onCheckedChange={(checked) => setArchiveChecked(checked ? locations : undefined)}
+              />
+              <FieldLabel htmlFor={id + '-archive'}>
+                I checked Archived instances and this is the right copy.
+              </FieldLabel>
+            </Field>
+          </FieldGroup>
+        )}
+        {running && <p role="status">Close the game before changing its settings.</p>}
+        <Failure error={failure} />
+        <div className="actions">
+          <Button disabled={locked || loading || checkArchive} onClick={() => submit()}>
+            Save settings
+          </Button>
+          <Button
+            variant="outline"
+            disabled={action.pending}
+            onClick={() => {
+              setLocations(undefined);
+              requestAnimationFrame(() => document.getElementById(id + '-review')?.focus());
+            }}
+          >
+            Back to settings
+          </Button>
+        </div>
+      </div>
+    );
+
   return (
-    <form onSubmit={submit} className="max-w-3xl">
+    <form onSubmit={submit} className="local-game-settings max-w-3xl">
       <FieldGroup>
+        {saved === 'locations' && !loading && (
+          <div ref={reveal} tabIndex={-1} className="actions">
+            <p role="status">Locations saved. Check your progress before playing.</p>
+            <Button type="button" size="sm" variant="outline" onClick={openSaves}>
+              Open save history
+            </Button>
+          </div>
+        )}
         {running && (
           <p role="status" className="muted">
             Close the game before changing its settings.
           </p>
         )}
-        <div className="grid gap-2">
-          <InstanceNameField
-            id={id + '-name'}
-            value={name}
-            change={(value) => update({ name: value })}
-            disabled={locked}
-          />
-          {!name.trim() && <FieldError>Enter a game name.</FieldError>}
-        </div>
-        <InstallSourceField
-          search={api.searchInstallPlatforms}
-          value={patch.installSource === undefined ? original.installSource : patch.installSource}
-          change={(installSource) => update({ installSource })}
-          disabled={locked}
-        />
-        <InstanceSubjectField
-          search={api.searchInstallGames}
-          id={id + '-subject'}
-          value={(patch.subjectId === undefined ? original.subjectId : patch.subjectId) ?? ''}
-          change={(value) => update({ subjectId: value || null })}
-          disabled={locked}
-        />
         <div className="grid min-w-0 gap-2">
           <PathField
             name="Game executable"
@@ -297,13 +487,30 @@ export function LocalGameForm({
               Check for saves again
             </Button>
           )}
-          {pathsChanged && (
-            <p role="status" className="muted">
-              Backup history stays with this game. To restore a backup, use the same folder mode it used, default or
-              custom.
-            </p>
-          )}
         </div>
+        {pathsChanged && controls}
+        <div className="grid gap-2">
+          <InstanceNameField
+            id={id + '-name'}
+            value={name}
+            change={(value) => update({ name: value })}
+            disabled={locked}
+          />
+          {!name.trim() && <FieldError>Enter a game name.</FieldError>}
+        </div>
+        <InstallSourceField
+          search={api.searchInstallPlatforms}
+          value={patch.installSource === undefined ? original.installSource : patch.installSource}
+          change={(installSource) => update({ installSource })}
+          disabled={locked}
+        />
+        <InstanceSubjectField
+          search={api.searchInstallGames}
+          id={id + '-subject'}
+          value={(patch.subjectId === undefined ? original.subjectId : patch.subjectId) ?? ''}
+          change={(value) => update({ subjectId: value || null })}
+          disabled={locked}
+        />
         <Field data-disabled={locked || undefined}>
           <FieldLabel htmlFor={id + '-args'}>Launch arguments (optional)</FieldLabel>
           <Textarea
@@ -336,29 +543,7 @@ export function LocalGameForm({
             </Button>
           )}
         </Field>
-        <Failure
-          error={
-            stale
-              ? 'Settings changed while you were editing. Discard this draft to review the latest settings.'
-              : action.error
-          }
-        />
-        {saved && !loading && <p role="status">Settings saved.</p>}
-        <div className="actions">
-          <Button type="submit" disabled={locked || loading || !draft || invalid}>
-            Save settings
-          </Button>
-          {draft && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={action.pending}
-              onClick={() => void action.run(async () => setDraft(undefined))}
-            >
-              Discard draft
-            </Button>
-          )}
-        </div>
+        {!pathsChanged && controls}
       </FieldGroup>
     </form>
   );

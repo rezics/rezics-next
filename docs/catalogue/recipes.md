@@ -87,6 +87,50 @@ The seeded Recipe and Quotation reading and correction journeys are native host 
 because a worker cannot start the persistent local stack; their acceptance evidence comes only from a native
 run on check hosts.
 
+## Cook a different number of servings
+
+In a current Recipe editor, open **Cooking checklist** under **Selected now**. Change the servings to
+compare quantities with the original. For instance, 200 g for three people becomes 333 1/3 g for five.
+Tick an ingredient once used, untick it to undo or choose **Start over** to restore the original
+servings and clear the list. Changing servings clears checks. Closing the list keeps them until
+the current reading is replaced or the visit ends. **View original** focuses that exact assertion
+with its qualifiers, citations and existing correction control. Corrections still start at the
+original amount. The checklist never creates a candidate, writes to storage or changes access.
+
+- Use the [structured materials](../../packages/definitions/docs/evidence.md#how-to-documents)
+  in the current read, preserving separate occurrences and their order. Without a materials list,
+  use ingredient wording verbatim. A mixed reading keeps free text in the original fields to avoid
+  counting an ingredient twice. Flag incomplete previews. Omit deprecated and spoiler-gated rows.
+  Without a visible ingredient there is no checklist.
+- Require one released, positive, unbounded whole serving count. Use one explicit quantity on a
+  named material with a unitless count or a known mass unit (mg, g, kg). Multiply the amount and
+  each stated bound by desired servings divided by original servings. Keep the unit and show an
+  exact decimal or a reduced fraction. Never compound changes from a previous preview.
+- Unresolved ingredients, missing, ambiguous or negative quantities, other units, preparation
+  wording, durations and methods remain as recorded. With no usable yield or measurement the list
+  still works at the original amounts. No substitutions, dietary inferences or safety claims.
+- The first material beyond the twelve-row relation preview is absent from the editor. A larger
+  disclosed count warns that this list is partial. The same capped Subject read supplies everything
+  before and after the change, including at most 512 descriptive facts for text fallback. Projection
+  visits those rows and their qualifiers once per change. Only the material preview needs arithmetic,
+  with at most 127 characters per signed decimal and 126 digits per target. Checks are keyed by
+  statement in this reading. Unrelated recipe and candidate growth adds no work or requests.
+
+### Design evidence
+
+[Paprika’s iOS guide](https://www.paprikaapp.com/help/v4/ios/viewingrecipes/#scalingingredients)
+places scaling beside ingredients and describes reversible [crossing off](https://www.paprikaapp.com/help/v4/ios/viewingrecipes/#crossingoffingredients).
+[Mealie’s planner](https://docs.mealie.io/documentation/getting-started/features/#meal-planner) keeps a
+meal’s yield separate from the recipe. Its [serving control](https://github.com/mealie-recipes/mealie/blob/4058f88d38293e5044b5dc50397ab52aaaf869b7/frontend/app/components/Domain/Recipe/RecipeScaleEditButton.vue#L135-L161)
+requires a positive base and its [ingredient list](https://github.com/mealie-recipes/mealie/blob/4058f88d38293e5044b5dc50397ab52aaaf869b7/frontend/app/components/Domain/Recipe/RecipeIngredients.vue#L82-L131)
+can remember checks. Its [amount calculation](https://github.com/mealie-recipes/mealie/blob/4058f88d38293e5044b5dc50397ab52aaaf869b7/frontend/app/composables/recipes/use-scaled-amount.ts)
+rounds to three decimal places before display.
+
+REZICS adopts local servings and reversible checks. Preserve exact proportions because rounding
+can erase a small amount or collapse different bounds. Keep checks within this reading because a
+later visit can withdraw a statement. No unit conversion, recipe import or persistent shopping list
+follows from the selected facts.
+
 ## Original recipe composition and correction
 
 The catalogue creation entry and a Recipe subject's Contribute menu open the canonical Recipe editor at
@@ -94,7 +138,7 @@ The catalogue creation entry and a Recipe subject's Contribute menu open the can
 `schema:Recipe` identity and the exact effective released profile. Ingredient text, material `wdt:P186`,
 `cookTime`, `recipeYield`, `suitableForDiet` and `recipeInstructions` keep distinct meanings, datatypes and
 multiplicity. An ingredient string is not a material identity or diet classification. Nutrition, substitutions,
-fetched instructions, ingredient parsing, serving scaling and health claims are omitted.
+fetched instructions, ingredient parsing and health claims are omitted.
 
 An author enters multilingual terms and adds recipe rows through the current profile. Ingredient language,
 native quantity amount/unit/precision and item targets stay explicit. Instructions reuse the ordinary authored

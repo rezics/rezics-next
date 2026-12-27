@@ -75,8 +75,8 @@ links use the interface language. Renaming the second page also updates the loca
 
 Each creation makes an independent private Zone with its own ID and ordinary creator grants.
 Two teachers can choose this starter and use the same paths. One teacher’s edits and access grants
-stay on that teacher’s site. Publishing applies to both pages. Check guest access separately on each
-saved page you intend to share. Choosing a starter never reads or copies another author’s site.
+stay on that teacher’s site. Publishing applies to both pages. Check [guest access](#check-a-whole-guide)
+on the saved pages before sharing. Choosing a starter never reads or copies another author’s site.
 
 Check every page of the admitted configuration, up to 16, when deciding whether to start with writing.
 For plain sites and linked guides with compatible translations, read just the configuration and viewer
@@ -90,6 +90,20 @@ private create with saved pages, saved scopes and empty mounts. Later releases l
 saved site intact. Never synthesize names, translations, source data or grants. On confirmed
 creation, open the new editor unless the owner has deliberately left the form. Check
 [admission](../zones.md#public-exposure-boundary) separately for each source-dependent page.
+
+### Extend a guide
+
+In **Write your page**, open **Add page** and enter a path such as `01-arrival`.
+The new page opens for writing. Save once for all your changes. For a linked guide,
+continue in the selected writing language. The existing link on Home still points to
+the same destination even if another page sorts ahead of it.
+
+Choose the order with the paths. For example, use `01-arrival`, `02-walk` and
+`03-return`. The editor, [reader navigation](reading.md#reading-a-site) and guest
+check use primary paths in the same order. The limit is 16 pages including Home.
+To move a page, select it and open **Page paths**. Renaming keeps the old saved
+address as an alias. Keep that alias for people returning through a shared link.
+[Path changes](#rename-or-remove-a-path) apply when saved.
 
 ## Duplicate a layout
 
@@ -261,6 +275,40 @@ distinguish missing, denied, preparing and unavailable. The guest check sends no
 follows no continuation and returns only its outcome. An unsaved path has no reader link.
 Open, Copy and Share use the localized saved address without private return state, draft,
 selection or cursor. Follow applies to the Zone.
+
+### Check a whole guide
+
+After saving a public or unlisted guide in the writing view, choose **Check all pages as
+a guest** in **Preview and share**. Compare the outcome beside each saved title and path.
+Select a row to preview the page with your own access, copy a checked link or return to
+that page in the editor. A page that opened can still contain different content for other
+readers. A page that did not open has no guest copy action. An unconfirmed result needs
+another check. Changing visibility to private clears the results and keeps unsaved work.
+
+The first missed case is a readable Home with an inaccessible second page. The
+[editor session](../../apps/web/src/features/zones/editor/model.ts) replaces up to 16
+individual selections and previews with one explicit pass. It performs the same bounded
+work in path order, one page at a time. Each disclosed primary path costs one preview
+request, with a signed-in read and at most one anonymous read. Skip paths absent
+from navigation and leave their access unconfirmed. Never traverse aliases, follow
+continuations or fetch sibling pages on an ordinary visit. Keep only outcomes keyed by
+page ID. A new pass clears old results. Stopping keeps completed results and discards
+the outstanding response. A mismatched saved head invalidates the entire pass.
+
+### Design references
+
+- [GitBook publishing](https://gitbook.com/docs/publish/publish-a-docs-site) offers a visitor
+  preview before launch. Its [redirects](https://gitbook.com/docs/publish/site-redirects)
+  preserve old links across moves. REZICS keeps the former saved path on the same page.
+  It starts private and distinguishes a local draft from a guest read of a saved address.
+- [Notion Sites](https://www.notion.com/help/public-pages-and-web-publishing) publishes subpages
+  by default and describes independent link access after unpublishing. REZICS shows the whole
+  saved audience at publication and checks each destination separately. Removing directory
+  discovery alone leaves an unlisted site accessible by link.
+- [MkDocs navigation](https://www.mkdocs.org/user-guide/writing-your-docs/#configure-pages-and-navigation)
+  supports inferred and explicit order. Its [navigation builder](https://github.com/mkdocs/mkdocs/blob/1.6.1/mkdocs/structure/nav.py)
+  derives adjacent pages from the ordered list. REZICS reuses the saved order for review and
+  page turns. A separate editable outline would introduce a second order to reconcile.
 
 ## Verify the change
 
