@@ -70,6 +70,13 @@ alone. Ordinary literary links and chapter lists retain their own destinations.
 
 ## Finding and comparing editions
 
+On a Global Work’s active Editions page, [search its editions](./linked-edition-search.tsx) across pages.
+[Search](../../../search/README.md) starts a new visit with type `bf:Instance` and the forward
+`schema:exampleOfWork` facet set to the exact Work ID. The title labels the link only.
+Language and length apply to the same Edition. Check tags and completion on the Work separately.
+Normal Search admission and availability apply. Back restores the original Work window and cursor.
+A Realm visit keeps its own scope and offers only the local controls below.
+
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
 publication years and publishers. Generic inverse work edition lists also show platform when supplied. Search by
 title and combine the dimensions available on **this page**. Omit an option group that cannot narrow the list.
@@ -108,6 +115,14 @@ Refresh both to see applied withdrawals. They can update at different times. Los
 Realm clears both figures. Keep the choice and results local to this reader, history entry and pair.
 The [translation example](../../../stories/book/works/edition-ratings.stories.tsx) follows two English
 editions and two questions with the same caption.
+
+Under each disclosed figure, open **Reviews citing this question** in a new tab when the edition offers
+Reviews. The original tab keeps the pair and question. The link names the Realm as the publication place
+and selects that edition and question by ID. A member rating can exist without a written review. The
+[review window](../../pages/subject-community.ts) checks the reader, place and exact citations again.
+A matching secondary citation counts. Display the current question separately from recorded units when
+the original scale is unavailable. Return from the review to its filtered list and close the tab to compare
+again. A change of target cannot transfer the filter to a merged edition.
 
 Open [Chapters](edition-chapters.tsx) to compare the current editions’ disclosed contents. Each column
 requires its own admitted forward chapter relation. It requests eight direct placements at a time through

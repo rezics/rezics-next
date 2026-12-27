@@ -82,7 +82,9 @@ for the [private Commerce contract](../../../../docs/areas/commerce.md).
 | apps/web/src/routes/offers/$id.tsx | Terms changed, review required | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#TermsChanged |
 | apps/web/src/routes/offers/$id.tsx | Offer withdrawn between review and checkout | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#WithdrawnAfterReview |
 | apps/web/src/routes/offers/$id.tsx | Checkout interrupted, retry offered | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#KernelUnavailable |
-| apps/web/src/routes/offers/$id.tsx | Retry the same checkout after losing the response | Buyer | missing |
+| apps/web/src/routes/offers/$id.tsx | Decide whether to retry after losing the checkout reply | Buyer | apps/web/src/stories/commerce/offers/checkout-recovery.stories.tsx#LostReply |
+| apps/web/src/routes/offers/$id.tsx | Retry the original purchase after a newer quote arrives | Same buyer | apps/web/src/stories/commerce/offers/checkout-recovery.stories.tsx#RetrySamePurchase |
+| apps/web/src/routes/offers/$id.tsx | Previous buyer’s retry disappears | Another signed-in account | apps/web/src/stories/commerce/offers/checkout-recovery.stories.tsx#ChangedBuyer |
 | apps/web/src/routes/offers/$id.tsx | Already owned, open access or order | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#AlreadyOwned |
 | apps/web/src/routes/offers/$id.tsx | Already owned, no private links disclosed | Buyer without access to either record | missing |
 | apps/web/src/routes/offers/$id.tsx | Acquisition pending, open existing order | Buyer with order access | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#AcquisitionPending |
@@ -90,8 +92,14 @@ for the [private Commerce contract](../../../../docs/areas/commerce.md).
 
 The [offer read](../../../../services/kernel/src/commerce/routes.ts) conceals withdrawn offers with the same
 404 as a missing offer. If the seller withdraws it after review, [checkout](../../src/checkout/offer-recovery.ts)
-returns `offer_unavailable`. The buyer can still see the terms, with Buy disabled. A changed revision
-requires a fresh review.
+returns `offer_unavailable`. The buyer can still see the terms, with Buy disabled. If checkout rejects
+the submitted revision with `offer_revision_conflict`, the buyer must reload and review the terms.
+
+In `LostReply` the [simulated order](../../src/stories/commerce/offers/checkout-reply.ts) exists before
+the browser loses the [checkout response](../../src/checkout/start.ts). **Retry same purchase** reuses
+the submitted offer, revision and key for that buyer. A newer quote does not replace the original choice.
+The handoff opens the same order with payment status unknown and no access. These examples stop before
+settlement and use no payment service.
 
 The [shell examples](../../src/stories/site-shell/recovery/route-error-fixture.tsx) exercise the public offer
 route. After one failed read the [offer fixture](../../src/kernel/fake/checkout.ts) can return the requested
@@ -108,6 +116,7 @@ To start from a list, use apps/web/src/stories/commerce/orders/order-history.sto
 | apps/web/src/routes/orders/$id.tsx | Interrupted return, retry available | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#OrderUnavailable |
 | apps/web/src/routes/orders/$id.tsx | Retry restores the same pending order | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#RetryPendingOrder |
 | apps/web/src/routes/orders/$id.tsx | Same return address, order concealed | Another signed-in account | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#AnotherBuyer |
+| apps/web/src/routes/orders/$id.tsx | Recovered order, payment unknown and no access | Buyer | apps/web/src/stories/commerce/offers/checkout-recovery.stories.tsx#RetrySamePurchase |
 | apps/web/src/routes/orders/$id.tsx | Success return, still waiting for payment | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Pending |
 | apps/web/src/routes/orders/$id.tsx | Success return, payment failed | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#FailedAfterReturn |
 | apps/web/src/routes/orders/$id.tsx | Canceled return, go back to the offer | Buyer | apps/web/src/stories/commerce/orders/order-receipt.stories.tsx#Canceled |

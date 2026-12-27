@@ -7,6 +7,11 @@ Point to the contribution for current options when no valid action proof is supp
 still has a retry. Opening the discussion makes its own reply and reaction decision. Neither a
 matching author nor a linked Realm establishes permission.
 
+For a temporary overview failure, identify the requested canonical handle beside Retry. Withhold
+the name and private controls until the page and current reader supply them. If Retry had focus,
+return it to the recovered profile heading at the same address unless the reader moved elsewhere.
+The handle distinguishes the author from a namesake, including when the heading receives focus.
+
 At `/@handle`, show verified representation, automation and the operator with the identity before Follow.
 Keep the biography and public links above published previews. Show the contribution title first, then the
 kind, author link and date together. Place missing review context after the excerpt. Keep Overview,

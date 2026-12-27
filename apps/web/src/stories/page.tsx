@@ -462,6 +462,7 @@ function offerReady(recording: typeof offerRecording) {
     await expect(subject.getAttribute('href')).toContain('/subjects/');
     await view.findByText(
       new Intl.NumberFormat(getLocale(), { style: 'currency', currency }).format(unitAmountMinor / 10 ** (digits ?? 2)),
+      { collapseWhitespace: false },
     );
     await waitFor(() => expect(view.getByRole('button', { name: m.offer_buy() })).toBeEnabled());
   };

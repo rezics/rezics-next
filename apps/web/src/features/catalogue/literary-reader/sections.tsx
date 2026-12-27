@@ -6,6 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { useEditionFilters } from '../edition-filters';
 import { Fragment, useState, type ReactNode } from 'react';
 import type { Locale } from '../../../paraglide/runtime.js';
+import { LinkedEditionSearch } from './linked-edition-search';
 import { EditionReadingOptions } from './edition-reading';
 import { workDescription } from '../../pages/work-shelf';
 import type { SelectedContext } from '@rezics/composition';
@@ -153,6 +154,7 @@ export function LiteraryAssertionView({
 
 export function LiteraryNativeWindow({
   comparison,
+  searchEditions,
   window,
   rootId,
   reader,
@@ -172,6 +174,7 @@ export function LiteraryNativeWindow({
   compact = false,
 }: {
   comparison?: ((rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => ReactNode) | undefined;
+  searchEditions: boolean;
   window: LiteraryWindow;
   rootId: string;
   reader: Reader;
@@ -235,6 +238,7 @@ export function LiteraryNativeWindow({
           {title.text || m.subject_relations({}, o)}
         </h3>
       )}
+      {searchEditions && <LinkedEditionSearch work={rootId} title={rootLabel} locale={o.locale} />}
       {filter.controls && (
         <details className="group/filter min-w-0 open:space-y-2">
           <NativeDisclosureSummary className={literaryStyle.disclosure}>

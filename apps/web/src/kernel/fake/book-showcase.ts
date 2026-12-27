@@ -99,6 +99,7 @@ const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit:
 export type BookScenario =
   | 'branching-sequels'
   | 'edition-reading'
+  | 'edition-bookmark-retry'
   | 'edition-coverage'
   | 'isbn-comparison'
   | 'rich'
@@ -724,6 +725,16 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as PageInput;
   if (!isBookShowcase(input.target.subject)) return;
   const target = input.target;
+  if (
+    visit.scenario === 'edition-bookmark-retry' &&
+    target.subject === book.id &&
+    target.realm === bookRealm &&
+    target.view === 'editions' &&
+    !visit.failed
+  ) {
+    visit.failed = true;
+    return { status: 503, code: 'dependency_unavailable' };
+  }
   const failEditions = visit.scenario === 'failure' && !visit.failed;
   if (failEditions && target.view === 'editions') visit.failed = true;
   return {

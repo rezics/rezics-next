@@ -104,7 +104,9 @@ export type LocalImportContribution<Api> = {
 export type LaunchSetup = {
   issue?: string | undefined;
   playLabel?: string | undefined;
-  requiredChoice?: { label: string; panel: string; focusId: string; message: string } | undefined;
+  requiredChoice?:
+    | { label: string; panel: string; focusId: string; message: string; recovery?: LaunchIssue['action'] }
+    | undefined;
   blocked: boolean;
   revision: string | null | undefined;
   refresh: () => void;
@@ -115,12 +117,15 @@ export type LaunchSetupProps = {
   api: DesktopApi;
   instance: Instance;
   instanceUnavailable: boolean;
+  preparing: boolean;
   children: (setup: LaunchSetup) => ReactNode;
 };
 
 type InstancePresentation = {
   LaunchRecovery?: ComponentType<
-    Pick<GamePanelProps<PluginDesktopApi<'launch-diagnostics'>>, 'api' | 'instance' | 'selectPanel'>
+    Pick<GamePanelProps<PluginDesktopApi<'launch-diagnostics'>>, 'api' | 'instance' | 'selectPanel'> & {
+      primaryAction?: LaunchIssue['action'] | undefined;
+    }
   >;
   LaunchSetup?: ComponentType<LaunchSetupProps>;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;

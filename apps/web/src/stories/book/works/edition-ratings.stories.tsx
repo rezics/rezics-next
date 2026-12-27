@@ -3,9 +3,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ratingCounts } from '../../../features/pages/rating-counts';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
-import { bookReady, BookStory, visit as openView } from '../../support/book-showcase-story';
+import { recordedUnits } from '../../../threads/review-rating-display';
+import { bookReady, visit as openView } from '../../support/book-showcase-story';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { editionFigures } from '../../support/edition-ratings';
+import { editionFigures, notes } from '../../support/edition-ratings';
+import { EditionReviewStory, reviewTitle } from '../../support/edition-reviews';
 import { editions, realmName } from '../../support/release-ratings';
 import { chooseSelectOptionByName } from '../../support/select-option';
 
@@ -13,7 +15,7 @@ const meta = {
   title: 'Book/Works/Edition Ratings',
   id: 'pages-library-edition-ratings',
   parameters: { layout: 'fullscreen' },
-  render: () => <BookStory />,
+  render: () => <EditionReviewStory />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -58,7 +60,47 @@ export const Translation: Story = {
   play: async ({ canvasElement }) => {
     const { column } = await compare(canvasElement);
     await expect(await column(1).findByText(new Intl.NumberFormat(getLocale()).format(3.2))).toBeVisible();
+    for (const [index, id] of editions.targets.entries()) {
+      const link = column(index).getByRole('link');
+      await expect(link).toHaveAttribute('target', '_blank');
+      const url = new URL((link as HTMLAnchorElement).href);
+      await expect(url.pathname).toContain('/subjects/' + id + '/');
+      await expect(url.searchParams.get('reviewPlace')).toBe(editions.question.realmId);
+      await expect(url.searchParams.get('ratingQuestionId')).toBe(editions.question.id);
+    }
   },
+};
+
+async function checkReviewWindow(canvasElement: HTMLElement, hardcover: boolean) {
+  const visit = new URLSearchParams(window.location.search).get('visit');
+  const selected = visit && new URL(visit, window.location.origin).searchParams.get('ratingQuestionId');
+  const question = selected === notes.id ? notes : editions.question;
+  const canvas = within(canvasElement);
+  await waitFor(() =>
+    expect(canvasElement.querySelector('[data-review-criterion]')).toHaveTextContent(question.meaning),
+  );
+  if (!hardcover || question === notes) {
+    await expect(await canvas.findByText(m.literary_edition_cited_reviews_empty())).toBeVisible();
+    await expect(canvas.queryByText(reviewTitle)).toBeNull();
+    return;
+  }
+  await expect(await canvas.findByRole('link', { name: reviewTitle })).toBeVisible();
+  const score = canvasElement.querySelector('[data-slot="subject-review"] [data-slot="review-score"]');
+  await expect(score).toHaveTextContent(recordedUnits(0, getLocale()));
+  await expect(score).toHaveTextContent(m.review_rating_scale_unknown());
+  await expect(score).not.toHaveTextContent('/');
+}
+
+export const CitedReviews: Story = {
+  render: () => <EditionReviewStory edition={0} />,
+  beforeEach: () => editionFigures().prepare(),
+  play: ({ canvasElement }) => checkReviewWindow(canvasElement, true),
+};
+
+export const NoCitedReviews: Story = {
+  render: () => <EditionReviewStory edition={1} />,
+  beforeEach: () => editionFigures().prepare(),
+  play: ({ canvasElement }) => checkReviewWindow(canvasElement, false),
 };
 
 let visit: ReturnType<typeof editionFigures>;

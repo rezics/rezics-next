@@ -146,11 +146,17 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         ? ratingSources.question.value
         : undefined;
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
-  const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
-  const selectedQuestion = useSelectedReviewQuestion(
-    primary && paged ? publicRegion.request?.reviewQuery?.ratingQuestionId : undefined,
+  const editionQuestion = publicRegion.state === 'ready' ? publicRegion.editionQuestion : undefined;
+  const reviewQuestion =
+    pageQuestion ??
+    (editionQuestion === undefined && citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
+  const globalQuestion = useSelectedReviewQuestion(
+    primary && paged && publicRegion.state === 'ready' && editionQuestion === undefined
+      ? publicRegion.request?.reviewQuery?.ratingQuestionId
+      : undefined,
     locale,
   );
+  const selectedQuestion = editionQuestion === undefined ? globalQuestion : (editionQuestion ?? undefined);
   const total =
     !following.active && region.state === 'ready' && !region.request?.cursor
       ? communityWindowCount(threads.length, next, region.reviewTotal)

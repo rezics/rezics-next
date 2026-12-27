@@ -239,6 +239,33 @@ test('inspection identifies the file and Cancel returns focus without sending a 
   }
 });
 
+test('a processing Knowledge image can lose editor retry advice independently of the file removal review', async () => {
+  const h = await mount();
+  try {
+    const { m } = await import('../src/paraglide/messages.js');
+    const file = h.props.page.entries[0]!;
+    file.purpose = 'knowledge-image';
+    file.state = 'uploaded';
+    file.actions.read = null;
+    file.actions.resume = { operationId: 'media.read_reservation', mode: 'processing', requiresOriginalFile: true };
+    await h.render();
+    await h.select(0);
+    expect(h.host.textContent).toContain(m.editor_retry_upload());
+    await h.click(h.button(m.own_media_remove()));
+    file.actions.resume = null;
+    await h.render();
+    expect(h.host.textContent).not.toContain(m.editor_retry_upload());
+    expect(h.host.textContent).toContain(m.own_media_knowledge_reopen({ knowledge: m.knowledge_navigation_heading() }));
+    const confirm = h.button(m.own_media_confirm_remove());
+    const description = document.getElementById(confirm.getAttribute('aria-describedby')!)!;
+    expect(description.textContent).toContain(m.own_media_knowledge_remove());
+    expect(document.activeElement).toBe(h.button(m.own_media_cancel()));
+    expect(h.calls).toHaveLength(0);
+  } finally {
+    await h.close();
+  }
+});
+
 test('replacing a preview destination drops the previous image without loading its replacement', async () => {
   const h = await mount();
   try {

@@ -30,6 +30,7 @@ import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { SubjectEditHeading } from './subject-edit-layout';
 import { ResourceIdentifier } from '../../resource-identifier';
+import { fileDescriptionLanguage } from './file-description-language';
 import { termsLanguageFragment, type FileDescriptionEntry } from './subject-terms-link';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { languageName } from '../../subject/language';
@@ -279,6 +280,9 @@ function SubjectTermsPageLive({
         : undefined;
   const restored = useRef(false);
   const fileEntry = base?.subject.type === 'schema:MediaObject' && !base.profileHref ? fileDescription : undefined;
+  const tagLabel = (tag: string) => (fileEntry ? fileDescriptionLanguage(tag, locale) : tag);
+  const tagName = (tag: string) => (fileEntry ? undefined : languageName(tag, locale));
+  const existingUnspecified = fileEntry && base && Object.hasOwn(base.subject.descriptions, 'und');
   if (base && !restored.current) {
     restored.current = true;
     if (fileEntry) {
@@ -986,8 +990,8 @@ function SubjectTermsPageLive({
         {languages.map((tag) => (
           <div key={tag} className="flex min-w-0 flex-col gap-1">
             <dt className="font-medium">
-              {languageName(tag, locale) && <>{languageName(tag, locale)} </>}
-              <bdi className="text-sm text-muted-foreground">{tag}</bdi>
+              {tagName(tag) && <>{tagName(tag)} </>}
+              <bdi className="text-sm text-muted-foreground">{tagLabel(tag)}</bdi>
             </dt>
             {termFields.map((field) => (
               <dd key={field} className="text-sm">
@@ -1125,7 +1129,10 @@ function SubjectTermsPageLive({
                 {
                   action: activeDecision?.remove
                     ? m.catalogue_create_remove_language({}, options)
-                    : m.catalogue_terms_discard_language({ language: activeDecision?.language ?? language }, options),
+                    : m.catalogue_terms_discard_language(
+                        { language: tagLabel(activeDecision?.language ?? language) },
+                        options,
+                      ),
                 },
                 options,
               )}
@@ -1143,7 +1150,10 @@ function SubjectTermsPageLive({
             >
               {activeDecision?.remove
                 ? m.catalogue_create_remove_language({}, options)
-                : m.catalogue_terms_discard_language({ language: activeDecision?.language ?? language }, options)}
+                : m.catalogue_terms_discard_language(
+                    { language: tagLabel(activeDecision?.language ?? language) },
+                    options,
+                  )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1312,21 +1322,32 @@ function SubjectTermsPageLive({
                     disabled={busy || !!activeDecision}
                     onValueChange={(nextSelectValue) => navigateLanguage(nextSelectValue ?? '')}
                   >
-                    <SelectTrigger className={selectClassName} id={domId('language')}>
+                    <SelectTrigger
+                      className={selectClassName}
+                      id={domId('language')}
+                      aria-describedby={existingUnspecified ? domId('file-language-help') : undefined}
+                    >
                       <SelectValue
                         placeholder={fileEntry ? m.software_file_description_choose({}, options) : undefined}
-                      />
+                      >
+                        {fileEntry && language ? tagLabel(language) : undefined}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
                         {languages.map((tag) => (
                           <SelectItem key={tag} data-value={tag} value={tag}>
-                            {languageName(tag, locale) ? `${languageName(tag, locale)} · ${tag}` : tag}
+                            {tagName(tag) ? `${tagName(tag)} · ${tag}` : tagLabel(tag)}
                           </SelectItem>
                         ))}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                  {existingUnspecified && (
+                    <FieldDescription id={domId('file-language-help')}>
+                      {m.software_file_description_und({ language: tagLabel('und') }, options)}
+                    </FieldDescription>
+                  )}
                 </Field>
                 {guestReturnTo ? (
                   <div className="self-end">
@@ -1389,8 +1410,8 @@ function SubjectTermsPageLive({
                   className="scroll-mt-24 text-xl font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                 >
                   {guestReturnTo ? m.candidate_current({}, options) : m.creator_editions_draft({}, options)} ·{' '}
-                  {languageName(language, locale) ?? language}
-                  {languageName(language, locale) && (
+                  {tagName(language) ?? tagLabel(language)}
+                  {tagName(language) && (
                     <span className="ms-2 text-sm font-normal text-muted-foreground">{language}</span>
                   )}
                 </ContentItemHeading>
@@ -1495,7 +1516,7 @@ function SubjectTermsPageLive({
                         aria-describedby={domId('discard-help')}
                         onClick={(event) => requestLocalAction(false, event.currentTarget)}
                       >
-                        {m.catalogue_terms_discard_language({ language }, options)}
+                        {m.catalogue_terms_discard_language({ language: tagLabel(language) }, options)}
                       </Button>
                       {canRemoveLanguage && (
                         <Button
@@ -1515,6 +1536,7 @@ function SubjectTermsPageLive({
                     </p>
                   </div>
                   <TermsDraftReview
+                    tagLabel={tagLabel}
                     id={domId('unsaved')}
                     edits={edits}
                     language={language}
@@ -1557,7 +1579,7 @@ function SubjectTermsPageLive({
                               });
                             }}
                           >
-                            {target.tag}:{' '}
+                            {tagLabel(target.tag)}:{' '}
                             {target.aliasIndex === undefined
                               ? fieldLabel(target.field)
                               : m.rwaliasentry_line({ line: String(target.aliasIndex + 1) }, options)}
@@ -1636,6 +1658,7 @@ function SubjectTermsPageLive({
               )}
               {resolving && resolved && comparison?.state === 'ready' && (
                 <TermsConflictResolution
+                  tagLabel={tagLabel}
                   changes={resolved.changes}
                   choices={choices}
                   replacements={replacements}

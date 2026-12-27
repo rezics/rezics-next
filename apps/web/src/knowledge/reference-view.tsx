@@ -22,6 +22,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../document-body';
 import { readingHref } from '../conversations/addresses';
+import { candidateContext } from '../features/catalogue/candidate-context';
+import { valueCitations } from '../features/catalogue/value-evidence';
+import { valueExplanationHref } from '../features/catalogue/value-explanation';
 import { subjectHref } from '../subject/subject-href';
 import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance } from './public-read';
 import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeLink } from './workspace';
@@ -214,6 +217,7 @@ export function KnowledgeReferenceList({
   localNotebookId,
   inspectable = true,
   openInNewTab = false,
+  linkToPublicFact = false,
   embedded = false,
   places,
   factPassage,
@@ -227,6 +231,8 @@ export function KnowledgeReferenceList({
   localNotebookId?: string | undefined;
   inspectable?: boolean | 'facts';
   openInNewTab?: boolean;
+  /** Private notes can return to the public evidence after a matching anonymous inspection. */
+  linkToPublicFact?: boolean;
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
   places?: ReadingPlaces;
@@ -245,7 +251,15 @@ export function KnowledgeReferenceList({
   const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: 'focus' | 'scroll' | null } | null>(
     null,
   );
-  const key = JSON.stringify([body, references, locale, privateTargets, localNotebookId, inspectable]);
+  const key = JSON.stringify([
+    body,
+    references,
+    locale,
+    privateTargets,
+    localNotebookId,
+    inspectable,
+    linkToPublicFact,
+  ]);
   const current = useRef({ key: '', generation: 0, active: true, context: null as InspectionContext | null });
   if (current.current.key !== key) {
     current.current.key = key;
@@ -356,6 +370,19 @@ export function KnowledgeReferenceList({
     else origin.control.scrollIntoView?.({ block: 'center' });
   }
   if (!references.length) return null;
+  const evidenceHref =
+    linkToPublicFact && openInNewTab && result?.state === 'fact'
+      ? valueExplanationHref(
+          {
+            id: result.target.subjectId,
+            title: result.title,
+            property: result.target.property,
+            statement: result.target.statementId,
+            context: candidateContext,
+          },
+          locale,
+        ) + valueCitations
+      : undefined;
   const linkProps = openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {};
   const newTabHint = openInNewTab && (
     <>
@@ -563,7 +590,18 @@ export function KnowledgeReferenceList({
             <p role="status">{copy.loading}</p>
           ) : result?.state === 'fact' || result?.state === 'changed' ? (
             <>
-              <FactPreview locale={locale} result={result} />
+              <FactPreview locale={locale} result={result}>
+                {evidenceHref && (
+                  <a
+                    href={evidenceHref}
+                    {...linkProps}
+                    className={`${knowledgeLink} min-h-11 text-sm md:pointer-fine:min-h-7`}
+                  >
+                    {m.value_why({}, { locale: locale as never })}
+                    {newTabHint}
+                  </a>
+                )}
+              </FactPreview>
               <KnowledgeDetails label={copy.details}>
                 <ReferenceIdentity reference={reference} locale={locale} />
               </KnowledgeDetails>
@@ -693,6 +731,7 @@ export function KnowledgeReferenceBody({
   references,
   inspectable = true,
   openInNewTab = true,
+  linkToPublicFact = false,
   inspect,
   mediaSelection = null,
   visitKey,
@@ -706,6 +745,7 @@ export function KnowledgeReferenceBody({
   inspectable?: boolean | 'facts';
   inspect?: ReferenceInspector;
   openInNewTab?: boolean;
+  linkToPublicFact?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;
   visitKey?: string;
   bodyRef?: RefObject<HTMLDivElement | null>;
@@ -746,6 +786,7 @@ export function KnowledgeReferenceBody({
         locale={props.locale}
         inspectable={inspectable}
         openInNewTab={openInNewTab}
+        linkToPublicFact={linkToPublicFact}
       />
     </>
   );

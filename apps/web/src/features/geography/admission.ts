@@ -9,7 +9,10 @@ export type GeoAdmission =
 
 const disconnectedClient = new QueryClient();
 
-export function useGeoAdmission(gate: 'geo_read' | 'geo_manage' = 'geo_read'): GeoAdmission {
+export function useGeoAdmission(
+  gate: 'geo_read' | 'geo_manage' = 'geo_read',
+  refresh: 'live' | 'shared' = 'live',
+): GeoAdmission {
   useSession();
   const client = useContext(QueryClientContext) ?? disconnectedClient;
   const lifetime = viewerExposureLifetime(client);
@@ -17,13 +20,15 @@ export function useGeoAdmission(gate: 'geo_read' | 'geo_manage' = 'geo_read'): G
   const observation = snapshot.state === 'signed-in' ? snapshot.observation : undefined;
   const options = useMemo(() => viewerExposureQuery(observation), [observation]);
   const result = useQuery(
-    {
-      ...options,
-      refetchOnMount: 'always',
-      refetchOnReconnect: 'always',
-      refetchOnWindowFocus: 'always',
-      refetchInterval: 30_000,
-    },
+    refresh === 'shared'
+      ? options
+      : {
+          ...options,
+          refetchOnMount: 'always',
+          refetchOnReconnect: 'always',
+          refetchOnWindowFocus: 'always',
+          refetchInterval: 30_000,
+        },
     client,
   );
 

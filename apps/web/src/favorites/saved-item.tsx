@@ -15,6 +15,7 @@ type Identity = {
   title: string;
   label: string;
   saved?: string;
+  lastSave?: string;
   post?: { thread: string; time: string; createdAt: string };
 };
 function savedTime(entry: Entry) {
@@ -64,8 +65,15 @@ function postIdentity(target: Target | null) {
   return { title, label: [title, thread, time].join(' · '), post: { thread, time, createdAt: target.post.createdAt } };
 }
 
+export function savedIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: string): Identity {
+  const identity = sourceIdentity(entry, rows, lastSavedId);
+  if (!lastSavedId || entry.id !== lastSavedId) return identity;
+  const lastSave = m.favorites_last_save();
+  return { ...identity, lastSave, label: identity.label + ' · ' + lastSave };
+}
+
 // Add a suffix only when two visible sources would otherwise be indistinguishable.
-export function savedIdentity(entry: Entry, rows: readonly Entry[]): Identity {
+function sourceIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: string): Identity {
   const title = name(entry.target);
   const key = (value: string) => value.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
   const id = source(entry);
@@ -91,7 +99,13 @@ export function savedIdentity(entry: Entry, rows: readonly Entry[]): Identity {
       );
     return { ...identity, title: identity.title + suffix, label: identity.label + suffix };
   }
-  const peers = rows.filter((other) => source(other) !== id && key(name(other.target)) === key(title));
+  // The receipt already distinguishes one row. Leave its namesake unchanged if this source closes.
+  const peers = rows.filter(
+    (other) =>
+      (!lastSavedId || (entry.id !== lastSavedId && other.id !== lastSavedId)) &&
+      source(other) !== id &&
+      key(name(other.target)) === key(title),
+  );
   if (!peers.length && (!entry.target || entry.target.title)) return { title, label: title };
   // Only the owner receives the save time. A visitor or a same-minute collision needs an exact reference.
   const time = savedTime(entry);
@@ -123,7 +137,7 @@ export function SavedItem({
   children?: ReactNode;
 }) {
   const { label } = kind(target);
-  const { title, saved, post } = identity;
+  const { title, saved, post, lastSave } = identity;
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3">
       <SavedItemVisual target={target} />
@@ -131,7 +145,7 @@ export function SavedItem({
         {target ? (
           <a
             data-saved-source=""
-            aria-label={saved ? identity.label : undefined}
+            aria-label={saved || lastSave ? identity.label : undefined}
             href={resourceHref(getLocale(), target) ?? undefined}
             onClick={onVisit}
             className="inline-block max-w-full rounded-sm font-semibold leading-6 underline-offset-4 hover:underline focus-visible:underline"
@@ -153,8 +167,9 @@ export function SavedItem({
         ) : (
           <p className="font-medium text-muted-foreground">{title}</p>
         )}
-        {(label || detail || saved) && (
+        {(label || detail || saved || lastSave) && (
           <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+            {lastSave && <span className="font-medium text-foreground">{lastSave}</span>}
             {label && <span>{label}</span>}
             {saved && <span>{saved}</span>}
             {detail}

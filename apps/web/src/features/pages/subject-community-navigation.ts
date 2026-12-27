@@ -7,9 +7,12 @@ import { subjectCommunityVisitReturn, subjectVisitReturn } from './subject-visit
 const communityNode = /^[A-Za-z0-9_-]{1,64}$/u;
 
 /** A new place starts a fresh window for this same work. */
-export function placedReviewsHref(href: string, place: string) {
+export function placedReviewsHref(href: string, place: string, ratingQuestionId?: string) {
   const { pathname } = new URL(href, 'https://rezics.invalid');
-  return place === GLOBAL ? pathname : pathname + '?reviewPlace=' + encodeURIComponent(place);
+  const search = new URLSearchParams();
+  if (place !== GLOBAL) search.set('reviewPlace', place);
+  if (ratingQuestionId) search.set('ratingQuestionId', ratingQuestionId);
+  return search.size ? pathname + '?' + search : pathname;
 }
 
 function setReviewQuery(search: URLSearchParams, request: CommunityRequest) {

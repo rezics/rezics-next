@@ -3,7 +3,7 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ChevronDown } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRetryWait } from '../../../kernel/use-retry-wait';
 import { m } from '../../../paraglide/messages.js';
@@ -14,13 +14,14 @@ import { ReviewPageControls, useReviewPage } from '../../../threads/review-page'
 import { readReviewRatingChoices } from '../../../threads/review-vote-read';
 import { readReleaseQuestions } from '../../pages/release-question-options';
 import { admitPopulationEnvelope } from '../../pages/population-envelope-admission';
+import { placedReviewsHref } from '../../pages/subject-community-navigation';
 import { ratingCounts } from '../../pages/rating-counts';
 import { readSubjectRatingPopulations } from '../../pages/subject-rating-populations-actions';
 import { useRatingPopulations } from '../../pages/subject-rating-populations-view';
 import type { Figure } from '../../pages/subject-ratings';
 import { WorkRatingDistribution, workRatingBands } from '../../pages/work-rating-distribution';
 
-type Edition = { id: string; title: string; label: string };
+type Edition = { id: string; title: string; label: string; reviewsHref: string | undefined };
 type Pair = { editions: Edition[]; locale: string; realm?: string | undefined };
 type Visit = Pair & { viewer: string; credential: string };
 type Choice = RatingQuestion & { name: string; cursor: string | null };
@@ -327,14 +328,14 @@ function Figures({
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-x-4 border-t pt-3" aria-live="polite">
-        {editions.map(({ id, title, label }) => (
+        {editions.map(({ id, title, label, reviewsHref }) => (
           <div
             key={id}
             data-edition={id}
             role="group"
             tabIndex={-1}
             aria-label={title}
-            className="row-span-2 grid min-w-0 grid-rows-subgrid gap-y-1 tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
+            className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1 tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
           >
             <p className="font-medium">{label}</p>
             <MemberFigure
@@ -346,6 +347,23 @@ function Figures({
               expanded={chart === id}
               toggle={() => expand(chart === id ? undefined : id)}
             />
+            {reviewsHref && results[id]?.figure && (
+              <a
+                className="inline-flex min-h-11 items-center gap-1 justify-self-start underline underline-offset-4"
+                href={placedReviewsHref(reviewsHref, realm, question.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>
+                  {m.literary_edition_cited_reviews({ place: question.name })}
+                  <span className="sr-only">
+                    {' '}
+                    · {label} · {question.meaning} · {m.catalogue_context_new_tab()}
+                  </span>
+                </span>
+                <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+              </a>
+            )}
           </div>
         ))}
       </div>
