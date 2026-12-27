@@ -107,6 +107,7 @@ function fieldNotes() {
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
 type Scenario =
+  | 'forms'
   | 'tags'
   | 'find'
   | 'calendar'
@@ -210,6 +211,34 @@ function setup(mode: Scenario) {
     const outside = new Date(Date.parse(start) - 1).toISOString();
     items.push(entry(version(fromPlainText('Outside this week.'), [], outside)));
   }
+  if (mode === 'forms') {
+    const report = (text: string, mark?: 'spoiler' | 'link') => {
+      const body = fromPlainText(text);
+      if (!mark) return body;
+      const doc = structuredClone(body.doc);
+      const line = doc.content!.at(-1)!.content![0]!;
+      line.marks = [
+        mark === 'spoiler' ? { type: mark } : { type: mark, attrs: { href: 'https://example.org/private' } },
+      ];
+      return parseDocument({ ...body, doc });
+    };
+    items[0]!.revisions[0]!.body = report('River log\nStation: North\nTemperature: 12°C');
+    items[1]!.revisions[0]!.body = report(
+      'River log\nStation: North\n' + 'Field notes. '.repeat(14) + '\nPermit: confidential',
+      'spoiler',
+    );
+    items[0]!.tags = ['River log', 'Morning'];
+    items[1]!.tags = ['River log', 'Afternoon'];
+    const stamp = '2026-11-17T10:00:00.000Z';
+    const first = 'Field report\nStation: ___\nDepth (cm): 17\nObserver: Casey\nThe gate was unlocked.\n';
+    for (const [index, tail] of ['Current: rapid', 'Turbidity: high'].entries()) {
+      const source = entry(version(report(first + tail, 'link'), [knowledgeCreateSubject.id, null], stamp));
+      source.memoId = '515a5b95-5a00-48d6-ac1b-4e0bfad05ad' + (2 - index);
+      source.tags = ['River survey', 'Team A'];
+      source.pinned = true;
+      items.push(source);
+    }
+  }
   if (mode === 'archive') {
     for (let i = 21; i < 137; i++) {
       const thought =
@@ -230,10 +259,10 @@ function setup(mode: Scenario) {
     tagRetry: mode === 'tags',
     tagDelay: mode === 'tags',
     slow: mode === 'find',
-    changedMatch: mode === 'find' ? items[1152]?.memoId : undefined,
+    changedMatch: mode === 'find' ? items[1152]?.memoId : mode === 'forms' ? items[0]?.memoId : undefined,
     inspected: false,
     lost: mode === 'lost',
-    failedRead: mode === 'lost' || mode === 'week',
+    failedRead: mode === 'lost' || mode === 'week' || mode === 'forms',
     newRevision: mode === 'week' ? items[0]?.memoId : undefined,
     conflict: mode === 'conflict',
     removed: mode === 'removed',

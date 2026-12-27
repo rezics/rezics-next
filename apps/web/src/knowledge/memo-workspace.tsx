@@ -1,4 +1,4 @@
-import type { EditorEditPositionRestorer } from '@rezics/editor';
+import { findSnapshotPassages, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
@@ -12,6 +12,7 @@ import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } fr
 import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
+import { MemoTemplates } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
@@ -136,7 +137,8 @@ export function MemoWorkspace({
   const [organization, setOrganization] = useState(() => organize());
   const timelineRef = useRef<HTMLDivElement>(null);
   const [undo, setUndo] = useState<MemoReceipt>();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | 'form'>(false);
+  const firstBlank = useRef<DocumentSnapshot | undefined>(undefined);
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
@@ -206,7 +208,18 @@ export function MemoWorkspace({
   const [missed, setMissed] = useState(false);
   const reveal = useMemo(
     () => (restore: EditorEditPositionRestorer | null) => {
-      if (!restore || !hit || !head) return;
+      if (!restore) return;
+      if (firstBlank.current && !head) {
+        const value = firstBlank.current;
+        const frame = requestAnimationFrame(() => {
+          firstBlank.current = undefined;
+          if (!operations.current() || pending.current || body.current !== value) return;
+          const [blank] = findSnapshotPassages(value, '___', 0, 1).passages;
+          if (blank) restore(blank);
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+      if (!hit || !head) return;
       const frame = requestAnimationFrame(() => {
         if (!operations.current() || pending.current || body.current !== head.body) return;
         if (hit.versionId !== head.versionId || hit.revisionId !== head.revisionId) {
@@ -220,7 +233,7 @@ export function MemoWorkspace({
       });
       return () => cancelAnimationFrame(frame);
     },
-    [operations, hit, head],
+    [operations, hit, head, editor],
   );
 
   function moveFocus() {
@@ -262,6 +275,7 @@ export function MemoWorkspace({
   }
 
   function reset(copy?: DocumentSnapshot) {
+    firstBlank.current = undefined;
     retire();
     locked.current = false;
     setLifecycle(false);
@@ -462,6 +476,32 @@ export function MemoWorkspace({
         <ProductHeading product="notes" />
         <div className="ms-auto flex flex-wrap items-center gap-x-2">
           {notebooks}
+          {!capture && operations.can('create') && (
+            <MemoTemplates
+              operations={operations}
+              locale={locale}
+              head={head}
+              disabled={dirty || blocked || body.current !== base.current}
+              editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
+              insert={(value, tags) => {
+                if (
+                  pending.current ||
+                  dirty ||
+                  locked.current ||
+                  blocked ||
+                  body.current !== base.current ||
+                  !operations.current()
+                )
+                  return false;
+                reset(value);
+                firstBlank.current = value;
+                setCopied('form');
+                setOrganization({ ...organize(), tags });
+                focusEditor();
+                return true;
+              }}
+            />
+          )}
           <MemoPortability
             operations={operations}
             locale={locale}
@@ -493,7 +533,7 @@ export function MemoWorkspace({
         >
           {!head && copied && !blocked && (
             <p className="text-sm text-muted-foreground" role="status">
-              {m.notes_daily_hint()}
+              {copied === 'form' ? m.notes_form_draft() : m.notes_daily_hint()}
             </p>
           )}
           {!head && !blocked && resume && !copied && operations.can('read') && (
