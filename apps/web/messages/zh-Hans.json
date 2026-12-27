@@ -14407,6 +14407,7 @@
   "research_list_empty": "请至少选择一条可用引文。",
   "research_list_reopen": "重新打开并核实这些来源",
   "research_list_title": "公开引文列表",
+  "research_list_view": "查看 Markdown",
   "research_missing": "此来源已不再公开或与引文不符。",
   "research_notes": "已保存的笔记",
   "research_paste": "已发布笔记或段落的链接",

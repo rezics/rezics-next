@@ -79,7 +79,7 @@ function Delivery({ rows, href }: { rows: Citation[]; href: string | null }) {
           {status}
         </p>
       )}
-      <KnowledgeDetails label={m.thread_portable_format_markdown()}>
+      <KnowledgeDetails label={m.research_list_view()}>
         <Textarea
           readOnly
           dir="ltr"
@@ -107,6 +107,7 @@ export function CitationList({
     getLocale(),
     selected.map((row) => row.request),
   );
+  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' });
   const peers = rows.map((row) => row.revisionId);
   function toggle(row: Citation, checked: boolean) {
     const next = rows.filter((item) => (item === row ? checked : selected.includes(item)));
@@ -135,6 +136,7 @@ export function CitationList({
                 [{row.number}] <bdi>{row.title}</bdi>
               </span>
               <span className="text-muted-foreground">
+                <time dateTime={row.publishedAt}>{date.format(new Date(row.publishedAt))}</time> ·{' '}
                 <bdi dir="ltr" className="font-mono text-xs">
                   {shortenIdentifier(row.revisionId, peers)}
                 </bdi>{' '}

@@ -14407,6 +14407,7 @@
   "research_list_empty": "Sélectionnez au moins une référence disponible.",
   "research_list_reopen": "Rouvrir et vérifier ces sources",
   "research_list_title": "Liste des références publiques",
+  "research_list_view": "Afficher le Markdown",
   "research_missing": "Cette source n’est plus publique ou ne correspond plus à la citation.",
   "research_notes": "Notes enregistrées",
   "research_paste": "Lien vers une note publiée ou un passage",

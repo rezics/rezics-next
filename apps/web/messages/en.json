@@ -14407,6 +14407,7 @@
   "research_list_empty": "Select at least one available citation.",
   "research_list_reopen": "Reopen and check these sources",
   "research_list_title": "Public citation list",
+  "research_list_view": "View Markdown",
   "research_missing": "This exact source is no longer public or no longer matches the citation.",
   "research_notes": "Saved notes",
   "research_paste": "Published note or passage link",
