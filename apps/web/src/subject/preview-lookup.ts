@@ -92,6 +92,9 @@ const readPreviews = createServerFn({ method: 'GET', strict: false })
         cover: summary.cover,
         artwork,
         ...(typeLabel ? { typeLabel } : {}),
+        ...(data.originalsOnly && data.expectedReader === null && summary.description?.value
+          ? { description: summary.description.value }
+          : {}),
       },
     }));
   });
@@ -137,8 +140,8 @@ const readCharacters = createServerFn({ method: 'GET', strict: false })
     return { ids: [...new Set(ids)], next: page.data.next, caughtUp: page.data.freshness.caught_up };
   });
 
-/** One editor window, bound to the author. A redirect never supplies the label of a saved link. */
-export async function readOriginalSubjectWindow(ids: string[], expectedReader: string, signal: AbortSignal) {
+/** One editor window, public or bound to the author. A redirect never supplies the label of a saved link. */
+export async function readOriginalSubjectWindow(ids: string[], expectedReader: string | null, signal: AbortSignal) {
   signal.throwIfAborted();
   const locale = getLocale();
   const page = await readPreviews({ data: { ids, expectedReader, locale, originalsOnly: true }, signal });

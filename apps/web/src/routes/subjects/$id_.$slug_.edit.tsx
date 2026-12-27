@@ -1,3 +1,4 @@
+import { replyReference } from '../../threads/reply-evidence';
 import { loadSourceUpdates } from '../../features/catalogue/source-updates-actions';
 import { galleryItemHref } from '../../features/catalogue/subject-gallery/return';
 import { CorrectionEntry } from '../../features/catalogue/correction-entry';
@@ -93,7 +94,9 @@ const canonicalEditor = createServerFn({ method: 'GET', strict: false })
       throw redirect(
         canonicalRedirect(
           `${subjectHref({ id: canonical.value.id, label: canonical.value.label }, data.locale).href}/edit`,
-          retireFactsPublicVisit(data.search),
+          canonical.value.id !== data.id && new URLSearchParams(data.search).has('reply')
+            ? '?origin=!'
+            : retireFactsPublicVisit(data.search),
         ),
       );
     }
@@ -142,12 +145,15 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
       input.returnTo === undefined
         ? input.openingEstimate
         : undefined;
+    const reply = replyReference(input.reply);
     const invalidField =
+      (input.reply !== undefined && (!reply || Object.keys(input).some((key) => key !== 'reply'))) ||
       (input.openingEstimate !== undefined && !openingEstimate) ||
       (input.property !== undefined && !property) ||
       (input.statement !== undefined && (!statement || !uuid.test(statement) || !property));
     return {
       origin,
+      reply,
       publicReturn,
       openingEstimate,
       property,
@@ -166,6 +172,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/edit')({
   },
   loaderDeps: ({ search }) => ({
     origin: search.origin,
+    reply: search.reply,
     publicReturn: search.publicReturn,
     openingEstimate: search.openingEstimate,
     returnTo: search.returnTo,
@@ -196,7 +203,7 @@ function CorrectionRoute(): ReactElement {
   const { id, label, typeId, summary, visit } = Route.useLoaderData();
   const searchStr = useLocation({ select: (location) => location.searchStr });
   const { slug } = Route.useParams();
-  const { openingEstimate, property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } =
+  const { reply, openingEstimate, property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } =
     Route.useSearch();
   const locale = getLocale();
   const visitIdentity =
@@ -215,6 +222,7 @@ function CorrectionRoute(): ReactElement {
     id,
     locale,
     visitIdentity,
+    reply,
     reviewInvalid,
     openingEstimate,
     property,
@@ -393,6 +401,7 @@ function CorrectionRoute(): ReactElement {
     const href = subjectHref({ id, label }, locale).href;
     // Keep only admitted operands on the sign-in round trip.
     const resumeQuery = new URLSearchParams();
+    if (reply) resumeQuery.set('reply', reply.postId + '.' + reply.revisionId);
     if (property) resumeQuery.set('property', property);
     if (statement) resumeQuery.set('statement', statement);
     if (reviewProperty && candidate && context) {
@@ -422,7 +431,7 @@ function CorrectionRoute(): ReactElement {
   }
   function guestFieldTarget(field: string, source: string | null) {
     // A scoped public visit is atomic. Never drop its realm, return address or explicit fresh read.
-    if (visit.kind !== 'legacy' || returnTo) return guestReturnTo!;
+    if (visit.kind !== 'legacy' || returnTo || reply) return guestReturnTo!;
     const fields = new URLSearchParams({ property: field });
     if (source) fields.set('statement', source);
     return `${subjectHref({ id, label }, locale).href}/edit?${fields}`;
@@ -468,7 +477,8 @@ function CorrectionRoute(): ReactElement {
         {correctionReturnLink}
         <SubjectFacts
           countSuggestion={countSuggestion}
-          key={JSON.stringify([visitKey, state])}
+          replySource={reply && (guest || reader) ? { ...reply, reader: reader ?? null } : undefined}
+          key={JSON.stringify([visitKey, state, reply && reader])}
           guestTarget={guest ? guestFieldTarget : undefined}
           onlyProperty={property}
           initial={initial}

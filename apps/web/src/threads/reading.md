@@ -195,6 +195,28 @@ stay out of ordinary summary labels. No private text, credentials or history cur
 Prepared revision-history stories exercise loaded, inspected, removed, partial-failure and terminal states at
 390px and 1280px, in both themes; prepared fixtures do not establish native response authorization.
 
+## Cite a reply in a Wiki proposal
+
+Use the [Wiki correction flow](../../../../docs/products/knowledge/wiki.md#follow-up-on-a-helpful-reply)
+for a published discussion reply. The accepted card owns its recorded revision. A reply menu
+owns the rendered revision. The exact reader owns the selected revision. Never substitute a
+newer head, an opening, a parent, an inferred mention or a Realm’s dedicated Subject.
+
+Opening the chooser or changing its page reads the exact Post revision and current Thread
+once publicly and again for a signed-in reader, under one eight-second deadline. Only IDs
+present on that revision, the discussion and its opening in both reads qualify. A valid
+origin may reorder them. The native limit is 128. Resolve four original public Subject
+previews per window. Report missing labels, redirects and failed reads without substituting
+another identity. Retire the chooser with its reader and visit.
+
+Only the target and Post/revision identity travel to the Global facts editor. It rechecks
+the association on entry and once before sealing any new included proposals that cite this
+link. The contributor can add a separate ordinary URL reference. Keep the evidence groups,
+validation, proposal receipt and review under the existing editor. Never send excerpts,
+infer acceptance or invoke direct count writes. Loss blocks the new cited submission and
+preserves the draft for repair. A sealed retry keeps its original command and key. Content
+still decides whether anyone following a submitted URL can read the revision.
+
 ## Document image inspection
 
 Select an inline photo to open the shared media viewer. The photo itself is the keyboard-accessible

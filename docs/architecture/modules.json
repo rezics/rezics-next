@@ -1965,6 +1965,7 @@
         "apps/web/src/ratings/own-votes/readback.ts",
         "apps/web/src/threads/authoring-departure.tsx",
         "apps/web/src/threads/exact-revision-href.ts",
+        "apps/web/src/threads/reply-evidence.ts",
         "apps/web/src/threads/portable-writing.ts",
         "apps/web/src/threads/post-reference-copy.ts",
         "apps/web/src/threads/post-transfer.ts",
