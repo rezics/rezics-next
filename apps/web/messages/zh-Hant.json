@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "選擇「新增圖頁」，貼上貼文特定版本或地圖標記的連結。需要新地圖時，在新分頁發布含互動地圖的區塊貼文，再將連結帶回這裡。請保持此分頁開啟，以免遺失草稿。",
   "atlas_worlddesk_access": "地圖使用你的存取權限，其他讀者可能看不到部分內容。",
   "atlas_worlddesk_without": "模擬無權存取此貼文",
+  "atlas_worlddesk_search": "搜尋草稿中的事件",
   "atlas_worlddesk_author": "作者檢查",
   "atlas_worlddesk_audience": "發布後的讀者 · {audience}",
   "atlas_worlddesk_here": "僅顯示此處的事件",

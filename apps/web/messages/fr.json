@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "Choisissez « Ajouter une planche » et collez le lien d’une version de publication ou d’un repère. Besoin d’une carte ? Publiez une carte interactive dans une publication en blocs dans un autre onglet, puis revenez ici avec le lien. Gardez cet onglet ouvert pour conserver le brouillon.",
   "atlas_worlddesk_access": "Les cartes utilisent vos droits d’accès. Certains lecteurs verront moins de contenu.",
   "atlas_worlddesk_without": "Simuler un refus d’accès à cette publication",
+  "atlas_worlddesk_search": "Rechercher des événements du brouillon",
   "atlas_worlddesk_author": "Vérification par l’auteur",
   "atlas_worlddesk_audience": "En cas de publication · {audience}",
   "atlas_worlddesk_here": "Uniquement les événements de ce lieu",

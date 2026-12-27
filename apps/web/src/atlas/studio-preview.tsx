@@ -2,13 +2,13 @@ import { compareAtlasEvents, type AtlasDetail, type AtlasEvent, type AtlasRefere
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Eye, EyeOff, Pencil } from 'lucide-react';
-import { useRef, useState, type RefObject } from 'react';
+import { ArrowLeft, Eye, EyeOff, Pencil } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { pageSize, usePage } from './exploration-row';
-import { previewDialog, previewTitle } from './gallery-parts';
+import { previewDialog } from './gallery-parts';
 import { AtlasReader, type PreviewScene } from './reader';
 import type { TimelineBlock } from './reader-model';
 import type { StudioSelection } from './studio-events';
@@ -28,7 +28,7 @@ function reasonText(reason: TimelineBlock | undefined) {
   const conditions =
     reason.kind === 'window'
       ? [
-          item.branch,
+          item.branch && m.atlas_reader_branch() + ' · ' + item.branch,
           item.from !== undefined && m.atlas_studio_from() + ' ' + item.from,
           item.until !== undefined && m.atlas_studio_until() + ' ' + item.until,
         ]
@@ -76,8 +76,8 @@ function Events({ atlas, selected, edit, tryEvent, index, visit }: Review) {
         <Input
           type="search"
           className="min-w-0 flex-1 basis-60"
-          aria-label={m.atlas_reader_search()}
-          placeholder={m.atlas_reader_search()}
+          aria-label={m.atlas_worlddesk_search()}
+          placeholder={m.atlas_worlddesk_search()}
           value={query}
           onChange={(event) => search(event.currentTarget.value)}
         />
@@ -227,20 +227,15 @@ export function StudioPreview({
   active,
   entry,
   close,
-  fields,
-  trigger,
 }: {
   atlas: AtlasDetail;
   active: StudioSelection;
   entry: AtlasReference | undefined;
   close: (selection?: StudioSelection) => void;
-  fields: RefObject<HTMLFieldSetElement | null>;
-  trigger: RefObject<HTMLButtonElement | null>;
 }) {
   const [scene, start] = useState({ selection: active, step: 0 });
   const [withoutPosts, change] = useState(new Set<string>());
   const title = useRef<HTMLHeadingElement>(null);
-  const jump = useRef(false);
   const view = {
     id: atlas.id,
     revision: atlas.revision,
@@ -254,27 +249,17 @@ export function StudioPreview({
         if (!open) close();
       }}
     >
-      <DialogContent
-        className={previewDialog}
-        initialFocus={title}
-        finalFocus={() => {
-          const input =
-            (jump.current || active.event) &&
-            fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
-          if (input) {
-            input.scrollIntoView({ block: 'center' });
-            return input;
-          }
-          return trigger.current ?? false;
-        }}
-      >
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 pe-10">
-          <DialogTitle ref={title} tabIndex={-1} className={previewTitle + ' flex-1 basis-48 outline-none'}>
+      <DialogContent className={previewDialog} initialFocus={title} finalFocus={false} showCloseButton={false}>
+        <div className="flex min-w-0 items-center gap-2">
+          <DialogClose
+            render={<Button className="ui-control shrink-0 max-sm:w-11 max-sm:p-0" variant="outline" type="button" />}
+          >
+            <ArrowLeft aria-hidden className="rtl:rotate-180" />
+            <span className="max-sm:sr-only">{m.atlas_worlddesk_return()}</span>
+          </DialogClose>
+          <DialogTitle ref={title} tabIndex={-1} className="min-w-0 wrap-anywhere outline-none">
             {m.studio_workspace_preview()} · <bdi>{atlas.title}</bdi>
           </DialogTitle>
-          <Button className="ui-control-sm" variant="outline" type="button" onClick={() => close()}>
-            {m.atlas_worlddesk_return()}
-          </Button>
         </div>
         <AtlasReader
           key={scene.step}
@@ -291,6 +276,7 @@ export function StudioPreview({
                 selected={
                   state.visit.sheet === view.sheet &&
                   state.visit.at === view.at &&
+                  state.visit.branch === (view.branch ?? atlas.definition.branches[0]) &&
                   state.visit.selection === (view.marker ?? null)
                     ? scene.selection.event
                     : undefined
@@ -301,7 +287,6 @@ export function StudioPreview({
                   title.current?.scrollIntoView({ block: 'start' });
                 }}
                 edit={(event) => {
-                  jump.current = true;
                   close(selection(event));
                 }}
               />

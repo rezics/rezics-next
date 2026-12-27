@@ -857,6 +857,7 @@
   "atlas_visit_first_sheet": "Elige «Añadir hoja» y pega el enlace de una versión de la publicación o de un marcador. ¿Necesitas un mapa? Publica un mapa interactivo en una publicación con bloques en otra pestaña y vuelve aquí con el enlace. Mantén esta pestaña abierta para conservar el borrador.",
   "atlas_worlddesk_access": "Los mapas usan tus permisos. Otros lectores podrían ver menos.",
   "atlas_worlddesk_without": "Simular falta de acceso a esta publicación",
+  "atlas_worlddesk_search": "Buscar eventos del borrador",
   "atlas_worlddesk_author": "Revisión del autor",
   "atlas_worlddesk_audience": "Si se publica · {audience}",
   "atlas_worlddesk_here": "Solo eventos de este lugar",
