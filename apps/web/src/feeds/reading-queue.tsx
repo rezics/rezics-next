@@ -4,7 +4,6 @@ import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
 import { Check, RefreshCw, Undo2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { TextContentPreview } from '../features/feed/content-preview';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -23,10 +22,11 @@ type Props = {
   owner: string;
   resume: QueueVisit | undefined;
   remember: (visit: QueueVisit) => void;
-  refresh: () => void;
+  initialMarked: boolean;
+  refresh: (marked: boolean) => void;
 };
 
-export function ReadingQueue({ ids, authors, owner, resume, remember, refresh }: Props) {
+export function ReadingQueue({ ids, authors, owner, resume, remember, initialMarked, refresh }: Props) {
   const router = useRouter();
   const origin = useReaderCurrentOrigin('issue-queue', operations);
   const locale = getLocale();
@@ -35,7 +35,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, refresh }:
   const active = ids.filter((id) => handles.has(id));
   const sources = JSON.stringify([ids, active]);
   const [queue, show] = useState<Queue>(() =>
-    resume?.sources === sources ? resume.queue : { position: firstPosition(), marked: false },
+    resume?.sources === sources ? resume.queue : { position: firstPosition(), marked: initialMarked },
   );
   const { position, marked } = queue;
   const root = useRef<HTMLDivElement>(null);
@@ -123,7 +123,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, refresh }:
           size="icon"
           aria-label={m.library_progress_index_refresh()}
           disabled={busy}
-          onClick={refresh}
+          onClick={() => refresh(marked)}
         >
           <RefreshCw aria-hidden />
         </Button>
@@ -139,7 +139,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, refresh }:
       ) : expired ? (
         <div role="alert">
           {m.home_feed_cursor()}{' '}
-          <Button variant="outline" className="ui-control" onClick={refresh}>
+          <Button variant="outline" className="ui-control" onClick={() => refresh(marked)}>
             {m.home_feed_restart()}
           </Button>
         </div>
@@ -168,35 +168,34 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, refresh }:
                 const action = read ? m.feeds_queue_mark_unread() : m.feeds_queue_mark_read();
                 return (
                   <li key={item.key} className="grid min-w-0 gap-1 py-2 wrap-anywhere">
-                    <div className="flex flex-wrap items-center gap-x-2 text-sm">
-                      <bdi className="font-medium">{handles.get(item.accountId)}</bdi>
-                      <time className="text-muted-foreground" dateTime={item.at}>
-                        {date.format(new Date(item.at))}
-                      </time>
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <h2 className="min-w-0 text-base font-semibold leading-snug">
+                        <a
+                          className="group grid min-h-11 w-fit scroll-m-20 gap-1"
+                          href={item.href}
+                          data-history-return-key={item.key}
+                          onClick={(event) => open(event, item.href)}
+                        >
+                          <bdi className="group-hover:underline">{item.title}</bdi>
+                          <span className="text-sm font-normal text-muted-foreground">
+                            <bdi>{handles.get(item.accountId)}</bdi> ·{' '}
+                            <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+                          </span>
+                        </a>
+                      </h2>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="ui-control ms-auto"
+                        className="ui-control max-w-[45%] whitespace-normal"
                         disabled={pending}
                         focusableWhenDisabled
-                        aria-label={action + ' · ' + item.title}
+                        aria-label={action + ' · ' + item.title + ' · ' + handles.get(item.accountId)}
                         onClick={() => void change(item.key, !read)}
                       >
                         {read ? <Undo2 aria-hidden /> : <Check aria-hidden />}
                         {action}
                       </Button>
                     </div>
-                    <h2 className="text-lg leading-snug font-semibold">
-                      <a
-                        className="hover:underline"
-                        href={item.href}
-                        data-history-return-key={item.key}
-                        onClick={(event) => open(event, item.href)}
-                      >
-                        <bdi>{item.title}</bdi>
-                      </a>
-                    </h2>
-                    {item.detail && <TextContentPreview text={item.detail} locale={locale} />}
                     {failed === item.key && (
                       <p role="alert" className="text-sm">
                         {m.feeds_queue_save_error()}
