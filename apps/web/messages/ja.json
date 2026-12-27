@@ -20480,6 +20480,7 @@
   "zone_anchors_guest": "ゲスト",
   "zone_anchors_found": "見出しあり",
   "zone_anchors_more": "続ける · 残り{count}件",
+  "zone_anchors_source": "リンク元のページにリンクがありません",
   "zone_anchors_summary": "リンクを確認 · {count}件中{opened}件を確認済み",
   "zone_anchors_review": "ガイドのリンクを確認",
   "zone_links_guest": "保存済みのページとサイト内リンクで使われる別名を、1回に最大{limit}件まで確認します。見出しはゲストに表示される内容と照合します。",

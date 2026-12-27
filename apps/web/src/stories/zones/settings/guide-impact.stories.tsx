@@ -141,3 +141,26 @@ function guestFixture(): RoutedZoneFixture {
 }
 export const GuestPaths = settingsStory(guestFixture());
 export const ChangedDuringCheck = settingsStory({ ...guestFixture(), advanceBeforeGuest: 'trail' });
+
+function longGuide() {
+  const saved = structuredClone(fixture.created!);
+  const [home, guide] = saved.configuration.pages;
+  const paths = Array.from({ length: 12 }, (_, index) => 'river-' + (index + 1));
+  guide!.aliases = ['trail', ...paths, 'unused'];
+  saved.configuration.pages[2]!.aliases = ['bus'];
+  home!.document.content.push(
+    {
+      type: 'LinkGrid',
+      props: {
+        id: 'archive',
+        links: paths.map((path) => ({ label: path, href: prefix + path + '#zone-heading-route' })),
+      },
+    },
+    {
+      type: 'LinkGrid',
+      props: { id: 'transfer', links: [{ label: 'Transfer', href: prefix + 'bus?focus=market' }] },
+    },
+  );
+  return { id, created: saved };
+}
+export const ContinuePaths = settingsStory(longGuide());

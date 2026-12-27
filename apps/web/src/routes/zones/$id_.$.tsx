@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
+import { createFileRoute, notFound, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
@@ -68,6 +68,7 @@ function ConfiguredZoneRoute() {
   const initial = Route.useLoaderData();
   const { credentialMode } = Route.useRouteContext();
   const locale = getLocale();
+  const fragment = useLocation({ select: (location) => location.hash });
   const nonce = useRouter().options.ssr?.nonce;
   const target = { route } as const;
   return (
@@ -83,6 +84,7 @@ function ConfiguredZoneRoute() {
     >
       {(outcome) => (
         <ZoneComposedPage
+          fragment={fragment}
           page={outcome.page}
           visit={{
             locale,

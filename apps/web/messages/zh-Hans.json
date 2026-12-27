@@ -20480,6 +20480,7 @@
   "zone_anchors_guest": "访客",
   "zone_anchors_found": "已找到小标题",
   "zone_anchors_more": "继续 · 剩余 {count} 个路径",
+  "zone_anchors_source": "来源页中没有此链接",
   "zone_anchors_summary": "查看指南链接 · 已确认 {opened}/{count}",
   "zone_anchors_review": "查看指南链接",
   "zone_links_guest": "每次最多检查 {limit} 个路径，包括已保存的页面和站内链接使用的别名。小标题以访客看到的内容为准。",

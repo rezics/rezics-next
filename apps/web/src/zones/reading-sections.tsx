@@ -237,6 +237,7 @@ function savedHeading(document: Document, address: string) {
 }
 
 export function ZoneReadingSections({
+  fragment = '',
   visit,
   page,
   sections,
@@ -247,13 +248,19 @@ export function ZoneReadingSections({
   renderTab,
   children,
 }: {
+  fragment?: string;
   sections: Sections;
   readableLists: ReadonlySet<string>;
   multipleLists: boolean;
   guide?: boolean;
   children: ReactNode;
 } & ListReader) {
-  const address = zoneVisitHref(visit);
+  // A public hash can name an authored heading only. History and explicit list focus take precedence.
+  const anchor =
+    !visit.focus && /^#?(section|zone-heading)-[A-Za-z0-9_-]{1,64}$/.test(fragment)
+      ? fragment.replace(/^#/, '')
+      : undefined;
+  const address = zoneVisitHref(visit) + (anchor ? '#' + anchor : '');
   const mixed = multipleLists || !!nodes;
   const content = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -269,7 +276,7 @@ export function ZoneReadingSections({
     const previous = arrived.current;
     const fresh = previous?.address !== address;
     const origin = fresh ? takeListOrigin(root) : previous.origin;
-    const headingId = !fresh ? previous.heading : origin ? undefined : savedHeading(document, address);
+    const headingId = !fresh ? previous.heading : origin ? undefined : (savedHeading(document, address) ?? anchor);
     arrived.current = { address, origin, heading: headingId };
     const active = document.activeElement;
     const move =
@@ -283,7 +290,7 @@ export function ZoneReadingSections({
         ? (sections.find(({ node }) => node === focus)?.id ?? 'type-list:' + focus)
         : undefined);
     const heading = position && returnHeading(root, position, sections, readableLists);
-    if (guide && !heading && (headingId || focus)) {
+    if ((guide || anchor) && !heading && (headingId || focus)) {
       setMissing(true);
       return;
     }
@@ -302,7 +309,7 @@ export function ZoneReadingSections({
         heading.scrollIntoView({ block: 'start', inline: 'nearest' });
     });
     return () => browser.cancelAnimationFrame(frame);
-  }, [address, page, nodes, mixed, visit, sections, readableLists, guide]);
+  }, [address, anchor, page, nodes, mixed, visit, sections, readableLists, guide]);
 
   function leaving(event: MouseEvent<HTMLDivElement>) {
     if (!ordinaryClick(event) || rememberListOrigin(event, { visit })) return;

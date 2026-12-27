@@ -684,6 +684,7 @@ function ZonePageLinks({
 }
 
 export function ZoneComposedPage({
+  fragment = '',
   siteHome,
   page,
   visit,
@@ -691,6 +692,7 @@ export function ZoneComposedPage({
   link,
   embedded,
 }: {
+  fragment?: string;
   embedded?: boolean;
   siteHome?: boolean;
   page: ReceivedZonePage;
@@ -820,6 +822,7 @@ export function ZoneComposedPage({
             if (reading && (guide || books || grouped || sections.length || slots.readableLists.size)) {
               const reader = (
                 <ZoneReadingSections
+                  fragment={books ? '' : fragment}
                   guide={guide}
                   visit={visit}
                   page={page}

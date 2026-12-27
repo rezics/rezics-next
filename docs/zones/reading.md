@@ -81,6 +81,12 @@ the results. Open the actual link under current authority. An owner can select a
 repeated title in [guest review](configuration.md#check-a-whole-guide), revise the
 title or path and save before checking again.
 
+On a direct visit, a saved grid link can carry a Section or level-two heading
+fragment even on a retained alias. Match its exact ID against the admitted
+[reader index](../../apps/web/src/zones/reading-sections.tsx) and focus the
+mounted heading. An explicit focus locator or a remembered position on Back
+takes precedence. The fragment never changes which page the server reads.
+
 ## Return within a mixed page
 
 A guide can contain prose, a list of novels, a list of games and a closing section. Give the

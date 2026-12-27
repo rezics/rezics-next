@@ -20480,6 +20480,7 @@
   "zone_anchors_guest": "Gast",
   "zone_anchors_found": "Überschrift gefunden",
   "zone_anchors_more": "Weiter · verbleibende Pfade: {count}",
+  "zone_anchors_source": "Link auf der Quellseite fehlt",
   "zone_anchors_summary": "Links prüfen · {opened} von {count} bestätigt",
   "zone_anchors_review": "Links im Leitfaden prüfen",
   "zone_links_guest": "Prüft gespeicherte Seiten und lokal verlinkte Aliasse, bis zu {limit} Pfade pro Durchgang. Überschriften werden in der Gastansicht gesucht.",

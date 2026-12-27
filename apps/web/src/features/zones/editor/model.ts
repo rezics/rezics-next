@@ -111,7 +111,7 @@ export type EditorState = {
         remaining: number;
       }
     | undefined;
-  checkingGuide?: { pageId: string; path: string } | undefined;
+  checkingGuide?: { path: string } | undefined;
   notice?: 'saved' | 'published' | 'refreshed' | 'restored' | undefined;
   generation: number;
 };
@@ -170,8 +170,8 @@ export class ZoneEditorSession {
   private update(patch: Partial<EditorState>) {
     if (!this.current()) return;
     // A single preview, edit or new saved basis retires the previous whole-guide evidence.
-    if (patch.guestChecks || patch.draft || patch.conflict) this.state = { ...this.state, guideChecks: undefined };
-    this.state = { ...this.state, ...patch };
+    const clearPass = patch.guestChecks || patch.draft || patch.conflict;
+    this.state = { ...this.state, ...(clearPass ? { guideChecks: undefined } : {}), ...patch };
     this.listeners.forEach((listener) => listener());
   }
   private current() {
@@ -520,7 +520,7 @@ export class ZoneEditorSession {
     let guideChecks = { paths, remaining: work.length - paths.size };
     // Finish primary paths first. A retained alias never supplies a main-path copy permission.
     for (const { page, path, admitted } of work.slice(paths.size, paths.size + MAX_ZONE_PAGES)) {
-      const checkingGuide = { pageId: page.id, path };
+      const checkingGuide = { path };
       this.update({ busy: true, checkingGuide, guestChecks, guideChecks, preview: undefined, notice: undefined });
       if (!this.current() || this.state.checkingGuide !== checkingGuide) return;
       const preview = admitted ? await this.readPreview(saved, path, page.route) : unavailable;
