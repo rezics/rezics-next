@@ -72,6 +72,10 @@ const sections = [
 
 type Section = (typeof sections)[number]['title'];
 
+function sectionLabel(section: Section) {
+  return section === 'Knowledge' ? 'Notes' : section;
+}
+
 function SharedList({ space, source }: { space: Space; source: Shared }) {
   const [opening, setOpening] = useState<Shared['items'][number]>();
   const [removing, setRemoving] = useState(false);
@@ -210,7 +214,7 @@ function SpaceView({
   // The old view releases its review on unmount. Explain the interruption in the new view.
   const [error, setError] = useState(
     noteReview && noteReview !== space.id
-      ? 'The workspace changed and closed the note review. Check Knowledge before trying again.'
+      ? 'Switching workspaces closed the review. Return to the original workspace and try again in Notes.'
       : '',
   );
   const tabs = useTabs(space, spaces);
@@ -223,7 +227,7 @@ function SpaceView({
 
   useEffect(() => {
     visited.set(space.id, section);
-    document.title = (section === 'Home' ? 'New tab' : section) + ' · ' + space.name;
+    document.title = (section === 'Home' ? 'New tab' : sectionLabel(section)) + ' · ' + space.name;
     window.scrollTo(0, 0);
   }, [section, space.name, space.id, visited]);
 
@@ -278,7 +282,7 @@ function SpaceView({
     { title: 'Switch workspace', icon: LayoutGrid, action: () => setPicker(true) },
     { title: 'Check for updates', icon: ArrowUpRight, action: () => setUpdates(true) },
     ...vault,
-    ...sections.map(({ title, icon }) => ({ title, icon, action: () => setSection(title) })),
+    ...sections.map(({ title, icon }) => ({ title: sectionLabel(title), icon, action: () => setSection(title) })),
     ...live,
     ...notes,
     ...links,
@@ -394,7 +398,7 @@ function SpaceView({
         </PlatformBar>
       </header>
       <main className={section === 'Home' ? 'work workspace-home' : 'work'}>
-        <h1 className="sr-only">{section}</h1>
+        <h1 className="sr-only">{sectionLabel(section)}</h1>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav
             className="flex gap-1 max-md:-mx-4 max-md:-mt-4 max-md:flex-[1_0_100%] max-md:gap-0 max-md:border-b max-md:p-1"
@@ -411,7 +415,7 @@ function SpaceView({
                   onClick={() => setSection(title)}
                 >
                   <Icon />
-                  {title === 'Knowledge' && mobile ? 'Notes' : title}
+                  {sectionLabel(title)}
                   {count > 0 && <span className="count">{count}</span>}
                 </Button>
               );

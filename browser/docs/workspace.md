@@ -16,7 +16,7 @@ A workspace shares the profile’s cookies and grants. Use a separate browser pr
 2. Use **Split tabs** or choose **Split with…** from a tab menu. Place a research note beside a source.
    Create a named layout to reopen a selection after a restart. Review it before opening. File links wait
    for a read action and servers wait for a connection. Unsaved live tab assignments expire on restart.
-3. Return to **Knowledge** (**Notes** on phones) to find the note by text or reference. In the
+3. Return to **Notes** to find the note by text or reference. In the
    [side panel](agents.md#ask-about-open-pages), choose **Tabs & links** to switch workspaces,
    filter destinations or return to an open tab alongside a site.
 4. Removing a workspace deletes its local notes, layouts, links, folders, workflows and followed lists.

@@ -29,7 +29,7 @@ const config: StorybookConfig = {
           ['Saved Destination', '*'],
           'Agents',
           ['Concurrent Requests', '*'],
-          'Knowledge',
+          'Notes',
           ['Research Notes', '*'],
         ],
         'Connect',
