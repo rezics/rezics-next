@@ -43,7 +43,7 @@ mock.module('@tanstack/react-start/server', () => ({
 afterAll(() => mock.restore());
 const { readPublicDiscussionLabels } = await import('../src/community/realm-community/public-discussion-transport');
 const { readDiscussionSubjects } = await import('../src/community/realm-community/linked-subject-transport');
-const { publicDiscussionOpen } = await import('../src/kernel/exposure');
+const { publicDiscussionExposureKey, publicDiscussionOpen } = await import('../src/kernel/exposure');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 
 test('one public read retains the actual visitor through denial, account replacement and session expiry', async () => {
@@ -90,13 +90,13 @@ test('an account grant alone cannot open public browsing or survive an audience 
       subject: accountId,
     });
     expect(publicDiscussionOpen(client)).toBe(false);
-    client.setQueryData(['exposure', 'anonymous'], exposure);
+    client.setQueryData(publicDiscussionExposureKey, exposure);
     expect(publicDiscussionOpen(client)).toBe(true);
     client.setQueryData(['session'], { state: 'signed-in', subject: crypto.randomUUID(), csrfToken: null });
     expect(publicDiscussionOpen(client)).toBe(false);
     client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
     expect(publicDiscussionOpen(client)).toBe(true);
-    client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
+    client.setQueryData(publicDiscussionExposureKey, { state: 'ready', admitted: [] });
     expect(publicDiscussionOpen(client)).toBe(false);
   } finally {
     stop();
