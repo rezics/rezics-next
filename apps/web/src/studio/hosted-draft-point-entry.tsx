@@ -39,9 +39,9 @@ type Mounted = { props: Props; publication: boolean } & (
 );
 
 /** Switching tasks is a departure: reread owner pointers and retire all private selections and effects. */
-export function HostedDraftPointEntry(props: Props) {
+export function HostedDraftPointEntry(props: Props & { startPublication?: boolean }) {
   const { owner, source, accountId, csrfToken, locale } = props;
-  const [publication, setPublication] = useState(false);
+  const [publication, setPublication] = useState(props.startPublication ?? false);
   const [retry, setRetry] = useState(0);
   const [mounted, setMounted] = useState<Mounted | null>(null);
   useEffect(() => {

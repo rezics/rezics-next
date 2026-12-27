@@ -1,4 +1,3 @@
-import { fallbackFieldName } from './field-name';
 import { useDraftTargetReading } from './draft-target-reading';
 import { distinguishTargets } from './credit-fields';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -18,14 +17,9 @@ import { classificationCandidateSlot } from './character-classification-review';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
 import { controlId, type StatementFeedback } from './statement-validation-presentation';
 import { gameFields, gameGroups, gameTarget, type GameRead } from './game-profile';
+import { InitialStatement, InitialFieldName } from './initial-statement';
 import { InitialFieldChoice } from './initial-field-choice';
-import {
-  StatementFields,
-  EditorFailure,
-  PartValue,
-  statementHolderKey,
-  type StatementFieldsRead,
-} from './statement-editor-view';
+import { StatementFields, EditorFailure, statementHolderKey, type StatementFieldsRead } from './statement-editor-view';
 import { ReferenceReusePanel } from './reference-reuse-view';
 import {
   applyGameCreateReuse,
@@ -502,10 +496,17 @@ export function GameInitialFacts({
                 className="min-w-0 max-w-full whitespace-normal break-words font-sans text-lg font-semibold"
                 lang={label.lang ?? undefined}
               >
-                {label.text || fallbackFieldName(row.statement.property.id, locale)}
+                <InitialFieldName property={row.statement.property.id} read={context} locale={locale} />
               </ContentItemHeading>
-              {supported ? (
+              <InitialStatement
+                id={`${holderId}-fact`}
+                admitted={supported}
+                statement={row.statement}
+                read={context}
+                locale={locale}
+              >
                 <GameStatementFields
+                  localDraft
                   onPick={onPick}
                   parentHeading
                   id={holderId}
@@ -541,16 +542,10 @@ export function GameInitialFacts({
                   }
                   {...(enableReuse || stablePartAddresses ? { stablePartAddresses: true } : {})}
                 />
-              ) : (
-                <>
-                  <EditorFailure reason="stale" locale={locale} />
-                  <PartValue part={row.statement} read={context} locale={locale} />
-                  <p className="text-sm text-muted-foreground">{m.correction_preserved({}, o)}</p>
-                </>
-              )}
+              </InitialStatement>
               <GameInitialFactRemove
                 row={row}
-                disabled={disabled}
+                disabled={disabled || editAllowed?.() === false}
                 locale={locale}
                 onRemove={() => {
                   if (editable(row)) publish(current.current.statements.filter((item) => item !== row));

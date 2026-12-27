@@ -8,6 +8,9 @@ import { galleryItemHref } from './subject-gallery/return';
 import { defaultReader } from '../../subject/reader';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
+import { usePendingProperty } from './pending-property';
+import { fallbackFieldName } from './field-name';
+import { InitialStatement } from './initial-statement';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
 import {
   ArtworkProposal,
@@ -500,7 +503,10 @@ function ScalarControl({
                       </SelectItem>
                     ))}
                     {typeof record.unit === 'string' && !units.includes(record.unit) && (
-                      <SelectItem value={record.unit}>
+                      <SelectItem
+                        value={record.unit}
+                        disabled={!definition.units?.includes('*') && !definition.units?.includes(record.unit)}
+                      >
                         {unitName(record.unit) ?? m.quantity_unit_unavailable({}, o)}
                       </SelectItem>
                     )}
@@ -636,7 +642,7 @@ function ScalarControl({
                     ))}
                     {typeof record.calendarmodel === 'string' &&
                       !supportedCalendars.some((calendar) => calendar === record.calendarmodel) && (
-                        <SelectItem value={record.calendarmodel}>
+                        <SelectItem value={record.calendarmodel} disabled>
                           {m.time_unsupported_calendar({ calendar: record.calendarmodel }, o)}
                         </SelectItem>
                       )}
@@ -737,7 +743,9 @@ function PartEditor({
   localKey,
   ariaLabel,
   unitLabel,
+  excluded = false,
 }: {
+  excluded?: boolean;
   localKey: number;
   ariaLabel?: string | undefined;
   removal?: ReactNode;
@@ -750,8 +758,11 @@ function PartEditor({
   unitLabel?: ((id: string) => string | null) | undefined;
 }) {
   // The native URL input already supplies this label. Other URL properties still need their own names.
-  const customControl = control?.(part, onChange);
+  const partId = useId();
+  const withdrawn = !!removal && (excluded || !read.release.properties[part.property.id]);
+  const customControl = withdrawn ? undefined : control?.(part, onChange);
   const plainUrl =
+    !withdrawn &&
     customControl == null &&
     part.property.id === 'schema:url' &&
     part.value.type === 'value' &&
@@ -768,21 +779,31 @@ function PartEditor({
     >
       <p className={plainUrl ? 'sr-only' : 'min-w-0 font-medium leading-snug'}>
         {pageText(read.release.properties[part.property.id]?.labels, locale).text ||
-          m.subject_value_unlabelled({}, { locale: locale as never })}
+          (withdrawn
+            ? fallbackFieldName(part.property.id, locale)
+            : m.subject_value_unlabelled({}, { locale: locale as never }))}
       </p>
-      <div className="min-w-0 max-w-full">
-        {customControl ?? (
-          <ScalarControl
-            part={part}
-            feedback={feedback}
-            definition={read.release.properties[part.property.id]}
-            read={read}
-            locale={locale}
-            ariaLabel={ariaLabel}
-            unitLabel={unitLabel}
-            onChange={onChange}
-          />
-        )}
+      <div id={withdrawn ? undefined : partId} className="min-w-0 max-w-full">
+        <InitialStatement
+          id={withdrawn && feedback ? controlId(feedback.id, feedback.address, 'value') : partId}
+          admitted={!withdrawn}
+          statement={part}
+          read={read}
+          locale={locale}
+        >
+          {customControl ?? (
+            <ScalarControl
+              part={part}
+              feedback={feedback}
+              definition={read.release.properties[part.property.id]}
+              read={read}
+              locale={locale}
+              ariaLabel={ariaLabel}
+              unitLabel={unitLabel}
+              onChange={onChange}
+            />
+          )}
+        </InitialStatement>
         {removal}
       </div>
     </ContentItemFrame>
@@ -807,11 +828,9 @@ function AddPart({
   onAdd: (id: string, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const selectId = useId();
-  const [property, setProperty] = useState('');
   const [open, setOpen] = useState(false);
   const lazy = typeof ids === 'function';
-  const visibleIds = lazy ? (open ? ids() : property ? [property] : []) : ids;
-  const choices = visibleIds.flatMap((id) => {
+  const choice = (id: string) => {
     const definition = read.release.properties[id];
     const name = pageText(definition?.labels, locale).text;
     const supportedItem =
@@ -819,11 +838,13 @@ function AddPart({
       definition?.datatype === 'wikibase-item' &&
       !!definition.targets?.length;
     return (supportedItem || editableScalar(definition)) && name ? [{ id, name }] : [];
-  });
-  const selected = choices.find((choice) => choice.id === property);
-  // A refreshed guide can withdraw the pending property while leaving other options available.
-  if (property && !selected) setProperty('');
-  if (!lazy && !choices.length) return null;
+  };
+  // Reference fields cover the release. Keep the closed menu to one property lookup.
+  const { property, withdrawn, choose } = usePendingProperty((id) => (lazy || ids.includes(id)) && !!choice(id).length);
+  const visibleIds = lazy ? (open ? ids() : property ? [property] : []) : ids;
+  const choices = visibleIds.flatMap(choice);
+  const selected = choices.find((entry) => entry.id === property);
+  if (!lazy && !choices.length && !withdrawn) return null;
   return (
     <div data-add-part className="flex min-w-0 flex-wrap items-end gap-3">
       <Field className={compact ? 'min-w-0 flex-1 basis-44' : 'min-w-0 flex-1 basis-full sm:basis-48'}>
@@ -834,9 +855,15 @@ function AddPart({
           value={selected?.id ?? null}
           open={open}
           onOpenChange={setOpen}
-          onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
+          disabled={!lazy && !choices.length}
+          onValueChange={(nextSelectValue) => choose(nextSelectValue ?? '')}
         >
-          <SelectTrigger className={selectClassName} id={selectId} aria-label={label}>
+          <SelectTrigger
+            className={selectClassName}
+            id={selectId}
+            aria-label={label}
+            aria-describedby={withdrawn ? `${selectId}-withdrawn` : undefined}
+          >
             <SelectValue>
               {selected?.name ?? (compact ? label : m.correction_choose({}, { locale: locale as never }))}
             </SelectValue>
@@ -852,6 +879,11 @@ function AddPart({
             </SelectGroup>
           </SelectContent>
         </Select>
+        {withdrawn && (
+          <p role="status" id={`${selectId}-withdrawn`} className="text-sm text-muted-foreground">
+            {m.initial_field_choice_withdrawn({}, { locale: locale as never })}
+          </p>
+        )}
       </Field>
       <Button
         className={actionClassName}
@@ -862,7 +894,7 @@ function AddPart({
         onClick={(event) => {
           if (!selected) return;
           onAdd(selected.id, event);
-          setProperty('');
+          choose('');
         }}
       >
         {m.correction_add({}, { locale: locale as never })}
@@ -1354,6 +1386,7 @@ export function StatementFields({
                 <PartEditor
                   localKey={identity(part).key}
                   control={partControl}
+                  excluded={!definition?.qualifiers.includes(part.property.id)}
                   feedback={scalarFeedback(`qualifier-${index}`, part)}
                   key={identity(part).key}
                   part={part}

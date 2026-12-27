@@ -89,8 +89,12 @@ checks still govern each contribution. Terminal preparation reopens that frontie
 exact revision of each occupied range. FINAL checks the retained generation, reset, dirty ranges,
 readiness and terminal seek alongside the native execution. A change invalidates the build. A pending
 proof allows a retry on the same cursor.
+
 A current delivery verifies every contributor, redirect original and terminal, target label and lookahead
-before releasing any sibling.
+before releasing any sibling. When the observation has its own complete coverage, the support execution
+can use the [direct FINAL](../../semantic/public-filter-facet-final.sql) once in the current request.
+It checks the same START, capture, registration, release and current privacy controls. A borrowed
+publication, subscription or hit window cannot use that path.
 
 Default public Search composition supplies `facetProvider` from the same Access-bound runtime. Prepared facet
 captures keep the admitted text/filter and add the requested property to `overflowProperties` (name order for

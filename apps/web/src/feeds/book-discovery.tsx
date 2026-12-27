@@ -49,6 +49,7 @@ type View = {
   requested: string[];
   active?: string | undefined;
   phrases?: TextPlan[];
+  checkedTopics?: boolean;
   windows?: Record<string, PreviewPosition>;
 };
 const initial: View = { requested: [] };
@@ -134,6 +135,7 @@ function Discovery({
   const root = useRef<HTMLDivElement>(null);
   const capacity = useRef<HTMLDivElement>(null);
   const shuffle = useRef<HTMLButtonElement>(null);
+  const emptyTopics = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (error?.limit) capacity.current?.scrollIntoView({ block: 'nearest' });
   }, [error]);
@@ -237,12 +239,12 @@ function Discovery({
     return { plan, page, query };
   });
   const busy = (!host && facets.isFetching) || results.some((query) => query.isFetching);
+  const topicFailure = !host && metadata && metadata.state !== 'ready' ? metadata : undefined;
   // Once the catalogue is usable, a late topic must not absorb its covers or displace its reader.
   // Only the unpersonalized opening can lead this way. Ties keep the planned topic order.
   const earlySample =
-    busy &&
+    ((busy && !resume) || !!topicFailure) &&
     !sampleFirst &&
-    !resume &&
     !host &&
     !pins.length &&
     !view.requested.length &&
@@ -270,24 +272,37 @@ function Discovery({
     const targets = [
       ...root.current.querySelectorAll<HTMLElement>('[data-shelf-key],[data-refresh-key],[data-open-key]'),
     ];
-    const target =
-      targets.find((item) => item.dataset[control] === key) ?? targets[0] ?? root.current.querySelector('button');
+    const choice =
+      key === 'facets'
+        ? (emptyTopics.current ??
+          shuffle.current ??
+          root.current.querySelector<HTMLAnchorElement>('[data-discovery-topic]'))
+        : targets.find((item) => item.dataset[control] === key);
+    const target = choice ?? targets[0] ?? root.current.querySelector('button');
     target?.focus();
-  }, [busy, sidebar.busy, pinIds]);
+    if (key === 'facets') target?.scrollIntoView({ block: 'nearest' });
+  }, [busy, sidebar.busy, pinIds, facets.dataUpdatedAt]);
   useLayoutEffect(() => {
     if (!root.current || (busy && !leading) || !resume || returns.get(router) !== resume) return;
-    if (!busy) returns.delete(router);
     const element = root.current;
-    restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
-      const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
-        (a) => (a.dataset.historyReturnKey ?? a.getAttribute('href')) === key,
-      );
-      // Focus the title without opening its keyboard preview over neighboring covers.
-      const title = link?.closest('h3');
-      if (!title) return link;
-      title.tabIndex = -1;
-      return title;
-    });
+    const restore = () => {
+      if (returns.get(router) !== resume) return;
+      if (!busy) returns.delete(router);
+      restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
+        const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
+          (a) => (a.dataset.historyReturnKey ?? a.getAttribute('href')) === key,
+        );
+        // Focus the title without opening its keyboard preview over neighboring covers.
+        const title = link?.closest('h3');
+        if (!title) return link;
+        title.tabIndex = -1;
+        return title;
+      });
+    };
+    if (!leading) return restore();
+    // The sample's overflow controls can add a row after measuring the mounted covers.
+    const frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
   }, [busy, leading, router, owner, resume]);
   function capture(target: MouseEvent<HTMLAnchorElement> | string) {
     const key = router.history.location.state.__TSR_key;
@@ -359,11 +374,11 @@ function Discovery({
       },
     ];
   });
-  if (!host && metadata && metadata.state !== 'ready')
+  if (topicFailure)
     failures.push({
       key: 'facets',
       label: m.feeds_topic_tag() + ' · ' + m.feeds_topic_genre(),
-      failure: metadata,
+      failure: topicFailure,
       busy: facets.isFetching,
       retry: () => void facets.refetch(),
     });
@@ -402,7 +417,8 @@ function Discovery({
   }
   // Key the toolbar alongside the shelves so shuffling them keeps keyboard focus.
   const rows: ((typeof shelves)[number] | 'controls')[] = [...shelves];
-  rows.splice(leading ? 1 : 0, 0, 'controls');
+  const priority = leading ? 1 : host ? 0 : shelves.filter(([first]) => first?.plan.pin).length;
+  rows.splice(priority, 0, 'controls');
   const controls = (
     <Fragment key="controls">
       {((host && personal) || temporary || (!waiting && alternatives.length > 0)) && (
@@ -465,17 +481,28 @@ function Discovery({
           ))}
         </div>
       )}
+      {view.checkedTopics && metadata?.state === 'ready' && !metadata.facets.length && !!shelves.length && (
+        <p
+          ref={emptyTopics}
+          tabIndex={-1}
+          role="status"
+          className="min-h-11 scroll-my-20 content-center text-sm text-muted-foreground"
+        >
+          {m.books_discovery_topics_empty()}
+        </p>
+      )}
       {notices.map((reads) => {
         const { key, label, failure } = reads[0]!;
         const retryAt = Math.max(...reads.map((read) => read.failure.retryAt ?? 0)) || undefined;
         return (
           <BookReadNotice
             key={key}
-            surface="discovery"
+            surface={key === 'facets' ? 'facets' : 'discovery'}
             failure={{ ...failure, retryAt }}
             label={reads.length === 1 ? label : undefined}
             busy={reads.some((read) => read.busy)}
             retry={(keyboard) => {
+              if (key === 'facets') setView({ ...view, checkedTopics: true });
               if (keyboard) nextFocus.current = { key, control: 'openKey' };
               for (const read of reads) read.retry();
             }}
@@ -540,11 +567,20 @@ function Discovery({
             aria-label={name}
             className={cn(
               '@container/shelf min-w-0 space-y-2.5',
+              // Keep title links above the fixed phone navigation even on short screens.
+              plan.kind === 'all' &&
+                books.length > 1 && [
+                  'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card-text]]:contents',
+                  'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card-text]>h3]:order-first',
+                  'max-sm:[@media(max-height:40rem)]:[&_[data-slot=cover-card]]:gap-1.5',
+                  'max-[23rem]:[@media(max-height:40rem)]:[&_[data-slot=cover-card-title]>span]:line-clamp-3',
+                  'max-[23rem]:[@media(max-height:40rem)]:[&_[data-slot=cover-card-title]>span]:min-h-[3lh]',
+                ],
               // Reflow the same named row and links, keeping their focus and keyboard behavior.
               twoRows && [
                 'max-sm:[&_[data-slot=cover-row]]:grid max-sm:[&_[data-slot=cover-row]]:grid-cols-3',
                 'max-sm:[&_[data-slot=cover]]:max-w-[25vw] max-sm:[&_[data-slot=cover-card-text]]:gap-0',
-                'max-sm:[&_[data-slot=cover-card-title]>span]:min-h-0',
+                'max-sm:[@media(min-height:40rem)]:[&_[data-slot=cover-card-title]>span]:min-h-0',
               ],
             )}
           >
@@ -574,9 +610,10 @@ function Discovery({
                 )}
               >
                 <a
-                  className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-2 text-lg/6 underline-offset-4 hover:underline"
+                  className="ui-touch-target inline-flex min-w-0 max-w-full scroll-my-20 items-center gap-2 text-lg/6 underline-offset-4 hover:underline"
                   href={href}
                   data-open-key={plan.key}
+                  data-discovery-topic={plan.kind === 'facet' && !plan.pin ? true : undefined}
                   aria-label={allLabel}
                   onClick={remember}
                 >

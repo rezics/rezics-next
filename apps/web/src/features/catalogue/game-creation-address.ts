@@ -1,3 +1,4 @@
+import { fallbackFieldName } from './field-name';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { m } from '../../paraglide/messages.js';
@@ -11,17 +12,18 @@ export function gameCreationAddress(
   rows: readonly { key: string; statement: StatementInput }[],
   release: Release,
   locale: string,
-): { id: string; label: string } | undefined {
-  const match = /^\/statements\/((?:[^/~]|~[01])+)\/(0|[1-9]\d*)(\/.*)?$/.exec(pointer);
+): { id: string; withdrawnId?: string; label: string } | undefined {
+  const match = /^\/statements\/((?:[^/~]|~[01])+)(?:\/(0|[1-9]\d*)(\/.*)?)?$/.exec(pointer);
   if (!match) return;
   const property = match[1]!.replaceAll('~1', '/').replaceAll('~0', '~');
-  const ordinal = Number(match[2]);
+  const ordinal = Number(match[2] ?? 0);
   const row = rows.filter((entry) => entry.statement.property.id === property)[ordinal];
   if (!row) return;
   const id = `game-initial-${row.key}`;
   const tail = match[3] ?? '';
   const o = { locale: locale as never };
-  const propertyName = pickText(release.properties[property]?.labels ?? {}, locale).text || property;
+  const propertyName =
+    pickText(release.properties[property]?.labels ?? {}, locale).text || fallbackFieldName(property, locale);
   if (!tail) return { id: `${id}-fact`, label: `${propertyName} ${ordinal + 1}` };
   let part: SnakInput | undefined = row.statement;
   let address = 'fact';
@@ -48,11 +50,12 @@ export function gameCreationAddress(
     };
   const partName = pickText(release.properties[part.property.id]?.labels ?? {}, locale).text;
   const nestedKey = part !== row.statement ? statementHolderKey(part) : undefined;
-  if (nestedKey !== undefined) address = `part-${nestedKey}`;
+  // Match validation against native indices before translating to a stable local part.
   if (release.properties[part.property.id]?.datatype === 'wikibase-item') {
     if (path !== '/value/content') return { id: `${id}-fact`, label: fieldLabel };
     return {
-      id: controlId(id, address, 'value'),
+      id: controlId(id, nestedKey === undefined ? address : `part-${nestedKey}`, 'value'),
+      withdrawnId: `${id}-fact`,
       label: [fieldLabel, section, partName].filter(Boolean).join(' · '),
     };
   }
@@ -83,10 +86,14 @@ export function gameCreationAddress(
       presented.target === `${id}-qualifiers` ||
       presented.target === `${id}-fact`
     )
-      return { id: presented.target, label: [fieldLabel, presented.label].filter(Boolean).join(' · ') };
+      return {
+        id: presented.target,
+        withdrawnId: `${id}-fact`,
+        label: [fieldLabel, presented.label].filter(Boolean).join(' · '),
+      };
     if (presented.target.startsWith(`${id}-${address}-`))
-      return { id: presented.target, label: `${fieldLabel} · ${presented.label}` };
-    return { id: `${id}-fact`, label: fieldLabel };
+      return { id: presented.target, withdrawnId: `${id}-fact`, label: `${fieldLabel} · ${presented.label}` };
+    return;
   }
   if (part !== row.statement) {
     if (nestedKey === undefined)
@@ -96,5 +103,12 @@ export function gameCreationAddress(
       };
     target = controlId(id, `part-${nestedKey}`, field);
   } else target = controlId(id, address, field);
-  return { id: target, label: [fieldLabel, section, presented.label].filter(Boolean).join(' · ') };
+  return {
+    id: target,
+    withdrawnId: `${id}-fact`,
+    label:
+      part === row.statement && field === 'value'
+        ? fieldLabel
+        : [fieldLabel, presented.label].filter(Boolean).join(' · '),
+  };
 }

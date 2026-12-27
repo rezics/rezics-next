@@ -183,6 +183,11 @@ pending job. At the first unproved key, retain only the preceding verified prefi
 reader requests that exact width and checks the lookahead again. Held and manifest publications
 keep their own proofs.
 
+Use the same eligibility when writing a batch and reopening its creation events. A prepared
+statement facet can replay a counted batch only with the same interval, count, digest and next
+cursor. Only the original Subject publication can combine commands for one Subject in a packed
+receipt.
+
 An existing projection can stay in place when its route, release, revisions, terminal, owner,
 source position and sole local privacy head agree with this observation. Reclamation or another
 dependency requires ordinary projection. Bind the build ID, generation and source position to
@@ -199,6 +204,29 @@ before inserting missing keys. The independent reader reopens the exact raw rang
 binds the ordered originals and lookahead, release and original enrollment. No replay may create a
 missing baseline. An ambiguous write can restart from the retained key or original predecessor.
 Account inventory, creation windows, receiver ACK, writer settlement and live disclosure still run.
+
+### Edits during Subject publication
+
+An editor can finish a change while Search is settling an earlier page. The producer and ordinary
+receipt reader require the exact original revision. Only the original prepared Subject publication
+with ordinary enrollment and acknowledgement can [reopen a completed page after an edit](public-filter-source-binding-repair-revised.sql).
+The verified predecessor, retained page, original locators and dependency heads must still agree.
+The page must have actual repair obligations. A mixed, held or facet preparation cannot borrow this path.
+
+Check the original owner, direct visible Subject, release, security and privacy state in one
+home-local statement. Seek the original revision, its immediate successor and the latest revision.
+The successor must follow the captured position. Both later endpoints require their recorded
+transactions and original revision events on this owner. Inspect slot zero and at most the final
+three slots of each command, allowing links before an approval or after an identity change.
+The settled writer for this physical instance must already cover the latest edit. Reserve 24 points
+and 37 inputs for this fallback, independent of the number of revisions and unrelated writes.
+
+Search still compares the original effect with the locked writer and physical winner. Its
+[publication renewal case](../../test/semantic/public-filter-generation-completion.test.ts) changes
+the Book after the original repair. A stale writer, a missing effect or a different physical winner
+keeps publication pending. The retained page never supplies current results to a reader.
+
+### Mixed discovery during creation
 
 A mixed scan can record a full empty span just before a Subject is created. If replay now encounters
 a key, [reopen the same homes](public-filter-source-binding-replay-empty-homes.sql) only for an
