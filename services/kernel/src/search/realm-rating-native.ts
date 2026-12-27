@@ -6,7 +6,7 @@ import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import {
   createRealmRankOrderSource,
-  type RealmRankOrderObservation,
+  type CatalogueObservation,
   type RealmRankScoredCanonicalKey,
 } from '../rating/realm-rank.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
@@ -67,13 +67,14 @@ function requestSearch(search: OpenSearch, query: RealmRatingQuery): OpenSearch 
 }
 
 function contextOf(
-  observed: RealmRankOrderObservation,
+  observed: CatalogueObservation,
   query: RealmRatingQuery,
   generation: number,
   meaning: { digest: string; head: number } | null,
 ): RealmRatingContext {
   const meaningDigest = query.meaningDigest ?? null;
   const observation = canonicalize([
+    observed.placement ? 'local' : 'routed',
     observed,
     generation,
     meaning,
@@ -204,7 +205,7 @@ export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSo
     if (query.principal !== principal) throw notReady();
     const native = createRealmRankOrderSource({ pool: deps.pool, access: authority.access, tokens: deps.tokens });
     const selected = { realmId: query.populationId, questionId: STANDARD_QUESTION_ID };
-    const observed = await native.observe(authority.actor, selected, { deadline: query.deadline });
+    const observed = await native.catalogue.observe(authority.actor, selected, { deadline: query.deadline });
     if (observed.populationId !== query.populationId || observed.question.id !== STANDARD_QUESTION_ID) throw notReady();
     let meaning: { digest: string; head: number } | null = null;
     if (query.release !== undefined || query.meaningDigest !== undefined || query.filter !== undefined) {

@@ -14,7 +14,29 @@ text and filter bind the continuation. Internal before/after observations retain
 request and do not renew its work allowance or grant authority.
 
 The scored order uses score descending, canonical name ascending (missing last, C collation)
-and Subject ID ascending. Search reserves one seek and one row per home in the union of
+and Subject ID ascending. [Rating's catalogue observation](../rating/docs/realm-order.md#search-order-and-evidence)
+selects local or routed execution. The observation digest binds both mode and placement generation.
+Changing either restarts the page, even if every returned key happens to be identical.
+
+### Complete co-located source
+
+For each raw window B, the [local reader](../rating/realm-rank-local.ts) seeks the whole selected
+score prefix once. It checks the returned keys by exact routed points before disclosure. Search
+groups verified hits by partition for the existing outer merge. A short read still requires an
+explicit empty seek. An inactive prior goes straight to the name index.
+
+In the active tail, spend a raw name probe only with room for B further candidates. Account for
+every probed score including zero. Continue strictly beyond the last inspected key inside that
+window. If a probe hits a score, use the [local run proof](../rating/realm-rank-tail.ts) to fill
+the remainder. Tight budgets and exhaustion-only probes start with this proof directly. One
+batch walks every occupied home independently and verifies both jump endpoints and survivors.
+If A and C are adjacent scores in one home, B in a second home can still win. Only consumed
+buffers refill. Empty packets must carry a terminal seek. The outer cursor never contains
+a private probe or jump boundary.
+
+### Routed source
+
+Search reserves one seek and one row per home in the union of
 `canonicalPopulation` and `scoredHomes` before calling `readScoredCanonicalHeads`. Rating
 brackets the whole opening with complete observations and checks live authority around
 each local seek. Search requires exactly one page per home in observation order, canonical
@@ -39,9 +61,11 @@ An inactive prior uses the complete raw `readCanonicalPartition` and exact figur
 The underlying catalogue includes every occupied Semantic home, independent of Realm membership,
 threads and Spaces. The same name/ID merge applies to both paths.
 
+### Both modes
+
 A private run boundary never becomes a Search cursor. A full page followed by a useful
-unconsumed head retains the last selected key, even across the phase boundary. Only an
-empty seek on every home proves exhaustion. A remaining round may probe for exhaustion
+unconsumed head retains the last selected key, even across the phase boundary. An empty whole-source seek or
+empty seeks on every home prove exhaustion. A remaining round may probe for exhaustion
 without advancing past a head. Gaps in disclosure or insufficient allowance block that probe.
 Long runs of rejected predicates or Subject denials can still exhaust a request. No reader
 progress survives an interruption.
@@ -85,8 +109,8 @@ Search must preserve the configured source rather than substitute a new one.
 
 The signed Search cursor carries the last consumed global score/name/ID tuple. Its Subject ID
 can belong to a different home from the next native seek. Search passes that ID unchanged;
-only the public cursor's numeric score is converted back to its stored decimal representation.
-Subsequent native seeks use the exact returned key. [Rating](../rating/realm-rank-canonical-order.ts)
+the local reader binds the exact score value as a decimal and the routed reader also preserves
+the native string inside a phase. [Rating](../rating/realm-rank-canonical-order.ts)
 validates the score, name and routable Subject ID of this global boundary even for an empty seek.
 Both Rating and Search check that each returned candidate belongs to the requested home.
 
@@ -97,7 +121,13 @@ with the existing Content owner. The callable alone does not establish publicati
 
 ## Cost and deferred acceptance
 
-For P homes in the canonical/scored union and R selected raw scored rows, the scored merge
+The [co-located bounds](../rating/cost-realm-order.md#co-located-standard-catalogue) cover
+ordered work, full observations and routed proofs. An active local window reserves at most
+one global seek plus B rows and, if needed, P local heads plus at most B refills of at most
+16 rows each. All consume the same existing request allowances. Local windows avoid the
+per-home selections. Each capture still processes the entire current union.
+
+On the routed path, for P homes in the canonical/scored union and R selected raw scored rows, the scored merge
 retains one head per home plus the requested window and reserves at most P+R seeks and rows.
 It keeps these frontiers through predicate refills. [Rating's inventory work](../rating/cost-realm-order.md#scored-canonical-call-and-update-protocol)
 is O(P) for the entire opening and O(P) per single-home refill. Scanning heads adds O(PR)

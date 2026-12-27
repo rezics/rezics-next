@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import type { RealmRankOrderObservation, RealmRankOrderSource } from '../../src/rating/realm-rank.ts';
 import { createRankTailSource, readRankTail } from '../../src/rating/realm-rank-tail.ts';
+import { createRankCatalogue } from '../../src/rating/realm-rank-local.ts';
 import { createRankObservations } from '../../src/rating/realm-rank-observation.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { decodeRatingCursor } from '../../src/search/rating-cursor.ts';
@@ -562,3 +563,170 @@ for (const count of [14, 64])
     expect(final.next).toBeNull();
     await final.finalize();
   });
+
+test('one local snapshot orders zero across homes and jumps A to C only inside its own home', async () => {
+  const {
+    canonicalPopulation: _canonical,
+    scoredHomes: _scored,
+    publicationGeneration: _publication,
+    ...scope
+  } = rankObservation([], []);
+  const selected = { realmId: populationId, questionId: scope.question.id };
+  const query = { populationId, authority: { actor: member }, deadline: Date.now() + 60000 } as RealmRatingQuery;
+  const a = id(1),
+    c = id(64),
+    b = second;
+  const name = (key: string) => (key === a ? 'A' : key === b ? 'B' : 'C');
+  const home = (key: string) => (key === b ? 11 : 10);
+  const inventory = [10, 11].map((partition) => ({
+    placement: 'one',
+    partition,
+    epoch: 1,
+    position: '7',
+    state: 'active',
+    generation: '2',
+    publication: partition === 10 ? '3' : null,
+    covered: '2',
+    revision: '1',
+    building: false,
+    pending: false,
+    orphan: false,
+  }));
+  let selections = 0,
+    captures = 0,
+    walks = 0,
+    proofCount = 0,
+    inSnapshot = false;
+  let fail: '' | 'deny' | 'prior' | 'move' | 'coverage' | 'pending' | 'missing' = '';
+  const client = {
+    async query(sql: string, values: unknown[]) {
+      if (sql.includes('core.partition_coverage')) {
+        captures++;
+        const rows = structuredClone(inventory);
+        if (fail === 'move' && !inSnapshot) for (const row of rows) row.placement = 'two';
+        if (fail === 'coverage') rows[1]!.building = true;
+        if (fail === 'pending') rows[0]!.pending = true;
+        return { rows };
+      }
+      expect(inSnapshot).toBe(true);
+      if (sql.includes('WITH RECURSIVE walk')) {
+        walks++;
+        expect(sql).toContain('route/16=requested.home');
+        const step = (home: number, step: number, key: string | null, last = key) => ({
+          home,
+          step,
+          id: key,
+          name: key && name(key),
+          lastId: last,
+          lastName: last && name(last),
+          securityRevision: key && '1',
+          valid: true,
+          ranked: key !== last,
+        });
+        return { rows: [step(10, 1, a, c), step(10, 2, null), ...(fail === 'missing' ? [] : [step(11, 1, b)])] };
+      }
+      expect(sql).toContain('FROM rating.realm_rank');
+      expect(sql).toContain('ORDER BY (-score)');
+      expect(values).toContain(scope.priorEpoch);
+      const keys = values.includes(a) ? [c] : [a];
+      return { rows: keys.map((id) => ({ id, partition: home(id), name: name(id), score: '0.0000' })) };
+    },
+  } as unknown as PoolClient;
+  const catalogue = createRankCatalogue({
+    async selection(reader) {
+      expect(reader).toBe(member);
+      expect(inSnapshot).toBe(false);
+      selections++;
+      if (selections % 2 === 1 && fail === 'deny') throw new ProblemError('not_found');
+      return selections % 2 === 1 && fail === 'prior' ? { ...scope, priorGeneration: '18' } : scope;
+    },
+    async routed() {
+      throw Error('unexpected fallback');
+    },
+    async connection(_, read) {
+      return read(client);
+    },
+    async snapshot(_, read) {
+      inSnapshot = true;
+      try {
+        return await read(client);
+      } finally {
+        inSnapshot = false;
+      }
+    },
+    async figures(tx, keys) {
+      expect(tx).toBe(client);
+      expect(inSnapshot).toBe(true);
+      proofCount++;
+      return keys.subject_ids.map((subjectId) => {
+        const ranked = subjectId !== b;
+        const score = ranked ? '0.0000' : null;
+        return {
+          ...inventory[home(subjectId) - 10]!,
+          subjectId,
+          node: 'node',
+          coverageRevision: '1',
+          name: name(subjectId),
+          securityRevision: '1',
+          rankName: ranked ? name(subjectId) : null,
+          rankScore: score,
+          score,
+          mean: score,
+          count: ranked ? '5' : '4',
+          priorEpoch: scope.priorEpoch,
+          priorGeneration: scope.priorGeneration,
+          revision: '1',
+          asOf: new Date(context.asOf),
+          identity: scope.questionIdentity,
+          agrees: true,
+        };
+      });
+    },
+  });
+  const observed = await catalogue.observe(member, selected, query);
+  const native = { catalogue } as RealmRankOrderSource;
+  const reservations: number[] = [];
+  const reserve = (rows: number) => {
+    reservations.push(rows);
+  };
+  const read = createRealmRatingScoredReader({
+    native,
+    observed,
+    query,
+    context,
+    after: null,
+    size: 1,
+    prefix: 'local-',
+    reserve,
+  });
+  expect((await read(1))[0]?.sort).toEqual([0, 'A', a]);
+  expect((await read(1))[0]?.sort).toEqual([0, 'C', c]);
+  const readTail = () =>
+    readRealmRatingCanonical(
+      {
+        native,
+        observed,
+        query,
+        context,
+        prefix: 'local-',
+        disclose: async (hits) => hits,
+        budget: { reserve, window: () => 1, consume() {}, canProbe: () => true },
+      },
+      { size: 1, ratingPhase: 'unscored' },
+    );
+  const page = await readTail();
+  expect(page.hits.map((hit) => [hit.sort, hit.figure])).toEqual([[['B', b], null]]);
+  expect([selections, captures, walks, proofCount, reservations]).toEqual([7, 7, 1, 3, [1, 1, 1, 1]]);
+  for (const [failure, code] of [
+    ['deny', 'not_found'],
+    ['prior', 'search_restart_required'],
+    ['move', 'search_restart_required'],
+    ['coverage', 'index_not_ready'],
+    ['pending', 'index_not_ready'],
+    ['missing', 'index_not_ready'],
+  ] as const) {
+    selections = 1;
+    fail = failure;
+    await expect(readTail()).rejects.toMatchObject({ code });
+  }
+});

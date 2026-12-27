@@ -13495,6 +13495,8 @@ CREATE INDEX statement_disclosure_inbound ON semantic.statement_disclosure (targ
 
 CREATE INDEX statement_disclosure_outbound ON semantic.statement_disclosure (subject_id, account_id, property, target_order_key, target_id, candidate_id) WHERE (NOT disclosed);
 
+CREATE INDEX subject_canonical_local_seek ON semantic.subject (((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
+
 CREATE INDEX subject_canonical_name_seek ON semantic.subject (((route / 16)), ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
 
 CREATE INDEX subject_erasure_home_lookup ON semantic.subject (((route / 16)), erasure_key);
