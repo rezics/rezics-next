@@ -301,10 +301,6 @@ export function ProfileCard({
     state.editing.target.accountId === profile.accountId;
   const [review, setReview] = useState<ProfileEditorState>();
   const submit = useRef<HTMLButtonElement>(null);
-  const guestLinks =
-    personal && profile ? (
-      <GuestLinks links={profile.links} showcase={showcase} errors={validationErrors} />
-    ) : undefined;
   const changed = Object.keys(profilePatch).length > 0;
   const admitted = (field: 'displayName' | 'biography' | 'avatar' | 'links') =>
     profileFieldAdmitted(field, state.editing);
@@ -313,6 +309,10 @@ export function ProfileCard({
     profile?.links ?? [],
     useSettingsOperationAdmission('collection.get'),
   );
+  const guestLinks =
+    personal && profile ? (
+      <GuestLinks links={profile.links} showcase={showcase} errors={validationErrors} />
+    ) : undefined;
   const added = newProfileLinks(profilePatch.links ?? [], state.known?.links ?? []);
   const blocked = profile?.links.some((link, index) => added.includes(link) && !availableLink(showcase.rows[index]));
   const canSubmitPatch = changed && !blocked && profilePatchAdmitted(profilePatch, state.editing);
