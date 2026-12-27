@@ -98,6 +98,27 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    The view saved most recently opens first in the next copy. Browsing, changing
    filters and switching layouts leave saved settings alone until you save a view.
 
+## Change several statuses
+
+1. Check the records beside their numbers on the table or board. Use Space
+   on a focused checkbox or tap it. **Select this page** toggles only these
+   results, across the board’s groups. Continue on another page. Changing
+   search, filters, layout or saved view keeps your picks. The bar counts the
+   whole selection, those on this page and any outside the filters.
+2. Choose **Review selection** even when the view has no results. Compare
+   record numbers, sources and years in file order. Uncheck a mistaken pick.
+   Choose a **New status** and check which records will leave the results
+   or move to another page. A record already at that status needs no change.
+   To change selected records already outside the filters, confirm their
+   inclusion or uncheck them. **Cancel** keeps the original selection.
+3. **Apply** changes all checked records across the review in one operation.
+   The view stays open on the nearest remaining page. Review again to find
+   a missing card, or switch views. **Undo** restores the previous values,
+   view, page and applied selection until the next edit. **Clear selection**
+   leaves the data alone. A CSV export still uses its own scope. Keep a
+   JSON copy to save changes. Opening a file starts a fresh selection and
+   undo history. See [the two logs](../research/product-visits/boardbatch.md).
+
 ## Send selected columns
 
 1. In a populated table or board choose **Export CSV**. **Current results**
@@ -182,6 +203,14 @@ unit, record text takes at most 2,966,400 bytes. Compact JSON reserves under
 definitions and views. The export reopens the entire
 serialized copy through the same reader before delivery.
 A 201st record or exhausted ID sequence needs another file.
+
+A selection limited to mounted rows would miss the thirteenth match.
+[Status review](../../apps/web/src/knowledge/table/batch.tsx) holds up to 200
+file-local numbers and mounts six entries at a time. It collects the changed
+numbers, maps the file once, repeats the same filter and stable sort on that
+candidate, then indexes old and new result positions by number. Applying
+uses that candidate once. Neither selection nor review reads a notebook
+or changes a saved view.
 
 The [CSV reader](../../apps/web/src/knowledge/table/csv.ts) checks 3 MiB before
 decoding strict UTF-8. Use comma delimiters, one header record with at least one
