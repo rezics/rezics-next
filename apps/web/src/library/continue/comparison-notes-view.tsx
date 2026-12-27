@@ -11,7 +11,7 @@ import {
 } from '@rezics/ui/shadcn/combobox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
-import { ComparisonReference } from './comparison-reference';
+import { comparisonLabels, ComparisonReference } from './comparison-reference';
 import type { PassageResult } from './passage-directory-read';
 import type { Comparison } from './passage-directory-return';
 import { passageId } from './study-deck';
@@ -42,12 +42,20 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
         items={rows}
         disabled={disabled}
         value={null}
-        itemToStringLabel={(item: ComparisonNote) => item.text || m.library_pair_saved()}
+        itemToStringLabel={(item: ComparisonNote) =>
+          [item.text || m.library_pair_saved(), ...item.pair.flatMap((target) => comparisonLabels(target, peers))].join(
+            ' ',
+          )
+        }
         onValueChange={(item: ComparisonNote | null) => {
           if (item) change([{ ...item.pair[0] }, { ...item.pair[1] }]);
         }}
       >
-        <ComboboxInput aria-label={label} placeholder={label} className="min-w-0 flex-[1_1_14rem] bg-background" />
+        <ComboboxInput
+          aria-label={label}
+          placeholder={label}
+          className="min-w-0 flex-[1_1_14rem] bg-background max-sm:basis-full"
+        />
         <ComboboxContent>
           <ComboboxEmpty>{m.search_no_results()}</ComboboxEmpty>
           <ComboboxList aria-label={label}>
@@ -197,11 +205,13 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
       ) : saved ? (
         <>
           <h4 className="font-semibold" role="status">
-            {saved.text ? personal : m.library_pair_saved()}
+            {m.library_pair_saved()}
           </h4>
-          <p dir="auto" className="text-base whitespace-pre-wrap">
-            {saved.text}
-          </p>
+          {saved.text && (
+            <p dir="auto" className="text-base whitespace-pre-wrap">
+              {saved.text}
+            </p>
+          )}
           {editing && <p>{m.library_comparison_confirm()}</p>}
         </>
       ) : null}
