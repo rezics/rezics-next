@@ -444,6 +444,13 @@ function localeOptions(locale: string) {
   return { locale: locale as never };
 }
 
+function entryHeading(address: KnowledgePrivatePageAddress, locale: string) {
+  const options = localeOptions(locale);
+  return address.kind === 'create'
+    ? m.knowledge_private_create_kind({}, options)
+    : m.knowledge_private_heading({}, options);
+}
+
 function pageCopy(locale: string) {
   const options = localeOptions(locale);
   return {
@@ -3877,7 +3884,7 @@ export function KnowledgePrivatePage({
           }
         />
       ) : (
-        <PrivatePageFrame title={m.knowledge_private_heading({}, localeOptions(locale))} locale={locale}>
+        <PrivatePageFrame title={entryHeading(address, locale)} locale={locale}>
           <AccessNotice
             state={access.state}
             locale={locale}
@@ -3911,7 +3918,7 @@ export function KnowledgePrivateAccessEntry({
       : `/knowledge/notebooks/${encodeURIComponent(address.notebookId)}/documents/${encodeURIComponent(address.documentId)}`;
   if (access.state !== 'ready')
     return (
-      <PrivatePageFrame title={m.knowledge_private_heading({}, localeOptions(locale))} locale={locale}>
+      <PrivatePageFrame title={entryHeading(address, locale)} locale={locale}>
         <AccessNotice
           state={access.state}
           locale={locale}
