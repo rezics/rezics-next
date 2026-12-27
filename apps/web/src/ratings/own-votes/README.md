@@ -143,6 +143,35 @@ Three different rating models inform that choice.
   That replacement key would collapse distinct answers here. A correction changes one answer
   and leaves reading status alone.
 
+## Local reading copy
+
+The [selection dialog](review-copy-dialog.tsx) on the standalone route has a
+separate cursor from the editor. Opening it starts at the first shared-question
+window for the selected audience. The editor's draft, bookmarks and pagination
+remain untouched. The same reader lifetime retires the dialog and aborts work.
+Only explicit choices stay in memory across pages. No search term or selection
+goes into browser storage or navigation.
+
+The first omitted case is an uncited review beyond the displayed answers.
+[Author threads](../../../../../services/kernel/src/content/authors-contract.md)
+select the current author and review kind across works, or seek the original
+Subject across places. Require current thread and opening disclosure, the
+same author, board and sole original target. Use one preview batch for exact
+Subject matches. Never use a redirect's label. Extract ordinary paragraphs
+with the document reader, dropping spoiler runs, mention identities and
+embedded references before sending text to the picker. Skip projected prose
+above 65,536 UTF-16 units and tell the reader. A citation comes from the
+opening revision alone. [Selection decision](../../../../../docs/research/product-visits/reviewcopy.md)
+
+One turn reads up to 20 answers or 8 openings. A search continuation scans
+at most four windows, stopping on the first match. Keep one current window,
+eight return cursors and twelve choices. Download reopens each distinct
+contributing window once in sequence, at most twelve page reads plus one
+Subject batch per review page. Compare the exact key, revision and full output
+for every choice. A changed, removed or displaced item stops the entire file.
+An unavailable read allows retry. Closing cancels delivery. These are distinct
+observations, with no cross-page snapshot or background download.
+
 ## Cost
 
 - **Touches**

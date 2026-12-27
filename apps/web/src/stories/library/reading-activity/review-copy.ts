@@ -5,16 +5,16 @@ import { ratingItem, reviewItem, type CopyReader } from '../../../ratings/own-vo
 import type { Opening } from '../../../ratings/own-votes/review-copy-read';
 import type { OwnVotesPage } from '../../../ratings/own-votes/types';
 
-export function copyFixture(page: OwnVotesPage, locale: string, changed: boolean): CopyReader {
+export function copyFixture(page: OwnVotesPage, windows: OwnVotesPage[], locale: string, changed: boolean): CopyReader {
   let reads = 0;
   let interrupted = false;
   return async ({ kind, target, cursor }) => {
     const [serial, paperback, dialogue] = page.votes;
     if (kind === 'ratings') {
-      const votes = cursor ? [dialogue!] : [serial!, paperback!];
+      const { votes, next } = windows[cursor ? 1 : 0]!;
       return {
         rows: votes.map((row) => ratingItem(row, locale)),
-        next: cursor ? null : 'next-edition-window',
+        next,
         skipped: false,
       };
     }

@@ -153,7 +153,11 @@ function release(target: string, question: string): OwnVoteEntry {
 function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
   if (mode === 'copy' || mode === 'copy-changed') {
     const source = fixture('translation');
-    return { ...source, votes: cursor ? source.votes.slice(2) : source.votes.slice(0, 2), next: cursor ? null : editionCursor };
+    return {
+      ...source,
+      votes: cursor ? source.votes.slice(2) : source.votes.slice(0, 2),
+      next: cursor ? null : editionCursor,
+    };
   }
   if (mode === 'translation') {
     const serial = release(targetA, questionA);
@@ -161,7 +165,8 @@ function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
     const dialogue = release(targetB, questionB);
     for (const vote of [paperback, dialogue]) {
       vote.subject.description = {
-        value: 'The Lantern Ferry in French, translated by Louise Vidal. Revised pocket edition with a new glossary of nautical terms.',
+        value:
+          'The Lantern Ferry in French, translated by Louise Vidal. Revised pocket edition with a new glossary of nautical terms.',
         language: 'en',
       };
     }
@@ -343,7 +348,13 @@ function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
 function StoryScreen() {
   const { mode, locale } = useContext(FixtureContext);
   const [page, setPage] = useState(() => fixture(mode));
-  const copy = useMemo(() => copyFixture(fixture('translation'), locale, mode === 'copy-changed'), [locale, mode]);
+  const [copyPages, setCopyPages] = useState(() =>
+    mode === 'copy' || mode === 'copy-changed' ? [fixture(mode), fixture(mode, editionCursor)] : null,
+  );
+  const copy = useMemo(
+    () => copyPages && copyFixture(fixture('translation'), copyPages, locale, mode === 'copy-changed'),
+    [copyPages, locale, mode],
+  );
   const [cursor, setCursor] = useState(mode === 'previous' ? 'sealed-current-cursor' : null);
   const [failed, setFailed] = useState(mode === 'dependency' || mode === 'return-failed');
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -418,7 +429,7 @@ function StoryScreen() {
         hasPrevious={cursor !== null}
         {...((mode === 'separate' || mode === 'copy' || mode === 'copy-changed') && {
           onNavigate: ({ cursor: next }: { cursor: string | null }) => {
-            const response = fixture(mode, next);
+            const response = copyPages?.[next ? 1 : 0] ?? fixture(mode, next);
             // A new admitted observation of the first window after a rename.
             if (mode === 'separate' && next === null) response.votes[0]!.realmTitle = 'Harbour reviewers';
             setCursor(next);
@@ -440,9 +451,15 @@ function StoryScreen() {
           setFailed(false);
           setPage(fixture('sparse'));
         }}
-        onUpdatePage={(update) => setPage(update)}
+        onUpdatePage={(update) => {
+          setPage(update);
+          if (copyPages)
+            setCopyPages(
+              (pages) => pages && pages.map((window, i) => (i === (cursor ? 1 : 0) ? update(window) : window)),
+            );
+        }}
         headingRef={headingRef}
-        {...((mode === 'copy' || mode === 'copy-changed') && { readCopy: copy })}
+        {...(copy && { readCopy: copy })}
         execute={execute}
         review={review}
       />
