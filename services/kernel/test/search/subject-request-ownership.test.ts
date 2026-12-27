@@ -1,12 +1,13 @@
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { FilterRelease } from '@rezics/filter';
-import type { Pool } from 'pg';
 import { ProblemError } from '../../src/http/problem.ts';
 import type { FacetDiscoveryProvider } from '../../src/search/facet-discovery-native.ts';
-import { subjectAlias, subjectIndexName, SUBJECT_SORT_FORMAT } from '../../src/search/indices.ts';
+import { subjectAlias, subjectIndexDefinition, subjectIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import type { PublicFilterCost } from '../../src/semantic/public-filter-source-contract.ts';
 import { createSearchService } from '../../src/search/service.ts';
+import { epochFixture, type EpochFixture } from '../semantic/support/identity-epoch.ts';
+import { createMappedExecutedRequestSubject } from './support/executed-request-runtime.ts';
 import { createFakeSource } from './support/fake-source.ts';
 
 function deferred<T>() {
@@ -47,7 +48,12 @@ const cost: PublicFilterCost = {
   frontierWrites: 0,
 };
 
-const book = '018f0000-0000-7000-8000-00a000000001';
+let identity: EpochFixture;
+beforeAll(async () => {
+  identity = await epochFixture();
+});
+afterAll(() => identity?.close());
+
 const types = Object.fromEntries(
   ['schema:Book', 'schema:Movie', ...Array.from({ length: 7 }, (_, i) => `kind:Kind${i}`)].map((value, i) => [
     value,
@@ -59,7 +65,7 @@ const catalogue: FilterRelease = {
   properties: { 'schema:author': { datatype: 'wikibase-item' } },
 };
 
-function engine(prefix: string, hold: ReturnType<typeof held<unknown>>) {
+function engine(prefix: string, book: string, hold: ReturnType<typeof held<unknown>>) {
   const index = subjectIndexName(prefix, 1);
   const alias = subjectAlias(prefix);
   const scripts = new Map<string, { script: unknown }>();
@@ -84,15 +90,20 @@ function engine(prefix: string, hold: ReturnType<typeof held<unknown>>) {
           },
         };
       }
-      if (path.endsWith('/_mapping')) {
-        return {
-          status: 200,
-          body: {
-            [index]: {
-              mappings: { properties: { type: { type: 'keyword' } }, _meta: { name_sort_format: SUBJECT_SORT_FORMAT } },
-            },
-          },
-        };
+      if (method === 'GET' && path === `/${index}/_settings`)
+        return { status: 200, body: { [index]: { settings: { index: { uuid: 'ownreq-subjects' } } } } };
+      if (method === 'GET' && path === `/${index}/_mapping`)
+        return { status: 200, body: { [index]: { mappings: subjectIndexDefinition().mappings } } };
+      if (method === 'POST' && path === `/${index}/_analyze`) {
+        // The fixture names and the suggestion prefix are each a single word.
+        const { text } = body as { text: string | string[] };
+        let offset = 0;
+        const tokens = (Array.isArray(text) ? text : [text]).map((value, position) => {
+          const start_offset = offset;
+          offset += value.length + 1;
+          return { token: value.toLowerCase(), position, start_offset, end_offset: offset - 1 };
+        });
+        return { status: 200, body: { tokens } };
       }
       if (path.endsWith('/_search/template')) {
         const suggest = (body as { id?: string } | undefined)?.id?.endsWith('subjects-suggest-v1');
@@ -165,27 +176,16 @@ test('mutating caller-owned search, facet or suggestion data during admission ca
   const clientHold = held(undefined);
   clientHold.open();
   const source = createFakeSource();
-  source.put({
-    id: book,
-    type: 'schema:Book',
-    visibility: 'visible',
-    redirect: null,
-    securityRevision: 1,
+  const book = await createMappedExecutedRequestSubject(identity, 1, 'Kokoro', 10, {
     labels: [
       { language: 'en', value: 'Kokoro' },
       { language: 'ja', value: 'こころ' },
     ],
-    aliases: [],
-    descriptions: [],
-    statements: [],
   });
+  source.put(book);
   const service = createSearchService({
-    pool: {
-      async query() {
-        return { rows: [{ now: new Date('2026-01-01T00:00:00.000Z'), behind: 0, oldest: null }] };
-      },
-    } as unknown as Pool,
-    client: engine(prefix, clientHold),
+    pool: identity.pool,
+    client: engine(prefix, book.id, clientHold),
     prefix,
     source,
     cursors: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(1)]]) },

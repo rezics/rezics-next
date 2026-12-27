@@ -765,7 +765,7 @@ const readSubjectOwnReaction = createServerFn({ method: 'GET', strict: false })
     );
   });
 
-const readSubjectRatings = createServerFn({ method: 'GET', strict: false })
+export const readSubjectRatings = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
     const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
     if (

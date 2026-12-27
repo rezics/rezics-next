@@ -108,8 +108,13 @@ export function bookConditions(condition: FilterDocument | undefined) {
     const tag = bookTag(clause);
     return tag ? [{ ...tag, index, clause }] : [];
   });
+  const matching = (tag: Omit<BookTag, 'excluded'>) =>
+    tags.find(
+      (entry) => entry.id === tag.id && entry.scheme === tag.scheme && entry.includeChildren === tag.includeChildren,
+    );
   return {
     tags,
+    matching,
     other: conjunction(clauses.filter((clause) => !bookTag(clause))),
     without(index: number) {
       return conjunction(clauses.filter((_, at) => at !== index));
@@ -124,9 +129,7 @@ export function bookConditions(condition: FilterDocument | undefined) {
         },
       };
       const next = tag.excluded ? { not: leaf } : leaf;
-      const previous = tags.find(
-        (entry) => entry.id === tag.id && entry.scheme === tag.scheme && entry.includeChildren === tag.includeChildren,
-      );
+      const previous = matching(tag);
       if (previous) return conjunction(clauses.map((clause, index) => (index === previous.index ? next : clause)))!;
       return conjunction([...clauses, next])!;
     },

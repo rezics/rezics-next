@@ -40,6 +40,11 @@ relation page of up to 12 rows and 1 MiB. Keep the original description and its 
 `und`. Descriptions are publisher or catalogue text. They cannot establish compatibility, a release
 channel or a relationship to another build.
 
+An ordinary Global page can omit its top-level Context selection. In that case require the Global
+Context ID on the release Subject, the relation read and the selected file Subject independently.
+Never infer a selection for a requested Realm. Keep the existing reader and released Definitions
+checks even if the preview already lists the file.
+
 Technical facts reads one selected file overview per explicit opening. Keep the same reader,
 Context, Realm, Board and Definitions. A withdrawn or redirected target loses its link and data
 without closing other rows. Changing the reading retires comparisons. Each association and

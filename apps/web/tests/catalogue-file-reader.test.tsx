@@ -17,6 +17,7 @@ import {
 } from '../src/kernel/fake/catalogue-file-profile';
 import { catalogueFileReaderVisit } from '../src/features/catalogue/catalogue-file-reader/model';
 import { timePresentation } from '../src/subject/time-presentation';
+import { quantityText } from '../src/subject/quantity-presentation';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { subjectPageMessages } from '../src/features/pages/route-support';
 import {
@@ -164,11 +165,23 @@ test('ordinary Subject separates file facts from its directed episode relation a
   ).toBe(true);
   expect(catalogueFileSourceReturnHref(catalogueFile, 'en')).toContain('#catalogue-file-reader');
   expect(html).toContain(m.catalogue_file_disclaimer({}, { locale: 'en' }));
-  expect(html).toContain('123456789 byte');
+  expect(html).toContain('123,456,789 bytes');
   expect(html).toContain('data-slot="catalogue-file-reader-correction"');
   const correction = html.match(/<nav[^>]*data-slot="catalogue-file-reader-correction"[^>]*>[\s\S]*?href="([^"]+)"/);
   expect(correction?.[1]).toContain('?fileSource=' + catalogueFile);
   expect(html).not.toContain('data-slot="catalogue-file-reader-ownership"');
+});
+
+test('only whole byte counts use a localized file size, without rounding or inferring the unit', () => {
+  const unit = 'http://www.wikidata.org/entity/Q8799';
+  const size = (content: unknown) => quantityText('wdt:P3575', content, {}, 'en');
+  expect(quantityText('wdt:P3575', { amount: '+19890688', unit }, {}, 'zh-Hans')).toBe('19,890,688字节');
+  expect(size({ amount: '+0', unit })).toBe('0 bytes');
+  expect(size({ amount: '+9007199254740993', unit })).toBe('9,007,199,254,740,993 bytes');
+  expect(size({ amount: '+12.000', unit })).toBe('+12.000 B');
+  expect(size({ amount: '+12', unit, lowerBound: '+11.60', upperBound: '+12.40' })).toBe('+12 (≥ +11.60; ≤ +12.40) B');
+  expect(size({ amount: '+12', unit: 'wd:Q8799' })).toBe(`+12 ${m.quantity_unit_unavailable({}, { locale: 'en' })}`);
+  expect(size({ amount: '+12', unit: '1' })).toBe('+12');
 });
 
 test('the ordinary file page offers matching current locations and an inverse file search without comparing retired claims', async () => {

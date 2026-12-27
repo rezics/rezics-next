@@ -47,10 +47,11 @@ of resource membership. Changing either basis or order starts at the first windo
 ## Distinguish failures
 
 [Search recovery](search-recovery.ts) keeps invalid input, session change, refusal, unsupported
-conditions, preparation, availability and restart distinct. A 503 `semantic_not_ready` means the
-source is preparing. An admitted empty page can still have a continuation. Preserve any index
-catch-up warning even with Search options closed. A failed refresh can leave still-admitted rows
-with one recovery action. Show empty results only after an admitted read.
+conditions, preparation, availability and restart distinct. For 503 `index_not_ready` or
+`semantic_not_ready`, say results are not ready yet and the criteria are unchanged. Other
+outages give no evidence of preparation. An admitted empty page can still have a continuation.
+Preserve any index catch-up warning even with Search options closed. A failed refresh can leave
+still-admitted rows with one recovery action. Show empty results only after an admitted read.
 
 Search, typeahead and Trending have a [15-second deadline](search-read-timeout.ts) including
 body decoding. Preserve the submitted criteria and locale. Use the [Retry-After parser](../kernel/retry-after.ts)

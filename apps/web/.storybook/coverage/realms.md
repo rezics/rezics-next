@@ -64,10 +64,12 @@ these exports do not establish those coverage cells or native authorization acce
 | apps/web/src/routes/realms/by-address/$address.tsx | long content | anonymous, member, suspended | missing | missing |
 | apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
 | apps/web/src/routes/realms/by-address/$address.tsx | error | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/realms/by-address/$address.tsx | open an old address that no longer resolves | anonymous, member | missing | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | open an old address that no longer resolves | anonymous | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#SavedAddress | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#SavedAddress |
+| apps/web/src/routes/realms/by-address/$address.tsx | open an old address that no longer resolves | member | missing | missing |
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
+| Compare the saved `r/fox-east` link with the separate public group `r/fox-west`. | anonymous | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#PublicNamesake |
 | Check membership before a first reply. Follow the reply and return in apps/web/src/stories/realms/membership/realm-join.stories.tsx#CheckAndReply. | signed in | apps/web/src/stories/realms/membership/realm-join.stories.tsx#AwaitingMembership |
 | Retry a join with no acknowledgement. | signed in | apps/web/src/stories/realms/membership/realm-join.stories.tsx#MissingAcknowledgement |
 | Load more Works, choose Lin Yu’s novel and [compare the two readings](subjects.md#realm-readings). | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#FromWorks |

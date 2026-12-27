@@ -23,7 +23,7 @@ import { CatalogueFileProfileEntry } from '../catalogue-file-profile/entry';
 import { CatalogueFileSources } from '../catalogue-file-sources';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/index';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
-import { fileScalarFields, quantityDisplay } from '../catalogue-file-profile/model';
+import { fileScalarFields } from '../catalogue-file-profile/model';
 import {
   catalogueFileCorrectionReturnHref,
   type CatalogueFileCorrectionOrigin,
@@ -262,16 +262,6 @@ function FileValue({
         {label}
       </Link>
     );
-  }
-  if (part.property.data_type === 'quantity') {
-    const quantity = quantityDisplay(part, publicRead.related, locale);
-    if (quantity)
-      return (
-        <bdi>
-          {quantity.amount}
-          {quantity.unit && ` ${quantity.unit}`}
-        </bdi>
-      );
   }
   if (part.property.id === 'schema:inLanguage' && typeof content === 'string') {
     const name = languageName(content, locale);

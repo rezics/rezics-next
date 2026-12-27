@@ -1,3 +1,4 @@
+import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { RevisionReference } from './version-reference';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -169,6 +170,9 @@ function Withdrawal({
     );
   return (
     <>
+      {owner.item.threadId === null && (phase === 'nonempty' || phase === 'expired') ? (
+        <HostedPublicationPointLink owner={owner} locale={locale} />
+      ) : null}
       {!review && phase !== 'sending' && phase !== 'uncertain' ? children : null}
       {phase === 'nonempty' || phase === 'expired' ? (
         <Button className="ui-control" type="button" variant="outline" onClick={() => void prepare()}>

@@ -12,7 +12,7 @@ import owned from '../../../kernel/recorded/thread-owned.json';
 import subject from '../../../kernel/recorded/subject.json';
 import historyThread from '../../../kernel/recorded/thread-history-thread.json';
 import historyRealm from '../../../kernel/recorded/thread-history-realm.json';
-import { mountedReplyEditor } from './reply-editor-interaction';
+import { mountedReplyEditor, replyParentLink } from './reply-editor-interaction';
 import { PageStory, pagePaths } from '../../page';
 
 const meta = {
@@ -145,13 +145,13 @@ async function selectParent({ canvasElement }: { canvasElement: HTMLElement }) {
   }
   await within(composer).findByRole('button', { name: m.thread_reply_cancel_target() });
   await userEvent.keyboard(selectedReply);
-  // Blur flushes the native snapshot before target cancellation or another query render.
+  // Blur flushes the native snapshot before changing the destination or another query render.
   await userEvent.tab();
   await waitFor(() => expect(within(composer).getByRole('button', { name: m.thread_write_send() })).toBeEnabled());
   await expect(await mountedReplyEditor(canvas)).toBe(editor);
   await expect(editor).toHaveTextContent(selectedReply);
   await expect(within(composer).getByRole('button', { name: m.thread_reply_cancel_target() })).toBeVisible();
-  await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+  await expect(within(composer).getByRole('link', { name: replyParentLink })).toHaveAttribute(
     'href',
     `#post-${parentId}`,
   );
@@ -165,10 +165,13 @@ export const SelectedParent: Story = {
   },
 };
 export const CancelledParent: Story = {
+  name: 'Minimize, resume and switch to the thread',
   tags: ['interaction'],
   play: async (context) => {
     const { canvas, editor, composer, reply, phone } = await selectParent(context);
-    within(composer).getByRole('button', { name: m.action_cancel(), exact: true }).focus();
+    const send = within(composer).getByRole('button', { name: m.thread_write_send() });
+    if (!phone) await expect(canvas.getByRole('button', { name: m.conversation_jump_reply() })).toBeVisible();
+    within(composer).getByRole('button', { name: m.thread_reply_minimize(), exact: true }).focus();
     await userEvent.keyboard('{Enter}');
     const resume = canvas.getByRole('button', { name: m.conversation_resume_reply() });
     await expect(phone ? resume : reply).toHaveFocus();
@@ -176,16 +179,18 @@ export const CancelledParent: Story = {
     await userEvent.click(resume);
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(editor).toHaveTextContent(selectedReply);
-    await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+    await expect(within(composer).getByRole('link', { name: replyParentLink })).toHaveAttribute(
       'href',
       `#post-${recordedPosts.posts[1]!.id}`,
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.thread_reply_cancel_target() }));
+    canvas.getByRole('button', { name: m.thread_reply_cancel_target() }).focus();
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(await mountedReplyEditor(canvas)).toBe(editor);
     await expect(editor).toHaveTextContent(selectedReply);
     await expect(canvas.queryByRole('button', { name: m.thread_reply_cancel_target() })).toBeNull();
-    await expect(within(composer).queryByRole('link', { name: m.thread_reply_parent() })).toBeNull();
+    await expect(within(composer).queryByRole('link', { name: replyParentLink })).toBeNull();
+    await expect(send).toHaveAccessibleDescription(`${m.thread_reply_to_discussion()} · ${thread.thread.title}`);
     await expect(canvas.getAllByRole('textbox', { name: m.thread_reply_label() })).toHaveLength(1);
   },
 };

@@ -25,6 +25,7 @@ export function PublicationReview({
   profile,
   relation,
   workDetail,
+  changeWorkId,
   terms,
   facts,
   read,
@@ -37,6 +38,7 @@ export function PublicationReview({
   profile: PublicationProfile;
   relation: string;
   workDetail?: string;
+  changeWorkId?: string | undefined;
   terms: PublicationTerm[];
   facts: PublicationFactRow[];
   read: StatementFieldsRead;
@@ -109,15 +111,28 @@ export function PublicationReview({
             locale={locale}
             notice={workDetail && <bdi className="line-clamp-2 wrap-anywhere">{workDetail}</bdi>}
           />
-          <Button
-            className={actionClassName}
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => onEdit(publicationWorkId(id))}
-          >
-            {m.publication_edit({}, o)}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              className={actionClassName}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => onEdit(publicationWorkId(id))}
+            >
+              {m.publication_edit({}, o)}
+            </Button>
+            {changeWorkId && (
+              <Button
+                className={actionClassName}
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => onEdit(changeWorkId)}
+              >
+                {m.publication_change_work({}, o)}
+              </Button>
+            )}
+          </div>
         </section>
       )}
       {reviewedFacts.map((entry) => (

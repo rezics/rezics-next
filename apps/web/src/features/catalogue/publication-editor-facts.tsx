@@ -196,6 +196,7 @@ export function PublicationFacts({
   id,
   work,
   workTitle,
+  workDetail,
   relation,
   workLink,
   facts,
@@ -218,6 +219,7 @@ export function PublicationFacts({
   id: string;
   work: string;
   workTitle: string;
+  workDetail: string;
   relation: string;
   workLink: StatementInput;
   facts: PublicationFactRow[];
@@ -250,13 +252,13 @@ export function PublicationFacts({
     source: null,
     public: {
       related: {
-        [work]: { labels: workTitle ? { [locale]: workTitle } : {}, type: '' },
         ...Object.fromEntries(
           Object.values(picked).map((item) => [
             item.id,
             { labels: { [locale]: item.title }, type: item.types[0] ?? '' },
           ]),
         ),
+        [work]: { labels: workTitle ? { [locale]: workTitle } : {}, type: '' },
       },
       subject: { type: profile.id },
     },
@@ -356,6 +358,7 @@ export function PublicationFacts({
                       {work}
                     </bdi>
                   )}
+                  {workDetail && <bdi className="block text-muted-foreground">{workDetail}</bdi>}
                 </p>
               }
               partControl={partControl(publicationWorkId(id))}

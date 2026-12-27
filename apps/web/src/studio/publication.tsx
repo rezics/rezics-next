@@ -15,6 +15,7 @@ import { manuscriptCopy } from './manuscript-editor-copy';
 import { bookReleaseCopy } from './book-release-copy';
 import { PublicationChapter, releaseChapters, canCompare, versionLabel } from './publication-chapter';
 import { gamebookReleaseCopy } from './gamebook-release-copy';
+import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { BookPublicationSelection } from './book-publication-selection';
 import type { StudioController, StudioState } from './controller';
 import {
@@ -22,7 +23,7 @@ import {
   ArticlePublicationReview,
   type ArticlePublicationPresentation,
 } from './publication-body';
-import type { PublicationReview } from './contract';
+import { sameBookDocument, type PublicationReview, type PublicationTarget } from './contract';
 
 export function SupersededRelease({
   owner,
@@ -201,11 +202,50 @@ export function StudioPublication({
   const readback = state.published?.readbackSelection;
   const showingArticle = !book && Boolean(review || readback);
   const privateOpening = controller.input.profile.kind === 'book' && controller.input.profile.manuscript === 'draft';
-  let hasTarget = false;
+  const serial = bookOwner?.item.threadId === null && !privateOpening && current?.state === 'published' && hasChapters;
+  let target: PublicationTarget | null = null;
   try {
-    hasTarget = Boolean(controller.publicationTarget());
+    target = controller.publicationTarget();
   } catch {
     /* The organizer presents an invalid structure. */
+  }
+  const hasTarget = Boolean(target);
+  // Keep the consequences beside the action even when the affected rows are many screens away.
+  const proposal = review ? (comparing && !withdrawal ? review.target : null) : target;
+  let impact: ReactNode;
+  if (serial && proposal?.kind === 'book') {
+    const versions = new Map(proposal.chapters.map((chapter) => [chapter.occurrenceId, chapter.document]));
+    const removed = review
+      ? omitted
+      : current.entries.filter((entry) => !entry.occurrenceId || !versions.has(entry.occurrenceId));
+    const changed = current.entries.filter((entry) => {
+      const next = entry.occurrenceId && versions.get(entry.occurrenceId);
+      return next && !sameBookDocument(entry.document, next);
+    });
+    if (removed.length || changed.length) {
+      impact = (
+        <ul className="space-y-1 wrap-anywhere">
+          {(
+            [
+              [copy.removed, removed],
+              [copy.replaces, changed],
+            ] as const
+          ).map(([label, rows]) =>
+            rows.length ? (
+              <li key={label}>
+                {label} · <strong>{chapterCount(rows.length)}</strong>
+                {rows.length === 1 ? (
+                  <>
+                    {' '}
+                    · <bdi>{rows[0]!.title}</bdi>
+                  </>
+                ) : null}
+              </li>
+            ) : null,
+          )}
+        </ul>
+      );
+    }
   }
   if (bookOwner && state.issue?.replacedPublicationId)
     return (
@@ -274,7 +314,17 @@ export function StudioPublication({
           </NativeDisclosure>
         </div>
       ) : null}
-      {!withdrawal && !review && !readback && !receipt ? (
+      {!review && !readback && !receipt && serial ? (
+        <div className="studio-stack">
+          {controller.input.canPublish && !blocked && !unsaved ? (
+            <HostedPublicationPointLink owner={bookOwner} locale={locale} />
+          ) : null}
+          <div>
+            <h3 className="font-semibold">{copy.whole}</h3>
+            <p className="studio-help">{copy.selection}</p>
+          </div>
+        </div>
+      ) : !review && !readback && !receipt ? (
         <p className="studio-help">
           {bookOwner
             ? copy.choose
@@ -478,6 +528,7 @@ export function StudioPublication({
             </p>
           ) : null}
           {expired ? <p role="status">{m.studio_release_expired({}, options)}</p> : null}
+          {impact}
           {needsConfirmation ? (
             <label className="studio-confirm" htmlFor={confirmationId}>
               <Checkbox
@@ -524,6 +575,7 @@ export function StudioPublication({
           </div>
         </section>
       ) : null}
+      {!review && !receipt && !readback ? impact : null}
       <div className={bookOwner ? 'studio-action-row' : 'contents'}>
         {receipt ? (
           <Button

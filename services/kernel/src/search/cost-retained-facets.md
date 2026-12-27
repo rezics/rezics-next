@@ -48,13 +48,21 @@ FINAL independently checks the execution, population, current dependencies and o
 A statement FINAL also verifies the terminal contributor frontier, even on a page with zero candidates.
 The scope owner observes every distinct scope before candidate reads and again before delivery.
 
-The [native population reader](../semantic/public-filter-coverage-population.ts) reserves 64 keys,
-32 dependency points and 32 rows per role before additional keyed work. Its
-[SQL](../semantic/public-filter-coverage-population.sql) binds the exact observation, current target,
-registration, bootstrap, owner, read definition and release. It checks pending keys, fenced homes,
-behind homes, changes, and each distinct original and terminal. The role costs and actual owner reads
-remain in the common page ledger. A request can exhaust the allowance before filling its slots,
-particularly for small pages. In that case the service withholds the result.
+The [native population reader](../semantic/public-filter-coverage-population.ts) reserves 64 keys
+and 32 rows per role before additional keyed work. Its [general query](../semantic/public-filter-coverage-population.sql)
+reserves 32 dependency points. It binds the exact observation, current target, registration, bootstrap,
+owner, read definition and release. It checks pending keys, fenced homes, behind homes, changes, and
+each distinct original and terminal.
+
+An independent prepared statement with values can use a [direct FINAL](../semantic/public-filter-facet-final.sql)
+once on the same request, using its original START and the new support execution. This costs 19 fixed
+dependency points for 11 binding rows, two release authorities, one subscription exclusion, the three
+pending, fenced and behind checks, and two change indexes. Add two points per distinct support home for
+the baseline and current head, one per distinct Subject and two per changed head returned. For two
+item values in four different homes, including lookahead, the clean privacy proof costs 31 points.
+The owner and terminal seal add six. Access, redirects and other actual reads still count toward the
+common page allowance. Missing authority withholds the result. A dense support set can exhaust the
+allowance even on a small page. The service then withholds the entire page.
 
 ## Durable preparation
 

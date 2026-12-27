@@ -21,6 +21,7 @@ export type InboxReturnReceipt = Readonly<{
   id: string;
   historyKey: string;
   achievementEntry?: string | null;
+  postEntry?: string | null;
   selection: InboxSelection;
   kind?: InboxKindFilter;
   cursor: string | undefined;
@@ -32,6 +33,8 @@ export type InboxReturnReceipt = Readonly<{
   rowTop?: number;
   /** Set only by a confirmed individual write on this visit to Details. */
   markedRead?: boolean;
+  /** One visible neighbour can resume Unread after a confirmed detail acknowledgement. */
+  neighbourId?: string;
   source?: 'preferences' | 'mutes' | 'detail' | 'settings' | 'achievements';
   phase: 'armed' | 'departed' | 'arrived';
   intentVersion: number;
@@ -157,6 +160,7 @@ export function armInboxReturn(
           Object.freeze({
             ...current,
             phase: 'departed',
+            ...(current.source === undefined && current.noticeId && { postEntry: entryKey(toLocation) }),
             ...(current.source === 'achievements' && { achievementEntry: entryKey(toLocation) }),
           }),
         );
@@ -178,6 +182,7 @@ export function armInboxReturn(
         if (detailKey !== null) {
           if (routePath(toLocation.pathname) !== '/inbox/notice' || entryKey(toLocation) !== detailKey)
             clear(slot, current.id);
+          else if (current.postEntry) publish(slot, Object.freeze({ ...current, postEntry: null }));
           detailKey = null;
           return;
         }
@@ -187,7 +192,10 @@ export function armInboxReturn(
           !['/inbox', '/inbox/notice'].includes(routePath(toLocation.pathname))
         ) {
           detailKey = entryKey(fromLocation);
-          if (detailKey !== null) return;
+          if (detailKey !== null) {
+            publish(slot, Object.freeze({ ...current, postEntry: entryKey(toLocation) }));
+            return;
+          }
         }
       }
       if (
@@ -203,6 +211,18 @@ export function armInboxReturn(
     }
     clear(slot, current.id);
   });
+}
+
+export function inboxPostOrigin(router: object, location: ReturnLocation) {
+  const receipt = slots.get(router)?.receipt;
+  if (
+    receipt?.phase !== 'departed' ||
+    !receipt.postEntry ||
+    receipt.postEntry !== entryKey(location) ||
+    !receipt.owner.isCurrent()
+  )
+    return null;
+  return receipt.source === 'detail' ? 'detail' : 'inbox';
 }
 
 export function canReturnFromAchievement(router: object, key: string | undefined) {
@@ -277,13 +297,21 @@ export function restoreInboxRow(row: HTMLElement, action: HTMLElement, rowTop: n
     return;
   }
   action.focus({ preventScroll: true });
-  if (row.ownerDocument.activeElement !== action) return;
-  const delta = row.getBoundingClientRect().top - rowTop;
-  const target = action.getBoundingClientRect();
-  // A resized or regrouped window can leave the new control outside the old viewport.
-  if (target.top - delta < 0 || target.bottom - delta > view.innerHeight) {
-    action.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  } else if (Math.abs(delta) > 0.5) {
-    view.scrollBy({ top: delta, behavior: 'instant' });
-  }
+  const align = () => {
+    if (row.ownerDocument.activeElement !== action || !row.contains(action)) return;
+    const delta = row.getBoundingClientRect().top - rowTop;
+    const target = action.getBoundingClientRect();
+    // A resized or regrouped window can leave the new control outside the old viewport.
+    if (target.top - delta < 0 || target.bottom - delta > view.innerHeight) {
+      action.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    } else if (Math.abs(delta) > 0.5) {
+      view.scrollBy({ top: delta, behavior: 'instant' });
+    }
+  };
+  align();
+  // Removing the pending banner can shift the list before the next paint.
+  const scroll = view.scrollY;
+  view.requestAnimationFrame(() => {
+    if (scroll === view.scrollY) align();
+  });
 }

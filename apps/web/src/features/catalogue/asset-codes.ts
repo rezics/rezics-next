@@ -1,5 +1,7 @@
 import { m } from '../../paraglide/messages.js';
 
+export const browseAssetKinds = ['model', 'sprite', 'animation', 'material', 'vfx', 'ui', 'audio'] as const;
+
 const labels = new Map([
   ['animation', m.rw_catalogue_code_animation],
   ['application', m.rw_catalogue_code_application],

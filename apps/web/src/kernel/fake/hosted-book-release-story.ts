@@ -8,8 +8,9 @@ const catalogueId = catalogueStressId(970_100);
 const occurrenceId = catalogueStressId(970_101);
 const threadId = catalogueStressId(970_102);
 const postId = catalogueStressId(970_103);
-export const afterwordCatalogue = catalogueStressId(970_130);
-const afterwordOccurrence = catalogueStressId(970_131);
+const afterwordBase = 970_130;
+const excerptBase = 970_150;
+export const afterwordCatalogue = catalogueStressId(afterwordBase);
 const openingRevision = catalogueStressId(970_136);
 const afterwordTitle = 'The Lantern Ships · Archive notes';
 let opening: { subjectIds: string[]; withdrawn: boolean } | undefined;
@@ -57,33 +58,52 @@ function snapshot(revision: string, text: string): DocumentSnapshot {
   };
 }
 
-/** A separate cited manuscript has no Post, thread or shared occurrence. */
-export async function afterwordManuscript() {
-  const revisionId = catalogueStressId(970_132);
-  const text = 'Only the expanded edition includes these notes from the harbour archive.';
+/** Each manuscript has its own release and document, independent of the reprinted Post. */
+async function manuscript(base: number, title: string, text: string, selectedLanguage: string) {
+  const catalogueId = catalogueStressId(base);
+  const revisionId = catalogueStressId(base + 2);
   const exactDocument = await createIllustrativeBookDocument(snapshot(revisionId, text), revisionId);
   const identity = {
     kind: 'publication',
-    catalogueId: afterwordCatalogue,
-    revisionId: catalogueStressId(970_133),
-    sourceRevisionId: catalogueStressId(970_134),
+    catalogueId,
+    revisionId: catalogueStressId(base + 3),
+    sourceRevisionId: catalogueStressId(base + 4),
   } as const;
   const occurrence = {
-    occurrenceId: afterwordOccurrence,
+    occurrenceId: catalogueStressId(base + 1),
     parentId: null,
     position: 0,
     kind: 'chapter',
     availability: 'available',
-    title: 'Notes from the harbour archive',
+    title,
     target: {
-      catalogueId: afterwordCatalogue,
-      documentId: catalogueStressId(970_135),
+      catalogueId,
+      documentId: catalogueStressId(base + 5),
       revisionId,
       sha256: exactDocument.sha256,
     },
-    selectedLanguage: 'en',
+    selectedLanguage,
   } as const;
   return { identity, occurrence, text, exactDocument };
+}
+
+export function afterwordManuscript() {
+  return manuscript(
+    afterwordBase,
+    'Notes from the harbour archive',
+    'Only the expanded edition includes these notes from the harbour archive.',
+    'en',
+  );
+}
+
+let excerpt: ReturnType<typeof manuscript> | undefined;
+export function openingExcerpt() {
+  return (excerpt ??= manuscript(
+    excerptBase,
+    'Les lanternes du port · Extrait liminaire',
+    'Les lanternes ne brûlent qu’à marée haute.',
+    'fr',
+  ));
 }
 
 async function makeChapter({ release, structure, revision, text }: (typeof editions)[ReleaseStoryEdition]) {
@@ -122,36 +142,38 @@ export function prepareWithdrawnRelease() {
   };
 }
 
-function publication(catalogue: string, chapter: string): FakeRoute {
-  const manuscript = catalogue === afterwordCatalogue;
+function publication(
+  catalogue: string,
+  chapter: string,
+  source?: { title: string; read: typeof afterwordManuscript },
+): FakeRoute {
+  const archive = catalogue === afterwordCatalogue;
   return {
     method: 'GET',
     path: new RegExp(
       `^/v1/hostedCatalogues/${catalogue}(/children|/outline|/occurrences/${chapter}(?:/(metadata|body|languages|navigation))?)?$`,
     ),
     story: async ({ match, request }) => {
-      if (manuscript && opening?.withdrawn) return { status: 404, code: 'not_found' };
+      if (archive && opening?.withdrawn) return { status: 404, code: 'not_found' };
       const query = new URL(request.url).searchParams;
-      if (query.get('kind') !== 'publication' || query.has(manuscript ? 'targetPostId' : 'targetDocumentId'))
+      if (query.get('kind') !== 'publication' || query.has(source ? 'targetPostId' : 'targetDocumentId'))
         return { status: 404, code: 'not_found' };
       const release = query.get('revisionId');
       const edition = release === editions.earlier.release ? 'earlier' : 'current';
-      const { identity, occurrence, exactDocument } = manuscript
-        ? await afterwordManuscript()
-        : await releaseStoryChapter(edition);
+      const { identity, occurrence, exactDocument } = await (source ? source.read() : releaseStoryChapter(edition));
       if (release !== null && release !== identity.revisionId) return { status: 404, code: 'not_found' };
       const path = match?.[1];
       if (!path)
         return {
           status: 200,
           ...identity,
-          title: manuscript ? afterwordTitle : harborBook.label,
-          ...(manuscript &&
+          title: source?.title ?? harborBook.label,
+          ...(archive &&
             opening &&
             query.get('includeTitle') === '1' && {
               headers: { 'rezics-manuscript-opening': openingRevision },
             }),
-          ...(manuscript && !release && query.get('includeEstimates') === '1'
+          ...(archive && !release && query.get('includeEstimates') === '1'
             ? { estimates: { chapterCount: 1, characterCount: 62, wordCount: 11 } }
             : {}),
         };
@@ -216,5 +238,12 @@ export const routes: FakeRoute[] = [
     },
   },
   publication(catalogueId, occurrenceId),
-  publication(afterwordCatalogue, afterwordOccurrence),
+  publication(afterwordCatalogue, catalogueStressId(afterwordBase + 1), {
+    title: afterwordTitle,
+    read: afterwordManuscript,
+  }),
+  publication(catalogueStressId(excerptBase), catalogueStressId(excerptBase + 1), {
+    title: 'The Lantern Ships · Expanded edition',
+    read: openingExcerpt,
+  }),
 ];

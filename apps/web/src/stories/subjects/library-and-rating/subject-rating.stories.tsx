@@ -10,7 +10,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageStory, PatternStory, pagePaths, pageReady } from '../../page';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { BookStory } from '../../support/book-showcase-story';
+import { BookStory, bookReady } from '../../support/book-showcase-story';
+import { changeBookRatingElsewhere } from '../../../kernel/fake/book-showcase';
 import { expectSubjectPointerTarget } from '../subject-pointer-target';
 import { RatingControlView } from '../../../features/pages/rating-control';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../../../ratings/answer-recovery';
@@ -472,25 +473,34 @@ export const ReadingCurrentAnswer: Story = {
   render: () => <UncertainVote initialReading={{ kind: 'loading' }} />,
 };
 export const StaleReview: Story = {
-  render: () => (
-    <div className="mx-auto max-w-lg p-4 sm:p-6">
-      <RatingControlView
-        question={standardRatingQuestion}
-        subjectId={subject}
-        locale={getLocale()}
-        returnTo={`/${getLocale()}/subjects/${subject}/kokoro`}
-        state={{ kind: 'ready', units: 0 }}
-        pending={false}
-        failure={m.subject_rating_control_stale()}
-        onSet={() => {}}
-        onClear={() => {}}
-      />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByText(m.subject_rating_control_stale())).toHaveAttribute('role', 'status');
-    await expect(view.getByRole('button', { name: m.subject_rating_control_save() })).toBeDisabled();
+  name: 'Another tab changed the overall rating',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { canvasElement } = context;
+    const trigger = await waitFor(() => {
+      const button = canvasElement.querySelector<HTMLElement>(
+        '[data-slot="subject-primary-actions"] [data-slot="personal-rating-trigger"]',
+      );
+      expect(button).toBeVisible();
+      return button!;
+    });
+    await userEvent.click(trigger);
+    const panel = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.subject_rating_control_label(),
+    });
+    const editor = within(panel);
+    const slider = editor.getByRole('slider');
+    await expect(slider).toHaveAttribute('aria-valuenow', '17');
+    slider.focus();
+    await userEvent.keyboard('{End}');
+    const other = changeBookRatingElsewhere(standardRatingQuestion.id, 12);
+    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
+    const refresh = await editor.findByRole('button', { name: m.rating_conflict_reload() });
+    await expect(refresh).toHaveFocus();
+    await expect(editor.queryByRole('button', { name: m.subject_rating_control_retry_save() })).toBeNull();
+    await expect(other.writes.map((write) => write.revision)).toEqual([1]);
+    await expect(other.current()).toMatchObject({ units: 12, revision: 2, audience: 'public' });
   },
 };
 
