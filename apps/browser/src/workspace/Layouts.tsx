@@ -17,7 +17,12 @@ import {
   layoutItems,
   layoutTabs,
   type LayoutItem,
-  openTargets,
+  focusLayoutTab,
+  openLayout,
+  reviewLayout,
+  selectedLayout,
+  splitTargets,
+  type LayoutReview,
   PartialOpen,
   removeLayout,
   saveLayout,
@@ -34,15 +39,18 @@ const filterThreshold = 6;
 // A failed batch can already have opened a site. Require a fresh review before repeating it.
 function useOpenTargets() {
   const [partial, setPartial] = useState(false);
-  async function open(...args: Parameters<typeof openTargets>) {
+  const [busy, setBusy] = useState(false);
+  async function open(action: () => Promise<unknown>) {
     try {
-      await openTargets(...args);
+      setBusy(true);
+      await action();
     } catch (error) {
       if (error instanceof PartialOpen) setPartial(true);
+      setBusy(false);
       throw error;
     }
   }
-  return { open, partial };
+  return { open, partial, busy };
 }
 
 function itemDisplay(item: LayoutItem) {
@@ -231,7 +239,7 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
       label="Open side by side"
       close={close}
       disabled={!ready || partial}
-      save={() => open(snapshot.space, selected, true)}
+      save={() => open(() => splitTargets(snapshot.space, selected))}
     >
       {!ready && (
         <p>
@@ -585,42 +593,167 @@ function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Lay
   );
 }
 
-export function RestoreLayout({ space, layout, close }: { space: Workspace; layout: Layout } & Close) {
-  const [snapshot] = useState(space);
-  const { open, partial } = useOpenTargets();
-  const available = layoutItems(snapshot);
-  const items = layout.itemIds.flatMap((id) => available.get(id) ?? []);
-  if (items.length !== layout.itemIds.length) return <LayoutEditor space={snapshot} layout={layout} close={close} />;
-  const split = layout.split && supportsSplit();
+function SwitchTab({ matches, slot }: { matches: LayoutReview['rows'][number]['matches']; slot: number }) {
+  const [id, choose] = useState(matches.find((tab) => !tab.pendingUrl)?.id);
+  const match = matches.find((tab) => tab.id === id);
+  const label = (tab: (typeof matches)[number]) =>
+    'Tab ' + (tab.index + 1) + (tab.pendingUrl ? ' · Loading' : tab.discarded ? ' · Sleeping' : '');
+  if (!match) return <small>Opening now</small>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {matches.length > 1 && (
+        <ChoiceField
+          aria-label={'Open tabs for saved item ' + slot}
+          className="ui-control-sm w-auto"
+          value={String(match.id)}
+          onValueChange={(value) => choose(Number(value))}
+          items={matches.map((tab) => ({ value: String(tab.id), label: label(tab), disabled: !!tab.pendingUrl }))}
+        />
+      )}
+      <Button type="submit" name="secondary" value={match.id} variant="outline" size="sm" className="ui-control-sm">
+        {match.discarded ? 'Wake' : 'Switch to'} tab {match.index + 1}
+      </Button>
+    </div>
+  );
+}
+
+export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { layout: Layout } & Close) {
+  const [review] = useState(() => reviewLayout(space, layout, tabs));
+  const { rows, other } = review;
+  const { open, partial, busy } = useOpenTargets();
+  const [editing, edit] = useState(false);
+  const all = rows.flatMap(({ item }) => item?.id ?? []);
+  const missing = rows.flatMap(({ item, matches, repeat }) => (item && !matches.length && !repeat ? item.id : []));
+  const [selected, select] = useState(() => new Set(missing));
+  const { items, split } = selectedLayout(review, selected);
+  const gaps = rows.length - all.length;
+  const existing = rows.reduce((count, row) => count + (row.repeat ? 0 : row.matches.length), 0);
+  if (editing) return <LayoutEditor space={review.space} layout={review.layout} close={close} />;
   return (
     <Dialog
       title="Open layout"
-      label={'Open ' + items.length + ' tabs'}
+      label={items.length ? 'Open ' + items.length + (items.length === 1 ? ' tab' : ' tabs') : 'Open tabs'}
       close={close}
-      disabled={partial}
-      save={() => open(snapshot, items, split, layout)}
+      disabled={partial || !items.length}
+      formClassName="gap-2 [&_footer]:pt-2"
+      save={() => open(() => openLayout(review, selected))}
+      secondary={partial ? undefined : (id) => open(() => focusLayoutTab(review, Number(id)))}
     >
-      <strong>
-        <bdi>{layout.name}</bdi>
-      </strong>
-      <p>
-        {split
-          ? 'The first two tabs open side by side.'
-          : layout.split
-            ? 'Split view is unavailable here. Each item opens in a separate tab.'
-            : 'Each item opens in a new tab.'}{' '}
-        Existing tabs stay open.
-      </p>
-      <OpeningOrder items={items} split={split} />
-      <OpenNotice items={items} />
+      <div className="grid min-w-0 gap-1">
+        <strong>
+          <bdi>{review.layout.name}</bdi>
+        </strong>
+        <p>
+          {existing} matching · {other} other tabs here. All stay open.
+        </p>
+      </div>
+      <fieldset disabled={partial || busy} className="grid min-w-0 gap-1">
+        <legend className="font-semibold">
+          Open in new tabs · {items.length} of {rows.length}
+        </legend>
+        <div className="actions">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ui-control-sm"
+            disabled={!all.length}
+            onClick={() => select(new Set(missing))}
+          >
+            Missing ({missing.length})
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ui-control-sm"
+            disabled={!all.length}
+            onClick={() => select(new Set(all))}
+          >
+            Select all
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => select(new Set())}>
+            Clear
+          </Button>
+        </div>
+        <ol
+          aria-label="Opening order"
+          className="min-w-0 divide-y border-y max-md:max-h-[clamp(10rem,calc(85dvh-26rem),38dvh)]"
+        >
+          {rows.map(({ item, matches, repeat }, index) => (
+            <li key={index} className="grid min-w-0 gap-1 p-1.5">
+              {item ? (
+                <>
+                  <Label className="grid min-h-11 min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-3 leading-snug">
+                    <Checkbox
+                      checked={selected.has(item.id)}
+                      onCheckedChange={(checked) => {
+                        const next = new Set(selected);
+                        if (checked) next.add(item.id);
+                        else next.delete(item.id);
+                        select(next);
+                      }}
+                    />
+                    <span className="grid min-w-0 gap-0.5">
+                      <small>
+                        {index + 1} · {matches.length ? matches.length + ' open' : 'Not open'}
+                        {repeat && ' · Same address as ' + repeat}
+                        {matches.length > 0 &&
+                          selected.has(item.id) &&
+                          (item.kind === 'note' ? ' · New tab with saved text' : ' · New copy')}
+                      </small>
+                      <ItemLabel item={item} />
+                    </span>
+                  </Label>
+                  {!!matches.length && (
+                    <div className="ms-7">
+                      <SwitchTab matches={matches} slot={index + 1} />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <span className="ms-7 py-2 text-muted-foreground">{index + 1} · Item unavailable</span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {!!gaps && (
+          <div className="actions">
+            <p>{gaps} unavailable · Skipped this time</p>
+            <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => edit(true)}>
+              Edit layout
+            </Button>
+          </div>
+        )}
+      </fieldset>
+      <div aria-live="polite" className="grid min-w-0 gap-1">
+        {items.length ? (
+          <p>
+            First new tab active.{' '}
+            {split
+              ? 'Items 1 and 2 open side by side.'
+              : review.layout.split &&
+                (supportsSplit() && rows[0]?.item && rows[1]?.item
+                  ? 'Select 1 and 2 to split.'
+                  : 'Tabs open separately.')}
+          </p>
+        ) : (
+          <p>
+            {!all.length
+              ? 'Edit this layout to replace unavailable items.'
+              : existing
+                ? 'Switch to an open tab or select items for new tabs.'
+                : 'Select items to open new tabs.'}
+          </p>
+        )}
+        <OpenNotice items={items} />
+      </div>
     </Dialog>
   );
 }
 
 type Action =
-  | { kind: 'split' | 'tabs' }
-  | { kind: 'edit'; layout?: Layout }
-  | { kind: 'remove' | 'open'; layout: Layout };
+  { kind: 'split' | 'tabs' } | { kind: 'edit'; layout?: Layout } | { kind: 'remove' | 'open'; layout: Layout };
 
 export function Layouts({ space, tabs }: WindowProps) {
   const [action, setAction] = useState<Action>();
@@ -696,7 +829,7 @@ export function Layouts({ space, tabs }: WindowProps) {
                     <bdi>{layout.name}</bdi>
                     <small>
                       {missing
-                        ? 'Item unavailable · Edit layout'
+                        ? 'Item unavailable · Review layout'
                         : layout.itemIds.length + ' tabs' + (split ? ' · Split view' : '')}
                     </small>
                   </span>
@@ -729,7 +862,7 @@ export function Layouts({ space, tabs }: WindowProps) {
       {action?.kind === 'split' && <SplitDialog space={space} tabs={tabs} close={close} />}
       {action?.kind === 'tabs' && <LayoutFromTabs space={space} tabs={tabs} close={close} saved={setSaved} />}
       {action?.kind === 'edit' && <LayoutEditor space={space} layout={action.layout} close={close} />}
-      {action?.kind === 'open' && <RestoreLayout space={space} layout={action.layout} close={close} />}
+      {action?.kind === 'open' && <RestoreLayout space={space} tabs={tabs} layout={action.layout} close={close} />}
       {action?.kind === 'remove' && (
         <Dialog
           title="Remove layout?"

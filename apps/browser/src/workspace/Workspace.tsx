@@ -504,7 +504,9 @@ function SpaceView({
             close={() => setSplit(undefined)}
           />
         )}
-        {layout && <RestoreLayout space={space} layout={layout} close={() => restoreLayout(undefined)} />}
+        {layout && (
+          <RestoreLayout space={space} tabs={tabs.tabs} layout={layout} close={() => restoreLayout(undefined)} />
+        )}
         {section === 'Knowledge' && <Notes space={space} run={run} onReview={onNoteReview} />}
 
         {section === 'Files' && (

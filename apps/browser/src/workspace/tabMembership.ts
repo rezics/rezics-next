@@ -24,9 +24,12 @@ function owner(data: Library, owners: Membership, id: number) {
   return data.spaces.find((s) => s.id === owners[id])?.id ?? data.spaces[0]!.id;
 }
 
+export function isMember(data: Library, owners: Membership, spaceId: string, tab: chrome.tabs.Tab) {
+  return tab.id != null && tab.incognito === false && owner(data, owners, tab.id) === spaceId;
+}
+
 export function requireMember(data: Library, owners: Membership, spaceId: string, tab: chrome.tabs.Tab) {
-  if (tab.id == null || tab.incognito || owner(data, owners, tab.id) !== spaceId)
-    throw new Error('This tab or workspace changed. Choose the tab again.');
+  if (!isMember(data, owners, spaceId)) throw new Error('This tab or workspace changed. Choose the tab again.');
 }
 
 export function assertWorkspaceTab(spaceId: string, tab: chrome.tabs.Tab) {

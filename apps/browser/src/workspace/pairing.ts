@@ -5,6 +5,8 @@ import { edit, readLibrary, workspace, type Item, type Layout, type Library, typ
 import {
   assertWorkspaceTab,
   createWorkspaceTab,
+  currentWorkspaceTab,
+  isMember,
   readMembership,
   requireMember,
   TabAlreadyOpened,
@@ -77,7 +79,12 @@ function checkItems(current: Workspace, items: LayoutItem[]) {
   for (const item of items) {
     const latest = available.get(item.id);
     if (item.kind === 'note') {
-      if (latest?.kind !== 'note' || latest.updated !== item.updated || latest.name !== item.name)
+      if (
+        latest?.kind !== 'note' ||
+        latest.updated !== item.updated ||
+        latest.name !== item.name ||
+        latest.body !== item.body
+      )
         throw new Error('A research note changed or was removed. Review the destinations again.');
     } else if (latest?.kind === 'note' || changed(item, latest)) {
       throw new Error('A link changed or was removed. Review the destinations again.');
@@ -228,28 +235,119 @@ function destination(item: LayoutItem) {
 
 export class PartialOpen extends Error {}
 
-// Only split actions take live tabs. Layouts always create fresh tabs from reviewed workspace items.
-export async function openTargets(space: Workspace, targets: Target[], split: boolean, layout?: Layout) {
+type Match = Pick<Tab, 'index' | 'windowId' | 'discarded' | 'pendingUrl'> & { id: number };
+
+// Use the same destinations as creation. Matching an old URL while a tab is navigating
+// away, or dropping the query from a different edition, would hide a missing page.
+export function reviewLayout(space: Workspace, layout: Layout, tabs: Tab[]) {
+  const items = layoutItems(space);
+  const first = new Map<string, number>();
+  const matches = new Map<string, Match[]>();
+  const rows = layout.itemIds.map((id, index) => {
+    const item = items.get(id);
+    if (!item) return { item, matches: [], repeat: undefined };
+    const url = destination(item);
+    const repeat = first.get(url);
+    if (!repeat) {
+      first.set(url, index + 1);
+      matches.set(url, []);
+    }
+    return { item, repeat, matches: matches.get(url)! };
+  });
+  let other = 0;
+  for (const { id, index, windowId, incognito, pendingUrl, url, discarded } of tabs) {
+    if (id == null || id < 0 || incognito !== false) continue;
+    const group = matches.get(pendingUrl || url || '');
+    if (group) group.push({ id, index, windowId, discarded, pendingUrl });
+    else other++;
+  }
+  return { space, layout, rows, other, windowId: tabs[0]?.windowId };
+}
+
+export type LayoutReview = ReturnType<typeof reviewLayout>;
+
+async function regularWindow() {
   const self = await chrome.tabs.getCurrent();
   if (self?.incognito !== false) throw new Error('Use a regular browser window.');
+  return self;
+}
+
+async function checkReview(review: LayoutReview, self: Tab, opened: Set<number>) {
+  const { space, layout, rows } = review;
+  const [data, owners, tabs] = await Promise.all([
+    readLibrary(),
+    readMembership(),
+    chrome.tabs.query({ windowId: self.windowId }),
+  ]);
+  const current = currentSpace(data, space, layout);
+  checkItems(
+    current,
+    rows.flatMap(({ item }) => item ?? []),
+  );
+  const live = tabs.filter(
+    (tab) =>
+      tab.id !== self.id &&
+      tab.windowId === self.windowId &&
+      isMember(data, owners, space.id, tab) &&
+      !opened.has(tab.id!),
+  );
+  const latest = reviewLayout(current, layout, live);
+  if (
+    (review.windowId != null && review.windowId !== self.windowId) ||
+    !validOrder(layout.itemIds) ||
+    rows.length !== latest.rows.length ||
+    rows.some((row, index) => {
+      const next = latest.rows[index]!;
+      return row.item?.id !== next.item?.id || JSON.stringify(row.matches) !== JSON.stringify(next.matches);
+    })
+  )
+    throw new Error('The open tabs or saved items changed. Reopen the layout to review them.');
+  return live;
+}
+
+export async function focusLayoutTab(review: LayoutReview, id: number) {
+  const self = await regularWindow();
+  const live = await checkReview(review, self, new Set());
+  const tab = live.find((tab) => tab.id === id);
+  if (!tab || tab.pendingUrl || !review.rows.some((row) => row.matches.some((match) => match.id === id)))
+    throw new Error('Choose an open tab from this layout.');
+  await currentWorkspaceTab(review.space.id, { ...tab, id });
+  return chrome.tabs.update(id, { active: true });
+}
+
+export function selectedLayout(review: LayoutReview, selected: Set<string>) {
+  const { layout, rows } = review;
+  const items = rows.flatMap(({ item }) => (item && selected.has(item.id) ? [item] : []));
+  const split = layout.split && supportsSplit() && layout.itemIds.slice(0, 2).every((id) => selected.has(id));
+  return { items, split };
+}
+
+export async function openLayout(review: LayoutReview, selected: Set<string>) {
+  const { items, split } = selectedLayout(review, selected);
+  if (!items.length || items.length !== selected.size) throw new Error('Choose available items from this layout.');
+  return openTargets(review.space, items, split, review);
+}
+
+// Only a manual split may move live tabs. A layout only creates the selected saved items.
+export function splitTargets(space: Workspace, targets: Target[]) {
+  return openTargets(space, targets, true);
+}
+
+async function openTargets(space: Workspace, targets: Target[], split: boolean, layout?: LayoutReview) {
+  const self = await regularWindow();
   if (split && !supportsSplit()) throw new Error('Split view is unavailable. Choose separate tabs.');
   const saved = targets.filter((target): target is LayoutItem => 'kind' in target);
-  if (layout) {
-    if (
-      !validOrder(layout.itemIds) ||
-      targets.length !== saved.length ||
-      saved.length !== layout.itemIds.length ||
-      saved.some((item, i) => item.id !== layout.itemIds[i])
-    )
-      throw new Error('An item is unavailable. Edit the layout first.');
-  } else if (targets.length !== 2 || !split || !compatible(targets[0]!, targets[1]!)) {
+  if (!layout && (targets.length !== 2 || !split || !compatible(targets[0]!, targets[1]!)))
     throw new Error('Choose two different tabs or saved items that can open together.');
-  }
 
   const live = await Promise.all(targets.filter((t): t is Tab => !('kind' in t)).map((t) => checkedTab(space, t)));
   if (live.some((tab) => !canSplit(tab) || tab.windowId !== self.windowId || tab.id === self.id))
     throw new Error('Choose available tabs in this window.');
-  const review = async () => checkItems(currentSpace(await readLibrary(), space, layout), saved);
+  const created = new Set<number>();
+  const review = async () => {
+    if (layout) return checkReview(layout, self, created);
+    checkItems(currentSpace(await readLibrary(), space), saved);
+  };
   await review();
 
   let [first, second] = live;
@@ -278,6 +376,7 @@ export async function openTargets(space: Workspace, targets: Target[], split: bo
       const tab = await createWorkspaceTab(space.id, properties);
       opened++;
       if (tab.id == null) throw new Error('The browser did not return a tab.');
+      created.add(tab.id);
       if (properties.splitWithTabId != null && (tab.splitViewId ?? -1) < 0)
         throw new Error('The tabs opened separately. Split view is unavailable.');
       first ??= tab;
