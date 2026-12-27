@@ -7,10 +7,13 @@ persistent Chromium profile for these sessions.
 
 ## Open a workspace
 
-The [Workspace menu](../../docs/products/applications/desktop.md#open-a-workspace) offers
-Knowledge, Studio and Conversations in the focused window or an independent one. New workspace
-windows use the same guarded Web session as Website popups and can outlive their source.
-Only a supported language from the configured Website carries over. Web owns sign-in and return.
+The [Workspace menu](../../docs/products/applications/desktop.md#open-a-workspace) opens
+**All Products** in the focused window. Keep the native destinations in
+[`workspace-menu.ts`](src/workspace-menu.ts) aligned with Web’s
+[`productPaths`](../web/src/product-entry-config.ts). This one table supplies current window,
+new window and startup choices. Only a supported language from the configured Website
+carries over. Independent windows share the guarded Web session and can outlive their
+source. Web owns sign-in and return.
 
 On cold launch, an explicit shared link takes priority over **Workspace → At Startup**.
 The optional choice stores only a key from the workspace table and an optional locale in the
