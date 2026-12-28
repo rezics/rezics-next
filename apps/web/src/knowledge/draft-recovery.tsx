@@ -184,6 +184,7 @@ function WritingReview({
 
   const file = review?.file ?? capture?.file;
   const edits = file?.edits ?? [];
+  const visible = edits.slice(offset, offset + page);
   const peers = file ? [file.revisionId, head.revisionId] : [];
   return (
     <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
@@ -213,9 +214,12 @@ function WritingReview({
         </>
       )}
       {review && <p>{m.noterescue_review({}, options)}</p>}
+      {visible.some(([, text], i) => Array.isArray(text) && (!review || review.rows[offset + i]?.marked)) && (
+        <p className="text-muted-foreground">{m.markedrecovery_context({}, options)}</p>
+      )}
       {file && (
         <div className="divide-y border-y">
-          {edits.slice(offset, offset + page).map(([id, text], i) => {
+          {visible.map(([id, text], i) => {
             const row = review?.rows[offset + i];
             const marked = row?.marked;
             const proposed = marked?.proposed ?? contexts?.get(id);
@@ -253,13 +257,9 @@ function WritingReview({
                     {row && <> · {row.same ? m.noterescue_same({}, options) : m.noterescue_missing({}, options)}</>}
                   </p>
                 )}
-                {Array.isArray(text) && (
+                {Array.isArray(text) && row && (!marked || row.conflict) && (
                   <p className="text-sm text-muted-foreground">
-                    {row && !marked
-                      ? m.markedrecovery_missing({}, options)
-                      : row?.conflict
-                        ? m.markedrecovery_conflict({}, options)
-                        : m.markedrecovery_context({}, options)}
+                    {!marked ? m.markedrecovery_missing({}, options) : m.markedrecovery_conflict({}, options)}
                   </p>
                 )}
                 <div className="grid min-w-0 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
@@ -271,20 +271,14 @@ function WritingReview({
                       </p>
                     </div>
                   )}
-                  <div className="min-w-0">
-                    {row && <p className="text-muted-foreground">{m.noterescue_file({}, options)}</p>}
-                    <p dir="auto" className="whitespace-pre-wrap text-base">
-                      {Array.isArray(text) ? (
-                        proposed ? (
-                          <Passage parts={proposed} run={text[0]} />
-                        ) : (
-                          text[3] || '—'
-                        )
-                      ) : (
-                        text || '—'
-                      )}
-                    </p>
-                  </div>
+                  {(!Array.isArray(text) || proposed) && (
+                    <div className="min-w-0">
+                      {row && <p className="text-muted-foreground">{m.noterescue_file({}, options)}</p>}
+                      <p dir="auto" className="whitespace-pre-wrap text-base">
+                        {Array.isArray(text) ? <Passage parts={proposed!} run={text[0]} /> : text || '—'}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             );

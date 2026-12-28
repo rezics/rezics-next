@@ -107,7 +107,14 @@ function changedSpan(before: DocumentNode, next: DocumentNode): Span | undefined
     end++;
     last++;
   }
-  return [run, start, end, edited.slice(start, last)];
+  const replacement = edited.slice(start, last);
+  // Do not bridge two edits by carrying intervening saved words in a single replacement.
+  if (start < end && replacement) {
+    const word = /[\p{L}\p{M}\p{N}]+/gu;
+    const previous = new Set(original.slice(start, end).match(word));
+    if (replacement.match(word)?.some((token) => previous.has(token))) return;
+  }
+  return [run, start, end, replacement];
 }
 
 function resolveSpan(before: DocumentNode | undefined, current: DocumentNode | undefined, span: Span) {
