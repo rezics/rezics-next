@@ -55,7 +55,7 @@ function citingDocument(title: string, target: KnowledgeReference['target']) {
   };
 }
 
-test('owned backlinks follow exact revisions, page within one source notebook, and respect current access and trash', async () => {
+test('owned backlinks separate live and exact targets, page within one notebook, and respect current access and trash', async () => {
   const { subject } = await fixture.command('/v1/subjects', {
     type: 'skos:Concept',
     labels: { en: 'Review a correction against its source documents' },
@@ -109,6 +109,18 @@ test('owned backlinks follow exact revisions, page within one source notebook, a
     parentPlacementId: null,
   });
 
+  const liveReference = { kind: 'document' as const, documentId: target.documentId };
+  const survey = await fixture.command(sourcesAddress, {
+    ...citingDocument('River survey', liveReference),
+    expectedStructureRevisionId: copy.structureRevisionId,
+    parentPlacementId: null,
+  });
+  const secondSurvey = await fixture.command(sourcesAddress, {
+    ...citingDocument('River survey', liveReference),
+    expectedStructureRevisionId: survey.structureRevisionId,
+    parentPlacementId: null,
+  });
+
   const query = (sourceNotebookId: string, revisionId: string, cursor?: string) =>
     `${address}/backlinks?${new URLSearchParams({ revisionId, sourceNotebookId, limit: '1', ...(cursor ? { cursor } : {}) })}`;
   const href = query(sources.notebookId, target.revisionId);
@@ -152,6 +164,51 @@ test('owned backlinks follow exact revisions, page within one source notebook, a
     expect([401, 404]).toContain(denied.status);
     expect(JSON.stringify(denied.value)).not.toContain('A proof using the original result');
   }
+
+  const live = `${address}/backlinks?scope=live&sourceNotebookId=${sources.notebookId}&limit=1`;
+  const concealed = await fixture.call('GET', live, undefined, { other: true });
+  expect(concealed.status).toBe(404);
+  expect(JSON.stringify(concealed.value)).not.toContain('River survey');
+  const livePage = await fixture.call('GET', live);
+  expect(livePage.value).toMatchObject({
+    target: { scope: 'live', documentId: target.documentId, revisionId: revision.revisionId, sha256: current.sha256 },
+    next: expect.any(String),
+  });
+  const nextLive = `${live}&cursor=${encodeURIComponent(livePage.value.next)}`;
+  const more = await fixture.call('GET', nextLive);
+  expect(more.value.next).toBeNull();
+  const uses = [...livePage.value.items, ...more.value.items];
+  expect(uses.map((row) => row.documentId).sort()).toEqual([survey.documentId, secondSurvey.documentId].sort());
+  for (const use of uses)
+    expect(use).toMatchObject({
+      title: 'River survey',
+      copiedFromTarget: false,
+      references: [{ referenceId: 'source-reference', role: 'uses', sourceBlockId: 'proof-step' }],
+    });
+  expect((await fixture.call('GET', `${address}/backlinks`)).status).toBe(400);
+  expect((await fixture.call('GET', `${live}&revisionId=${revision.revisionId}`)).status).toBe(400);
+  expect((await fixture.call('GET', `${live}&cursor=${encodeURIComponent(after)}`)).status).toBe(400);
+  expect((await fixture.call('GET', query(sources.notebookId, revision.revisionId, livePage.value.next))).status).toBe(
+    400,
+  );
+
+  const updated = await fixture.command(
+    `/v1/knowledge/documents/${target.documentId}/revisions:revise`,
+    { ...document('New sailing'), expectedHeadRevisionId: revision.revisionId },
+    200,
+  );
+  expect((await fixture.call('GET', nextLive)).status).toBe(409);
+  await fixture.command(
+    `/v1/knowledge/documents/${survey.documentId}/revisions:revise`,
+    { ...document('River survey'), references: [], expectedHeadRevisionId: survey.revisionId },
+    200,
+  );
+  const refreshed = await fixture.call('GET', live);
+  expect(refreshed.value).toMatchObject({
+    target: { scope: 'live', revisionId: updated.revisionId },
+    items: [{ documentId: secondSurvey.documentId }],
+    next: null,
+  });
 
   const sourceDocument = `/v1/accounts/${accountId}/knowledge/notebooks/${sources.notebookId}/documents/${citing.documentId}`;
   const lifecycle = await fixture.call('GET', `${sourceDocument}/lifecycle`);
