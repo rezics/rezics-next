@@ -63,6 +63,14 @@ export function readCurrentSourceFences(
   return readFencesInSnapshot(client as unknown as Pick<PoolClient, 'query'>, tuples);
 }
 
+/** The projection owns the active home and privacy head on this snapshot. */
+export async function readProjectionFences(client: PoolClient, tuples: readonly SourceFenceTuple[]) {
+  const fences: SourceFence[] = [];
+  for (let offset = 0; offset < tuples.length; offset += 100)
+    fences.push(...(await readFences(client, tuples.slice(offset, offset + 100))));
+  return fences;
+}
+
 /** Observe imported relation sources after releasing the fact snapshot. The
  * batch keeps the same read-state rules as each single-home observation. */
 export async function readRelationFencePage(

@@ -133,8 +133,8 @@ Native `record-purge-authority.ts` binds `RecordPurgeReference` to `subjectId`, 
 `prepareRecordPurgeAuthority({pool,clock?},reference,{deadline})` verifies committed ordinary deletion; `readRecordPurgeAuthoritySource` revalidates after source-home release; `lockRecordPurgeAuthoritySource(tx,authority)` locks current source in the consuming command. Reads return source version, deletion transaction/time and expiry; only stale/ineligible lifecycle returns null. Missing commit or changed/unavailable home errors. Hold, restore, generation and takedown serialize before removal. No early, legal-order or account-erasure authority applies. The [Zones contract](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup) owns its branch operand/CAS; Content order scope, Access grants and History closure remain pending.
 
 Content alone implements `purgeAuthoredFieldForDeletedRecord(tx,authority)` and exact body/binding validation.
-Accounts alone supplies
-`history/record-purge.ts` prepare/minimize implementations and actual receiving/consumer closure. Resource
+Accounts owns preparation and minimization in the [History purge adapter](../history/adapters/record-purge.ts)
+and actual receiving and consumer closure. Resource
 retention supplies the same native authority to that port after releasing the source checkout. Accounts' native
 resource history mapping remains its dependency; an unsupported adapter cannot certify shared completion.
 

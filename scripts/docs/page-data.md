@@ -2,8 +2,33 @@
 
 A page can be empty because the reader omitted data, the API returned nothing
 or the source fixture is missing. [The checker](../page-data-check.ts) compares
-each browser section with its own native response under the same anonymous or
-signed-in persona. Only a declared SQL probe can establish a missing seed.
+each browser section with the request its reader uses. Only a declared SQL
+probe can establish a missing seed.
+
+## Compare a visit
+
+Start with a page outcome in the [Storybook coverage map](../../apps/web/.storybook/coverage/README.md).
+Follow its route, viewer and selected tab into the reader. In the
+[manifest](../page-data-sections.json), pair the rendered rows with the same
+native request, response field and authority. The check compares presence.
+Use the story and reader to review identity, order, wording and interactions.
+
+| Storybook visit | What to compare |
+| --- | --- |
+| [Home](../../apps/web/.storybook/coverage/discovery.md#home) | Compare the [feed request](../../apps/web/src/features/pages/home-feed-read.ts) with Discover, then select Following as a member. Catalogue fallback is a different outcome. |
+| [Root shell](../../apps/web/.storybook/coverage/accounts.md#root-shell) | Locate Library in the primary links and Collections in the opened Account menu. Exposure returns [operation groups](../../apps/web/src/kernel/exposure.ts). |
+| [Search](../../apps/web/.storybook/coverage/discovery.md#search-results) | Compare hits and kind shortcuts from one [discovery response](../../apps/web/src/search/search-request.ts) per visit. |
+| [Public directory](../../apps/web/.storybook/coverage/collections.md#public-directory) | Use the [Collection filter and order](../../apps/web/src/search/public-collection-directory/request.ts) and count only directory entries. |
+| [Library](../../apps/web/.storybook/coverage/library.md#library-overview) and [Following](../../apps/web/.storybook/coverage/library.md#following) | Compare tracked entries in shelf order and follow targets on their own page. These member reads have distinct scopes. |
+| [Subject](../../apps/web/.storybook/coverage/subjects.md#subject-by-id-and-slug) | Open release and rating disclosures on the overview. The rating picker excludes the global baseline. Compare [named views](../../apps/web/.storybook/coverage/subjects.md#named-subject-view) with the selected [profile node](../../packages/composition/profiles/platform.json) or [discussion page](../../apps/web/src/features/pages/subject-discussion-read.ts). |
+
+Set `subjectView` on a section to visit a named view for the same seed, for
+example `credits?node=credit-schema-author`. Overview fragments stay on the
+overview. Sections at the same address share a browser visit. Identical
+passive requests share one response within that visit. Set `native.publicRead`
+when the reader fetches public data even in a member browser. A missing
+response field is an API error unless the requested property is absent from
+a valid Subject statements map.
 
 ## Run against the right database
 
@@ -102,8 +127,8 @@ Only request `feed_item:list`, `follow:list`, `library_entry:list` and
 scopes. Never enlarge a client, consent or grant for a check. Missing key,
 registration, consent or scope leaves those probes unrun with
 `member-authority-unavailable` and an incomplete run. Do not retry anonymously.
-A scoped bearer’s actual 403 remains an API result. Other native reads retain
-their identity token path. Browser sign-in remains independent. See
+A scoped bearer’s actual 403 remains an API result. Other authenticated native
+reads retain their identity token path. Browser sign-in remains independent. See
 [Access](../../services/kernel/src/access/authorization-contract.md#grant-rule),
 [Accounts](../../docs/accounts/access.md#effective-permission) and
 [Auth’s Website client](../../services/auth/website.md#website-client).

@@ -51,8 +51,9 @@ requires genuine indexed absence across every role and every registered store, a
 
 ## Identity source and control inventory
 
-Identity publication and account erasure remain different protocols. The actual native identity store is in
-`identity-epoch-store.ts` and `identity-epoch-admission.ts`; it is not a type-only future API. Its job, input,
+Identity publication and account erasure remain different protocols. Follow the
+[identity store](../identity-adapters/index.ts) and [admission](../identity-epoch-admission.ts).
+Their job, input,
 change, mapping, home gate, step, publication acknowledgement, effect receipt and receiving admission
 attempt/plan/source/receipt tables are part of this same Semantic participant. No third participant is added.
 

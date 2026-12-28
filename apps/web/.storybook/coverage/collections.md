@@ -4,6 +4,20 @@ Start in [Favorites with a public Collection](https://storybook.rezics.com/?path
 Compare [the same reader after the author makes it private](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--saved-collection-now-private).
 Use either toolbar width throughout. This [coverage map](README.md) locates examples in source. It does not certify a published build.
 
+## Public directory
+
+The [directory](../../src/routes/collections/index.tsx) uses the [public Search request](../../src/search/public-collection-directory/request.ts)
+even when the visitor has signed in. One result is one Collection. A book in its preview can appear in another result too.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/collections/index.tsx | Browse a populated directory | Guest | apps/web/src/stories/discover/directories/collection-directory.stories.tsx#Many |
+| apps/web/src/routes/collections/index.tsx | Retry a continuation, cross an empty page and find the final Collection | Guest | apps/web/src/stories/discover/directories/collection-directory.stories.tsx#Continuation |
+| apps/web/src/routes/collections/index.tsx | Change the order while keeping the curator and Subject filters | Guest | apps/web/src/stories/library/collections/collection-discovery-filters.stories.tsx#RetainAndChange |
+| apps/web/src/routes/collections/index.tsx | Find Stories for a slower afternoon | Member | apps/web/src/stories/discover/directories/collection-directory.stories.tsx#Directory |
+| apps/web/src/routes/collections/index.tsx | Open a book preview, then return to the same occurrence | Member | apps/web/src/stories/discover/directories/collection-directory.stories.tsx#PreviewReturn |
+| apps/web/src/routes/collections/index.tsx | Search for two same-title Collections and return to the right preview | Member | apps/web/src/stories/discover/directories/collection-directory.stories.tsx#SearchReturn |
+
 ## Revisit someone else’s Collection
 
 To start before the save, open [Mira’s reading list](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--save-public-collection).
@@ -102,25 +116,27 @@ In this example, remove **author** to keep the keywords and word count on the fi
 | apps/web/src/routes/collections/$id.tsx | Distinguish no matches from an empty Collection | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#NoMatches |
 | apps/web/src/routes/collections/$id.tsx | Keep the selected concept while results prepare | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Preparing |
 | apps/web/src/routes/collections/$id.tsx | Clear a failed filter while retaining the type | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#FilterSourceUnavailable |
-| apps/web/src/routes/collections/$id.tsx | Recover from an unsupported filter | Guest or member | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#UnsupportedFilterRecovery |
+| apps/web/src/routes/collections/$id.tsx | Review the unsupported combination before editing | Guest | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#UnsupportedFilter |
+| apps/web/src/routes/collections/$id.tsx | Recover from an unsupported filter | Guest | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#UnsupportedFilterRecovery |
 | apps/web/src/routes/collections/$id.tsx | Public saved query has no results | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Empty |
 | apps/web/src/routes/collections/$id.tsx | Wait for a public saved query | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Preparing |
 | apps/web/src/routes/collections/$id.tsx | Public query results are unavailable | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Unavailable |
 | apps/web/src/routes/collections/$id.tsx | Conceal a private query | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Denied |
 | apps/web/src/routes/collections/$id.tsx | Leave a rule draft and return to the same results page | Query owner | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#OwnerReady |
 | apps/web/src/routes/collections/$id.tsx | Read results without permission to edit the rule | Query owner | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#OwnerWithoutRuleGrant |
-| apps/web/src/routes/library/index.tsx | Find Everything and Liked shortcuts | Library owner | apps/web/src/stories/library/shelf/library-page-states.stories.tsx#EverythingAndLiked |
 | apps/web/src/routes/library/collections.tsx | Open an exact post from Liked and return with focus | Library owner | apps/web/src/stories/library/collections/library-collections.stories.tsx#ReturnToLikedPost |
 | apps/web/src/routes/collections/$id.tsx | Recognize an empty Everything list | Guest pattern, display only | apps/web/src/stories/lists/collections/dynamic-collection-page-recovery.stories.tsx#FirstEverythingEmpty |
 | apps/web/src/routes/collections/$id.tsx | Recognize an empty state list | Guest pattern, display only | apps/web/src/stories/lists/collections/dynamic-collection-page-recovery.stories.tsx#FirstStateEmpty |
 | apps/web/src/routes/collections/$id.tsx | Recognize an empty Liked list | Guest pattern, display only | apps/web/src/stories/lists/collections/dynamic-collection-page-recovery.stories.tsx#FirstLikedEmpty |
 
+Find Everything and Liked on the [owner’s shelf](library.md#library-overview).
 The [older dynamic fixture](../../src/kernel/fake/dynamic-collections.ts) returns private Everything, state
 and Liked data to signed-out previews. Those aliases cannot establish guest access or an owner’s session.
 Use [built-in visibility rules](../../../../docs/library/collections.md) when choosing a reader.
 
 ## Create a Collection
 
+Find the first create link in [Library Collections](library.md#library-collections).
 Start with [a private reading list](https://storybook.rezics.com/?path=/story/pages-library-collections--create-private-draft).
 Before entry, a permission failure offers Retry only if the check was inconclusive. Neither entry state
 offers a form. After a [definite refusal](https://storybook.rezics.com/?path=/story/pages-library-collections--create-refused)
@@ -129,7 +145,6 @@ retried. Switching readers clears the form and feedback.
 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/library/collections.tsx | Find the first create link in an empty directory | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections |
 | apps/web/src/routes/library/collections.tsx | Return to the selected row after searching by title | Collection owner | apps/web/src/stories/library/collections/library-collections.stories.tsx#LaterTitleMatch |
 | apps/web/src/routes/collections/new.tsx | Start with an empty title | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#NewCollection |
 | apps/web/src/routes/collections/new.tsx | Return focus to the invalid title | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateInvalid |
@@ -181,7 +196,7 @@ The [Knowledge Notebook Directory story](https://storybook.rezics.com/?path=/sto
 starts a synthetic owner at the installed Web `/knowledge` route. Open the owned notebook at
 `/knowledge/notebooks/$notebookId`, then choose **Retry this page** after the initial outline read fails.
 The recovered outline links to the exact document in that notebook.
-The CSF export is `OpenNotebookAndRetry` in `apps/web/src/stories/content/knowledge/knowledge-notebook-directory.stories.tsx`.
+Use `apps/web/src/stories/content/knowledge/knowledge-notebook-directory.stories.tsx#OpenNotebookAndRetry`.
 
 The Settings stories use the installed session guard and recovery control. The sign-out story captures
 the native form submission in the iframe. The full redirect requires a product browser check.

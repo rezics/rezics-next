@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import {
   anonymousSubjectObservationSql,
@@ -112,17 +113,26 @@ export function bookSummaryClosingInputsSql({
   FROM basis`;
 }
 
-const closingInputs = bookSummaryClosingInputsSql({
-  partitions: '$1',
-  routes: '$2::integer[]',
-  ids: '$3::uuid[]',
-  lookahead: '$4::uuid',
-  representatives: '$5',
-});
+function closingInputsSql() {
+  return memoizedValue(closingInputsSql, () =>
+    bookSummaryClosingInputsSql({
+      partitions: '$1',
+      routes: '$2::integer[]',
+      ids: '$3::uuid[]',
+      lookahead: '$4::uuid',
+      representatives: '$5',
+    }),
+  );
+}
 
-const closingInputsWithAccess = `WITH inputs AS MATERIALIZED (${closingInputs})
+function closingInputsWithAccessSql() {
+  return memoizedValue(
+    closingInputsWithAccessSql,
+    () => `WITH inputs AS MATERIALIZED (${closingInputsSql()})
   SELECT inputs.*, ${anonymousSubjectObservationSql('$3::uuid[]::text[]', '$6')} AS "accessObservation"
-  FROM inputs`;
+  FROM inputs`,
+  );
+}
 
 export type BookSummaryClosingRow = BasisRow & {
   visible: string[];
@@ -163,7 +173,7 @@ export function prepareBookSummaryClosingInputs(
       name: databaseDeadline
         ? 'semantic_book_summary_closing_with_access_v1'
         : 'semantic_book_summary_closing_inputs_v2',
-      text: databaseDeadline ? closingInputsWithAccess : closingInputs,
+      text: databaseDeadline ? closingInputsWithAccessSql() : closingInputsSql(),
       values: databaseDeadline ? [...values, databaseDeadline] : values,
     });
     const row = bookSummaryClosingObservation(rows[0], distinct.length);

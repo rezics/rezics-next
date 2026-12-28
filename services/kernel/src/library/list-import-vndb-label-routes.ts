@@ -12,7 +12,7 @@ import type { Access } from '../request/access.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { createVndbLabelAdoption } from './list-import-vndb-labels.ts';
-import { vndbLabelResponses } from './list-import-vndb-http.ts';
+import { vndbLabelSchemas } from './list-import-vndb-http.ts';
 import { vndbLabelChoiceSchema, VNDB_LABEL_LIMITS } from './list-import-vndb-label-model.ts';
 
 type Service = ReturnType<typeof createVndbLabelAdoption>;
@@ -67,6 +67,7 @@ export function vndbLabelAdoptionRoutes(
   app: ReturnType<typeof createApp>,
   deps: Omit<Parameters<typeof createVndbLabelAdoption>[0], 'access'> & { access: () => Access },
 ) {
+  const vndbLabelResponses = vndbLabelSchemas();
   const service = () => createVndbLabelAdoption({ ...deps, access: deps.access() });
   return app
     .post(

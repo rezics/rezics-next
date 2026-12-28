@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
 import { migrate, schemaDump, schemaDumps } from '../scripts/database.ts';
-import { dropTestDatabase } from './support/drop-test-database.ts';
+import { migratePlatform } from '../scripts/migrations.ts';
+import selfRead from '../src/access/permission-self-read.sql';
+import { closeDatabaseResources, dropTestDatabase } from './support/drop-test-database.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -61,6 +63,40 @@ test(
 );
 
 test(
+  'Platform alone supports the Account permission query after installation and reapplication',
+  async () => {
+    const platform = `${name}_platform`;
+    const target = new URL(scratch);
+    target.pathname = `/${platform}`;
+    const pool = new pg.Pool({ connectionString: target.href, max: 1 });
+    await admin.query(`CREATE DATABASE ${platform}`);
+    try {
+      for (let pass = 0; pass < 2; pass++) {
+        await migratePlatform(target.href);
+        const marker = await pool.query(`SELECT singleton FROM platform_control.installation
+          WHERE transferred_at IS NULL AND to_regclass('semantic.subject') IS NULL`);
+        expect(marker.rows).toEqual([{ singleton: true }]);
+        // Even a self read binds the filter that excludes scoped publishing assignments.
+        const decision = await selfRead.run(pool, {
+          route: 0,
+          account_id: '00000000-0000-8000-8000-000000000000',
+          at: new Date().toISOString(),
+          grant_roles: [],
+          deadline: 'infinity',
+        });
+        expect(decision).toEqual({ allowed: false });
+      }
+    } finally {
+      await closeDatabaseResources(
+        () => pool.end(),
+        () => dropTestDatabase(admin, platform),
+      );
+    }
+  },
+  timeout,
+);
+
+test(
   'each module schema dumps to its own file and the kernel dump leaves it out',
   () => {
     const dumps = schemaDumps(url, root);
@@ -78,19 +114,7 @@ test(
 );
 
 test(
-  'every workspace dump matches its committed file',
-  async () => {
-    const dumps = schemaDumps(databaseUrl);
-    expect(Object.keys(dumps)).toContain('db/schema.sql');
-    for (const [path, dump] of Object.entries(dumps)) {
-      expect(await Bun.file(new URL(`../${path}`, import.meta.url)).text()).toBe(dump);
-    }
-  },
-  timeout,
-);
-
-test(
-  'schema dumps run pg_dump in the running database container instead of starting a new one',
+  'every committed dump matches pg_dump in the running database container',
   async () => {
     const docker = Bun.which('docker');
     if (!docker) throw new Error('docker must be on PATH');
@@ -103,6 +127,7 @@ test(
     process.env.PATH = `${shim}:${path}`;
     try {
       const dumps = schemaDumps(databaseUrl);
+      expect(Object.keys(dumps)).toContain('db/schema.sql');
       for (const [file, dump] of Object.entries(dumps)) {
         expect(await Bun.file(new URL(`../${file}`, import.meta.url)).text()).toBe(dump);
       }

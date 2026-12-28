@@ -168,7 +168,7 @@ current Auth/Access and resource eligibility; do not mint an anonymous actor, re
 fields or mirror private facts. Normal standalone private hydration remains private. The default public audience
 alone is insufficient inside an editor AsyncLocal scope. Native public resource eligibility still uses the
 existing owning-module Access seams; the public statement audience is not a permission certificate.
-`mintReadTime` itself executes `command/read-time.sql`; its work is charged, never free clock metadata. Public
+Charge the [time query](../../command/time.sql) issued by [`mintReadTime`](../../command/command.ts). Public
 projection/Access transactions use that existing seam. Internal privacy-head observations disclose no public
 facts and do not mint another permission T or reuse a projection's allow. Their own native cut is separate from
 T. If an observation implementation needs extra clock/Access/owner statements, those count within the SAME

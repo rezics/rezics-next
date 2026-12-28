@@ -6,7 +6,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { workerLocalContainerError } from '../../../scripts/stack-run.ts';
 import { cgroupArgs, containerMemoryArgs } from './search.ts';
-export { validateMigrationVersions } from './migration-versions.ts';
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const POSTGRES_IMAGE = 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
