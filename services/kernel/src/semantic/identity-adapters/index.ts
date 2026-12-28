@@ -70,7 +70,7 @@ import {
 import { identityEpochLibraryInputsSQL } from '../identity-epoch-library-inputs.ts';
 import { newId, partitionOf, routeOf } from '../../route/route.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../events.ts';
-import { readIdentityEpochCutover } from '../identity-epoch-bootstrap.ts';
+import { readIdentityEpochCutover } from '../identity-epoch-cutover.ts';
 import {
   identityEpochRemainderTerminal,
   identityHomeAvailable,

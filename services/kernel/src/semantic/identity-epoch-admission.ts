@@ -60,7 +60,7 @@ import canonicalize from 'canonicalize';
 import type { CommandTransaction } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { readIdentityEpochCutover } from './identity-epoch-bootstrap.ts';
+import { readIdentityEpochCutover } from './identity-epoch-cutover.ts';
 import { currentNativeIdentityBirths } from './identity-epoch-bootstrap-native-birth.ts';
 import { IDENTITY_EPOCH_ADMITTED } from './events.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
