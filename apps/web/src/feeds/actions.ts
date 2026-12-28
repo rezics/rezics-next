@@ -275,7 +275,21 @@ export const loadAuthorUpdates = createServerFn({ method: 'POST' })
         accountId: subject,
         search: v.optional(
           v.union([
-            v.strictObject({ phrase: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(96)) }),
+            v.strictObject({
+              phrase: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(96)),
+              places: v.optional(
+                v.pipe(
+                  v.array(
+                    v.strictObject({
+                      threadId: subject,
+                      revisionId: subject,
+                      position: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+                    }),
+                  ),
+                  v.maxLength(placeLimit),
+                ),
+              ),
+            }),
             v.strictObject({ titleOnly: v.literal(true) }),
           ]),
         ),

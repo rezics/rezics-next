@@ -149,12 +149,40 @@ function bridgeReport(later: boolean) {
   return { ...body, doc: { ...body.doc, content: [{ ...body.doc.content![0]!, content }] } };
 }
 
+function crossingReport() {
+  const body = fromPlainText('', 'blocks');
+  const paragraph = (...content: DocumentNode[]) => ({ ...body.doc.content![0]!, content });
+  const words = (text: string): DocumentNode => ({ type: 'text', text });
+  return {
+    ...body,
+    doc: {
+      ...body.doc,
+      content: [
+        paragraph(words('Morning log. A surveyor at the café reported the old landing was clear for boats.')),
+        paragraph(
+          words('The pilot marked the old'),
+          { ...words(' landing was blocked. The old landing'), marks: [{ type: 'spoiler' }] },
+          words(' landing on a map.'),
+        ),
+        paragraph(
+          words(
+            'At midday two skiffs set out for the far bank. We compared our charts and tied up by the cafe\u0301. A yellow flag on the west pier warned us to keep away. The pilot asked us to check the water level under the ',
+          ),
+          { ...words('old'), marks: [{ type: 'bold' }] },
+          words(' landing before unloading.'),
+        ),
+        paragraph(words('Correction from the café 👩🏽‍🔧. The OLD   LANDING is closed. Use the east pier until Friday.')),
+      ],
+    },
+  };
+}
+
 function prepare(
   empty = false,
   inbox = false,
   queue = false,
   long = false,
-  search: boolean | 'headlines' | 'passages' = false,
+  search: boolean | 'headlines' | 'passages' | 'correction' = false,
 ) {
   const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
   const reports = Array.from({ length: search === 'passages' ? 4 : search ? 18 : long ? 200 : 0 }, (_, i) => {
@@ -199,9 +227,11 @@ function prepare(
   const journal = [
     ...reports,
     ...riverLetters.map((row, index) =>
-      search === 'passages' && index > 0
-        ? { ...row, firstPost: { ...row.firstPost, body: bridgeReport(index === 2) } }
-        : row,
+      search === 'correction' && index === 2
+        ? { ...row, firstPost: { ...row.firstPost, body: crossingReport() } }
+        : search === 'passages' && index > 0
+          ? { ...row, firstPost: { ...row.firstPost, body: bridgeReport(index === 2) } }
+          : row,
     ),
   ];
   const requests = prepareStoryServerRequests();
@@ -374,6 +404,17 @@ export const BridgeReports: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, false, 'passages')}
+    />
+  ),
+};
+
+export const LandingCorrection: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, 'correction')}
     />
   ),
 };

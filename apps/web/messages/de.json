@@ -5872,6 +5872,7 @@
   "feeds_issuefind_scope": "„{phrase}“ von {author}",
   "feeds_issuefind_offline": "Stelle die Verbindung wieder her, um diese Beiträge zu prüfen.",
   "feeds_queue_find": "Titel oder Beitragstext",
+  "feeds_passage_changed": "Dieser Beitrag wurde geändert. Der erste Treffer wird wieder angezeigt.",
   "feeds_queue_context": "Mehr Kontext lesen",
   "feeds_queue_return": "Zurück zur Leseliste",
   "feeds_queue_scope": "„{phrase}“ in deinen Abos",

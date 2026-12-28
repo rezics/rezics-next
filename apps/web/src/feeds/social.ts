@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { isPublicationScopeId } from '../threads/publication-scope';
 import { threadLocation } from '../threads/thread-href';
-import { issuePassage, searchable } from './issue-passage';
+import { issuePassage, searchable, type PassagePlace } from './issue-passage';
 import type { FeedDefinition, FeedEntry, FeedSource } from './model';
 
 const limit = 5;
@@ -183,21 +183,29 @@ export async function readAuthorUpdates(
   locale: string,
   selection: { threadId: string } | { order: 'newest' | 'oldest'; cursor: string | null },
   signal: AbortSignal,
-  search?: { phrase: string } | { titleOnly: true },
+  search?: { phrase: string; places?: PassagePlace[] } | { titleOnly: true },
 ) {
   const fetch = { signal, cache: 'no-store', redirect: 'manual' } as const;
   const pattern = search && 'phrase' in search ? new RegExp(RegExp.escape(searchable(search.phrase)), 'iu') : null;
   function issue(row: Thread) {
-    if (row.kind !== 'discussion' || row.authorId !== accountId) return [];
+    const post = row.firstPost;
+    if (row.kind !== 'discussion' || row.authorId !== accountId || post.availability !== 'available') return [];
     // Keep nonmatches for cursor validation and exact star resolution. Only admitted openings reach search.
     return opening(locale, row, 'posts', row.createdAt).map(({ title, href, at, detail }) => {
-      const preview = search ? issuePassage(row.firstPost.body, pattern) : { detail: detail ?? '', excerpt: null };
+      const revisionId = post.revisionId;
+      const place = search && 'phrase' in search ? search.places?.find((p) => p.threadId === row.id) : undefined;
+      const changed = !!place && place.revisionId !== revisionId;
+      const preview = search
+        ? issuePassage(row.firstPost.body, pattern, changed ? 1 : place?.position)
+        : { detail: detail ?? '', excerpt: null };
       return {
         threadId: row.id,
         title,
         href,
         at,
         ...preview,
+        revisionId,
+        changed,
         matches: !pattern || !!preview.excerpt || pattern.test(searchable(row.title ?? '')),
       };
     });
