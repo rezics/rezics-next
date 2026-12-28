@@ -26,16 +26,16 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Reuse a decision
 
-`bun run guide --path <file>` finds local examples and [engineering owners](../architecture/README.md).
-Its `referencedBy` rows point into area briefs, the [native journey map](native-journey-map.md)
-and [Storybook coverage](../../apps/web/.storybook/coverage/README.md). Try
-`bun run guide --path apps/web/src/routes/library/progress.index.tsx`. A new file can have no
-references. Follow its caller and [product area](../areas/README.md) as in
-[Library](../../apps/web/src/library/README.md). For a UI decision try `bun run guide pagination`.
+`bun run guide --path <file> --all` shows [owners](../architecture/README.md) and `referencedBy`
+rows from area briefs, the [journey map](native-journey-map.md) and
+[Storybook coverage](../../apps/web/.storybook/coverage/README.md), including story names.
+Try `bun run guide --path apps/web/src/routes/library/progress.index.tsx`. For new files follow the
+caller and [area](../areas/README.md). For UI try `bun run guide pagination`.
 
-When behavior moves, update the affected callers, evidence links and fixtures together. Remove
-retired examples, assertions and exceptions. A reference locates evidence. Only a matching
-[receipt](checks/evidence.md#evidence-and-repair) establishes execution.
+Closeout flags changed cases, deleted sources and lost story exports.
+Compare affected observations before reusing a [receipt](checks/evidence.md#evidence-and-repair).
+A case can gain a step under the same name. Update callers, references and fixtures together.
+Remove retired examples, assertions and exceptions.
 
 Read the rule and state what makes it apply. Resolve contradictions with the owner. When a
 mistake recurs, try the brief's wording without hints. Observe a fresh owner's first approach
